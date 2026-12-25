@@ -10011,13 +10011,6 @@ export const en = {
         tomorrow: 'Tomorrow',
         nextWeek: 'Next week',
         custom: 'Custom…',
-        sun: 'Sun',
-        mon: 'Mon',
-        tue: 'Tue',
-        wed: 'Wed',
-        thu: 'Thu',
-        fri: 'Fri',
-        sat: 'Sat',
       },
       // mobile/src/features/conversations/subagentLogic.ts
       subagentLogic: {

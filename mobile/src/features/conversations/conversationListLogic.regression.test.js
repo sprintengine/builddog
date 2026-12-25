@@ -39,7 +39,6 @@ const {
   groupChatsByConnection,
   groupChatsByProject,
   chatSections,
-  cliForChatProvider,
   formatChatSettledAt,
   matchesChatSearch,
   moveTargets,
@@ -52,6 +51,7 @@ const {
   resolveChatLink,
   routesInPlaceOfTop,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationListLogic.js");
+const { cliForChatProvider } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
 
 // A fixed Tuesday at noon, local time, so weekday readings do not depend on
 // the day the suite runs.
@@ -404,6 +404,8 @@ test("search covers the title, the project, the machine and the CLI", () => {
   assert.equal(matchesChatSearch(item, "build"), true);
   assert.equal(matchesChatSearch(item, "claude code"), true);
   assert.equal(matchesChatSearch(item, "relay"), false);
+  const second = { ...item, thread: { ...item.thread, agentTitle: "Fix the relay" } };
+  assert.equal(matchesChatSearch(second, "relay"), true, "a chat's second agent is found by the title its row shows");
   assert.equal(matchesChatSearch({ ...item, projectName: null }, "mobile"), false);
 });
 

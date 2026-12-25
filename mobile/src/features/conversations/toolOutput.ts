@@ -5,6 +5,7 @@ import {
 } from "../../../../packages/conversation-protocol/src/public";
 import { formatHunkHeader, parseUnifiedDiff } from "../diff/unifiedDiff";
 import { copy } from "../../../../src/shared/copy";
+import { isRecord } from "../../../../src/shared/records";
 import { webSearchLinks } from "../../../../src/shared/conversation/webSearchLinks";
 
 // What an opened tool step shows: the step's output read the way its kind
@@ -38,8 +39,7 @@ export type ToolDetail = {
 /** The step as the transcript knows it: enough to draw it before, or without, its detail. */
 export type ToolSummary = PresentableTool & { output?: string; inputTruncated?: boolean };
 
-const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+const record = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const read = (input: Record<string, unknown>, ...keys: string[]): string => {
   for (const key of keys) if (typeof input[key] === "string" && input[key]) return input[key] as string;
@@ -298,7 +298,9 @@ const CONTEXT_LINES = 3;
 /** Past this many cells the line diff gives up on alignment and shows old, then new. */
 const MAX_DIFF_CELLS = 60_000;
 
-const splitLines = (value: string): string[] => (value === "" ? [] : value.replace(/\r\n/gu, "\n").split("\n"));
+/** A text's lines. A final newline ends the last line rather than starting an empty one, as the step's own count has it. */
+const splitLines = (value: string): string[] =>
+  value === "" ? [] : value.replace(/\r\n/gu, "\n").replace(/\n$/u, "").split("\n");
 
 /**
  * The rows of a change from `before` to `after`, line by line: the lines

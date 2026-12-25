@@ -7,6 +7,7 @@
 // Worktree switch turned off. No react-native import, so `node --test` can pin
 // every rule here.
 
+import { isRecord } from "../../../../src/shared/records";
 import type { WorkspaceCheckout } from "../../api/tailnetWorkspaces";
 import type { CliRuntime } from "./launchLogic";
 
@@ -40,10 +41,6 @@ export function emptyNewChatPlaces(): NewChatPlaces {
 /** The key that a project's Worktree switch is kept under on a desktop. */
 export function newChatWorktreeKey(deviceId: string, folderPath: string): string {
   return `${deviceId}\n${folderPath}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const stringOrNull = (value: unknown): string | null => (typeof value === "string" ? value : null);

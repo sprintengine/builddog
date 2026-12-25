@@ -14,7 +14,7 @@ import { minutesOfDay, sendTimeWords } from "../scheduled/sendTime";
 import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
-import { chatWorkspaceKey, type ChatListRow } from "./conversationListLogic";
+import { chatWorkspaceKey, WEEKDAYS, type ChatListRow } from "./conversationListLogic";
 import { copy } from "../../../../src/shared/copy";
 
 const MINUTE_MS = 60_000;
@@ -25,15 +25,6 @@ const DAY_MS = 24 * HOUR_MS;
 const EVENING_HOUR = 18;
 /** Wake hour for the calendar presets ("Tomorrow", "Next week"). */
 const MORNING_HOUR = 9;
-const WEEKDAY_SHORT = [
-  copy.phone.conversations.snoozeLogic.sun,
-  copy.phone.conversations.snoozeLogic.mon,
-  copy.phone.conversations.snoozeLogic.tue,
-  copy.phone.conversations.snoozeLogic.wed,
-  copy.phone.conversations.snoozeLogic.thu,
-  copy.phone.conversations.snoozeLogic.fri,
-  copy.phone.conversations.snoozeLogic.sat,
-];
 
 export type SnoozePresetId = "hour" | "three-hours" | "evening" | "tomorrow" | "next-week";
 
@@ -87,7 +78,7 @@ export function resolveSnoozePresets(now: number): SnoozePreset[] {
     presets.push({
       id: "next-week",
       label: copy.phone.conversations.snoozeLogic.nextWeek,
-      whenLabel: `${WEEKDAY_SHORT[new Date(nextWeek).getDay()]} ${timeOfDay(nextWeek)}`,
+      whenLabel: `${WEEKDAYS[new Date(nextWeek).getDay()]} ${timeOfDay(nextWeek)}`,
       wakeAt: nextWeek,
     });
   return presets;

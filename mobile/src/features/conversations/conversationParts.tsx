@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 
 import { CliLogo } from "../../components/glyphs/CliLogo";
 import { PrimaryButton } from "../../components/PrimaryButton";
@@ -38,8 +38,10 @@ import { picturesOfSteps, toolPicture } from "./conversationImageLogic";
 import { PlaceLight, useLitPlace } from "./placeLight";
 import { DisclosureGlyph, SideQuestionGlyph, ThoughtGlyph, ToolKindGlyph } from "./toolGlyphs";
 import {
+  knowledgeSearchSources,
   type ConversationAgentNotice,
   type ConversationSubagent,
+  type ConversationWorkflow,
 } from "../../../../packages/conversation-protocol/src/public";
 import { agentNoticeTitle, stepsLineCounts } from "../../../../packages/conversation-timeline/src/public";
 import {
@@ -50,18 +52,17 @@ import {
   laneStatus,
   subagentEnded,
   subagentStartFacts,
+  type SubagentTone,
 } from "./subagentLogic";
 import { cliForChatProvider } from "./launchLogic";
 import type { ChatSecretAsks } from "./SecretAskCard";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
 import { KnowledgeList, KnowledgeReadsRow, KnowledgeStepGlyph } from "./KnowledgeStepRows";
 import { knowledgeSearchHead, knowledgeSourceCount, knowledgeStepRuns } from "./knowledgeStepLogic";
-import {
-  knowledgeSearchSources,
-  type ConversationWorkflow,
-} from "../../../../packages/conversation-protocol/src/public";
 import type { usePhoneConversation } from "./usePhoneConversation";
 import { copy } from "../../../../src/shared/copy";
+import { errorMessage } from "../../../../src/shared/errors";
+import { basename } from "../../../../src/shared/paths";
 
 // The pieces the chat and its agent screens draw alike: a quiet tool step, a
 // run of steps that rests collapsed once settled, an agent's lane card and its
@@ -99,6 +100,48 @@ export type StepDetailSource = {
 // step. Only a finished step's detail is fetched at all: a running step shows
 // its output as the transcript brings it.
 const toolDetails = createToolDetailCache();
+
+/** What a reply's link that cannot be opened says. Held, so that an open document is not parsed again for a new handler. */
+function useLinkBlocked(onNotice: (message: string) => void): () => void {
+  return useCallback(() => onNotice(copy.phone.conversations.conversationParts.linkCannotBeOpened), [onNotice]);
+}
+
+/** The line that opens and closes what is under it: its words, and the chevron at its end. */
+function DisclosureLine({
+  open,
+  onToggle,
+  label,
+  end,
+  style,
+  children,
+}: {
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  label: string;
+  /** What stands before the chevron at the line's end. */
+  end?: ReactNode;
+  style?: ViewStyle;
+  children: ReactNode;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: open }}
+      hitSlop={space.xs}
+      onPress={() => onToggle(!open)}
+      style={({ pressed }) => [styles.step, style, pressed ? styles.pressed : null]}
+    >
+      {children}
+      <View style={[styles.end, end ? styles.noticeEnd : null]}>
+        {end}
+        <DisclosureGlyph open={open} color={colors.textDisabled} />
+      </View>
+    </Pressable>
+  );
+}
 
 /**
  * One step: its kind's glyph, a verb, the thing it acted on in mono, and how
@@ -228,7 +271,7 @@ export const ToolStepRow = memo(function ToolStepRow({
               key={index}
               image={index}
               images={source.images!}
-              picture={{ label: path.split(/[\\/]/u).at(-1) || path }}
+              picture={{ label: basename(path) }}
               toolUseId={tool.id}
             />
           ))
@@ -293,14 +336,7 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
     <View style={styles.steps}>
       {settled.length > 1 ? (
         <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={group.failed ? copy.phone.conversations.conversationParts.failed(summary, group.failed) : summary}
-            accessibilityState={{ expanded: open }}
-            hitSlop={space.xs}
-            onPress={() => setOpen(!open)}
-            style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
-          >
+          <DisclosureLine open={open} onToggle={setOpen} label={group.failed ? copy.phone.conversations.conversationParts.failed(summary, group.failed) : summary}>
             <ToolKindGlyph kind={group.kind} color={group.failed ? colors.toneError : colors.textSubtle} />
             <Text numberOfLines={1} style={styles.groupHead}>
               {group.head}
@@ -310,10 +346,7 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
               ) : null}
             </Text>
             {group.lines ? <LineCountPill counts={group.lines} label={lines} /> : null}
-            <View style={styles.end}>
-              <DisclosureGlyph open={open} color={colors.textDisabled} />
-            </View>
-          </Pressable>
+          </DisclosureLine>
           {open ? (
             <View style={styles.rail}>
               {settled.map((tool) => (
@@ -405,19 +438,11 @@ export const ThinkingRow = memo(function ThinkingRow({
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const preview = useMemo(() => (open ? "" : reasoningPreview(text)), [open, text]);
-  // Held, so an open thought is not parsed again for a new handler.
-  const onLinkBlocked = useCallback(() => onNotice(copy.phone.conversations.conversationParts.linkCannotBeOpened), [onNotice]);
+  const onLinkBlocked = useLinkBlocked(onNotice);
   const label = live ? copy.phone.conversations.conversationParts.thinkingNow : copy.phone.conversations.conversationParts.thinking;
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={preview ? `${label} ${preview}` : label}
-        accessibilityState={{ expanded: open }}
-        hitSlop={space.xs}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
-      >
+      <DisclosureLine open={open} onToggle={setOpen} label={preview ? `${label} ${preview}` : label}>
         <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
         <Text style={styles.groupHead}>{label}</Text>
         {preview ? (
@@ -425,10 +450,7 @@ export const ThinkingRow = memo(function ThinkingRow({
             {preview}
           </Text>
         ) : null}
-        <View style={styles.end}>
-          <DisclosureGlyph open={open} color={colors.textDisabled} />
-        </View>
-      </Pressable>
+      </DisclosureLine>
       {open ? (
         <View style={[styles.rail, styles.thought]}>
           <MarkdownDocument body={text} variant="chat" tone="muted" onLinkBlocked={onLinkBlocked} />
@@ -463,22 +485,16 @@ export const ReasoningBox = memo(function ReasoningBox({
   const [open, setOpen] = useState(true);
   const scroll = useRef<ScrollView>(null);
   const atEnd = useRef(true);
-  const onLinkBlocked = useCallback(() => onNotice(copy.phone.conversations.conversationParts.linkCannotBeOpened), [onNotice]);
+  const onLinkBlocked = useLinkBlocked(onNotice);
+  const toggle = (next: boolean) => {
+    if (next) atEnd.current = true;
+    setOpen(next);
+  };
   const label = copy.phone.conversations.conversationParts.reasoning;
   const preview = useMemo(() => (open ? "" : reasoningPreview(texts.at(-1) ?? "")), [open, texts]);
   return (
     <View style={styles.reasoningBox}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={preview ? `${label} ${preview}` : label}
-        accessibilityState={{ expanded: open }}
-        hitSlop={space.xs}
-        onPress={() => {
-          if (!open) atEnd.current = true;
-          setOpen(!open);
-        }}
-        style={({ pressed }) => [styles.step, styles.reasoningHead, pressed ? styles.pressed : null]}
-      >
+      <DisclosureLine open={open} onToggle={toggle} label={preview ? `${label} ${preview}` : label} style={styles.reasoningHead}>
         <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
         <Text style={styles.groupHead}>{live ? `${label}\u2026` : label}</Text>
         {preview ? (
@@ -486,10 +502,7 @@ export const ReasoningBox = memo(function ReasoningBox({
             {preview}
           </Text>
         ) : null}
-        <View style={styles.end}>
-          <DisclosureGlyph open={open} color={colors.textDisabled} />
-        </View>
-      </Pressable>
+      </DisclosureLine>
       {open ? (
         <ScrollView
           ref={scroll}
@@ -542,25 +555,15 @@ export function SideQuestionRow({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const onLinkBlocked = useCallback(() => onNotice(copy.phone.conversations.conversationParts.linkCannotBeOpened), [onNotice]);
+  const onLinkBlocked = useLinkBlocked(onNotice);
   return (
     <View style={styles.steps}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={copy.phone.conversations.conversationParts.sideQuestion(question)}
-        accessibilityState={{ expanded: open }}
-        hitSlop={space.xs}
-        onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
-      >
+      <DisclosureLine open={open} onToggle={setOpen} label={copy.phone.conversations.conversationParts.sideQuestion(question)}>
         <SideQuestionGlyph color={colors.toneWarn} />
         <Text numberOfLines={1} style={styles.groupHead}>
           <Text style={styles.sideQuestionLabel}>{copy.phone.conversations.conversationParts.sideQuestion2}</Text> · {question}
         </Text>
-        <View style={styles.end}>
-          <DisclosureGlyph open={open} color={colors.textDisabled} />
-        </View>
-      </Pressable>
+      </DisclosureLine>
       {open ? (
         <View style={styles.rail}>
           <Text selectable style={styles.sideQuestion}>
@@ -603,7 +606,7 @@ export function AgentNoticeRow({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
-  const onLinkBlocked = useCallback(() => onNotice(copy.phone.conversations.conversationParts.linkCannotBeOpened), [onNotice]);
+  const onLinkBlocked = useLinkBlocked(onNotice);
   const title = agentNoticeTitle(notice);
   const reply = notice.reply?.trim() ?? "";
   const time = at ? new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
@@ -619,28 +622,19 @@ export function AgentNoticeRow({
         {title}
         {notice.kind === "failed" && notice.reason ? <Text style={styles.errorInk}> · {notice.reason}</Text> : null}
       </Text>
-      <View style={[styles.end, styles.noticeEnd]}>
-        {time ? <Text style={styles.noticeTime}>{time}</Text> : null}
-        {reply ? <DisclosureGlyph open={open} color={colors.textDisabled} /> : null}
-      </View>
     </>
   );
+  const when = time ? <Text style={styles.noticeTime}>{time}</Text> : null;
   return (
     <View style={styles.steps}>
       {reply ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.phone.conversations.conversationParts.itsReply(title)}
-          accessibilityState={{ expanded: open }}
-          hitSlop={space.xs}
-          onPress={() => setOpen(!open)}
-          style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
-        >
+        <DisclosureLine open={open} onToggle={setOpen} label={copy.phone.conversations.conversationParts.itsReply(title)} end={when}>
           {head}
-        </Pressable>
+        </DisclosureLine>
       ) : (
         <View accessible accessibilityLabel={title} style={styles.step}>
           {head}
+          <View style={styles.end}>{when}</View>
         </View>
       )}
       {open && reply ? (
@@ -657,21 +651,76 @@ export function AgentNoticeRow({
   );
 }
 
-function StatusText({ lane, now, style }: { lane: AgentLane; now: number; style?: object }) {
+/** How an agent is doing. It is never cut for the agent's name: the name gives way. */
+function StatusText({ status }: { status: { text: string; tone: SubagentTone } }) {
   const styles = useThemedStyles(createStyles);
-  const tick = useSecondsClock(lane.status === "running");
-  const status = laneStatus(lane, Math.max(now, tick));
+  const tones = { working: styles.statusWorking, waiting: styles.warnInk, failed: styles.errorInk, quiet: null };
   return (
-    <Text
-      numberOfLines={1}
-      style={[
-        styles.status,
-        style,
-        status.tone === "working" ? styles.statusWorking : status.tone === "failed" ? styles.errorInk : null,
-      ]}
-    >
+    <Text numberOfLines={1} style={[styles.status, tones[status.tone]]}>
       {status.text}
     </Text>
+  );
+}
+
+function LaneStatus({ lane, now }: { lane: AgentLane; now: number }) {
+  const tick = useSecondsClock(lane.status === "running");
+  return <StatusText status={laneStatus(lane, Math.max(now, tick))} />;
+}
+
+/** A spoken agent: who it is, how it is doing, and its task where it has one. */
+const spokenLane = (lane: AgentLane, now: number) =>
+  [laneLabel(lane), laneStatus(lane, now).text, lane.task].filter(Boolean).join(", ");
+
+/** An agent's row on a Subagents list: its logo, who it is and how it is doing, its task, and a line on it. */
+function AgentRow({
+  label,
+  cli,
+  name,
+  status,
+  task,
+  line,
+  onOpen,
+  first,
+}: {
+  label: string;
+  cli: string | null;
+  name: string;
+  status: ReactNode;
+  task: string;
+  line: { text: string; error: boolean };
+  onOpen: () => void;
+  first: boolean;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onOpen}
+      style={({ pressed }) => [styles.agentRow, first ? null : styles.agentRowRule, pressed ? styles.pressed : null]}
+    >
+      <View style={styles.agentGlyph}>
+        <CliLogo cli={cli} size={26} />
+      </View>
+      <View style={styles.laneBody}>
+        <View style={styles.laneTop}>
+          <Text numberOfLines={1} style={styles.rowWho}>
+            {name}
+          </Text>
+          {status}
+        </View>
+        {task ? (
+          <Text numberOfLines={2} style={styles.rowWhat}>
+            {task}
+          </Text>
+        ) : null}
+        {line.text ? (
+          <Text numberOfLines={1} style={[styles.now, line.error ? styles.errorInk : null]}>
+            {line.text}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -697,7 +746,7 @@ export function AgentLaneCard({
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : undefined}
-      accessibilityLabel={`${laneLabel(lane)}, ${laneStatus(lane, now).text}${lane.task ? `, ${lane.task}` : ""}`}
+      accessibilityLabel={spokenLane(lane, now)}
       disabled={!onOpen}
       onPress={onOpen}
       style={({ pressed }) => [styles.lane, pressed ? styles.pressed : null]}
@@ -708,7 +757,7 @@ export function AgentLaneCard({
           <Text numberOfLines={1} style={styles.who}>
             {laneLabel(lane)}
           </Text>
-          <StatusText lane={lane} now={now} />
+          <LaneStatus lane={lane} now={now} />
         </View>
         {lane.task ? (
           <Text numberOfLines={1} style={styles.what}>
@@ -739,33 +788,17 @@ export function AgentListRow({
   first: boolean;
   cli: string | null;
 }) {
-  const styles = useThemedStyles(createStyles);
-  const detail = laneDetail(lane);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${laneLabel(lane)}: ${lane.task || "agent"}, ${laneStatus(lane, now).text}`}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.agentRow, first ? null : styles.agentRowRule, pressed ? styles.pressed : null]}
-    >
-      <View style={styles.agentGlyph}>
-        <CliLogo cli={cli} size={26} />
-      </View>
-      <View style={styles.laneBody}>
-        <View style={styles.laneTop}>
-          <Text numberOfLines={1} style={styles.rowWho}>
-            {laneLabel(lane)}
-          </Text>
-          <StatusText lane={lane} now={now} />
-        </View>
-        {lane.task ? <Text style={styles.rowWhat}>{lane.task}</Text> : null}
-        {detail.text ? (
-          <Text numberOfLines={1} style={[styles.now, detail.error ? styles.errorInk : null]}>
-            {detail.text}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
+    <AgentRow
+      label={spokenLane(lane, now)}
+      cli={cli}
+      name={laneLabel(lane)}
+      status={<LaneStatus lane={lane} now={now} />}
+      task={lane.task}
+      line={laneDetail(lane)}
+      onOpen={onOpen}
+      first={first}
+    />
   );
 }
 
@@ -804,24 +837,7 @@ export function SubagentStartRow({
       <Text numberOfLines={1} style={styles.groupHead}>
         {words}
       </Text>
-      {status ? (
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.status,
-            styles.statusKept,
-            status.tone === "working"
-              ? styles.statusWorking
-              : status.tone === "waiting"
-                ? styles.warnInk
-                : status.tone === "failed"
-                  ? styles.errorInk
-                  : null,
-          ]}
-        >
-          {status.text}
-        </Text>
-      ) : null}
+      {status ? <StatusText status={status} /> : null}
     </Pressable>
   );
 }
@@ -842,57 +858,22 @@ export function SubagentChatRow({
   onOpen: () => void;
   first: boolean;
 }) {
-  const styles = useThemedStyles(createStyles);
   const tick = useSecondsClock(!subagentEnded(subagent.status) && subagent.endedAt === undefined);
   const status = chatSubagentStatus(subagent, Math.max(now, tick));
   const name = chatSubagentName(subagent);
-  const task = subagent.task.trim() && subagent.task.trim() !== name ? subagent.task.trim() : "";
+  const task = subagent.task.trim() === name ? "" : subagent.task.trim();
+  const readOnly = subagent.readOnly ? copy.phone.conversations.conversationParts.readOnly : null;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[name, status.text, subagent.readOnly ? copy.phone.conversations.conversationParts.readOnly : null, task || null]
-        .filter(Boolean)
-        .join(", ")}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.agentRow, first ? null : styles.agentRowRule, pressed ? styles.pressed : null]}
-    >
-      <View style={styles.agentGlyph}>
-        <CliLogo cli={cliForChatProvider(subagent.providerId)} size={26} />
-      </View>
-      <View style={styles.laneBody}>
-        <View style={styles.laneTop}>
-          <Text numberOfLines={1} style={styles.rowWho}>
-            {name}
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.status,
-              styles.statusKept,
-              status.tone === "working"
-                ? styles.statusWorking
-                : status.tone === "waiting"
-                  ? styles.warnInk
-                  : status.tone === "failed"
-                    ? styles.errorInk
-                    : null,
-            ]}
-          >
-            {status.text}
-          </Text>
-        </View>
-        {task ? (
-          <Text numberOfLines={2} style={styles.rowWhat}>
-            {task}
-          </Text>
-        ) : null}
-        {subagent.readOnly || subagent.error ? (
-          <Text numberOfLines={1} style={[styles.now, subagent.error ? styles.errorInk : null]}>
-            {[subagent.readOnly ? copy.phone.conversations.conversationParts.readOnly : null, subagent.error ?? null].filter(Boolean).join(" · ")}
-          </Text>
-        ) : null}
-      </View>
-    </Pressable>
+    <AgentRow
+      label={[name, status.text, readOnly, task].filter(Boolean).join(", ")}
+      cli={cliForChatProvider(subagent.providerId)}
+      name={name}
+      status={<StatusText status={status} />}
+      task={task}
+      line={{ text: [readOnly, subagent.error].filter(Boolean).join(" · "), error: !!subagent.error }}
+      onOpen={onOpen}
+      first={first}
+    />
   );
 }
 
@@ -1004,12 +985,11 @@ const createStyles = (theme: Theme) => {
       ...typography.meta,
       fontSize: 12.5,
       marginLeft: "auto",
+      flexShrink: 0,
       color: colors.textSubtle,
       fontVariant: ["tabular-nums"],
     },
     statusWorking: { color: colors.toneGood, fontWeight: fontWeight.medium },
-    // A subagent's status is never cut for its name: the name gives way.
-    statusKept: { flexShrink: 0 },
     what: { ...typography.meta, fontSize: 13.5, color: colors.textMuted },
     now: { ...typography.meta, fontSize: 12.5, color: colors.textSubtle },
     agentRow: {
@@ -1044,7 +1024,6 @@ export const FailedTurnCard = memo(function FailedTurnCard({
   signIn?: PhoneChatSignIn;
 }) {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const words = copy.phone.conversations.conversationParts;
   return (
@@ -1059,19 +1038,9 @@ export const FailedTurnCard = memo(function FailedTurnCard({
       )}
       {detail ? (
         <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={words.failureDetailsOf(title)}
-            accessibilityState={{ expanded: open }}
-            hitSlop={space.xs}
-            onPress={() => setOpen(!open)}
-            style={({ pressed }) => [styles.step, pressed ? styles.pressed : null]}
-          >
+          <DisclosureLine open={open} onToggle={setOpen} label={words.failureDetailsOf(title)}>
             <Text style={styles.groupHead}>{words.failureDetails}</Text>
-            <View style={styles.end}>
-              <DisclosureGlyph open={open} color={colors.textDisabled} />
-            </View>
-          </Pressable>
+          </DisclosureLine>
           {open ? (
             <Text selectable style={styles.failedDetail}>
               {detail}
@@ -1118,7 +1087,7 @@ export function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
   const words = copy.phone.conversations.conversationParts;
   const openPage = (url: string) => void Linking.openURL(url).catch(() => undefined);
   const failed = (error: unknown) =>
-    setStep({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
+    setStep({ kind: "failed", message: errorMessage(error) });
 
   const start = async () => {
     setStep({ kind: "starting" });

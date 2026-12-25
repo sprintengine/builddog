@@ -21,7 +21,7 @@ import { fontWeight, radius, space, typography, type Theme, type ThemeColors } f
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
-import { cliForChatProvider } from "./conversationListLogic";
+import { cliForChatProvider } from "./launchLogic";
 import { ToolKindGlyph } from "./toolGlyphs";
 import {
   backgroundTaskWord,
