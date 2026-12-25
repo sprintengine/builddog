@@ -20,7 +20,9 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 ## Chats and conversations
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
-the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the projection and
+the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the height the list guesses for a row
+that is not drawn yet by the classes in `src/renderer/src/components/panels/agentChat/transcriptRowSize.ts`
+(`transcriptRowSize.test.ts`), the projection and
 folds in `packages/conversation-timeline/src/` (`conversationProjection.ts`, `turnFolds.ts`). Runtime:
 `src/main/conversation-runtime.ts`, providers in `src/main/providers/`. Transport (where the view's
 calls go, for every machine): `src/renderer/src/components/panels/agentChat/conversationTransport.ts`
