@@ -7652,6 +7652,11 @@ export const en = {
         tryAgain: 'Try again',
         keepItHere: 'Keep it here',
         moved: (title: string, machine: string) => `“${title}” continues on ${machine}`,
+        missingFiles: (names: readonly string[]) => {
+          const shown = names.slice(0, 3).join(', ')
+          const more = names.length - 3
+          return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
+        },
         couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
         mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
         machineNotConnected: (machine: string) => `${machine} is not connected.`,

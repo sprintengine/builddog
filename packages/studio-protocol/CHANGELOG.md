@@ -33,6 +33,13 @@
   switch on only for this. No existing member changes, so
   `STUDIO_PROTOCOL_VERSION` stays 1.
 
+### Added (a moved chat keeps its attached files)
+
+- The package that `chatTransfer.read` gives carries the files that the person
+  attached to the chat's messages, up to 25 MB each and 100 MB in all. The
+  result of `chatTransfer.arrive` names those that did not come along in
+  `missingFiles`, and leaves it out when there are none.
+
 ### Added (a moved chat keeps its settings)
 
 - The package that `chatTransfer.read` gives carries the chat's own Auto

@@ -5,7 +5,13 @@ import { dirname, join, relative } from 'node:path'
 import { afterEach, beforeEach, test } from 'vitest'
 
 import { noteUploadsSent } from '../../upload-references'
-import { createTailnetFileUploads, holdTailnetUpload, releaseTailnetUpload } from './tailnet-file-uploads'
+import {
+  createTailnetFileUploads,
+  holdTailnetUpload,
+  isMovedFile,
+  MOVED_FILES_OWNER,
+  releaseTailnetUpload,
+} from './tailnet-file-uploads'
 
 let root: string
 
@@ -30,6 +36,15 @@ test('a device id is a folder name, never a path', () => {
   const uploads = createTailnetFileUploads({ root })
   const place = uploads.place('../../elsewhere', 'a.txt')
   assert.ok(!relative(root, place.path).startsWith('..'), place.path)
+})
+
+test('only a file that came with a moved chat counts as one', () => {
+  const uploads = createTailnetFileUploads({ root })
+  const moved = uploads.place(MOVED_FILES_OWNER, 'plan.pdf').path
+  assert.ok(isMovedFile(root, moved))
+  assert.ok(!isMovedFile(root, uploads.place('device-1', 'plan.pdf').path))
+  assert.ok(!isMovedFile(root, `${dirname(moved)}/../../../plan.pdf`))
+  assert.ok(!isMovedFile(root, '/Users/dev/plan.pdf'))
 })
 
 test('removing a place removes its folder only', () => {

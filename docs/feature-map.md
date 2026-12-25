@@ -247,7 +247,8 @@ moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new a
 
 **Continue on another machine** (a chat's menu moves the chat, its branch and its uncommitted work to another machine
 that has the same repository): each machine's half is `src/server/chat-transfer/chat-transfer-domain.ts`, with the
-code in `transfer-git.ts` and the file that travels in `transfer-package.ts`; the transcript's half is `departChat` and
+code in `transfer-git.ts`, the files attached to its messages in `transfer-files.ts` and the file that travels in
+`transfer-package.ts`; the transcript's half is `departChat` and
 `receiveTranscript` in `src/main/conversation-runtime.ts`. The client carries it: `carryChat` and `keepChat` in
 `packages/client-runtime/src/chats/chatTransfer.ts`, used by
 `src/renderer/src/components/workspace/otherMachines/chatTransfers.ts` and, on the phone,

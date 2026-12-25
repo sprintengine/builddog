@@ -10,6 +10,7 @@ import {
   type StudioChatTransferPlace,
 } from '../../../packages/studio-protocol/src/public'
 import { agentPolicyRefusal } from '../../main/agent-policy'
+import { TAILNET_UPLOADS_DIRNAME } from '../../main/automation/tailnet/tailnet-file-uploads'
 import { runGitCommand } from '../../main/git-run'
 import { deepRedactLocalPaths } from '../../main/mobile/control/path-safety'
 import type { WorkspaceCreateRequest } from '../../main/workspace-registry-service'
@@ -27,6 +28,7 @@ import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } fr
 import type { StudioDatabase } from '../db/database'
 import { machinePolicy } from '../policy/machine-policy'
 import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
+import { packFiles, placeFiles } from './transfer-files'
 import { readTransferPackage, writeTransferPackage } from './transfer-package'
 import { errorMessage } from '../../shared/errors'
 
@@ -165,14 +167,14 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
   // What a stop left half done goes: a client asks for the package again, and sends its bytes from the start.
   const folder = join(deps.dataDir(), 'chat-transfers')
   const cleared = rm(folder, { recursive: true, force: true }).catch(() => undefined)
-  const fileOf = async (direction: 'out' | 'in', transferId: string, kind: 'package' | 'bundle') => {
+  const fileOf = async (direction: 'out' | 'in', transferId: string, kind: 'package' | 'bundle' | 'files') => {
     await cleared
     await mkdir(folder, { recursive: true, mode: 0o700 })
     return join(folder, `${transferId}.${direction}.${kind}`)
   }
   const dropFiles = async (direction: 'out' | 'in', transferId: string) => {
-    await rm(await fileOf(direction, transferId, 'package'), { force: true }).catch(() => undefined)
-    await rm(await fileOf(direction, transferId, 'bundle'), { force: true }).catch(() => undefined)
+    for (const kind of ['package', 'bundle', 'files'] as const)
+      await rm(await fileOf(direction, transferId, kind), { force: true }).catch(() => undefined)
   }
 
   type Stored = { id: string; workspace_id: string; agent_id: string; state: string; body: string }
@@ -248,6 +250,8 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       const { root, ...work } = await packWork({ folder, id: row.id, outFile: bundle })
       const inside = relative(await realpath(root), await realpath(folder))
       const cameBy = (await byChat(chat, 'in'))?.id
+      const attached = await fileOf('out', row.id, 'files')
+      const files = await packFiles({ events: left.events, root, tree: work.tree, outFile: attached })
       const bytes = await writeTransferPackage(
         await fileOf('out', row.id, 'package'),
         {
@@ -271,10 +275,13 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
           ...(cameBy ? { cameBy } : {}),
           events: left.events,
           attachments: await deps.readPictures(left.events),
+          ...files,
         },
+        attached,
         bundle,
       )
       await rm(bundle, { force: true })
+      await rm(attached, { force: true })
       row.body.left = {
         path: root,
         folder,
@@ -306,8 +313,9 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     const bundle = await fileOf('in', transferId, 'bundle')
     let undo: (() => Promise<void>) | null = null
     let workspaceId: string | null = null
+    let discardFiles: (() => void) | null = null
     try {
-      const manifest = await readTransferPackage(file, bundle)
+      const { manifest, filesAt } = await readTransferPackage(file, bundle)
       const { chat, work } = manifest
       const cli = cliForConversationProvider(chat.providerId)
       if (!cli) return refused('conflict', words().cliMissing(chat.providerId))
@@ -383,25 +391,39 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         ...(chat.highlight ? { highlight: chat.highlight } : {}),
       }
       if (Object.keys(choices).length > 0) deps.setChoices(workspaceId, choices)
+      const placed = await placeFiles({
+        packageFile: file,
+        filesAt,
+        manifest,
+        checkout: unpacked.path,
+        uploadsRoot: join(deps.dataDir(), TAILNET_UPLOADS_DIRNAME),
+      })
+      discardFiles = placed.discard
       const written = await runtime.receiveTranscript({
         key: { workspaceRoot: folderPath, workspaceId, agentId },
         providerId: chat.providerId,
         modelId: chat.modelId,
-        events: manifest.events,
+        events: placed.events,
         attachments: manifest.attachments,
         fromMachine: from.name,
       })
       if (!written.ok) throw new ChatTransferError(written.message)
-      const value: StudioChatTransferArrival = { workspaceId, agentId, branch: unpacked.branch }
+      const value: StudioChatTransferArrival = {
+        workspaceId,
+        agentId,
+        branch: unpacked.branch,
+        ...(placed.missing.length ? { missingFiles: placed.missing } : {}),
+      }
       await write('in', { id: transferId, workspaceId, agentId, state: 'arrived', body: value })
       undo = null
       workspaceId = null
+      discardFiles = null
       await dropFiles('in', transferId)
       // The answer does not wait for the turn that this starts.
       void deps
         .send(
           { workspaceId: value.workspaceId, agentId },
-          carryOnMessage(from.name, value.branch),
+          carryOnMessage(from.name, value.branch, placed.missing),
           `transfer:${transferId}`,
         )
         .catch((error: unknown) => deps.log(`A chat that moved here was not told to carry on: ${errorMessage(error)}`))
@@ -410,6 +432,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       if (error instanceof ChatTransferError) return refused('conflict', error.message)
       throw error
     } finally {
+      discardFiles?.()
       if (workspaceId) deps.removeWorkspace(workspaceId)
       if (undo) await undo().catch((error: unknown) => deps.log(`A move was not taken back whole: ${String(error)}`))
       await rm(bundle, { force: true }).catch(() => undefined)
@@ -488,11 +511,17 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
 }
 
 /** What a chat's agent is told when the chat has come to its machine. */
-function carryOnMessage(machine: string, branch: string | null): string {
+function carryOnMessage(machine: string, branch: string | null, missingFiles: readonly string[]): string {
+  const named = missingFiles.slice(0, 20).map((name) => JSON.stringify(name))
+  const more = missingFiles.length - named.length
   // not-copy: the agent reads this as its input, and the chat draws it as BuildDog's own message.
   return `This chat was just moved here from another machine (${machine}), with its conversation and its uncommitted work. ${
     branch
       ? `The work is on the branch ${branch}`
       : 'The work is on a detached HEAD, because its branch is checked out elsewhere here'
-  }, in the folder you are in now. Paths from before the move are the other machine's, files that git ignores did not come along, and nothing that ran there runs here. Continue where it left off. If nothing was left to do, say so in one line and wait.`
+  }, in the folder you are in now. Paths from before the move are the other machine's, files that git ignores did not come along, and nothing that ran there runs here. The files that the person attached are the exception: the conversation names each one by its path on this machine.${
+    named.length
+      ? ` These attached files did not come along, so nothing is at their paths: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
+      : ''
+  } Continue where it left off. If nothing was left to do, say so in one line and wait.`
 }

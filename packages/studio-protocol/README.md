@@ -266,7 +266,7 @@ method `createStudioRpcClient` builds from the same table.
 | `chatTransfer.cancel`              | operate  | `commandId`, `workspaceId`, `agentId`                    | `{}`                                             |
 | `chatTransfer.check`               | create   | `transferId`, `cli?`                                     | `{ arrived, refused?, name }`                    |
 | `chatTransfer.receive`             | create   | `transferId`, `commandId`, `offset`, `dataBase64`        | `{ received }`                                   |
-| `chatTransfer.arrive`              | create   | `transferId`, `commandId`, `bytes`, `workspaceId`, `from`| `{ workspaceId, agentId, branch }`               |
+| `chatTransfer.arrive`              | create   | `transferId`, `commandId`, `bytes`, `workspaceId`, `from`| `{ workspaceId, agentId, branch, … }`            |
 
 `conversation.fork` (`conversation-fork`) forks a chat at a reply
 (`side: 'assistant'`, `turnId`) or before one of the person's messages

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 
 import { safeUploadName, uploadOwnerDir } from '../../../server/web/web-uploads'
 import { uploadStillSent } from '../../upload-references'
@@ -31,6 +31,11 @@ import { uploadStillSent } from '../../upload-references'
 
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 export const TAILNET_UPLOADS_DIRNAME = 'tailnet-uploads'
+/**
+ * The owner of the files that came with a chat from another machine
+ * (chat-transfer/transfer-files.ts). No device has this id.
+ */
+export const MOVED_FILES_OWNER = 'chat-transfer'
 /** In an upload's folder while a held message carries its file. */
 const HELD_MARK = '.held'
 
@@ -115,6 +120,12 @@ function uploadFolderOf(root: string, path: string): string | null {
   const parts = inside.split(sep)
   if (parts.length !== 3 || parts.some((part) => !part || part === '..' || part === '.')) return null
   return join(root, parts[0]!, parts[1]!)
+}
+
+/** Whether `path` is where a file is kept that came with a chat from another machine. */
+export function isMovedFile(root: string, path: string): boolean {
+  const folder = uploadFolderOf(root, path)
+  return folder !== null && dirname(folder) === join(root, uploadOwnerDir(MOVED_FILES_OWNER))
 }
 
 /** Keep the upload at `path` through pruning while a held message carries it. False for a path that is no upload. */

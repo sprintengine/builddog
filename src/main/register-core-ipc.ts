@@ -19,7 +19,11 @@ import { registerClipboardIpc } from './ipc/clipboard-ipc'
 import { registerChatExportIpc } from './ipc/chat-export-ipc'
 import { getPluginRegistry } from './plugin-registry-instance'
 import { registerDiagnosticsIpc } from './ipc/diagnostics-ipc'
-import { createTailnetFileUploads, TAILNET_UPLOADS_DIRNAME } from './automation/tailnet/tailnet-file-uploads'
+import {
+  createTailnetFileUploads,
+  isMovedFile,
+  TAILNET_UPLOADS_DIRNAME,
+} from './automation/tailnet/tailnet-file-uploads'
 import { registerAttachedFilesIpc } from './ipc/attached-files-ipc'
 import { createAttachedFileRegistry, createAttachedFiles, createAttachedFileThumbnails } from './attached-files'
 import { registerFilesystemShellIpc } from './ipc/filesystem-shell-ipc'
@@ -136,11 +140,16 @@ export function registerCoreIpc(
   // Its writes wait a moment so a drop of many files is one; one still
   // waiting is written as the app goes.
   app.on('will-quit', () => attachedFileRegistry.flush())
-  const pastedText = createTailnetFileUploads({ root: join(app.getPath('userData'), TAILNET_UPLOADS_DIRNAME) })
+  const uploadsRoot = join(app.getPath('userData'), TAILNET_UPLOADS_DIRNAME)
+  const pastedText = createTailnetFileUploads({ root: uploadsRoot })
   registerAttachedFilesIpc(
     ipcMain,
     createAttachedFiles({
-      registry: attachedFileRegistry,
+      registry: {
+        ...attachedFileRegistry,
+        // One that came with a chat was attached on the machine that the chat came from.
+        has: (path) => attachedFileRegistry.has(path) || isMovedFile(uploadsRoot, path),
+      },
       placeFile: (name) => pastedText.place('this-computer', name),
       thumbnails: createAttachedFileThumbnails({
         platform: process.platform,

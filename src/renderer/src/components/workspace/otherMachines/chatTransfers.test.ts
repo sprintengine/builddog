@@ -110,6 +110,23 @@ test('only a connected machine with the repository is offered, and the chat open
   gone()
 })
 
+test('files that did not come along are named, also when the chat opens at once', async () => {
+  const studio = await setup()
+  const [machine] = chatTransferMachines(chat)!
+  studio.answers['chatTransfer.arrive'] = () => ({
+    workspaceId: 'new',
+    agentId: 'agent-new',
+    branch: null,
+    missingFiles: ['a.pdf', 'b.mov', 'c.zip', 'd.zip'],
+  })
+  const gone = noteChatInFront(chatTransferKey(chat), () => true)
+  await moveChatToMachine(chat, 'Fix it', machine!)
+  gone()
+  const [toast] = useToastStore.getState().toasts
+  assert.equal(toast?.tone, 'warn')
+  assert.match(toast?.description ?? '', /did not come along: a\.pdf, b\.mov, c\.zip and 1 more\. .*25 MB each/u)
+})
+
 test('a refusal says why and gives the chat back, and a move that was cut short can go on or be ended', async () => {
   const studio = await setup()
   const [machine] = chatTransferMachines(chat)!

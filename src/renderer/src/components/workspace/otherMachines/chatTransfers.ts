@@ -220,10 +220,14 @@ function settled(key: string, title: string, machine: string, environmentId: str
     return
   }
   const place = { environmentId, workspaceId: result.arrival.workspaceId }
-  if (inFront.get(key)?.()) return openTransferredChat(place)
+  const missing = result.arrival.missingFiles
+  const front = inFront.get(key)?.() ?? false
+  if (front) openTransferredChat(place)
+  if (front && !missing?.length) return
   showToast({
-    tone: 'good',
+    tone: missing?.length ? 'warn' : 'good',
     title: words.moved(title, machine),
-    actions: [{ id: 'open', label: words.open, run: () => openTransferredChat(place) }],
+    ...(missing?.length ? { description: words.missingFiles(missing) } : {}),
+    ...(front ? {} : { actions: [{ id: 'open', label: words.open, run: () => openTransferredChat(place) }] }),
   })
 }
