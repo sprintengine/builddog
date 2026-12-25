@@ -30,7 +30,6 @@ import type {
   TourSummary,
 } from './tours/tour-types'
 
-export type { ConversationPeek } from './conversation-peek'
 export type { HostedSource } from './hosted-sources-feed'
 
 // The build-identity shape a window reports; re-exported because it is part of

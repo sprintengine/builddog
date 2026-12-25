@@ -1,10 +1,6 @@
 import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_WORKSPACE_SYNC_CAPABILITY,
-  type StudioCapability,
-  type StudioMethod,
-  type StudioMethodParams,
-  type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
 import { StudioError } from '../../../../packages/client-runtime/src/public'
 import type { LifecycleState } from '../../../shared/lifecycle-state'
@@ -19,8 +15,10 @@ import type {
   WorkspaceSyncSnapshot,
 } from '../../../shared/workspace-sync'
 import { followWindowStudioPush } from './windowStudioPush'
-import { windowHasStudio, windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
+import { windowHasStudio } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The window's way to the desktop's workspace registry: the Studio protocol's
 // `workspaceSync.*` and its `workspaceSync.events` stream, the one-time
@@ -62,11 +60,6 @@ export function workspaceSyncReachable(_member: keyof WorkspaceSyncApi): boolean
 
 const UNSERVED = copy.studio.workspaceSync.thisCopyOfBuildDogDoes
 
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
 /** The workspace window this page is, as main named it in the page's address. */
 export function thisWorkspaceWindowId(): string {
   if (typeof window === 'undefined') return 'primary'
@@ -77,24 +70,8 @@ export function thisWorkspaceWindowId(): string {
   }
 }
 
-async function call<M extends StudioMethod>(
-  method: M,
-  params: StudioMethodParams<M>,
-  capability: StudioCapability = STUDIO_WORKSPACE_SYNC_CAPABILITY,
-): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(capability)) throw new Error(UNSERVED)
-  return client.request(method, params)
-}
-
-/** A write, under a command id of its own. */
-function act<M extends StudioMethod>(
-  method: M,
-  params: Omit<StudioMethodParams<M>, 'commandId'>,
-  capability?: StudioCapability,
-): Promise<StudioMethodResult<M>> {
-  return call(method, { ...params, commandId: randomId() } as StudioMethodParams<M>, capability)
-}
+const { call, act } = windowStudioAsk(STUDIO_WORKSPACE_SYNC_CAPABILITY, UNSERVED)
+const lifecycle = windowStudioAsk(STUDIO_CHAT_LIFECYCLE_CAPABILITY, UNSERVED)
 
 export const workspaceSyncApi: WorkspaceSyncApi = {
   workspaceSyncDispatch: async (command) =>
@@ -115,13 +92,13 @@ export const workspaceSyncApi: WorkspaceSyncApi = {
     }),
   workspaceMarkUnread: async (workspaceId) => {
     try {
-      const marked = await act('conversation.markUnread', { workspaceId }, STUDIO_CHAT_LIFECYCLE_CAPABILITY)
+      const marked = await lifecycle.act('conversation.markUnread', { workspaceId })
       return { ok: true, workspaceId, lastVisitedAt: marked.lastVisitedAt }
     } catch (error) {
       return {
         ok: false,
         code: error instanceof StudioError ? error.code : 'unavailable',
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
       }
     }
   },

@@ -36,14 +36,11 @@ import {
   type SkillSyncSourceOutcome,
   type SkillUninstallInput,
   type SkillUninstallOutcome,
-  type StudioMethod,
-  type StudioMethodParams,
-  type StudioMethodResult,
   type WorkspaceSkillsListInput,
   type WorkspaceSkillsListResult,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // The window's way to the skills and cards its Studio's agents are given: the
@@ -81,54 +78,38 @@ export type AgentSkillsApi = {
   ensureDefaultUserSkillsDir(): Promise<string>
 }
 
-const UNSERVED = copy.studio.agentSkills.thisCopyOfBuildDogIs
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function call<M extends StudioMethod>(method: M, params: StudioMethodParams<M>): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_AGENT_SKILLS_CAPABILITY)) throw new Error(UNSERVED)
-  return client.request(method, params)
-}
-
-const commandId = () => ({ commandId: randomId() })
+const { call, act } = windowStudioAsk(STUDIO_AGENT_SKILLS_CAPABILITY, copy.studio.agentSkills.thisCopyOfBuildDogIs)
 
 export { windowHasStudio } from './windowStudioClient'
 
 export const agentSkillsApi: AgentSkillsApi = {
   skillsListSources: () => call('skillSources.list', {}),
   skillsCheckSourceUpdates: () => call('skillSources.checkUpdates', {}),
-  skillsAddSource: (input) => call('skillSources.add', { ...input, ...commandId() }),
+  skillsAddSource: (input) => act('skillSources.add', input),
   skillsAddLocalSource: ({ path, replace }) =>
-    call('skillSources.addLocal', { folder: path, ...(replace ? { replace } : {}), ...commandId() }),
-  skillsRemoveSource: (input) => call('skillSources.remove', { ...input, ...commandId() }),
+    act('skillSources.addLocal', { folder: path, ...(replace ? { replace } : {}) }),
+  skillsRemoveSource: (input) => act('skillSources.remove', input),
   skillsGetScan: (input) => call('skills.scan', input),
   skillsReadFile: (input) => call('skills.readFile', input),
   skillsInstall: ({ sourceId, skillId, workspaceRoot, scope }) =>
-    call('skills.install', {
+    act('skills.install', {
       sourceId,
       skillId,
       ...(workspaceRoot === undefined ? {} : { workspaceFolder: workspaceRoot }),
       ...(scope ? { scope } : {}),
-      ...commandId(),
     }),
-  skillsUninstall: ({ workspaceRoot, dirName }) =>
-    call('skills.uninstall', { workspaceFolder: workspaceRoot, dirName, ...commandId() }),
+  skillsUninstall: ({ workspaceRoot, dirName }) => act('skills.uninstall', { workspaceFolder: workspaceRoot, dirName }),
   skillsSyncSource: ({ sourceId, workspaceRoot, mcpServers }) =>
-    call('skillSources.sync', {
+    act('skillSources.sync', {
       sourceId,
       workspaceFolder: workspaceRoot,
       ...(mcpServers ? { mcpServers } : {}),
-      ...commandId(),
     }),
   skillsSearch: (input) => call('skills.search', input),
   skillsListPopularRepos: () => call('skills.popularRepos', {}),
   skillsScanLinkedPlugin: (input) => call('skillPlugins.scanLinked', input),
-  skillsInstallPlugin: (input) => call('skillPlugins.install', { ...input, ...commandId() }),
-  skillsUninstallPlugin: (input) => call('skillPlugins.uninstall', { ...input, ...commandId() }),
+  skillsInstallPlugin: (input) => act('skillPlugins.install', input),
+  skillsUninstallPlugin: (input) => act('skillPlugins.uninstall', input),
   skillsListInstalledPlugins: ({ workspaceRoot }) =>
     call('skillPlugins.listInstalled', { workspaceFolder: workspaceRoot }),
   onSkillSourcesUpdated: (cb) =>
@@ -141,7 +122,7 @@ export const agentSkillsApi: AgentSkillsApi = {
   installedSkillsList: ({ workspaceRoot, ...cli }) =>
     call('installedSkills.list', { workspaceFolder: workspaceRoot, ...cli }),
   installedSkillRemove: ({ workspaceRoot, ...rest }) =>
-    call('installedSkills.remove', { workspaceFolder: workspaceRoot, ...rest, ...commandId() }),
+    act('installedSkills.remove', { workspaceFolder: workspaceRoot, ...rest }),
   workspaceSkillsList: ({ workspaceRoot, includeGlobal }) =>
     call('workspaceSkills.list', { workspaceFolder: workspaceRoot, ...(includeGlobal ? { includeGlobal } : {}) }),
   agentCapabilities: ({ workspaceRoot, pluginId, includeGlobal }) =>
@@ -151,6 +132,6 @@ export const agentSkillsApi: AgentSkillsApi = {
       ...(includeGlobal ? { includeGlobal } : {}),
     }),
   agentSkillAttach: ({ workspaceRoot, skillId }) =>
-    call('agentSkills.attach', { workspaceFolder: workspaceRoot, skillId, ...commandId() }),
-  ensureDefaultUserSkillsDir: async () => (await call('skills.ensureUserFolder', commandId())).folder,
+    act('agentSkills.attach', { workspaceFolder: workspaceRoot, skillId }),
+  ensureDefaultUserSkillsDir: async () => (await act('skills.ensureUserFolder', {})).folder,
 }

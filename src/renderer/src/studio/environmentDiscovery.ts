@@ -49,6 +49,7 @@ import {
   type EnvironmentTarget,
 } from './environmentStudio'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { machineSpellingOf } from '../../../shared/machine-spelling'
 
 // What this window reads of another environment before it starts a chat
@@ -90,7 +91,7 @@ const EPOCH_FACTS = [
 ] as const
 
 /** A listed workspace's row facts (`chat-rows`), each kept only when it reads as what it says. */
-export function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspaceRow {
+function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspaceRow {
   const row: MeshWorkspaceRow = {}
   for (const fact of EPOCH_FACTS) {
     const value = record[fact]
@@ -186,14 +187,10 @@ export type EnvironmentBrowse = {
  * chats' records its Studio keeps for this one (its welcome). One that does
  * not answer keeps nothing here; one that refuses this desktop says so.
  */
-export async function browseEnvironment(target: EnvironmentTarget): Promise<EnvironmentBrowse> {
-  return browseEnvironmentThrough(target, (work) => withEnvironmentStudio(target, work))
-}
-
-/** `browseEnvironment`, asked through the given connection (`environmentChats.ts` asks on the client it holds). */
-export async function browseEnvironmentThrough(
+export async function browseEnvironment(
   target: EnvironmentTarget,
-  ask: EnvironmentAsk,
+  /** How it is asked: `environmentChats.ts` asks on the client that it holds. */
+  ask: EnvironmentAsk = (work) => withEnvironmentStudio(target, work),
 ): Promise<EnvironmentBrowse> {
   const unanswered = { workspaces: [], takesFolder: false, grantScopes: [] }
   try {
@@ -548,10 +545,7 @@ export async function createEnvironmentChat(
         ...(files.length > 0 ? { files: files.map((path) => ({ path })) } : {}),
         ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
       })
-      .then(
-        (answer) => (answer.ok ? null : answer.message),
-        (error: unknown) => (error instanceof Error ? error.message : String(error)),
-      )
+      .then((answer) => (answer.ok ? null : answer.message), errorMessage)
     // A send is answered only when its turn ends, which can be many minutes
     // later. The chat has started once its feed shows the person's message,
     // so the window opens it then. A send that is refused before that, such

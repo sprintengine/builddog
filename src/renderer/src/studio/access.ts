@@ -9,7 +9,7 @@ import {
   type StudioLocalAppToolReach,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // The window's way to who may reach its Studio's agents from that machine:
@@ -42,35 +42,24 @@ export type AccessApi = {
   onStudioLocalAppsChanged(cb: (status: StudioLocalAppsStatus) => void): () => void
 }
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function served() {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_ACCESS_CAPABILITY)) throw new Error(copy.studio.access.thisCopyOfBuildDogDoes)
-  return client
-}
+const { call, act } = windowStudioAsk(STUDIO_ACCESS_CAPABILITY, copy.studio.access.thisCopyOfBuildDogDoes)
 
 export const accessApi: AccessApi = {
-  automationGetStatus: async () => (await served()).request('gateway.status', {}),
-  mcpHttpStatus: async () => (await served()).request('mcpHttp.status', {}),
-  mcpHttpCreate: async (name) => (await served()).request('mcpHttp.create', { name, commandId: commandId() }),
-  mcpHttpRevoke: async (id) => (await served()).request('mcpHttp.revoke', { id, commandId: commandId() }),
-  studioLocalAppsStatus: async () => (await served()).request('localApps.status', {}),
-  studioLocalAppsOffer: async (input) => (await served()).request('localApps.offer', { input, commandId: commandId() }),
-  studioLocalAppsCancelOffer: async (id) =>
-    (await served()).request('localApps.cancelOffer', { id, commandId: commandId() }),
-  studioLocalAppsRevoke: async (id) => (await served()).request('localApps.revoke', { id, commandId: commandId() }),
-  studioLocalAppsSetReach: async (id, reach) =>
-    (await served()).request('localApps.setReach', { id, reach, commandId: commandId() }),
+  automationGetStatus: () => call('gateway.status', {}),
+  mcpHttpStatus: () => call('mcpHttp.status', {}),
+  mcpHttpCreate: (name) => act('mcpHttp.create', { name }),
+  mcpHttpRevoke: (id) => act('mcpHttp.revoke', { id }),
+  studioLocalAppsStatus: () => call('localApps.status', {}),
+  studioLocalAppsOffer: (input) => act('localApps.offer', { input }),
+  studioLocalAppsCancelOffer: (id) => act('localApps.cancelOffer', { id }),
+  studioLocalAppsRevoke: (id) => act('localApps.revoke', { id }),
+  studioLocalAppsSetReach: (id, reach) => act('localApps.setReach', { id, reach }),
   onStudioLocalAppsChanged: (cb) =>
     followWindowStudioPush({
       topic: 'localApps.changed',
       params: {},
       capability: STUDIO_ACCESS_CAPABILITY,
       onPayload: cb,
-      reread: rereadOnReopen(async () => (await served()).request('localApps.status', {}), cb),
+      reread: rereadOnReopen(() => call('localApps.status', {}), cb),
     }),
 }

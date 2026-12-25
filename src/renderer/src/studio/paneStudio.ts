@@ -20,6 +20,7 @@ import {
   withEnvironmentStudio,
   type EnvironmentTarget,
 } from './environmentStudio'
+import { followOnHold } from './followOnHold'
 import { windowStudioClient } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 
@@ -96,7 +97,7 @@ export function distributionOfDrivePath(path: string): string | null {
 }
 
 /** Two machines, or a machine and this computer, named in one ask; or a machine path that names none. */
-export const MIXED_MACHINES = copy.studio.paneStudio.thatNamesFilesOnTwo
+const MIXED_MACHINES = copy.studio.paneStudio.thatNamesFilesOnTwo
 
 /** `machine` is the route of the machine an ask's folders are on. */
 type Where = { machine: string } | { machine: null } | { mixed: true }
@@ -135,7 +136,7 @@ function whereOf({ routes, local }: Named): Where {
 const paired = (route: string): boolean => pairedConnectionOf(route) !== null || route.startsWith('relay:')
 
 /** The machine a route reaches, named as the window names it. */
-export function machineTargetOf(route: string): EnvironmentTarget {
+function machineTargetOf(route: string): EnvironmentTarget {
   if (route.startsWith('ssh:')) return { route, name: copy.studio.paneStudio.theSSHMachine }
   if (route.startsWith('wsl:')) return { route, name: `WSL: ${route.slice('wsl:'.length)}` }
   const followed = followedEnvironmentTargets().find((target) => target.route === route)
@@ -237,32 +238,18 @@ export function followMachinePush<T extends StudioPushTopic>(input: {
   const route = machineRouteOfPath(input.path)
   if (!route) return () => undefined
   const hold = holdEnvironmentStudio(machineTargetOf(route))
-  let ended = false
-  let stop: (() => void) | null = null
-  hold.client.then(
+  const stop = followOnHold(
+    hold,
     (client) => {
-      if (ended || !client.supports(input.capability) || !studioGrantAllowsTopic(client.grant, input.topic)) return
+      if (!client.supports(input.capability) || !studioGrantAllowsTopic(client.grant, input.topic)) return null
       const spelling = paneSpellingOf(route, () => client.welcome.environment.driveMountRoot)
-      if (!spelling) return
-      stop = client.subscribe(input.topic, machinePanePathsIn(spelling, input.params), {
-        onPayload: input.onPayload,
-      })
+      if (!spelling) return null
+      return client.subscribe(input.topic, machinePanePathsIn(spelling, input.params), { onPayload: input.onPayload })
     },
-    () => undefined,
+    input.onReopen,
   )
-  let down = false
-  const unwatch = hold.onState((state) => {
-    if (state !== 'open') down = true
-    else if (down) {
-      down = false
-      input.onReopen()
-    }
-  })
   return () => {
-    if (ended) return
-    ended = true
-    stop?.()
-    unwatch()
+    stop()
     hold.release()
   }
 }

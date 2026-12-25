@@ -7,6 +7,7 @@ import { holdEnvironmentStudio } from './environmentStudio'
 import { wakeResidentsAt } from './residents'
 import { isWindowVisible } from '../utils/windowActivity'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // A chat's own container, as this window meets it (docs/design/container-chats.md):
 // stopped while its chat rests, so nothing in the background starts it, and
@@ -74,7 +75,7 @@ export async function installAgentInChatContainer(
   if (!container || typeof api.containerInstallAgent !== 'function') return null
   return api.containerInstallAgent(container.machine, cli).catch((error: unknown) => ({
     ok: false as const,
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   }))
 }
 
@@ -157,7 +158,7 @@ export async function chatContainerWorkOf(
   if (!container || typeof api.containerUnpushed !== 'function') return null
   const work = await api.containerUnpushed(container.machine).catch((error: unknown): ContainerUnpushed => ({
     ok: false,
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   }))
   return { machine: container.machine, work }
 }

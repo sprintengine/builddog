@@ -5,10 +5,6 @@ import {
   STUDIO_AGENT_REGISTRY_CAPABILITY,
   STUDIO_CUSTOM_AGENTS_CAPABILITY,
   STUDIO_MCP_SERVER_FORM_CAPABILITY,
-  type StudioCapability,
-  type StudioMethod,
-  type StudioMethodParams,
-  type StudioMethodResult,
 } from '../../../../packages/studio-protocol/src/public'
 import type {
   McpServerInput,
@@ -43,8 +39,10 @@ import type {
   TextGenerationSettings,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
+import { windowStudioAsk } from './windowStudioAsk'
 import { windowStudioClient } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The window's way to its Studio's agent CLIs and launch settings: the
 // Studio protocol's `cliRuntimes.*`, `cliVersions.*`, `cliModels.*`,
@@ -105,32 +103,13 @@ export type AgentSettingsApi = {
   cancelCommitMessageDraft(draftId: string): Promise<void>
 }
 
-const UNSERVED: Record<string, string> = {
-  [STUDIO_AGENT_RUNTIMES_CAPABILITY]:
-    'This copy of BuildDog is older than this app and does not manage its CLIs. Update it to use them here.',
-  [STUDIO_AGENT_SETTINGS_CAPABILITY]: 'This copy of BuildDog does not serve its launch settings.',
-}
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function call<M extends StudioMethod>(
-  capability: StudioCapability,
-  method: M,
-  params: StudioMethodParams<M>,
-): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(capability))
-    throw new Error(UNSERVED[capability] ?? copy.studio.agentSettings.thisCopyOfBuildDogDoes(method))
-  return client.request(method, params)
-}
-
-const runtimes = <M extends StudioMethod>(method: M, params: StudioMethodParams<M>) =>
-  call(STUDIO_AGENT_RUNTIMES_CAPABILITY, method, params)
-const settings = <M extends StudioMethod>(method: M, params: StudioMethodParams<M>) =>
-  call(STUDIO_AGENT_SETTINGS_CAPABILITY, method, params)
+const words = copy.studio.agentSettings
+const runtimes = windowStudioAsk(STUDIO_AGENT_RUNTIMES_CAPABILITY, words.doesNotManageItsCLIs)
+const settings = windowStudioAsk(STUDIO_AGENT_SETTINGS_CAPABILITY, words.doesNotServeItsLaunchSettings)
+const customAgents = windowStudioAsk(STUDIO_CUSTOM_AGENTS_CAPABILITY, words.thisCopyOfBuildDogDoes)
+const registry = windowStudioAsk(STUDIO_AGENT_REGISTRY_CAPABILITY, words.thisCopyOfBuildDogDoes)
+const mcpServers = windowStudioAsk(STUDIO_MCP_SERVER_FORM_CAPABILITY, words.thisCopyOfBuildDogDoes)
+const held = windowStudioAsk(STUDIO_HELD_SETTINGS_CAPABILITY, words.thisCopyOfBuildDogDoes)
 
 /** The program and machine a probe runs against; the models a person keeps are not the probe's to know. */
 function target(runtime: Runtime): { runtime?: CliRuntimeTarget } {
@@ -142,25 +121,20 @@ function target(runtime: Runtime): { runtime?: CliRuntimeTarget } {
   return Object.keys(picked).length > 0 ? { runtime: picked } : {}
 }
 
-function words(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export { windowHasStudio } from './windowStudioClient'
 
 export const agentSettingsApi: AgentSettingsApi = {
-  cliDetect: (cli, runtime) => runtimes('cliRuntimes.detect', { cli, ...target(runtime) }),
+  cliDetect: (cli, runtime) => runtimes.call('cliRuntimes.detect', { cli, ...target(runtime) }),
   cliInstallMethods: async (cli, runtime) =>
-    (await runtimes('cliRuntimes.installMethods', { cli, ...target(runtime) })).methods,
+    (await runtimes.call('cliRuntimes.installMethods', { cli, ...target(runtime) })).methods,
   cliInstall: (input, runtime) =>
-    runtimes('cliRuntimes.install', {
-      commandId: randomId(),
+    runtimes.act('cliRuntimes.install', {
       cli: input.cli,
       methodId: input.methodId,
       ...target(runtime),
     }),
-  cliUpdate: (cli, runtime) => runtimes('cliRuntimes.update', { commandId: randomId(), cli, ...target(runtime) }),
-  cliUpdateAll: () => runtimes('cliRuntimes.updateAll', { commandId: randomId() }),
+  cliUpdate: (cli, runtime) => runtimes.act('cliRuntimes.update', { cli, ...target(runtime) }),
+  cliUpdateAll: () => runtimes.act('cliRuntimes.updateAll', {}),
   onCliUpdateAllProgress: (cb) =>
     followWindowStudioPush({
       topic: 'cliRuntimes.updateAllProgress',
@@ -177,21 +151,21 @@ export const agentSettingsApi: AgentSettingsApi = {
     }),
   cliVersionAdvisories: async (input = {}) => {
     try {
-      return await runtimes('cliVersions.advisories', input)
+      return await runtimes.call('cliVersions.advisories', input)
     } catch (error) {
-      return { ok: false, message: words(error) }
+      return { ok: false, message: errorMessage(error) }
     }
   },
-  cliVersionChecksSetEnabled: (enabled) => runtimes('cliVersions.setEnabled', { commandId: randomId(), enabled }),
+  cliVersionChecksSetEnabled: (enabled) => runtimes.act('cliVersions.setEnabled', { enabled }),
   onCliVersionAdvisoriesChanged: (cb) =>
     followWindowStudioPush({
       topic: 'cliVersions.changed',
       params: {},
       capability: STUDIO_AGENT_RUNTIMES_CAPABILITY,
       onPayload: cb,
-      reread: rereadOnReopen(() => runtimes('cliVersions.advisories', {}), cb),
+      reread: rereadOnReopen(() => runtimes.call('cliVersions.advisories', {}), cb),
     }),
-  cliModelsDiscover: (input = {}) => settings('cliModels.discover', input),
+  cliModelsDiscover: (input = {}) => settings.call('cliModels.discover', input),
   onCliModelsChanged: (cb) =>
     followWindowStudioPush({
       topic: 'cliModels.changed',
@@ -199,29 +173,26 @@ export const agentSettingsApi: AgentSettingsApi = {
       capability: STUDIO_AGENT_SETTINGS_CAPABILITY,
       onPayload: cb,
       // What the Studio last found, within its freshness window: no probe is forced.
-      reread: rereadOnReopen(() => settings('cliModels.discover', {}), cb),
+      reread: rereadOnReopen(() => settings.call('cliModels.discover', {}), cb),
     }),
   customAgentsList: async () => {
     const client = await windowStudioClient()
     if (!client.supports(STUDIO_CUSTOM_AGENTS_CAPABILITY)) return null
     return (await client.request('customAgents.list', {})).agents
   },
-  customAgentsSave: (agent) =>
-    call(STUDIO_CUSTOM_AGENTS_CAPABILITY, 'customAgents.save', { commandId: randomId(), agent }),
+  customAgentsSave: (agent) => customAgents.act('customAgents.save', { agent }),
   customAgentsRemove: async (id) => {
-    await call(STUDIO_CUSTOM_AGENTS_CAPABILITY, 'customAgents.remove', { commandId: randomId(), id })
+    await customAgents.act('customAgents.remove', { id })
   },
-  mcpServersSave: (server) =>
-    call(STUDIO_MCP_SERVER_FORM_CAPABILITY, 'mcpServers.save', { commandId: randomId(), server }),
+  mcpServersSave: (server) => mcpServers.act('mcpServers.save', { server }),
   customAgentsRegistry: async () => {
     const client = await windowStudioClient()
     if (!client.supports(STUDIO_AGENT_REGISTRY_CAPABILITY)) return { agents: null }
     return client.request('customAgents.registry', {})
   },
-  customAgentsInstall: (agentId, version) =>
-    call(STUDIO_AGENT_REGISTRY_CAPABILITY, 'customAgents.install', { commandId: randomId(), agentId, version }),
-  launchSettingsGet: () => settings('launchSettings.get', {}),
-  launchSettingsUpdate: (patch) => settings('launchSettings.update', { commandId: randomId(), patch }),
+  customAgentsInstall: (agentId, version) => registry.act('customAgents.install', { agentId, version }),
+  launchSettingsGet: () => settings.call('launchSettings.get', {}),
+  launchSettingsUpdate: (patch) => settings.act('launchSettings.update', { patch }),
   onLaunchSettingsChanged: (cb) =>
     followWindowStudioPush({
       topic: 'launchSettings.changed',
@@ -229,7 +200,7 @@ export const agentSettingsApi: AgentSettingsApi = {
       capability: STUDIO_AGENT_SETTINGS_CAPABILITY,
       onPayload: cb,
       reread: rereadOnReopen(
-        () => settings('launchSettings.get', {}),
+        () => settings.call('launchSettings.get', {}),
         (snapshot) => {
           if (snapshot.record) cb(snapshot.record)
         },
@@ -237,31 +208,31 @@ export const agentSettingsApi: AgentSettingsApi = {
     }),
   generateChatTitle: async (request) => {
     try {
-      return await settings('textGeneration.chatTitle', request)
+      return await settings.call('textGeneration.chatTitle', request)
     } catch (error) {
-      return { ok: false, code: 'unavailable', message: words(error) }
+      return { ok: false, code: 'unavailable', message: errorMessage(error) }
     }
   },
-  heldSettings: () => call(STUDIO_HELD_SETTINGS_CAPABILITY, 'personSettings.held', {}),
+  heldSettings: () => held.call('personSettings.held', {}),
   onHeldSettingsChanged: (cb) =>
     followWindowStudioPush({
       topic: 'personSettings.changed',
       params: {},
       capability: STUDIO_HELD_SETTINGS_CAPABILITY,
       onPayload: cb,
-      reread: rereadOnReopen(() => call(STUDIO_HELD_SETTINGS_CAPABILITY, 'personSettings.held', {}), cb),
+      reread: rereadOnReopen(() => held.call('personSettings.held', {}), cb),
     }),
   setTextGenerationSettings: async (chosen) => {
-    await settings('textGeneration.setSettings', { commandId: randomId(), settings: chosen })
+    await settings.act('textGeneration.setSettings', { settings: chosen })
   },
   draftCommitMessage: async (request) => {
     try {
-      return await settings('commitMessage.draft', request)
+      return await settings.call('commitMessage.draft', request)
     } catch (error) {
-      return { ok: false, code: 'unavailable', message: words(error) }
+      return { ok: false, code: 'unavailable', message: errorMessage(error) }
     }
   },
   cancelCommitMessageDraft: async (draftId) => {
-    await settings('commitMessage.cancel', { draftId })
+    await settings.call('commitMessage.cancel', { draftId })
   },
 }

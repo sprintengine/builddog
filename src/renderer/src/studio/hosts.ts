@@ -8,7 +8,7 @@ import { distroOfHostId } from '../../../shared/execution-host'
 import { machineSpellingOf } from '../../../shared/machine-spelling'
 import { withEnvironmentStudio } from './environmentStudio'
 import { followWindowStudioPush } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // The machines this computer offers (this one, and on Windows its WSL
@@ -30,15 +30,11 @@ export type HostsApi = {
   onHostsChanged(cb: () => void): () => void
 }
 
-async function served() {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_EXECUTION_HOSTS_CAPABILITY)) throw new Error(copy.studio.hosts.thisCopyOfBuildDogDoes)
-  return client
-}
+const { call } = windowStudioAsk(STUDIO_EXECUTION_HOSTS_CAPABILITY, copy.studio.hosts.thisCopyOfBuildDogDoes)
 
 export const hostsApi: HostsApi = {
-  hostsList: async (options = {}) =>
-    (await served()).request('hosts.list', {
+  hostsList: (options = {}) =>
+    call('hosts.list', {
       ...(options.refresh ? { refresh: true } : {}),
       ...(options.all ? { all: true } : {}),
     }),

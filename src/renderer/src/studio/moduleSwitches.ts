@@ -2,7 +2,6 @@ import type { StudioModuleSummary } from '../../../../packages/studio-protocol/s
 import { extensionsApi } from './extensions'
 import { windowModuleLifecycle } from './moduleLifecycle'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
-import { copy } from '../../../shared/copy'
 
 // The person's module switches, as the window's Studio holds them. The Studio
 // keeps each switch and starts or stops what runs there (`extension.setEnabled`);
@@ -102,8 +101,6 @@ export function createStudioModuleSwitches(deps: {
   }
 }
 
-const NO_STUDIO = copy.studio.moduleSwitches.thisWindowHasNoBuildDog
-
 let shared: StudioModuleSwitches | null = null
 
 /**
@@ -120,10 +117,7 @@ export function windowModuleSwitches(store: ModuleSwitchStore): StudioModuleSwit
   const switches = createStudioModuleSwitches({
     store,
     list: () => extensionsApi.listStudioModules(),
-    setEnabled: async (moduleId, enabled) => {
-      const answer = lifecycle ? await lifecycle.setEnabled(moduleId, enabled) : null
-      return answer ?? { ok: false, message: NO_STUDIO }
-    },
+    setEnabled: lifecycle.setEnabled,
   })
   watchWindowStudio(window.api, () => {
     if (windowStudioState(window.api) === 'open') void switches.refresh()

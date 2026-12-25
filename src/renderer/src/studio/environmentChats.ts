@@ -1,4 +1,5 @@
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { StudioError, type StudioClient, type StudioClientState } from '../../../../packages/client-runtime/src/public'
 import {
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
@@ -18,7 +19,7 @@ import type { ConversationEvent, ConversationSessionSummary } from '../../../sha
 import type { MeshConversation, MeshConversationAccess } from '../../../shared/tailnet-mesh'
 import { createStudioChatServices } from '../components/panels/agentChat/studioChat'
 import { windowActivity, type WindowActivity } from '../utils/windowActivity'
-import { listEnvironmentChatsThrough } from './environmentChatRecords'
+import { listEnvironmentChats } from './environmentChatRecords'
 import {
   ANSWER_GRACE_MS,
   listFailureOf,
@@ -31,7 +32,7 @@ import {
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from './environmentChatSnapshots'
 import { cachedRowsOf, windowEnvironmentChatsCache, type EnvironmentChatsCache } from './environmentChatsCache'
 import { rememberEnvironment } from './forgottenEnvironments'
-import { browseEnvironmentThrough, type EnvironmentBrowse } from './environmentDiscovery'
+import { browseEnvironment, type EnvironmentBrowse } from './environmentDiscovery'
 import {
   environmentRefusal,
   holdEnvironmentStudio,
@@ -120,13 +121,7 @@ export type EnvironmentRows = {
   /** What this device may do with its chats, as its newest list said. Absent before a list. */
   access?: MeshConversationAccess
   /** What of its chats' records its Studio keeps for this one, as the newest browse that reached it said. */
-  chatRecord?: {
-    lifecycle: boolean
-    unwatchPullRequest: boolean
-    move?: boolean
-    regenerateTitle?: boolean
-    transfer?: boolean
-  }
+  chatRecord?: EnvironmentBrowse['chatRecord']
   /** Epoch ms of the newest read that listed its chats (or got a refusal that is the answer); absent before one. */
   listedAt?: number
   /**
@@ -298,18 +293,19 @@ export function createEnvironmentChatSource(
     if (hold) return hold
     const taken = holdOf(target)
     hold = taken
+    // A connection says that it is open just before it hands its client over:
+    // that first open is told once, when the client is here to be asked.
+    let handedOver = false
     stopState = taken.onState((next) => {
       const wasOpen = state === 'open'
       state = next
-      if (next === 'open' && !wasOpen) {
-        tellId()
-        for (const listener of [...openListeners]) listener()
-      }
+      if (next === 'open' && !wasOpen && handedOver) tellOpen()
       if (next !== 'open') markStale()
     })
     taken.client.then(
       (client) => {
         if (hold !== taken) return
+        handedOver = true
         current = client
         if (snapshot.refusal) {
           const { refusal: _cleared, ...rest } = snapshot
@@ -317,8 +313,7 @@ export function createEnvironmentChatSource(
         }
         if (client.state === 'open') {
           state = 'open'
-          tellId()
-          for (const listener of [...openListeners]) listener()
+          tellOpen()
         }
         const letGo = () => {
           if (hold !== taken) return
@@ -336,6 +331,11 @@ export function createEnvironmentChatSource(
       },
     )
     return taken
+  }
+
+  const tellOpen = (): void => {
+    tellId()
+    for (const listener of [...openListeners]) listener()
   }
 
   const release = (): void => {
@@ -538,11 +538,10 @@ export function createEnvironmentChatSource(
     let failed = false
     let notAnswered = false
     void (async () => {
-      const result = wantBrowse ? await browseEnvironmentThrough(target, ask) : null
+      const result = wantBrowse ? await browseEnvironment(target, ask) : null
       // Its chats too, once it has answered. A device that may not read them,
       // or a Studio that does not serve them, lists none.
-      const listed =
-        wantList && (result === null || result.reachable) ? await listEnvironmentChatsThrough(target, ask) : null
+      const listed = wantList && (result === null || result.reachable) ? await listEnvironmentChats(target, ask) : null
       // A paired desktop's chat containers, read with its own chats. A read that fails keeps the last list.
       const containers =
         listed?.ok && parseEnvironmentRoute(target.route)?.kind === 'tailnet'
@@ -627,7 +626,7 @@ export function createEnvironmentChatSource(
       .catch((error: unknown) => {
         failed = true
         notAnswered = true
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorMessage(error)
         publishRows((rows) => ({
           ...rows,
           loading: false,
@@ -699,14 +698,8 @@ export function createEnvironmentChatSource(
       (kept) => {
         if (!kept || readLive || closed) return
         // Drawn where nothing has been read yet; a read that answers replaces it.
-        publishRows((rows) => ({
-          ...rows,
-          browse: rows.browse ?? kept.browse,
-          ...(rows.conversations || !kept.conversations ? {} : { conversations: kept.conversations }),
-          ...(rows.access !== undefined || kept.access === undefined ? {} : { access: kept.access }),
-          ...(rows.chatRecord || !kept.chatRecord ? {} : { chatRecord: kept.chatRecord }),
-          ...(rows.listedAt !== undefined || kept.listedAt === undefined ? {} : { listedAt: kept.listedAt }),
-        }))
+        const { listAskedAt: _askedAt, ...known } = kept
+        publishRows((rows) => ({ ...known, ...rows, browse: rows.browse ?? known.browse }))
       },
       () => undefined,
     )
@@ -743,12 +736,9 @@ export function createEnvironmentChatSource(
   const follow = (): void => {
     if (following || closed) return
     const stopSessions = readsSessions
-      ? services.sessions.onLifecycleEvent(
-          (event) => {
-            if (movesSessionList(event)) schedule()
-          },
-          () => read(),
-        )
+      ? services.sessions.onLifecycleEvent((event) => {
+          if (movesSessionList(event)) schedule()
+        })
       : () => undefined
     const stopChanges =
       services.followPush?.({
@@ -757,9 +747,11 @@ export function createEnvironmentChatSource(
         capability: STUDIO_CONVERSATIONS_CAPABILITY,
         onPayload: (change) => noteChange(change.what === 'workspaces' ? 'browse' : 'conversations'),
       }) ?? (() => undefined)
-    // The first open is the first read's; each one after is the environment back, which may have missed a push.
+    // The first open is the first read's, which waits on it; each one after is
+    // the environment back, which may have missed a push.
     let opened = false
     const stopOpen = watchOpen(() => {
+      if (opened || !reading) read()
       if (opened) noteChange(...EVERY_PART)
       opened = true
     })
@@ -783,6 +775,15 @@ export function createEnvironmentChatSource(
     }
     read()
     readRows()
+  }
+  const unfollow = (): void => {
+    if (timer !== null) clearTimeout(timer)
+    timer = null
+    if (changeTimer !== null) clearTimeout(changeTimer)
+    changeTimer = null
+    clearUnanswered()
+    following?.()
+    following = null
   }
 
   return {
@@ -814,13 +815,7 @@ export function createEnvironmentChatSource(
     watchOpen,
     rest() {
       if (closed) return
-      if (timer !== null) clearTimeout(timer)
-      timer = null
-      if (changeTimer !== null) clearTimeout(changeTimer)
-      changeTimer = null
-      clearUnanswered()
-      following?.()
-      following = null
+      unfollow()
       release()
       markStale()
     },
@@ -828,18 +823,12 @@ export function createEnvironmentChatSource(
       if (closed) return
       closed = true
       tellId()
-      if (timer !== null) clearTimeout(timer)
-      timer = null
-      if (changeTimer !== null) clearTimeout(changeTimer)
-      changeTimer = null
-      clearUnanswered()
+      unfollow()
       // What was read is kept for the next start, not lost with the source.
       if (saveTimer !== null) {
         clearTimeout(saveTimer)
         save()
       }
-      following?.()
-      following = null
       listeners.clear()
       openListeners.clear()
       release()

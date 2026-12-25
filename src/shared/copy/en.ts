@@ -14453,6 +14453,9 @@ export const en = {
     // src/renderer/src/studio/agentSettings.ts
     agentSettings: {
       thisCopyOfBuildDogDoes: (method: unknown) => `This copy of BuildDog can’t do that (${method}).`,
+      doesNotManageItsCLIs:
+        'This copy of BuildDog is older than this app and does not manage its CLIs. Update it to use them here.',
+      doesNotServeItsLaunchSettings: 'This copy of BuildDog does not serve its launch settings.',
     },
     // src/renderer/src/studio/environmentChatSnapshots.ts
     environmentChatSnapshots: {
@@ -14549,10 +14552,6 @@ export const en = {
     // src/renderer/src/studio/moduleLifecycle.ts
     moduleLifecycle: {
       thisCopyOfBuildDogDoes: 'This copy of BuildDog can’t run extensions.',
-    },
-    // src/renderer/src/studio/moduleSwitches.ts
-    moduleSwitches: {
-      thisWindowHasNoBuildDog: 'This window isn’t connected to BuildDog, so it can’t turn features on or off.',
     },
     // src/renderer/src/studio/schedules.ts
     schedules: {

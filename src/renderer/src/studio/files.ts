@@ -18,9 +18,9 @@ import {
 import { isMachinePath, plainPathOf } from '../../../shared/machine-paths'
 import { followWindowStudioPush } from './windowStudioPush'
 import { askStudioAtPath, askStudioOfPaths, followMachinePush } from './paneStudio'
-import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { uploadInPieces } from './uploadInPieces'
 import { copy } from '../../../shared/copy'
+import { randomId } from '../../../shared/random-id'
 
 // The window's way to the files on its Studio's machine: the Studio protocol's
 // `files.*` methods by path and the `files.watchPath` stream, over the
@@ -45,7 +45,6 @@ export type FilesApi = {
   ): Promise<StudioFileSearchResult>
   searchContent(rootPath: string, query: string, options?: { limit?: number }): Promise<ContentSearchResult>
   cancelContentSearch(): Promise<void>
-  cancelFileSearch(channel?: string): Promise<void>
   readfile(path: string): Promise<string>
   /** `purpose: 'attach'`: read to be attached to a message, under the attachment's ceiling rather than the preview's. */
   readImageDataUrl(path: string, options?: { purpose?: 'attach' }): Promise<string>
@@ -74,8 +73,6 @@ export type FilesApi = {
   saveCapture(folderPath: string, input: { name: string; dataBase64: string }): Promise<string>
   createFile(parentDir: string, name: string): Promise<string>
   createDir(parentDir: string, name: string): Promise<string>
-  /** As `createDir`, but a folder already there (and any missing parents) is fine. */
-  ensureDir(parentDir: string, name: string): Promise<string>
   renamePath(sourcePath: string, nextName: string): Promise<string>
   movePath(sourcePath: string, destinationDir: string): Promise<string>
   /** A copy beside its name's others (`a copy.txt`) in the destination. */
@@ -94,11 +91,6 @@ export type FilesApi = {
 }
 
 const UNSERVED = copy.studio.files.thisCopyOfBuildDogDoes
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
 
 /** Ask the Studio on the machine the path is on: the window's own, or an SSH machine's (`paneStudio.ts`). */
 function call<M extends StudioMethod>(
@@ -132,9 +124,6 @@ export const filesApi: FilesApi = {
     call('files.searchContent', { rootPath, query, ...(options.limit === undefined ? {} : { limit: options.limit }) }),
   cancelContentSearch: async () => {
     await call('files.cancelContentSearch', {})
-  },
-  cancelFileSearch: async (channel) => {
-    await call('files.cancelSearch', channel === undefined ? {} : { channel }, mention)
   },
   readfile: async (path) => (await call('files.readText', { path })).text,
   readImageDataUrl: async (path, options = {}) =>
@@ -181,8 +170,6 @@ export const filesApi: FilesApi = {
     (await call('files.createFile', { commandId: randomId(), parentPath, name })).path,
   createDir: async (parentPath, name) =>
     (await call('files.createDirectory', { commandId: randomId(), parentPath, name })).path,
-  ensureDir: async (parentPath, name) =>
-    (await call('files.createDirectory', { commandId: randomId(), parentPath, name, existing: 'keep' })).path,
   renamePath: async (path, name) => (await call('files.rename', { commandId: randomId(), path, name })).path,
   movePath: async (path, toFolder) => (await call('files.move', { commandId: randomId(), path, toFolder })).path,
   copyPath: async (path, toFolder) =>
@@ -201,6 +188,11 @@ export const filesApi: FilesApi = {
   },
   watchPath: async (path, cb, options = {}) => {
     const params = { path, ...(options.includeIgnored === true ? { includeIgnored: true } : {}) }
+    // The stream replays nothing: what changed while the connection was down is
+    // never heard. Back up, the watcher is told to read everything again
+    // (`overflow`), as it is for a burst too large to list, so an editor or a
+    // tree is not left showing a file as it was.
+    const rereadAll = () => cb({ eventType: 'rename', path: null, paths: [], overflow: true })
     // A folder on another machine is watched there, by its own Studio. A
     // folder that is not there is refused by that Studio, and its views go on
     // without a watch, as they do here.
@@ -223,8 +215,7 @@ export const filesApi: FilesApi = {
                 }
               : event,
           ),
-        // Back up, the watcher is told to read everything again, as below.
-        onReopen: () => cb({ eventType: 'rename', path: null, paths: [], overflow: true }),
+        onReopen: rereadAll,
       })
       return async () => stop()
     }
@@ -236,26 +227,9 @@ export const filesApi: FilesApi = {
       params,
       capability: STUDIO_FILE_SYSTEM_CAPABILITY,
       onPayload: cb,
+      onReopen: rereadAll,
     })
-    // The stream replays nothing: what changed while the window's connection
-    // was down is never heard. Back up, the watcher is told to read everything
-    // again (`overflow`), as it is for a burst too large to list, so an editor
-    // or a tree is not left showing a file as it was.
-    const api = typeof window === 'undefined' ? undefined : window.api
-    let down = false
-    const unwatch = api
-      ? watchWindowStudio(api, () => {
-          if (windowStudioState(api) !== 'open') down = true
-          else if (down) {
-            down = false
-            cb({ eventType: 'rename', path: null, paths: [], overflow: true })
-          }
-        })
-      : () => undefined
-    return async () => {
-      unwatch()
-      stop()
-    }
+    return async () => stop()
   },
   defaultWorkspaceParentDir: async () => (await call('files.defaultWorkspaceParent', {})).path,
 }
