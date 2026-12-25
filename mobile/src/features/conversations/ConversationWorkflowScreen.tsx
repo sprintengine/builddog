@@ -61,7 +61,7 @@ export function ConversationWorkflowScreen({
   if (!live || !workflow)
     return (
       <Screen title={words.workflow} onBack={onBack} {...(back ? { backLabel: back } : {})}>
-        <Text style={styles.meta}>{live ? words.notInChat : copy.phone.conversations.conversationAgentScreen.subagent}</Text>
+        <Text style={styles.meta}>{live ? words.notInChat : copy.phone.conversations.conversationAgentsScreen.openTheChatToFollow}</Text>
       </Screen>
     );
   const board = workflowBoard(workflow);
@@ -243,7 +243,7 @@ function AgentSheet({
       accessibilityRole={laneId ? "button" : undefined}
       disabled={!laneId}
       onPress={() => laneId && onOpen(laneId)}
-      style={styles.agentRow}
+      style={({ pressed }) => [styles.agentRow, pressed ? styles.pressed : null]}
     >
       <CliLogo cli={cli} size={iconSize.md} />
       <View style={styles.agentText}>
