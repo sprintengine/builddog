@@ -1,6 +1,6 @@
-import { keepTestApprovalsIn } from '../../../tests/studio-database'
+import { keepTestApprovalsIn, removeTestFolder } from '../../../tests/studio-database'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -59,8 +59,8 @@ vi.mock('../../server/extensions/frames/frame-document', async (importOriginal) 
 // over the protocol is src/seams/moduleLifecycleSeam.test.ts.
 
 const dirs: string[] = []
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await removeTestFolder(dir)
 })
 
 /** A kernel that loaded nothing, and a registry nobody reported. */
