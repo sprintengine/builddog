@@ -46,6 +46,15 @@ vi.mock('../../hooks/useTerminalSessions', () => ({
 }))
 vi.mock('../workspace/useConversationPullRequests', () => ({ useConversationPullRequests: () => ({}) }))
 
+// Every file row draws its glyph once, so the glyph counts the rows drawn.
+const drawn = vi.hoisted(() => ({ files: [] as string[] }))
+vi.mock('./FileTypeGlyph', () => ({
+  FileTypeGlyph: ({ name }: { name?: string }) => {
+    if (name) drawn.files.push(name)
+    return null
+  },
+}))
+
 import CommandPalette from './CommandPalette'
 vi.mock('../../studio/agentSkills', () => import('../../studio/agentSkills.double'))
 
@@ -213,4 +222,23 @@ test('arrowing back to the first row of a group brings its name into view too', 
   scrolled.mockClear()
   await key('ArrowDown')
   expect(scrolled.mock.contexts).toEqual([options()[1]])
+})
+
+test('moving the highlight draws the row it left and the row it reached, and no other', async () => {
+  await render()
+  searchFiles.mockResolvedValueOnce(files(Array.from({ length: 40 }, (_, index) => `row-${index}.ts`)))
+  await type('r')
+  await settle()
+  expect(options()).toHaveLength(40)
+
+  drawn.files = []
+  await key('ArrowDown')
+  expect(drawn.files.sort()).toEqual(['row-0.ts', 'row-1.ts'])
+
+  drawn.files = []
+  await act(async () => {
+    options()[20]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+  })
+  expect(highlighted()).toEqual([options()[20]])
+  expect(drawn.files.sort()).toEqual(['row-1.ts', 'row-20.ts'])
 })
