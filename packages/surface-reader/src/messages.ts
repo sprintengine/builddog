@@ -49,20 +49,6 @@ export type SurfaceActionMessage = {
   }
 }
 
-/**
- * The one template key that is not a path: it keys the items by their
- * position. Only A2UI translated from the basic catalogue, which names no key,
- * uses it; an item keyed so does not keep its state when the list is reordered.
- */
-export const POSITION_KEY = '@index'
-
-/**
- * The mark that the basic catalogue's translator puts on a template that it
- * keys by position. A symbol cannot come from JSON, so a worker cannot write
- * it: a template keyed by position that does not carry it is refused.
- */
-export const POSITIONAL = Symbol('a template keyed by position')
-
 /** Whether a message was applied, or the sentence that says why it was refused. The surface is unchanged by a refusal. */
 export type SurfaceApplied = { ok: true } | { ok: false; error: string }
 
@@ -158,8 +144,8 @@ function templateProblem(components: readonly WireComponent[]): string | null {
     const name = JSON.stringify(component.id.slice(0, 64))
     if (typeof template.key !== 'string' || template.key.length === 0)
       return `The template of component ${name} names no key: a template names the path, relative to each item, whose value identifies the item.`
-    if (template.key === POSITION_KEY && (template as { [POSITIONAL]?: true })[POSITIONAL] !== true)
-      return `The template of component ${name} keys its items by position, which only A2UI written for the basic catalogue may do; a template names the path, relative to each item, whose value identifies the item.`
+    if (template.key === '@index')
+      return `The template of component ${name} keys its items by position, so an item would lose its state when the list is reordered; a template names the path, relative to each item, whose value identifies the item.`
     const extra = Object.keys(template).find((field) => !['componentId', 'path', 'key'].includes(field))
     if (extra !== undefined)
       return `The template of component ${name} has a field ${JSON.stringify(extra.slice(0, 64))}; a template has only componentId, path and key.`

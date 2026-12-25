@@ -63,7 +63,6 @@ import {
   type SurfaceFileTarget,
 } from './functions.js'
 import {
-  POSITION_KEY,
   fitsSurfaceLimits,
   isActingFunction,
   isPlainObject,
@@ -470,12 +469,7 @@ function locate(steps: readonly Step[], model: DataModel, start = ''): string | 
     }
     const list: unknown = model.get(pointer || '/')
     if (!Array.isArray(list)) return null
-    const index =
-      step.keyPath === POSITION_KEY
-        ? Number(step.key) < list.length
-          ? Number(step.key)
-          : -1
-        : indexOfKey(list, step.keyPath, step.key)
+    const index = indexOfKey(list, step.keyPath, step.key)
     if (index < 0) return null
     pointer = `${pointer}/${index}`
   }
@@ -1059,10 +1053,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       else if (type === 'Lane' && owner.board && typeof props.id === 'string') {
         const list = raw.children
         const record: LaneRecord = {
-          list:
-            isTemplate(list) && list.key !== POSITION_KEY && !list.key.startsWith('/')
-              ? keyedPath(list.path, scope)
-              : null,
+          list: isTemplate(list) && !list.key.startsWith('/') ? keyedPath(list.path, scope) : null,
           keyPath: isTemplate(list) ? list.key : null,
           count: isBinding(raw.count) ? keyedPath(raw.count['@path'], scope) : null,
           cards: [],
@@ -1143,17 +1134,15 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           let unkeyed = false
           // The key path is read once for the list, not once for each item. A relative one is walked in each
           // item; an absolute one, which names the same value for every item, is read from the root.
-          const keySegments = list.key === POSITION_KEY ? [] : pathSegments(list.key)
+          const keySegments = pathSegments(list.key)
           const keyFrom = list.key.startsWith('/') ? () => current.dataModel.get('/') : null
           ;(Array.isArray(items) ? items : []).forEach((item, index) => {
             // Every item is charged, a skipped one too, so many references to one long list are refused, and
             // reading its key is charged by the key path's segments.
             charge(1 + keySegments.length)
             const itemPath = `${base === '/' ? '' : base}/${index}`
-            // `@index` keys by position: only A2UI translated from the basic catalogue, which names no key, uses it.
-            // Any other key is a path in the item, read straight from the data: it is the cheapest read there is.
-            const itemKey = list.key === POSITION_KEY ? index : valueAt(keyFrom ? keyFrom() : item, keySegments)
-            const keyText = asKey(itemKey)
+            // The key is read straight from the data: it is the cheapest read there is.
+            const keyText = asKey(valueAt(keyFrom ? keyFrom() : item, keySegments))
             if (keyText === null) {
               unkeyed = true
               return

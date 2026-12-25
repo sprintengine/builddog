@@ -814,18 +814,6 @@ export const en = {
     },
   },
   extensions: {
-    // packages/surface-reader/src/basic-catalog.ts: what a surface written for the
-    // basic A2UI catalogue shows in place of a component that BuildDog cannot draw.
-    // The host passes these to the translator.
-    basicCatalog: {
-      image: 'Images from a web address can’t be shown here.',
-      video: 'Videos can’t be shown here.',
-      audioPlayer: 'Audio can’t be played here.',
-      modal: 'Dialogs that open from a button can’t be shown here yet.',
-      dateTimeInput: 'This date and time field can’t be shown here.',
-      severalChoices: 'Picking several options at once isn’t possible here.',
-      unknown: (type: unknown) => `A ${type} can't be shown here.`,
-    },
     // src/renderer/src/components/extensions/buildExtensionPaletteProvider.ts
     buildExtensionPaletteProvider: {
       buildYourOwnExtension: 'Build your own extension',
