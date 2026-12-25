@@ -11,6 +11,7 @@ import { useChangelists } from '../../../hooks/useChangelists'
 import { useWorkspaceTerminalSessions } from '../../../hooks/useTerminalSessions'
 import { defaultDiffChangelistId } from '../../../utils/diffChangelistDefault'
 import { paneKindRetainsPanel } from './paneKinds'
+import { PanelUnavailable } from './PanelUnavailable'
 import { FloatingPlayerChrome, useFloatRect } from './FloatingPlayer'
 import { clientSupports } from '../../../clientCapabilities'
 import { AgentEdge, EmptyState, OpenInWindowGlyph, OutlineButton, PrimaryButton } from '../../ui'
@@ -86,8 +87,6 @@ export function hiddenBrowserLayerStyle(recording: boolean): React.CSSProperties
   return recording ? BEHIND_APP_LAYER_STYLE : OFFSCREEN_LAYER_STYLE
 }
 
-// The explicit, labelled unavailable state (never a silently blank surface) —
-// the same copy WorkspaceLayout shows for a disabled or stale FlexLayout tab.
 /** An extension's panel in a pane: one whose chat is on another machine asks that machine for a panel this window lacks. */
 function PaneExtensionPanel({
   extensionKey,
@@ -113,22 +112,7 @@ function PaneExtensionPanel({
   )
 }
 
-function PaneUnavailable() {
-  return (
-    <div
-      role="note"
-      aria-label={appCopy.workspace.pane.workspacePaneBody.panelUnavailable}
-      className="flex h-full flex-col items-center justify-center gap-1 bg-[color:var(--bg-surface)] px-6 text-center"
-    >
-      <p className="text-meta font-medium text-[color:var(--text-strong)]">
-        {appCopy.workspace.pane.workspacePaneBody.panelUnavailable}
-      </p>
-      <p className="max-w-xs text-micro leading-5 text-[color:var(--text-muted)]">
-        {appCopy.workspace.pane.workspacePaneBody.itsFeatureMayBeOff}
-      </p>
-    </div>
-  )
-}
+const UNAVAILABLE = <PanelUnavailable className="bg-[color:var(--bg-surface)]" />
 
 /**
  * Where a popped-out tab's body would be. The body is mounted in the tab's own
@@ -163,6 +147,33 @@ function PanePoppedOutPlaceholder({ workspaceId, tab }: { workspaceId: string; t
   )
 }
 
+type DiffTabState = NonNullable<WorkspacePaneTab['diff']>
+
+/** Writes what a Diff tab keeps of its viewer to the tab, as it is in the store now; a write that changes nothing is skipped. */
+function useDiffWriter(workspaceId: string, tabId: string) {
+  return useCallback(
+    (patch: (diff: DiffTabState) => DiffTabState) => {
+      const store = useWorkspaceStore.getState()
+      const current = chatViewOfWorkspace(store, workspaceId)?.paneState?.tabs.find((t) => t.id === tabId)
+      if (!current?.diff) return
+      const next = patch(current.diff)
+      if (JSON.stringify(next) === JSON.stringify(current.diff)) return
+      store.updatePaneTab(workspaceId, tabId, { diff: next })
+    },
+    [workspaceId, tabId],
+  )
+}
+
+/** The branch step the viewer has open, kept with the tab so coming back to it does not start on the whole branch. */
+function useKeptStep(workspaceId: string, tab: WorkspacePaneTab) {
+  const writeDiff = useDiffWriter(workspaceId, tab.id)
+  const keepStep = useCallback(
+    (kept: NonNullable<DiffTabState['kept']>) => writeDiff((diff) => ({ ...diff, kept })),
+    [writeDiff],
+  )
+  return { keptStep: tab.diff?.kept ?? null, keepStep }
+}
+
 /**
  * The Diff tab on a chat's changes on a paired machine, read from that machine
  * (`conversation-changes`): the same viewer, stepping through the same branch,
@@ -178,7 +189,7 @@ function PairedDiffTab({
   onDiffCountChange,
 }: {
   workspaceId: string
-  paired: NonNullable<NonNullable<WorkspacePaneTab['diff']>['paired']>
+  paired: NonNullable<DiffTabState['paired']>
   tab: WorkspacePaneTab
   active: boolean
   onDiffCountChange?: (count: number | null) => void
@@ -193,17 +204,7 @@ function PairedDiffTab({
       }),
     [connectionId, remoteWorkspaceId, agentId, machineName, route],
   )
-  // The step the viewer has open, kept as the local tab keeps it.
-  const keptStep = tab.diff?.kept ?? null
-  const keepStep = useCallback(
-    (kept: NonNullable<NonNullable<WorkspacePaneTab['diff']>['kept']>) => {
-      const store = useWorkspaceStore.getState()
-      const current = chatViewOfWorkspace(store, workspaceId)?.paneState?.tabs.find((t) => t.id === tab.id)
-      if (!current?.diff || JSON.stringify(current.diff.kept) === JSON.stringify(kept)) return
-      store.updatePaneTab(workspaceId, tab.id, { diff: { ...current.diff, kept } })
-    },
-    [workspaceId, tab.id],
-  )
+  const { keptStep, keepStep } = useKeptStep(workspaceId, tab)
   // The tab follows the chat's own checkout, so a diff in another repository
   // (a worktree, a submodule) is not drawn from it.
   if (tab.diff?.reveal?.elsewhere)
@@ -304,42 +305,25 @@ function PaneDiffTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tourCurrent?.id, tourCurrent?.playing, tourOffer],
   )
-  const writeTourFields = useCallback(
-    (patch: (diff: NonNullable<WorkspacePaneTab['diff']>) => NonNullable<WorkspacePaneTab['diff']>) => {
-      const store = useWorkspaceStore.getState()
-      const current = chatViewOfWorkspace(store, workspaceId)?.paneState?.tabs.find((t) => t.id === tab.id)
-      if (!current?.diff) return
-      const next = patch(current.diff)
-      if (JSON.stringify(next) === JSON.stringify(current.diff)) return
-      store.updatePaneTab(workspaceId, tab.id, { diff: next })
-    },
-    [workspaceId, tab.id],
-  )
+  const writeDiff = useDiffWriter(workspaceId, tab.id)
   const takeOffer = useCallback(
     () =>
-      writeTourFields((diff) => {
+      writeDiff((diff) => {
         const { tourOffer: _taken, ...rest } = diff
         return rest
       }),
-    [writeTourFields],
+    [writeDiff],
   )
   const keepCurrent = useCallback(
     (current: { id: string; playing: boolean } | null) =>
-      writeTourFields((diff) => {
+      writeDiff((diff) => {
         const { tour: _previous, ...rest } = diff
         return current ? { ...rest, tour: current } : rest
       }),
-    [writeTourFields],
+    [writeDiff],
   )
 
-  // The branch step the viewer has open, kept the same way, so coming back to
-  // the tab does not put it back on the whole branch.
-  const keptStep = tab.diff?.kept ?? null
-  const keepStep = useCallback(
-    (kept: NonNullable<NonNullable<WorkspacePaneTab['diff']>['kept']>) =>
-      writeTourFields((diff) => ({ ...diff, kept })),
-    [writeTourFields],
-  )
+  const { keptStep, keepStep } = useKeptStep(workspaceId, tab)
 
   return (
     <DiffViewer
@@ -408,7 +392,7 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
       return selectModuleEnabled(moduleOverrides, 'dev-tools') ? (
         <FileExplorer workspaceId={workspaceId} />
       ) : (
-        <PaneUnavailable />
+        UNAVAILABLE
       )
     case 'git': {
       // Git is a host-registered panel (git-module.ts); the pane renders the
@@ -417,15 +401,11 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
       return GitPanel && selectModuleEnabled(moduleOverrides, 'git') ? (
         <GitPanel workspaceId={workspaceId} />
       ) : (
-        <PaneUnavailable />
+        UNAVAILABLE
       )
     }
     case 'terminal':
-      return tab.terminalId ? (
-        <PlainTerminalPanel workspaceId={workspaceId} terminalId={tab.terminalId} />
-      ) : (
-        <PaneUnavailable />
-      )
+      return tab.terminalId ? <PlainTerminalPanel workspaceId={workspaceId} terminalId={tab.terminalId} /> : UNAVAILABLE
     case 'browser':
       // A browser tab has no browser pane to drive; it shows the server's dev
       // servers through previews instead (phase 9 spec, 3.6).
@@ -450,63 +430,37 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
           paneTabId={tab.id}
         />
       ) : (
-        <PaneUnavailable />
+        UNAVAILABLE
       )
     case 'diff': {
+      if (!selectModuleEnabled(moduleOverrides, 'git')) return UNAVAILABLE
       // The opener's repository wins: the Git panel can be showing a worktree
       // scope that is not the workspace's own checkout, and re-deriving one
       // here opened the tab on a different repository than the row came from.
-      // The derived root is the fallback for a Diff tab opened from the pane's
-      // own + menu, which names no repository at all.
-      // A chat on a paired machine: its changes are read from there.
-      const paired = tab.diff?.paired
-      if (paired)
-        return selectModuleEnabled(moduleOverrides, 'git') ? (
-          <PairedDiffTab
-            workspaceId={workspaceId}
-            paired={paired}
-            tab={tab}
-            active={active}
-            onDiffCountChange={onDiffCountChange}
-          />
-        ) : (
-          <PaneUnavailable />
-        )
-      const fallback = tab.diff?.repoRoot
-        ? null
-        : defaultDiffSource({
-            recordRoot: diffRepoRoot,
-            recorded,
-            listedFolder: paneFolder.folderPath,
-            listed: listedChat,
-          })
-      if (fallback?.kind === 'paired')
-        return selectModuleEnabled(moduleOverrides, 'git') ? (
-          <PairedDiffTab
-            workspaceId={workspaceId}
-            paired={fallback.paired}
-            tab={tab}
-            active={active}
-            onDiffCountChange={onDiffCountChange}
-          />
-        ) : (
-          <PaneUnavailable />
-        )
-      const repoRoot = tab.diff?.repoRoot ?? (fallback?.kind === 'repo' ? fallback.repoRoot : null)
-      return repoRoot && selectModuleEnabled(moduleOverrides, 'git') ? (
-        <PaneDiffTab
-          workspaceId={workspaceId}
-          repoRoot={repoRoot}
-          tab={tab}
-          active={active}
-          onDiffCountChange={onDiffCountChange}
-        />
+      // The derived source is the fallback for a Diff tab opened from the
+      // pane's own + menu, which names no repository at all. A chat on a
+      // paired machine has its changes read from there.
+      const asked = tab.diff
+      const source = asked?.paired
+        ? { kind: 'paired' as const, paired: asked.paired }
+        : asked?.repoRoot
+          ? { kind: 'repo' as const, repoRoot: asked.repoRoot }
+          : defaultDiffSource({
+              recordRoot: diffRepoRoot,
+              recorded,
+              listedFolder: paneFolder.folderPath,
+              listed: listedChat,
+            })
+      if (!source) return UNAVAILABLE
+      const shared = { workspaceId, tab, active, onDiffCountChange }
+      return source.kind === 'paired' ? (
+        <PairedDiffTab paired={source.paired} {...shared} />
       ) : (
-        <PaneUnavailable />
+        <PaneDiffTab repoRoot={source.repoRoot} {...shared} />
       )
     }
     default:
-      return <PaneUnavailable />
+      return UNAVAILABLE
   }
 }
 
@@ -525,7 +479,7 @@ type WorkspacePaneBodyProps = {
 
 export function WorkspacePaneBody({ workspaceId, tabs, visible, fill, onDiffCountChange }: WorkspacePaneBodyProps) {
   const floatingTab = tabs.find((tab) => tab.floating && paneKindFloats(tab.kind)) ?? null
-  const floatRect = useFloatRect(workspaceId, floatingTab)
+  const floatRect = useFloatRect(floatingTab)
   const recordingTabIds = useRecordingTabIds()
   const agentPresentTabIds = useAgentPresentTabIds(workspaceId, tabs)
   // Each tab is drawn over its slot in the layout, where the layout has it

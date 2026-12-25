@@ -243,22 +243,12 @@ export function layoutTemplateOfModel(
   return layout
 }
 
-function templateTools(layout: ChatLayoutRow): ChatLayoutTool[] {
-  const tools: ChatLayoutTool[] = []
-  const walk = (node: ChatLayoutRow | ChatLayoutStrip) => {
-    if (node.type === 'row') node.children.forEach(walk)
-    else for (const tool of node.tools) if (!tools.includes(tool)) tools.push(tool)
-  }
-  walk(layout)
-  return tools
-}
-
 /**
  * The name a new template is offered: its tools in words, as the templates
  * that ship with the app are named, numbered past any name already taken.
  */
 export function defaultLayoutTemplateName(layout: ChatLayoutRow, taken: readonly string[]): string {
-  const tools = templateTools(layout)
+  const tools = [...new Set(templatePaneTools(layout))]
   const base = tools.length > 0 ? words.list(tools.map((tool) => words.tools[tool])) : words.conversationOnly
   const takenNames = new Set(taken.map((name) => name.toLowerCase()))
   if (!takenNames.has(base.toLowerCase())) return base

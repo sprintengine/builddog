@@ -16,6 +16,7 @@ import { environmentStatus } from '../../../../../../packages/client-runtime/src
 import { retryEnvironment } from '../../../hooks/useEnvironments'
 import { usePairedMachineName } from '../../../hooks/useMachineIdentity'
 import { tailnetApi } from '../../../studio/tailnet'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 
 // The account menu's Remote page:
@@ -137,7 +138,7 @@ function ConnectedDeviceRow({ device, now }: { device: TailnetLiveDevice; now: n
       showToast({
         tone: 'error',
         title: copy.workspace.topbar.remotePopover.couldNotRevoke(device.deviceName),
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     } finally {
       setRevoking(false)
@@ -241,7 +242,7 @@ function MachineRow({
       showToast({
         tone: 'error',
         title: copy.workspace.topbar.remotePopover.couldNotCheck(name),
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     } finally {
       setRetrying(false)
@@ -263,7 +264,7 @@ function MachineRow({
       showToast({
         tone: 'error',
         title: copy.workspace.topbar.remotePopover.couldNotDisconnect(name),
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       })
     } finally {
       setForgetting(false)

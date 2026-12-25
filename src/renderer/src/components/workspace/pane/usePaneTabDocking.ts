@@ -24,13 +24,6 @@ import { notifyPaneSlotsMoved } from './paneSlots'
 // opened anywhere (a command, an agent, the "+" of a strip) gets a
 // tab where its kind is docked, and a tool closed anywhere loses its tab.
 
-/**
- * Removes a tab the store already let go of. `hide` marks it so the layout's
- * close handler does not close it a second time (WorkspaceLayout's
- * `hideTabWithoutCleanupRef`).
- */
-type RemoveQuietly = (model: Model, nodeId: string) => void
-
 // The strip that a tab opened now should land in: the one whose "+" the person
 // pressed. It holds only while `open` runs. The store reveals what it opened
 // before `open` returns, so the layout docks it, or moves it, in that time.
@@ -52,7 +45,9 @@ function askedStrip(model: Model, workspaceId: WorkspaceId): TabSetNode | null {
   return node instanceof TabSetNode ? node : null
 }
 
-function syncPaneTabs(model: Model, workspaceId: WorkspaceId, removeQuietly: RemoveQuietly): void {
+// A tab removed here is one the store already let go of. The model's own
+// doAction does not reach the layout's close handler, so nothing closes twice.
+function syncPaneTabs(model: Model, workspaceId: WorkspaceId): void {
   const store = useWorkspaceStore.getState()
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState
   const tabs = pane?.tabs ?? []
@@ -64,7 +59,7 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId, removeQuietly: Rem
     // A floating player is the page's place until it docks: its tab leaves
     // the layout, and comes back then.
     if (tab.floating) {
-      if (node) removeQuietly(model, node.getId())
+      if (node) model.doAction(Actions.deleteTab(node.getId()))
       continue
     }
     if (node) {
@@ -76,7 +71,7 @@ function syncPaneTabs(model: Model, workspaceId: WorkspaceId, removeQuietly: Rem
     else dockTab(model, paneTabJson(tab, label), docks[tab.kind] ?? DEFAULT_PANE_DOCKS[tab.kind], false)
   }
   const open = new Set(tabs.map((tab) => tab.id))
-  for (const [id, node] of nodes) if (!open.has(id)) removeQuietly(model, node.getId())
+  for (const [id, node] of nodes) if (!open.has(id)) model.doAction(Actions.deleteTab(node.getId()))
 }
 
 // A chat's first open file goes where open files were last docked, so files
@@ -97,7 +92,6 @@ function dockKindOfNode(workspaceId: WorkspaceId, node: TabNode): PaneDockKind |
 export function usePaneTabDocking(
   workspaceId: WorkspaceId,
   model: Model | null,
-  removeQuietly: RemoveQuietly,
 ): (model: Model, action: Action) => void {
   const paneState = useWorkspaceStore((s) => chatViewOfWorkspace(s, workspaceId)?.paneState)
 
@@ -105,7 +99,7 @@ export function usePaneTabDocking(
     if (!model) return
     const target = takePaneReveal(workspaceId)
     if (!target) return
-    syncPaneTabs(model, workspaceId, removeQuietly)
+    syncPaneTabs(model, workspaceId)
     const nodeId = paneTabNodeId(target)
     // A tool that is only ever open once was already somewhere else. The "+"
     // that asked for it brings it into its own strip.
@@ -114,13 +108,13 @@ export function usePaneTabDocking(
     if (strip && node instanceof TabNode && node.getParent() !== strip)
       model.doAction(Actions.moveNode(nodeId, strip.getId(), DockLocation.CENTER, -1, true))
     revealNode(model, nodeId)
-  }, [model, removeQuietly, workspaceId])
+  }, [model, workspaceId])
 
   // Every change to the tools, made before the next paint so a tool never
   // shows a frame without its tab.
   useLayoutEffect(() => {
-    if (model) syncPaneTabs(model, workspaceId, removeQuietly)
-  }, [model, paneState, removeQuietly, workspaceId])
+    if (model) syncPaneTabs(model, workspaceId)
+  }, [model, paneState, workspaceId])
 
   // A request to bring one forward; one made before this layout was drawn
   // is taken now.

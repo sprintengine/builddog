@@ -3,7 +3,6 @@ import { test } from 'vitest'
 
 import type { WorkspacePaneState } from '../../../../../../shared/workspace'
 import {
-  AGENT_DRIVING_GRACE_MS,
   AGENT_SESSION_QUIET_MS,
   createAgentBrowserTracker,
   shouldFloatAgentOpen,
@@ -71,16 +70,6 @@ test('a Close on one tab does not hold another', () => {
   const tracker = createAgentBrowserTracker()
   tracker.dismiss('page', 0)
   assert.equal(tracker.isSuppressed('other', 0), false)
-})
-
-test('a page counts as driven while the agent holds it and for a moment after', () => {
-  const tracker = createAgentBrowserTracker()
-  assert.equal(tracker.isDriving('page', 0), false)
-  tracker.observe('page', 'agent', 0)
-  assert.equal(tracker.isDriving('page', 60_000), true, 'held is driven, however long')
-  tracker.observe('page', 'none', 60_000)
-  assert.equal(tracker.isDriving('page', 60_000 + AGENT_DRIVING_GRACE_MS), true)
-  assert.equal(tracker.isDriving('page', 60_000 + AGENT_DRIVING_GRACE_MS + 1), false)
 })
 
 const offScreen = () => false

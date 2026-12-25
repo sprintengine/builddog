@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react'
 
 import type { BrowserController } from '../../../../../../shared/browser'
-import { AGENT_CURSOR_LINGER_MS, cursorPlacement, cursorVisible, type AgentCursorEvent } from './agentCursor'
+import {
+  AGENT_CURSOR_LINGER_MS,
+  AGENT_CURSOR_PATH,
+  cursorPlacement,
+  cursorVisible,
+  type AgentCursorEvent,
+} from './agentCursor'
 
 // Where the agent's hand is (browser-pane follow-up 2): an arrow drawn over the
 // guest at the point the control layer is about to click, scroll or move to.
@@ -60,7 +66,7 @@ export function AgentBrowserCursor({ tabId, scale, controller }: AgentBrowserCur
       ) : null}
       <svg viewBox="0 0 16 16" className="icon-md drop-shadow-sm" aria-hidden="true">
         <path
-          d="M2 1.5 L2 12.5 L5 9.8 L7.2 14.5 L9.4 13.5 L7.2 8.9 L11 8.9 Z"
+          d={AGENT_CURSOR_PATH}
           fill="var(--accent-primary)"
           stroke="var(--text-on-accent)"
           strokeWidth="1"

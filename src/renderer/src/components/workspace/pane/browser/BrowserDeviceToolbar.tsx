@@ -9,6 +9,7 @@ import {
 } from '../../../../../../shared/browser-devices'
 import { IconButton, Input, Select, Tooltip } from '../../../ui'
 import { isImeKey } from '../../../../utils/imeKey'
+import { StrokeGlyph } from './StrokeGlyph'
 import { copy } from '../../../../../../shared/copy'
 
 // The device toolbar: a second, dismissable band under the browser toolbar
@@ -25,14 +26,6 @@ type BrowserDeviceToolbarProps = {
 }
 
 const RESPONSIVE = 'responsive'
-
-function Glyph({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-      <path d={d} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
 
 const ROTATE = 'M12.5 6.5A5 5 0 0 0 4 5.2M3.5 9.5a5 5 0 0 0 8.5 1.3M4 2.5v3h3M12 13.5v-3H9'
 const LOCK = 'M6.5 9.5 9.5 6.5M7 5l1-1a2.5 2.5 0 1 1 3.5 3.5l-1 1M9 11l-1 1a2.5 2.5 0 1 1-3.5-3.5l1-1'
@@ -145,7 +138,7 @@ export function BrowserDeviceToolbar({ viewport, onChange, onClose }: BrowserDev
           }
           pressed={aspectLocked}
         >
-          <Glyph d={aspectLocked ? LOCK : UNLOCK} />
+          <StrokeGlyph d={aspectLocked ? LOCK : UNLOCK} />
         </IconButton>
       </Tooltip>
       <Tooltip content={copy.workspace.pane.browser.browserDeviceToolbar.rotate} placement="bottom">
@@ -153,13 +146,13 @@ export function BrowserDeviceToolbar({ viewport, onChange, onClose }: BrowserDev
           onClick={() => onChange(rotateViewport(viewport))}
           aria-label={copy.workspace.pane.browser.browserDeviceToolbar.rotateViewport}
         >
-          <Glyph d={ROTATE} />
+          <StrokeGlyph d={ROTATE} />
         </IconButton>
       </Tooltip>
       <span className="flex-1" />
       <Tooltip content={copy.workspace.pane.browser.browserDeviceToolbar.hideDeviceToolbar} placement="bottom">
         <IconButton onClick={onClose} aria-label={copy.workspace.pane.browser.browserDeviceToolbar.hideDeviceToolbar}>
-          <Glyph d={CLOSE} />
+          <StrokeGlyph d={CLOSE} />
         </IconButton>
       </Tooltip>
     </div>

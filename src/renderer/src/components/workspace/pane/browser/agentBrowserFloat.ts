@@ -21,13 +21,6 @@ import type { WorkspacePaneState } from '../../../../../../shared/workspace'
  */
 export const AGENT_SESSION_QUIET_MS = 60_000
 
-/**
- * How recently an agent must have acted for a closing pane to hand its page
- * back to the player. Long enough to cover the pause between two steps, short
- * enough that closing the pane after the agent finished just closes it.
- */
-export const AGENT_DRIVING_GRACE_MS = 10_000
-
 type TabTrack = {
   controller: BrowserController
   /** The last moment the agent held the page (its claim seen, or let go). */
@@ -47,9 +40,6 @@ export type AgentBrowserTracker = {
   dismiss(tabId: string, now: number): void
   /** Whether a Close on this tab's player still holds. */
   isSuppressed(tabId: string, now: number): boolean
-  /** Whether an agent holds the page, or did a moment ago. */
-  isDriving(tabId: string, now: number): boolean
-  controllerOf(tabId: string): BrowserController
 }
 
 export function createAgentBrowserTracker(): AgentBrowserTracker {
@@ -91,15 +81,6 @@ export function createAgentBrowserTracker(): AgentBrowserTracker {
       if (!track) return false
       expireDismissal(track, now)
       return track.dismissedAt !== null
-    },
-    isDriving(tabId, now) {
-      const track = tabs.get(tabId)
-      if (!track) return false
-      if (track.controller === 'agent') return true
-      return track.agentAt !== null && now - track.agentAt <= AGENT_DRIVING_GRACE_MS
-    },
-    controllerOf(tabId) {
-      return tabs.get(tabId)?.controller ?? 'none'
     },
   }
 }

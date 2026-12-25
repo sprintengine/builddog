@@ -179,7 +179,7 @@ function LibraryTile({ image, workspaceId, agentId }: { image: ChatImage; worksp
         <span className="relative block aspect-[16/10] overflow-hidden rounded-lg border border-[color:var(--border-default)] bg-[color:var(--bg-well)]">
           <LibraryPicture image={image} />
           {jump ? (
-            <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-full bg-black/65 px-2 py-0.5 text-micro text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-full bg-[color:var(--composer-surface)] px-2 py-0.5 text-micro text-[color:var(--text-strong)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
               {copy.workspace.pane.library.libraryTab.jumpToMessage}
             </span>
           ) : null}
