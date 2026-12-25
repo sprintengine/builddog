@@ -4,7 +4,18 @@ import { clientSupports } from '../clientCapabilities'
 import { setClockFormat } from '../utils/clockFormat'
 import { applyAppearanceFonts } from '../utils/fonts'
 import { setReplyStreaming } from '../utils/replyStreaming'
-import { DEFAULT_CHAT_CONTRAST, effectiveWindowMaterial, normalizeChatContrast, resolveAppTheme, type AppearanceSettings, type AppTheme, type ChatWidth, type ColorScheme, type ResolvedAppTheme, type WindowMaterial } from '../../../shared/app-theme'
+import {
+  DEFAULT_CHAT_CONTRAST,
+  effectiveWindowMaterial,
+  normalizeChatContrast,
+  resolveAppTheme,
+  type AppearanceSettings,
+  type AppTheme,
+  type ChatWidth,
+  type ColorScheme,
+  type ResolvedAppTheme,
+  type WindowMaterial,
+} from '../../../shared/app-theme'
 import { paintFor, rememberPaints, THEME_VARIABLE_NAMES, type ThemePaint } from '../utils/themePaint'
 import { servedThemesVersion, subscribeServedThemes } from '../utils/servedThemes'
 
