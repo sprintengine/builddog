@@ -9,11 +9,17 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync, chmodSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { MOCK_KEYCHAIN, electronBinary, launchEnv } from '../perf/launch-env.mjs'
 
 export const PROJECT_NAME = 'parser-kit'
+
+// The checkout that these screens come from. The stand-ins are taken from it,
+// and not from the build that is walked, so that both sides of a comparison
+// talk to the same ones.
+const HARNESS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 function storeVersion(root) {
   const source = readFileSync(join(root, 'src/renderer/src/store/slices/persistenceSlice.ts'), 'utf8')
@@ -37,8 +43,12 @@ const GIT_IDENTITY = {
   GIT_COMMITTER_EMAIL: 'dev@example.com',
 }
 
-function git(cwd, ...args) {
-  execFileSync('git', args, { cwd, stdio: 'ignore', env: { ...process.env, ...GIT_IDENTITY } })
+// Each commit is dated a set number of days back, so that two runs show the
+// same "3 days ago" however long each took to get here.
+function git(cwd, daysAgo, ...args) {
+  const date = `${Math.floor(Date.now() / 1000) - daysAgo * 86_400 - 3600} +0000`
+  const dates = { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }
+  execFileSync('git', args, { cwd, stdio: 'ignore', env: { ...process.env, ...GIT_IDENTITY, ...dates } })
 }
 
 function write(path, text) {
@@ -49,27 +59,27 @@ function write(path, text) {
 // branch, a stash, a changed file and a new one.
 function makeProject(dir) {
   mkdirSync(join(dir, 'src'), { recursive: true })
-  git(dir, 'init', '-q', '-b', 'main')
+  git(dir, 5, 'init', '-q', '-b', 'main')
   write(join(dir, 'README.md'), '# parser-kit\n\nA small parser for a configuration language.\n')
   write(
     join(dir, 'src', 'lexer.ts'),
     "export type Token = { kind: string; text: string }\n\nexport function lex(source: string): Token[] {\n  return source.split(/\\s+/).filter(Boolean).map((text) => ({ kind: 'word', text }))\n}\n",
   )
-  git(dir, 'add', '.')
-  git(dir, 'commit', '-qm', 'Start the lexer')
+  git(dir, 5, 'add', '.')
+  git(dir, 5, 'commit', '-qm', 'Start the lexer')
   write(
     join(dir, 'src', 'parser.ts'),
     "import { lex } from './lexer'\n\nexport function parse(source: string) {\n  return lex(source)\n}\n",
   )
-  git(dir, 'add', '.')
-  git(dir, 'commit', '-qm', 'Add a parser that wraps the lexer')
-  git(dir, 'checkout', '-q', '-b', 'spans')
+  git(dir, 4, 'add', '.')
+  git(dir, 4, 'commit', '-qm', 'Add a parser that wraps the lexer')
+  git(dir, 3, 'checkout', '-q', '-b', 'spans')
   write(join(dir, 'src', 'span.ts'), 'export type Span = { start: number; end: number }\n')
-  git(dir, 'add', '.')
-  git(dir, 'commit', '-qm', 'Add source spans')
-  git(dir, 'checkout', '-q', 'main')
+  git(dir, 3, 'add', '.')
+  git(dir, 3, 'commit', '-qm', 'Add source spans')
+  git(dir, 2, 'checkout', '-q', 'main')
   write(join(dir, 'README.md'), '# parser-kit\n\nA small parser for a configuration language.\n\nWork in progress.\n')
-  git(dir, 'stash', 'push', '-q', '-m', 'README note')
+  git(dir, 2, 'stash', 'push', '-q', '-m', 'README note')
   write(
     join(dir, 'src', 'lexer.ts'),
     "export type Token = { kind: string; text: string; start: number }\n\nexport function lex(source: string): Token[] {\n  const tokens: Token[] = []\n  let start = 0\n  for (const text of source.split(/\\s+/)) {\n    if (text) tokens.push({ kind: 'word', text, start })\n    start += text.length + 1\n  }\n  return tokens\n}\n",
@@ -78,15 +88,18 @@ function makeProject(dir) {
 }
 
 // The shell that the app asks for a person's PATH, and starts terminals in.
-// It runs zsh without any startup files, so the answer is the PATH that this
-// run hands the app, and the machine's own `opencode` cannot shadow the
-// stand-in.
-const SHELL_WRAPPER = `#!/bin/sh
+// It runs the system's zsh, or bash where there is no zsh (a hosted Linux
+// runner), without any startup files, so the answer is the PATH that this run
+// hands the app, and the machine's own `opencode` cannot shadow the stand-in.
+function shellWrapper() {
+  const [real, bare] = existsSync('/bin/zsh') ? ['/bin/zsh', '-f'] : ['/bin/bash', '--norc --noprofile']
+  return `#!/bin/sh
 case "$1" in
-  -*c) shift; exec /bin/zsh -f -c "$@" ;;
+  -*c) shift; exec ${real} ${bare} -c "$@" ;;
 esac
-exec /bin/zsh -f "$@"
+exec ${real} ${bare} "$@"
 `
+}
 
 /**
  * Makes everything under `work`: `profile` (the app's data), `home`, `bin`
@@ -105,7 +118,7 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
   if (!existsSync(join(project, '.git'))) makeProject(project)
 
   const links = {
-    opencode: join(root, 'tests', 'docker', 'bin', 'opencode'),
+    opencode: join(HARNESS, 'tests', 'docker', 'bin', 'opencode'),
     node: process.execPath,
     git: which('git'),
     docker: which('docker'),
@@ -116,7 +129,7 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
   // The app asks only a shell named zsh or bash for its PATH.
   mkdirSync(join(work, 'shell'), { recursive: true })
   const shell = join(work, 'shell', 'zsh')
-  write(shell, SHELL_WRAPPER)
+  write(shell, shellWrapper())
   chmodSync(shell, 0o755)
 
   if (!firstRun) {
@@ -134,6 +147,8 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
 
   const env = launchEnv(profile)
   delete env.BUILDDOG_STARTUP_TIMELINE
+  // xvfb-run guards its display with a cookie file, which it names here.
+  if (process.env.XAUTHORITY) env.XAUTHORITY = process.env.XAUTHORITY
   env.HOME = home
   env.SHELL = shell
   env.PATH = [bin, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
@@ -141,7 +156,7 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
   // A made-up tailnet, so Settings ▸ Remote never lists the real machines.
   const tailnet = join(work, 'tailnet.json')
   write(tailnet, JSON.stringify({ self: 'mac-mini', nodes: { 'mac-mini': '100.64.0.11', 'build-box': '100.64.0.12' } }))
-  env.BUILDDOG_TEST_TAILSCALE_CLI = join(root, 'tests', 'docker', 'bin', 'tailscale')
+  env.BUILDDOG_TEST_TAILSCALE_CLI = join(HARNESS, 'tests', 'docker', 'bin', 'tailscale')
   env.STUDIO_TAILNET_FILE = tailnet
   // zsh's own prompt names the machine, which a picture should not show.
   env.PS1 = 'dev %1~ %# '

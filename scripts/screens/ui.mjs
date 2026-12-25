@@ -83,6 +83,18 @@ export function makeUi(app, page) {
       await page.waitForTimeout(500)
     },
 
+    /**
+     * Runs a step that opens a window of its own, such as the diff window, and
+     * returns that window. A screen whose `run` returns it is pictured there.
+     */
+    async openWindow(step) {
+      const [opened] = await Promise.all([app.waitForEvent('window', { timeout: STEP_MS }), step()])
+      await opened.waitForLoadState('domcontentloaded')
+      await stopMotion(opened)
+      await opened.waitForTimeout(1500)
+      return opened
+    },
+
     composer: () => page.locator('[data-composer-field] .cm-content').filter({ visible: true }).last(),
 
     async typeInComposer(text) {
@@ -118,7 +130,7 @@ export function makeUi(app, page) {
     /** Empties the message box, so that a draft typed for one screen does not show in the next. */
     async clearComposer() {
       await ui.composer().click({ timeout: STEP_MS })
-      await page.keyboard.press('Meta+A')
+      await page.keyboard.press('ControlOrMeta+A')
       await page.keyboard.press('Backspace')
       await page.waitForTimeout(200)
     },
@@ -140,17 +152,45 @@ export function makeUi(app, page) {
   return ui
 }
 
-/** The PNG of the main window's contents, at the window's own size and scale. */
-export async function captureWindow(app) {
-  const base64 = await app.evaluate(async ({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows().find((each) => {
-      const url = each.webContents.getURL()
-      return /index\.html/.test(url) && !/aux=/.test(url)
-    })
-    if (!win) throw new Error('no main window')
-    return (await win.webContents.capturePage()).toPNG().toString('base64')
+/**
+ * The PNG of a window's contents, at the window's own size and scale. It waits
+ * for the window to stop changing: two pictures in a row that are the same, or
+ * the last one after three seconds. A menu that is still opening, or a list
+ * that is still loading, would otherwise read as a change in the next run.
+ */
+export async function captureWindow(app, page) {
+  const window = await app.browserWindow(page)
+  const base64 = await window.evaluate(async (win) => {
+    const until = Date.now() + 3000
+    let last = (await win.webContents.capturePage()).toPNG()
+    while (Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      const next = (await win.webContents.capturePage()).toPNG()
+      if (next.equals(last)) break
+      last = next
+    }
+    return last.toString('base64')
   })
   return Buffer.from(base64, 'base64')
+}
+
+/**
+ * Stops motion in a window: animations end at once and the caret is not drawn.
+ * It is a constructed stylesheet, because the app's content policy refuses a
+ * style element that the page did not ship.
+ */
+export async function stopMotion(page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(
+      '*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;' +
+        'animation-iteration-count:1!important;transition-duration:0s!important;' +
+        'transition-delay:0s!important;caret-color:transparent!important}' +
+        '.cm-cursor{visibility:hidden!important}',
+    )
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  })
 }
 
 export async function setWindowSize(app, width, height) {
@@ -179,7 +219,26 @@ export async function setTheme(app, page, mode) {
   await app.evaluate(({ nativeTheme }, value) => {
     nativeTheme.themeSource = value
   }, mode)
-  await page.emulateMedia({ colorScheme: mode })
+  await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' })
   await page.waitForFunction((value) => document.documentElement.dataset.mode === value, mode, { timeout: 10_000 })
   await page.waitForTimeout(300)
+}
+
+/** Opens a pane of the "+" menu beside the chat that is showing. */
+export async function openPane(ui, kind) {
+  await ui.command('pane.add')
+  await ui.page
+    .getByRole('menuitem', { name: new RegExp(`^${kind}`, 'i') })
+    .first()
+    .click({ timeout: 10_000 })
+  await ui.wait(1200)
+}
+
+/**
+ * Closes the tool that `openPane` opened. A tool is a tab beside the chat's
+ * own, and one that is left open covers the chat for every screen after it.
+ */
+export async function closeTool(ui) {
+  await ui.command('layout.tab.close')
+  await ui.wait(300)
 }

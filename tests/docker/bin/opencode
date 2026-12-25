@@ -40,6 +40,7 @@ const ask = (method, params) =>
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const cancelled = new Set()
 let sessions = 0
+let turns = 0
 
 function update(sessionId, value) {
   send({ method: 'session/update', params: { sessionId, update: value } })
@@ -149,7 +150,7 @@ async function prompt({ sessionId, prompt: blocks }) {
       40,
     )
   } else {
-    await say(sessionId, `Stand-in agent (no real model): you said "${text}". Turn ${Date.now() % 1000}.`, 40)
+    await say(sessionId, `Stand-in agent (no real model): you said "${text}". Turn ${++turns}.`, 40)
   }
   return { stopReason: cancelled.has(sessionId) ? 'cancelled' : 'end_turn' }
 }

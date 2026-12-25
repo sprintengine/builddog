@@ -5,6 +5,7 @@
 //   npm run build
 //   npm run screens
 //   npm run screens -- --only settings,palette --sizes m --themes dark
+//   npm run screens -- --app ../other-checkout --passes 2 --out ../before
 //
 // It starts the built Electron app through Playwright's Electron driver, on a
 // throwaway profile and home folder of its own (profile.mjs), so it never
@@ -14,24 +15,42 @@
 //
 // Then it walks every screen in screens.mjs in each theme and window size,
 // and walks first-run setup on a second, fresh profile. It writes, under
-// `--out` (default: ../.builddog-screens/<time> beside the checkout):
+// `--out` (default: ../.builddog-screens/<time> beside the checkout), a folder
+// for each pass, `pass-1` and so on:
 //   shots/<screen>--<size>-<theme>.png
+//   trees/<screen>--<size>.yml   the accessibility tree: every control and
+//                  text in the window, as a screen reader is told it
 //   results.json   every screen, its pictures, its failed steps and the
 //                  console errors it caused, and what no screen covers yet
 //   index.html     the same, as a page to look through
 //
+// Two builds are compared by walking each of them and handing both folders to
+// compare.mjs. `--app` walks another checkout's build with this checkout's
+// screens, so a change to the screens never reads as a change to the app.
+//
 // Options:
+//   --app <dir>     the built checkout to walk (default: this one)
+//   --passes <n>    walk everything n times, each on a fresh profile (default 1).
+//                   A comparison wants 2: what differs between two passes over
+//                   one build is noise, and compare.mjs leaves it out
 //   --only a,b      screens whose name starts with any of these
 //   --sizes s,l     window sizes: xs 800×600 (the window's minimum), s 1024×700,
 //                   m 1280×800, l 1440×900, xl 1920×1080
 //   --themes light,dark
 //   --no-setup      skip first-run setup
+//   --world <dir>   where the throwaway profile, home and project go. Give each
+//                   of two runs at once its own. The default is the same path
+//                   every time, because the app shows paths, and a path that
+//                   differs between two runs would read as a change
 //
-// Not run in CI or the nightly: it is for running by hand.
+// On Linux without a display, run it under xvfb-run with a screen larger than
+// the largest window: xvfb-run -a -s "-screen 0 1920x1200x24" npm run screens
+//
+// The nightly runs it on main and on the night before (nightly-screens.yml).
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -40,13 +59,22 @@ import { launchApp, prepareWorld } from './profile.mjs'
 import { writeReport } from './report.mjs'
 import { SCREENS } from './screens.mjs'
 import { seed } from './seed.mjs'
-import { captureWindow, makeUi, setTheme, setWindowSize } from './ui.mjs'
+import { captureWindow, makeUi, setTheme, setWindowSize, stopMotion } from './ui.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SIZES = { xs: [800, 600], s: [1024, 700], m: [1280, 800], l: [1440, 900], xl: [1920, 1080] }
 
 function parseArgs(argv) {
-  const options = { sizes: ['s', 'l'], themes: ['light', 'dark'], only: null, setup: true, out: null }
+  const options = {
+    app: ROOT,
+    out: null,
+    world: join(tmpdir(), 'builddog-screens'),
+    passes: 1,
+    only: null,
+    sizes: ['s', 'l'],
+    themes: ['light', 'dark'],
+    setup: true,
+  }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     const list = () =>
@@ -55,12 +83,16 @@ function parseArgs(argv) {
         .map((each) => each.trim())
         .filter(Boolean)
     if (arg === '--out') options.out = resolve(argv[++i])
+    else if (arg === '--app') options.app = resolve(argv[++i])
+    else if (arg === '--world') options.world = resolve(argv[++i])
+    else if (arg === '--passes') options.passes = Number(argv[++i])
     else if (arg === '--only') options.only = list()
     else if (arg === '--sizes') options.sizes = list()
     else if (arg === '--themes') options.themes = list()
     else if (arg === '--no-setup') options.setup = false
     else fail(`unknown option: ${arg}`)
   }
+  if (!(options.passes >= 1)) fail('--passes takes a number of 1 or more')
   for (const size of options.sizes) if (!SIZES[size]) fail(`unknown size: ${size}`)
   for (const theme of options.themes) if (theme !== 'light' && theme !== 'dark') fail(`unknown theme: ${theme}`)
   return options
@@ -122,18 +154,25 @@ async function waitForApp(ui) {
   await dismissToasts(ui)
 }
 
-async function captureScreens(options, outDir, shotsDir, results) {
-  const world = prepareWorld(ROOT, join(outDir, 'world'))
+/** The accessibility tree of a window, as text. */
+function accessibilityTree(page) {
+  return page.locator('body').ariaSnapshot({ timeout: 10_000 })
+}
+
+async function captureScreens(options, pass) {
+  const { outDir, shotsDir, treesDir, results } = pass
+  const world = prepareWorld(options.app, join(options.world, 'app'))
   const docker = dockerRunning()
   log(
     docker
       ? 'Docker is running: container screens are included.'
       : 'Docker is not running: container screens are skipped.',
   )
-  const { app, page } = await launchApp(ROOT, world)
+  const { app, page } = await launchApp(options.app, world)
   const ui = makeUi(app, page)
   const errorsInto = watchErrors(page)
   try {
+    await stopMotion(page)
     await waitForApp(ui)
     log('making the chats with the stand-in agent')
     // A chat that could not be made fails only the screens that show it.
@@ -149,43 +188,53 @@ async function captureScreens(options, outDir, shotsDir, results) {
         group: screen.group,
         covers: screen.covers ?? [],
         shots: [],
+        trees: [],
         failures: [],
         errors: [],
       })
     }
-    for (const theme of options.themes) {
-      for (const size of options.sizes) {
-        await ui.dismiss()
-        await setTheme(app, page, theme)
-        await setWindowSize(app, ...SIZES[size])
-        await ui.wait(800)
-        log(`${theme}, ${size}: ${screens.length} screens`)
-        for (const [index, screen] of screens.entries()) {
-          const result = results.find((each) => each.name === screen.name)
-          if (screen.needs === 'docker' && !docker) {
-            result.skipped = 'Skipped: Docker is not running.'
-            continue
-          }
-          errorsInto(result.errors)
-          try {
-            await screen.run(ui)
-            await ui.wait(500)
-          } catch (error) {
-            result.failures.push(`${size} ${theme}: ${describe(error)}`)
-          }
-          // A failed step still gets its picture: it shows where the window was.
-          try {
-            const file = join(shotsDir, `${screen.name}--${size}-${theme}.png`)
-            writeFileSync(file, await captureWindow(app))
-            result.shots.push({ size, theme, file: relative(outDir, file) })
-          } catch (error) {
-            result.failures.push(`${size} ${theme}: no picture: ${String(error?.message ?? error).split('\n')[0]}`)
-          }
-          errorsInto(null)
-          if (screen.after) await screen.after(ui).catch(() => {})
-          await ui.dismiss()
-          if ((index + 1) % 10 === 0) log(`  ${index + 1} of ${screens.length}`)
+    for (const size of options.sizes) {
+      await ui.dismiss()
+      await setWindowSize(app, ...SIZES[size])
+      await ui.wait(800)
+      log(`${size}: ${screens.length} screens`)
+      for (const [index, screen] of screens.entries()) {
+        const result = results.find((each) => each.name === screen.name)
+        if (screen.needs === 'docker' && !docker) {
+          result.skipped = 'Skipped: Docker is not running.'
+          continue
         }
+        errorsInto(result.errors)
+        // The window the screen is in: its own when it opened one, else the main one.
+        let shown = page
+        try {
+          await setTheme(app, page, options.themes[0])
+          await dismissToasts(ui)
+          shown = (await screen.run(ui)) ?? page
+          await ui.wait(300)
+        } catch (error) {
+          result.failures.push(`${size}: ${describe(error)}`)
+        }
+        // A failed step still gets its picture: it shows where the window was.
+        try {
+          const tree = join(treesDir, `${screen.name}--${size}.yml`)
+          writeFileSync(tree, `${await accessibilityTree(shown)}\n`)
+          result.trees.push({ size, file: relative(outDir, tree) })
+          // The screen stays as it is while the theme changes under it.
+          for (const theme of options.themes) {
+            await setTheme(app, shown, theme)
+            const file = join(shotsDir, `${screen.name}--${size}-${theme}.png`)
+            writeFileSync(file, await captureWindow(app, shown))
+            result.shots.push({ size, theme, file: relative(outDir, file) })
+          }
+        } catch (error) {
+          result.failures.push(`${size}: no picture: ${String(error?.message ?? error).split('\n')[0]}`)
+        }
+        errorsInto(null)
+        if (shown !== page) await shown.close().catch(() => {})
+        if (screen.after) await screen.after(ui).catch(() => {})
+        await ui.dismiss()
+        if ((index + 1) % 10 === 0) log(`  ${index + 1} of ${screens.length}`)
       }
     }
   } finally {
@@ -196,15 +245,17 @@ async function captureScreens(options, outDir, shotsDir, results) {
 const SETUP_ADVANCE = ['Get started', 'Continue', 'Finish', 'Done', 'Skip']
 
 /** First-run setup on a fresh profile: each step in each theme, then on to the next. */
-async function captureSetup(options, outDir, shotsDir, results) {
-  const world = prepareWorld(ROOT, join(outDir, 'world-first-run'), { firstRun: true })
-  const { app, page } = await launchApp(ROOT, world)
+async function captureSetup(options, pass) {
+  const { outDir, shotsDir, treesDir, results } = pass
+  const world = prepareWorld(options.app, join(options.world, 'first-run'), { firstRun: true })
+  const { app, page } = await launchApp(options.app, world)
   const ui = makeUi(app, page)
   const errorsInto = watchErrors(page)
-  const result = { name: 'setup', group: 'First-run setup', covers: [], shots: [], failures: [], errors: [] }
+  const result = { name: 'setup', group: 'First-run setup', covers: [], shots: [], trees: [], failures: [], errors: [] }
   results.push(result)
   errorsInto(result.errors)
   try {
+    await stopMotion(page)
     await ui.button('Get started').waitFor({ timeout: 60_000 })
     await ui.wait(1000)
     for (let step = 1; step <= 20; step += 1) {
@@ -218,10 +269,14 @@ async function captureSetup(options, outDir, shotsDir, results) {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
+      const name = `setup-${String(step).padStart(2, '0')}-${slug}`
+      const tree = join(treesDir, `${name}.yml`)
+      writeFileSync(tree, `${await accessibilityTree(page)}\n`)
+      result.trees.push({ size: slug, file: relative(outDir, tree) })
       for (const theme of options.themes) {
         await setTheme(app, page, theme)
-        const file = join(shotsDir, `setup-${String(step).padStart(2, '0')}-${slug}--${theme}.png`)
-        writeFileSync(file, await captureWindow(app))
+        const file = join(shotsDir, `${name}--${theme}.png`)
+        writeFileSync(file, await captureWindow(app, page))
         result.shots.push({
           size: headline.replace(/\s+/g, ' ') || `step ${step}`,
           theme,
@@ -241,7 +296,7 @@ async function captureSetup(options, outDir, shotsDir, results) {
       await ui.wait(advanced ? 1200 : 3500)
       if (!(await page.locator('.setup-surface').count())) {
         // Every step was passed through, so every step is covered.
-        result.covers = setupSteps(ROOT).map((id) => `setup:${id}`)
+        result.covers = setupSteps(options.app).map((id) => `setup:${id}`)
         break
       }
       if (!advanced) {
@@ -257,36 +312,71 @@ async function captureSetup(options, outDir, shotsDir, results) {
   }
 }
 
-async function main() {
-  const options = parseArgs(process.argv.slice(2))
-  if (!existsSync(join(ROOT, 'out', 'main'))) fail('there is no build. Run `npm run build` first.')
-  const outDir = options.out ?? resolve(ROOT, '..', '.builddog-screens', stamp())
-  const shotsDir = join(outDir, 'shots')
-  mkdirSync(shotsDir, { recursive: true })
-  log(`writing to ${outDir}`)
+/**
+ * Empties the world for a run, and marks it as this run's. A folder that no run
+ * made is refused, and so is one that a run is using now.
+ */
+function claimWorld(dir) {
+  const mark = join(dir, 'run.pid')
+  if (existsSync(dir)) {
+    if (!existsSync(mark)) fail(`${dir} is not a folder that a run made. Name another with --world.`)
+    const pid = Number(readFileSync(mark, 'utf8'))
+    if (pid !== process.pid && alive(pid)) fail(`another run is using ${dir}. Name another folder with --world.`)
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(mark, String(process.pid))
+}
 
-  const run = { startedAt: new Date().toISOString(), options, screens: [], uncovered: null }
+function alive(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function walk(options, outDir) {
+  const pass = { outDir, shotsDir: join(outDir, 'shots'), treesDir: join(outDir, 'trees'), results: [] }
+  mkdirSync(pass.shotsDir, { recursive: true })
+  mkdirSync(pass.treesDir, { recursive: true })
+  claimWorld(options.world)
+
+  const run = { startedAt: new Date().toISOString(), options, screens: pass.results, uncovered: null }
   const wanted = SCREENS.some(
     (screen) => !options.only || options.only.some((prefix) => screen.name.startsWith(prefix)),
   )
-  if (wanted) await captureScreens(options, outDir, shotsDir, run.screens)
+  if (wanted) await captureScreens(options, pass)
   const onlySetup = options.only?.some((prefix) => 'setup'.startsWith(prefix))
   if (options.setup && (!options.only || onlySetup)) {
     log('first-run setup')
-    await captureSetup(options, outDir, shotsDir, run.screens)
+    await captureSetup(options, pass)
   }
 
   // A screen covers its parts once at least one of its pictures came from steps that all worked.
   const covered = new Set(
     run.screens.filter((screen) => screen.shots.length > screen.failures.length).flatMap((screen) => screen.covers),
   )
-  run.uncovered = uncovered(ROOT, covered)
+  run.uncovered = uncovered(options.app, covered)
   writeReport(outDir, run)
 
   const failed = run.screens.filter((screen) => screen.failures.length)
   log(`${run.screens.length} screens, ${failed.length} with a failed step.`)
   for (const screen of failed) log(`  ${screen.name}: ${screen.failures[0]}`)
   log(`open ${join(outDir, 'index.html')}`)
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2))
+  if (!existsSync(join(options.app, 'out', 'main')))
+    fail(`${options.app} has no build. Run \`npm run build\` there first.`)
+  const outDir = options.out ?? resolve(ROOT, '..', '.builddog-screens', stamp())
+  log(`walking ${options.app}, writing to ${outDir}`)
+  for (let number = 1; number <= options.passes; number += 1) {
+    if (options.passes > 1) log(`pass ${number} of ${options.passes}`)
+    await walk(options, join(outDir, `pass-${number}`))
+  }
 }
 
 await main()

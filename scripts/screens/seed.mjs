@@ -11,12 +11,16 @@ export const SEED_CHATS = [
     // In the project's own checkout, so the Git and diff panes beside it show
     // the project's changes. The other chats run in worktrees of their own.
     mainCheckout: true,
-    messages: ['Walk me through how the lexer splits a line into tokens', 'Now keep each token’s start offset'],
+    messages: [
+      { text: 'Walk me through how the lexer splits a line into tokens', until: 'Turn 1.' },
+      { text: 'Now keep each token’s start offset', until: 'Turn 2.' },
+    ],
   },
-  { key: 'tool', messages: ['!tool'] },
-  { key: 'edit', messages: ['!edit'] },
-  { key: 'fail', messages: ['!fail'] },
-  { key: 'permission', messages: ['!permission'], noWait: true },
+  { key: 'tool', messages: [{ text: '!tool', until: 'I pretended to read README.md.' }] },
+  { key: 'edit', messages: [{ text: '!edit', until: 'I pretended to keep' }] },
+  { key: 'fail', messages: [{ text: '!fail', until: 'failed this turn on purpose' }] },
+  // Going on to the next chat answers its question: Escape turns it down.
+  { key: 'permission', messages: [{ text: '!permission', until: 'echo hello' }] },
 ]
 
 async function pickStandInEngine(ui) {
@@ -62,20 +66,15 @@ export async function seed(ui, log) {
     await pickStandInEngine(ui)
     await pickProject(ui)
     if (chat.mainCheckout) await leaveWorktree(ui)
-    for (const [index, message] of chat.messages.entries()) {
-      await ui.typeInComposer(message)
+    for (const { text, until } of chat.messages) {
+      await ui.typeInComposer(text)
       await page.keyboard.press('Enter')
-      if (chat.noWait) {
-        await ui.wait(4000)
-        continue
-      }
-      // A reply quotes the message; a tool call and a failure say other things,
-      // so the wait is for the turn to end instead.
-      await page.locator('[data-composer-field]').filter({ visible: true }).first().waitFor({ timeout: REPLY_MS })
-      await ui.wait(index === chat.messages.length - 1 ? 4000 : 6000)
+      // The words that end the turn, which its row in the sidebar may show too.
+      await page.getByText(until).filter({ visible: true }).last().waitFor({ timeout: REPLY_MS })
+      await ui.wait(800)
     }
     // A chat is named after its first message until it is renamed.
-    ui.chats[chat.key] = chat.messages[0]
+    ui.chats[chat.key] = chat.messages[0].text
     log(`made the "${chat.key}" chat`)
   }
 }
