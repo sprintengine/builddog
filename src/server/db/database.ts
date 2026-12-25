@@ -2,7 +2,8 @@ import { chmodSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 
-import { StudioDatabaseDamagedError, StudioDatabaseError, StudioDatabaseFolderError, errorText } from './errors'
+import { StudioDatabaseDamagedError, StudioDatabaseError, StudioDatabaseFolderError } from './errors'
+import { errorMessage } from '../../shared/errors'
 import { migrate, type Migration } from './migrations'
 import {
   CONNECTION_PRAGMAS,
@@ -108,7 +109,11 @@ export function prepareStudioDatabase(path: string, migrations?: readonly Migrat
       mode = connection.get<{ journal_mode: string }>('PRAGMA journal_mode = WAL')?.journal_mode
     } catch (error) {
       if (isDamagedSqliteError(error)) throw error
-      throw new StudioDatabaseFolderError(path, copy.server.db.database.itCannotUseWriteAhead(errorText(error)), error)
+      throw new StudioDatabaseFolderError(
+        path,
+        copy.server.db.database.itCannotUseWriteAhead(errorMessage(error)),
+        error,
+      )
     }
     if (String(mode).toLowerCase() !== 'wal')
       throw new StudioDatabaseFolderError(path, copy.server.db.database.itKeepsTheDatabaseIn(String(mode)))
@@ -134,8 +139,8 @@ function opening(path: string, error: unknown): Error {
   if (error instanceof StudioDatabaseError) return error
   const code = sqliteErrorCode(error)
   if (code !== null && FOLDER_CODES.has(code & 0xff))
-    return new StudioDatabaseFolderError(path, copy.server.db.database.sQLiteCouldNotReadOr(errorText(error)), error)
-  return new StudioDatabaseError(copy.server.db.database.buildDogCouldNotOpenIts(path, errorText(error)), {
+    return new StudioDatabaseFolderError(path, copy.server.db.database.sQLiteCouldNotReadOr(errorMessage(error)), error)
+  return new StudioDatabaseError(copy.server.db.database.buildDogCouldNotOpenIts(path, errorMessage(error)), {
     cause: error,
   })
 }

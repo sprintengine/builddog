@@ -14,6 +14,7 @@ import {
 } from '../platform/agent-config-dirs'
 import { setupRuntimeOf, SYNC_RUNTIMES, syncedFolder } from './runtime-setups'
 import { applySetup, readSetup, rewriteHome, setupChecksum, type SetupFile } from './setup-files'
+import { errorMessage } from '../../shared/errors'
 
 // A chat's container gets the agents' setup of the desktop that started it
 // (owner ruling, recorded in the agent setup design). The desktop reads each
@@ -168,7 +169,7 @@ export function createContainerSetupReceiver(
         })
         answer.applied.push(setup.item)
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorMessage(error)
         options.log?.(`The desktop's ${setup.item} was not written here: ${message}`)
         answer.failed.push({ item: setup.item, message })
       }

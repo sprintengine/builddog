@@ -1,4 +1,5 @@
-import { StudioDatabaseMigrationError, StudioDatabaseTooNewError, errorText } from './errors'
+import { StudioDatabaseMigrationError, StudioDatabaseTooNewError } from './errors'
+import { errorMessage } from '../../shared/errors'
 import { recordTableSql } from './record-table'
 import type { SyncConnection } from './sqlite'
 import { copy } from '../../shared/copy'
@@ -353,7 +354,7 @@ export function migrate(connection: SyncConnection, migrations: readonly Migrati
           connection.path,
           migration.id,
           migration.name,
-          errorText(error),
+          errorMessage(error),
         ),
         error,
       )

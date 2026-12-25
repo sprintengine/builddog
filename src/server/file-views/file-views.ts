@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
@@ -50,7 +51,6 @@ export const FILE_VIEW_MAX_NOTE_CHARS = 200
 
 const MAX_PATHS_PER_CHAT = 64
 const MAX_CHATS = 500
-const LEDGER_VERSION = 1
 /** How much of a file is looked at to tell text from bytes. */
 const TEXT_SNIFF_BYTES = 8_192
 
@@ -84,7 +84,7 @@ export type FileViewsDeps = {
   now?: () => number
 }
 
-type Ledger = { version: number; chats: Record<string, { at: number; paths: string[] }> }
+type Ledger = Record<string, { at: number; paths: string[] }>
 
 // A row's id: both ids, spelled so neither can run into the other.
 const chatId = (chat: FileViewChat) => JSON.stringify([chat.workspaceId, chat.agentId])
@@ -114,8 +114,14 @@ export function readHighlights(value: unknown, lines: number): FileViewHighlight
   return ranges.sort((a, b) => a.from - b.from)
 }
 
-/** One chat's entry of the ledger, as a row (or the file before the database) holds it; null for anything else. */
-function readLedgerChat(entry: unknown): { at: number; paths: string[] } | null {
+/** One chat's entry of the ledger, as a row holds it; null for anything else. */
+function readLedgerChat(body: string): { at: number; paths: string[] } | null {
+  let entry: unknown
+  try {
+    entry = JSON.parse(body)
+  } catch {
+    return null
+  }
   if (!entry || typeof entry !== 'object' || !Array.isArray((entry as { paths?: unknown }).paths)) return null
   const { at, paths } = entry as { at?: unknown; paths: unknown[] }
   return {
@@ -132,43 +138,37 @@ export function createFileViews(deps: FileViewsDeps) {
   let ledger: Promise<Ledger> | null = null
 
   function load(): Promise<Ledger> {
-    ledger ??= deps.database
-      .all<{ id: string; body: string }>('SELECT id, body FROM file_views ORDER BY position')
+    ledger ??= table
+      .load()
       .then((rows) => {
-        const chats: Ledger['chats'] = {}
+        const chats: Ledger = {}
         for (const row of rows) {
-          let entry: unknown = null
-          try {
-            entry = JSON.parse(row.body)
-          } catch {
-            entry = null
-          }
-          const chat = readLedgerChat(entry)
+          const chat = readLedgerChat(row.body)
           if (chat) chats[row.id] = chat
         }
-        return { version: LEDGER_VERSION, chats }
+        return chats
       })
-      .catch(() => ({ version: LEDGER_VERSION, chats: {} }))
+      .catch(() => ({}))
     return ledger
   }
 
   async function remember(chat: FileViewChat, paths: readonly string[]): Promise<void> {
     const kept = await load()
     const id = chatId(chat)
-    const before = kept.chats[id]?.paths ?? []
+    const before = kept[id]?.paths ?? []
     const next = [...before.filter((path) => !paths.includes(path)), ...paths].slice(-MAX_PATHS_PER_CHAT)
-    kept.chats[id] = { at: now(), paths: next }
-    const ids = Object.keys(kept.chats)
+    kept[id] = { at: now(), paths: next }
+    const ids = Object.keys(kept)
     if (ids.length > MAX_CHATS) {
-      ids.sort((a, b) => kept.chats[a]!.at - kept.chats[b]!.at)
-      for (const old of ids.slice(0, ids.length - MAX_CHATS)) delete kept.chats[old]
+      ids.sort((a, b) => kept[a]!.at - kept[b]!.at)
+      for (const old of ids.slice(0, ids.length - MAX_CHATS)) delete kept[old]
     }
-    await table.save(Object.entries(kept.chats).map(([key, entry]) => ({ id: key, body: JSON.stringify(entry) })))
+    await table.save(Object.entries(kept).map(([key, entry]) => ({ id: key, body: JSON.stringify(entry) })))
   }
 
   /** Whether the chat showed this real path. */
   async function shown(chat: FileViewChat, path: string): Promise<boolean> {
-    return (await load()).chats[chatId(chat)]?.paths.includes(path) ?? false
+    return (await load())[chatId(chat)]?.paths.includes(path) ?? false
   }
 
   /** A path as the agent gave it: `~/` is the home folder, a relative one is the chat's folder's. */
@@ -307,6 +307,9 @@ export function createFileViews(deps: FileViewsDeps) {
         })
         const currentHash = current === null ? null : sha256(current)
         if (currentHash !== ifMatch) return { ok: true, written: { ok: false, code: 'conflict', currentHash } }
+        // Its other letters were lost when it was read as text, so saving that text would lose them on the disk too.
+        if (current && !isUtf8(current))
+          return { ok: false, code: 'unavailable', message: copy.server.files.studioFileSystem.olderTextEncoding }
         try {
           await writeFileAtomically(own.path, text)
         } catch (error) {
@@ -322,5 +325,5 @@ export function createFileViews(deps: FileViewsDeps) {
     )
   }
 
-  return { show, read, write, readHighlights }
+  return { show, read, write }
 }

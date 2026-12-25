@@ -21,6 +21,7 @@ import {
 } from '../../shared/knowledge-base'
 import type { AgentLaunchSettings, AgentLaunchSettingsPatch } from '../../shared/launch-settings'
 import type { McpServerConfig } from '../../shared/ipc/mcp'
+import { errorMessage } from '../../shared/errors'
 
 // Each project's knowledge base, on the machine whose chats use it (owner
 // ruling 2026-12-03): the setting the launch settings keep in
@@ -161,10 +162,7 @@ export function createStudioKnowledgeBases(deps: StudioKnowledgeBasesDeps): Stud
     } catch (error) {
       return {
         ready: false,
-        notice: copy.server.knowledgeBases.copyFailed(
-          repository,
-          error instanceof Error ? error.message : String(error),
-        ),
+        notice: copy.server.knowledgeBases.copyFailed(repository, errorMessage(error)),
       }
     } finally {
       await files.remove(staging).catch(() => undefined)

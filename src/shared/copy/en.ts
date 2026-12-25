@@ -16437,7 +16437,6 @@ export const en = {
         thisConnectionCannotOfferTools: 'This connection cannot offer tools.',
         thisConnectionDoesNotOffer: (toolset: unknown) => `This connection does not offer "${toolset}".`,
         noAppGivesAgentsTools: (toolset: unknown) => `No app gives agents "${toolset}" tools.`,
-        buildDogCouldNotRecordThat: 'BuildDog could not record that.',
         noDesktopIsConnected: (toolset: string, title: string) =>
           `No BuildDog desktop is connected to this machine, and ${toolset === 'browser' ? 'the browser' : toolset === 'canvas' ? 'the canvas' : title} needs one.`,
         disconnectedWhileRunning: (clientName: unknown, wireName: unknown) =>
@@ -17150,6 +17149,8 @@ export const en = {
         cannotMoveAFileOr: 'Cannot move a file or folder into itself.',
         thisBuildDogCannotReachA: 'BuildDog can’t use the Trash on its machine. Delete the file there yourself.',
         thatFolderIsNotThere: 'That folder doesn’t exist.',
+        olderTextEncoding:
+          'This file uses an older text encoding. Saving it here would damage its accented letters, so nothing was changed. Convert it to UTF-8 to edit it here.',
       },
     },
     git: {

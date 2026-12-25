@@ -20,6 +20,8 @@ import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
 import { copy } from '../../shared/copy'
 import type { StudioDatabase } from '../db/database'
 import { checkAgentSurface, surfaceSnapshotMessages, type AgentSurfaceChecked } from './agent-surface-check'
+import { errorMessage } from '../../shared/errors'
+import { isRecord } from '../../shared/records'
 
 // The surfaces that chats' agents draw in their chats (`surface.show`,
 // `surface.ask`, agent-surface-tools.ts), kept on the server that the chat
@@ -172,8 +174,6 @@ type Entry = {
 const keyOf = (chat: AgentSurfaceChat, surfaceId: string) => JSON.stringify([chat.workspaceId, chat.agentId, surfaceId])
 const sameChat = (a: AgentSurfaceChat, b: AgentSurfaceChat) =>
   a.workspaceId === b.workspaceId && a.agentId === b.agentId
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** A record as a row holds it, or null for one that cannot be read. */
 function readRecord(body: string): SurfaceRecord | null {
@@ -340,9 +340,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
     try {
       viewer.subscriber.push(payload)
     } catch (error) {
-      deps.log?.(
-        `[agent surfaces] a push to a viewer failed: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      deps.log?.(`[agent surfaces] a push to a viewer failed: ${errorMessage(error)}`)
     }
   }
 
@@ -403,7 +401,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       try {
         data = writePointer(data, keys, patch.value === undefined ? undefined : cloneJson(patch.value))
       } catch (error) {
-        return said.patchProblem(index, error instanceof Error ? error.message : String(error))
+        return said.patchProblem(index, errorMessage(error))
       }
       messages.push({
         version: SURFACE_PROTOCOL_VERSION,
@@ -638,9 +636,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
           send(viewer, { type: 'unavailable', message: said.gone })
         },
         (error: unknown) => {
-          deps.log?.(
-            `[agent surfaces] a surface could not be read: ${error instanceof Error ? error.message : String(error)}`,
-          )
+          deps.log?.(`[agent surfaces] a surface could not be read: ${errorMessage(error)}`)
           send(viewer, { type: 'unavailable', message: said.gone })
         },
       )
@@ -666,9 +662,7 @@ export function createAgentSurfaces(deps: AgentSurfacesDeps) {
       if (up.surface !== entry.record.surfaceId || !(up.edit > viewer.lastEdit)) return
       viewer.lastEdit = up.edit
       void inTurn(entry, () => handlePress(entry, viewer, up, up.edit)).catch((error: unknown) => {
-        deps.log?.(
-          `[agent surfaces] a press was not handled: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        deps.log?.(`[agent surfaces] a press was not handled: ${errorMessage(error)}`)
       })
     },
 

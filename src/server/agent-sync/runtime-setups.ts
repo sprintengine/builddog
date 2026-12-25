@@ -68,8 +68,10 @@ export type SetupFileShape =
 /** One part of a setup: a file, or a folder with every file in it. */
 export type SetupPart =
   | { kind: 'file'; path: string; shape?: SetupFileShape }
-  /** `skills` marks the folder of skills, where a skill that BuildDog copied in is its own. */
-  /** `leaves` names what is directly in the folder and is each machine's own, so is never read or written. */
+  /**
+   * `skills` marks the folder of skills, where a skill that BuildDog copied in is its own.
+   * `leaves` names what is directly in the folder and is each machine's own, so is never read or written.
+   */
   | { kind: 'folder'; path: string; skills?: true; leaves?: readonly string[] }
 
 export type SyncRuntime = {

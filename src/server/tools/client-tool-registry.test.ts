@@ -44,9 +44,9 @@ beforeEach(() => {
     reservedNames: () => ['reserved-extra'],
     reachOf: (clientId) => reach.get(clientId) ?? 'own',
     startedBy: (conversation) => started.get(`${conversation.workspaceId}/${conversation.agentId}`) ?? null,
-    onChange: () => changes++,
     audit: (entry) => audit.push(entry),
   })
+  registry.subscribe(() => changes++)
 })
 afterEach(() => {
   registry.close()

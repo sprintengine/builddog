@@ -86,7 +86,7 @@ export function createClientToolsetStore(options: {
     try {
       binding = readBinding(JSON.parse(row.body))
     } catch {
-      binding = null
+      // Not JSON: as unreadable as a row of another shape.
     }
     // Unreadable: not bound, so the first app to offer the name takes it.
     // That loses no authority an app had (a binding only ever refuses).
@@ -130,12 +130,7 @@ export function createClientToolsetStore(options: {
         conversations: [],
       }
       bindings.set(toolset, created)
-      try {
-        persist()
-      } catch (error) {
-        bindings.delete(toolset)
-        throw error
-      }
+      persist()
       return copy(created)
     },
     setGranted(toolset, conversation, granted) {
@@ -150,12 +145,7 @@ export function createClientToolsetStore(options: {
             -MAX_GRANTS_PER_TOOLSET,
           )
         : before.filter((ref) => !same(ref, conversation))
-      try {
-        persist()
-      } catch (error) {
-        binding.conversations = before
-        throw error
-      }
+      persist()
     },
     grantsOf: (conversation) =>
       [...bindings.values()]

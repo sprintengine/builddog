@@ -109,6 +109,21 @@ test('a file changed on disk since it was read is a conflict, and is left as it 
   await removeTestFolder(f.root)
 })
 
+test('a file in an older encoding is shown but never saved over, so its other letters survive', async () => {
+  const f = await fixture()
+  const path = join(f.project, 'prices.csv')
+  const latin1 = Buffer.from('café;1\nthé;2\n', 'latin1')
+  await writeFile(path, latin1)
+  await f.views.show(CHAT, [{ path }])
+  const read = await f.views.read(CHAT, path)
+  assert.ok(read.ok)
+  const written = await f.views.write(CHAT, path, read.read.text.replace('2', '3'), read.read.hash)
+  assert.ok(!written.ok)
+  assert.match(written.message, /older text encoding/)
+  assert.deepEqual(await readFile(path), latin1)
+  await removeTestFolder(f.root)
+})
+
 test('only the chat that showed a file reads or saves it; any other path is not there', async () => {
   const f = await fixture()
   const shown = join(f.project, 'src', 'app.ts')

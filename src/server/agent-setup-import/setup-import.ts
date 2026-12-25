@@ -19,7 +19,7 @@ import { posix, win32 } from 'node:path'
 import type { AgentSyncHolds } from '../../../packages/studio-protocol/src/agent-sync'
 import { STUDIO_PLUGIN_MARKETPLACE_NAME, studioClaudePluginKey } from '../../main/skills/studio-plugin'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
-import { importedText, jsonMergedUnder, rewriteHome, tomlMcpServerCount } from '../agent-sync/setup-files'
+import { importedText, jsonMergedUnder, parseObject, rewriteHome, tomlMcpServerCount } from '../agent-sync/setup-files'
 import type { SetupFileShape } from '../agent-sync/runtime-setups'
 import {
   agentClaudeStateFile,
@@ -32,6 +32,8 @@ import {
   type AgentConfigRuntime,
 } from '../platform/agent-config-dirs'
 import { writeFileAtomic } from '../platform/atomic-file'
+import { errorMessage } from '../../shared/errors'
+import { isRecord } from '../../shared/records'
 
 // The one-time import of a person's existing setup: each runtime's global
 // folder (`~/.claude`, `~/.codex` and the rest) copied into its folder in
@@ -165,20 +167,6 @@ async function lstatOrNull(path: string): Promise<Stats | null> {
 async function readOrNull(path: string): Promise<string | null> {
   try {
     return await readFile(path, 'utf8')
-  } catch {
-    return null
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function parseObject(text: string | null): Record<string, unknown> | null {
-  if (text === null) return null
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return isRecord(parsed) ? parsed : null
   } catch {
     return null
   }
@@ -321,7 +309,8 @@ async function importLink(from: string, to: string, job: Job): Promise<void> {
 }
 
 /** Copy one entry of the global folder, and everything under it, into BuildDog's folder. */
-async function importEntry(from: string, to: string, rel: string, job: Job, paths: Paths): Promise<void> {
+async function importEntry(from: string, to: string, rel: string, job: Job): Promise<void> {
+  const { paths } = job
   const info = await lstatOrNull(from)
   if (!info) return
   const existing = await lstatOrNull(to)
@@ -335,13 +324,13 @@ async function importEntry(from: string, to: string, rel: string, job: Job, path
       if (existing && !existing.isDirectory()) return
       await mkdir(to, { recursive: true })
       for (const name of await readdir(from))
-        await importEntry(paths.join(from, name), paths.join(to, name), `${rel}/${name}`, job, paths)
+        await importEntry(paths.join(from, name), paths.join(to, name), `${rel}/${name}`, job)
     } else if (info.isFile()) {
       if (existing?.isDirectory()) return
       await importFile(from, to, rel, info, job)
     }
   } catch (error) {
-    job.failed.push(`${rel}: ${error instanceof Error ? error.message : String(error)}`)
+    job.failed.push(`${rel}: ${errorMessage(error)}`)
   }
 }
 
@@ -392,7 +381,7 @@ export async function importAgentSetup(
   await mkdir(folders.to, { recursive: true })
   for (const name of names) {
     if (leftOut(spec, name)) continue
-    await importEntry(paths.join(folders.from, name), paths.join(folders.to, name), name, job, paths)
+    await importEntry(paths.join(folders.from, name), paths.join(folders.to, name), name, job)
   }
   // Claude keeps its state file beside its folder in the home, unless its
   // variable moved the folder, and then the walk above has copied it.
@@ -404,7 +393,7 @@ export async function importAgentSetup(
       try {
         await importFile(from, to, '.claude.json', info, job) // agent-config-dir-allow: the shape's key for Claude's state file.
       } catch (error) {
-        job.failed.push(`.claude.json: ${error instanceof Error ? error.message : String(error)}`) // agent-config-dir-allow: the state file's name, in a report.
+        job.failed.push(`.claude.json: ${errorMessage(error)}`) // agent-config-dir-allow: the state file's name, in a report.
       }
     }
   }

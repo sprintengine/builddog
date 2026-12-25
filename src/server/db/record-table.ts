@@ -1,4 +1,5 @@
 import type { SqlStatement, StudioDatabase } from './database'
+import { errorMessage } from '../../shared/errors'
 
 // A list of records kept whole in memory by its store (paired devices,
 // browser sessions, embeds, the pull request record), one row per record in a
@@ -124,7 +125,7 @@ export function createRecordTable(
           await write(entry.rows)
           return true
         } catch (error) {
-          log?.(`Could not save ${table}: ${error instanceof Error ? error.message : String(error)}`)
+          log?.(`Could not save ${table}: ${errorMessage(error)}`)
           return false
         }
       })

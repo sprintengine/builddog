@@ -10,6 +10,7 @@ import {
 } from '../../../packages/studio-protocol/src/public'
 import { sharedPlacesOf } from '../../shared/shared-places'
 import { canIntroduceThrough, type IntroductionMesh } from './introductions'
+import { errorMessage } from '../../shared/errors'
 
 // The background half of introductions, on the device that wants to reach a
 // machine (the rules are at the top of `places.ts`). When the shared list
@@ -73,7 +74,7 @@ export function createIntroductionDriver(options: {
         }
       })
     } catch (error) {
-      options.log?.(`Could not ask ${through.machineName} for an introduction: ${message(error)}`)
+      options.log?.(`Could not ask ${through.machineName} for an introduction: ${errorMessage(error)}`)
       return { kind: 'away' }
     }
   }
@@ -142,7 +143,7 @@ export function createIntroductionDriver(options: {
         try {
           await pass()
         } catch (error) {
-          options.log?.(`The introductions could not run: ${message(error)}`)
+          options.log?.(`The introductions could not run: ${errorMessage(error)}`)
         }
       } while (again)
     })().finally(() => {
@@ -172,8 +173,4 @@ export function createIntroductionDriver(options: {
       unsubscribe = []
     },
   }
-}
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
