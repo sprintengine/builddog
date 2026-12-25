@@ -43,14 +43,15 @@ export function PairRequestCard({
   now: number
   variant?: 'card' | 'flush'
 }) {
-  const requested = React.useMemo<TailnetScope[]>(() => [...request.requestedScopes], [request.requestedScopes])
   const signIn = request.oauth ?? null
-  const initial = React.useMemo(() => (signIn ? signInDefaultScopes(requested) : requested), [signIn, requested])
-  const [scopes, setScopesRaw] = React.useState<TailnetScope[]>(initial)
-  const setScopes = (next: TailnetScope[]): void => setScopesRaw(signIn ? clampToRequested(next, requested) : next)
-  // A request replaced under the cursor (answered elsewhere, re-asked) must not
-  // leave the previous asker's ticks on screen.
-  React.useEffect(() => setScopesRaw(initial), [initial])
+  // Filled in once. The caller keys the card by the request, so another asker
+  // gets a card of its own, and a push that reads this same request again
+  // never puts back a tick that the person took off.
+  const [scopes, setScopesRaw] = React.useState<TailnetScope[]>(() =>
+    signIn ? signInDefaultScopes(request.requestedScopes) : [...request.requestedScopes],
+  )
+  const setScopes = (next: TailnetScope[]): void =>
+    setScopesRaw(signIn ? clampToRequested(next, request.requestedScopes) : next)
   const { code, setCode, codeError, busy, answer } = usePairRequestAnswer(request.id)
   const inputId = React.useId()
   const helpId = `${inputId}-help`

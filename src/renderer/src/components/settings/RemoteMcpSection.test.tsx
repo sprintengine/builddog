@@ -79,7 +79,11 @@ const STATUS: TailnetRemoteStatus = {
   },
 }
 
-async function mount(element: React.ReactElement): Promise<{ host: HTMLElement; unmount: () => void }> {
+async function mount(element: React.ReactElement): Promise<{
+  host: HTMLElement
+  rerender: (next: React.ReactElement) => Promise<void>
+  unmount: () => void
+}> {
   const host = dom.window.document.createElement('div')
   dom.window.document.body.append(host)
   let root: Root | null = null
@@ -89,6 +93,7 @@ async function mount(element: React.ReactElement): Promise<{ host: HTMLElement; 
   })
   return {
     host,
+    rerender: (next) => act(async () => root?.render(next)),
     unmount: () => {
       act(() => root?.unmount())
       host.remove()
@@ -212,6 +217,30 @@ test('a sign-in to a web service says whoever runs it gets the access', async ()
     const text = host.textContent ?? ''
     assert.match(text, /agent\.example\.com — whoever runs it gets the access/u)
     assert.match(text, /100\.64\.0\.71 \(unverified\)/u)
+  } finally {
+    unmount()
+  }
+})
+
+test('a permission taken off a pair request stays off when the request is read again', async () => {
+  const request: TailnetPairRequest = {
+    id: 'tpr_pair',
+    deviceName: 'mac-mini',
+    peerNode: 'mac-mini.example.ts.net',
+    peerAddress: '100.64.0.72',
+    createdAt: new Date(NOW).toISOString(),
+    expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+    requestedScopes: ['workspace:read', 'machine:operate'],
+  }
+  const { host, rerender, unmount } = await mount(<PairRequestCard request={request} now={Date.now()} />)
+  try {
+    const box = () => host.querySelector<HTMLInputElement>('input[id$="machine-operate"]')!
+    assert.equal(box().checked, true)
+    await act(async () => box().click())
+    assert.equal(box().checked, false)
+    // Another machine asking, or connecting, pushes the whole list again.
+    await rerender(<PairRequestCard request={structuredClone(request)} now={Date.now()} />)
+    assert.equal(box().checked, false)
   } finally {
     unmount()
   }
