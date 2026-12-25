@@ -150,20 +150,19 @@ export function createChatLogs(options: { database: StudioDatabase }) {
     /**
      * The newest event of `type` for one tool use (`payload.toolUseId`),
      * however far back it lies: by the log's type index, not a scan of its
-     * bytes.
+     * bytes. The scan runs from the newest and ends at the step itself, so a
+     * step near the end of a long chat, as most asked about are, costs little.
+     * The text is looked for first, since reading a body as JSON costs more.
      */
     async findTool(path: string, _root: string, type: string, toolUseId: string): Promise<string | undefined> {
-      const rows = await db.all<{ body: string }>(
-        `SELECT body FROM chat_events WHERE log_key = ? AND type = ? AND instr(body, ?) > 0 ORDER BY seq DESC LIMIT 8`,
-        [chatLogKey(path), type, `"toolUseId":${JSON.stringify(toolUseId)}`],
+      const row = await db.get<{ body: string }>(
+        `SELECT body FROM chat_events WHERE log_key = ? AND type = ?
+           AND CASE WHEN instr(body, ?) > 0 AND json_valid(body)
+                    THEN json_extract(body, '$.payload.toolUseId') = ? END
+         ORDER BY seq DESC LIMIT 1`,
+        [chatLogKey(path), type, `"toolUseId":${JSON.stringify(toolUseId)}`, toolUseId],
       )
-      return rows.find((row) => {
-        try {
-          return (JSON.parse(row.body) as { payload?: { toolUseId?: unknown } }).payload?.toolUseId === toolUseId
-        } catch {
-          return false
-        }
-      })?.body
+      return row?.body
     },
     /** Every receipt of a log, oldest first. */
     async receipts(path: string, _root: string): Promise<ChatReceiptRow[]> {

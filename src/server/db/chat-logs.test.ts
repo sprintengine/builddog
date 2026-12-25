@@ -89,3 +89,31 @@ test('rows alone are one round trip to the writer, whole or not at all', async (
     [3, 2, 1],
   )
 })
+
+test('a tool step is found by its own id, past any number of newer steps that only quote it', async () => {
+  const { root, path } = await logAt()
+  const logs = createChatLogs({ database: openTestDatabase() })
+  const step = (seq: number, payload: object) => ({
+    seq,
+    firstSeq: seq,
+    type: 'tool_started',
+    turnId: null,
+    body: JSON.stringify({ id: `e${seq}`, seq, type: 'tool_started', payload }),
+  })
+  await logs.append(
+    path,
+    root,
+    [
+      step(1, { toolUseId: 'tool-"1"', name: 'first' }),
+      step(2, { toolUseId: 'tool-"1"', name: 'announced again' }),
+      ...Array.from({ length: 12 }, (_, index) =>
+        step(3 + index, { toolUseId: `other-${index}`, input: { toolUseId: 'tool-"1"' } }),
+      ),
+    ],
+    [],
+  )
+  const found = await logs.findTool(path, root, 'tool_started', 'tool-"1"')
+  assert.equal(JSON.parse(found ?? '{}').payload?.name, 'announced again')
+  assert.equal(await logs.findTool(path, root, 'tool_output', 'tool-"1"'), undefined)
+  assert.equal(await logs.findTool(path, root, 'tool_started', 'tool'), undefined)
+})
