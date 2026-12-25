@@ -142,6 +142,8 @@ function layoutOf(tabs: readonly JsonTab[], selected = 0) {
 async function mount(options: {
   layoutModel: unknown
   paired: boolean
+  /** The paired desktop's chat to mount, when not the one the other tests share. */
+  chatId?: string
   agents?: Record<string, unknown>
   /** The view as `chat_view.open` makes it: no window has laid it out yet. */
   neverLaidOut?: boolean
@@ -159,7 +161,9 @@ async function mount(options: {
     } as SeedRecord,
   ])
   // A paired desktop's chat is held by its address: no record stands for it.
-  const far = options.paired ? { ...farViewOf('tailnet:c1', 'rw1'), layoutModel: options.layoutModel as never } : null
+  const far = options.paired
+    ? { ...farViewOf('tailnet:c1', options.chatId ?? 'rw1'), layoutModel: options.layoutModel as never }
+    : null
   useWorkspaceStore.setState((state) => ({
     ...state,
     ...seeded,
@@ -370,9 +374,11 @@ const paneOnto = (remoteWorkspaceId: string, remoteAgentId: string, title: strin
 })
 
 test("a view at a paired address heals a pane following its own chat into that chat's agent tab, once", async () => {
-  const own = paneOnto('rw1', 'agent-1', 'Tidy the release notes')
+  // A chat of its own: a save of the tools that an earlier test left open in
+  // the shared chat comes half a second later, and would stamp this layout.
+  const own = paneOnto('rw2', 'agent-1', 'Tidy the release notes')
   const other = paneOnto('rw9', 'agent-9', 'Another chat')
-  const first = await mount({ layoutModel: layoutOf([own, other]), paired: true })
+  const first = await mount({ layoutModel: layoutOf([own, other]), paired: true, chatId: 'rw2' })
   const { layerId } = first
 
   const tabs = savedTabs(layerId)
