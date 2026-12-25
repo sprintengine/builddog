@@ -564,10 +564,11 @@ in Settings or on New chat.
 rested. The shell checks every minute. A container stops when its chat is
 settled and has been for 2 minutes, or when its chat has not worked for 30
 minutes (none of starting, running or waiting for an approval or an answer).
-A message kept to send later, or a resume set for when a usage limit resets,
-counts as work, since the server in the container holds them. So does a
-shell open in one of the chat's terminals, since stopping the container would
-end what runs in it. Both times
+What the server in the container does on its own counts as work, since stopping
+the container would end it: a schedule with a run to come, a pull request
+watch, a message kept to send later, a resume set for when a usage limit
+resets, a compaction that is due, and a shell open in one of the chat's
+terminals. A repeating schedule therefore keeps its container running. Both times
 count from the later of that and the last use: a connection, or a window
 that has the chat open, which says so every minute. A stopped container is
 marked so, and nothing connects to it in the background. Sending a message
