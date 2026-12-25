@@ -20953,8 +20953,6 @@ export const en = {
       forgetFolder2: 'Forget folder',
       unSettle: 'Un-settle',
       unSettle2: (name: unknown) => `Un-settle ${name}`,
-      wake2: (name: unknown) => `Wake ${name}`,
-      settle3: (name: unknown) => `Settle ${name}`,
       watchingPullRequest: (number: unknown) => `Watching pull request #${number}`,
       justNow: 'just now',
       woke: (value: unknown) => `Woke ${value}`,

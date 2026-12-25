@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { IconButton, Tooltip } from '../../ui'
-import { FOCUS_RING_CLASS } from '../../ui/tokens'
+import { CloseGlyph, IconButton, Tooltip } from '../../ui'
 import { NewChatIcon } from '../../AppIcons'
 import { listNewChatDrafts, newChatDraftTitle, subscribeNewChatDrafts } from '../agentComposer/newChatDraft'
 import { ProjectLine, ShelfFold, type FlatProjectLine } from './rowParts'
-import { SELECTED_ROW_ACCENT, SELECTION_EDGE_CLASS } from './rowStyle'
+import { activeRowClass, RESTING_ROW_CLASS, ROW_BOX_CLASS } from './rowStyle'
 import { copy } from '../../../../../shared/copy'
 
 // The sidebar's Drafts: the New chat drafts kept with something in them
@@ -103,11 +102,7 @@ function DraftRow({
           onDelete()
         }
       }}
-      className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] py-1 px-1.5 text-heading ${FOCUS_RING_CLASS} ${
-        selected
-          ? `border-l-transparent ${SELECTED_ROW_ACCENT.bg} ${SELECTED_ROW_ACCENT.text} ${SELECTION_EDGE_CLASS}`
-          : 'border-l-transparent text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]'
-      }`}
+      className={`${ROW_BOX_CLASS} pl-1.5 ${selected ? activeRowClass({}) : RESTING_ROW_CLASS}`}
     >
       <ProjectLine project={project} machine={null}>
         <span className="relative ml-auto flex h-5 shrink-0 items-center justify-end pl-2">
@@ -123,14 +118,7 @@ function DraftRow({
                   onDelete()
                 }}
               >
-                <svg className="icon-xs" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path
-                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <CloseGlyph className="icon-xs" />
               </IconButton>
             </Tooltip>
           </span>

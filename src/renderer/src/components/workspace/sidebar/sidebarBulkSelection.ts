@@ -24,9 +24,6 @@ import {
 // selected by its key (`RailChat.key`), so another machine's chat, which has no
 // record here, is selected as this computer's are.
 
-/** A selected row's fill: the selected surface, as the open chat's, without its edge. */
-export const BULK_SELECTED_ROW_CLASS = 'bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
-
 type ClickLike = { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean; preventDefault(): void }
 
 export type SidebarBulkSelection = {

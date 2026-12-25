@@ -27,22 +27,12 @@ import { revealAgentTerminalTab } from '../../../utils/agentTabReveal'
 import { openUrlInPane } from '../pane/browser/openInPane'
 import { cancelOpenIntent, intendToOpenWorkspace, openingWorkspace } from '../sidebarChatPrefetch'
 import { changelistOwnerId } from '../../../../../shared/git/changelists'
-import { FOCUS_RING_CLASS } from '../../ui/tokens'
-import {
-  IconButton,
-  LifecycleGlyph,
-  StarGlyph,
-  StatusDot,
-  Tooltip,
-  TooltipsSuppressed,
-  TruncatedText,
-  WorkingMark,
-} from '../../ui'
+import { LifecycleGlyph, StatusDot, Tooltip, TooltipsSuppressed, TruncatedText, WorkingMark } from '../../ui'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import type { Workspace } from '../../../../../shared/workspace'
 import { usePendingEditorReveal } from '../../../utils/agentEditorReveal'
-import { hasHighlightOverride, isStarred } from '../../../utils/highlight'
+import { isStarred } from '../../../utils/highlight'
 import { dataTransferHasTabDrag } from '../../../utils/tabDragPayload'
 import { useRelativeNowFor } from '../../../hooks/useRelativeNow'
 import { chatMachineName, useChatMachineRef } from '../../../hooks/useMachineIdentity'
@@ -52,18 +42,15 @@ import { isSettledWorkspace } from '../../../utils/workspaceSettle'
 import { openDiffTab } from '../pane/popout/panePopOutHost'
 import { snoozeWakeLabel } from '../../../utils/workspaceSnooze'
 import { workspaceRowEmphasis } from '../../../utils/workspaceRowEmphasis'
-import { BULK_SELECTED_ROW_CLASS } from './sidebarBulkSelection'
 import { isScheduledRunChat } from '../../../utils/scheduledAgentRuns'
 import { selectMeshPanesByWorkspaceId, type MeshPane } from './folderGroups'
 import {
-  activeRowClass,
   activityLabel,
   activityTone,
-  attentionRowClass,
-  doneRowClass,
-  inactiveHighlightClass,
+  chatRowClass,
+  chatRowSurface,
+  ROW_ACTIONS_CLASS,
   ROW_SEAT_CLASS,
-  ROW_STATUS_CLASS,
   SEAT_STEPS_ASIDE_CLASS,
   type Activity,
 } from './rowStyle'
@@ -72,14 +59,15 @@ import {
   ChatJumpHint,
   ProjectLine,
   RenameField,
+  DropLine,
   RowPieces,
+  RowStar,
   ScheduledRunGlyph,
-  SETTLE_TICK_GLYPH,
-  WAKE_ALARM_GLYPH,
   WorkingSeatMark,
   type RowMachine,
 } from './rowParts'
 import { placeRowPieces, rowLinesOf, type ResolvedChatRowLayout } from './chatRowLayout'
+import { IdleTime, RowAction, SeatTime, WakeTime } from './rowSeat'
 import { TerminalLineView } from './TerminalLineView'
 import { cancelNextMiddleButtonRelease } from '../../../utils/middleButtonRelease'
 import { copy as appCopy } from '../../../../../shared/copy'
@@ -318,7 +306,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
     working: seatActivity === 'working',
     wantsYou: needsAttention || unseenDone,
   })
-  const highlighted = hasHighlightOverride(workspace.highlight)
   const rowKey = `${options.keyPrefix ?? ''}${workspace.id}`
   // The row's lines: one per open terminal —
   // the local live sessions AND the mesh panes the layout mounts from
@@ -331,7 +318,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   // lines, and everything on them, are gated on liveness: no terminal, no
   // line. (The poll above already asks about live rows only; the gate here
   // keeps the render honest even mid-transition.)
-  const rowTitle = workspace.name
   // Live while a terminal, a chat agent or a pane from another machine stands
   // in it. A chat on another environment is never this row: its address row is.
   // The panes and the tabs are the chat's view's (`windowChatViews.ts`).
@@ -413,215 +399,96 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   // says it should; a row with no meta to show keeps the seat exactly where
   // it was, and stays exactly the height it was.
   const rowActionsOverlay = (
-    <>
-      {/* Hover-and-focus-revealed row actions: keyboard focus surfaces them
-          (group-focus-within) so they are reachable and never a focus trap
-          on an invisible control. They take the place of the time
-          (`ROW_SEAT_CLASS`). There is no "More actions" button (owner
-          request 2026-12-13): a right-click opens the row's menu, and so do
-          the keyboard's menu key and Shift+F10 on the focused row. */}
-      <span className="pointer-events-none absolute inset-y-0 right-0 inline-flex items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-data-[settle-flourish]:pointer-events-auto group-data-[settle-flourish]:opacity-100">
-        {/* The one-click seat is rest, not removal (settled-chats,
-            2026-09-07). It used to be the ✕, which terminates the row's
-            terminals and removes the chat — the irreversible gesture in the
-            cheapest place on the row, and against this epic's own thesis
-            that a chat comes to rest instead of vanishing. Settle, the one
-            you make fifty times a day and can undo with the next click,
-            takes the seat, and since 2026-10-21 it is the only way a row is
-            put away: Close is gone from the menu, the keyboard and the
-            middle button alike, so a chat holding nothing but a shell goes
-            the way every other chat goes.
-
-            Neutral ink, deliberately: green already means "an agent
-            finished while you were away — come look" on this exact surface
-            (`doneRowClass` washes the whole row in --tone-good-faint), so a
-            green tick would be the opposite instruction in the same hue six
-            pixels away — the mistake the green ring was struck down for
-            (owner ruling 2026-09-05). The tick's SHAPE says done; it does
-            not need the tone to say it.
-
-            */}
-        {settled ? (
-          /* The settled seat: the same tick, drawn smaller inside a ring and
-             in the good tone. Green here does not collide with the ruling
-             above: that was about the resting AFFORDANCE on every row, and
-             this is a state that one row — the one you are in — is in. The
-             ring is what says it without colour; the label says it in words. */
-          <Tooltip content={appCopy.workspace.workspaceSidebar.unSettle}>
-            <IconButton
-              size="3xs"
-              onClick={(event) => {
-                event.stopPropagation()
-                setWorkspaceSettled(workspace.id, false)
-              }}
-              tone="quiet"
-              aria-label={appCopy.workspace.workspaceSidebar.unSettle2(workspace.name)}
-            >
-              <svg
-                viewBox="0 0 16 16"
-                fill="none"
-                className={`icon-xs settle-mark${settleFlourish ? ' settle-mark-flourish' : ''}`}
-                aria-hidden="true"
-              >
-                <circle
-                  className="settle-mark-ring"
-                  cx="8"
-                  cy="8"
-                  r="6.9"
-                  stroke="currentColor"
-                  strokeWidth="1.2"
-                  pathLength={1}
-                  transform="rotate(-90 8 8)"
-                />
-                <path
-                  className="settle-mark-tick"
-                  d="M5.1 8.25L7 10.15L10.9 6.1"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </IconButton>
-          </Tooltip>
-        ) : options.snoozed ? (
-          /* The one-click seat on a sleeping row is Wake. Settle is wrong
-             here — the row is not asking to be called finished, it is
-             waiting on a clock — and an undo arrow would be saying "put
-             this back" about a state the row is going to leave on its own
-             anyway. The alarm-bell shape says the clock
-             is what you are cancelling. */
-          <Tooltip content={appCopy.workspace.workspaceSidebar.wakeNow}>
-            <IconButton
-              size="3xs"
-              onClick={(event) => {
-                event.stopPropagation()
-                setWorkspaceSnoozed(workspace.id, null)
-              }}
-              tone="quiet"
-              aria-label={appCopy.workspace.workspaceSidebar.wake2(workspace.name)}
-            >
-              {WAKE_ALARM_GLYPH}
-            </IconButton>
-          </Tooltip>
-        ) : (
-          <Tooltip
-            content={
-              settleBlocked
-                ? appCopy.workspace.workspaceSidebar.settleOnceItsAgentsFinish
-                : appCopy.workspace.workspaceSidebar.settle
-            }
+    <span className={ROW_ACTIONS_CLASS}>
+      {settled ? (
+        /* The settled seat: Settle's tick, drawn smaller inside a ring and
+           in the good tone. Green here does not collide with the ruling on
+           Settle's own (rowSeat.tsx): that was about the resting AFFORDANCE on every row,
+           and this is a state that one row — the one you are in — is in. The
+           ring is what says it without colour; the label says it in words. */
+        <RowAction action="un-settle" name={workspace.name} onPress={() => setWorkspaceSettled(workspace.id, false)}>
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            className={`icon-xs settle-mark${settleFlourish ? ' settle-mark-flourish' : ''}`}
+            aria-hidden="true"
           >
-            {/* `aria-disabled`, not `disabled`: a disabled button takes no
-                hover and no focus, so the tooltip saying why it waits could
-                never open. `settleWorkspaceById` refuses a working chat too. */}
-            <IconButton
-              size="3xs"
-              onClick={(event) => {
-                event.stopPropagation()
-                settleRow()
-              }}
-              tone="quiet"
-              aria-disabled={settleBlocked || undefined}
-              aria-label={appCopy.workspace.workspaceSidebar.settle3(workspace.name)}
-            >
-              {SETTLE_TICK_GLYPH}
-            </IconButton>
-          </Tooltip>
-        )}
-      </span>
-    </>
+            <circle
+              className="settle-mark-ring"
+              cx="8"
+              cy="8"
+              r="6.9"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              pathLength={1}
+              transform="rotate(-90 8 8)"
+            />
+            <path
+              className="settle-mark-tick"
+              d="M5.1 8.25L7 10.15L10.9 6.1"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </RowAction>
+      ) : options.snoozed ? (
+        <RowAction action="wake" name={workspace.name} onPress={() => setWorkspaceSnoozed(workspace.id, null)} />
+      ) : (
+        <RowAction action="settle" name={workspace.name} waiting={settleBlocked} onPress={settleRow} />
+      )}
+    </span>
   )
   // The status, and whether the row's actions take its place on hover.
   const statusContent = (overlaid: boolean) => (
-    <>
-      {/* The status and the row actions swap in one frame: a cross-fade drew
-          the clock and the actions over each other for its whole length. */}
-      <span className={`inline-flex items-center gap-1 ${overlaid ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
-        {runGlyph && runGlyphLabel ? (
-          <Tooltip content={runGlyphLabel}>
-            <LifecycleGlyph state={runGlyph.state} live={runGlyph.live} label={runGlyphLabel} />
-          </Tooltip>
-        ) : null}
-        {/* Active work earns the working mark; the other
+    <span className={`inline-flex items-center gap-1 ${overlaid ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
+      {runGlyph && runGlyphLabel ? (
+        <Tooltip content={runGlyphLabel}>
+          <LifecycleGlyph state={runGlyph.state} live={runGlyph.live} label={runGlyphLabel} />
+        </Tooltip>
+      ) : null}
+      {/* Active work earns the working mark; the other
             attention states keep the tone dot. */}
-        {/* An attention row renders NO dot: the row's own gold surface is the
+      {/* An attention row renders NO dot: the row's own gold surface is the
             mark, and status-dot's spec calls a dot beside something already
             saying the same thing a reject-on-sight. Working and failed keep
             their marks — neither tints the row. */}
-        {!runGlyph && tone && !needsAttention ? (
-          seatActivity === 'working' ? (
-            // How long the turn has been running is in the mark's tooltip.
-            // The workspace-level activity decides WHETHER work is in flight
-            // (hooks are the authority on that); the terminal snapshot only
-            // supplies the timestamp.
-            <WorkingSeatMark
-              label={
-                activity === 'working' || !rowWatchedPullRequest
-                  ? activityLabel(seatActivity)
-                  : appCopy.workspace.workspaceSidebar.watchingPullRequest(rowWatchedPullRequest.number)
-              }
-              since={typeof recency?.workingSince === 'number' ? recency.workingSince : null}
-            />
-          ) : (
-            <StatusDot tone={tone.tone} pulse={tone.pulse} label={activityLabel(seatActivity)} />
-          )
-        ) : null}
-        {/* A sleeping row says when it comes back — the one thing it is for.
-            Same seat, same type step and the same muted ink as the idle
-            clock it stands in for, because it is the same kind of reading. */}
-        {asleepUntil !== null ? (
-          <Tooltip
-            content={appCopy.workspace.workspaceSidebar.wakes(
-              relativeFromNow(asleepUntil, now),
-              new Date(asleepUntil).toLocaleString(),
-            )}
-          >
-            <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
-              <span aria-hidden="true">{snoozeWakeLabel(asleepUntil, now)}</span>
-              <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
-              </span>
-            </span>
-          </Tooltip>
-        ) : null}
-        {/* A row that came back. The list's order is static, so nothing about
+      {!runGlyph && tone && !needsAttention ? (
+        seatActivity === 'working' ? (
+          // How long the turn has been running is in the mark's tooltip.
+          // The workspace-level activity decides WHETHER work is in flight
+          // (hooks are the authority on that); the terminal snapshot only
+          // supplies the timestamp.
+          <WorkingSeatMark
+            label={
+              activity === 'working' || !rowWatchedPullRequest
+                ? activityLabel(seatActivity)
+                : appCopy.workspace.workspaceSidebar.watchingPullRequest(rowWatchedPullRequest.number)
+            }
+            since={typeof recency?.workingSince === 'number' ? recency.workingSince : null}
+          />
+        ) : (
+          <StatusDot tone={tone.tone} pulse={tone.pulse} label={activityLabel(seatActivity)} />
+        )
+      ) : null}
+      {asleepUntil !== null ? <WakeTime until={asleepUntil} now={now} /> : null}
+      {/* A row that came back. The list's order is static, so nothing about
             its position says it returned; this is the whole of the signal,
             and opening the row spends it. Muted, not gold: gold on this
             surface means "the agent is waiting on you", which a woken row is
             not necessarily doing. */}
-        {wokeAt !== null ? (
-          <Tooltip
-            content={appCopy.workspace.workspaceSidebar.woke(
-              formatRelativeMsAgo(wokeAt, now) || appCopy.workspace.workspaceSidebar.justNow,
-            )}
-          >
-            <span className="text-meta text-[color:var(--text-subtle)]">
-              {appCopy.workspace.workspaceSidebar.woke2}
-            </span>
-          </Tooltip>
-        ) : null}
-        {showRecencyText ? (
-          <Tooltip
-            content={appCopy.workspace.workspaceSidebar.idle(
-              formatRelativeMsAgo(recency!.idleSince!, now),
-              new Date(recency!.idleSince!).toLocaleString(),
-            )}
-          >
-            <span
-              className={`text-meta tabular-nums ${
-                emphasis === 'quiet' ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
-              }`}
-            >
-              <span aria-hidden="true">{idleRecencyText}</span>
-              <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(recency!.idleSince!, now))}
-              </span>
-            </span>
-          </Tooltip>
-        ) : null}
-      </span>
-    </>
+      {wokeAt !== null ? (
+        <Tooltip
+          content={appCopy.workspace.workspaceSidebar.woke(
+            formatRelativeMsAgo(wokeAt, now) || appCopy.workspace.workspaceSidebar.justNow,
+          )}
+        >
+          <span className="text-meta text-[color:var(--text-subtle)]">{appCopy.workspace.workspaceSidebar.woke2}</span>
+        </Tooltip>
+      ) : null}
+      {showRecencyText ? <IdleTime since={recency!.idleSince!} now={now} dim={emphasis === 'quiet'} /> : null}
+    </span>
   )
   // The seat that carries the row's actions, and the status with them when
   // the layout puts it here; the status on a later line is drawn alone, and
@@ -636,7 +503,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
     seatOnAgentLines ? null : index === 0 ? (
       statusSeat
     ) : index === placed.statusLine ? (
-      <span className={ROW_STATUS_CLASS}>{statusContent(false)}</span>
+      <span className={ROW_SEAT_CLASS}>{statusContent(false)}</span>
     ) : null
 
   // The row's conversation peek (2026-09-07). The row says what the chat is
@@ -654,7 +521,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
   // pull requests as the record files them, the servers its agents started,
   // and a way into each agent. A chat followed from a paired machine has no
   // session here, so its card is built from what that machine's list says.
-  const localPeekIdentities = rowConversationPeekIdentities({
+  const peekIdentities = rowConversationPeekIdentities({
     workspace,
     sessions: peekSessions,
     conversations: conversationSessions,
@@ -671,7 +538,6 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
       if (!openUrlInPane(workspace.id, server.url)) void window.api?.openExternal?.(server.url)
     },
   })
-  const peekIdentities = localPeekIdentities
   const hasPeek = peekIdentities.length > 0
   // The whole row is the peek's hover target (owner ruling 2026-09-07), which
   // costs the title its own tooltip. `TruncatedText` opens one the moment a
@@ -718,23 +584,17 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
       {/* A schedule started this chat. Beside the title in both shapes of the
           list: the project line says where a chat is, not how it began. */}
       {isScheduledRunChat(workspace) ? <ScheduledRunGlyph scheduledAgentId={workspace.scheduledAgentId} /> : null}
-      {starred ? (
-        <StarGlyph
-          filled
-          className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
-          label={appCopy.workspace.workspaceSidebar.starred}
-        />
-      ) : null}
+      {starred ? <RowStar /> : null}
       {(() => {
         const RowMark = resolveEnabledWorkspaceType(workspace.mode, moduleOverrides)?.RowMark
         return RowMark ? <RowMark /> : null
       })()}
       {hasPeek ? (
         <span data-marquee-text="" className={`${titleClass} truncate`}>
-          {rowTitle}
+          {workspace.name}
         </span>
       ) : (
-        <TruncatedText as="span" text={rowTitle} className={titleClass} marquee />
+        <TruncatedText as="span" text={workspace.name} className={titleClass} marquee />
       )}
       {placed.afterTitle.length > 0 ? (
         <RowPieces pieces={placed.afterTitle} project={flatProject} machine={rowMachine} dim={emphasis === 'quiet'} />
@@ -771,18 +631,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
           row's own flash says something is waiting, and switching to the
           workspace opens it. Nothing else moves. */}
       <AttentionPulse active={revealPending} resetKey={workspace.id} />
-      {dropMark === 'before' ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-1 top-[-1px] h-[2px] rounded bg-[color:var(--accent-primary)]"
-        />
-      ) : null}
-      {dropMark === 'after' ? (
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-1 bottom-[-1px] h-[2px] rounded bg-[color:var(--accent-primary)]"
-        />
-      ) : null}
+      <DropLine side={dropMark} />
       {isTabDropTarget ? (
         <span
           aria-hidden="true"
@@ -1050,25 +899,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
         event.preventDefault()
         handlers.openRowMenu(workspace.id, event.clientX, event.clientY)
       }}
-      // design-tokens-allow: alignment — 26px inset after the 4px highlight rail puts the row title on the sidebar's 36px content column (see the layout note below); the flat stream has no folder header to sit under, so its rows give the indent back and start on the column's own 16px edge, where New chat starts
-      // Two-line row: a column now — line 1 is the title
-      // + status cluster, line 2 the meta (heads · provenance · branch ·
-      // diff). min-h keeps a metaless row exactly the height it always was.
-      className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
-        flatProject ? 'pl-1.5' : 'pl-[26px]'
-      } ${FOCUS_RING_CLASS} ${
-        needsAttention
-          ? attentionRowClass(active)
-          : unseenDone
-            ? doneRowClass(active)
-            : active
-              ? activeRowClass(workspace)
-              : bulkSelected
-                ? BULK_SELECTED_ROW_CLASS
-                : highlighted
-                  ? `${inactiveHighlightClass(workspace)} text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]`
-                  : 'text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]'
-      } ${folderMissing ? 'opacity-70' : ''}`}
+      className={`${chatRowClass(flatProject !== null)} ${chatRowSurface(workspace, { needsAttention, unseenDone, active, bulkSelected })} ${folderMissing ? 'opacity-70' : ''}`}
       role="treeitem"
       aria-current={active ? 'true' : undefined}
       aria-selected={bulkSelected}
@@ -1136,12 +967,11 @@ function ConversationLineSeat({
     content = (
       <>
         <PromptCacheMark reading={session.promptCache} working={false} includeCold={false} autoCompact={autoCompact} />
-        <Tooltip content={`${formatRelativeMsAgo(finishedAt, now)} (${new Date(finishedAt).toLocaleString()})`}>
-          <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
-            <span aria-hidden="true">{formatRelativeMs(finishedAt, now)}</span>
-            <span className="sr-only">{formatRelativeMsAgo(finishedAt, now)}</span>
-          </span>
-        </Tooltip>
+        <SeatTime
+          tip={`${formatRelativeMsAgo(finishedAt, now)} (${new Date(finishedAt).toLocaleString()})`}
+          text={formatRelativeMs(finishedAt, now)}
+          spoken={formatRelativeMsAgo(finishedAt, now)}
+        />
       </>
     )
   }

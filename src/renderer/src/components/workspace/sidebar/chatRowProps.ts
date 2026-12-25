@@ -1,5 +1,6 @@
 import type React from 'react'
 import type { Workspace, WorkspaceId } from '../../../../../shared/workspace'
+import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import type { FlatProjectLine } from './rowParts'
 
 // What the sidebar hands each chat's row, on whichever machine the chat lives.
@@ -61,4 +62,8 @@ export type ChatRowHandlers = {
   leaveTabDrop: (target: string) => void
   handleTabDropOnRow: (event: React.DragEvent, workspace: Workspace) => void
   onSelectWorkspace: (workspaceId: WorkspaceId) => void
+  /** Open another machine's chat, following the agent asked for, else its first. */
+  openRemoteConversation: (conversation: RemoteConversation, agentId?: string | null) => void
+  settleRemoteConversation: (conversation: RemoteConversation) => void
+  wakeRemoteConversation: (conversation: RemoteConversation) => void
 }

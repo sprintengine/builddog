@@ -3,7 +3,17 @@
 // line, the branch chip, the working timer and the number key's hint.
 
 import { isImeKey } from '../../../utils/imeKey'
-import { Input, KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, WorkingMark } from '../../ui'
+import {
+  Input,
+  KbdChord,
+  LinkButton,
+  MachineGlyph,
+  MachineKindGlyph,
+  RowButton,
+  StarGlyph,
+  Tooltip,
+  WorkingMark,
+} from '../../ui'
 import { platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
@@ -19,6 +29,7 @@ import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copy } from '../../../../../shared/copy'
 import type { ChatRowPiece } from './chatRowLayout'
+import type { DropSide } from './chatRowProps'
 import { remoteLastKnownWords, type RemoteLastKnown } from '../otherMachines/remoteListFreshness'
 import { useOpenRemoteSettings } from '../topbar/remoteGlyph'
 
@@ -461,34 +472,6 @@ export function RowPieces({
 }
 
 /**
- * Settle's one-click mark on a row's seat: `CheckIcon`'s geometry (24-grid,
- * M5 12.5L10 17L19 7.5) brought onto the 16-grid at its 1.4 stroke and inset
- * to the 12×12 live area. One drawing for a chat here and a chat on a paired
- * machine, which settle by the same gesture. An element rather than a
- * component: it has no state, and a row re-rendering need not render it too.
- */
-export const SETTLE_TICK_GLYPH = (
-  <svg viewBox="0 0 16 16" fill="none" className="icon-xs" aria-hidden="true">
-    <path
-      d="M3.75 8.5L6.5 11.25L12.25 5.25"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-)
-
-/** The sleeping row's one-click seat, Wake now: the clock is what is cancelled. */
-export const WAKE_ALARM_GLYPH = (
-  <svg viewBox="0 0 16 16" fill="none" className="icon-xs" aria-hidden="true">
-    <circle cx="8" cy="9" r="4.6" stroke="currentColor" strokeWidth="1.4" />
-    <path d="M8 6.6V9l1.6 1.1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M2.6 4.2 4.7 2.5M13.4 4.2l-2.1-1.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-  </svg>
-)
-
-/**
  * A seat's working mark: the dots alone while an agent works (owner request
  * 2026-12-13). The running time beside them was one more number on rows that
  * were already saying they were busy, and it moved the title's ellipsis as it
@@ -634,6 +617,28 @@ export function RenameField({
         event.stopPropagation()
       }}
       className="min-w-0 flex-1 px-1.5 py-0 text-heading"
+    />
+  )
+}
+
+/** The star before a starred chat's title. */
+export function RowStar() {
+  return (
+    <StarGlyph
+      filled
+      className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
+      label={copy.workspace.workspaceSidebar.starred}
+    />
+  )
+}
+
+/** Where a row or a project's header dragged over this one would land, as a line on that side of it. */
+export function DropLine({ side }: { side: DropSide | null }) {
+  if (!side) return null
+  return (
+    <span
+      aria-hidden="true"
+      className={`absolute inset-x-1 ${side === 'before' ? 'top-[-1px]' : 'bottom-[-1px]'} h-[2px] rounded bg-[color:var(--accent-primary)]`}
     />
   )
 }

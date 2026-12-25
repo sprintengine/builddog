@@ -3,6 +3,7 @@
 import { type Workspace } from '../../../../../shared/workspace'
 import { getHighlightSwatch, hasHighlightOverride } from '../../../utils/highlight'
 import { type Tone } from '../../ui'
+import { FOCUS_RING_CLASS } from '../../ui/tokens'
 import { copy } from '../../../../../shared/copy'
 
 export type Activity = 'working' | 'failed' | 'needs-input' | 'idle'
@@ -20,15 +21,41 @@ export const ROW_SEAT_CLASS = 'relative ml-auto flex h-5 shrink-0 items-center j
 export const SEAT_STEPS_ASIDE_CLASS =
   'group-hover:opacity-0 group-focus-within:opacity-0 group-data-[settle-flourish]:opacity-0'
 
-// The status on a line that does not carry the row's actions (a layout can
-// put it on any line): the same seat with nothing to make room for on hover.
-export const ROW_STATUS_CLASS = ROW_SEAT_CLASS
+// Hover-and-focus-revealed row actions: keyboard focus surfaces them
+// (group-focus-within) so they are reachable and never a focus trap on an
+// invisible control. They take the place of the time, in the same frame: a
+// cross-fade drew the clock and the actions over each other for its whole
+// length. There is no "More actions" button (owner request 2026-12-13): a
+// right-click opens the row's menu, and so do the keyboard's menu key and
+// Shift+F10 on the focused row.
+export const ROW_ACTIONS_CLASS =
+  'pointer-events-none absolute inset-y-0 right-0 inline-flex items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-data-[settle-flourish]:pointer-events-auto group-data-[settle-flourish]:opacity-100'
+
+// The box every row of the list draws itself in, a chat's on any machine, a
+// scheduled agent's and a draft's, so they sit in the list as one kind of row.
+export const ROW_BOX_CLASS = `interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${FOCUS_RING_CLASS}`
+
+/**
+ * A chat row's box. `flat` in the stream, which has no folder header to sit
+ * under, so its rows give the indent back and start on the column's own 16px
+ * edge, where New chat starts. Two-line row: a column — the title and its
+ * status, then the meta — whose min-h keeps a metaless row exactly the height
+ * it always was.
+ */
+export function chatRowClass(flat: boolean): string {
+  // design-tokens-allow: alignment — 26px inset after the 4px highlight rail puts the row title on the sidebar's 36px content column (see the layout note in WorkspaceSidebar.tsx)
+  return `${ROW_BOX_CLASS} ${flat ? 'pl-1.5' : 'pl-[26px]'}`
+}
+
+// A row nobody is in and nothing asks about.
+export const RESTING_ROW_CLASS =
+  'text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]'
 
 // No `shadow` member: the row's edge is not an accent's to carry. Selection's
 // 2px accent edge is drawn once by `SELECTION_EDGE_CLASS` below, on top of
 // whatever fill the row has — a neutral one, a highlight hue, or a status wash
 // — so no accent needs to ship an edge of its own.
-export type RowAccent = {
+type RowAccent = {
   bg: string
   text: string
 }
@@ -99,7 +126,7 @@ export function rowAccent(workspace: { highlight?: Workspace['highlight'] | null
 // A user-set highlight colour is workspace identity, not selection, so its rail
 // reads the same whether or not the row is the active one. Rows with no
 // highlight keep the base transparent 4px border and show no rail at all.
-export function highlightRailClass(workspace: { highlight?: Workspace['highlight'] | null }): string {
+function highlightRailClass(workspace: { highlight?: Workspace['highlight'] | null }): string {
   if (!hasHighlightOverride(workspace.highlight)) return ''
   return `border-l-[4px] ${getHighlightSwatch(workspace.highlight!.color!).border}`
 }
@@ -118,7 +145,7 @@ export function activeRowClass(workspace: { highlight?: Workspace['highlight'] |
 // The colored left rail plus a dimmed full-width tint of the same hue — the
 // quiet half of the dim/bright pair; selecting the row swaps to the brighter
 // `bg` fill in `activeRowClass`.
-export function inactiveHighlightClass(workspace: { highlight?: Workspace['highlight'] | null }): string {
+function inactiveHighlightClass(workspace: { highlight?: Workspace['highlight'] | null }): string {
   if (!hasHighlightOverride(workspace.highlight)) return ''
   const swatch = getHighlightSwatch(workspace.highlight!.color!)
   return `${highlightRailClass(workspace)} ${swatch.dimBg}`
@@ -200,4 +227,19 @@ export function doneRowClass(active: boolean): string {
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+/** A selected row's fill: the selected surface, as the open chat's, without its edge. */
+const BULK_SELECTED_ROW_CLASS = 'bg-[color:var(--bg-selected)] text-[color:var(--text-strong)]'
+
+/** The fill and ink a chat's row wears, by the loudest thing true of it. */
+export function chatRowSurface(
+  chat: { highlight?: Workspace['highlight'] | null },
+  state: { needsAttention: boolean; unseenDone: boolean; active: boolean; bulkSelected?: boolean },
+): string {
+  if (state.needsAttention) return attentionRowClass(state.active)
+  if (state.unseenDone) return doneRowClass(state.active)
+  if (state.active) return activeRowClass(chat)
+  if (state.bulkSelected) return BULK_SELECTED_ROW_CLASS
+  return `${inactiveHighlightClass(chat)} ${RESTING_ROW_CLASS}`
 }

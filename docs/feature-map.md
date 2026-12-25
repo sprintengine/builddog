@@ -465,8 +465,9 @@ chats; the row builder, with its presets Condensed, Medium and Verbose): the set
 (`src/renderer/src/components/settings/ChatRowBuilder.tsx`), the page that holds the chat list's own settings. The layout's pieces, presets, validation, the migration
 from the old row style and the lines each row draws are in `src/renderer/src/components/workspace/sidebar/chatRowLayout.ts`;
 the rows draw them in `src/renderer/src/components/workspace/sidebar/WorkspaceRow.tsx` and
-`src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`renderRemoteConversationRow`, so a chat on a paired machine gets the same row) with the shared pieces in
-`src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`). The By connection
+`src/renderer/src/components/workspace/sidebar/RemoteConversationRow.tsx` (so a chat on a paired machine gets the same row) with the shared pieces in
+`src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`) and
+`src/renderer/src/components/workspace/sidebar/rowSeat.tsx`. The By connection
 folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,

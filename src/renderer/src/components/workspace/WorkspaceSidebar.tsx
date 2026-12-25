@@ -25,9 +25,8 @@ import { workspaceIsWorking } from './sidebar/conversationLines'
 import { isLiveTerminal, useTerminalSessions, useTerminalSessionsOn } from '../../hooks/useTerminalSessions'
 import { groupConversationSessionsByWorkspace } from '../../hooks/conversationSessionsStore'
 import { summariesEqual, useSidebarGitSummaries } from './useSidebarGitSummaries'
-import { checkoutPathsOf, lineOfRemoteRow, shellLinesThere } from './terminalLines'
+import { checkoutPathsOf } from './terminalLines'
 import { suspendSnoozedWorkspaceTerminals, terminateSettledWorkspaceTerminals } from './workspaceTerminalTermination'
-import { ConversationPeekPopover } from './ConversationPeekPopover'
 import { openPullRequestCount, ProjectPullRequestMark, watchedPullRequest } from './PullRequestMark'
 import { useWorkspaceLocalServers } from './useLocalServers'
 import {
@@ -35,7 +34,6 @@ import {
   useConversationPullRequests,
   usePullRequestsByConversation,
 } from './useConversationPullRequests'
-import { remoteConversationPeekIdentities } from './conversationPeekRow'
 import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRepositoryIdentities'
 import { FolderIdentityIcon } from './FolderIdentityIcon'
 import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
@@ -51,7 +49,7 @@ import {
   clampSidebarWidth,
   resolveSidebarResize,
 } from './sidebarWidth'
-import { IconButton, RowButton, StarGlyph, StatusDot, Tooltip, TooltipsSuppressed, TruncatedText } from '../ui'
+import { IconButton, RowButton, StatusDot, Tooltip } from '../ui'
 import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
@@ -60,7 +58,7 @@ import type { HighlightColor, LayoutTemplate, Workspace, WorkspaceId } from '../
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
 import { environmentRouteOf } from '../../../../shared/environments'
 import type { ExecutionHostId } from '../../../../shared/execution-host'
-import { hasHighlightOverride, isStarred } from '../../utils/highlight'
+import { isStarred } from '../../utils/highlight'
 import { projectColorKey, projectHue, resolveProjectColor, type ProjectColor } from '../../utils/projectColor'
 import { useProjectColors } from '../../hooks/useProjectColors'
 import {
@@ -103,7 +101,6 @@ import {
   type RemoteWindowPlace,
 } from './otherMachines/remoteSessionsModel'
 import { chatLinkFor } from '../../../../../packages/studio-protocol/src/chat-link'
-import { formatRelativeMs, formatRelativeMsAgo, relativeFromNow } from '../../utils/relativeTime'
 import { workspaceProjectRoot } from '../../utils/workspaceWorktree'
 import { sortWorkspacesByUserMessage } from '../../utils/workspaceRecency'
 import { isHiddenFromRail } from '../../utils/workspaceVisibility'
@@ -114,18 +111,12 @@ import { chatSettleStep } from './chatSettleCommand'
 import { remoteNewChatTarget, type RemoteNewChat } from './sidebar/remoteNewChat'
 import { waitingChatCount, waitingLabel } from './sidebar/projectWaiting'
 import { chatStatusRank, orderByStatus } from './sidebar/statusOrder'
-import {
-  canSnoozeWorkspace,
-  isSnoozedWorkspace,
-  snoozeWakeAt,
-  snoozeWakeLabel,
-  workspaceWokeAt,
-} from '../../utils/workspaceSnooze'
+import { canSnoozeWorkspace, isSnoozedWorkspace, snoozeWakeAt, workspaceWokeAt } from '../../utils/workspaceSnooze'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../store/scheduledAgentsStore'
 import { showToast } from '../../store/toastStore'
 import { inWorkingSection } from './sidebar/workingSection'
 import { CHAT_DATE_SECTION_LABEL, sectionChatsByDate } from './sidebar/dateSections'
-import { BULK_SELECTED_ROW_CLASS, useSidebarBulkSelection } from './sidebar/sidebarBulkSelection'
+import { useSidebarBulkSelection } from './sidebar/sidebarBulkSelection'
 import { BulkChatContextMenu, type BulkChatAction, type BulkChatReach } from './sidebar/BulkChatContextMenu'
 import { ScheduledAgentRow } from './sidebar/ScheduledAgentRow'
 import { DraftsSection } from './sidebar/DraftsSection'
@@ -161,17 +152,7 @@ import {
   resolveGroups,
   type FolderGroup,
 } from './sidebar/folderGroups'
-import {
-  activeRowClass,
-  activityLabel,
-  attentionRowClass,
-  doneRowClass,
-  inactiveHighlightClass,
-  ROW_SEAT_CLASS,
-  ROW_STATUS_CLASS,
-  SEAT_STEPS_ASIDE_CLASS,
-  type Activity,
-} from './sidebar/rowStyle'
+import type { Activity } from './sidebar/rowStyle'
 import {
   deriveUnseenCompletions,
   isHookSettledSession,
@@ -191,25 +172,11 @@ import {
   takeWorkspacesSnoozedElsewhere,
 } from '../../utils/settledElsewhere'
 import { useWindowActive } from '../../utils/windowActivity'
-import {
-  AttentionPulse,
-  ChatJumpHint,
-  ProjectLine,
-  ConnectionFold,
-  RemoteLastKnownMark,
-  RenameField,
-  RowPieces,
-  ScheduledRunGlyph,
-  SETTLE_TICK_GLYPH,
-  ShelfFold,
-  WAKE_ALARM_GLYPH,
-  WorkingSeatMark,
-  type FlatProjectLine,
-  type RowMachine,
-} from './sidebar/rowParts'
+import { ConnectionFold, ShelfFold, type FlatProjectLine } from './sidebar/rowParts'
 import { sectionChatsByConnection } from './sidebar/connectionSections'
-import { placeRowPieces, resolveChatRowLayout, rowLinesOf } from './sidebar/chatRowLayout'
-import { TerminalLineView } from './sidebar/TerminalLineView'
+import { resolveChatRowLayout } from './sidebar/chatRowLayout'
+import { RemoteConversationRow } from './sidebar/RemoteConversationRow'
+import { DropLine } from './sidebar/rowParts'
 import { chatMenuTooltips } from './sidebar/chatMenuTooltips'
 import {
   FolderContextMenu,
@@ -223,7 +190,6 @@ import {
   type ChatMoveOffer,
   type ChatMoveProject,
 } from './sidebar/contextMenus'
-import { cancelNextMiddleButtonRelease } from '../../utils/middleButtonRelease'
 import { schedulesApi } from '../../studio/schedules'
 import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspaceSync'
 import { copy as appCopy } from '../../../../shared/copy'
@@ -2984,6 +2950,11 @@ function WorkspaceSidebar({
     leaveTabDrop,
     handleTabDropOnRow,
     onSelectWorkspace,
+    openRemoteConversation: (conversation: RemoteConversation, agentId?: string | null) =>
+      onOpenRemoteSession?.(openSpecOfConversation(conversation, agentId)),
+    settleRemoteConversation,
+    wakeRemoteConversation: (conversation: RemoteConversation) =>
+      changeRemoteChatMarks(conversation, conversation, 'wake'),
   })
 
   // Each row is its own memoized component (`sidebar/WorkspaceRow.tsx`). It is
@@ -3046,327 +3017,23 @@ function WorkspaceSidebar({
     )
   }
 
-  // A conversation on a paired machine that no workspace here is attached to.
-  //
-  // The same row a local chat gets (owner, 2026-09-11): its own title, a line
-  // per agent in it saying what a local chat's line says, and — in the flat
-  // stream — the project line above it, with the same glyph in the same hue
-  // the project wears everywhere else. What is different is said in one mark:
-  // the machine glyph beside the project's folder icon, naming the device on
-  // hover. Opening it attaches a pane here.
-  //
-  // No drag: the order is a workspace's, and this row has none. Settle and the
-  // name are the chat's, and its machine keeps them, so the seat's tick, a
-  // middle press and a double click do what they do on a local row wherever
-  // that machine may be asked (`RemoteSessionRow.lifecycle`, `manage`).
-  //
-  // The seat and the surface are the local rows' own (owner ruling
-  // 2026-09-05): the working mark with how long the turn has run, the gold
-  // surface for a turn waiting on a person, the green one for a finish nobody
-  // has seen, a quiet time since an idle row last worked. No status dot —
-  // that vocabulary was already spoken for.
-  //
-  // Its star, colour and sleep are the chat's on its machine, drawn as a local
-  // row draws its own: the star beside the title, the colour's tint, and, in
-  // the Snoozed shelf, when it wakes where the idle time would be.
   const renderRemoteConversationRow = (conversation: RemoteConversation, options: ChatRowOptions) => {
     const rowKey = `${options.keyPrefix ?? ''}remote-session-${conversation.key}`
-    const open = () => onOpenRemoteSession?.(openSpecOfConversation(conversation))
-    // The record here that holds the chat is the window's chat in front: the row is the current one.
-    const active = !globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId
-    const needsAttention = conversation.activity === 'needs-input'
-    const unseenDone = !needsAttention && !active && remoteRowFinishUnseen(conversation, now)
-    const scheduledAgentId = conversation.scheduledAgentId
-    const working = conversation.activity === 'working'
-    const flatProject = options.flatProject ?? null
-    const starred = conversation.highlight?.starred === true
-    const highlighted = hasHighlightOverride(conversation.highlight)
-    const asleepUntil = options.snoozed ? conversation.snoozedUntil : null
-    const surface = needsAttention
-      ? attentionRowClass(active)
-      : unseenDone
-        ? doneRowClass(active)
-        : active
-          ? activeRowClass(conversation)
-          : bulk.isSelected(conversation.key)
-            ? BULK_SELECTED_ROW_CLASS
-            : `${highlighted ? inactiveHighlightClass(conversation) : ''} text-[color:var(--text-default)] hover:bg-[color:var(--bg-surface-raised)] hover:text-[color:var(--text-strong)]`
-    // Its agents, then the shells that its machine runs for it.
-    const lines = [
-      ...conversation.agents.map(lineOfRemoteRow),
-      ...(conversation.lastKnown
-        ? []
-        : shellLinesThere(shellSessionsByRoute.get(conversation.route) ?? [], conversation.workspaceId)),
-    ]
-    const machine: RowMachine = { ref: conversation.machine, name: conversation.machineName }
-    // The lines the person's layout draws, as a local row works them out
-    // (`WorkspaceRow`). This chat is always on another machine, so its mark
-    // shows wherever no By connection fold already names the machine.
-    const pieceLines = rowLinesOf(resolvedRowLayout, { tree: !flatProject, machine: !options.inConnectionFold })
-    const placed = placeRowPieces(pieceLines, flatProject !== null)
-    // A last-known row has no live agent status to put on its agent lines,
-    // so its seat stays on the row, where it says that the machine is offline.
-    const seatOnAgentLines = placed.seatMayRideAgentLines && lines.length > 0 && !conversation.lastKnown
-    // The local rows' hover-and-focus-revealed action, in the same place:
-    // Settle, which waits while the agent works. The menu is the right-click
-    // and the keyboard's menu key, as on a local row. A last-known row has
-    // none: its machine cannot take them, and its seat holds the mark, whose
-    // "pair again" has to stay where the pointer can reach it.
-    const actions = conversation.lastKnown ? null : (
-      <span className="pointer-events-none absolute inset-y-0 right-0 inline-flex items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-        {/* A sleeping row's seat is Wake, as a local one's is. */}
-        {asleepUntil !== null && conversation.rowMenu ? (
-          <Tooltip content={appCopy.workspace.workspaceSidebar.wakeNow}>
-            <IconButton
-              size="3xs"
-              onClick={(event) => {
-                event.stopPropagation()
-                changeRemoteChatMarks(conversation, conversation, 'wake')
-              }}
-              tone="quiet"
-              aria-label={appCopy.workspace.workspaceSidebar.wake(conversation.title)}
-            >
-              {WAKE_ALARM_GLYPH}
-            </IconButton>
-          </Tooltip>
-        ) : conversation.lifecycle ? (
-          <Tooltip
-            content={
-              working
-                ? appCopy.workspace.workspaceSidebar.settleOnceItsAgentsFinish
-                : appCopy.workspace.workspaceSidebar.settle
-            }
-          >
-            <IconButton
-              size="3xs"
-              onClick={(event) => {
-                event.stopPropagation()
-                settle()
-              }}
-              tone="quiet"
-              aria-disabled={working || undefined}
-              aria-label={appCopy.workspace.workspaceSidebar.settle2(conversation.title)}
-            >
-              {SETTLE_TICK_GLYPH}
-            </IconButton>
-          </Tooltip>
-        ) : null}
-      </span>
-    )
-    // The seat's tick and a middle press on the row, as on a local one.
-    const settle = () => {
-      if (!conversation.lifecycle || conversation.lastKnown || working) return
-      settleRemoteConversation(conversation)
-    }
-    // The status and the actions sit where a local row's do: the actions at
-    // the end of the first line, the status at the end of the line that holds
-    // it, and, in the tree, both on the first agent line's own seat.
-    const idleSince = lines[0]?.idleSince ?? (working ? null : conversation.lastTurnEndedAt)
-    const idleText = !working && idleSince !== null ? formatRelativeMs(idleSince, now) : ''
-    const statusContent = (overlaid: boolean) => (
-      <span className={`inline-flex items-center gap-1 ${overlaid && actions ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
-        {/* Its machine's list is a last-known one: the row says so, and why,
-        where its time would be, so the title keeps its full width. */}
-        {conversation.lastKnown ? (
-          <RemoteLastKnownMark
-            lastKnown={conversation.lastKnown}
-            machineName={conversation.machineName}
-            machine={conversation.machine}
-            now={now}
-          />
-        ) : asleepUntil !== null ? (
-          <Tooltip
-            content={appCopy.workspace.workspaceSidebar.wakes(
-              relativeFromNow(asleepUntil, now),
-              new Date(asleepUntil).toLocaleString(),
-            )}
-          >
-            <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
-              <span aria-hidden="true">{snoozeWakeLabel(asleepUntil, now)}</span>
-              <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.wakesInWhen(snoozeWakeLabel(asleepUntil, now))}
-              </span>
-            </span>
-          </Tooltip>
-        ) : working ? (
-          <>
-            <WorkingSeatMark label={activityLabel('working')} since={lines[0]?.workingSince ?? null} />
-          </>
-        ) : idleText ? (
-          <Tooltip
-            content={appCopy.workspace.workspaceSidebar.idle(
-              formatRelativeMsAgo(idleSince, now),
-              new Date(idleSince!).toLocaleString(),
-            )}
-          >
-            <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">
-              <span aria-hidden="true">{idleText}</span>
-              <span className="sr-only">
-                {appCopy.workspace.workspaceSidebar.idleAgo(formatRelativeMsAgo(idleSince, now))}
-              </span>
-            </span>
-          </Tooltip>
-        ) : null}
-      </span>
-    )
-    const trailingOf = (index: number): React.ReactNode =>
-      seatOnAgentLines ? null : index === 0 ? (
-        <span className={ROW_SEAT_CLASS}>
-          {placed.statusLine === 0 ? statusContent(true) : null}
-          {actions}
-        </span>
-      ) : index === placed.statusLine ? (
-        <span className={ROW_STATUS_CLASS}>{statusContent(false)}</span>
-      ) : null
-    const peekIdentities = remoteConversationPeekIdentities({
-      name: conversation.title,
-      machineName: conversation.machineName,
-      agents: conversation.agents,
-      openAgent: (row) => onOpenRemoteSession?.(openSpecOfConversation(conversation, row.remoteAgentId)),
-    })
-    // As on a local row: where the card opens, nothing on the row opens a tooltip.
     return (
-      <TooltipsSuppressed.Provider key={rowKey} value={peekIdentities.length > 0}>
-        <div
-          data-row-key={rowKey}
-          data-remote-session={conversation.agents[0]?.sessionId}
-          data-chat-address={conversation.key}
-          aria-current={active ? 'true' : undefined}
-          aria-selected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
-          data-remote-conversation={conversation.key}
-          data-marquee=""
-          data-remote-activity={conversation.activity}
-          tabIndex={-1}
-          onClick={(event) => rowHandlers.clickRow(event, conversation.key, open)}
-          onDoubleClick={() => startRename(conversation.key)}
-          onMouseDown={(event) => {
-            if (event.button !== 1) return
-            event.preventDefault()
-            // The release would paste the primary selection on Linux.
-            cancelNextMiddleButtonRelease(event.currentTarget.ownerDocument.defaultView)
-            settle()
-          }}
-          // The local rows' menu gesture: a right-click, or the context-menu
-          // key and Shift+F10 on the focused row, which `handleTreeKeyDown`
-          // turns into this same event. On a selected row it is the selection's.
-          onContextMenu={(event) => {
-            event.preventDefault()
-            rowHandlers.openRowMenu(conversation.key, event.clientX, event.clientY)
-          }}
-          // design-tokens-allow: alignment — the same 26px inset as the workspace rows, so a remote title sits on the content column; the flat stream's rows start at the project line instead
-          className={`interactive group relative mx-1.5 my-0.5 flex min-h-control-sm cursor-pointer select-none flex-col justify-center gap-0.5 rounded-sm border-l-[4px] border-l-transparent py-1 pr-1.5 text-heading ${
-            flatProject ? 'pl-1.5' : 'pl-[26px]'
-          } ${surface} ${FOCUS_RING_CLASS}`}
-          role="treeitem"
-        >
-          {pieceLines.map((pieces, index) => {
-            if (pieces[0] === 'agents') {
-              // One line per agent, the way a local chat draws its chats.
-              // `disambiguate` is what makes a row of three say WHICH of them
-              // is the one waiting on a person.
-              return (
-                <React.Fragment key="agents">
-                  {lines.map((line, lineIndex) => (
-                    <TerminalLineView
-                      key={line.key}
-                      line={line}
-                      now={now}
-                      seatOverlay={lineIndex === 0 && seatOnAgentLines ? actions : undefined}
-                      disambiguate={lines.length > 1}
-                      rowOwnsStatus={!seatOnAgentLines}
-                    />
-                  ))}
-                </React.Fragment>
-              )
-            }
-            if (index !== placed.titleLine) {
-              // A line of the project and the machine, which carries the seat
-              // when it is the first line.
-              return (
-                <ProjectLine key={`line-${index}`} project={flatProject} pieces={pieces} machine={machine}>
-                  {trailingOf(index)}
-                </ProjectLine>
-              )
-            }
-            return (
-              <React.Fragment key="title">
-                <AttentionPulse active={needsAttention} resetKey={conversation.key} />
-                <AttentionPulse active={unseenDone} resetKey={conversation.key} tone="good" />
-                <div className="flex min-w-0 items-center gap-2">
-                  <ConversationPeekPopover identities={peekIdentities} now={now}>
-                    {/* The pieces the layout puts before the title on its line. */}
-                    {placed.beforeTitle.length > 0 ? (
-                      <RowPieces pieces={placed.beforeTitle} project={flatProject} machine={machine} dim={false} />
-                    ) : null}
-                    {/* A schedule over there started this chat: the clock its own
-                    machine's row wears beside the title, in both shapes of the list. */}
-                    {scheduledAgentId ? <ScheduledRunGlyph scheduledAgentId={scheduledAgentId} /> : null}
-                    {starred ? (
-                      <StarGlyph
-                        filled
-                        className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
-                        label={appCopy.workspace.workspaceSidebar.starred}
-                      />
-                    ) : null}
-                    {/* Weight marks a running turn, or one that wants you, the way
-                    `workspaceRowEmphasis` weights a local row. Renamed in place,
-                    as a local row is, where its machine keeps the name. */}
-                    {renaming?.key === conversation.key ? (
-                      <RenameField
-                        name={conversation.title}
-                        value={renaming.value}
-                        inputRef={renameInputRef}
-                        handlers={rowHandlers}
-                      />
-                    ) : (
-                      <TruncatedText
-                        as="span"
-                        text={conversation.title}
-                        marquee
-                        // From its own width, as a local row's title: a
-                        // project name beside it gives way first.
-                        className={`min-w-0 flex-auto ${working || needsAttention || unseenDone ? 'font-semibold' : ''} ${
-                          conversation.lastKnown ? 'text-[color:var(--text-muted)]' : ''
-                        }`}
-                      />
-                    )}
-                    {placed.afterTitle.length > 0 ? (
-                      <RowPieces pieces={placed.afterTitle} project={flatProject} machine={machine} dim={false} />
-                    ) : null}
-                    {/* A layout without the status still says that the list is last-known. */}
-                    {conversation.lastKnown && placed.statusLine < 0 && renaming?.key !== conversation.key ? (
-                      <RemoteLastKnownMark
-                        lastKnown={conversation.lastKnown}
-                        machineName={conversation.machineName}
-                        machine={conversation.machine}
-                        now={now}
-                      />
-                    ) : null}
-                    <span className="sr-only">
-                      {appCopy.workspace.workspaceSidebar.onMachine(
-                        nameMachine(conversation.machine, shortMachineName(conversation.machineName)),
-                        conversation.layerId === null,
-                      )}
-                    </span>
-                    {asleepUntil !== null ? (
-                      <span className="sr-only">{appCopy.workspace.workspaceSidebar.snoozed}</span>
-                    ) : null}
-                    {needsAttention ? (
-                      <span className="sr-only">{appCopy.workspace.workspaceSidebar.needsYourInput}</span>
-                    ) : null}
-                    {unseenDone ? (
-                      <span className="sr-only">{appCopy.workspace.workspaceSidebar.finishedWhileYouWereAway}</span>
-                    ) : null}
-                  </ConversationPeekPopover>
-                  {trailingOf(placed.titleLine)}
-                </div>
-              </React.Fragment>
-            )
-          })}
-          {/* The number key that opens it, as on a local row. */}
-          <ChatJumpHint rowKey={rowKey} />
-        </div>
-      </TooltipsSuppressed.Provider>
+      <RemoteConversationRow
+        key={rowKey}
+        conversation={conversation}
+        options={stableRowOptions(rowKey, options)}
+        now={now}
+        active={!globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId}
+        finishUnseen={remoteRowFinishUnseen(conversation, now)}
+        shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}
+        bulkSelected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
+        renameValue={renaming?.key === conversation.key ? renaming.value : null}
+        renameInputRef={renameInputRef}
+        pieceLayout={resolvedRowLayout}
+        handlers={rowHandlers}
+      />
     )
   }
 
@@ -3822,18 +3489,7 @@ function WorkspaceSidebar({
             group.missing ? 'text-[color:var(--tone-warn)]' : ''
           }`}
         >
-          {dropMark === 'before' ? (
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-1 top-[-1px] h-[2px] rounded bg-[color:var(--accent-primary)]"
-            />
-          ) : null}
-          {dropMark === 'after' ? (
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-1 bottom-[-1px] h-[2px] rounded bg-[color:var(--accent-primary)]"
-            />
-          ) : null}
+          <DropLine side={dropMark} />
           {isFolderTabDropTarget ? (
             <span
               aria-hidden="true"
