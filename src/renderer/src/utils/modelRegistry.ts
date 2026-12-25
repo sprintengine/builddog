@@ -635,10 +635,6 @@ export function focusOrAddTerminalTab(
   return focusTabWhere(workspaceId, isTerminal) || addTerminalTab(workspaceId, terminalId, name)
 }
 
-function fileTabId(filePath: string): string {
-  return `file-editor:${encodeURIComponent(filePath)}`
-}
-
 function getFileTabPath(node: TabNode): string | null {
   if (node.getComponent() !== 'file-editor') return null
   const config = node.getConfig() as { filePath?: string } | undefined
@@ -694,14 +690,7 @@ export function focusOrAddFileTab(
 
   return addEditorSurfaceNode(
     model,
-    {
-      type: 'tab',
-      id: fileTabId(filePath),
-      name,
-      component: 'file-editor',
-      enableClose: true,
-      config: { filePath },
-    },
+    { type: 'tab', name, component: 'file-editor', enableClose: true, config: { filePath } },
     select,
   )
 }
