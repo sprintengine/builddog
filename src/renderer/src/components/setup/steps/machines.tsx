@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import type { MachineRef } from '../../../../../shared/machine-identity'
 import type { SshEnvironmentSummary } from '../../../../../shared/ssh-environments'
 import type { MeshPairRequestView } from '../../../../../shared/tailnet-mesh'
@@ -21,8 +22,17 @@ import { useOpenLearnedPlace, usePlaceViews } from '../../settings/LearnedPlaces
 import { useSshMachines } from '../../settings/SshMachinesSection'
 import { Input } from '../../ui/Input'
 import { useTailnetPresence } from '../../workspace/topbar/useTailnetPresence'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupOk, SetupProgressBar, SetupRow, SetupSmallButton } from '../parts'
-import type { SetupStep } from '../setupStep'
+import {
+  SetupCard,
+  SetupGlyphTile,
+  SetupMachineGlyph,
+  SetupNote,
+  SetupOk,
+  SetupProgressBar,
+  SetupRow,
+  SetupSmallButton,
+} from '../parts'
+import { openLink, type SetupStep } from '../setupStep'
 import {
   pairedUp,
   pairOutcome,
@@ -67,23 +77,9 @@ const WATCH_MS = 4000
 /** The key that the field which adds a machine by hand keeps its progress and its error under. */
 const BY_HAND = 'by-hand'
 
-function errorText(error: unknown): string {
-  return error instanceof Error && error.message ? error.message : words.didNotWork
-}
-
 const MACHINE_GLYPH = (
   <SetupGlyphTile>
-    <svg
-      viewBox="0 0 18 18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.6}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="2" y="3" width="14" height="9" rx="1.5" />
-      <path d="M6.5 15.5h5M9 12v3.5" />
-    </svg>
+    <SetupMachineGlyph />
   </SetupGlyphTile>
 )
 
@@ -122,7 +118,7 @@ function MachinesBody() {
   }, [])
 
   useEffect(() => {
-    void look().catch((error: unknown) => setProblem(errorText(error)))
+    void look().catch((error: unknown) => setProblem(errorMessage(error, words.didNotWork)))
     return tailnetApi.onTailnetEvent((payload) => setStatus(payload.status))
   }, [look])
 
@@ -162,7 +158,7 @@ function MachinesBody() {
       setScan(await tailnetApi.tailnetListPeers())
       setNow(Date.now())
     } catch (error) {
-      setProblem(errorText(error))
+      setProblem(errorMessage(error, words.didNotWork))
     } finally {
       setTurningOn(false)
     }
@@ -246,7 +242,7 @@ function MachinesBody() {
         if (result.ok) setAsked((current) => ({ ...current, [key]: result.request }))
         else setRowError(key, result.message)
       })
-      .catch((error: unknown) => setRowError(key, errorText(error)))
+      .catch((error: unknown) => setRowError(key, errorMessage(error, words.didNotWork)))
       .finally(() => markBusy(key, false))
   }
 
@@ -282,7 +278,7 @@ function MachinesBody() {
       if (!connected.ok) setRowError(key, connected.message)
       return true
     } catch (error) {
-      setRowError(key, errorText(error))
+      setRowError(key, errorMessage(error, words.didNotWork))
       return false
     } finally {
       markBusy(key, false)
@@ -468,9 +464,7 @@ function TailscaleRows({
           title={words.missing}
           description={problem ? <Wrapped>{problem}</Wrapped> : words.whatItIs}
           trailing={
-            <SetupSmallButton onClick={() => void window.api?.openExternal(TAILSCALE_DOWNLOAD)}>
-              {words.getTailscale}
-            </SetupSmallButton>
+            <SetupSmallButton onClick={() => openLink(TAILSCALE_DOWNLOAD)}>{words.getTailscale}</SetupSmallButton>
           }
         />
       )

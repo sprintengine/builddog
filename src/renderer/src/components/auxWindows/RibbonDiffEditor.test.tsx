@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { copy } from '../../../../shared/copy'
 import { RIBBON_CLASSES } from './ribbonDiffModel'
-import { RibbonDiffEditor, type RibbonDiffEditorHandle } from './RibbonDiffEditor'
+import type { DiffEditorHandle } from './diffEditorHandle'
+import { RibbonDiffEditor } from './RibbonDiffEditor'
 
 // Monaco needs a canvas and workers, so the two editors and the hidden diff
 // editor are stand-ins. Each editor is a text whose lines are all LINE pixels
@@ -231,7 +232,7 @@ afterEach(() => {
 const text = (lines: number) => Array.from({ length: lines }, (_, i) => `line ${i + 1}`).join('\n')
 
 function mount(props: Partial<React.ComponentProps<typeof RibbonDiffEditor>> = {}) {
-  const onMount = vi.fn<(handle: RibbonDiffEditorHandle) => void>()
+  const onMount = vi.fn<(handle: DiffEditorHandle) => void>()
   act(() =>
     root.render(
       <RibbonDiffEditor original={text(40)} modified={text(43)} language="typescript" onMount={onMount} {...props} />,
@@ -257,13 +258,13 @@ describe('RibbonDiffEditor', () => {
   it('reads the diff into blocks, decorates both sides and draws a ribbon for each change', () => {
     const { onMount, gutter, original, modified } = mount()
     const handle = onMount.mock.calls[0][0]
-    let blocksWhenTold = -1
+    let changesWhenTold = -1
     handle.onDidUpdateDiff(() => {
-      blocksWhenTold = handle.getBlocks().length
+      changesWhenTold = handle.getLineChanges()?.length ?? -1
     })
     act(() => fake.engine!.fireUpdate())
 
-    expect(blocksWhenTold).toBe(2)
+    expect(changesWhenTold).toBe(fake.lineChanges.length)
     expect(handle.getLineChanges()).toBe(fake.lineChanges)
     expect(original.decorations.map((d) => d.options.className ?? d.options.inlineClassName)).toEqual([
       RIBBON_CLASSES.removedLine,

@@ -4,6 +4,7 @@ import { agentSignInName } from '../../../../../../packages/client-runtime/src/p
 import type { AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
 import { agentConfigRuntimeOfCli } from '../../../../../shared/agent-config-runtimes'
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
 import { readWindowAgentSetup, readWindowAgentSignIns } from '../../../studio/agentSetupImport'
 import { cancelForgeSignIn, pasteSignInCode, startAgentSignIn, waitForForgeSignIn } from '../../../studio/forgeSetup'
@@ -14,7 +15,7 @@ import { resolveCliProviderState } from '../../ui/cliProviderState'
 import { orderInstalledPlugins } from '../../workspace/newWorkspace/cliRuntimeOptions'
 import { SetupCard, SetupGlyphTile, SetupOk, SetupProgressBar, SetupRow, SetupSmallButton } from '../parts'
 import { setupAgentInstall, splitAgentRows, useSetupAgentInstalls, type AgentInstall } from '../setupAgents'
-import { useSetupState, type SetupStep } from '../setupStep'
+import { openLink, useSetupState, type SetupStep } from '../setupStep'
 
 // The sign-in step: one row for each agent on this computer that is not
 // signed in, in the setup that the setup step chose, each with Sign in. The
@@ -84,10 +85,6 @@ type AgentSignIn =
   | { kind: 'waiting'; id: string; url: string; code: string | null; paste: boolean }
   | { kind: 'failed'; message: string }
 
-function openLink(url: string): void {
-  void window.api?.openExternal?.(url)
-}
-
 /**
  * The sign-ins that this step started. One still waiting when the person
  * moves on is ended. A finished one is kept by setup and agent, so a sign-in
@@ -136,14 +133,14 @@ function useAgentSignIns(setup: AgentSetupMode) {
       setDone((previous) => [...previous.filter((other) => other !== key), key])
     } catch (error) {
       running.current.delete(cli)
-      put(cli, { kind: 'failed', message: error instanceof Error ? error.message : String(error) })
+      put(cli, { kind: 'failed', message: errorMessage(error) })
     }
   }
 
   const paste = (cli: string, id: string, code: string) => {
     if (!code.trim()) return
     void pasteSignInCode(id, code.trim()).catch((error: unknown) =>
-      put(cli, { kind: 'failed', message: error instanceof Error ? error.message : String(error) }),
+      put(cli, { kind: 'failed', message: errorMessage(error) }),
     )
   }
 

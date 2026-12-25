@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 
 import {
-  hasHunkGutter,
   hunkBoxes,
   hunkFileKey,
   OVERRIDE_PENDING_WRITE,
@@ -12,7 +11,6 @@ import {
 } from './hunkGutterModel'
 import type { GitHunkView } from '../../../../shared/git/hunks'
 import type { DiffFileItem } from './diffFileList'
-import type { BranchDiffItem } from './branchSteps'
 import { test } from 'vitest'
 
 test('hunkGutterModel', async () => {
@@ -53,14 +51,6 @@ test('hunkGutterModel', async () => {
     kind: 'unstaged',
   }
   const staged: DiffFileItem = { ...unstaged, kind: 'staged' }
-  const step: BranchDiffItem = {
-    ...unstaged,
-    kind: 'branch',
-    originalRev: 'aaaaaaa',
-    modifiedRev: 'bbbbbbb',
-    additions: 1,
-    deletions: 1,
-  }
 
   run('a file is named by its kind as well as its path', () => {
     // The same file's staged and unstaged diffs are two different sets of hunks,
@@ -70,25 +60,12 @@ test('hunkGutterModel', async () => {
     assert.equal(hunkFileKey(null), null)
   })
 
-  run('a branch step carries no boxes: there is no index between two commits', () => {
-    assert.equal(hasHunkGutter(unstaged), true)
-    assert.equal(hasHunkGutter(staged), true)
-    assert.equal(hasHunkGutter(step), false)
-    assert.equal(hasHunkGutter(null), false)
-  })
-
-  run('the working-tree step of the branch viewer carries boxes: the index is between its sides', () => {
-    const uncommitted: BranchDiffItem = { ...step, originalRev: 'HEAD', modifiedRev: 'worktree', againstHead: true }
-    assert.equal(hasHunkGutter(uncommitted), true)
-  })
-
   run('a box is drawn per hunk, on the modified side, named by its line', () => {
     const boxes = hunkBoxes({
       hunks: [
         hunk({ index: 0, newStart: 4, fingerprint: 'one' }),
         hunk({ index: 1, newStart: 12, newLines: 0, fingerprint: 'two' }),
       ],
-      key: 'unstaged:/repo/src/a.ts',
       override: null,
       relativePath: 'src/a.ts',
     })
@@ -121,7 +98,6 @@ test('hunkGutterModel', async () => {
         hunk({ index: 0, newStart: 4, fingerprint: 'still-out' }),
         hunk({ index: 0, newStart: 9, fingerprint: 'now-in', included: true, scope: 'staged' }),
       ],
-      key: 'unstaged:/repo/src/a.ts',
       override: null,
       relativePath: 'src/a.ts',
     })
@@ -145,7 +121,6 @@ test('hunkGutterModel', async () => {
   run('a staged hunk is drawn included, and its box says how to take it out', () => {
     const [box] = hunkBoxes({
       hunks: [hunk({ included: true, newStart: 7 })],
-      key: 'staged:/repo/src/a.ts',
       override: null,
       relativePath: 'src/a.ts',
     })
@@ -168,7 +143,6 @@ test('hunkGutterModel', async () => {
   run('the pending click is shown as though it had happened, and refuses a second', () => {
     const boxes = hunkBoxes({
       hunks: [hunk({ index: 0, fingerprint: 'one' }), hunk({ index: 1, newStart: 9, fingerprint: 'two' })],
-      key: 'unstaged:/repo/src/a.ts',
       override: override(),
       relativePath: 'src/a.ts',
     })
@@ -188,8 +162,7 @@ test('hunkGutterModel', async () => {
   run('a prediction about another file is never shown on this one', () => {
     const boxes = hunkBoxes({
       hunks: [hunk({ index: 0, fingerprint: 'one' }), hunk({ index: 1, fingerprint: 'two' })],
-      key: 'staged:/repo/src/a.ts',
-      override: override(),
+      override: settleOverride(override(), 'staged:/repo/src/a.ts', 3),
       relativePath: 'src/a.ts',
     })
     assert.deepEqual(
@@ -208,7 +181,6 @@ test('hunkGutterModel', async () => {
     // stays where it was put.
     const renumbered = hunkBoxes({
       hunks: [hunk({ index: 0, newStart: 9, fingerprint: 'two' })],
-      key: 'unstaged:/repo/src/a.ts',
       override: override(),
       relativePath: 'src/a.ts',
     })
@@ -252,20 +224,17 @@ test('hunkGutterModel', async () => {
   })
 
   run('the counter carries the pending click too, or it contradicts the box', () => {
-    const key = 'unstaged:/repo/src/a.ts'
     const summary = { total: 3, included: 1 }
-    assert.deepEqual(predictedSummary(summary, override({ checked: true }), key), { total: 3, included: 2 })
-    assert.deepEqual(predictedSummary(summary, override({ checked: false }), key), { total: 3, included: 0 })
-    // A prediction about another file changes nothing here.
-    assert.deepEqual(predictedSummary(summary, override(), 'staged:/repo/src/a.ts'), summary)
-    assert.equal(predictedSummary(null, override(), key), null)
-    assert.deepEqual(predictedSummary(summary, null, key), summary)
+    assert.deepEqual(predictedSummary(summary, override({ checked: true })), { total: 3, included: 2 })
+    assert.deepEqual(predictedSummary(summary, override({ checked: false })), { total: 3, included: 0 })
+    assert.equal(predictedSummary(null, override()), null)
+    assert.deepEqual(predictedSummary(summary, null), summary)
     // And it can never step outside the count it is describing.
-    assert.deepEqual(predictedSummary({ total: 1, included: 1 }, override({ checked: true }), key), {
+    assert.deepEqual(predictedSummary({ total: 1, included: 1 }, override({ checked: true })), {
       total: 1,
       included: 1,
     })
-    assert.deepEqual(predictedSummary({ total: 1, included: 0 }, override({ checked: false }), key), {
+    assert.deepEqual(predictedSummary({ total: 1, included: 0 }, override({ checked: false })), {
       total: 1,
       included: 0,
     })

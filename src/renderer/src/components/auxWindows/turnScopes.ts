@@ -5,11 +5,13 @@ import type {
   ConversationTurnDiffResult,
 } from '../../../../shared/conversation-runtime'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type { DiffScopeSelection, DiffTurnSelection } from '../../../../shared/workspace'
 import { formatTimeOfDay } from '../../utils/clockFormat'
 import { joinFilePath } from '../../utils/paths'
 import type { DiffFileItem } from './diffFileList'
 import type { DiffScope, DiffScopeFlyout, DiffSides } from './diffSource'
+import { diffSideNames } from './diffToolbarModel'
 
 // A chat's turns as scopes of its diff: the whole conversation, its latest
 // turn, and each turn on its own. They are read from the checkpoints that the
@@ -103,7 +105,7 @@ export function turnItemsFrom(
 }
 
 /** The names over a turn scope's two sides: before and after the turns, or a new or deleted file. */
-export function turnSideNames(item: TurnDiffItem): { base: string; current: string } {
+function turnSideNames(item: TurnDiffItem): { base: string; current: string } {
   const words = copy.auxWindows.turnScopes
   const time = item.span.kind === 'turn' ? turnTime(item.span.at) : null
   return {
@@ -122,6 +124,19 @@ export function turnSideNames(item: TurnDiffItem): { base: string; current: stri
   }
 }
 
+/** The names over the two sides of a checkout's file: a turn's before and after, or git's own. */
+export function checkoutSideNames(item: DiffFileItem): { base: string; current: string } {
+  return isTurnItem(item) ? turnSideNames(item) : diffSideNames(item)
+}
+
+/**
+ * Says when a turn scope's file may read differently, for the viewed marks: a
+ * turn's sides never change; the conversation's change when a turn is added.
+ */
+export function turnProbe(item: TurnDiffItem): string {
+  return item.span.kind === 'turn' ? 'revisions' : `turns:${item.span.last}`
+}
+
 /** One file's two sides in a turn scope, as the chat's checkpoints hold them. */
 export async function readTurnSides(reader: TurnCheckpointReader, item: TurnDiffItem): Promise<DiffSides> {
   if (item.binary) return { state: 'binary' }
@@ -133,7 +148,7 @@ export async function readTurnSides(reader: TurnCheckpointReader, item: TurnDiff
     if (!read.ok) return { state: 'error', message: read.message }
     return { state: 'ready', original: read.original ?? '', modified: read.modified ?? '' }
   } catch (failure) {
-    return { state: 'error', message: failure instanceof Error ? failure.message : String(failure) }
+    return { state: 'error', message: errorMessage(failure) }
   }
 }
 

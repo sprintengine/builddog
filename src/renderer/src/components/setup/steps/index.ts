@@ -29,10 +29,11 @@ import { step as done } from './done'
 export type SetupStepPlace =
   { kind: 'full' } | { kind: 'finale' } | { kind: 'core' } | { kind: 'hub' } | { kind: 'sub'; parent: SetupStepId }
 
-export type SetupStepEntry = SetupStep & { id: SetupStepId; place: SetupStepPlace }
+type SetupStepEntry = SetupStep & { place: SetupStepPlace }
 
 const sub = (parent: SetupStepId): SetupStepPlace => ({ kind: 'sub', parent })
 
+// In the order that Continue walks through them.
 const PLACED: Record<SetupStepId, [SetupStep, SetupStepPlace]> = {
   welcome: [welcome, { kind: 'full' }],
   agentSetup: [agentSetup, { kind: 'core' }],
@@ -52,22 +53,13 @@ const PLACED: Record<SetupStepId, [SetupStep, SetupStepPlace]> = {
 }
 
 export const SETUP_STEPS = Object.fromEntries(
-  Object.entries(PLACED).map(([id, [step, place]]) => [id, { ...step, id, place }]),
+  Object.entries(PLACED).map(([id, [step, place]]) => [id, { ...step, place }]),
 ) as Record<SetupStepId, SetupStepEntry>
 
 /** The steps that Continue and Back walk through, in order. Sub-steps are opened, never walked to. */
-export const SETUP_ORDER: readonly SetupStepId[] = [
-  'welcome',
-  'agentSetup',
-  'agents',
-  'signIn',
-  'look',
-  'behave',
-  'projects',
-  'chats',
-  'pack',
-  'done',
-]
+export const SETUP_ORDER: readonly SetupStepId[] = (Object.keys(PLACED) as SetupStepId[]).filter(
+  (id) => PLACED[id][1].kind !== 'sub',
+)
 
 /** The short steps that the progress marks count, the ones that do not show now aside. */
 export const SETUP_CORE_STEPS: readonly SetupStepId[] = SETUP_ORDER.filter(

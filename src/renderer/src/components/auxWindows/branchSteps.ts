@@ -14,13 +14,9 @@ import { copy } from '../../../../shared/copy'
 // be tested without Monaco, a repo, or a render.
 
 export type StripEntry = {
-  /** Stable across a re-read: a commit keeps its identity by hash. */
-  key: string
   label: string
   /** The muted note after the label: a commit's short hash, or how many commits the span holds. */
   hint?: string
-  /** Merge steps carry a diff (what they brought in) and say so. */
-  isMerge?: boolean
   selection: BranchStepSelection
 }
 
@@ -62,13 +58,12 @@ export function stripEntriesFrom(snapshot: BranchStepsSnapshot | null): StripEnt
   // the uncommitted step".
   if (steps.length === 0) {
     return snapshot?.hasUncommitted
-      ? [{ key: 'uncommitted', label: copy.auxWindows.branchSteps.uncommitted, selection: { kind: 'uncommitted' } }]
-      : [{ key: 'span', label: copy.auxWindows.branchSteps.allChanges, selection: { kind: 'span' } }]
+      ? [{ label: copy.auxWindows.branchSteps.uncommitted, selection: { kind: 'uncommitted' } }]
+      : [{ label: copy.auxWindows.branchSteps.allChanges, selection: { kind: 'span' } }]
   }
 
   const entries: StripEntry[] = [
     {
-      key: 'span',
       label: copy.auxWindows.branchSteps.allCommits,
       hint: String(steps.length),
       selection: { kind: 'span' },
@@ -76,20 +71,17 @@ export function stripEntriesFrom(snapshot: BranchStepsSnapshot | null): StripEnt
   ]
   if (snapshot?.hasUncommitted) {
     entries.push({
-      key: 'uncommitted',
       label: copy.auxWindows.branchSteps.uncommitted,
       selection: { kind: 'uncommitted' },
     })
   }
   for (const step of steps) {
     entries.push({
-      key: step.hash,
       // The subject is the label a person recognises; the hash disambiguates
       // two commits that share one. An empty subject is legal, so the hash
       // stands alone rather than leaving a blank chip.
       label: step.subject.trim() || step.shortHash,
       hint: step.shortHash,
-      isMerge: step.isMerge,
       selection: { kind: 'commit', hash: step.hash },
     })
   }

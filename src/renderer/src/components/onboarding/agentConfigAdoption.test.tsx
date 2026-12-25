@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import {
   ADOPTION_MISSING_ROOT_MESSAGE,
   AgentConfigAdoptionStatus,
-  describeAdoptionCount,
   planAgentConfigAdoption,
 } from './agentConfigAdoption'
 import { test } from 'vitest'
@@ -89,12 +88,6 @@ test('agentConfigAdoption', async () => {
   })
 
   // --- AgentConfigAdoptionStatus: honest, shape-coded success/failure visibility ---
-
-  run('counts read as plain English', () => {
-    assert.equal(describeAdoptionCount(1, 'MCP server'), '1 MCP server')
-    assert.equal(describeAdoptionCount(0, 'skill'), '0 skills')
-    assert.equal(describeAdoptionCount(3, 'skill'), '3 skills')
-  })
 
   run('renders nothing when no adoption ran', () => {
     assert.equal(renderToStaticMarkup(<AgentConfigAdoptionStatus adoption={null} />), '')

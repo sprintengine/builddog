@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState, type JSX } from 'react'
+import React, { useCallback, useMemo, useRef, type JSX } from 'react'
 
 import { getGitStatusAppearance } from '../../utils/gitStatusAppearance'
 import { formatDiffCount } from '../../utils/diffCount'
@@ -11,14 +11,6 @@ import {
   type FileExplorerTreeHandle,
   type FileExplorerTreeSource,
 } from '../panels/FileExplorer'
-import { startColumnResizeDrag } from '../workspace/columnResizeDrag'
-import {
-  EDITOR_TREE_DEFAULT_WIDTH,
-  EDITOR_TREE_MAX_WIDTH,
-  EDITOR_TREE_MIN_WIDTH,
-  clampEditorTreeWidth,
-  type EditorTreePrefs,
-} from './editorTreePrefs'
 import type { DiffFileItem } from './diffFileList'
 import { copy } from '../../../../shared/copy'
 
@@ -87,16 +79,6 @@ function summarise(items: readonly DiffFileItem[]): Map<string, PathSummary> {
 // step's file has a status in that commit, not now. Folders carry nothing —
 // their working-tree tint would be a claim about a different diff.
 const NO_DECORATION: FileExplorerRowDecoration = {}
-
-/** The column's switch: the same mark the editor window's strip draws over its own files column. */
-export function FilesColumnGlyph(): JSX.Element {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-      <rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M6 3V13" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  )
-}
 
 type Props = {
   items: readonly DiffFileItem[]
@@ -234,90 +216,5 @@ export function DiffFileTree({
         />
       </div>
     </div>
-  )
-}
-
-/**
- * The column the tree stands in: left of the diff, resizable by its right
- * edge exactly as the editor window's files column is, never more than half
- * the viewer — the diff is the point.
- */
-export function DiffFileTreeColumn({
-  prefs,
-  onPrefsChange,
-  children,
-}: {
-  prefs: EditorTreePrefs
-  onPrefsChange: (next: EditorTreePrefs) => void
-  children: React.ReactNode
-}): JSX.Element {
-  const columnRef = useRef<HTMLElement>(null)
-  const dragWidthRef = useRef<number | null>(null)
-  const [resizing, setResizing] = useState(false)
-
-  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
-    const startX = event.clientX
-    const startWidth = dragWidthRef.current ?? prefs.width
-    dragWidthRef.current = startWidth
-    setResizing(true)
-    // Left-docked, so dragging the right edge RIGHT widens it.
-    startColumnResizeDrag(event, {
-      onDrag: (clientX) => {
-        const next = clampEditorTreeWidth(startWidth + (clientX - startX))
-        dragWidthRef.current = next
-        if (columnRef.current) columnRef.current.style.width = `${next}px`
-      },
-      onDragEnd: () => {
-        setResizing(false)
-        const finalWidth = dragWidthRef.current
-        dragWidthRef.current = null
-        if (finalWidth !== null) onPrefsChange({ ...prefs, width: finalWidth })
-      },
-    })
-  }
-
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const STEP = 16
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault()
-      event.stopPropagation()
-      const delta = event.key === 'ArrowRight' ? STEP : -STEP
-      onPrefsChange({ ...prefs, width: clampEditorTreeWidth(prefs.width + delta) })
-    } else if (event.key === 'Home') {
-      event.preventDefault()
-      onPrefsChange({ ...prefs, width: EDITOR_TREE_DEFAULT_WIDTH })
-    }
-  }
-
-  return (
-    <aside
-      ref={columnRef}
-      aria-label={copy.auxWindows.diffFileTree.changedFiles}
-      className="relative flex max-w-[50%] shrink-0 flex-col border-r border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]"
-      style={{ width: clampEditorTreeWidth(dragWidthRef.current ?? prefs.width) }}
-    >
-      {children}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={copy.auxWindows.diffFileTree.resizeChangedFiles}
-        aria-valuemin={EDITOR_TREE_MIN_WIDTH}
-        aria-valuemax={EDITOR_TREE_MAX_WIDTH}
-        aria-valuenow={prefs.width}
-        tabIndex={0}
-        onPointerDown={onPointerDown}
-        onKeyDown={onKeyDown}
-        onDoubleClick={() => onPrefsChange({ ...prefs, width: EDITOR_TREE_DEFAULT_WIDTH })}
-        className="group absolute right-0 top-0 z-[var(--z-pane)] h-full w-1.5 translate-x-1/2 cursor-col-resize focus-visible:focus-ring"
-      >
-        <span
-          aria-hidden="true"
-          className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-[color:var(--accent-primary)] transition-opacity ${
-            resizing ? 'opacity-100' : 'opacity-0 group-hover:opacity-60 group-focus-visible:opacity-100'
-          }`}
-        />
-      </div>
-    </aside>
   )
 }

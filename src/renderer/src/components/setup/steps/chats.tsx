@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { errorMessage } from '../../../../../shared/errors'
 import { describeImportResult, defaultImportSelection } from '../../onboarding/conversationImport'
 import { ConversationImportPicker, importSelected } from '../../onboarding/ConversationImportPicker'
 import { SetupNote } from '../parts'
@@ -33,7 +34,7 @@ function ChatsBody() {
     try {
       result = await importSelected(folders, selected)
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : String(error))
+      setImportError(errorMessage(error))
       return false
     }
     // Nothing ticked, or some chats came across: go on. Settings can bring in the rest later.

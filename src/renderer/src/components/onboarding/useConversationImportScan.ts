@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ConversationImportFolder } from '../../../../shared/electron-api'
 import { windowChatStores } from '../../studio/chatStores'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 
 // Apart from the picker so the shell can ask whether there is anything to
 // offer without loading the list that offers it.
@@ -30,7 +31,7 @@ export function useConversationImportScan(enabled = true): ConversationImportSca
         setScan(result.ok ? { status: 'ready', folders: result.folders } : { status: 'error', message: result.message })
       })
       .catch((error: unknown) => {
-        if (!disposed) setScan({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+        if (!disposed) setScan({ status: 'error', message: errorMessage(error) })
       })
     return () => {
       disposed = true
