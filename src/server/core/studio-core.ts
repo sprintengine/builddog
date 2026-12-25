@@ -86,6 +86,8 @@ import { ConversationOutbox } from '../../main/conversation-outbox'
 import { createExtensionHooks } from '../extensions/hooks/extension-hooks'
 import { createExtensionEvents } from '../extensions/events/extension-events'
 import { followStudioEvents } from '../extensions/events/studio-events'
+import { followChatCheckoutActivity } from '../git/chat-checkout-activity'
+import { getGitRepoWatch } from '../git/checkout-watch'
 import { createExtensionTerminals, workspacesShownIn } from '../../main/module-host/extension-terminals'
 import { headlessTerminalViewer } from '../terminals/terminal-viewer'
 import { isWslHostId, LOCAL_HOST_ID, workspaceHostIdOf } from '../../shared/execution-host'
@@ -1268,6 +1270,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       RECORDED_CHAT_PROVIDERS.includes(event.providerId)
     )
       chatSessionRecord.note(sessionId)
+  })
+  // A chat's turn that worked in its checkout, or a revert there, for the
+  // views of that checkout's git (git/chat-checkout-activity.ts).
+  followChatCheckoutActivity({
+    onEvent: (listener) => conversationRuntime.onEvent(listener),
+    folderOf: ({ sessionId, workspaceId, agentId }) => {
+      const record = workspaceRegistry.getRecord(workspaceId)
+      return (
+        conversationRuntime.sessionWorkspaceRoot(sessionId) ??
+        conversationWorkingRoot(record?.agents[agentId], record?.folderPath)
+      )
+    },
+    resolveCheckout: resolveCheckoutForCwd,
+    noteActivity: (gitRoot) => getGitRepoWatch().noteActivity(gitRoot),
   })
   // The sessions a person ran in an agent CLI's own terminal, brought in as
   // chats (conversation-import-service.ts). The CLIs' homes it reads are this
