@@ -106,7 +106,8 @@ export function NewProjectScreen({
             autoFocus
             onChangeText={(text) => {
               setName(text);
-              if (state.status === "error") setState({ status: "editing" });
+              // With no folder to make it in, Create stays off, and the message says why.
+              if (parent && state.status === "error") setState({ status: "editing" });
             }}
             onSubmitEditing={() => void create()}
             placeholder={words.projectName}
