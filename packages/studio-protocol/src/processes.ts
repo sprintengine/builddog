@@ -130,8 +130,6 @@ export type StudioProcessesMethodMap = {
   }
 }
 
-export type StudioProcessesMethod = keyof StudioProcessesMethodMap
-
 // ── Browser tabs ────────────────────────────────────────────────────────────
 //
 // The pages open in a desktop's built-in browser, across every chat and

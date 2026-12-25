@@ -129,8 +129,6 @@ export type StudioSurfacesMethodMap = {
   'surfaces.reopen': { params: { viewer: string; args?: unknown }; result: Record<string, never> }
 }
 
-export type StudioSurfacesMethod = keyof StudioSurfacesMethodMap
-
 export type StudioSurfacesTopicMap = {
   /** One surface panel, drawn while subscribed. */
   'surfaces.panel': { params: StudioSurfacePanelRef; payload: StudioSurfacePush; stream: 'push' }

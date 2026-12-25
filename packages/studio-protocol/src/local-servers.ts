@@ -156,8 +156,6 @@ export type StudioLocalServersMethodMap = {
   }
 }
 
-export type StudioLocalServersMethod = keyof StudioLocalServersMethodMap
-
 /** What moved among the linked local servers: the client asks `localServers.list` again for what it shows. */
 export type StudioLocalServersChanged = { workspaceIds: string[]; conversations: StudioLocalServerOwner[] }
 
@@ -178,7 +176,7 @@ function id(value: unknown): value is string {
 }
 
 /** A conversation by workspace and agent, or null. */
-export function parseStudioLocalServerOwner(value: unknown): StudioLocalServerOwner | null {
+function parseStudioLocalServerOwner(value: unknown): StudioLocalServerOwner | null {
   if (!record(value) || !id(value.workspaceId) || !id(value.agentId)) return null
   return { workspaceId: value.workspaceId, agentId: value.agentId }
 }

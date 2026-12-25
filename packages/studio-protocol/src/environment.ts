@@ -1,4 +1,4 @@
-import type { StudioEnvironment, StudioWelcomeFrame } from './envelope.js'
+import type { StudioEnvironment } from './envelope.js'
 
 // Environments: one way to name a Studio and a chat in it.
 //
@@ -46,25 +46,6 @@ export type EnvironmentDescriptor = {
   minProtocolVersion: number
   /** The Studio capabilities it serves (`STUDIO_CAPABILITIES`), in its own words. */
   capabilities: string[]
-}
-
-/** The descriptor a `welcome` (or a `server.info` answer) describes, under the name the client gives it. */
-export function environmentDescriptorOf(
-  welcome: Pick<
-    StudioWelcomeFrame,
-    'environment' | 'server' | 'protocolVersion' | 'minProtocolVersion' | 'capabilities'
-  >,
-  displayName: string,
-): EnvironmentDescriptor {
-  return {
-    environmentId: welcome.environment.id,
-    kind: welcome.environment.hostKind,
-    displayName,
-    serverVersion: welcome.server.version,
-    protocolVersion: welcome.protocolVersion,
-    minProtocolVersion: welcome.minProtocolVersion,
-    capabilities: [...welcome.capabilities],
-  }
 }
 
 // ── Routes ──────────────────────────────────────────────────────────────────
@@ -199,11 +180,6 @@ export function parseEnvironmentRoute(value: unknown): EnvironmentRoute | null {
   return isEnvironmentRoute(route) ? route : null
 }
 
-/** Whether two routes are the same way in. */
-export function sameEnvironmentRoute(a: EnvironmentRoute, b: EnvironmentRoute): boolean {
-  return routeKey(a) === routeKey(b)
-}
-
 function routeKey(route: EnvironmentRoute): string {
   switch (route.kind) {
     case 'local':
@@ -274,9 +250,4 @@ export function parseChatAddress(value: unknown): ChatAddress | null {
   if (colon < 0) return null
   const address = { environmentId: value.slice(0, colon), chatId: value.slice(colon + 1) }
   return isChatAddress(address) ? address : null
-}
-
-/** Whether two addresses name the same chat. */
-export function sameChatAddress(a: ChatAddress, b: ChatAddress): boolean {
-  return a.environmentId === b.environmentId && a.chatId === b.chatId
 }

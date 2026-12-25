@@ -207,8 +207,6 @@ export type StudioPullRequestsMethodMap = {
   }
 }
 
-export type StudioPullRequestsMethod = keyof StudioPullRequestsMethodMap
-
 /** What moved in the pull request record: the client asks `pullRequests.list` again for what it shows. */
 export type StudioPullRequestsChanged = { workspaceIds: string[]; conversations: StudioPullRequestOwner[] }
 

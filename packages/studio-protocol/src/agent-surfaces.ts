@@ -65,8 +65,6 @@ export type StudioAgentSurfacePress = {
 /** What `agentSurfaces.surface` pushes: an envelope or a sentence, as for a panel, and the surface's state. */
 export type StudioAgentSurfacePush = StudioSurfacePush | ({ type: 'state' } & StudioAgentSurfaceState)
 
-/** The longest surface id: the agent's own name for the surface. */
-export const STUDIO_AGENT_SURFACE_ID_MAX = 64
 const SURFACE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
 
 /** Whether a value is a surface id that an agent may give. */
@@ -85,8 +83,6 @@ export type StudioAgentSurfacesMethodMap = {
     result: Record<string, never>
   }
 }
-
-export type StudioAgentSurfacesMethod = keyof StudioAgentSurfacesMethodMap
 
 export type StudioAgentSurfacesTopicMap = {
   /** One surface that a chat's agent drew, while subscribed. */

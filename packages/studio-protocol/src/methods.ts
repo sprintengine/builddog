@@ -21,7 +21,6 @@ import {
   studioParams,
   studioParamsRefused,
   type StudioAnswerOf,
-  type StudioErrorCodeOf,
   type StudioHandlersOf,
   type StudioMethodDefinition,
   type StudioMethodSpec,
@@ -563,8 +562,6 @@ type StudioConversationMethodMap = {
 export type StudioMethod = keyof StudioMethodMap
 export type StudioMethodParams<M extends StudioMethod> = StudioMethodMap[M]['params']
 export type StudioMethodResult<M extends StudioMethod> = StudioMethodMap[M]['result']
-/** Every code a method may answer with: the common ones and its own. */
-export type StudioMethodErrorCode<M extends StudioMethod> = StudioErrorCodeOf<StudioMethodMap[M]>
 /** A method's answer, as the server's handler gives it. */
 export type StudioMethodAnswer<M extends StudioMethod> = StudioAnswerOf<StudioMethodMap[M]>
 /** A handler for every method, each answering its own method's result: the server's half of the table. */
@@ -602,16 +599,6 @@ export const STUDIO_COMMAND_METHODS = {
 } as const satisfies Partial<Record<StudioMethod, ConversationCommand['kind']>>
 
 export type StudioCommandMethod = keyof typeof STUDIO_COMMAND_METHODS
-
-/**
- * Whether a method's `limit` is its caller's permission limit
- * (`caller-limit`): the command methods' and `conversation.create`'s. Other
- * methods' `limit` is a count (a search's, a list's), which is no limit on
- * anyone.
- */
-export function studioTakesCallerLimit(method: string): boolean {
-  return method === 'conversation.create' || Object.hasOwn(STUDIO_COMMAND_METHODS, method)
-}
 
 /** A command's params as the conversation command they carry, with its conversation and id. */
 export type StudioParsedCommand = {

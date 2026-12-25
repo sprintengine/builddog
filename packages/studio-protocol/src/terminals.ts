@@ -490,8 +490,6 @@ export type StudioTerminalsMethodMap = {
   'terminal.refreshPullRequests': { params: SessionId; result: { asked: boolean } }
 }
 
-export type StudioTerminalsMethod = keyof StudioTerminalsMethodMap
-
 export type StudioTerminalsTopicMap = {
   /**
    * One session's output, for the pane that shows it. Subscribing does not

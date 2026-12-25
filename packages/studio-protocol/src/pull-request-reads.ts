@@ -99,8 +99,6 @@ export type StudioPullRequestReadsMethodMap = {
   }
 }
 
-export type StudioPullRequestReadsMethod = keyof StudioPullRequestReadsMethodMap
-
 const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)
 
 /** A pull request URL a client may name: GitHub's own shape, checked again where it is read. */

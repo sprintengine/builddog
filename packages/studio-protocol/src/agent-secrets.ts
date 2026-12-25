@@ -94,8 +94,6 @@ export type StudioAgentSecretsMethodMap = {
   }
 }
 
-export type StudioAgentSecretsMethod = keyof StudioAgentSecretsMethodMap
-
 export type StudioAgentSecretsTopicMap = {
   /** Every ask of one chat, at once and then on each change. */
   'agentSecrets.asks': {

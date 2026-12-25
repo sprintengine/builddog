@@ -59,8 +59,6 @@ import type { TailnetScope } from './tailnet-types.js'
 
 /** The kinds of place a list names. */
 export const SHARED_PLACE_KINDS = ['tailnet', 'ssh', 'wsl', 'container'] as const
-export type SharedPlaceKind = (typeof SHARED_PLACE_KINDS)[number]
-
 type SharedPlaceBase = {
   /** The place's server's environment id: the same on every machine. */
   id: EnvironmentId

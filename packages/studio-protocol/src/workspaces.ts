@@ -156,8 +156,6 @@ export type StudioWorkspacesMethodMap = {
   }
 }
 
-export type StudioWorkspacesMethod = keyof StudioWorkspacesMethodMap
-
 // ── Validation ──────────────────────────────────────────────────────────────
 
 const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(message)

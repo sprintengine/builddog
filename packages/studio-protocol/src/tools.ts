@@ -290,8 +290,6 @@ export type StudioToolsMethodMap = {
   }
 }
 
-export type StudioToolsMethod = keyof StudioToolsMethodMap
-
 export type StudioToolsTopicMap = {
   /** The catalog as `tools.catalog` answers it, whole, on every change. */
   'tools.catalog': { params: Record<string, never>; payload: { toolsets: StudioToolsetListing[] }; stream: 'push' }
