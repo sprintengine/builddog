@@ -42,7 +42,9 @@ BuildDog leaves them out.
 Write the policy under the registry key
 `HKEY_LOCAL_MACHINE\SOFTWARE\Policies\BuildDog`, with the ADMX template in
 Group Policy or Intune, or with a `.reg` file. BuildDog reads the 64-bit view
-of the registry.
+of the registry. It reads it with `reg.exe`, and with Windows PowerShell where
+`reg.exe` fails, such as where Group Policy prevents access to the registry
+editing tools. If neither can read it, BuildDog does not start.
 
 The registry holds the policy as a tree:
 

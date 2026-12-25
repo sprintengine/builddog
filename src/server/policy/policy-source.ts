@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { lstat, readFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, win32 } from 'node:path'
 import { userInfo } from 'node:os'
 
+import { windowsPowerShellPath } from '../../main/command-on-path'
 import { copy } from '../../shared/copy'
 import {
   canonicalPolicyJson,
@@ -85,6 +86,9 @@ export type PolicySourceDeps = {
   developmentFile?: string | null
 }
 
+/** How long a program may take to read the policy. One that hangs counts as failed, which stops the app and says why. */
+const RUN_TIMEOUT_MS = 60_000
+
 export function nodePolicySourceDeps(options: { packaged: boolean; env?: NodeJS.ProcessEnv }): PolicySourceDeps {
   const env = options.env ?? process.env
   const developmentFile = options.packaged ? null : env['BUILDDOG_POLICY_FILE']?.trim() || null
@@ -102,15 +106,17 @@ export function nodePolicySourceDeps(options: { packaged: boolean; env?: NodeJS.
     readText: (path) => readFile(path, 'utf8'),
     run: (file, args) =>
       new Promise((resolve) => {
-        execFile(
+        const child = execFile(
           file,
           [...args],
-          { encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+          { encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024, timeout: RUN_TIMEOUT_MS },
           (error, stdout) => {
             const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
             resolve({ code, stdout: stdout ?? '' })
           },
         )
+        // PowerShell can wait for the end of its input before it exits.
+        child.stdin?.end()
       }),
     userName: () => {
       try {
@@ -254,19 +260,92 @@ async function readLinuxFile(deps: PolicySourceDeps): Promise<MachinePolicy> {
 
 // --- Windows -------------------------------------------------------------
 
+/** reg.exe by its full path, so that a program of that name in the working folder or on the PATH cannot answer. */
+function regExePath(): string {
+  // not-copy: a path on disk
+  return win32.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'reg.exe')
+}
+
 async function readWindowsRegistry(deps: PolicySourceDeps): Promise<MachinePolicy> {
   const location = POLICY_REGISTRY_KEY
-  const queried = await deps.run('reg.exe', ['query', location, '/s', '/reg:64'])
-  // reg.exe exits with 1 when the key does not exist, and that is the one
-  // answer that means the machine is unmanaged. Anything else that it prints
-  // is read, and a key that is there but cannot be read is an error.
-  if (queried.code !== 0) {
-    const missing = await deps.run('reg.exe', ['query', 'HKLM\\SOFTWARE\\Policies', '/reg:64'])
-    if (missing.code === 0 && !/\\Policies\\BuildDog\s*$/imu.test(missing.stdout)) return { state: 'unmanaged' }
-    refuse(location, copy.server.policy.unreadable(queried.stdout.trim()))
+  const queried = await deps.run(regExePath(), ['query', location, '/s', '/reg:64'])
+  let output = queried.stdout
+  if (queried.code !== 0 || !/^HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\BuildDog/imu.test(output)) {
+    // reg.exe exits with 1 when the key does not exist, and also when it
+    // fails. The machine is unmanaged only when reg.exe can list the key's
+    // parent and the key is not in the list.
+    if (queried.code !== 0) {
+      const parent = await deps.run(regExePath(), ['query', 'HKLM\\SOFTWARE\\Policies', '/reg:64'])
+      const listed = parent.code === 0 && /^HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\/imu.test(parent.stdout)
+      if (listed && !/\\Policies\\BuildDog\s*$/imu.test(parent.stdout)) return { state: 'unmanaged' }
+    }
+    const second = await readRegistryWithPowerShell(deps)
+    if (second.state === 'absent') return { state: 'unmanaged' }
+    if (second.state === 'failed') return refuse(location, copy.server.policy.unreadable(queried.stdout.trim()))
+    output = second.output
   }
-  const tree = parseRegQuery(queried.stdout, location)
+  const tree = parseRegQuery(output, location)
   return managed(registryToPolicy(tree, MANAGED_POLICY_SCHEMA), { kind: 'windows-registry', location })
+}
+
+const KEY_ABSENT = 'BUILDDOG-POLICY-KEY-ABSENT'
+const OUTPUT_COMPLETE = 'BUILDDOG-POLICY-OUTPUT-COMPLETE'
+
+/**
+ * Prints the policy's key as `reg query /s` does, in UTF-8. It opens the
+ * 64-bit view by name, as `/reg:64` does. A key that does not exist prints
+ * KEY_ABSENT, and any error ends the script before OUTPUT_COMPLETE. It holds
+ * no double quotes, which Windows would strip from the command line.
+ */
+// not-copy-block: a PowerShell script that the shell runs, not words that a person reads
+export const READ_POLICY_KEY_SCRIPT = `
+$ErrorActionPreference = 'Stop'
+$lines = New-Object 'System.Collections.Generic.List[string]'
+function Add-PolicyKey($key) {
+  $lines.Add($key.Name)
+  foreach ($name in $key.GetValueNames()) {
+    $value = $key.GetValue($name, $null, 'DoNotExpandEnvironmentNames')
+    switch ($key.GetValueKind($name).ToString()) {
+      'String' { $type = 'REG_SZ'; $data = $value }
+      'ExpandString' { $type = 'REG_EXPAND_SZ'; $data = $value }
+      'MultiString' { $type = 'REG_MULTI_SZ'; $data = $value -join '\\0' }
+      'DWord' { $type = 'REG_DWORD'; $data = '0x{0:x}' -f $value }
+      'QWord' { $type = 'REG_QWORD'; $data = '0x{0:x}' -f $value }
+      default { throw 'A value has a type that a policy does not use.' }
+    }
+    if ($name -eq '') { $name = '(Default)' }
+    $lines.Add('    ' + $name + '    ' + $type + '    ' + $data)
+  }
+  foreach ($child in $key.GetSubKeyNames()) {
+    $sub = $key.OpenSubKey($child)
+    if ($null -eq $sub) { throw 'A key could not be opened.' }
+    Add-PolicyKey $sub
+  }
+}
+$machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+$policy = $machine.OpenSubKey('SOFTWARE\\Policies\\BuildDog')
+if ($null -eq $policy) { $lines.Add('${KEY_ABSENT}') } else { Add-PolicyKey $policy }
+$lines.Add('${OUTPUT_COMPLETE}')
+$bytes = [System.Text.Encoding]::UTF8.GetBytes($lines -join [Environment]::NewLine)
+$out = [Console]::OpenStandardOutput()
+$out.Write($bytes, 0, $bytes.Length)
+$out.Flush()
+`
+
+/**
+ * The second way to read the key, for a machine where reg.exe fails. Group
+ * Policy can block the registry editing tools for a person, reg.exe among
+ * them, and that does not stop other programs from reading the registry.
+ */
+async function readRegistryWithPowerShell(
+  deps: PolicySourceDeps,
+): Promise<{ state: 'read'; output: string } | { state: 'absent' } | { state: 'failed' }> {
+  const args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', READ_POLICY_KEY_SCRIPT]
+  const read = await deps.run(windowsPowerShellPath(), args)
+  const lines = read.stdout.trimEnd().split(/\r?\n/u)
+  if (read.code !== 0 || lines.pop() !== OUTPUT_COMPLETE) return { state: 'failed' }
+  if (lines.length === 1 && lines[0] === KEY_ABSENT) return { state: 'absent' }
+  return { state: 'read', output: lines.join('\n') }
 }
 
 /** A registry key as `reg query /s` prints it: its values, and its subkeys by name. */
