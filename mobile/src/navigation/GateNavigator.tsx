@@ -3,10 +3,8 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useReducedMotion } from "../components/motion";
 import { SessionStatusScreen } from "../features/session/SessionStatusScreen";
 import { AppearanceScreen } from "../features/settings/AppearanceScreen";
-import { DesktopDetailScreen } from "../features/settings/DesktopDetailScreen";
-import { DesktopsScreen } from "../features/settings/DesktopsScreen";
 import { stackScreenOptions } from "./navigationTheme";
-import { ChatGroupingRoute, PairingRoute, SettingsRoute, WelcomeRoute } from "./routes";
+import { ChatGroupingRoute, DesktopRoute, PairingRoute, SettingsRoute, WelcomeRoute } from "./routes";
 import { resolveGateRoute } from "./sessionFlow";
 import { useSessionData } from "./SessionDataProvider";
 import type { GateStackParamList } from "./types";
@@ -25,18 +23,7 @@ const Stack = createNativeStackNavigator<GateStackParamList>();
  */
 export function GateNavigator() {
   const reducedMotion = useReducedMotion();
-  const {
-    session,
-    sessions,
-    activeDeviceId,
-    isFleetRefreshing,
-    refreshFleet,
-    sharedPlaces,
-    forgetPlace,
-    removeSession,
-    renameSession,
-    selectSession,
-  } = useSessionData();
+  const { session, sessions, removeSession } = useSessionData();
 
   return (
     <Stack.Navigator screenOptions={stackScreenOptions(reducedMotion)}>
@@ -75,37 +62,16 @@ export function GateNavigator() {
         )}
       </Stack.Screen>
       <Stack.Screen name="Desktop">
-        {({ navigation, route }) =>
-          route.params.deviceId ? (
-            <DesktopDetailScreen
-              isActive={route.params.deviceId === activeDeviceId}
-              onBack={() => navigation.goBack()}
-              onForget={() => {
-                removeSession(route.params.deviceId);
-                navigation.goBack();
-              }}
-              onRename={(name) => renameSession(route.params.deviceId, name)}
-              onSelect={() => selectSession(route.params.deviceId)}
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              onStartPairing={() => navigation.navigate("Pairing")}
-              session={sessions.find((candidate) => candidate.deviceId === route.params.deviceId) ?? null}
-            />
-          ) : (
-            <DesktopsScreen
-              activeDeviceId={activeDeviceId}
-              isFleetRefreshing={isFleetRefreshing}
-              onBack={() => navigation.goBack()}
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              onOpenDesktop={(deviceId) => navigation.push("Desktop", { deviceId })}
-              onRefreshFleet={refreshFleet}
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              onStartPairing={() => navigation.navigate("Pairing")}
-              sessions={sessions}
-              sharedPlaces={sharedPlaces}
-              onForgetPlace={forgetPlace}
-            />
-          )
-        }
+        {({ navigation, route }) => (
+          <DesktopRoute
+            deviceId={route.params.deviceId}
+            onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onOpenDesktop={(deviceId) => navigation.push("Desktop", { deviceId })}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onStartPairing={() => navigation.navigate("Pairing")}
+          />
+        )}
       </Stack.Screen>
       <Stack.Screen name="Appearance">
         {({ navigation }) => <AppearanceScreen onBack={() => navigation.goBack()} />}
