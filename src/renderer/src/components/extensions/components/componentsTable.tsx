@@ -93,7 +93,7 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
   const selected = new Set(selection.value)
   const scroller = useRef<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY)
-  const [scrollTop, setScrollTop] = useState(0)
+  const [scrolledTo, setScrollTop] = useState(0)
   const [cursor, setCursor] = useState(0)
   const anchor = useRef<number | null>(null)
   // The list a page was asked for, and whether that page ended without changing it.
@@ -112,6 +112,8 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
 
   const shown = visibleColumns(columns, width)
   const virtual = max !== undefined
+  // A list that a filter made shorter ends before where the person had scrolled to.
+  const scrollTop = virtual ? Math.min(scrolledTo, Math.max(0, rows.length * TABLE_ROW_HEIGHT - max)) : scrolledTo
   const first = virtual ? Math.max(0, Math.floor(scrollTop / TABLE_ROW_HEIGHT) - OVERSCAN) : 0
   const count = virtual ? Math.ceil(max / TABLE_ROW_HEIGHT) + OVERSCAN * 2 : rows.length
   const last = Math.min(rows.length, first + count)
