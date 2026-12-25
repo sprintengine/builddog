@@ -35,10 +35,10 @@ export type BranchSpanStat = {
   files: BranchFileStat[]
   /**
    * The same files split by what happened to them — the number the row draws.
-   * `--numstat` carries no status, so this is filled from a second
-   * `--name-status` pass over the SAME diff and is null when only that pass
-   * failed: a breakdown we could not take is absent, never a confident zero,
-   * for the same reason `readable` exists.
+   * `--numstat` carries no status, so this is filled from the `--raw` half of
+   * the same diff, and is null for a caller that asked for the numbers alone: a
+   * breakdown we did not take is absent, never a confident zero, for the same
+   * reason `readable` exists.
    */
   counts: ChangedFileCounts | null
 }
@@ -328,7 +328,8 @@ export function scopeOfFacts(
 }
 
 /**
- * `git diff-index --numstat <from>` — staged and unstaged, against the working tree.
+ * `git diff-index --raw --numstat <from>`, one process for the line counts and
+ * for what happened to each file — staged and unstaged, against the working tree.
  * Null when the diff could not be run at all, which the caller must not report
  * as a zero.
  *
@@ -343,21 +344,44 @@ export function scopeOfFacts(
  * separately; a row that summarises edits does not.
  */
 export async function diffWorkingTreeFrom(cwd: string, fromRev: string): Promise<BranchSpanStat | null> {
-  const [numstat, nameStatus] = await Promise.all([
-    runGitCommand(cwd, [...diffFlags('--numstat'), fromRev, '--']),
-    runGitCommand(cwd, [...diffFlags('--name-status'), fromRev, '--']),
-  ])
-  if (!numstat.ok) return null
-  const stat = parseNumstatZ(numstat.stdout)
-  if (nameStatus.ok) {
-    stat.counts = countFileStatuses(stat.files, parseNameStatusZ(nameStatus.stdout))
-  }
+  const diff = await runGitCommand(cwd, [...diffFlags(), fromRev, '--'])
+  if (!diff.ok) return null
+  const { nameStatus, numstat } = splitRawAndNumstatZ(diff.stdout)
+  const stat = parseNumstatZ(numstat)
+  stat.counts = countFileStatuses(stat.files, parseNameStatusZ(nameStatus))
   return stat
 }
 
 /**
- * The flags every reading here shares, so the two passes over one diff can never
- * be told different things about it.
+ * Splits `--raw --numstat -z` output into what `--name-status -z` and
+ * `--numstat -z` would each have printed for the same diff.
+ *
+ * Git prints every raw record first, then every numstat one. A raw record is a
+ * field that starts with `:` (modes, object ids, then the status) followed by
+ * one path, or two for a rename or a copy; a numstat record starts with a digit
+ * or `-`. The paths are stepped over whole, so one that itself starts with `:`
+ * is never taken for a record.
+ */
+export function splitRawAndNumstatZ(stdout: string): { nameStatus: string; numstat: string } {
+  let nameStatus = ''
+  let at = 0
+  while (stdout[at] === ':') {
+    const metaEnd = stdout.indexOf('\0', at)
+    if (metaEnd === -1) return { nameStatus, numstat: '' }
+    const status = stdout.slice(stdout.lastIndexOf(' ', metaEnd) + 1, metaEnd)
+    let end = metaEnd
+    for (let paths = /^[RC]/u.test(status) ? 2 : 1; paths > 0; paths -= 1) {
+      end = stdout.indexOf('\0', end + 1)
+      if (end === -1) return { nameStatus, numstat: '' }
+    }
+    nameStatus += `${status}${stdout.slice(metaEnd, end + 1)}`
+    at = end + 1
+  }
+  return { nameStatus, numstat: stdout.slice(at) }
+}
+
+/**
+ * The flags of the working-tree reading.
  *
  * `diff-index` rather than `diff`: both compare a commit with the working tree,
  * but `git diff` first refreshes the index's stat cache and writes it back
@@ -365,7 +389,7 @@ export async function diffWorkingTreeFrom(cwd: string, fromRev: string): Promise
  * GIT_OPTIONAL_LOCKS=0 or not. These readings run on every poll, so that write
  * could fail an agent's own `git commit` and woke the gitdir watcher that asked
  * for the reading. `diff-index` reads the index and never writes it. Its counts
- * are the same; its status pass also names a file whose stat data alone moved,
+ * are the same; its raw half also names a file whose stat data alone moved,
  * as `M`, which the counts below never ask about, being driven by the numstat
  * list.
  *
@@ -373,12 +397,22 @@ export async function diffWorkingTreeFrom(cwd: string, fromRev: string): Promise
  * the user's `diff.renames` out of the answer too, so a moved file is one
  * updated (decision 1) rather than a delete plus an add.
  *
- * Exported shape kept as a function, not a constant array, because the argument
+ * Kept as a function, not a constant array, because the argument
  * lists are handed straight to `runGitCommand` and a shared array would be one
  * splice away from a cross-call bug.
  */
-export function diffFlags(mode: '--numstat' | '--name-status'): string[] {
-  return ['diff-index', mode, '-z', '--no-color', '--no-ext-diff', '--no-textconv', '--no-relative', '-M']
+function diffFlags(): string[] {
+  return [
+    'diff-index',
+    '--raw',
+    '--numstat',
+    '-z',
+    '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-relative',
+    '-M',
+  ]
 }
 
 /**
@@ -434,7 +468,7 @@ export function parseNumstatZ(stdout: string): BranchSpanStat {
   }
 
   // `counts` is not knowable from `--numstat`, which carries no status. The
-  // caller that also ran `--name-status` fills it; everyone else gets the honest
+  // caller that also asked for `--raw` fills it; everyone else gets the honest
   // null.
   return { additions, deletions, changedFiles: files.length, files, counts: null }
 }
@@ -506,8 +540,8 @@ export function parseNameStatusZ(stdout: string): Map<string, ChangedFileKind> {
  *
  * That direction is the point: the result then sums to `files.length` by
  * construction, so `added + updated + removed === changedFiles` cannot drift
- * even if the two git passes disagree about a path (a threshold difference, a
- * status letter we do not know). A file the status pass did not place counts as
+ * even if the two halves of the diff disagree about a path (a status letter we
+ * do not know). A file the raw half did not place counts as
  * `updated`, the claim that says least.
  */
 export function countFileStatuses(
