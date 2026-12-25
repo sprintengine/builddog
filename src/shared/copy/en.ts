@@ -14524,6 +14524,8 @@ export const en = {
       messageWaits: 'A message is still waiting to go to the agent.',
       startAgain: 'The move was cut short. Try again.',
       cliMissing: (cli: string) => `${cli} is not installed on that machine.`,
+      cliNotAllowed: (organization: string, cli: string) =>
+        `${organization} manages BuildDog on that machine and doesn’t allow ${cli} there.`,
       notServed: 'This BuildDog cannot move chats between machines.',
     },
     // src/server/policy/policy-commands.ts and policy-templates.ts: the server CLI's `policy` commands, for IT.

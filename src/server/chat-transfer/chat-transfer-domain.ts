@@ -9,6 +9,7 @@ import {
   type StudioChatTransferArrival,
   type StudioChatTransferPlace,
 } from '../../../packages/studio-protocol/src/public'
+import { agentPolicyRefusal } from '../../main/agent-policy'
 import { runGitCommand } from '../../main/git-run'
 import { deepRedactLocalPaths } from '../../main/mobile/control/path-safety'
 import type { WorkspaceCreateRequest } from '../../main/workspace-registry-service'
@@ -23,6 +24,7 @@ import { SOLO_CHAT_TEMPLATE_AGENT_ID, SOLO_CHAT_TEMPLATE_ID } from '../../shared
 import type { WorkspaceWorktree } from '../../shared/workspace'
 import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } from '../../shared/worktree-paths'
 import type { StudioDatabase } from '../db/database'
+import { machinePolicy } from '../policy/machine-policy'
 import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
 import { readTransferPackage, writeTransferPackage } from './transfer-package'
 import { errorMessage } from '../../shared/errors'
@@ -129,6 +131,14 @@ const chatKey = (chat: Chat) => `chat:${chat.workspaceId}:${chat.agentId}`
 
 function refused<C extends string>(code: C, message: string): Refusal<C> {
   return { ok: false, code, message: deepRedactLocalPaths(message) }
+}
+
+/** Why this machine cannot run a chat's agent, as the machine that sends the chat says it, or null. */
+function agentRefusal(cli: string, installed: (cli: string) => boolean): string | null {
+  // The chat would arrive, lock the one that it came from, and never answer.
+  const policy = machinePolicy()
+  if (policy && agentPolicyRefusal(cli)) return words().cliNotAllowed(policy.organization, cli)
+  return installed(cli) ? null : words().cliMissing(cli)
 }
 
 export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDomain {
@@ -285,7 +295,9 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       const manifest = await readTransferPackage(file, bundle)
       const { chat, work } = manifest
       const cli = cliForConversationProvider(chat.providerId)
-      if (!cli || !deps.installed(cli)) return refused('conflict', words().cliMissing(cli ?? chat.providerId))
+      if (!cli) return refused('conflict', words().cliMissing(chat.providerId))
+      const refusal = agentRefusal(cli, deps.installed)
+      if (refusal) return refused('conflict', refusal)
       const agentId = `agent-${cli}-${newAgentIdSuffix()}`
       const main = (await runGitCommand(projectFolder, ['worktree', 'list', '--porcelain'])).stdout
         .split(/\r?\n/)[0]
@@ -419,10 +431,11 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
       // One that is arriving is neither there nor not: whoever asks may give the chat back.
       await underWay.get(`arrive:${transferId}`)?.catch(() => undefined)
       const arrived = await byId<StudioChatTransferArrival>(transferId, 'in')
+      const refusal = cli ? agentRefusal(cli, deps.installed) : null
       return {
         arrived: arrived?.body ?? null,
         name: deps.name(),
-        ...(cli && !deps.installed(cli) ? { refused: words().cliMissing(cli) } : {}),
+        ...(refusal ? { refused: refusal } : {}),
       }
     },
     receive: (transferId, offset, bytes) =>
