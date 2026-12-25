@@ -314,6 +314,7 @@ import {
   TranscriptFoot,
   TranscriptHead,
 } from './agentChat/transcriptEnds'
+import { transcriptRowSizeClass } from './agentChat/transcriptRowSize'
 import { ConversationRowFrame } from './agentChat/conversationRowFrame'
 import {
   type ChatOpening,
@@ -6024,7 +6025,7 @@ function ConversationChatBodyAt({
                     </>
                   )}
                   keyExtractor={(row) => row.id}
-                  getItemType={(row) => row.kind}
+                  getItemType={transcriptRowSizeClass}
                   recycleItems
                   estimatedItemSize={120}
                   // A tab stop so the transcript scrolls from the keyboard, ringed

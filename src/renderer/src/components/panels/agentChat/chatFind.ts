@@ -72,7 +72,7 @@ export function createFindFolder<Tag>() {
   let pendingSpace = false
   return {
     push(char: string, tag: Tag | null) {
-      if (/\s/u.test(char)) {
+      if (isSpace(char)) {
         pendingSpace = chars.length > 0
         return
       }
@@ -81,8 +81,7 @@ export function createFindFolder<Tag>() {
         tags.push(null)
         pendingSpace = false
       }
-      const lower = char.toLowerCase()
-      chars.push(lower.length === char.length ? lower : char)
+      chars.push(foldCase(char))
       tags.push(tag)
     },
     /** A boundary the page draws as a break (a block, a <br>): whitespace without a character. */
@@ -95,11 +94,32 @@ export function createFindFolder<Tag>() {
   }
 }
 
+// Asked of every character drawn, so plain ASCII is answered from its code.
+function isSpace(char: string): boolean {
+  const code = char.charCodeAt(0)
+  return code < 0x80 ? code === 0x20 || (code >= 0x09 && code <= 0x0d) : /\s/u.test(char)
+}
+
+function foldCase(char: string): string {
+  const code = char.charCodeAt(0)
+  if (code < 0x41 || (code > 0x5a && code < 0x80)) return char
+  const lower = char.toLowerCase()
+  return lower.length === char.length ? lower : char
+}
+
+/**
+ * The same folding of a whole text whose characters nobody needs to find
+ * again: what `createFindFolder` would make of it, a run at a time. Past ASCII
+ * it still folds one code unit at a time, as the page side reads its text
+ * nodes, because lowercasing a whole string can change its length or read a
+ * letter by its neighbours (a final 'Σ').
+ */
 export function foldForFind(text: string): string {
-  const folder = createFindFolder<null>()
-  // Per code unit, as the page side reads its text nodes, so both fold alike.
-  for (let index = 0; index < text.length; index++) folder.push(text[index]!, null)
-  return folder.result().text
+  return text
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .replace(/[A-Z]+/g, (run) => run.toLowerCase())
+    .replace(/[\u0080-\uffff]/g, foldCase)
 }
 
 /** Where `query` occurs in `text`, without overlapping, up to `limit` occurrences. */

@@ -7,6 +7,7 @@ import {
   CHAT_FIND_HIGHLIGHT,
   CHAT_FIND_PAINTED_ATTRIBUTE,
   clearChatFind,
+  createSegmentRangeCache,
   paintChatFind,
   renderedSegments,
   segmentRanges,
@@ -146,4 +147,45 @@ test('highlights are painted where the API exists, and nothing breaks where it d
   clearChatFind(other)
   expect(registry.size).toBe(0)
   expect(document.documentElement.hasAttribute(CHAT_FIND_PAINTED_ATTRIBUTE)).toBe(false)
+})
+
+test('only the segment that changed is read again', () => {
+  const root = mount(
+    '<div data-chat-find-segment="reply:t1"><p>a config</p></div>' +
+      '<div data-chat-find-segment="reply:t2"><p>one config</p><div data-chat-find-segment="plan:p1">config plan</div></div>',
+  )
+  const cache = createSegmentRangeCache()
+  const observer = new MutationObserver(() => {})
+  observer.observe(root, { childList: true, subtree: true, characterData: true })
+  const read = (query = 'config') => {
+    cache.note(observer.takeRecords())
+    return cache.read(renderedSegments(root), query)
+  }
+  const first = read()
+  expect([...first].map(([key, ranges]) => [key, ranges.length])).toEqual([
+    ['reply:t1', 1],
+    ['reply:t2', 2],
+    ['plan:p1', 1],
+  ])
+  const again = read()
+  for (const [key, ranges] of again) expect(ranges).toBe(first.get(key))
+
+  // A token lands in the plan, which the reply around it holds too.
+  const plan = root.querySelector('[data-chat-find-segment="plan:p1"]')!
+  ;(plan.firstChild as Text).data = 'config plan, config'
+  const grown = read()
+  expect(grown.get('reply:t1')).toBe(first.get('reply:t1'))
+  expect(grown.get('plan:p1')!.map((range) => range.startOffset)).toEqual([0, 13])
+  expect(grown.get('reply:t2')).toHaveLength(3)
+
+  // An element added, a row drawn by another element, and a new query.
+  root.querySelector('p')!.append(document.createElement('b'))
+  expect(read().get('reply:t1')).not.toBe(first.get('reply:t1'))
+  const other = document.createElement('div')
+  other.setAttribute('data-chat-find-segment', 'reply:t1')
+  other.textContent = 'config config config'
+  root.firstElementChild!.replaceWith(other)
+  expect(read().get('reply:t1')).toHaveLength(3)
+  expect(read('plan').get('plan:p1')!.map(String)).toEqual(['plan'])
+  observer.disconnect()
 })
