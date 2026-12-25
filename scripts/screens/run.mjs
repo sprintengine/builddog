@@ -169,7 +169,7 @@ async function captureScreens(options, pass) {
       : 'Docker is not running: container screens are skipped.',
   )
   const { app, page } = await launchApp(options.app, world)
-  const ui = makeUi(app, page)
+  const ui = makeUi(app, page, world)
   const errorsInto = watchErrors(page)
   try {
     await stopMotion(page)
@@ -232,7 +232,8 @@ async function captureScreens(options, pass) {
         }
         errorsInto(null)
         if (shown !== page) await shown.close().catch(() => {})
-        if (screen.after) await screen.after(ui).catch(() => {})
+        if (screen.after)
+          await screen.after(ui).catch((error) => log(`  ${screen.name} was not put back: ${describe(error)}`))
         await ui.dismiss()
         if ((index + 1) % 10 === 0) log(`  ${index + 1} of ${screens.length}`)
       }
