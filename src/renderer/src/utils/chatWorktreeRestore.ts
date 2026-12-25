@@ -8,6 +8,7 @@ import { isSettledWorkspace } from './workspaceSettle'
 import { filesApi } from '../studio/files'
 import { worktreesApi } from '../studio/worktrees'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 /**
  * The way back into a chat whose worktree was given back.
@@ -105,7 +106,7 @@ async function restore(workspace: RestoreCandidate): Promise<boolean> {
         })
         .catch((error: unknown) => ({
           ok: false as const,
-          message: error instanceof Error ? error.message : String(error),
+          message: errorMessage(error),
         }))
     : {
         ok: false as const,

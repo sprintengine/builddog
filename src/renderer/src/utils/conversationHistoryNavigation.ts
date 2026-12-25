@@ -114,13 +114,3 @@ export function usePendingConversationJump(workspaceId: string, agentId: string)
     snapshot,
   )
 }
-export function layoutHasConversation(value: unknown, agentId: string): boolean {
-  if (Array.isArray(value)) return value.some((entry) => layoutHasConversation(entry, agentId))
-  if (!value || typeof value !== 'object') return false
-  const node = value as Record<string, unknown>,
-    config = node.config as Record<string, unknown> | undefined
-  if (node.component === 'agent' && config?.agentId === agentId) return true
-  return Object.values(node).some(
-    (entry) => entry && typeof entry === 'object' && layoutHasConversation(entry, agentId),
-  )
-}

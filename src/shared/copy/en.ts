@@ -17729,8 +17729,6 @@ export const en = {
     },
     // src/renderer/src/utils/gitConflictMarkers.ts
     gitConflictMarkers: {
-      pulledVersion: 'Pulled version',
-      yourStashedChanges: 'Your stashed changes',
       mergeSides: {
         ours: 'Current branch',
         theirs: 'Incoming branch',

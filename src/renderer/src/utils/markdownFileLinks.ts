@@ -10,8 +10,35 @@
 // comes between them. Code, escaped brackets and images are left exactly as
 // written.
 
-export const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})/u
-export const FENCE_CLOSER = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u
+const FENCE_OPENER = /^ {0,3}(`{3,}|~{3,})/u
+const FENCE_CLOSER = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u
+
+export type Fence = { char: string; width: number }
+
+/** The code fence still open after `line`, given the one open before it. */
+export function fenceAfter(fence: Fence | null, line: string): Fence | null {
+  if (fence) {
+    const closer = FENCE_CLOSER.exec(line)?.[1]
+    return closer && closer[0] === fence.char && closer.length >= fence.width ? null : fence
+  }
+  const opener = FENCE_OPENER.exec(line)
+  if (!opener || (opener[1][0] === '`' && line.slice(opener[0].length).includes('`'))) return null
+  return { char: opener[1][0], width: opener[1].length }
+}
+
+/** `markdown` with `edit` applied to each line that is not part of a fenced code block. */
+export function mapLinesOutsideFences(markdown: string, edit: (line: string) => string): string {
+  let fence: Fence | null = null
+  return markdown
+    .split('\n')
+    .map((line) => {
+      const before = fence
+      fence = fenceAfter(before, line)
+      return before || fence ? line : edit(line)
+    })
+    .join('\n')
+}
+
 // Two characters at least, so a Windows drive (`C:\…`) still reads as a path.
 const URL_SCHEME = /^[a-z][a-z0-9+.-]+:/iu
 
@@ -82,21 +109,5 @@ function repairLine(line: string): string {
 /** `markdown` with every unclosed angle-bracket file destination closed. */
 export function repairMarkdownFileLinks(markdown: string): string {
   if (!markdown.includes('](<')) return markdown
-  let fence: { char: string; width: number } | null = null
-  return markdown
-    .split('\n')
-    .map((line) => {
-      if (fence) {
-        const closer = FENCE_CLOSER.exec(line)
-        if (closer && closer[1][0] === fence.char && closer[1].length >= fence.width) fence = null
-        return line
-      }
-      const opener = FENCE_OPENER.exec(line)
-      if (opener && (opener[1][0] === '~' || !line.slice(opener[0].length).includes('`'))) {
-        fence = { char: opener[1][0], width: opener[1].length }
-        return line
-      }
-      return line.includes('](<') ? repairLine(line) : line
-    })
-    .join('\n')
+  return mapLinesOutsideFences(markdown, (line) => (line.includes('](<') ? repairLine(line) : line))
 }

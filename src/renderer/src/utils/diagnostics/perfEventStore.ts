@@ -30,14 +30,12 @@ export type PerfEventRollupRow = {
 }
 
 const samples: PerfEventSample[] = []
-const listeners = new Set<() => void>()
 
 export function recordPerfEvent(scope: string, event: string, elapsedMs: number | null, recordedAt = Date.now()): void {
   samples.push({ scope, event, elapsedMs, recordedAt })
   if (samples.length > PERF_EVENT_HISTORY_LIMIT) {
     samples.splice(0, samples.length - PERF_EVENT_HISTORY_LIMIT)
   }
-  for (const listener of listeners) listener()
 }
 
 export function getPerfEventSamples(): PerfEventSample[] {

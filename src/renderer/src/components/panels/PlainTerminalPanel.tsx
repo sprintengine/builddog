@@ -147,8 +147,8 @@ function PlainTerminalPanelOnItsMachine({
     const links = linkHandlers(terminalSurface.workspaceRoot)
     // OSC 133 — the shell's own prompt/command marks, emitted by the same
     // generated shell integration that emits OSC 7 (`terminal-launch.ts`), for
-    // `shell` panes only. What they buy is shell ergonomics: prompt boundaries
-    // to jump between and a per-command exit status.
+    // `shell` panes only. What they buy is shell ergonomics: prompts to jump
+    // between.
     //
     // They are NOT an agent status source and must never become one. Agent
     // phase comes from `agent-state.ts` over the state socket (decision of
