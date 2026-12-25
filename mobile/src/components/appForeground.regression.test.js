@@ -212,7 +212,7 @@ function load(file, { stubs, appState, clock, globals = {}, exportAlso }) {
   };
 }
 
-test("the desktops' declarations are asked again only after a real spell in the background", async () => {
+test("the desktops' declarations are asked again, and their connections woken, only after a real spell in the background", async () => {
   const appState = fakeAppState();
   const clock = { now: 0 };
   const desktop = {
@@ -223,6 +223,7 @@ test("the desktops' declarations are asked again only after a real spell in the 
     pairedAt: "2026-01-01T00:00:00.000Z",
   };
   let identityReads = 0;
+  let wakes = 0;
   const store = {
     getSessionList: async () => ({ sessions: [desktop], activeDeviceId: "d1" }),
     updateSession: async () => ({ sessions: [desktop], activeDeviceId: "d1" }),
@@ -248,6 +249,7 @@ test("the desktops' declarations are asked again only after a real spell in the 
           },
           withTailnetScopes: () => null,
         };
+      if (name.endsWith("/api/desktopStudio")) return { wakeDesktopStudios: () => wakes++ };
       return null;
     },
   });
@@ -259,9 +261,11 @@ test("the desktops' declarations are asked again only after a real spell in the 
   away(appState, clock, 5_000);
   await settle();
   assert.equal(identityReads, atStart, "a glance at the shade, or a few seconds away, asks nothing");
+  assert.equal(wakes, 0);
   away(appState, clock, 60_000);
   await settle();
   assert.equal(identityReads, atStart + 1, "a real spell away asks the desktop once");
+  assert.equal(wakes, 1, "and wakes the desktops' connections, whichever screen is in front");
 });
 
 test("the update check runs only after a real spell in the background", async () => {

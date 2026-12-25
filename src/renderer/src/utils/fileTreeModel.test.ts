@@ -173,6 +173,32 @@ test('a watch event re-reads only the listed folders it touched, once per burst'
   release()
 })
 
+test('a refresh that finds nothing new tells no view, and one changed folder tells them once', async () => {
+  const fake = fakeApi()
+  const { model, release } = acquireFileTreeModel(ROOT, fake.api)
+  for (const path of Object.keys(DISK)) await model.loadDirectory(path)
+  let told = 0
+  model.subscribe(() => (told += 1))
+  const before = model.getSnapshot()
+  fake.reads.length = 0
+  await model.refresh()
+  assert.equal(fake.reads.length, Object.keys(DISK).length, 'every folder was read again')
+  assert.equal(told, 0)
+  assert.equal(model.getSnapshot(), before)
+
+  const docs = DISK[`${ROOT}/docs`]
+  try {
+    // The same name, a folder now.
+    DISK[`${ROOT}/docs`] = [{ name: 'guide.md', isDir: true }]
+    await model.refresh()
+  } finally {
+    DISK[`${ROOT}/docs`] = docs
+  }
+  assert.equal(told, 1)
+  assert.equal(model.getSnapshot().childrenByPath[`${ROOT}/docs`][0].isDir, true)
+  release()
+})
+
 test('a folder that can no longer be read is dropped with everything under it', async () => {
   const fake = fakeApi()
   const { model, release } = acquireFileTreeModel(ROOT, fake.api)

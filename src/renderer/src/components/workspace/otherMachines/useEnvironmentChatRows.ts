@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 
 import type { ModuleEnablementOverrides } from '../../../../../shared/modules/manifest'
 import type { Workspace, WorkspaceMode } from '../../../../../shared/workspace'
@@ -70,8 +70,10 @@ export function useEnvironmentChatRows(
   const made = usePendingNewChats()
   // Which layer of this desktop's windows shows each chat (`chatLayersByAddress`).
   const layersText = useWorkspaceStore(otherMachinesLayers)
-  const rows = useMemo(
-    () =>
+  const drawn = useRef<readonly RemoteConversation[]>([])
+  const rows = useMemo(() => {
+    drawn.current = keepUnchangedRows(
+      drawn.current,
       environmentChatRows({
         sources,
         environments,
@@ -82,9 +84,28 @@ export function useEnvironmentChatRows(
         settled,
         made,
       }),
-    [sources, environments, layersText, moduleOverrides, link, settled, made],
-  )
+    )
+    return drawn.current
+  }, [sources, environments, layersText, moduleOverrides, link, settled, made])
   return useMemo(() => withPendingChatChanges(rows, pending, messages), [rows, pending, messages])
+}
+
+/**
+ * The rows, each that says what it said before as the same object, and the same
+ * list when none moved: every read of any machine makes all of them afresh, and
+ * a memoized row draws again for a new object. A row is plain data, built in
+ * one order, so its text settles it.
+ */
+export function keepUnchangedRows(
+  before: readonly RemoteConversation[],
+  rows: readonly RemoteConversation[],
+): readonly RemoteConversation[] {
+  const known = new Map(before.map((row) => [row.key, row]))
+  const next = rows.map((row) => {
+    const prior = known.get(row.key)
+    return prior && JSON.stringify(prior) === JSON.stringify(row) ? prior : row
+  })
+  return next.length === before.length && next.every((row, index) => row === before[index]) ? before : next
 }
 
 /** `chatLayersByAddress` of the views `otherMachinesLayers` read. */

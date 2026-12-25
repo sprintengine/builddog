@@ -14,7 +14,7 @@ import {
   type ChatFindMatch,
   type ChatFindResults,
 } from './chatFind'
-import { clearChatFind, paintChatFind, renderedSegments, segmentRanges } from './chatFindHighlight'
+import { clearChatFind, createSegmentRangeCache, paintChatFind, renderedSegments } from './chatFindHighlight'
 import { scrollLandingIntoView } from './useStickToBottom'
 import type { ConversationTimelineRow } from './conversationTimeline'
 
@@ -81,6 +81,8 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
   const landingRef = useRef(false)
   const paintedCurrentRef = useRef<{ range: Range | null; element: Element | null }>({ range: null, element: null })
   const owner = useRef({}).current
+  const foundRangesRef = useRef<ReturnType<typeof createSegmentRangeCache>>(null)
+  const foundRanges = (foundRangesRef.current ??= createSegmentRangeCache())
 
   // The rows a find counts, at most once per throttle window, and only while
   // the bar is open: a closed find costs a streaming chat nothing.
@@ -140,11 +142,11 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
     const all: Range[] = []
     let range: Range | null = null
     let element: Element | null = null
-    for (const [key, elements] of renderedSegments(root)) {
-      const ranges = segmentRanges(elements, folded)
+    const drawn = renderedSegments(root)
+    for (const [key, ranges] of foundRanges.read(drawn, folded)) {
       all.push(...ranges)
       if (!match || key !== match.segment) continue
-      element = elements[0] ?? null
+      element = drawn.get(key)?.[0] ?? null
       // The index counted this segment from its text; the page drew it. When
       // the two agree the occurrence is the same one; when they do not (a path
       // drawn as a chip with only its name) the landing is the segment, and
@@ -159,8 +161,15 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
     // Open whatever folds the match away, then scroll once the fold has laid
     // out: the frame after next, when the opened height is real.
     if (range) revealMatch(range.startContainer)
-    requestAnimationFrame(() => requestAnimationFrame(bringIntoView))
-  }, [bringIntoView, owner])
+    // What opened may draw its text anew (a code block colours the lines it hid),
+    // so the match is looked up again before it is scrolled to.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        paint()
+        bringIntoView()
+      }),
+    )
+  }, [bringIntoView, foundRanges, owner])
 
   const frameRef = useRef(0)
   const schedulePaint = useCallback(() => {
@@ -178,10 +187,15 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
   useEffect(() => {
     const root = input.transcriptRef.current
     if (!painting || !root || typeof MutationObserver === 'undefined') return
-    const observer = new MutationObserver(schedulePaint)
+    // Nothing was watching until now, so nothing found before now can be trusted.
+    foundRanges.clear()
+    const observer = new MutationObserver((records) => {
+      foundRanges.note(records)
+      schedulePaint()
+    })
     observer.observe(root, { childList: true, subtree: true, characterData: true })
     return () => observer.disconnect()
-  }, [painting, input.transcriptRef, schedulePaint])
+  }, [painting, input.transcriptRef, foundRanges, schedulePaint])
 
   useEffect(() => {
     schedulePaint()

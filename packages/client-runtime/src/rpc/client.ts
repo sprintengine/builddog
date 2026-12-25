@@ -133,10 +133,21 @@ export type ConnectOptions = {
    * After `intervalMs` with nothing heard from Studio, ask it for a ping; if
    * nothing is heard within `timeoutMs` more, the connection is dropped and
    * made again. A socket a sleeping machine left half-open never closes by
-   * itself; this is how it is found. `false` turns it off. `timeoutMs` is
-   * also how long a wake's ping may go unanswered.
+   * itself; this is how it is found. `false` turns it off.
+   *
+   * With `whileWaiting`, when Studio owes an answer (a request, or a stream
+   * just opened) and nothing at all has been heard for 3 s since it was asked,
+   * the ping goes out then rather than at the end of `intervalMs`. It has the
+   * same `timeoutMs`, so a slow request on a line that works is only pinged.
+   * Leave it off for a client that shows terminals: a server that has not yet
+   * noticed the old socket go keeps a terminal's output on it, so a connection
+   * made again that soon is sent none.
+   *
+   * `wakeTimeoutMs` is how long a wake's ping may go unanswered; absent, it is
+   * `timeoutMs`. It is for a client whose sockets rarely outlive a sleep, such
+   * as a phone's.
    */
-  heartbeat?: false | { intervalMs?: number; timeoutMs?: number }
+  heartbeat?: false | { intervalMs?: number; timeoutMs?: number; wakeTimeoutMs?: number; whileWaiting?: boolean }
   /**
    * How long a read may go unanswered before it is refused `timeout`, waiting
    * through a reconnect included. A mutation waits for its answer however long
@@ -237,6 +248,20 @@ const DEFAULT_HELLO_TIMEOUT_MS = 15_000
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 30_000
 const DEFAULT_HEARTBEAT_TIMEOUT_MS = 10_000
 const DEFAULT_READ_TIMEOUT_MS = 60_000
+/** How long Studio may leave what it was asked unanswered, with nothing else heard, before it is pinged. */
+const ANSWER_QUIET_MS = 3_000
+/**
+ * A request this long takes a slow uplink a while, and a ping would wait
+ * behind it. The line is not pinged early while one is unanswered.
+ */
+const LONG_REQUEST_CHARS = 64 * 1024
+/**
+ * A connection given up on by an early ping is not followed by another such
+ * within this time. On a line so slow that one frame takes longer than the
+ * ping is allowed, that is one reconnect, and the frame then has the whole
+ * heartbeat to arrive; without it, each connection would be cut short in turn.
+ */
+const EARLY_DROP_EVERY_MS = 5 * 60_000
 // Refusals of the credential: trying again would be refused again, so the
 // client waits to be woken instead of backing off for ever.
 const PARKING_CODES: ReadonlySet<string> = new Set(['unauthorized', 'revoked'])
@@ -262,6 +287,8 @@ type Pending = {
    * the server named none); absent while it has not gone out.
    */
   sentTo?: { bootId: string | null }
+  /** Its frame is over `LONG_REQUEST_CHARS`. */
+  long?: boolean
   busyRetries: number
   /** The resend a `busy` answer scheduled; cleared when the request is sent again by a reconnect, or ends. */
   busyRetry: ReturnType<typeof setTimeout> | null
@@ -333,6 +360,8 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
       : {
           intervalMs: options.heartbeat?.intervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS,
           timeoutMs: options.heartbeat?.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS,
+          wakeTimeoutMs: options.heartbeat?.wakeTimeoutMs,
+          whileWaiting: options.heartbeat?.whileWaiting === true,
         }
   const readTimeoutMs = options.readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS
 
@@ -359,6 +388,13 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   // asks for a ping after a quiet spell.
   let lastHeard = 0
   let heartbeatTimer: ReturnType<typeof setTimeout> | null = null
+  // When Studio was first asked something with nothing heard since, and the
+  // timer that pings it if that lasts.
+  let askedAt: number | null = null
+  let answerTimer: ReturnType<typeof setTimeout> | null = null
+  // The open connection's own ping, sent before the quiet spell is up.
+  let pingEarly: (() => void) | null = null
+  let droppedEarlyAt = Number.NEGATIVE_INFINITY
   const requests = new Map<string, Pending>()
   const streams = new Map<string, Stream>()
   const pushes = new Map<string, Push>()
@@ -411,6 +447,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
       params: { key: stream.ref, ...(stream.turnLimit === undefined ? {} : { turnLimit: stream.turnLimit }) },
       ...(stream.cursor ? { cursor: stream.cursor } : {}),
     })
+    expectAnswer()
   }
 
   function subscribePush(push: Push): void {
@@ -546,7 +583,10 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   /** A request onto the open connection, noting which run of the server it went to. */
   function sendRequest(pending: Pending): void {
     pending.sentTo = { bootId: welcome?.bootId ?? null }
-    send({ t: 'req', id: pending.id, method: pending.method, params: pending.params })
+    const frame = JSON.stringify({ t: 'req', id: pending.id, method: pending.method, params: pending.params })
+    pending.long = frame.length > LONG_REQUEST_CHARS
+    transport?.send(frame)
+    expectAnswer()
   }
 
   /**
@@ -592,6 +632,25 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   function stopHeartbeat(): void {
     if (heartbeatTimer) clearTimeout(heartbeatTimer)
     heartbeatTimer = null
+    if (answerTimer) clearTimeout(answerTimer)
+    answerTimer = null
+    askedAt = null
+    pingEarly = null
+  }
+
+  /** Studio was asked something: if nothing at all is heard for a while, the line is pinged early. */
+  function expectAnswer(): void {
+    if (!pingEarly) return
+    askedAt ??= Date.now()
+    if (answerTimer) return
+    const check = () => {
+      answerTimer = null
+      if (askedAt === null) return
+      const left = askedAt + ANSWER_QUIET_MS - Date.now()
+      if (left > 0) answerTimer = quietly(setTimeout(check, left))
+      else pingEarly?.()
+    }
+    answerTimer = quietly(setTimeout(check, askedAt + ANSWER_QUIET_MS - Date.now()))
   }
 
   /** After a quiet spell, a ping; after more quiet, the connection is given up and made again. */
@@ -610,15 +669,22 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         heartbeatTimer = quietly(setTimeout(check, heartbeat.intervalMs - quiet))
         return
       }
+      ping(false)
+    }
+    let pinging = false
+    const ping = (early: boolean) => {
+      pinging = true
       const asked = Date.now()
       // Any frame is an answer, a refusal of the method included.
       send({ t: 'req', id: `ping${++sequence}`, method: 'server.ping', params: {} })
       heartbeatTimer = quietly(
         setTimeout(() => {
           heartbeatTimer = null
+          pinging = false
           if (state !== 'open' || transport !== watched) return
           if (lastHeard >= asked || paused) check()
           else {
+            if (early) droppedEarlyAt = asked
             // The loss is reported here: a dead line's own close may not be heard for a minute.
             watched?.close()
             disconnected()
@@ -626,6 +692,15 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
           }
         }, heartbeat.timeoutMs),
       )
+    }
+    if (heartbeat.whileWaiting) {
+      pingEarly = () => {
+        if (pinging || paused || state !== 'open' || transport !== watched) return
+        if (Date.now() - droppedEarlyAt < EARLY_DROP_EVERY_MS) return
+        if ([...requests.values()].some((pending) => pending.long)) return
+        if (heartbeatTimer) clearTimeout(heartbeatTimer)
+        ping(true)
+      }
     }
     heartbeatTimer = quietly(setTimeout(check, heartbeat.intervalMs))
   }
@@ -862,6 +937,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         return
       }
       lastHeard = Date.now()
+      askedAt = null
       // Anything heard answers a wake's ping.
       if (transport === next && hearers.size > 0) {
         const heard = [...hearers]
@@ -1031,7 +1107,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     // Each step has its own deadline: the transport's own (a WebSocket's open
     // timeout) and the hello's.
     connectTimeoutMs: null,
-    pingTimeoutMs: heartbeat?.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS,
+    pingTimeoutMs: heartbeat?.wakeTimeoutMs ?? heartbeat?.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS,
   })
   supervisor.subscribe((connection) => {
     if (state === 'closed') return

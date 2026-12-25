@@ -20,6 +20,12 @@ export function InlineDiff({ edit, onOpen }: { edit: ConversationEdit; onOpen?: 
   const wholeFile = edit.newFile || edit.contentsOnly === true
   const hunks = limited && !all ? edit.hunks.slice(0, 3) : edit.hunks
   const sourceHunks = useMemo(() => edit.hunks.map((hunk) => hunk.lines), [edit.hunks])
+  // The lines that are drawn, which are all that need colours.
+  const shownHunks = useMemo(() => {
+    if (all) return sourceHunks
+    const shown = limited ? sourceHunks.slice(0, 3) : sourceHunks
+    return wholeFile ? shown.map((lines) => lines.slice(0, 40)) : shown
+  }, [sourceHunks, all, limited, wholeFile])
   const pairs = useMemo(() => sourceHunks.map((lines) => pairReplacedLines(lines)), [sourceHunks])
   useEffect(() => {
     let cancelled = false
@@ -29,7 +35,7 @@ export function InlineDiff({ edit, onOpen }: { edit: ConversationEdit; onOpen?: 
       .then((engine) => {
         const tokens = new Map<string, { content: string; color?: string }[]>()
         let remaining = 2000
-        for (const [hunkIndex, lines] of sourceHunks.entries()) {
+        for (const [hunkIndex, lines] of shownHunks.entries()) {
           const visible = lines.slice(0, remaining)
           remaining -= visible.length
           if (!visible.length) break
@@ -56,7 +62,7 @@ export function InlineDiff({ edit, onOpen }: { edit: ConversationEdit; onOpen?: 
     return () => {
       cancelled = true
     }
-  }, [edit.path, sourceHunks])
+  }, [edit.path, shownHunks])
   return (
     <section aria-label={copy.ui.inlineDiff.changesIn(edit.path)}>
       <div className="flex items-center gap-2 text-meta">
@@ -73,7 +79,7 @@ export function InlineDiff({ edit, onOpen }: { edit: ConversationEdit; onOpen?: 
         {hunks.map((hunk, hunkIndex) => (
           <div key={hunkIndex}>
             <div className="ds-inline-diff__header">{formatHunkHeader(hunk)}</div>
-            {(wholeFile && !all ? hunk.lines.slice(0, 40) : hunk.lines).map((line, index) => {
+            {shownHunks[hunkIndex]!.map((line, index) => {
               const added = line.startsWith('+'),
                 removed = line.startsWith('-')
               const partner = pairs[edit.hunks.indexOf(hunk)]?.get(index)

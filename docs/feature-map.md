@@ -20,7 +20,9 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 ## Chats and conversations
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
-the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the projection and
+the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the height the list guesses for a row
+that is not drawn yet by the classes in `src/renderer/src/components/panels/agentChat/transcriptRowSize.ts`
+(`transcriptRowSize.test.ts`), the projection and
 folds in `packages/conversation-timeline/src/` (`conversationProjection.ts`, `turnFolds.ts`). Runtime:
 `src/main/conversation-runtime.ts`, providers in `src/main/providers/`. Transport (where the view's
 calls go, for every machine): `src/renderer/src/components/panels/agentChat/conversationTransport.ts`
@@ -52,7 +54,9 @@ command's output, which follows its newest line, in
 `mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
 `src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
 `ReplyFiles.tsx`, with `ReplyMedia.tsx` for a video or a sound; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
-`src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. They share the marker of
+`src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. The desktop keeps the
+parsed trees of the messages it drew last (`src/renderer/src/utils/markdownTreeCache.ts`), so scrolling back to one does
+not parse it again. The two share the marker of
 an alert (`src/shared/conversation/markdownAlerts.ts`) and the few HTML tags that a reply may use
 (`src/shared/conversation/replyTags.ts`, read into each parser by `src/renderer/src/utils/markdownReplyTags.ts` and
 `mobile/src/components/document/rich/replyFolds.ts`).

@@ -8,7 +8,7 @@ const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
 const { chooseHomeMachine, readDesktopHomeMachine, readDesktopSnapshot, setDesktopTakesPart } = require(path.join(buildRoot, "src/api/desktopReads.js"));
-const { closeDesktopStudios } = require(path.join(buildRoot, "src/api/desktopStudio.js"));
+const { closeDesktopStudios, desktopStudio, wakeDesktopStudios } = require(path.join(buildRoot, "src/api/desktopStudio.js"));
 const { fakeDesktopStudio } = require(path.join(buildRoot, "src/__verify__/fakeDesktopStudio.js"));
 
 const share = { id: "serve:443", label: "localhost:5173", url: "https://mac-mini.example.ts.net/", localPort: 5173, machine: "mac-mini" };
@@ -84,4 +84,37 @@ test("a desktop that does not serve the home machine is said to need an update",
   assert.deepEqual(read.data, { needsUpdate: true });
   assert.equal(desktop.requests.length, 0);
   closeDesktopStudios();
+});
+
+test("back from the background, each desktop's connection is asked whether it answers, and one waiting to try again tries at once", async () => {
+  const random = Math.random;
+  // Each wait at its longest, so that a try made at once is told from the next one due.
+  Math.random = () => 0.999;
+  try {
+    let ticketStatus = 200;
+    const answering = fakeDesktopStudio({ answer: () => ({ at: 1 }) });
+    const away = fakeDesktopStudio({ answer: () => ({}), ticketStatus: () => ticketStatus });
+    const client = await desktopStudio(target(), { fetchImpl: answering.fetchImpl, WebSocket: answering.WebSocket });
+    const lost = await desktopStudio(target(), { fetchImpl: away.fetchImpl, WebSocket: away.WebSocket });
+    ticketStatus = 503;
+    away.cut();
+    const until = async (check, ms) => {
+      for (const end = Date.now() + ms; !check() && Date.now() < end; ) await new Promise((resolve) => setTimeout(resolve, 5));
+      return check();
+    };
+    // Two tries refused, so the third is a second away.
+    assert.ok(await until(() => away.ticketHeaders.length === 3, 4_000));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    ticketStatus = 200;
+    const woken = Date.now();
+    wakeDesktopStudios();
+    assert.ok(await until(() => lost.state === "open", 4_000));
+    assert.ok(Date.now() - woken < 700, "it did not wait out its delay");
+    assert.equal(client.state, "open");
+    assert.deepEqual(answering.requests.map((request) => request.method), ["server.ping"]);
+    assert.equal(answering.socketUrls.length, 1, "a connection that answers is kept");
+  } finally {
+    Math.random = random;
+    closeDesktopStudios();
+  }
 });

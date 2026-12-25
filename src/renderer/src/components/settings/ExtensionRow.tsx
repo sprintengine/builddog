@@ -282,8 +282,11 @@ export function ExtensionRow({
 
   const onRowClick = useCallback(
     (event: React.MouseEvent<HTMLLIElement>) => {
-      const control = (event.target as Element).closest(OWN_CONTROL)
-      if (control && event.currentTarget.contains(control)) return
+      // The More menu is drawn outside the row, and React still hands the row
+      // its clicks. Uninstall would open the details over its own question.
+      const target = event.target as Element
+      if (!event.currentTarget.contains(target)) return
+      if (event.currentTarget.contains(target.closest(OWN_CONTROL))) return
       if (wasOpen.current) return
       setOpen(true)
     },

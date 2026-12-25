@@ -13,6 +13,7 @@ import { NoticesProvider } from "./src/features/notices/NoticesContext";
 import { readTailnetIdentity, withTailnetScopes } from "./src/api/tailnetControlClient";
 import { withDesktopName, withEnvironmentId, withMachineMark, withoutPendingName, withTransportDeclaration } from "./src/api/tailnetTransport";
 import { renameDesktop } from "./src/api/desktopReads";
+import { wakeDesktopStudios } from "./src/api/desktopStudio";
 import { ToastProvider } from "./src/components/Toast";
 import { watchReturnFromBackground } from "./src/components/appForeground";
 import { AppUpdateProvider } from "./src/features/updates/useAppUpdate";
@@ -191,6 +192,10 @@ function AppShell() {
     // Reads the ref, so a new pairing is picked up on the next foreground
     // rather than re-running for every list change.
   }, [sessionListStore]);
+
+  // Every screen shares the desktops' connections, so the app wakes them,
+  // whichever screen is in front: the chat list has none of its own to wake.
+  useEffect(() => watchReturnFromBackground(AppState, wakeDesktopStudios), []);
 
   const pairingLink: PairingLinkValue = {
     pendingPairingLink,
