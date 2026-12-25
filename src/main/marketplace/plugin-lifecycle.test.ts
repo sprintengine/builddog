@@ -713,9 +713,12 @@ test('plugin-lifecycle', async () => {
     await testInstallRefusesContentThatChangedAfterApproval()
     await testUpdateRefusesAnOlderVersion()
     await testUnknownSkillHarnessesWriteNothing()
-    await testFailedCopyRollsBackResidue()
-    await testFailedUpdateRestoresThePreviousInstallAndKeepsReceipt()
-    await testFailedReceiptWriteRollsBackTheInstall()
+    // These three fail a write with a read-only folder, which does not stop root.
+    if (process.getuid?.() !== 0) {
+      await testFailedCopyRollsBackResidue()
+      await testFailedUpdateRestoresThePreviousInstallAndKeepsReceipt()
+      await testFailedReceiptWriteRollsBackTheInstall()
+    }
     await testReceiptWithAnUnsupportedComponentKindIsRejected()
     await testReceiptStoreValidationRejectsMalformedAndUnsafeState()
     await testUpdateAvailabilitySettlesThroughRegistryUpdate()

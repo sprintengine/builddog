@@ -138,7 +138,8 @@ test('a local app is recorded in the gateway audit by the identity its token pro
   assert.deepEqual(line.targets, { workspaceId: 'ws-1', agentId: 'agent-1', id: 'cmd-1' })
 })
 
-test.runIf(process.platform !== 'win32')(
+// Root writes into a read-only folder all the same.
+test.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
   'a revoke whose write fails still closes the app now, and still says the write failed',
   async () => {
     const dir = await dataDir()

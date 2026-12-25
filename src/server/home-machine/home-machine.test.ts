@@ -517,25 +517,29 @@ test('two desktops that send the same file at once: one is taken, and the other 
   assert.deepEqual(loser.backups(), { [CLAUDE]: loser === b ? 'from b\n' : 'from c\n' })
 })
 
-test.skipIf(process.platform === 'win32')('a file that cannot be written waits, and stops no other', async () => {
-  const { a, b } = desktops('a', 'b')
-  b.write('claude/commands/keep.md', 'keep\n')
-  await makeHome(a, b)
-  a.write('claude/commands/new.md', 'new\n')
-  a.write(CLAUDE, 'from home\n')
-  chmodSync(b.file('claude/commands'), 0o500)
-  try {
-    await b.look()
-    const [waiting] = (await b.service.state()).waiting
-    assert.equal(waiting?.reason, 'cannot_write')
-    assert.deepEqual(waiting?.items, [{ id: 'setup/claude-code/commands/new.md', name: 'claude/commands/new.md' }])
-    assert.equal(b.read(CLAUDE), 'from home\n')
-  } finally {
-    chmodSync(b.file('claude/commands'), 0o700)
-  }
-  await synced(b)
-  assert.equal(b.read('claude/commands/new.md'), 'new\n')
-})
+// Root writes into a read-only folder all the same.
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'a file that cannot be written waits, and stops no other',
+  async () => {
+    const { a, b } = desktops('a', 'b')
+    b.write('claude/commands/keep.md', 'keep\n')
+    await makeHome(a, b)
+    a.write('claude/commands/new.md', 'new\n')
+    a.write(CLAUDE, 'from home\n')
+    chmodSync(b.file('claude/commands'), 0o500)
+    try {
+      await b.look()
+      const [waiting] = (await b.service.state()).waiting
+      assert.equal(waiting?.reason, 'cannot_write')
+      assert.deepEqual(waiting?.items, [{ id: 'setup/claude-code/commands/new.md', name: 'claude/commands/new.md' }])
+      assert.equal(b.read(CLAUDE), 'from home\n')
+    } finally {
+      chmodSync(b.file('claude/commands'), 0o700)
+    }
+    await synced(b)
+    assert.equal(b.read('claude/commands/new.md'), 'new\n')
+  },
+)
 
 test.skipIf(process.platform === 'win32')('a file that cannot be read just now is not a deleted one', async () => {
   const { a, b } = desktops('a', 'b')
