@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MoreIcon, iconSize } from "../../components/glyphs";
 import { Popout, PopoutDivider } from "../../components/Popout";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
+import { hitTargetMin, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { layoutComposerStrip, type StripEntrySpec } from "./composerStripLogic";
 import { copy } from "../../../../src/shared/copy";
 
@@ -241,7 +241,7 @@ const createStyles = (theme: Theme) => {
       flexDirection: "row",
       alignItems: "center",
       gap: space.lg,
-      minHeight: 44,
+      minHeight: hitTargetMin,
       paddingHorizontal: space.lg,
       paddingVertical: space.sm,
     },

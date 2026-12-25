@@ -6,7 +6,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { SearchField } from "../../components/SearchField";
 import { iconSize } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, space, typography, type Theme } from "../../theme/tokens";
+import { hitTargetMin, radius, space, typography, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
 import { copy } from "../../../../src/shared/copy";
 import {
@@ -374,7 +374,7 @@ function createStyles(theme: Theme) {
     signInError: { ...typography.meta, color: colors.toneError },
     address: {
       ...typography.body,
-      minHeight: 44,
+      minHeight: hitTargetMin,
       paddingHorizontal: space.md,
       borderRadius: radius.control,
       borderWidth: 1,

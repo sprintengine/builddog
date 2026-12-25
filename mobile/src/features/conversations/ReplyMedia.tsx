@@ -8,7 +8,7 @@ import type { ConversationApi } from "../../api/desktopConversations";
 import { IconButton } from "../../components/IconButton";
 import { CloseIcon, PlayIcon, iconSize } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import { hitTargetMin, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatMedia } from "../../../../src/shared/links/imageSource";
 import { mediaPage } from "./replyFileLogic";
@@ -104,7 +104,7 @@ const createStyles = (theme: Theme) => {
       flexDirection: "row",
       alignItems: "center",
       gap: space.sm,
-      minHeight: 44,
+      minHeight: hitTargetMin,
       maxWidth: "100%",
       paddingHorizontal: space.md,
     },

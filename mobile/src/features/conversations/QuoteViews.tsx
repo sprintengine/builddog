@@ -11,6 +11,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import {
   fontWeight,
+  hitTargetMin,
   iconSize,
   radius,
   raisedControl,
@@ -305,7 +306,7 @@ const createStyles = (theme: Theme) => {
     comment: {
       ...typography.body,
       color: colors.textPrimary,
-      minHeight: 44,
+      minHeight: hitTargetMin,
       padding: space.md,
       ...raisedControl(theme),
       borderRadius: radius.control,

@@ -8,7 +8,7 @@ import { SourceBlock } from "../../components/document/SourceBlock";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import { hitTargetMin, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { questionAnswers, questionStep } from "./questionStepLogic";
 import { recordValue, stringValue } from "./conversationLogic";
 import type { PendingRequest } from "../../../../packages/conversation-timeline/src/public";
@@ -390,7 +390,7 @@ const createStyles = (theme: Theme) => {
       ...raisedControl(theme),
       borderRadius: radius.control,
       padding: space.md,
-      minHeight: 44,
+      minHeight: hitTargetMin,
     },
   });
 };
