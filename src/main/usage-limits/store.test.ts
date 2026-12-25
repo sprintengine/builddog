@@ -312,7 +312,10 @@ test('a window keeps the model that its label names, and a new label brings its 
 // ── Readings an extension provides ───────────────────────────────────────────
 
 const DAY = 24 * HOUR
-const daily = (usedPercent: number, extra: Partial<{ status: 'allowed' | 'warning' | 'rejected' }> = {}) => ({
+const daily = (
+  usedPercent: number,
+  extra: Partial<{ status: 'allowed' | 'warning' | 'rejected'; resetsAt: number | null }> = {},
+) => ({
   source: 'acme.quota/team-budget',
   plan: 'Team budget',
   windows: [{ id: 'daily', label: 'Daily tokens', usedPercent, resetsAt: T0 + 6 * HOUR, durationMs: DAY, ...extra }],
@@ -370,6 +373,19 @@ test('a full provided window holds the runtime back until it resets, whatever th
   store.noteProvided('claude', daily(100))
   advance(6 * HOUR)
   expect(store.rateLimit('claude').limited).toBe(false)
+})
+
+test('a provided window that drops below its limit lets the runtime go on, before it resets and with no reset time', () => {
+  for (const resetsAt of [T0 + 6 * HOUR, null]) {
+    const { store } = storeAt()
+    store.noteProvided('claude', daily(100, { resetsAt }))
+    expect(store.rateLimit('claude').limited).toBe(true)
+    store.noteProvided('claude', daily(3, { resetsAt }))
+    expect(store.rateLimit('claude').limited).toBe(false)
+    // What the extension says itself still counts below 100%.
+    store.noteProvided('claude', daily(3, { resetsAt, status: 'rejected' }))
+    expect(store.rateLimit('claude').limited).toBe(true)
+  }
 })
 
 test('a provided reading is not written to the cache: the extension gives it again as it starts', () => {
