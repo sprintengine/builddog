@@ -12,7 +12,7 @@ import type {
   ExtensionPanelContribution,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
 import type { ExtensionSurfaceContribution, ExtensionSurfacePoint } from '../../../shared/modules/third-party-manifest'
-import type { InternalRendererHost } from './renderer-host'
+import type { RendererHost } from './renderer-host'
 
 export type LoadedExtensionSurface = {
   /** The extension's install key. */
@@ -21,7 +21,7 @@ export type LoadedExtensionSurface = {
   /** What extension.json declares: a surface panel or door has no `entry`. */
   contribution: ExtensionSurfaceContribution | ExtensionPanelContribution | ExtensionDoorContribution
   /** The extension's scoped host, for what a frame's admitted client calls do in this window. */
-  host: InternalRendererHost
+  host: RendererHost
   /** Whether it may be offered now: the extension is switched on and still served. Absent: always. */
   live?: () => boolean
   /** The extension's name and the permissions it holds, as its extension.json says them. */

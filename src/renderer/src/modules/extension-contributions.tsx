@@ -1,4 +1,5 @@
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import type { ExtensionCommandContext } from '../../../../packages/extension-sdk/src/index'
 import type { CapabilityManifest, ExtensionContributionsResult } from '../../../shared/modules/manifest'
 import { sanitizeEntryMessage } from '../../../shared/modules/entry-messages'
@@ -23,7 +24,7 @@ import { extensionGlyph } from './extension-glyphs'
 import { extensionRailIcon } from './extension-rail-icons'
 import { registerExtensionSurface, retireExtensionSurfaces, type LoadedExtensionSurface } from './extension-surfaces'
 import { forgetExtensionReplacements, registerExtensionReplacement } from './extension-replacements'
-import type { InternalRendererHost, RendererKernel } from './renderer-host'
+import type { RendererHost, RendererKernel } from './renderer-host'
 
 // Puts what each approved extension's extension.json declares where the
 // shell draws it, from the Studio's `extension.contributions`. No extension
@@ -157,7 +158,7 @@ export function contributionsForRefresh(served: ExtensionContributionsResult): E
 
 /** Run one of an extension's commands, as the palette, a menu or the top bar does. */
 async function runExtensionCommand(
-  host: InternalRendererHost,
+  host: RendererHost,
   live: () => boolean,
   command: ExtensionCommandContribution,
   context: ExtensionCommandContext,
@@ -237,7 +238,7 @@ export function planKeybindings(
 }
 
 /** Run one of Studio's own commands for an extension that bound it, while the extension is live. */
-function runStudioAction(host: InternalRendererHost, live: () => boolean, action: string, title: string): void {
+function runStudioAction(host: RendererHost, live: () => boolean, action: string, title: string): void {
   if (!live()) return
   if (!runAppCommand(action))
     host.toast({ tone: 'warn', message: copy.modules.extensionContributions.notAvailableHere(title) })
@@ -252,7 +253,7 @@ function relativeTo(root: string, path: string): string {
 
 /** Register everything the manifest declares through the extension's scoped host. */
 function registerContributions(
-  host: InternalRendererHost,
+  host: RendererHost,
   key: string,
   extension: ExtensionManifest,
   isEnabled: (moduleId: string) => boolean,
@@ -460,7 +461,9 @@ function registerContributions(
     const Glyph = item.icon ? extensionGlyph(item.icon) : null
     // Always the extension's name, whatever the author's words, so an item
     // never passes for one of Studio's own.
-    const tooltip = item.tooltip ? `${item.tooltip}, from ${extension.name}` : extension.name
+    const tooltip = item.tooltip
+      ? copy.modules.extensionContributions.tooltipFrom(item.tooltip, extension.name)
+      : extension.name
     const label = (
       <>
         {Glyph ? <Glyph className="icon-sm" /> : null}
@@ -576,7 +579,7 @@ export function loadExtensionContributions(
       loaded.push(entry.manifest)
     } catch (error) {
       forgetExtensionReplacements(entry.id)
-      recordError(entry.id, error instanceof Error ? error.message : String(error))
+      recordError(entry.id, errorMessage(error))
     }
   }
   return loaded

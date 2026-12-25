@@ -14,7 +14,7 @@ import { FileTreeChevron } from '../../ui/FileTree'
 import { Spinner } from '../../ui/Spinner'
 import { ComponentIcon } from './componentIcons'
 import { useHostValue } from './componentValue'
-import { callbackOf, editAckOf, MAX_HEIGHT_PX, useComponents } from './componentsContext'
+import { callbackOf, MAX_HEIGHT_PX, stringProp, useComponents } from './componentsContext'
 
 type Visible = { item: TreeItemData; depth: number; parent: string | null; loading?: true }
 
@@ -50,13 +50,12 @@ export function TreeView({ node }: { node: ComponentNode; path: string }): JSX.E
     Array.isArray(node.props.defaultExpanded) ? (node.props.defaultExpanded as string[]) : [],
   )
   const open = useMemo(() => new Set(controlled ?? ownOpen), [controlled, ownOpen])
-  const selection = useHostValue<string>({
-    value: typeof node.props.selected === 'string' ? node.props.selected : undefined,
-    defaultValue: typeof node.props.defaultSelected === 'string' ? node.props.defaultSelected : undefined,
+  const selection = useHostValue<string>(node, {
+    value: stringProp(node.props.selected),
+    defaultValue: stringProp(node.props.defaultSelected),
     fallback: '',
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onSelect),
-    send: (callback, key, edit) => view.send(callback, [{ key }], edit),
+    on: node.props.onSelect,
+    args: (key) => [{ key }],
   })
   const rows = visibleTreeRows(items, open)
   const [cursorKey, setCursorKey] = useState<string | null>(null)

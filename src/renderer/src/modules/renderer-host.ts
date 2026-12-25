@@ -1,6 +1,5 @@
 import type { ComponentType, LazyExoticComponent } from 'react'
 
-import type { ModuleEventEnvelope } from '../../../shared/modules/events'
 import type {
   ModuleCallAnswer,
   ModuleMethodAccess,
@@ -13,27 +12,16 @@ import { COMMAND_REGISTRY } from '../commands/commandRegistry'
 import { collapseDuplicateKeybindings } from '../commands/keybindings'
 import type { CommandAvailability, CommandContribution, CommandScope, ModuleCommandContext } from '../commands/types'
 import type { AppNotification, LayoutTemplate, WorkspaceModuleStateBag } from '../../../shared/workspace'
-import type { ModuleWorkspaceGitInfoResult, ModuleWorkspaceView } from '../../../shared/modules/workspace-view'
 import { AGENT_RUNTIME_MODULE_ID } from './agent-runtime-id'
-import type { WorkspaceFileWatcher, WorkspaceFileWatchEvent } from './workspace-file-watch'
-import type { ColorSchemeWatcher, ModuleColorScheme } from './color-scheme-watch'
-import type { WorkspaceListSource } from './workspace-list-watch'
 import type { ModuleFocusTabInput, ModuleTabFocuser } from './workspace-tabs'
 import type { WorkspaceRunGlyph, WorkspaceRunGlyphProviderInput } from '../utils/workspaceRunGlyph'
-import { hostSupports, type HostCapability } from '../../../shared/modules/host-api'
-import type {
-  ModuleChatRuntimeOption,
-  ModuleOpenChatInput,
-  ModuleOpenChatResult,
-} from '../../../shared/modules/conversation-service'
+import type { ModuleOpenChatInput, ModuleOpenChatResult } from '../../../shared/modules/conversation-service'
 import { getWorkspaceChatOpener } from './chat-opener'
-import { publishSurfaceView } from '../components/workspace/surfaceView'
 import { copy as appCopy } from '../../../shared/copy'
 
-// Renderer-side host kernel. Mirrors the main-process MainHost: capability
-// modules register their contributions (panels for now) into shared registries
-// instead of the hardcoded factory switch + lazy-import block in
-// WorkspaceLayout.tsx. Enablement is computed reactively from settings so a
+// Renderer-side host kernel. Mirrors the main-process MainHost: modules
+// register their contributions into shared registries, and the window's chrome
+// reads them from there. Enablement is computed reactively from settings so a
 // feature can be toggled without a reload.
 //
 // See docs/extension-authors/drop-in-extensions.md.
@@ -97,75 +85,6 @@ export type WorkspaceTypeRowAction = {
   run: (workspaceId: string) => void | Promise<void>
 }
 
-// A module-owned config step in the workspace-creation hub. One step per type
-// (v1): the hub renders it as the flow's one config page after the shared
-// name/folder fields, holds the value shell-side for the pane's lifetime only,
-// and hands it to createTemplate(context) on create — nothing is persisted by
-// the shell. A throwing Component degrades to the type's zero-config flow
-// (standard error surface), never a blocked hub.
-export type WorkspaceCreationStepProps = {
-  value: unknown
-  setValue: (value: unknown) => void
-}
-
-export type WorkspaceCreationStepComponent =
-  ComponentType<WorkspaceCreationStepProps> | LazyExoticComponent<ComponentType<WorkspaceCreationStepProps>>
-
-export type WorkspaceTypeCreationStep = {
-  id: string
-  /** Page title in the hub pane. */
-  heading: string
-  /** One-line page subtitle. */
-  description?: string
-  Component: WorkspaceCreationStepComponent
-  /** Gates the Create button; absent means the step never blocks creation. */
-  isReady?: (value: unknown) => boolean
-  /** Footer hint while isReady is false, e.g. "Name a city to forecast." */
-  blockedHint?: string
-}
-
-/** Context handed to createTemplate on create. */
-export type WorkspaceTypeCreateContext = {
-  /** The module creation step's collected value; undefined without a step. */
-  stepValue?: unknown
-}
-
-// What the hub hands a type's async create hook. `createTemplate` is
-// synchronous by design — it answers "what layout?" — so a type whose creation
-// is real orchestration (probe a source, materialize it on disk, roll back on
-// failure) had nowhere to put that work and left the hub driving it through a
-// hard-coded branch. This is the contribution point for it.
-export type WorkspaceTypeCreateRequest = {
-  /** The name field's value, untrimmed. Empty means the user named nothing. */
-  name: string
-  /** The materialized folder. The hub creates/opens it before calling. */
-  folderPath: string
-  /** The creation step's collected value; undefined without a step. */
-  stepValue?: unknown
-  /**
-   * Write back into the creation step's value. The step is where a module
-   * renders its own failure (it owns that page's body), and the step value is
-   * the one piece of state the two halves share — so a hook that fails puts
-   * the reason here rather than throwing prose at a shell error surface.
-   */
-  setStepValue: (value: unknown) => void
-}
-
-// The shell capabilities an async create hook may use. Deliberately two: mint
-// this type's workspace, and take it back. Anything else the module wants it
-// does through its own surfaces.
-export type WorkspaceTypeCreateHost = {
-  /**
-   * Create the workspace from this type's `createTemplate` and return its id —
-   * the same row the zero-config path would have made. `name` overrides the
-   * request's (use it for the type's own fallback, e.g. "Review"); the step
-   * value reaches `createTemplate` either way.
-   */
-  createWorkspace(input?: { name?: string }): string
-  /** Remove a workspace this hook created. The rollback half of the pair. */
-  removeWorkspace(workspaceId: string): void
-}
-
 export type WorkspaceTypeDefinition = {
   id: string
   label: string
@@ -173,38 +92,17 @@ export type WorkspaceTypeDefinition = {
   icon: WorkspaceTypeIconComponent
   accentToken?: string
   searchTerms?: string[]
-  createTemplate(context?: WorkspaceTypeCreateContext): LayoutTemplate
-  /** Open this zero-config type once after its first enabled, trusted load. */
-  openOnFirstLoad?: boolean
-  /**
-   * Own this type's create action. When present the hub calls this
-   * instead of creating the workspace itself: resolve to mean "created, close
-   * the hub"; reject to leave the hub open with the create still available.
-   * Call `host.createWorkspace()` to mint the row (that is what runs
-   * `createTemplate`) and `host.removeWorkspace(id)` to roll it back — a create
-   * that fails after minting must not leave an empty workspace behind.
-   * Absent ⇒ the hub creates from `createTemplate` directly, unchanged.
-   */
-  createWorkspace?(request: WorkspaceTypeCreateRequest, host: WorkspaceTypeCreateHost): Promise<void>
+  createTemplate(): LayoutTemplate
   topBarViews?: {
     label: string
     views: WorkspaceTypeTopBarView[]
   }
   deriveRunGlyph?(workspace: WorkspaceRunGlyphProviderInput): WorkspaceRunGlyph | null
-  /**
-   * Label for this type's create control (picker, hub). Absent ⇒ `label`.
-   * When `createWorkspace` is present, that control runs the hook instead of
-   * minting from `createTemplate`.
-   */
-  createLabel?: string
   /** Glyph beside the sidebar row title for workspaces of this type. */
   RowMark?: WorkspaceTypeIconComponent
   /** Extra context-menu items on this type's sidebar rows. */
   rowActions?: WorkspaceTypeRowAction[]
   supervisors?: WorkspaceTypeSupervisor[]
-  /** The type's config step in the creation hub (one per type in v1). */
-  creationStep?: WorkspaceTypeCreationStep
-  creationStepsId?: string
   pickerOrder?: number
   /**
    * Keep the type registered (so its runtime workspaces still resolve, render,
@@ -371,13 +269,6 @@ export type RegisteredSettingsSection = SettingsSectionDefinition & {
   moduleId: string
 }
 
-// Read-only workspace snapshot for module code: the id → root/name/mode
-// resolution both processes need for per-workspace persistence and scoped
-// services. Deliberately a snapshot, not a subscription — live workspace state
-// stays a separate surface. The declaration + mapping live in
-// shared/modules/workspace-view so the renderer and main surfaces can't drift.
-export type { ModuleWorkspaceView } from '../../../shared/modules/workspace-view'
-
 /**
  * A waiting-count a module contributes for one of its doors' rows.
  * The shell's badge hook reads this instead of importing a module's run index;
@@ -472,13 +363,6 @@ export type SurfaceViewDefinition = {
 // register their page without editing WorkspaceManager/WorkspaceSidebar. The
 // component is zero-prop and owns its own data/state, exactly like a panel.
 export type GlobalSurfaceComponent = ComponentType | LazyExoticComponent<ComponentType>
-
-// The shell's own surface openers, behind a module's `openGlobalSurface` /
-// `openModalSurface`: the same store actions a door or a pane row calls.
-export type ModuleSurfaceOpener = {
-  openGlobalSurface(id: string): void
-  openModalSurface(id: string): void
-}
 
 // Where a door's own rail goes while the door is open (Extensions drawer
 // ruling, 2026-09-05).
@@ -648,36 +532,6 @@ export type RegisteredModalSurfaceLauncher = ModalSurfaceLauncher & {
   moduleId: string
 }
 
-// Backing store for the per-module workspace-state accessors. The
-// kernel owns only the seam: modules/index.ts wires it over the workspace
-// store's `Workspace.moduleState` bag, and the scoped host methods route
-// through it with the owning module's id — the kernel never imports the store.
-export type WorkspaceModuleStateStore = {
-  get(workspaceId: string, moduleId: string): unknown
-  /** False when the write was not stored (unknown workspace, reserved key). */
-  set(workspaceId: string, moduleId: string, state: unknown): boolean
-}
-
-// Backing store for the app-level module-state accessors. Same seam
-// shape as WorkspaceModuleStateStore, one scope up: modules/index.ts wires it
-// over the app-settings `module:<id>` namespace that already backs contributed
-// Settings sections, so a module's app-level state and its settings section
-// share one keyspace and one persistence path.
-export type ModuleAppStateStore = {
-  /** The module's whole namespace; `{}` when it has never written. */
-  get(moduleId: string): Readonly<Record<string, unknown>>
-  /** False when the write was not stored (empty key, store not wired). */
-  set(moduleId: string, key: string, value: unknown): boolean
-  /** Fires whenever the module's namespace changes. Returns the unsubscriber. */
-  subscribe(moduleId: string, cb: (values: Readonly<Record<string, unknown>>) => void): () => void
-}
-
-// Source of main→renderer module events. The kernel owns only the
-// seam: modules/index.ts wires it over the window's `extension.events` stream, and the
-// scoped host's `subscribe` filters the stream to the calling module's own
-// events. One stream subscription backs every module's subscriptions.
-export type ModuleEventSource = (cb: (envelope: ModuleEventEnvelope) => void) => () => void
-
 /** One call of a module's own method, as the window's Studio client carries it. */
 export type ModuleMethodCall = {
   moduleId: string
@@ -724,13 +578,6 @@ export type ModuleOpenExternalResult =
 /** The shell's own external-link path (`window.api.openExternal`): the system browser, never this window. */
 export type ModuleExternalLinkOpener = (url: string) => Promise<{ ok: true } | { ok: false; message: string }>
 
-/** The workspace this window is showing, for `getActiveWorkspaceId` / `watchActiveWorkspace`. */
-export type ActiveWorkspaceSource = {
-  get(): string | null
-  /** `onChange` may fire for unrelated writes; the kernel dedupes. Returns the unsubscriber. */
-  subscribe(onChange: () => void): () => void
-}
-
 // The window's host: what the app's own modules register through, and the
 // source of the `studio` an extension's surfaces are handed (a narrower view,
 // the SDK's RendererHost, picked in extension-surfaces.ts). The register calls
@@ -743,12 +590,8 @@ export type RendererHost = {
    * its notification rows are filed under.
    */
   readonly moduleId: string
-  /** Whether this host provides `capability` now; false for names it does not know. */
-  supports(capability: HostCapability): boolean
   registerPanel(componentId: string, component: WorkspacePanelComponent): void
   registerWorkspaceType(definition: WorkspaceTypeDefinition): void
-  /** Create or focus a workspace of this module's zero-config type. */
-  openWorkspace(typeId: string): Promise<string>
   /**
    * Contribute a Files-tree context-menu action. The explorer renders
    * enabled-module contributions under a heading named for this module.
@@ -806,12 +649,6 @@ export type RendererHost = {
    */
   openGlobalSurface(id: string): boolean
   /**
-   * Open one of THIS module's modal surfaces over whatever the window shows.
-   * False for an id this module did not register, while the module is
-   * disabled, or before the shell has wired its surface opener.
-   */
-  openModalSurface(id: string): boolean
-  /**
    * Call the methods this module's own `entry.main` declared with
    * `MainHost.registerMethods`, typed by the module's contract: `read` offers
    * the methods declared `read`, `operate` the ones declared `operate`. They
@@ -821,131 +658,6 @@ export type RendererHost = {
    * `extension_method_unknown`, `invalid_params`, …), is an answer.
    */
   methods<Cs extends ModuleMethodContracts = ModuleMethodContracts>(): ModuleMethodsClient<Cs>
-  /**
-   * Resolve a workspace id to its read-only view. Null means "not currently
-   * resolvable" — an unknown id, or early boot before the shell wires the
-   * resolver — never a throw and never a deletion signal.
-   * Permission: `workspace:read`.
-   */
-  getWorkspace(workspaceId: string): Promise<ModuleWorkspaceView | null>
-  /**
-   * Every open workspace as a read-only view, in the order the shell lists
-   * them. For a surface that is not mounted inside one workspace — a modal
-   * floating over the window, a settings section — and so has no id to
-   * resolve. Empty before the shell wires workspace state (early boot,
-   * tests); never a throw.
-   * Permission: `workspace:read`.
-   */
-  listWorkspaces(): Promise<ModuleWorkspaceView[]>
-  /**
-   * A workspace's checked-out branch (null when detached) and its remotes,
-   * each with `owner/repo` when it is a GitHub repository — SSH host aliases
-   * from ~/.ssh/config resolved. Read by git from the workspace's working
-   * root, so a worktree reports its own branch and a submodule its own
-   * remotes. The `entry.main` twin is `MainHost.getWorkspaceGitInfo`.
-   * Requires `workspace:read` (checked: `not_permitted` without it).
-   * Never throws.
-   */
-  getWorkspaceGitInfo(workspaceId: string): Promise<ModuleWorkspaceGitInfoResult>
-  /**
-   * Observe the open workspaces: `cb` fires once with the current list, then
-   * on every change (deduped by value, so an unrelated store write does not
-   * wake it). Returns the unsubscriber — call it on unmount. Before the shell
-   * wires workspace state the first call reports an empty list.
-   * Permission: `workspace:read`.
-   */
-  watchWorkspaces(cb: (workspaces: ModuleWorkspaceView[]) => void): () => void
-  /**
-   * Observe the app's resolved light/dark surface: `cb` fires immediately
-   * with the current scheme, then whenever it changes — an explicit theme
-   * switch, or an OS switch while the preference is `system`. Returns the
-   * unsubscriber; call it on unmount. This is how a themed third-party
-   * runtime a module hosts (Monaco, a chart library) stays in step with the
-   * app; ordinary module UI should read the theme CSS variables instead.
-   */
-  watchColorScheme(cb: (scheme: ModuleColorScheme) => void): () => void
-  /**
-   * Your module's entry in the workspace's per-module state bag.
-   * Scoped to the calling module — one module can never read another's entry
-   * through this surface. `undefined` means no state is recorded for this
-   * workspace, the workspace id is unknown, or the shell hasn't wired the
-   * store yet (early boot, tests) — never a throw and never a deletion
-   * signal; retry later instead of discarding state. Entries persist with the
-   * workspace and sync across windows. Permission: `storage:own`.
-   */
-  getWorkspaceModuleState<T = unknown>(workspaceId: string): T | undefined
-  /**
-   * Replace your module's entry in the workspace's per-module state bag;
-   * null/undefined removes it. Keep entries JSON-serializable — they persist
-   * into the workspace registry verbatim. False means the write was NOT
-   * stored (unknown workspace id, or the shell hasn't wired the store yet) —
-   * surface it or retry; never assume success. Permission:
-   * `storage:own`.
-   */
-  setWorkspaceModuleState(workspaceId: string, state: unknown): boolean
-  /**
-   * Read one key from your module's APP-level state — the scope
-   * above `getWorkspaceModuleState`, for state that belongs to the module
-   * rather than to any one workspace: remembered defaults, the last thing the
-   * user opened. Synchronous and store-backed, so a renderer selector can
-   * derive from it without an IPC round trip changing render timing.
-   * `undefined` means the key has never been set (or the shell has not wired
-   * the store yet, at early boot) — never a throw and never a deletion signal.
-   * Scoped to the calling module: one module can never read another's.
-   * Persists with app settings and survives a disable/enable cycle.
-   * Permission: `storage:own`.
-   */
-  getModuleAppState<T = unknown>(key: string): T | undefined
-  /**
-   * Write one key in your module's app-level state; `undefined` deletes it.
-   * Keep values JSON-serializable — they persist into app settings verbatim.
-   * False means the write was NOT stored (empty key, or the shell has not
-   * wired the store yet) — surface it or retry; never assume success.
-   * Permission: `storage:own`.
-   */
-  setModuleAppState(key: string, value: unknown): boolean
-  /**
-   * Observe your module's app-level state: `cb` fires with the current values
-   * on every change (not on subscribe — read the current value with
-   * `getModuleAppState`). Returns the unsubscriber; call it on unmount. Pair
-   * the two with `useSyncExternalStore` for a reactive read.
-   */
-  watchModuleAppState(cb: (values: Readonly<Record<string, unknown>>) => void): () => void
-  /**
-   * Subscribe to events your module's `entry.main` pushed with
-   * `MainHost.emit` — the subscribe verb `methods` does not have.
-   * Scoped to your module: another module's events never reach you, and yours
-   * never reach it. `cb` receives the emitted payload. Returns the
-   * unsubscriber; call it on unmount. Nothing is replayed, so a subscriber
-   * must be correct having missed every event emitted before it subscribed —
-   * read current state through a `read` method and let events keep it fresh. See the
-   * delivery contract in shared/modules/events.ts.
-   */
-  subscribe(topic: string, cb: (payload: unknown) => void): () => void
-  /**
-   * The workspace's *effective working root*: where its live work happens.
-   * `ModuleWorkspaceView.folderPath` deliberately reports the durable primary
-   * checkout; a worktree-backed workspace does live work under a
-   * worktree, and this resolves that root. The live-runtime methods below
-   * (`watchWorkspaceFile`, `focusTab`) resolve workspace-relative
-   * paths against it. Null means "not currently resolvable" — never a throw.
-   * Permission: `workspace:read`.
-   */
-  getWorkingRoot(workspaceId: string): Promise<string | null>
-  /**
-   * Watch one workspace-relative file (resolved against the effective working
-   * root): the callback fires once with the current content (null when the
-   * file doesn't exist), then debounced on every change. Rejects with a named
-   * cause for absolute/escaping paths, unknown/folderless workspaces, an
-   * unwired backend (early boot, tests), or a disabled Agent Runtime module.
-   * Resolve the returned closure's promise, keep it, and call it on unmount.
-   * Permission: `workspace:read`.
-   */
-  watchWorkspaceFile(
-    workspaceId: string,
-    relativePath: string,
-    cb: (event: WorkspaceFileWatchEvent) => void,
-  ): Promise<() => void>
   /**
    * Focus a tab in a chat that this window holds, on any machine: a chat by
    * its agent id (its tab added if missing) or a file tab by workspace-relative
@@ -965,16 +677,10 @@ export type RendererHost = {
    */
   openChat(input: ModuleOpenChatInput): Promise<ModuleOpenChatResult>
   /**
-   * The agent runtimes a chat can run on, from the catalog the shell's own
-   * chat picker reads, with the user's last choice marked. Empty before the
-   * shell wires the catalog.
-   */
-  listChatRuntimes(): ModuleChatRuntimeOption[]
-  /**
    * Show a toast: transient feedback in the app's toast region, under this
    * module's name. Returns its dismisser. An empty message or an unknown tone
    * throws; while this module is disabled, or before the window has wired its
-   * toast region (`supports('toast')`), nothing shows and the dismisser is a
+   * toast region, nothing shows and the dismisser is a
    * no-op.
    */
   toast(input: ModuleToastInput): () => void
@@ -985,20 +691,6 @@ export type RendererHost = {
    */
   getActiveWorkspaceId(): string | null
   /**
-   * Observe the workspace this window is showing: `cb` fires once with the
-   * current id, then whenever it changes (deduped). Returns the unsubscriber;
-   * call it on unmount.
-   */
-  watchActiveWorkspace(cb: (workspaceId: string | null) => void): () => void
-  /**
-   * Say which of this module's surface `views` the surface is showing, so
-   * the shell and the window's history name that view, including after the
-   * person moved with the surface's own rail. `null` says it shows none (call it as the
-   * surface unmounts). False for a surface this module did not register, a
-   * view id the surface does not declare, or while the module is disabled.
-   */
-  setSurfaceView(surfaceId: string, viewId: string | null): boolean
-  /**
    * Open an http(s) URL in the system browser, through the app's own
    * external-link path — never in this window. Anything else is refused as
    * `invalid_url` before it leaves the renderer; `unavailable` while this
@@ -1007,10 +699,7 @@ export type RendererHost = {
   openExternal(url: string): Promise<ModuleOpenExternalResult>
 }
 
-// What a bundled module's renderer half receives: the published surface. It
-// once carried seams that only first-party modules filled, and the name stays
-// so that a seam of that kind has a place to go.
-export type InternalRendererHost = RendererHost
+type ModuleEnabled = (moduleId: string) => boolean
 
 // The kernel owns the registries and is consumed by the factory/rail. Modules
 // register through a scoped `hostFor(moduleId)` (mirroring the main-process
@@ -1022,17 +711,17 @@ export type RendererKernel = {
    * `manifest` carries the permissions `openChat` checks; a host made without
    * one has declared nothing.
    */
-  hostFor(moduleId: string, manifest?: CapabilityManifest): InternalRendererHost
+  hostFor(moduleId: string, manifest?: CapabilityManifest): RendererHost
   getPanel(componentId: string): WorkspacePanelComponent | undefined
   /** The capability module that registered the panel, for enablement gating. */
   getPanelModule(componentId: string): string | undefined
   getWorkspaceType(id: string): RegisteredWorkspaceTypeDefinition | undefined
-  getWorkspaceTypes(moduleEnabled?: (moduleId: string) => boolean): RegisteredWorkspaceTypeDefinition[]
+  getWorkspaceTypes(moduleEnabled?: ModuleEnabled): RegisteredWorkspaceTypeDefinition[]
   getWorkspaceTypeModule(id: string): string | undefined
   getFileActions(): RegisteredFileAction[]
-  getNotificationActionProviders(moduleEnabled?: (moduleId: string) => boolean): RegisteredNotificationActionProvider[]
+  getNotificationActionProviders(moduleEnabled?: ModuleEnabled): RegisteredNotificationActionProvider[]
   getModuleCommand(commandId: string): RegisteredModuleCommand | undefined
-  getModuleCommands(moduleEnabled?: (moduleId: string) => boolean): RegisteredModuleCommand[]
+  getModuleCommands(moduleEnabled?: ModuleEnabled): RegisteredModuleCommand[]
   /**
    * The one merge point for the command pipeline: the static shell registry
    * followed by enabled module commands. The palette, the keyboard dispatcher,
@@ -1041,26 +730,26 @@ export type RendererKernel = {
    * Shell commands come first, so on a duplicate binding at equal scope
    * specificity the dispatcher keeps firing the built-in.
    */
-  getCommandContributions(moduleEnabled?: (moduleId: string) => boolean): CommandContribution[]
+  getCommandContributions(moduleEnabled?: ModuleEnabled): CommandContribution[]
   /**
    * Contributed Settings sections for enabled modules, in stable order
    * (order hint, then id) regardless of registration order, so the rail reads
    * the same across reloads. The overlay renders these after built-in tabs.
    */
-  getSettingsSections(moduleEnabled?: (moduleId: string) => boolean): RegisteredSettingsSection[]
+  getSettingsSections(moduleEnabled?: ModuleEnabled): RegisteredSettingsSection[]
   /**
    * Door / nav-entry waiting-count contributions for enabled modules, in
    * registration order. The badge hook reads these instead of a module's run
    * index.
    */
-  getDoorBadges(moduleEnabled?: (moduleId: string) => boolean): RegisteredDoorBadge[]
+  getDoorBadges(moduleEnabled?: ModuleEnabled): RegisteredDoorBadge[]
   /**
    * Contributed top-bar controls for enabled modules, sorted by `order` then
    * id so the bar reads the same across reloads. BandActions renders
    * these in the bar's module slot, so a module toggle adds/removes a control
    * without a reload.
    */
-  getTopBarItems(moduleEnabled?: (moduleId: string) => boolean): RegisteredTopBarItem[]
+  getTopBarItems(moduleEnabled?: ModuleEnabled): RegisteredTopBarItem[]
   /**
    * The full-page surface registered under `id`, with its owning module — so
    * WorkspaceManager can gate the mount on that module's enablement. Undefined
@@ -1072,7 +761,7 @@ export type RendererKernel = {
    * (id) regardless of registration order. The mount resolves a single surface
    * by id; this listing exists for parity with the other registries.
    */
-  getGlobalSurfaces(moduleEnabled?: (moduleId: string) => boolean): RegisteredGlobalSurface[]
+  getGlobalSurfaces(moduleEnabled?: ModuleEnabled): RegisteredGlobalSurface[]
   /**
    * The modal surface registered under `id`, with its owning module — so the
    * modal mount can gate on that module's enablement. Undefined when no
@@ -1083,7 +772,7 @@ export type RendererKernel = {
    * Contributed modal surfaces for enabled modules, sorted by `order` then id
    * so the settings-cluster trigger glyphs read the same across reloads.
    */
-  getModalSurfaces(moduleEnabled?: (moduleId: string) => boolean): RegisteredModalSurface[]
+  getModalSurfaces(moduleEnabled?: ModuleEnabled): RegisteredModalSurface[]
   /**
    * The pane rows contributed by modal surfaces that declare a `launcher`, in
    * the same stable order as `getModalSurfaces`. The workspace pane composes
@@ -1091,10 +780,10 @@ export type RendererKernel = {
    * lands in the "+" menu and the empty-state launcher without the shell
    * knowing what it is.
    */
-  getModalSurfaceLaunchers(moduleEnabled?: (moduleId: string) => boolean): RegisteredModalSurfaceLauncher[]
+  getModalSurfaceLaunchers(moduleEnabled?: ModuleEnabled): RegisteredModalSurfaceLauncher[]
   /**
    * Enablement source for host methods that must gate on a module's live
-   * enablement without a caller-supplied predicate (the live-runtime methods).
+   * enablement without a caller-supplied predicate (`focusTab`, `toast` and the openers).
    * Wired once at boot by modules/index.ts from the workspace store; absent
    * (early boot, tests) every module is treated as enabled.
    */
@@ -1115,43 +804,11 @@ export type RendererKernel = {
    */
   isModuleEnabled(moduleId: string): boolean
   /**
-   * Workspace-view source for `RendererHost.getWorkspace`. Wired once at boot
-   * by modules/index.ts from the workspace store; absent (early boot, tests)
-   * every lookup resolves to null.
+   * Surface backend for `RendererHost.openGlobalSurface`. Wired once at boot by
+   * modules/index.ts over the workspace store's own opener; absent (early
+   * boot, tests) it answers false.
    */
-  setWorkspaceResolver(resolver: (workspaceId: string) => ModuleWorkspaceView | null): void
-  setWorkspaceOpener(opener: (typeId: string) => Promise<string>): void
-  /**
-   * Surface backend for `RendererHost.openGlobalSurface` / `openModalSurface`.
-   * Wired once at boot by modules/index.ts over the workspace store's own
-   * openers; absent (early boot, tests) both answer false.
-   */
-  setSurfaceOpener(opener: ModuleSurfaceOpener): void
-  /**
-   * Backing store for the per-module workspace-state accessors.
-   * Wired once at boot by modules/index.ts over the workspace store's bag;
-   * absent (early boot, tests) reads resolve undefined and writes report
-   * false. The kernel scopes every call by the owning module's id.
-   */
-  setWorkspaceModuleStateStore(store: WorkspaceModuleStateStore): void
-  /**
-   * Backing store for the app-level module-state accessors. Wired
-   * once at boot by modules/index.ts over the app-settings `module:<id>`
-   * namespace; until it lands reads resolve undefined and writes report false.
-   * A watch registered before it lands is held by the kernel and attaches here,
-   * because modules register synchronously at import and this wiring is a
-   * microtask later. The kernel scopes every call by the owning module's id.
-   */
-  setModuleAppStateStore(store: ModuleAppStateStore): void
-  /**
-   * Source for `RendererHost.subscribe`. Wired once at boot by modules/index.ts
-   * over the window's `extension.events` stream. The kernel owns the subscriber set, so ONE
-   * listener on this source backs every module's subscriptions and a subscribe
-   * made before the source lands still receives once it does — module code
-   * never has to guard the wiring window. Absent (tests, windowless bundles)
-   * nothing is delivered, which is indistinguishable from nothing being emitted.
-   */
-  setModuleEventSource(source: ModuleEventSource): void
+  setSurfaceOpener(opener: (surfaceId: string) => void): void
   /**
    * Caller for `RendererHost.methods`. Wired once at boot by modules/index.ts
    * over the window's Studio client; absent (tests, windowless bundles) a call
@@ -1159,63 +816,20 @@ export type RendererKernel = {
    */
   setModuleMethodCaller(caller: ModuleMethodCaller): void
   /**
-   * Working-root source for `RendererHost.getWorkingRoot`. Wired once at boot
-   * by modules/index.ts (store + worktree resolution); absent (early boot,
-   * tests) every lookup resolves to null.
-   */
-  setWorkingRootResolver(resolver: (workspaceId: string) => string | null): void
-  /**
-   * File-watch backend for `RendererHost.watchWorkspaceFile`. Wired once at
-   * boot by modules/index.ts over the shell's fs watch plumbing; absent
-   * (tests, early boot) the host method rejects with a named cause.
-   */
-  setWorkspaceFileWatcher(watcher: WorkspaceFileWatcher): void
-  /**
-   * Workspace-list source for `RendererHost.listWorkspaces` /
-   * `watchWorkspaces`. Wired once at boot by modules/index.ts over the
-   * workspace store; absent (early boot, tests) the list reads empty.
-   */
-  setWorkspaceListSource(source: WorkspaceListSource): void
-  /**
-   * Colour-scheme source for `RendererHost.watchColorScheme`. Wired once at
-   * boot by modules/index.ts over the same appearance preference +
-   * media-query pair `useResolvedColorScheme` reads; absent (early boot,
-   * tests) a watch reports 'dark' once and never fires again.
-   */
-  setColorSchemeWatcher(watcher: ColorSchemeWatcher): void
-  /**
    * Tab-focus backend for `RendererHost.focusTab`. Wired once at boot by
    * modules/index.ts over the workspace store and the layout tab helpers.
    */
   setTabFocuser(focuser: ModuleTabFocuser): void
   /**
-   * Catalog source for `RendererHost.listChatRuntimes`. Wired once at boot by
-   * modules/index.ts over the availability-filtered CLI catalog; absent (early
-   * boot, tests) the list reads empty.
-   */
-  setChatRuntimeSource(source: () => ModuleChatRuntimeOption[]): void
-  /**
-   * Source for `RendererHost.getWorkspaceGitInfo`. Wired once at boot by
-   * modules/index.ts (store working root + the shell's git read over IPC);
-   * absent (early boot, tests) every read answers `unavailable`.
-   */
-  setWorkspaceGitInfoSource(source: (workspaceId: string) => Promise<ModuleWorkspaceGitInfoResult>): void
-  /**
-   * This window files module notifications into its log (modules/index.ts
-   * wires the push channel). What `RendererHost.supports('notifications')`
-   * answers.
-   */
-  setModuleNotificationsWired(wired: boolean): void
-  /**
    * The toast region behind `RendererHost.toast`, set by the window's toast
    * host while it is mounted and cleared (null) when it unmounts. Absent,
-   * `supports('toast')` is false and a toast shows nothing.
+   * a toast shows nothing.
    */
   setToastSink(sink: ModuleToastSink | null): void
   /** The link path behind `RendererHost.openExternal`. Absent, it answers `unavailable`. */
   setExternalLinkOpener(opener: ModuleExternalLinkOpener): void
-  /** Source for `RendererHost.getActiveWorkspaceId` / `watchActiveWorkspace`. Absent, both read null. */
-  setActiveWorkspaceSource(source: ActiveWorkspaceSource): void
+  /** Source for `RendererHost.getActiveWorkspaceId`. Absent, it reads null. */
+  setActiveWorkspaceSource(source: () => string | null): void
   /**
    * A module notification row's Open: the opener for `target` when it names
    * one of `moduleId`'s own global surfaces (and, given, one of its views) and
@@ -1281,6 +895,26 @@ function normalizeSurfaceViews(
   })
 }
 
+// One registry's entries of the enabled modules (all of them without a
+// predicate), by `order` when the entries carry one, then by id, so a listing
+// reads the same across reloads whatever order the modules registered in.
+function listed<T extends { id: string; moduleId: string; order?: number }>(
+  registry: ReadonlyMap<string, T>,
+  moduleEnabled: ModuleEnabled | undefined,
+  unordered = 0,
+): T[] {
+  return enabledOf(registry, moduleEnabled).sort(
+    (a, b) => (a.order ?? unordered) - (b.order ?? unordered) || a.id.localeCompare(b.id),
+  )
+}
+
+function enabledOf<T extends { moduleId: string }>(
+  registry: ReadonlyMap<string, T>,
+  moduleEnabled: ModuleEnabled | undefined,
+): T[] {
+  return [...registry.values()].filter((entry) => !moduleEnabled || moduleEnabled(entry.moduleId))
+}
+
 export function createRendererHost(): RendererKernel {
   const panels = new Map<string, WorkspacePanelComponent>()
   const panelModules = new Map<string, string>()
@@ -1294,105 +928,19 @@ export function createRendererHost(): RendererKernel {
   const globalSurfaces = new Map<string, RegisteredGlobalSurface>()
   const modalSurfaces = new Map<string, RegisteredModalSurface>()
   let moduleEnabledResolver: ((moduleId: string) => boolean) | null = null
-  let workspaceResolver: ((workspaceId: string) => ModuleWorkspaceView | null) | null = null
-  let workspaceOpener: ((typeId: string) => Promise<string>) | null = null
-  let surfaceOpener: ModuleSurfaceOpener | null = null
-  let workspaceModuleStateStore: WorkspaceModuleStateStore | null = null
-  let moduleAppStateStore: ModuleAppStateStore | null = null
-  // Both backings are wired a microtask after boot, but modules register
-  // synchronously at import — so a module that subscribes inside
-  // `registerRenderer` would silently get a dead subscription. The kernel owns
-  // the subscriber sets instead and attaches to each backing when it lands, so
-  // an early subscribe survives the wiring window. The event set also means ONE
-  // source listener backs every module's subscriptions, however many there are.
-  type ModuleEventSubscriber = { moduleId: string; topic: string; cb: (payload: unknown) => void }
-  const moduleEventSubscribers = new Set<ModuleEventSubscriber>()
-  let detachModuleEventSource: (() => void) | null = null
+  let surfaceOpener: ((surfaceId: string) => void) | null = null
   let moduleMethodCaller: ModuleMethodCaller | null = null
-  type ModuleAppStateWatcher = {
-    moduleId: string
-    cb: (values: Readonly<Record<string, unknown>>) => void
-    detach?: () => void
-  }
-  const moduleAppStateWatchers = new Set<ModuleAppStateWatcher>()
-
-  const dispatchModuleEvent = (envelope: ModuleEventEnvelope): void => {
-    for (const subscriber of [...moduleEventSubscribers]) {
-      if (envelope.sourceModuleId !== subscriber.moduleId || envelope.topic !== subscriber.topic) continue
-      // Live gate on every delivery, not just at subscribe: a subscription stops receiving the moment the user disables
-      // the owning module, and resumes on re-enable.
-      if (moduleEnabledResolver && !moduleEnabledResolver(subscriber.moduleId)) continue
-      try {
-        subscriber.cb(envelope.payload)
-      } catch (error) {
-        // A throwing subscriber must not break the shared dispatch loop for
-        // every other module on the one source listener.
-        console.error(`[modules] event subscriber from module "${subscriber.moduleId}" threw:`, error)
-      }
-    }
-  }
-
-  const attachModuleAppStateWatcher = (watcher: ModuleAppStateWatcher): void => {
-    if (!moduleAppStateStore || watcher.detach) return
-    watcher.detach = moduleAppStateStore.subscribe(watcher.moduleId, watcher.cb)
-  }
-  let workingRootResolver: ((workspaceId: string) => string | null) | null = null
-  let workspaceFileWatcher: WorkspaceFileWatcher | null = null
   let tabFocuser: ModuleTabFocuser | null = null
-  let chatRuntimeSource: (() => ModuleChatRuntimeOption[]) | null = null
-  let workspaceGitInfoSource: ((workspaceId: string) => Promise<ModuleWorkspaceGitInfoResult>) | null = null
-  let workspaceListSource: WorkspaceListSource | null = null
-  let colorSchemeWatcher: ColorSchemeWatcher | null = null
-  let moduleNotificationsWired = false
   let toastSink: ModuleToastSink | null = null
   let externalLinkOpener: ModuleExternalLinkOpener | null = null
-  let activeWorkspaceSource: ActiveWorkspaceSource | null = null
+  let activeWorkspaceSource: (() => string | null) | null = null
   const moduleIsDisabled = (moduleId: string): boolean =>
     moduleEnabledResolver !== null && !moduleEnabledResolver(moduleId)
-  const agentRuntimeDisabled = (): boolean =>
-    moduleEnabledResolver !== null && !moduleEnabledResolver(AGENT_RUNTIME_MODULE_ID)
-  // Shared gate for the live-runtime methods: the error names the
-  // actual cause so a module author can tell "the shell has not wired this
-  // backend yet" (early boot, tests) from "the user turned the Agent Runtime
-  // module off". Before the enablement resolver lands the module is treated
-  // as enabled.
-  const requireAgentRuntime = <T>(backend: T | null, surface: string): T => {
-    if (agentRuntimeDisabled()) {
-      throw new Error(appCopy.modules.rendererHost.isNotAvailableTheAgent(surface))
-    }
-    if (!backend) {
-      throw new Error(appCopy.modules.rendererHost.isNotAvailableTheShell(surface))
-    }
-    return backend
-  }
-  const enabledModuleCommands = (moduleEnabled?: (moduleId: string) => boolean): RegisteredModuleCommand[] =>
-    [...moduleCommands.values()]
-      .filter((command) => !moduleEnabled || moduleEnabled(command.moduleId))
-      .sort((a, b) => a.id.localeCompare(b.id))
-  const enabledModalSurfaces = (moduleEnabled?: (moduleId: string) => boolean): RegisteredModalSurface[] =>
-    [...modalSurfaces.values()]
-      .filter((surface) => !moduleEnabled || moduleEnabled(surface.moduleId))
-      .sort((a, b) => {
-        // `order` is optional now that nothing lists these (see the type); an
-        // omitted one sorts as 0, so a declared order still leads.
-        const order = (a.order ?? 0) - (b.order ?? 0)
-        return order === 0 ? a.id.localeCompare(b.id) : order
-      })
   return {
     hostFor(moduleId, manifest) {
       const moduleName = manifest?.displayName?.trim() || moduleId
-      const host: InternalRendererHost = {
+      const host: RendererHost = {
         moduleId,
-        supports(capability) {
-          // Opening a chat needs the shell's opener, which a window registers
-          // once it mounts; the answer follows it rather than a table. The
-          // same for every capability that is a window's wiring, not a build's.
-          if (capability === 'chat.open' || capability === 'chat.open-options') return getWorkspaceChatOpener() !== null
-          if (capability === 'notifications') return moduleNotificationsWired
-          if (capability === 'toast') return toastSink !== null
-          if (capability === 'open-external') return externalLinkOpener !== null
-          return hostSupports(capability)
-        },
         registerPanel(componentId, component) {
           if (panels.has(componentId)) {
             throw new Error(appCopy.modules.rendererHost.rendererPanelIsAlreadyRegistered(componentId))
@@ -1604,116 +1152,20 @@ export function createRendererHost(): RendererKernel {
         openGlobalSurface(id) {
           const surface = typeof id === 'string' ? globalSurfaces.get(id.trim()) : undefined
           if (surface?.moduleId !== moduleId || !surfaceOpener) return false
-          if (moduleEnabledResolver && !moduleEnabledResolver(moduleId)) return false
-          surfaceOpener.openGlobalSurface(surface.id)
+          if (moduleIsDisabled(moduleId)) return false
+          surfaceOpener(surface.id)
           return true
-        },
-        openModalSurface(id) {
-          const surface = typeof id === 'string' ? modalSurfaces.get(id) : undefined
-          if (surface?.moduleId !== moduleId || !surfaceOpener) return false
-          if (moduleEnabledResolver && !moduleEnabledResolver(moduleId)) return false
-          surfaceOpener.openModalSurface(surface.id)
-          return true
-        },
-        async getWorkspace(workspaceId) {
-          return workspaceResolver ? workspaceResolver(workspaceId) : null
-        },
-        async openWorkspace(typeId) {
-          if (workspaceTypes.get(typeId)?.moduleId !== moduleId) {
-            throw new Error(appCopy.modules.rendererHost.workspaceTypeIsNotRegistered(typeId, moduleId))
-          }
-          if (moduleEnabledResolver && !moduleEnabledResolver(moduleId)) {
-            throw new Error(appCopy.modules.rendererHost.extensionIsDisabled(moduleId))
-          }
-          if (!workspaceOpener) throw new Error(appCopy.modules.rendererHost.workspaceOpeningIsNotAvailable)
-          return workspaceOpener(typeId)
-        },
-        async listWorkspaces() {
-          return workspaceListSource ? workspaceListSource.list() : []
-        },
-        async getWorkspaceGitInfo(workspaceId) {
-          if (!workspaceGitInfoSource) {
-            return {
-              ok: false,
-              code: 'unavailable',
-              message: appCopy.modules.rendererHost.workspaceGitInformationIsNot,
-            }
-          }
-          try {
-            return await workspaceGitInfoSource(workspaceId)
-          } catch {
-            return { ok: false, code: 'git_failed', message: appCopy.modules.rendererHost.theWorkspaceSGitInformation }
-          }
-        },
-        watchWorkspaces(cb) {
-          // Unwired (early boot, windowless bundles) still honours the
-          // fires-once contract: a module renders its empty state rather than
-          // waiting forever for a first delivery that cannot come.
-          if (!workspaceListSource) {
-            cb([])
-            return () => {}
-          }
-          return workspaceListSource.watch(cb)
-        },
-        watchColorScheme(cb) {
-          if (!colorSchemeWatcher) {
-            // Same reasoning as above: answer once with the app's default
-            // surface so a themed runtime boots rather than hanging.
-            cb('dark')
-            return () => {}
-          }
-          return colorSchemeWatcher(cb)
-        },
-        getWorkspaceModuleState<T = unknown>(workspaceId: string): T | undefined {
-          return workspaceModuleStateStore
-            ? (workspaceModuleStateStore.get(workspaceId, moduleId) as T | undefined)
-            : undefined
-        },
-        setWorkspaceModuleState(workspaceId, state) {
-          return workspaceModuleStateStore ? workspaceModuleStateStore.set(workspaceId, moduleId, state) : false
-        },
-        getModuleAppState<T = unknown>(key: string): T | undefined {
-          if (!moduleAppStateStore) return undefined
-          return moduleAppStateStore.get(moduleId)[key] as T | undefined
-        },
-        setModuleAppState(key, value) {
-          return moduleAppStateStore ? moduleAppStateStore.set(moduleId, key, value) : false
-        },
-        watchModuleAppState(cb) {
-          const watcher: ModuleAppStateWatcher = { moduleId, cb }
-          moduleAppStateWatchers.add(watcher)
-          // Held by the kernel, not the store, so a watch registered before the
-          // store is wired attaches when it lands rather than silently dying.
-          attachModuleAppStateWatcher(watcher)
-          return () => {
-            moduleAppStateWatchers.delete(watcher)
-            watcher.detach?.()
-          }
-        },
-        subscribe(topic, cb) {
-          // The kernel owns the subscriber set (see dispatchModuleEvent): one
-          // source listener backs every module's subscriptions, and a subscribe
-          // made before the source is wired still receives once it lands.
-          const subscriber: ModuleEventSubscriber = { moduleId, topic, cb }
-          moduleEventSubscribers.add(subscriber)
-          return () => {
-            moduleEventSubscribers.delete(subscriber)
-          }
-        },
-        async getWorkingRoot(workspaceId) {
-          return workingRootResolver ? workingRootResolver(workspaceId) : null
-        },
-        async watchWorkspaceFile(workspaceId, relativePath, cb) {
-          const watcher = requireAgentRuntime(workspaceFileWatcher, appCopy.modules.rendererHost.workspaceFileWatch)
-          return watcher(workspaceId, relativePath, (event) => {
-            // Live gate on every delivery, not just at subscribe: an active watch stops streaming the moment the
-            // user disables the Agent Runtime module.
-            if (agentRuntimeDisabled()) return
-            cb(event)
-          })
         },
         focusTab(input) {
-          return requireAgentRuntime(tabFocuser, appCopy.modules.rendererHost.tabFocus)(input)
+          // The error names the actual cause, so "the window has not wired this
+          // yet" (early boot, tests) reads apart from "the person turned the
+          // Agent Runtime module off".
+          const surface = appCopy.modules.rendererHost.tabFocus
+          if (moduleIsDisabled(AGENT_RUNTIME_MODULE_ID)) {
+            throw new Error(appCopy.modules.rendererHost.isNotAvailableTheAgent(surface))
+          }
+          if (!tabFocuser) throw new Error(appCopy.modules.rendererHost.isNotAvailableTheShell(surface))
+          return tabFocuser(input)
         },
         async openChat(input) {
           // A draft the person reads and sends needs only `chat:draft`; a
@@ -1736,9 +1188,6 @@ export function createRendererHost(): RendererKernel {
             return { ok: false, code: 'unavailable', message: appCopy.modules.rendererHost.thisWindowCannotOpenA }
           }
           return opener({ ...input, moduleId })
-        },
-        listChatRuntimes() {
-          return chatRuntimeSource ? chatRuntimeSource() : []
         },
         toast(input) {
           if (!input || typeof input !== 'object')
@@ -1790,41 +1239,7 @@ export function createRendererHost(): RendererKernel {
           })
         },
         getActiveWorkspaceId() {
-          return activeWorkspaceSource ? activeWorkspaceSource.get() : null
-        },
-        watchActiveWorkspace(cb) {
-          // Fires once either way, like watchWorkspaces: a door renders its
-          // no-workspace state rather than waiting for a first delivery.
-          if (!activeWorkspaceSource) {
-            cb(null)
-            return () => {}
-          }
-          const source = activeWorkspaceSource
-          let last = source.get()
-          cb(last)
-          return source.subscribe(() => {
-            const next = source.get()
-            if (next === last) return
-            last = next
-            try {
-              cb(next)
-            } catch (error) {
-              console.error(`[modules] active-workspace watcher from module "${moduleId}" threw:`, error)
-            }
-          })
-        },
-        setSurfaceView(surfaceId, viewId) {
-          const surface = typeof surfaceId === 'string' ? globalSurfaces.get(surfaceId.trim()) : undefined
-          if (surface?.moduleId !== moduleId || moduleIsDisabled(moduleId)) return false
-          if (viewId === null) {
-            publishSurfaceView(surface.id, null)
-            return true
-          }
-          const wanted = typeof viewId === 'string' ? viewId.trim() : ''
-          const view = surface.views?.find((candidate) => candidate.id === wanted)
-          if (!view) return false
-          publishSurfaceView(surface.id, view.id)
-          return true
+          return activeWorkspaceSource?.() ?? null
         },
         async openExternal(url) {
           const safe = externalHttpUrl(url)
@@ -1880,82 +1295,58 @@ export function createRendererHost(): RendererKernel {
       return workspaceTypes.get(id)
     },
     getWorkspaceTypes(moduleEnabled) {
-      // The module list registers eagerly at boot and these definitions are
-      // stored by reference, so lookups are stable. Components that derive
-      // arrays from this registry should still memoize those arrays before
-      // returning them from Zustand selectors.
-      return [...workspaceTypes.values()]
-        .filter((definition) => !moduleEnabled || moduleEnabled(definition.moduleId))
-        .sort((a, b) => {
-          const order = (a.pickerOrder ?? 100) - (b.pickerOrder ?? 100)
-          return order === 0 ? a.id.localeCompare(b.id) : order
-        })
+      // The definitions are stored by reference, so lookups are stable.
+      // Components that derive arrays from this registry should still memoize
+      // those arrays before returning them from Zustand selectors.
+      return enabledOf(workspaceTypes, moduleEnabled).sort(
+        (a, b) => (a.pickerOrder ?? 100) - (b.pickerOrder ?? 100) || a.id.localeCompare(b.id),
+      )
     },
     getWorkspaceTypeModule(id) {
       return workspaceTypes.get(id)?.moduleId
     },
     getFileActions() {
-      return [...fileActions.values()].sort((a, b) => {
-        const order = (a.order ?? 100) - (b.order ?? 100)
-        return order === 0 ? a.label.localeCompare(b.label) : order
-      })
+      return [...fileActions.values()].sort(
+        (a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label),
+      )
     },
     getNotificationActionProviders(moduleEnabled) {
-      return [...notificationActionProviders.values()]
-        .filter((provider) => !moduleEnabled || moduleEnabled(provider.moduleId))
-        .sort((a, b) => a.source.localeCompare(b.source))
+      return enabledOf(notificationActionProviders, moduleEnabled).sort((a, b) => a.source.localeCompare(b.source))
     },
     getModuleCommand(commandId) {
       return moduleCommands.get(commandId)
     },
     getModuleCommands(moduleEnabled) {
-      return enabledModuleCommands(moduleEnabled)
+      return listed(moduleCommands, moduleEnabled)
     },
     getCommandContributions(moduleEnabled) {
-      return [...COMMAND_REGISTRY, ...enabledModuleCommands(moduleEnabled)]
+      return [...COMMAND_REGISTRY, ...listed(moduleCommands, moduleEnabled)]
     },
     getSettingsSections(moduleEnabled) {
-      return [...settingsSections.values()]
-        .filter((section) => !moduleEnabled || moduleEnabled(section.moduleId))
-        .sort((a, b) => {
-          const order = (a.order ?? 100) - (b.order ?? 100)
-          return order === 0 ? a.id.localeCompare(b.id) : order
-        })
+      return listed(settingsSections, moduleEnabled, 100)
     },
     getDoorBadges(moduleEnabled) {
-      return [...doorBadges.values()].filter((badge) => !moduleEnabled || moduleEnabled(badge.moduleId))
+      return enabledOf(doorBadges, moduleEnabled)
     },
     getTopBarItems(moduleEnabled) {
-      return [...topBarItems.values()]
-        .filter((item) => !moduleEnabled || moduleEnabled(item.moduleId))
-        .sort((a, b) => {
-          // `order` is optional now that nothing lists these (see the type); an
-          // omitted one sorts as 0, so a declared order still leads.
-          const order = (a.order ?? 0) - (b.order ?? 0)
-          return order === 0 ? a.id.localeCompare(b.id) : order
-        })
+      return listed(topBarItems, moduleEnabled)
     },
     getGlobalSurface(id) {
       return globalSurfaces.get(id)
     },
     getGlobalSurfaces(moduleEnabled) {
-      return [...globalSurfaces.values()]
-        .filter((surface) => !moduleEnabled || moduleEnabled(surface.moduleId))
-        .sort((a, b) => a.id.localeCompare(b.id))
+      return listed(globalSurfaces, moduleEnabled)
     },
     getModalSurface(id) {
       return modalSurfaces.get(id)
     },
     getModalSurfaces(moduleEnabled) {
-      return enabledModalSurfaces(moduleEnabled)
+      return listed(modalSurfaces, moduleEnabled)
     },
     getModalSurfaceLaunchers(moduleEnabled) {
-      const launchers: RegisteredModalSurfaceLauncher[] = []
-      for (const surface of enabledModalSurfaces(moduleEnabled)) {
-        if (!surface.launcher) continue
-        launchers.push({ ...surface.launcher, surfaceId: surface.id, moduleId: surface.moduleId })
-      }
-      return launchers
+      return listed(modalSurfaces, moduleEnabled).flatMap(({ launcher, id, moduleId }) =>
+        launcher ? [{ ...launcher, surfaceId: id, moduleId }] : [],
+      )
     },
     forgetModule(moduleId) {
       for (const [id, owner] of [...panelModules]) {
@@ -1975,70 +1366,21 @@ export function createRendererHost(): RendererKernel {
       owned(topBarItems)
       owned(globalSurfaces)
       owned(modalSurfaces)
-      for (const subscriber of [...moduleEventSubscribers])
-        if (subscriber.moduleId === moduleId) moduleEventSubscribers.delete(subscriber)
-      for (const watcher of [...moduleAppStateWatchers]) {
-        if (watcher.moduleId !== moduleId) continue
-        watcher.detach?.()
-        moduleAppStateWatchers.delete(watcher)
-      }
     },
     setModuleEnablementResolver(resolver) {
       moduleEnabledResolver = resolver
     },
     isModuleEnabled(moduleId) {
-      return moduleEnabledResolver ? moduleEnabledResolver(moduleId) : true
-    },
-    setWorkspaceModuleStateStore(store) {
-      workspaceModuleStateStore = store
-    },
-    setModuleAppStateStore(store) {
-      moduleAppStateStore = store
-      // Attach anything that watched before the store landed (a module's
-      // registerRenderer runs synchronously, this wiring a microtask later).
-      for (const watcher of moduleAppStateWatchers) attachModuleAppStateWatcher(watcher)
+      return !moduleIsDisabled(moduleId)
     },
     setModuleMethodCaller(caller) {
       moduleMethodCaller = caller
     },
-    setModuleEventSource(source) {
-      // One listener on the source, whoever subscribed and whenever. Re-wiring
-      // replaces the old attachment rather than stacking a second dispatcher.
-      detachModuleEventSource?.()
-      detachModuleEventSource = source(dispatchModuleEvent)
-    },
-    setWorkspaceResolver(resolver) {
-      workspaceResolver = resolver
-    },
-    setWorkspaceOpener(opener) {
-      workspaceOpener = opener
-    },
     setSurfaceOpener(opener) {
       surfaceOpener = opener
     },
-    setWorkingRootResolver(resolver) {
-      workingRootResolver = resolver
-    },
-    setWorkspaceFileWatcher(watcher) {
-      workspaceFileWatcher = watcher
-    },
     setTabFocuser(focuser) {
       tabFocuser = focuser
-    },
-    setChatRuntimeSource(source) {
-      chatRuntimeSource = source
-    },
-    setWorkspaceGitInfoSource(source) {
-      workspaceGitInfoSource = source
-    },
-    setWorkspaceListSource(source) {
-      workspaceListSource = source
-    },
-    setColorSchemeWatcher(watcher) {
-      colorSchemeWatcher = watcher
-    },
-    setModuleNotificationsWired(wired) {
-      moduleNotificationsWired = wired
     },
     setToastSink(sink) {
       toastSink = sink
@@ -2066,7 +1408,7 @@ export function createRendererHost(): RendererKernel {
         } catch (error) {
           console.error(`[modules] surface "${surface.id}" of module "${moduleId}" failed to land its view:`, error)
         }
-        opener.openGlobalSurface(surface.id)
+        opener(surface.id)
       }
     },
   }
@@ -2074,5 +1416,5 @@ export function createRendererHost(): RendererKernel {
 
 export type RendererModule = {
   manifest: CapabilityManifest
-  registerRenderer?: (host: InternalRendererHost) => void
+  registerRenderer?: (host: RendererHost) => void
 }

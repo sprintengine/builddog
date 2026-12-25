@@ -37,13 +37,10 @@ import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { Popover } from '../../ui/Popover'
 import { componentGestureId, isComponentControlSettled, useGestureRef } from './componentGestures'
 import { ComponentIcon } from './componentIcons'
-import { callbackOf, editAckOf, useComponents } from './componentsContext'
+import { booleanProp, callbackOf, isNode, useComponents } from './componentsContext'
 import { useHostValue } from './componentValue'
 
 type Props = { node: ComponentNode; path: string }
-
-const isNode = (child: ComponentChild, type?: string): child is ComponentNode =>
-  typeof child === 'object' && child.type !== 'Unsupported' && (type === undefined || child.type === type)
 
 const triggerOf = (menu: ComponentNode): ComponentNode | undefined =>
   menu.children.find((child): child is ComponentNode => isNode(child) && COMPONENT_MENU_TRIGGERS.has(child.type))
@@ -134,13 +131,10 @@ function useMenuOpen(node: ComponentNode): { open: boolean; setOpen: (next: bool
   const onOpenChange = callbackOf(node.props.onOpenChange)
   const held = node.props.open !== undefined || onOpenChange !== undefined
   const [own, setOwn] = useState(false)
-  const host = useHostValue<boolean>({
-    value: typeof node.props.open === 'boolean' ? node.props.open : undefined,
-    defaultValue: undefined,
+  const host = useHostValue<boolean>(node, {
+    value: booleanProp(node.props.open),
     fallback: false,
-    acked: editAckOf(node),
-    callback: onOpenChange,
-    send: (callback, next, edit) => view.send(callback, [next], edit),
+    on: node.props.onOpenChange,
   })
   if (!held) return { open: own, setOpen: setOwn, held }
   return {

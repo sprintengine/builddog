@@ -1,7 +1,6 @@
-// Tab focus and the chat runtime list for module renderers
-// (RendererHost.focusTab / listChatRuntimes). Ports are injected so the
-// contract is unit-testable; modules/index wires the real store, layout
-// helpers and CLI catalog at boot.
+// Tab focus for module renderers (RendererHost.focusTab). Ports are injected
+// so the contract is unit-testable; modules/index wires the real store and
+// layout helpers at boot.
 //
 // A surface's `tabs.focus` reaches only the chats that this window holds: the
 // views in its own window record, whichever machine each chat is on. A chat
@@ -11,8 +10,6 @@
 
 import { isSubagentRecord } from '../../../shared/agent-state'
 import type { ChatView } from '../../../shared/chat-views'
-import { conversationProviderForCli } from '../../../shared/conversation-harness'
-import type { ModuleChatRuntimeOption } from '../../../shared/modules/conversation-service'
 import type { Workspace, WorkspaceWindowState } from '../../../shared/workspace'
 import { chatViewByKey, workspaceOfChatView } from '../store/windowChatViews'
 
@@ -250,34 +247,4 @@ export function createWindowTabFocuser(deps: WindowTabFocusDeps): ModuleTabFocus
       return true
     },
   })
-}
-
-/** The slice of a CLI catalog row the chat runtime list reads. */
-export type ChatCatalogOption = {
-  value: string
-  label: string
-  installed?: boolean
-  modelSelection?: { options: ReadonlyArray<{ id: string; label?: string }> }
-}
-
-/**
- * The CLIs a chat can run on, from the same availability-filtered catalog the
- * shell's chat picker reads: only rows with a conversation runtime, ids and
- * labels only (origin tags and "New" marks are picker internals).
- */
-export function toModuleChatRuntimeOptions(
-  catalog: readonly ChatCatalogOption[],
-  lastSelectedCli: string | null,
-): ModuleChatRuntimeOption[] {
-  return catalog
-    .filter((option) => conversationProviderForCli(option.value) !== null)
-    .map((option) => ({
-      id: option.value,
-      label: option.label,
-      // The catalog is availability-filtered, so a row that is here is
-      // installed unless detection explicitly said otherwise.
-      available: option.installed !== false,
-      models: (option.modelSelection?.options ?? []).map((model) => ({ id: model.id, label: model.label ?? model.id })),
-      lastSelected: option.value === lastSelectedCli,
-    }))
 }

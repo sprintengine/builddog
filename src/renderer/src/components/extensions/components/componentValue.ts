@@ -11,9 +11,11 @@
 // subscribed again) has handled none of this window's edits, so the count
 // starts over with it, and its first render is the panel's word.
 
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 
-import { ComponentsContext } from './componentsContext'
+import { COMPONENT_EDIT_PROP } from '../../../../../../packages/extension-sdk/src/components/catalog'
+import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
+import { callbackOf, numberProp, useComponents } from './componentsContext'
 
 type HostValueState<T> = {
   local: T
@@ -26,19 +28,23 @@ type HostValueState<T> = {
   run: string
 }
 
-export function useHostValue<T>(options: {
-  value: T | undefined
-  defaultValue: T | undefined
-  fallback: T
-  /** The newest edit the panel had handled when it rendered this control. */
-  acked: number | undefined
-  /** The control's change callback; absent with a `value`, the control is read-only. */
-  callback: string | undefined
-  send: (callback: string, value: T, edit: number) => void
-}): { value: T; change: (next: T) => void; readOnly: boolean } {
-  const { value, callback, send } = options
-  const acked = options.acked ?? 0
-  const run = useContext(ComponentsContext)?.run ?? ''
+export function useHostValue<T>(
+  node: ComponentNode,
+  options: {
+    value: T | undefined
+    defaultValue?: T | undefined
+    fallback: T
+    /** The control's change callback prop; absent with a `value`, the control is read-only. */
+    on: unknown
+    /** What the callback is called with; absent, the value alone. */
+    args?: (value: T) => unknown[]
+  },
+): { value: T; change: (next: T) => void; readOnly: boolean } {
+  const { value } = options
+  const callback = callbackOf(options.on)
+  const acked = numberProp(node.props[COMPONENT_EDIT_PROP]) ?? 0
+  const view = useComponents()
+  const { run } = view
   const [state, setState] = useState<HostValueState<T>>(() => ({
     local: value ?? options.defaultValue ?? options.fallback,
     remote: value,
@@ -64,7 +70,7 @@ export function useHostValue<T>(options: {
       const edit = current.sent + 1
       current = { ...current, local: next, sent: Math.max(current.sent, edit) }
       setState((previous) => ({ ...previous, local: next, sent: Math.max(previous.sent, edit) }))
-      if (callback) send(callback, next, edit)
+      if (callback) view.send(callback, options.args?.(next) ?? [next], edit)
     },
   }
 }

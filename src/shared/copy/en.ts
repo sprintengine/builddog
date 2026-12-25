@@ -6322,6 +6322,7 @@ export const en = {
     },
     // src/renderer/src/modules/extension-contributions.tsx
     extensionContributions: {
+      tooltipFrom: (tooltip: string, extension: string) => `${tooltip}, from ${extension}`,
       notAvailableHere: (title: unknown) => `${title} is not available here.`,
       didNotRun: (title: unknown) => `${title} did not run.`,
       theExtensionsContributionsCouldNot: 'Couldn’t add what this extension provides.',
@@ -6342,14 +6343,10 @@ export const en = {
       terminalsAgentLaunchAndThe: 'Runs your terminals and agents. Everything else needs it, so it is always on.',
       agentRuntime: 'Agent Runtime',
     },
-    // src/renderer/src/modules/index.ts
-    index: {
-      noOpenWorkspace: (workspaceId: unknown) => `No open workspace "${workspaceId}".`,
-      theWorkspaceHasNoFolder: 'The workspace has no folder.',
-      workspaceGitInformationIsNot: 'Workspace git information is not available here.',
-    },
     // src/renderer/src/modules/ModuleContributionBoundary.tsx
     moduleContributionBoundary: {
+      couldNotBeDrawn: 'The contribution failed to render.',
+      crashed: (surface: string, message: string) => `${surface} crashed: ${message}`,
       hitAProblemAndStopped: (label: unknown) => `${label} hit a problem and stopped.`,
       from: (moduleId: unknown) => `From ${moduleId}`,
       tryAgain: 'Try again',
@@ -6360,8 +6357,6 @@ export const en = {
     },
     // src/renderer/src/modules/renderer-host.ts
     rendererHost: {
-      workspaceGitInformationIsNot: 'Workspace git information is not available yet.',
-      theWorkspaceSGitInformation: "The workspace's git information could not be read.",
       moduleDoesNotDeclareThe: (moduleId: unknown) =>
         `Extension "${moduleId}" was not approved for "conversation:own", so it cannot open a chat and send its prompt.`,
       moduleDeclaresNeitherChatDraft: (moduleId: unknown) =>
@@ -6427,17 +6422,12 @@ export const en = {
       modalSurfaceHasALauncher2: (id: unknown, letter: unknown) =>
         `Modal surface "${id}" has a launcher letter "${letter}"; it must be exactly one character.`,
       modalSurfaceHasALauncher3: (id: unknown) => `Modal surface "${id}" has a launcher without a Glyph component.`,
-      workspaceTypeIsNotRegistered: (typeId: unknown, moduleId: unknown) =>
-        `Workspace type "${typeId}" is not registered by module "${moduleId}".`,
-      extensionIsDisabled: (moduleId: unknown) => `Extension "${moduleId}" is disabled.`,
-      workspaceOpeningIsNotAvailable: 'Workspace opening is not available yet.',
       toastRequiresAPayloadObject: 'toast(...) requires a payload object.',
       toastToneMustBeNeutral: 'toast(...) tone must be "neutral", "accent", "good", "warn" or "error".',
       toastRequiresANonEmpty: 'toast(...) requires a non-empty message.',
       toastDetailMustBeA: 'toast(...) detail must be a string when provided.',
       toastActionMustBeLabel: 'toast(...) action must be { label, run } with a non-empty label.',
       globalSurface: 'Global surface',
-      workspaceFileWatch: 'Workspace file watch',
       tabFocus: 'Tab focus',
     },
     // src/renderer/src/modules/dev-tools-module.ts
@@ -6456,22 +6446,6 @@ export const en = {
     scheduledAgentsModule: {
       startAChatAgentWith: 'Start a chat agent with a prompt on a schedule.',
       scheduledAgents: 'Scheduled agents',
-    },
-    // src/renderer/src/modules/workspace-file-watch.ts
-    workspaceFileWatch: {
-      workspaceHasNoProjectFolder: (workspaceId: unknown) =>
-        `Workspace "${workspaceId}" has no project folder to watch (unknown, folderless, or not resolvable yet).`,
-      relativePathMustBeNonEmpty: 'relativePath must be a non-empty workspace-relative path.',
-      relativePathMustBeWorkspaceRelative: (relativePath: string) =>
-        `relativePath must be workspace-relative, got an absolute path: ${relativePath}`,
-      relativePathMustStayInside: (relativePath: string) =>
-        `relativePath must stay inside the workspace root: ${relativePath}`,
-    },
-    // src/renderer/src/modules/workspace-opener.ts
-    workspaceOpener: {
-      workspaceTypeIsUnavailableOr: (typeId: unknown) => `Workspace type "${typeId}" is unavailable or disabled.`,
-      workspaceTypeRequiresSetupAnd: (typeId: unknown) =>
-        `Workspace type "${typeId}" requires setup and cannot be opened without configuration.`,
     },
     // src/renderer/src/modules/extension-open-plan.ts
     extensionOpenPlan: {

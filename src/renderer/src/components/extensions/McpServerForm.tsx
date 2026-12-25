@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react'
 
 import type { McpServerInput, McpServerValue } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import type { McpServerConfig } from '../../../../shared/electron-api'
 import { shownArgumentLine } from '../../../../shared/mcp/argument-line'
 import { isWslHostId } from '../../../../shared/execution-host'
@@ -94,7 +95,7 @@ export function McpServerForm({
       if (result.ok) return onClose()
       setProblem(result.message)
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorMessage(error))
     }
     setSaving(false)
   }

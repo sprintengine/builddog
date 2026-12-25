@@ -18,8 +18,6 @@ const NONE: readonly DoorServer[] = []
 let servers = new Map<string, readonly DoorServer[]>()
 const listeners = new Set<() => void>()
 
-const keyOf = (extensionId: string, doorId: string): string => `${extensionId}\n${doorId}`
-
 /** Replace the whole list: for each extension and door, the servers that have it, in the window's order. */
 export function setDoorServers(next: ReadonlyMap<string, readonly DoorServer[]>): void {
   const before = servers
@@ -35,12 +33,12 @@ export function setDoorServers(next: ReadonlyMap<string, readonly DoorServer[]>)
 
 /** The key that `setDoorServers` files a door's servers under. */
 export function doorServersKey(extensionId: string, doorId: string): string {
-  return keyOf(extensionId, doorId)
+  return `${extensionId}\n${doorId}`
 }
 
 /** The other servers that have a door now. */
 export function getDoorServers(extensionId: string, doorId: string): readonly DoorServer[] {
-  return servers.get(keyOf(extensionId, doorId)) ?? NONE
+  return servers.get(doorServersKey(extensionId, doorId)) ?? NONE
 }
 
 export function subscribeDoorServers(listener: () => void): () => void {

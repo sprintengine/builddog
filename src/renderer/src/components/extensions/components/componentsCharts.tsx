@@ -12,6 +12,7 @@
 // long series costs the window a few elements rather than one for each point.
 
 import {
+  memo,
   useEffect,
   useId,
   useMemo,
@@ -78,6 +79,10 @@ function formatNumber(value: number, formats: NumberFormats): string {
 function withUnit(text: string, unit: unknown): string {
   if (typeof unit !== 'string' || unit === '') return text
   return unit === '%' ? `${text}%` : `${text} ${unit}`
+}
+
+function valueText(value: number | null, unit: unknown, formats: NumberFormats): string {
+  return value === null ? t.noValue : withUnit(formatNumber(value, formats), unit)
 }
 
 function xText(value: unknown, formats: NumberFormats): string {
@@ -273,8 +278,7 @@ export function ChartView({ node }: Props): JSX.Element {
     Math.max(Math.abs(scale.top), Math.abs(scale.bottom)) >= 10_000
       ? formats.compact.format(value)
       : tickFormat.format(value)
-  const formatValue = (value: number | null): string =>
-    value === null ? t.noValue : withUnit(formatNumber(value, formats), p.unit)
+  const formatValue = (value: number | null): string => valueText(value, p.unit, formats)
 
   const marks = series.map((each, seriesIndex) => {
     const color = seriesColor(seriesIndex)
@@ -298,7 +302,7 @@ export function ChartView({ node }: Props): JSX.Element {
     }
     const points = layers.map((row, index) => {
       const span = row[seriesIndex]
-      if (!span || (!stacked && valueOf(data[index]!, each.key) === null)) return null
+      if (!span) return null
       return [xAt(index), y(span[1])] as const
     })
     const lower = layers.map((row) => y(row[seriesIndex]?.[0] ?? 0))
@@ -495,32 +499,57 @@ export function ChartView({ node }: Props): JSX.Element {
           ))}
         </div>
       </div>
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <td />
-            {series.map((each) => (
-              <th key={each.key} scope="col">
-                {each.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((datum, index) => (
-            <tr key={index}>
-              <th scope="row">{xText(datum[xKey], formats)}</th>
-              {series.map((each) => (
-                <td key={each.key}>{formatValue(valueOf(datum, each.key))}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ChartTable label={label} data={data} series={series} xKey={xKey} unit={p.unit} formats={formats} />
     </figure>
   )
 }
+
+/**
+ * The records as a table that only a screen reader sees. Drawn again only when
+ * the data changes: the pointer moving along the plot does not format every
+ * value again.
+ */
+const ChartTable = memo(function ChartTable({
+  label,
+  data,
+  series,
+  xKey,
+  unit,
+  formats,
+}: {
+  label: string
+  data: Datum[]
+  series: Series[]
+  xKey: string
+  unit: unknown
+  formats: NumberFormats
+}): JSX.Element {
+  return (
+    <table className="sr-only">
+      <caption>{label}</caption>
+      <thead>
+        <tr>
+          <td />
+          {series.map((each) => (
+            <th key={each.key} scope="col">
+              {each.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((datum, index) => (
+          <tr key={index}>
+            <th scope="row">{xText(datum[xKey], formats)}</th>
+            {series.map((each) => (
+              <td key={each.key}>{valueText(valueOf(datum, each.key), unit, formats)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+})
 
 /** A series' key in the legend: its marker on a short line, or a swatch for bars. */
 function SeriesKey({ index, kind }: { index: number; kind: 'line' | 'area' | 'bar' }): JSX.Element {

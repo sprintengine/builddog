@@ -6,7 +6,7 @@ import { act } from 'react'
 import { afterEach, expect, test } from 'vitest'
 
 import { cb, click, draw, key, n, type Drawn } from './componentsTestKit'
-import { visibleColumns } from './componentsTable'
+import { TABLE_ROW_HEIGHT, visibleColumns } from './componentsTable'
 
 let drawn: Drawn | null = null
 afterEach(() => {
@@ -47,6 +47,8 @@ test('rows are drawn in the order given, booleans as a check mark', () => {
 
 test('a header click asks for a sort; the panel sorts', () => {
   drawn = draw(table({ sort: { column: 'name', direction: 'asc' } }))
+  // On the header cell itself, which is where a screen reader looks for it.
+  expect(drawn.host.querySelector('th')!.getAttribute('aria-sort')).toBe('ascending')
   const header = [...drawn.host.querySelectorAll('thead button')].find((each) => each.textContent?.startsWith('Name'))!
   click(header)
   expect(drawn.sent).toEqual([{ callback: 'sort', args: [{ column: 'name', direction: 'desc' }] }])
@@ -87,6 +89,18 @@ test('only the rows in view are drawn, and the end asks for more once per list',
   // The same length, sorted the other way, is another list.
   drawn.draw(table({ rows: rows(5).reverse(), hasMore: true, onLoadMore: cb('more') }))
   expect(asked()).toBe(2)
+})
+
+test('a table scrolled far down draws its rows when a filter leaves a few', () => {
+  drawn = draw(table({ rows: rows(2000), maxHeight: 'sm' }))
+  const region = drawn.host.querySelector<HTMLElement>('[data-component-table]')!
+  act(() => {
+    region.scrollTop = 1500 * TABLE_ROW_HEIGHT
+    region.dispatchEvent(new Event('scroll'))
+  })
+  expect(bodyRows(drawn.host).map((row) => row.dataset.rowKey)).toContain('r1500')
+  drawn.draw(table({ rows: rows(3), maxHeight: 'sm' }))
+  expect(bodyRows(drawn.host).map((row) => row.dataset.rowKey)).toEqual(['r0', 'r1', 'r2'])
 })
 
 test('paging waits while a page loads, shows it loading, and asks again for a page that failed', () => {

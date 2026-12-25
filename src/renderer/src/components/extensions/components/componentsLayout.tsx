@@ -14,15 +14,15 @@ import { ComponentIcon } from './componentIcons'
 import { useHostValue } from './componentValue'
 import {
   ALIGN,
-  callbackOf,
+  booleanProp,
   ColumnContext,
-  editAckOf,
   GAP,
   JUSTIFY,
   MARGIN,
   PADDING,
   PADDING_X,
   PADDING_Y,
+  stringProp,
   toneInk,
   toneSoft,
   useComponents,
@@ -32,7 +32,7 @@ type Props = { node: ComponentNode; path: string }
 
 export function StackView({ node, path }: Props): JSX.Element {
   const view = useComponents()
-  const align = typeof node.props.align === 'string' ? node.props.align : undefined
+  const align = stringProp(node.props.align)
   return (
     <div
       className={[
@@ -159,8 +159,8 @@ export function GridView({ node, path }: Props): JSX.Element {
 export function CardView({ node, path }: Props): JSX.Element {
   const view = useComponents()
   const titleId = useId()
-  const title = typeof node.props.title === 'string' ? node.props.title : undefined
-  const description = typeof node.props.description === 'string' ? node.props.description : undefined
+  const title = stringProp(node.props.title)
+  const description = stringProp(node.props.description)
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
@@ -217,15 +217,12 @@ export function TabsView({ node, path }: Props): JSX.Element {
   const prefix = useId().replace(/[^A-Za-z0-9_-]/gu, '')
   const tabs = tabsOf(node.children)
   const firstEnabled = tabs.find((tab) => !tab.props.disabled)
-  const callback = callbackOf(node.props.onChange)
-  const state = useHostValue<string>({
-    value: typeof node.props.value === 'string' ? node.props.value : undefined,
+  const state = useHostValue<string>(node, {
+    value: stringProp(node.props.value),
     defaultValue:
       typeof node.props.defaultValue === 'string' ? node.props.defaultValue : String(firstEnabled?.props.value ?? ''),
     fallback: '',
-    acked: editAckOf(node),
-    callback,
-    send: (id, value, edit) => view.send(id, [value], edit),
+    on: node.props.onChange,
   })
   const selected = tabs.find((tab) => tab.props.value === state.value) ?? firstEnabled
   // The tab's own segment of its content's path, and the key its content is drawn
@@ -265,14 +262,11 @@ export function TabsView({ node, path }: Props): JSX.Element {
 export function CollapsibleView({ node, path }: Props): JSX.Element {
   const view = useComponents()
   const region = useId()
-  const callback = callbackOf(node.props.onChange)
-  const state = useHostValue<boolean>({
-    value: typeof node.props.open === 'boolean' ? node.props.open : undefined,
-    defaultValue: typeof node.props.defaultOpen === 'boolean' ? node.props.defaultOpen : undefined,
+  const state = useHostValue<boolean>(node, {
+    value: booleanProp(node.props.open),
+    defaultValue: booleanProp(node.props.defaultOpen),
     fallback: false,
-    acked: editAckOf(node),
-    callback,
-    send: (id, value, edit) => view.send(id, [value], edit),
+    on: node.props.onChange,
   })
   return (
     <div className="flex min-w-0 flex-col">

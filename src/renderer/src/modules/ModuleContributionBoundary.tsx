@@ -15,6 +15,7 @@ import React from 'react'
 
 import { GhostButton, InlineNotice } from '../components/ui'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The last crash per module id, as the Settings module list reads it. A plain
 // map rather than store state: the list reads it when it renders, and a crash
@@ -29,13 +30,13 @@ export function getModuleContributionError(moduleId: string): string | undefined
 // The message is what the module threw, so it may carry a path from the
 // author's machine; keep the first line and bound it, like a load error.
 function describeError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   const firstLine = message.split('\n', 1)[0]!.trim()
-  return (firstLine || 'The contribution failed to render.').slice(0, 300)
+  return (firstLine || copy.modules.moduleContributionBoundary.couldNotBeDrawn).slice(0, 300)
 }
 
 export function reportModuleContributionError(moduleId: string, surface: string, error: unknown): void {
-  contributionErrors.set(moduleId, `${surface} crashed: ${describeError(error)}`)
+  contributionErrors.set(moduleId, copy.modules.moduleContributionBoundary.crashed(surface, describeError(error)))
   console.error(`[modules] module "${moduleId}" ${surface} crashed`, error)
 }
 

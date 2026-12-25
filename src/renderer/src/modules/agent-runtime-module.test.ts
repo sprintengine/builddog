@@ -3,7 +3,7 @@ import { afterEach, test, vi } from 'vitest'
 
 import type { AppNotification } from '../../../shared/workspace'
 import { agentRuntimeRendererModule } from './agent-runtime-module'
-import type { InternalRendererHost, NotificationActionProvider } from './renderer-host'
+import type { RendererHost, NotificationActionProvider } from './renderer-host'
 
 // The bell row for a first message that never reached its CLI gives the
 // message back; every other terminal row keeps the shell's generic Open.
@@ -15,7 +15,7 @@ vi.mock('../store/workspaceStore', () => ({
 
 function provider(source: string): NotificationActionProvider {
   const providers: NotificationActionProvider[] = []
-  const host = new Proxy({} as InternalRendererHost, {
+  const host = new Proxy({} as RendererHost, {
     get: (_target, key) =>
       key === 'registerNotificationActionProvider'
         ? (entry: NotificationActionProvider) => providers.push(entry)
@@ -47,7 +47,7 @@ test('a row with no settings target is offered no Open', () => {
 
 function terminalProvider(): NotificationActionProvider {
   const providers: NotificationActionProvider[] = []
-  const host = new Proxy({} as InternalRendererHost, {
+  const host = new Proxy({} as RendererHost, {
     get: (_target, key) =>
       key === 'registerNotificationActionProvider'
         ? (provider: NotificationActionProvider) => providers.push(provider)

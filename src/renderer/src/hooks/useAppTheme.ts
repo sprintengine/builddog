@@ -8,8 +8,6 @@ import { DEFAULT_CHAT_CONTRAST, effectiveWindowMaterial, normalizeChatContrast, 
 import { paintFor, rememberPaints, THEME_VARIABLE_NAMES, type ThemePaint } from '../utils/themePaint'
 import { servedThemesVersion, subscribeServedThemes } from '../utils/servedThemes'
 
-export type { ResolvedAppTheme }
-
 const LIGHT_MEDIA_QUERY = '(prefers-color-scheme: light)'
 
 function prefersLight(): boolean {
@@ -214,17 +212,12 @@ export function useAppTheme({ mirrorToMain = true }: { mirrorToMain?: boolean } 
   }, [mirrorToMain, theme, systemThemes])
 }
 
-// The two hook-free halves of `useResolvedColorScheme`, for readers that are
-// not inside the React tree — the module host's `watchColorScheme`, which
-// publishes this same answer to module code as a subscription. Kept here, next
-// to the hook, so there is one resolution rule rather than a second copy that
-// drifts.
-export function resolvedColorScheme(theme: AppTheme): ColorScheme {
+function resolvedColorScheme(theme: AppTheme): ColorScheme {
   return paintFor(resolveTheme(theme)).scheme
 }
 
 /** Fires on every OS light/dark switch; returns the unsubscriber. */
-export function subscribeSystemColorScheme(onChange: () => void): () => void {
+function subscribeSystemColorScheme(onChange: () => void): () => void {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return () => {}
   }
