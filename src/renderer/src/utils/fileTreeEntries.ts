@@ -1,5 +1,7 @@
 import { getGitEntry, normalizePathKey } from '../hooks/useGitStatus'
-import { isPathOrChild } from './paths'
+import { isPathOrChild, pathSeparatorFor } from './paths'
+
+export { movedTreePath, pathSeparatorFor } from './paths'
 
 // The pure half of the file tree: what a row is, how a directory listing
 // becomes rows, and how a path relates to the root it is shown under. Shared by
@@ -19,10 +21,6 @@ export type FileTreeEntry = {
 export type FileTreeRowModel = {
   entry: FileTreeEntry
   depth: number
-}
-
-export function pathSeparatorFor(path: string): '\\' | '/' {
-  return path.includes('\\') && !path.includes('/') ? '\\' : '/'
 }
 
 export function joinTreePath(parent: string, name: string): string {
@@ -305,14 +303,4 @@ export function splitTreePath(path: string): { directory: string; name: string }
   const index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   if (index < 0) return { directory: '', name: path }
   return { directory: index === 0 ? path.slice(0, 1) : path.slice(0, index), name: path.slice(index + 1) }
-}
-
-/**
- * Where a path is after `fromPath` was renamed or moved to `toPath`: the new
- * path for it or anything under it, the path itself otherwise.
- */
-export function movedTreePath(path: string, fromPath: string, toPath: string): string {
-  if (path === fromPath) return toPath
-  const prefix = `${fromPath}${pathSeparatorFor(fromPath)}`
-  return path.startsWith(prefix) ? `${toPath}${path.slice(fromPath.length)}` : path
 }

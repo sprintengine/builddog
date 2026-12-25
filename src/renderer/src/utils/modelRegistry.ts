@@ -1,5 +1,5 @@
 import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel, type IJsonTabNode } from 'flexlayout-react'
-import { basename, isPathOrChild, pathSeparatorFor } from './paths'
+import { basename, isPathOrChild, movedTreePath } from './paths'
 import { requestAgentReveal, setAgentRevealApplier, takeAgentReveal } from './pendingAgentReveals'
 import {
   isMeshConversationPane,
@@ -645,13 +645,6 @@ function getFileTabPath(node: TabNode): string | null {
   return typeof config?.filePath === 'string' ? config.filePath : null
 }
 
-function remapPath(path: string, fromPath: string, toPath: string): string {
-  if (path === fromPath) return toPath
-  const separator = pathSeparatorFor(fromPath)
-  const prefix = `${fromPath}${separator}`
-  return path.startsWith(prefix) ? `${toPath}${path.slice(fromPath.length)}` : path
-}
-
 export function focusFileTab(workspaceId: string, filePath: string): boolean {
   return focusTabWhere(workspaceId, (tab) => getFileTabPath(tab) === filePath)
 }
@@ -666,7 +659,7 @@ export function remapFileTabsForPath(workspaceId: string, fromPath: string, toPa
   })
   for (const tab of tabs) {
     const config = tab.getConfig() as { filePath: string }
-    const filePath = remapPath(config.filePath, fromPath, toPath)
+    const filePath = movedTreePath(config.filePath, fromPath, toPath)
     model.doAction(Actions.updateNodeAttributes(tab.getId(), { config: { ...config, filePath } }))
     model.doAction(Actions.renameTab(tab.getId(), basename(filePath)))
   }
