@@ -24,6 +24,7 @@
 //
 // No react-native import, so `node --test` can pin it.
 
+import type { ExtensionDoorNavEventName, ExtensionDoorNavEvents } from "../../../../packages/extension-sdk/src/door-nav";
 import type { JsonValue } from "../../../../packages/extension-sdk/src/json-value";
 import { extensionFrameMethod } from "../../../../packages/extension-sdk/src/services";
 import type {
@@ -34,6 +35,7 @@ import type {
   StudioModuleEvent,
 } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
+import { errorMessage } from "../../../../src/shared/errors";
 import {
   EXTENSION_FRAME_EVENTS,
   EXTENSION_FRAME_PROTOCOL,
@@ -62,7 +64,6 @@ export type DoorStudio = {
 export const DOOR_NAV = {
   set: "nav.set",
   select: "nav.select",
-  events: { select: "nav.select", create: "nav.create", menu: "nav.menu" },
 } as const;
 
 /** What a client method does on the phone, once the desktop admitted it. */
@@ -87,7 +88,6 @@ export type DoorHostOptions = {
   client: DoorHostClient;
   theme: () => ExtensionFrameTheme;
   locale: string;
-  onReady: (atEpochMs: number) => void;
   onFailed: (message: string) => void;
   /** The frame's document unloaded, or a second one loaded: whatever loads next must not inherit the bridge. */
   onLeft: () => void;
@@ -99,12 +99,8 @@ export type DoorHost = {
   receive(text: string): void;
   sendTheme(): void;
   push(topic: string, payload?: unknown): void;
-  /** The person chose a row of the door's navigation. */
-  select(id: string): void;
-  /** The person chose the row that makes a new one. */
-  create(): void;
-  /** The person chose an action from a row's menu. */
-  menu(id: string, action: string): void;
+  /** The person used the door's navigation: a row, the row that makes a new one, or an action of a row's menu. */
+  press<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): void;
   dispose(): void;
 };
 
@@ -141,10 +137,6 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
       });
   };
   const event = (name: string, payload: unknown) => post({ kind: "evt", event: name, payload });
-  const press = (name: string, payload: unknown) => {
-    if (greeted) event(name, payload);
-    else held.push([name, payload]);
-  };
 
   /** A client method that the desktop admitted, carried out here. */
   async function carryOut(method: string, params: unknown): Promise<unknown> {
@@ -201,14 +193,9 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
     try {
       answer(id, { result: await carryOut(method, params) });
     } catch (error) {
-      answer(id, { code: "invalid_params", message: error instanceof Error ? error.message : String(error) });
+      answer(id, { code: "invalid_params", message: errorMessage(error) });
     }
   }
-
-  const epoch = (payload: unknown): number | null => {
-    const at = (payload as { at?: unknown } | null)?.at;
-    return typeof at === "number" && Number.isFinite(at) ? at : null;
-  };
 
   return {
     receive(text) {
@@ -236,7 +223,7 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
       if (message.kind === "req" && id !== null && typeof message.method === "string") {
         waiting.add(id);
         void request(id, message.method, message.params).catch((error: unknown) =>
-          answer(id, { code: "unavailable", message: error instanceof Error ? error.message : String(error) }),
+          answer(id, { code: "unavailable", message: errorMessage(error) }),
         );
       } else if (message.kind === "cancel" && id !== null) {
         if (waiting.has(id)) cancelled.add(id);
@@ -245,9 +232,6 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
           event(EXTENSION_FRAME_EVENTS.hello, { theme: options.theme(), locale: options.locale, client: "phone" });
           greeted = true;
           for (const [name, payload] of held.splice(0)) event(name, payload);
-        } else if (message.event === EXTENSION_FRAME_EVENTS.surfaceReady) {
-          const at = epoch(message.payload);
-          if (at !== null) options.onReady(at);
         } else if (message.event === EXTENSION_FRAME_EVENTS.leaving) {
           alive = false;
           options.onLeft();
@@ -263,14 +247,9 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
     push(topic, payload) {
       event(EXTENSION_FRAME_EVENTS.push, payload === undefined ? { topic } : { topic, payload: payload as JsonValue });
     },
-    select(id) {
-      press(DOOR_NAV.events.select, { id });
-    },
-    create() {
-      press(DOOR_NAV.events.create, {});
-    },
-    menu(id, action) {
-      press(DOOR_NAV.events.menu, { id, action });
+    press(name, payload) {
+      if (greeted) event(name, payload);
+      else held.push([name, payload]);
     },
     dispose() {
       alive = false;

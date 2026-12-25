@@ -40,7 +40,7 @@ import {
   type StepDirection,
 } from "../boardLogic";
 import { callbackOf, isAwayItem } from "../panelLogic";
-import { ColumnContext, FooterContext, usePanelView } from "./context";
+import { ColumnContext, FooterContext, textProp, usePanelView } from "./context";
 import type { Measurable } from "./gestures";
 import { PanelIcon } from "./icons";
 import { useContextMenu, withoutContextMenu } from "./overlays";
@@ -335,13 +335,22 @@ export function BoardView({ node, path }: Props) {
   );
 }
 
+/** What a lane holds under its cards. */
+function LaneFeet({ node, path }: Props) {
+  const view = usePanelView();
+  return laneFeetOf(node).map((foot, index) => (
+    <View key={foot.key ?? `#${index}`} style={styles.foot}>
+      {view.renderChildren(foot.children, `${path}/foot:${foot.key ?? index}`)}
+    </View>
+  ));
+}
+
 /**
  * A lane as a group of the board's list: its name and count, pressed to fold
  * it, over its cards as rows. A row is not dragged on the phone, where the
  * drag would fight the page's own scroll: holding it offers "Move to".
  */
 function LaneGroup({ node, path }: Props) {
-  const view = usePanelView();
   const { colors } = useTheme();
   const [open, setOpen] = useState(node.props.defaultOpen !== false);
   const cards = cardsOf(node);
@@ -369,25 +378,17 @@ function LaneGroup({ node, path }: Props) {
             />
           ))
         : null}
-      {open
-        ? laneFeetOf(node).map((foot, index) => (
-            <View key={foot.key ?? `#${index}`} style={styles.foot}>
-              {view.renderChildren(foot.children, `${path}/foot:${foot.key ?? index}`)}
-            </View>
-          ))
-        : null}
+      {open ? <LaneFeet node={node} path={path} /> : null}
     </View>
   );
 }
 
 function LaneView({ node, path }: Props) {
-  const view = usePanelView();
   const board = useBoard();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const id = laneIdOf(node);
   const cards = cardsOf(node);
-  const feet = laneFeetOf(node);
   const open = accepts(node);
   const drag = board.drag;
   const over = drag && open && drag.over?.laneId === id ? drag.over.rawIndex : null;
@@ -425,11 +426,7 @@ function LaneView({ node, path }: Props) {
           <Text style={[typography.meta, styles.emptyText, { color: colors.textMuted }]}>{node.props.emptyText}</Text>
         ) : null}
       </View>
-      {feet.map((foot, index) => (
-        <View key={foot.key ?? `#${index}`} style={styles.foot}>
-          {view.renderChildren(foot.children, `${path}/foot:${foot.key ?? index}`)}
-        </View>
-      ))}
+      <LaneFeet node={node} path={path} />
     </View>
   );
 }
@@ -439,7 +436,13 @@ function CardFace({ node, path, lifted = false, row = false, icon }: Props & { l
   const view = usePanelView();
   const { colors, depth } = useTheme();
   const shown = withoutContextMenu(node);
-  const description = typeof node.props.description === "string" && node.props.description ? node.props.description : null;
+  const description = textProp(node.props.description);
+  const footer =
+    shown.length > 0 ? (
+      <FooterContext.Provider value={true}>
+        <View style={styles.footer}>{view.renderChildren(shown, `${path}/foot`)}</View>
+      </FooterContext.Provider>
+    ) : null;
   if (row)
     return (
       <View style={[styles.row, node.props.selected === true ? { backgroundColor: colors.bgSelected } : null]}>
@@ -453,11 +456,7 @@ function CardFace({ node, path, lifted = false, row = false, icon }: Props & { l
               {description}
             </Text>
           ) : null}
-          {shown.length > 0 ? (
-            <FooterContext.Provider value={true}>
-              <View style={styles.footer}>{view.renderChildren(shown, `${path}/foot`)}</View>
-            </FooterContext.Provider>
-          ) : null}
+          {footer}
         </View>
       </View>
     );
@@ -471,11 +470,7 @@ function CardFace({ node, path, lifted = false, row = false, icon }: Props & { l
     >
       <Text style={[typography.body, { color: colors.textPrimary, fontWeight: fontWeight.medium }]}>{String(node.props.title ?? "")}</Text>
       {description ? <Text style={[typography.meta, { color: colors.textMuted }]}>{description}</Text> : null}
-      {shown.length > 0 ? (
-        <FooterContext.Provider value={true}>
-          <View style={styles.footer}>{view.renderChildren(shown, `${path}/foot`)}</View>
-        </FooterContext.Provider>
-      ) : null}
+      {footer}
     </View>
   );
 }

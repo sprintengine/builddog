@@ -4,7 +4,7 @@
 // desktop's own `src/shared/cron.ts`.
 
 import { describeCronSchedule, nextCronRuns, parseCronSchedule } from "../../../../src/shared/cron";
-import { formatRunTimes, type ScheduleTime } from "./scheduleEditor";
+import { formatRunTimes, formatScheduleTime, parseScheduleTime, type ScheduleTime } from "./scheduleEditor";
 import { sendTimeWords } from "./sendTime";
 import { copy } from "../../../../src/shared/copy";
 
@@ -55,4 +55,12 @@ export function nextFreeTime(times: readonly ScheduleTime[]): ScheduleTime {
   let candidate = ((times[times.length - 1] ?? 8 * 60) + 60) % (24 * 60);
   while (times.includes(candidate)) candidate = (candidate + 60) % (24 * 60);
   return candidate;
+}
+
+/**
+ * The time that typed text stands for, in a field that held `from`: a bare
+ * hour keeps its AM/PM, and text that does not read is `from` itself.
+ */
+export function typedTime(text: string, from: ScheduleTime): ScheduleTime {
+  return parseScheduleTime(text, formatScheduleTime(from).meridiem) ?? from;
 }

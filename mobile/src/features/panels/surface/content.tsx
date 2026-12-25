@@ -22,7 +22,7 @@ import {
   relativeTimeTickMs,
   toneOf,
 } from "../panelLogic";
-import { ColumnContext, FooterContext, textOf, usePanelView } from "./context";
+import { ColumnContext, FooterContext, stringProp, textOf, textProp, usePanelView } from "./context";
 import { PhoneGesturesContext, isControlSettled, useGestureRef } from "./gestures";
 import { PanelIcon } from "./icons";
 
@@ -149,7 +149,7 @@ export function LinkView({ node, path }: Props) {
   const { colors } = useTheme();
   const gestures = useContext(PhoneGesturesContext);
   const inline = useContext(InlineContext);
-  const href = typeof node.props.href === "string" ? node.props.href : undefined;
+  const href = stringProp(node.props.href);
   const callback = callbackOf(node.props.onPress);
   const id = linkGestureId(node);
   const ref = useGestureRef(inline ? null : id);
@@ -201,7 +201,7 @@ export function MarkdownView({ node }: Props) {
 
 export function CodeViewView({ node }: Props) {
   const max = MAX_HEIGHT_POINTS[String(node.props.maxHeight ?? "md")];
-  const label = typeof node.props.label === "string" ? node.props.label : undefined;
+  const label = stringProp(node.props.label);
   const block = (
     <SourceBlock
       content={String(node.props.code ?? "")}
@@ -246,7 +246,7 @@ export function KeyValueView({ node }: Props) {
   const { colors } = useTheme();
   const items = (node.props.items ?? []) as KeyValueItem[];
   return (
-    <View accessibilityLabel={typeof node.props.label === "string" ? node.props.label : undefined} style={styles.keyValues}>
+    <View accessibilityLabel={stringProp(node.props.label)} style={styles.keyValues}>
       {items.map((item, index) => (
         <KeyValueRow key={`${index}:${item.label}`} item={item} first={index === 0} muted={colors.textMuted} />
       ))}
@@ -280,7 +280,7 @@ export function CalloutView({ node, path }: Props) {
   const { colors } = useTheme();
   const tone = toneOf(node.props.tone) ?? "neutral";
   const ink = tone === "neutral" ? colors.textMuted : colors[TONE_INK[tone]];
-  const icon = typeof node.props.icon === "string" ? node.props.icon : null;
+  const icon = stringProp(node.props.icon);
   return (
     <View style={[styles.callout, { backgroundColor: colors[TONE_SOFT[tone]] }]}>
       {icon ? <PanelIcon name={icon} color={ink} size={iconSize.sm} /> : null}
@@ -295,7 +295,7 @@ export function CalloutView({ node, path }: Props) {
 }
 
 export function SkeletonView({ node }: Props) {
-  const label = typeof node.props.label === "string" ? node.props.label : copy.phone.panels.loading;
+  const label = stringProp(node.props.label) ?? copy.phone.panels.loading;
   const shape = String(node.props.shape ?? "text");
   if (shape === "circle") return <SkeletonBlock label={label} style={{ width: 40, height: 40, borderRadius: radius.chip }} />;
   if (shape === "block") return <SkeletonBlock label={label} style={{ height: 96 }} />;
@@ -346,7 +346,7 @@ export function ProgressView({ node }: Props) {
 export function EmptyStateView({ node, path }: Props) {
   const view = usePanelView();
   const { colors } = useTheme();
-  const icon = typeof node.props.icon === "string" ? node.props.icon : null;
+  const icon = stringProp(node.props.icon);
   return (
     <View style={styles.empty}>
       {icon ? <PanelIcon name={icon} color={colors.textSubtle} size={iconSize.lg} /> : null}
@@ -378,7 +378,7 @@ export function RelativeTimeView({ node }: Props) {
   const footer = useContext(FooterContext);
   const ink = useToneInk(node.props.tone) ?? (node.props.muted === true || footer ? colors.textMuted : colors.textDefault);
   const at = typeof node.props.at === "number" ? node.props.at : 0;
-  const format = (typeof node.props.format === "string" ? node.props.format : "short") as RelativeTimeFormat;
+  const format = (stringProp(node.props.format) ?? "short") as RelativeTimeFormat;
   const style: TextStyle = inline ? { color: ink } : { ...(footer ? typography.meta : typography.body), color: ink };
   return <RelativeTimeText at={at} format={format} locale={view.locale} style={style} />;
 }
@@ -387,7 +387,7 @@ export function IconView({ node }: Props) {
   const { colors } = useTheme();
   const footer = useContext(FooterContext);
   const ink = useToneInk(node.props.tone);
-  const label = typeof node.props.label === "string" && node.props.label ? node.props.label : undefined;
+  const label = textProp(node.props.label);
   return (
     <PanelIcon
       name={String(node.props.name ?? "")}
@@ -403,7 +403,7 @@ export function IconView({ node }: Props) {
 export function AgentIconView({ node }: Props) {
   const footer = useContext(FooterContext);
   const cli = String(node.props.cli ?? "");
-  const model = typeof node.props.model === "string" ? node.props.model : undefined;
+  const model = stringProp(node.props.model);
   const words = model ? copy.extensions.components.componentsBoard.agent(cli, model) : cli;
   return <CliLogo cli={cli} size={footer ? iconSize.xs : iconSize.sm} label={words} />;
 }

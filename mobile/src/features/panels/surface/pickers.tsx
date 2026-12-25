@@ -11,27 +11,23 @@ import { ModelPickerSheet } from "../../conversations/ModelPickerSheet";
 import type { CliRuntime } from "../../conversations/launchLogic";
 import { keptEffort, modelLevels, newChatProviders } from "../../conversations/modelPickerLogic";
 import { formatScheduleTime, parseScheduleTime } from "../../scheduled/scheduleEditor";
-import { minutesOfDay, withMinutesOfDay } from "../../scheduled/sendTime";
+import { minutesOfDay, withDayOffset, withMinutesOfDay } from "../../scheduled/sendTime";
 import {
   callbackOf,
   dayWords,
   decodeAgentChoice,
   encodeAgentChoice,
   pickedAgentChoice,
-  shiftDays,
-  todayAt,
   withinBounds,
   type AgentChoice,
 } from "../panelLogic";
-import { editAckOf, useHostValue, usePanelView } from "./context";
+import { textProp, useNodeValue, usePanelView } from "./context";
 import { useNestedSheet } from "./nestedSheet";
 
 // A surface panel's AgentPicker and DateTimeInput on the phone, drawn with
 // the phone's own model picker and the schedule editor's time field.
 
 type Props = { node: ComponentNode; path: string };
-
-const text = (value: unknown): string | undefined => (typeof value === "string" && value ? value : undefined);
 
 /** The runtimes as a chat runs them: one whose chat takes no effort offers none. */
 function chatRuntimes(runtimes: readonly CliRuntime[]): CliRuntime[] {
@@ -49,20 +45,13 @@ export function AgentPickerView({ node }: Props) {
   const theme = useTheme();
   const { colors } = theme;
   const callback = callbackOf(node.props.onChange);
-  const given = text(node.props.cli);
-  const host = useHostValue<string>({
-    value: given
-      ? encodeAgentChoice({
-          cli: given,
-          ...(text(node.props.model) ? { model: text(node.props.model) } : {}),
-          ...(text(node.props.effort) ? { effort: text(node.props.effort) } : {}),
-        })
-      : undefined,
-    defaultValue: undefined,
+  const given = textProp(node.props.cli);
+  const model = textProp(node.props.model);
+  const effort = textProp(node.props.effort);
+  const host = useNodeValue(node, {
+    read: () => (given ? encodeAgentChoice({ cli: given, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }) : undefined),
     fallback: "",
-    acked: editAckOf(node),
-    callback,
-    send: (id, value, edit) => view.send(id, [decodeAgentChoice(value)], edit),
+    args: (value) => [decodeAgentChoice(value)],
   });
   const [open, setOpen] = useState(false);
   const providers = useMemo(() => newChatProviders(chatRuntimes(view.runtimes)), [view.runtimes]);
@@ -156,14 +145,7 @@ export function DateTimeInputView({ node }: Props) {
   const view = usePanelView();
   const theme = useTheme();
   const { colors } = theme;
-  const state = useHostValue<number | null>({
-    value: moment(node.props.value),
-    defaultValue: moment(node.props.defaultValue),
-    fallback: null,
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onChange),
-    send: (id, at, edit) => view.send(id, [at], edit),
-  });
+  const state = useNodeValue<number | null>(node, { read: moment, fallback: null });
   const min = typeof node.props.min === "number" ? node.props.min : undefined;
   const max = typeof node.props.max === "number" ? node.props.max : undefined;
   const label = String(node.props.label ?? "");
@@ -195,7 +177,7 @@ export function DateTimeInputView({ node }: Props) {
           accessibilityRole="button"
           accessibilityState={{ disabled: locked }}
           disabled={locked}
-          onPress={() => commit(todayAt(Date.now(), DEFAULT_MINUTES))}
+          onPress={() => commit(withMinutesOfDay(Date.now(), DEFAULT_MINUTES))}
           style={({ pressed }) => [styles.trigger, { borderColor: border }, pressed ? { backgroundColor: colors.bgHover } : null, locked ? styles.off : null]}
         >
           <Text style={[typography.meta, { color: colors.textMuted }]}>{copy.phone.panels.chooseDay}</Text>
@@ -203,11 +185,11 @@ export function DateTimeInputView({ node }: Props) {
       ) : (
         <View style={styles.dateRow}>
           <View style={[styles.day, raisedControl(theme), { borderColor: border }, locked ? styles.off : null]}>
-            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayBefore} direction="left" disabled={locked} onPress={() => commit(shiftDays(at, -1))} />
+            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayBefore} direction="left" disabled={locked} onPress={() => commit(withDayOffset(at, -1))} />
             <Text accessibilityLabel={t.day(label)} style={[typography.meta, styles.dayWords, { color: colors.textPrimary }]}>
               {dayWords(at, now, view.locale)}
             </Text>
-            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayAfter} direction="right" disabled={locked} onPress={() => commit(shiftDays(at, 1))} />
+            <DayStep label={copy.phone.scheduled.scheduleSheet.theDayAfter} direction="right" disabled={locked} onPress={() => commit(withDayOffset(at, 1))} />
           </View>
           <TimeOfDay
             minutes={minutesOfDay(at)}

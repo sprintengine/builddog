@@ -735,7 +735,6 @@ export function AppNavigator() {
               "residentId" in target ? navigation.navigate("Resident", target) : navigation.navigate("Conversation", target)
             }
             residents={residents}
-            onPruneRead={notices.prune}
             openedAt={openedAt}
             readIds={notices.readIds}
             chats={chats}
@@ -810,7 +809,7 @@ export function AppNavigator() {
             <WebTargetsScreen
               isRefreshing={isRefreshing}
               onBack={() => navigation.goBack()}
-              onOpen={(target) => void openWebTarget(target)}
+              onOpen={openWebTarget}
               onRefresh={refreshSnapshot}
               targets={readWebTargets(snapshot)}
             />

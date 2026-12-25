@@ -10,7 +10,7 @@ import { CheckIcon, ChevronIcon } from "../../../components/glyphs";
 import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../../theme/tokens";
 import { callbackOf, sliderIndex, sliderStops, sliderValue } from "../panelLogic";
-import { ColumnContext, editAckOf, textOf, useHostValue, usePanelView, usePress } from "./context";
+import { booleanProp, ColumnContext, numberProp, stringProp, textOf, textProp, useNodeValue, usePanelView, usePress } from "./context";
 import { useGestureRef } from "./gestures";
 import { PanelIcon } from "./icons";
 import { useNestedSheet } from "./nestedSheet";
@@ -74,7 +74,7 @@ export function ButtonView({ node }: Props) {
         accessibilityLabel={label}
         accessibilityRole="button"
         accessibilityState={{ disabled, ...(expanded !== undefined ? { expanded } : {}) }}
-        {...(typeof tooltip === "string" && tooltip ? { accessibilityHint: tooltip } : {})}
+        accessibilityHint={textProp(tooltip)}
         disabled={disabled}
         hitSlop={touchSlop(height, 0)}
         onPress={onPress}
@@ -111,7 +111,7 @@ export function IconButtonView({ node }: Props) {
         accessibilityLabel={label}
         accessibilityRole="button"
         accessibilityState={{ disabled, ...(expanded !== undefined ? { expanded } : {}) }}
-        {...(typeof node.props.tooltip === "string" && node.props.tooltip ? { accessibilityHint: node.props.tooltip } : {})}
+        accessibilityHint={textProp(node.props.tooltip)}
         disabled={disabled}
         hitSlop={touchSlop(box, box)}
         onPress={onPress}
@@ -132,7 +132,7 @@ export function IconButtonView({ node }: Props) {
 export function ListView({ node, path }: Props) {
   const view = usePanelView();
   return (
-    <View accessibilityLabel={typeof node.props.label === "string" ? node.props.label : undefined} accessibilityRole="list" style={styles.list}>
+    <View accessibilityLabel={stringProp(node.props.label)} accessibilityRole="list" style={styles.list}>
       {view.renderChildren(node.children, path)}
     </View>
   );
@@ -212,14 +212,6 @@ export function Labelled({ label, hidden, aside, children }: { label: string; hi
   );
 }
 
-/** How an edit of a value control reaches the panel: its value, then the edit's number. */
-function useValueSend(node: ComponentNode, change = "onChange") {
-  const view = usePanelView();
-  const callback = callbackOf(node.props[change]);
-  const send = (id: string, value: unknown, edit: number) => view.send(id, [value], edit);
-  return { view, callback, send };
-}
-
 export function useInputLook(invalid: boolean, disabled: boolean): TextStyle {
   const theme = useTheme();
   const { colors } = theme;
@@ -233,20 +225,13 @@ export function useInputLook(invalid: boolean, disabled: boolean): TextStyle {
 
 function TextFieldView({ node, multiline }: Props & { multiline: boolean }) {
   const { colors } = useTheme();
-  const { view, callback, send } = useValueSend(node);
-  const state = useHostValue<string>({
-    value: typeof node.props.value === "string" ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === "string" ? node.props.defaultValue : undefined,
-    fallback: "",
-    acked: editAckOf(node),
-    callback,
-    send,
-  });
+  const view = usePanelView();
+  const state = useNodeValue(node, { read: stringProp, fallback: "" });
   const submit = callbackOf(node.props.onSubmit);
   const label = String(node.props.label ?? "");
   const disabled = node.props.disabled === true;
   const look = useInputLook(node.props.invalid === true, disabled);
-  const rows = typeof node.props.rows === "number" ? node.props.rows : 3;
+  const rows = numberProp(node.props.rows) ?? 3;
   return (
     <Labelled label={label} hidden={node.props.labelHidden === true}>
       <TextInput
@@ -254,7 +239,7 @@ function TextFieldView({ node, multiline }: Props & { multiline: boolean }) {
         accessibilityState={{ disabled }}
         autoCapitalize={node.props.type === "password" ? "none" : "sentences"}
         editable={!disabled && !state.readOnly && !view.inert}
-        maxLength={typeof node.props.maxLength === "number" ? node.props.maxLength : undefined}
+        maxLength={numberProp(node.props.maxLength)}
         multiline={multiline}
         onChangeText={(next) => {
           if (!view.inert) state.change(next);
@@ -268,7 +253,7 @@ function TextFieldView({ node, multiline }: Props & { multiline: boolean }) {
               },
             }
           : {})}
-        placeholder={typeof node.props.placeholder === "string" ? node.props.placeholder : undefined}
+        placeholder={stringProp(node.props.placeholder)}
         placeholderTextColor={colors.textSubtle}
         secureTextEntry={node.props.type === "password"}
         style={[
@@ -293,15 +278,8 @@ export function TextareaView(props: Props) {
 
 export function SwitchView({ node }: Props) {
   const { colors } = useTheme();
-  const { view, callback, send } = useValueSend(node);
-  const state = useHostValue<boolean>({
-    value: typeof node.props.checked === "boolean" ? node.props.checked : undefined,
-    defaultValue: typeof node.props.defaultChecked === "boolean" ? node.props.defaultChecked : undefined,
-    fallback: false,
-    acked: editAckOf(node),
-    callback,
-    send,
-  });
+  const view = usePanelView();
+  const state = useNodeValue(node, { prop: "checked", read: booleanProp, fallback: false });
   const label = String(node.props.label ?? "");
   const disabled = node.props.disabled === true;
   return (
@@ -321,15 +299,8 @@ export function SwitchView({ node }: Props) {
 
 export function CheckboxView({ node }: Props) {
   const { colors } = useTheme();
-  const { view, callback, send } = useValueSend(node);
-  const state = useHostValue<boolean>({
-    value: typeof node.props.checked === "boolean" ? node.props.checked : undefined,
-    defaultValue: typeof node.props.defaultChecked === "boolean" ? node.props.defaultChecked : undefined,
-    fallback: false,
-    acked: editAckOf(node),
-    callback,
-    send,
-  });
+  const view = usePanelView();
+  const state = useNodeValue(node, { prop: "checked", read: booleanProp, fallback: false });
   const label = String(node.props.label ?? "");
   const disabled = node.props.disabled === true || state.readOnly || view.inert;
   return (
@@ -366,23 +337,16 @@ type OptionData = { value: string; label: string; description?: string; disabled
 /** A Select: a field that shows the choice, and a sheet of the options. */
 export function SelectView({ node }: Props) {
   const { colors } = useTheme();
-  const { view, callback, send } = useValueSend(node);
+  const view = usePanelView();
   const options = (node.props.options ?? []) as OptionData[];
-  const state = useHostValue<string>({
-    value: typeof node.props.value === "string" ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === "string" ? node.props.defaultValue : undefined,
-    fallback: "",
-    acked: editAckOf(node),
-    callback,
-    send,
-  });
+  const state = useNodeValue(node, { read: stringProp, fallback: "" });
   const [open, setOpen] = useState(false);
   const label = String(node.props.label ?? "");
   const disabled = node.props.disabled === true || state.readOnly || view.inert;
   if (open && disabled) setOpen(false);
   const sheet = useNestedSheet(open);
   const chosen = options.find((option) => option.value === state.value);
-  const placeholder = typeof node.props.placeholder === "string" ? node.props.placeholder : "";
+  const placeholder = stringProp(node.props.placeholder) ?? "";
   const look = useInputLook(false, node.props.disabled === true);
   return (
     <Labelled label={label} hidden={node.props.labelHidden === true}>
@@ -419,16 +383,9 @@ export function SelectView({ node }: Props) {
 
 export function RadioGroupView({ node }: Props) {
   const { colors } = useTheme();
-  const { view, callback, send } = useValueSend(node);
+  const view = usePanelView();
   const options = (node.props.options ?? []) as OptionData[];
-  const state = useHostValue<string>({
-    value: typeof node.props.value === "string" ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === "string" ? node.props.defaultValue : undefined,
-    fallback: "",
-    acked: editAckOf(node),
-    callback,
-    send,
-  });
+  const state = useNodeValue(node, { read: stringProp, fallback: "" });
   const label = String(node.props.label ?? "");
   const groupOff = node.props.disabled === true || state.readOnly || view.inert;
   const horizontal = node.props.orientation === "horizontal";
@@ -470,16 +427,9 @@ const THUMB = 24;
 /** A Slider: a track that a finger drags along its stops, and that a screen reader steps. */
 export function SliderView({ node }: Props) {
   const { colors } = useTheme();
-  const { view, callback, send } = useValueSend(node);
+  const view = usePanelView();
   const stops = sliderStops(node.props.min, node.props.max, node.props.step);
-  const state = useHostValue<number>({
-    value: typeof node.props.value === "number" ? node.props.value : undefined,
-    defaultValue: typeof node.props.defaultValue === "number" ? node.props.defaultValue : undefined,
-    fallback: stops.min,
-    acked: editAckOf(node),
-    callback,
-    send,
-  });
+  const state = useNodeValue(node, { read: numberProp, fallback: stops.min });
   const label = String(node.props.label ?? "");
   const disabled = node.props.disabled === true || state.readOnly || view.inert;
   const index = sliderIndex(stops, state.value);

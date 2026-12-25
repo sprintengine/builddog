@@ -370,12 +370,16 @@ test("the chat list reads after a real spell away, or after a short one that let
   assert.equal(calls.revalidate, atStart + 2, "and only once");
 });
 
-test("the desktop's browser tabs are polled only while the app is in front", async () => {
+test("a paired desktop's Settings sections are polled only while the app is in front", async () => {
   const appState = fakeAppState();
   const clock = { now: 0 };
   let reads = 0;
   let poll = null;
-  const tabs = load("src/features/settings/DesktopBrowserTabs.tsx", {
+  const ask = async () => {
+    reads++;
+    return { ok: true, data: {} };
+  };
+  const section = load("src/features/settings/useDesktopAnswer.ts", {
     appState,
     clock,
     globals: {
@@ -386,18 +390,13 @@ test("the desktop's browser tabs are polled only while the app is in front", asy
       clearInterval: () => undefined,
     },
     stubs(name) {
-      if (name.endsWith("/api/desktopReads"))
-        return {
-          readDesktopBrowserTabs: async () => {
-            reads++;
-            return { ok: true, data: { tabs: [], canClose: false } };
-          },
-        };
       if (name.endsWith("/api/desktopStudio")) return { studioTargetOf: (session) => session };
       return null;
     },
   });
-  tabs.render(tabs.exports.DesktopBrowserTabs, { session: { baseUrl: "https://example.ts.net", deviceToken: "token" } });
+  section.render(({ session }) => section.exports.useDesktopAnswer(session, ask, 10_000), {
+    session: { baseUrl: "https://example.ts.net", deviceToken: "token" },
+  });
   await settle();
   assert.equal(reads, 1, "read when shown");
   poll();

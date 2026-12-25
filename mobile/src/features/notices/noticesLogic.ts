@@ -27,8 +27,6 @@ import { copy } from "../../../../src/shared/copy";
  */
 export type NoticeLane = "needs-you" | "can-wait";
 
-export type NoticeKind = "chat-waiting" | "chat-finished" | "resident-waiting";
-
 export interface Notice {
   /**
    * Stable across reads, because the read set is stored against it: a notice
@@ -36,7 +34,6 @@ export interface Notice {
    */
   id: string;
   lane: NoticeLane;
-  kind: NoticeKind;
   title: string;
   /** The one muted line under the title. */
   message: string | null;
@@ -87,7 +84,6 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
       notices.push({
         id: `chat-waiting:${key}`,
         lane: "needs-you",
-        kind: "chat-waiting",
         title: thread.phase === "waiting_for_approval" ? copy.phone.notices.noticesLogic.needsApproval(title) : copy.phone.notices.noticesLogic.askedAQuestion(title),
         message: null,
         context,
@@ -107,7 +103,6 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
         // the same turn.
         id: `chat-finished:${key}:${ended}`,
         lane: "can-wait",
-        kind: "chat-finished",
         title: copy.phone.notices.noticesLogic.finished(title),
         message: null,
         context,
@@ -124,7 +119,6 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
     notices.push({
       id: `resident-waiting:${deviceId}:${resident.id}`,
       lane: "needs-you",
-      kind: "resident-waiting",
       title: copy.phone.residents.notice.needsYou(resident.name),
       message: resident.needs,
       context: null,
@@ -169,14 +163,11 @@ export function bellCount(lanes: NoticeLanes): number {
 }
 
 /**
- * The read set, pruned to notices that still exist.
- *
- * Without this the set grows forever and a recycled id would arrive already
- * read. Pruning against the live notices is exact: a notice that is gone can
- * never come back under the same id, because every finished notice's id
- * carries the instant it was derived from.
+ * The read set, without the notices that a day has taken off the bell, so it
+ * cannot grow forever. The age is in the id itself. What is listed now says
+ * nothing about it: a desktop that is asleep lists no chats, and its notices
+ * come back with it.
  */
-export function pruneReadIds(readIds: readonly string[], notices: readonly Notice[]): string[] {
-  const live = new Set(notices.map((notice) => notice.id));
-  return readIds.filter((id) => live.has(id));
+export function pruneReadIds(readIds: readonly string[], now: number): string[] {
+  return readIds.filter((id) => now - Number(id.slice(id.lastIndexOf(":") + 1)) < CHAT_EARLIER_AFTER_MS);
 }
