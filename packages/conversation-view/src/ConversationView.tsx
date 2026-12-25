@@ -164,7 +164,9 @@ function decisionLabel(row: ConversationDecisionRow): string {
   return `${status === 'pending' ? 'Waiting for an answer' : DECISION_VERB[status]}: ${row.entry.summary}`
 }
 
-function Row({
+// A row that did not change keeps its identity between tokens, so only the one
+// being written reads its prose again.
+const Row = React.memo(function Row({
   row,
   assistantName,
   onLink,
@@ -257,4 +259,4 @@ function Row({
     default:
       return null
   }
-}
+})
