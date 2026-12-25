@@ -12,8 +12,8 @@ import {
   scanSource,
   scanSourceMarked,
   sentenceLike,
-  toPosix,
 } from '../report-copy.mjs'
+import { toPosix } from '../lib/source-files.mjs'
 
 let failures = 0
 function probe(name, fn) {
