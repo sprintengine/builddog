@@ -135,16 +135,19 @@ export type ConnectOptions = {
    * made again. A socket a sleeping machine left half-open never closes by
    * itself; this is how it is found. `false` turns it off.
    *
-   * While Studio owes an answer (a request, or a stream just opened) and
-   * nothing at all has been heard for 3 s since it was asked, the ping goes
-   * out then rather than at the end of `intervalMs`. It has the same
-   * `timeoutMs`, so a slow request on a line that works is only pinged.
+   * With `whileWaiting`, when Studio owes an answer (a request, or a stream
+   * just opened) and nothing at all has been heard for 3 s since it was asked,
+   * the ping goes out then rather than at the end of `intervalMs`. It has the
+   * same `timeoutMs`, so a slow request on a line that works is only pinged.
+   * Leave it off for a client that shows terminals: a server that has not yet
+   * noticed the old socket go keeps a terminal's output on it, so a connection
+   * made again that soon is sent none.
    *
    * `wakeTimeoutMs` is how long a wake's ping may go unanswered; absent, it is
    * `timeoutMs`. It is for a client whose sockets rarely outlive a sleep, such
    * as a phone's.
    */
-  heartbeat?: false | { intervalMs?: number; timeoutMs?: number; wakeTimeoutMs?: number }
+  heartbeat?: false | { intervalMs?: number; timeoutMs?: number; wakeTimeoutMs?: number; whileWaiting?: boolean }
   /**
    * How long a read may go unanswered before it is refused `timeout`, waiting
    * through a reconnect included. A mutation waits for its answer however long
@@ -358,6 +361,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
           intervalMs: options.heartbeat?.intervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS,
           timeoutMs: options.heartbeat?.timeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS,
           wakeTimeoutMs: options.heartbeat?.wakeTimeoutMs,
+          whileWaiting: options.heartbeat?.whileWaiting === true,
         }
   const readTimeoutMs = options.readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS
 
@@ -689,12 +693,14 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         }, heartbeat.timeoutMs),
       )
     }
-    pingEarly = () => {
-      if (pinging || paused || state !== 'open' || transport !== watched) return
-      if (Date.now() - droppedEarlyAt < EARLY_DROP_EVERY_MS) return
-      if ([...requests.values()].some((pending) => pending.long)) return
-      if (heartbeatTimer) clearTimeout(heartbeatTimer)
-      ping(true)
+    if (heartbeat.whileWaiting) {
+      pingEarly = () => {
+        if (pinging || paused || state !== 'open' || transport !== watched) return
+        if (Date.now() - droppedEarlyAt < EARLY_DROP_EVERY_MS) return
+        if ([...requests.values()].some((pending) => pending.long)) return
+        if (heartbeatTimer) clearTimeout(heartbeatTimer)
+        ping(true)
+      }
     }
     heartbeatTimer = quietly(setTimeout(check, heartbeat.intervalMs))
   }
