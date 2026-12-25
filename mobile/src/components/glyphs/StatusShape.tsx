@@ -15,7 +15,7 @@ import { LifecycleGlyph } from "./LifecycleGlyph";
 //   danger  — the failed ring with ×
 //   neutral — a ring with a bar, drawn on the lifecycle ring's geometry
 //
-// Working is not a status shape; it is the WorkingMark (StatusDot draws it).
+// Working is not a status shape; it is the WorkingMark.
 
 export type StatusShapeTone = "neutral" | "good" | "warn" | "danger";
 

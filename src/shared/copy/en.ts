@@ -8898,7 +8898,6 @@ export const en = {
       // mobile/src/api/chatLifecycle.ts
       chatLifecycle: {
         desktopCannotMove: "This desktop can't move chats yet. Update BuildDog there first.",
-        theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
       },
       // mobile/src/api/conversationLaunch.ts
       conversationLaunch: {
@@ -8953,7 +8952,6 @@ export const en = {
       scheduledAgents: {
         scheduledAgent: 'Scheduled agent',
         theDesktopDidNotConfirm: 'The desktop didn’t confirm the schedule.',
-        theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
         sun: 'Sun',
         mon: 'Mon',
         tue: 'Tue',
@@ -8992,10 +8990,6 @@ export const en = {
         theDesktopAnswered: (status: unknown) => `The desktop sent an unexpected response (HTTP ${status}).`,
         thisDeviceIsNoLonger: 'This device is no longer paired with the desktop.',
       },
-      // mobile/src/api/desktopReads.ts
-      desktopReads: {
-        theDesktopDidNotAnswer: 'The desktop didn’t answer in time.',
-      },
       // mobile/src/api/desktopStudio.ts
       desktopStudio: {
         theDesktopDidNotAnswer: 'The desktop didn’t answer. Is Tailscale running on both devices?',
@@ -9025,10 +9019,6 @@ export const en = {
       // mobile/src/components/Popout.tsx
       popout: {
         backFrom: (page: string) => `Back from ${page}`,
-      },
-      // mobile/src/components/Chip.tsx
-      chip: {
-        saysTheFullName: 'Shows the full name.',
       },
       // mobile/src/components/CopyButton.tsx
       copyButton: {
@@ -9104,29 +9094,6 @@ export const en = {
         // mobile/src/components/glyphs/AgentGlyph.tsx
         agentGlyph: {
           agentWorking: 'Agent working',
-          // mobile/src/components/glyphs/agentGlyph/characters.tsx
-          characters: {
-            robot: 'Robot',
-            bubble: 'Bubble',
-            octopus: 'Octopus',
-            owl: 'Owl',
-            ghost: 'Ghost',
-            pumpkin: 'Pumpkin',
-            blackCat: 'Black cat',
-            elf: 'Elf',
-            santa: 'Santa',
-          },
-        },
-        // mobile/src/components/glyphs/machineMarks.ts
-        machineMarks: {
-          laptop: 'Laptop',
-          desktop: 'Desktop',
-          mini: 'Mini',
-          tower: 'Tower',
-          server: 'Server',
-          cloudVM: 'Cloud VM',
-          container: 'Container',
-          board: 'Board',
         },
       },
       // mobile/src/components/ScreenHeader.tsx
@@ -9140,10 +9107,6 @@ export const en = {
       // mobile/src/components/BuildDogLogo.tsx
       buildDogLogo: {
         buildDog: 'BuildDog',
-      },
-      // mobile/src/components/StaleSnapshotBanner.tsx
-      staleSnapshotBanner: {
-        showingTheLastUpdate: 'Showing the last update',
       },
       // mobile/src/components/Toast.tsx
       toast: {
@@ -10454,13 +10417,6 @@ export const en = {
         sessionExpired: 'Session expired',
         revokedThisDevice: 'Access removed',
         pairAgain: 'Pair again',
-      },
-    },
-    navigation: {
-      // mobile/src/navigation/SessionDataProvider.tsx
-      sessionDataProvider: {
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
-        theDesktopDidNotAnswer2: 'The desktop didn’t respond.',
       },
     },
     notices: {

@@ -1,11 +1,8 @@
 import { type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
-import { useToast } from "./Toast";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { monoFontFamily } from "../theme/fonts";
 import { radius, space, typography, type Theme } from "../theme/tokens";
-import { copy } from "../../../src/shared/copy";
 
 /**
  * The chip: a glyph and a short name in a rounded 22pt slab.
@@ -19,66 +16,15 @@ import { copy } from "../../../src/shared/copy";
  * the priority and the chips are its footnote. The design called for 11.5pt;
  * the ramp's 11 is the step, and half a point is below the rendering floor.
  */
-export function Chip({
-  icon,
-  label,
-  mono = false,
-  trailing,
-  accessibilityLabel,
-  expandable = false,
-}: {
-  icon?: ReactNode;
-  label: string;
-  /** Branch names and paths are code, so they set in the mono family. */
-  mono?: boolean;
-  /** Drawn after the label, inside the slab. */
-  trailing?: ReactNode;
-  accessibilityLabel?: string;
-  /**
-   * Tapping says the whole thing (a chip on a 390pt header
-   * clips, and the clipped half is often the half that identifies it).
-   *
-   * Only for chips that are NOT inside a pressable row. A chip in a list sits
-   * on a row whose whole job is to open what it lists, and a nested
-   * target there would eat taps meant for it — so those chips stay inert and
-   * their full text reaches a screen reader through the row's own label.
-   */
-  expandable?: boolean;
-}) {
+export function Chip({ icon, label }: { icon?: ReactNode; label: string }) {
   const styles = useThemedStyles(createStyles);
-  const toast = useToast();
-
-  const body = (
-    <>
+  return (
+    <View accessibilityLabel={label} accessibilityRole="text" style={styles.chip}>
       {icon}
-      <Text numberOfLines={1} style={[styles.label, mono ? styles.mono : null]}>
+      <Text numberOfLines={1} style={styles.label}>
         {label}
       </Text>
-      {trailing}
-    </>
-  );
-
-  if (!expandable) {
-    return (
-      <View accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="text" style={styles.chip}>
-        {body}
-      </View>
-    );
-  }
-
-  return (
-    <Pressable
-      accessibilityHint={copy.phone.components.chip.saysTheFullName}
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityRole="button"
-      // The phone's tooltip is the toast: it is the surface the app already
-      // has for "one line, then gone", and a hover-shaped tooltip has no
-      // gesture on a touch screen.
-      onPress={() => toast.show(label)}
-      style={({ pressed }) => [styles.chip, pressed ? styles.chipPressed : null]}
-    >
-      {body}
-    </Pressable>
+    </View>
   );
 }
 
@@ -98,15 +44,9 @@ const createStyles = ({ colors }: Theme) =>
       flexShrink: 1,
       minWidth: 0,
     },
-    chipPressed: {
-      backgroundColor: colors.controlFillPressed,
-    },
     label: {
       ...typography.micro,
       color: colors.textDefault,
       flexShrink: 1,
-    },
-    mono: {
-      fontFamily: monoFontFamily,
     },
   });

@@ -3,7 +3,7 @@
 // react-native-svg — so `node --test` can load it and enforce the WCAG 1.4.11
 // contrast floor on every state/surface pair.
 //
-// Traces ../multicode/src/renderer/src/components/ui/LifecycleGlyph.tsx.
+// The shapes are the desktop's (src/renderer/src/components/ui/LifecycleGlyph.tsx).
 import type { ThemeColors } from "../../theme/tokens";
 
 // One shape-coded lifecycle vocabulary.
@@ -16,19 +16,10 @@ export type LifecycleState =
   | "ready"
   | "in_progress"
   | "paused"
-  | "review"
   | "needs_input"
-  /** A filed evidence record — a document mark with a tick. Read-only. */
-  | "recorded"
   | "done"
   /** Cancelled work — kept on the record, never a lane of its own. */
   | "canceled"
-  /** Approved by policy, not a human hand: the `done` check on an outline ring. */
-  | "approved_auto"
-  /** Complete, sitting on a branch — a green git fork. */
-  | "done_unmerged"
-  /** Complete and merged — the same fork in merged-purple. */
-  | "done_merged"
   | "archived"
   | "failed";
 
@@ -45,16 +36,10 @@ export const LIFECYCLE_TONE: Record<LifecycleState, keyof ThemeColors> = {
   // Paused is a held run, not a live one: neutral ink, never the green that
   // signals "happening right now".
   paused: "textSubtle",
-  review: "toneGood",
   needs_input: "toneWarn",
-  // Recorded evidence is neutral, not a status the user must act on.
-  recorded: "textSubtle",
   done: "toneGood",
   // Canceled work is history, not attention: disabled ink like archived.
   canceled: "textDisabled",
-  approved_auto: "toneGood",
-  done_unmerged: "toneGood",
-  done_merged: "toneMerged",
   archived: "textDisabled",
   failed: "toneError",
 };

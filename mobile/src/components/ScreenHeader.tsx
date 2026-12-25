@@ -13,10 +13,8 @@ import { copy as appCopy } from "../../../src/shared/copy";
 /** What a screen stands on: the page, the conversation's ground, or a painting. */
 export type ScreenGround = "app" | "agent" | PaintingKind;
 
-interface ScreenHeaderProps {
+export interface ScreenHeaderProps {
   title?: string;
-  /** Kind or scope above the title, on detail screens. */
-  eyebrow?: string;
   /** Item count beside the title. Right-weighted, tabular. */
   count?: number;
   /** Present only on pushed screens; the stack owns the gesture, this owns the tap. */
@@ -28,16 +26,9 @@ interface ScreenHeaderProps {
   monogram?: boolean;
   /**
    * A line under the title, for the chips a thread carries — the project, the
-   * desktop. It sits BELOW the title
-   * where `eyebrow` sits above it, because these chips qualify the title rather
-   * than classify it.
+   * desktop.
    */
   subtitle?: ReactNode;
-  /**
-   * `nav` is the 17pt bar title every pushed screen wears. `large` is the 24pt
-   * one a root screen wears where it has no monogram.
-   */
-  titleScale?: "nav" | "large";
   /** Drop the hairline under the bar — for a screen whose own big title follows. */
   flush?: boolean;
   /**
@@ -61,14 +52,12 @@ interface ScreenHeaderProps {
  */
 export function ScreenHeader({
   title,
-  eyebrow,
   count,
   onBack,
   backLabel,
   trailing,
   monogram,
   subtitle,
-  titleScale = "nav",
   flush = false,
   ground = "app",
   overlay,
@@ -77,7 +66,7 @@ export function ScreenHeader({
   const insets = useSafeAreaInsets();
 
   const painted = ground !== "app" && ground !== "agent";
-  const hasContent = Boolean(title || eyebrow || onBack || trailing || monogram || subtitle);
+  const hasContent = Boolean(title || onBack || trailing || monogram || subtitle);
 
   return (
     <View
@@ -105,18 +94,9 @@ export function ScreenHeader({
               phone it shrank to nothing and the buttons covered the mark. */}
           <View style={[styles.copy, monogram ? { minWidth: FIGURE_SIZE } : null]}>
             {monogram ? <BuildDogMark /> : null}
-            {eyebrow ? (
-              <Text numberOfLines={1} style={styles.eyebrow}>
-                {eyebrow}
-              </Text>
-            ) : null}
             {title ? (
               <View style={styles.titleRow}>
-                <Text
-                  accessibilityRole="header"
-                  numberOfLines={1}
-                  style={[styles.title, titleScale === "large" ? styles.titleLarge : null]}
-                >
+                <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
                   {title}
                 </Text>
                 {typeof count === "number" ? <Text style={styles.count}>{count}</Text> : null}
@@ -172,11 +152,6 @@ const createStyles = ({ colors }: Theme) =>
       alignItems: "baseline",
       gap: space.sm,
     },
-    eyebrow: {
-      color: colors.textMuted,
-      fontSize: typography.meta.fontSize,
-      fontWeight: fontWeight.medium,
-    },
     title: {
       flexShrink: 1,
       color: colors.textPrimary,
@@ -184,11 +159,6 @@ const createStyles = ({ colors }: Theme) =>
       fontWeight: fontWeight.emphasis,
       lineHeight: 22,
       letterSpacing: -0.2,
-    },
-    titleLarge: {
-      fontSize: 24,
-      lineHeight: 30,
-      letterSpacing: -0.3,
     },
     // A column, so what the line holds is held to the title's width and
     // truncates there: in a row it kept its own width, and ran on under the

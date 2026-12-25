@@ -15,23 +15,9 @@ import { copy } from "../../../../src/shared/copy";
 export function ConversationLinkScreen({
   target,
   onBack,
-  onPairAgain,
   ...navigation
-}: Pick<
-  Parameters<typeof ConversationScreen>[0],
-  | "onOpenAgents"
-  | "onOpenAgent"
-  | "onOpenSubagent"
-  | "onOpenPlan"
-  | "onOpenChanges"
-  | "onOpenEditorShown"
-  | "onOpenFile"
-  | "onOpenChat"
-  | "onOpenPanel"
-> & {
+}: Omit<Parameters<typeof ConversationScreen>[0], "deviceId" | "thread"> & {
   target: ConversationLink;
-  onBack: () => void;
-  onPairAgain?: () => void;
 }) {
   const { sessions } = useSessionData();
   const theme = useTheme();
@@ -94,7 +80,6 @@ export function ConversationLinkScreen({
         deviceId={target.deviceId}
         thread={thread}
         onBack={onBack}
-        onPairAgain={onPairAgain}
         {...navigation}
       />
     );

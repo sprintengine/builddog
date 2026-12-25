@@ -2,9 +2,8 @@ import { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { FocusRing, useFocusRing } from "./FocusRing";
-import { ChevronIcon, iconSize, StatusShape } from "./glyphs";
-import { WorkingMark } from "./WorkingMark";
-import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
+import { ChevronIcon, iconSize, StatusShape, type StatusShapeTone } from "./glyphs";
+import { useThemedStyles } from "../theme/ThemeProvider";
 import { radius, raisedCard, space, typography, type Theme, fontWeight } from "../theme/tokens";
 
 /**
@@ -21,17 +20,12 @@ export function Card({
   children,
   variant = "default",
   style,
-  ringTone,
 }: {
   children: ReactNode;
   variant?: "default" | "hero" | "list";
   style?: StyleProp<ViewStyle>;
-  /** A status ring in place of the neutral one — the needs-input card wears `warn`. */
-  ringTone?: "warn" | "danger";
 }) {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const ring = ringTone === "warn" ? colors.toneWarn : ringTone === "danger" ? colors.toneError : undefined;
 
   return (
     <View
@@ -39,7 +33,6 @@ export function Card({
         styles.card,
         variant === "hero" ? styles.hero : null,
         variant === "list" ? styles.list : null,
-        ring ? { borderColor: ring } : null,
         style,
       ]}
     >
@@ -153,8 +146,7 @@ export function CardRow({
 
 /**
  * A row's status, as a shape: a check disc for good, a ring with ! for warn, a
- * ring with × for danger, a ring with a bar for neutral, and the working mark
- * for live. The name outlived the 6px dot it used to draw, which the desktop
+ * ring with × for danger, and a ring with a bar for neutral. The name outlived the 6px dot it used to draw, which the desktop
  * ruled out on 2026-09-28: a disc has no shape, so every tone was the same
  * circle and working read like waiting.
  *
@@ -163,12 +155,12 @@ export function CardRow({
 export function StatusDot({
   tone = "neutral",
 }: {
-  tone?: "neutral" | "live" | "good" | "warn" | "danger";
+  tone?: StatusShapeTone;
 }) {
   const styles = useThemedStyles(createStyles);
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.status}>
-      {tone === "live" ? <WorkingMark /> : <StatusShape tone={tone} size={iconSize.xs} />}
+      <StatusShape tone={tone} size={iconSize.xs} />
     </View>
   );
 }

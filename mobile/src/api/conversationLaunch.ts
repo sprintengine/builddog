@@ -10,6 +10,7 @@ import {
   type ConversationListedThread as ConversationThread,
 } from "../../../packages/conversation-protocol/src/public";
 import { plainLineBreaks } from "../features/conversations/sendRules";
+import { commandIdFor } from "./commandId";
 import { desktopStudio, type DesktopStudioOptions } from "./desktopStudio";
 import { copy } from "../../../src/shared/copy";
 
@@ -268,7 +269,7 @@ export function findLaunchedThread(
 
 /** A command id for one New: its retries carry the same id, so the desktop starts the chat once. */
 export function newCommandId(): string {
-  return `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return commandIdFor("chat");
 }
 
 /**

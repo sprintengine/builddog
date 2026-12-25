@@ -17,7 +17,6 @@ const {
   MACHINE_COLOUR_TOKEN,
   MACHINE_KINDS,
   MACHINE_KIND_DRAWINGS,
-  MACHINE_KIND_LABELS,
   REMOTE_MACHINE_DRAWING,
   machineMarkInk,
   readMachineColour,
@@ -46,7 +45,6 @@ test("the nine kinds and eight colours are the desktop's, in its order", () => {
   );
   assert.deepEqual([...MACHINE_COLOURS], ["blue", "teal", "cyan", "orange", "yellow", "violet", "red", "neutral"]);
   for (const kind of MACHINE_KINDS) {
-    assert.ok(MACHINE_KIND_LABELS[kind], `${kind} has a label`);
     assert.ok(MACHINE_KIND_DRAWINGS[kind].length > 0, `${kind} has a drawing`);
   }
   // No phone and no tablet: Studio never runs on one.

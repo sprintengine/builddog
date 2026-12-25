@@ -14,7 +14,7 @@ import { copy as appCopy } from "../../../src/shared/copy";
  * enough to be seen once the eye lands on it, short enough that it is plainly
  * a copy button again by the time anyone reaches for it twice.
  */
-export const COPY_CONFIRM_MS = 1_500;
+const COPY_CONFIRM_MS = 1_500;
 
 /** The glyph's drawn box; its touch area pads out to the floor. */
 const COPY_BOX = 24;

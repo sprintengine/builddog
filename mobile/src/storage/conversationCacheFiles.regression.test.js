@@ -101,7 +101,7 @@ test("a chat's file name is hashed once per run, not on every load and write", a
     `/documents/conversation-cache/${expected}-1.json`,
   ]);
   // Another desktop's copy of the same chat ids is its own file.
-  await cache.saveConversationCache("other", key, { lastSeq: 1, events: [event(1)], pending: [] });
+  await cache.updateConversationCache("other", key, () => ({ lastSeq: 1, events: [event(1)], pending: [] }));
   assert.equal(calls.digests, 2);
   assert.equal((await cache.loadConversationCache("device", key)).lastSeq, 20);
 });

@@ -48,12 +48,15 @@ test("every theme define every token the lifecycle glyphs ink from", () => {
   }
 });
 
+// A merged pull request's mark owes the floor as the lifecycle shapes do.
+const MARK_TONES = { ...LIFECYCLE_TONE, merged: "toneMerged" };
+
 test("every lifecycle glyph clears the 3:1 non-text floor on every surface, in every theme", () => {
   const failures = [];
 
   for (const [themeName, colors] of Object.entries(THEMES)) {
-    for (const state of lifecycleStates) {
-      const tone = LIFECYCLE_TONE[state];
+    for (const state of Object.keys(MARK_TONES)) {
+      const tone = MARK_TONES[state];
       for (const surface of glyphSurfaces) {
         const ratio = contrast(colors[tone], colors[surface]);
         if (ratio < nonTextContrastFloor) {
@@ -67,7 +70,7 @@ test("every lifecycle glyph clears the 3:1 non-text floor on every surface, in e
 });
 
 test("merged-purple keeps the floor on Dark's selected row, and the tightest pair is the disabled ink there", () => {
-  // done_merged wears --tone-merged, a cross-app identity colour that must not be
+  // A merged pull request wears --tone-merged, a cross-app identity colour that must not be
   // re-themed, so its pair with Dark bgSelected is checked by name.
   //
   // It used to be the tightest pair in the pack (~3.1:1 on #2a2a2a). The
@@ -76,13 +79,13 @@ test("merged-purple keeps the floor on Dark's selected row, and the tightest pai
   // floor, at ~3.06:1. The guard finds the tightest pair itself, so a value that
   // moves names the pair that moved rather than needing a retuned bound.
   const ratio = contrast(THEMES.dark.toneMerged, THEMES.dark.bgSelected);
-  assert.ok(ratio >= nonTextContrastFloor, `Dark done_merged on bgSelected fell to ${ratio.toFixed(4)}:1`);
+  assert.ok(ratio >= nonTextContrastFloor, `Dark merged on bgSelected fell to ${ratio.toFixed(4)}:1`);
 
-  let tightest = { label: "dark done_merged on bgSelected", ratio };
+  let tightest = { label: "dark merged on bgSelected", ratio };
   for (const [themeName, colors] of Object.entries(THEMES)) {
-    for (const state of lifecycleStates) {
+    for (const state of Object.keys(MARK_TONES)) {
       for (const surface of glyphSurfaces) {
-        const candidate = contrast(colors[LIFECYCLE_TONE[state]], colors[surface]);
+        const candidate = contrast(colors[MARK_TONES[state]], colors[surface]);
         if (candidate < tightest.ratio) {
           tightest = { label: `${themeName} ${state} on ${surface}`, ratio: candidate };
         }

@@ -7,7 +7,8 @@ import {
   type StudioChatSeen,
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
-import { desktopStudio, studioFailure, type DesktopStudioOptions } from "./desktopStudio";
+import { commandIdFor } from "./commandId";
+import { askDesktop, type DesktopStudioOptions } from "./desktopStudio";
 import type { ApiResult } from "./types";
 
 // A chat's rest, visit clock and marks on its desktop, from the phone: the
@@ -111,39 +112,18 @@ export function snoozeInstant(until: number | null): number | null {
   return until === null ? null : Math.trunc(until);
 }
 
-function newCommandId(): string {
-  return `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function createChatLifecycleApi(
   target: { baseUrl: string; deviceToken: string },
   studio: DesktopStudioOptions = {},
 ): ChatLifecycleApi {
-  /** One ask of the desktop's Studio, answered or failed in the phone's words within `timeoutMs`. */
-  async function ask<T>(work: (client: StudioClient) => Promise<T>, timeoutMs: number): Promise<ApiResult<T>> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      const data = await Promise.race([
-        desktopStudio(target, studio).then(work),
-        new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => reject(new Error(copy.phone.api.chatLifecycle.theDesktopDidNotAnswer)), timeoutMs);
-        }),
-      ]);
-      return { ok: true, data };
-    } catch (error) {
-      const failed = studioFailure(error);
-      return { ok: false, errorCode: failed.errorCode, message: failed.message };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+  const ask = <T>(work: (client: StudioClient) => Promise<T>, timeoutMs: number) => askDesktop(target, work, { ...studio, timeoutMs });
   /** An answer the desktop gave, named for the chat it was about; a failure as it came. */
   function about<T, R>(workspaceId: string, done: ApiResult<T>, shape: (data: T) => R): ApiResult<R & { workspaceId: string }> {
     return done.ok ? { ok: true, data: { workspaceId, ...shape(done.data as T) } } : { ok: false, errorCode: done.errorCode, message: done.message };
   }
   return {
     async settle(workspaceId, settled = true, seen) {
-      const commandId = newCommandId();
+      const commandId = commandIdFor("chat");
       const done = await ask(
         (client) =>
           client.rpc["conversation.settle"]({
@@ -161,7 +141,7 @@ export function createChatLifecycleApi(
       return about(workspaceId, done, (data) => ({ lastVisitedAt: data.lastVisitedAt }));
     },
     async markUnread(workspaceId) {
-      const commandId = newCommandId();
+      const commandId = commandIdFor("chat");
       const done = await ask(
         (client) => client.rpc["conversation.markUnread"]({ workspaceId, commandId }),
         CONVERSATION_SETTLE_TIMEOUT_MS,
@@ -169,7 +149,7 @@ export function createChatLifecycleApi(
       return about(workspaceId, done, (data) => ({ lastVisitedAt: data.lastVisitedAt }));
     },
     async snooze(workspaceId, until, seen) {
-      const commandId = newCommandId();
+      const commandId = commandIdFor("chat");
       const done = await ask(
         (client) =>
           client.rpc["conversation.snooze"]({
@@ -183,7 +163,7 @@ export function createChatLifecycleApi(
       return about(workspaceId, done, (data) => ({ snoozedUntil: data.snoozedUntil }));
     },
     async move(workspaceId, folder) {
-      const commandId = newCommandId();
+      const commandId = commandIdFor("chat");
       const done = await ask(async (client) => {
         if (!client.supports(STUDIO_CHAT_MOVE_CAPABILITY)) return null;
         return client.rpc["conversation.move"]({ workspaceId, commandId, folder });
@@ -193,7 +173,7 @@ export function createChatLifecycleApi(
       return about(workspaceId, done, (data) => ({ folderPath: data!.folderPath, project: data!.project }));
     },
     async change(workspaceId, change) {
-      const commandId = newCommandId();
+      const commandId = commandIdFor("chat");
       const done = await ask(async (client): Promise<unknown> => {
         switch (change.kind) {
           case "star":
