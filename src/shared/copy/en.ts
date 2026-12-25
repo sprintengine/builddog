@@ -17254,6 +17254,7 @@ export const en = {
     },
     // src/renderer/src/components/ui/ProviderRow.tsx
     providerRow: {
+      showDetailsFor: (name: unknown) => `Show details for ${name}`,
       details: (name: unknown) => `${name} details`,
       enabled: (name: unknown) => `${name} enabled`,
     },

@@ -185,7 +185,7 @@ test('designSystemAxes', async () => {
       // and its bare `rounded` went with the box it drew by hand.
       // 5 → 4, 2026-11-10: the notification row took the ramp's `rounded-sm`
       // when its actions moved to hover.
-      'components/workspace': 4, // 2026-11-05: the New chat tile's hand-drawn outcome chip went with the tile's redraw
+      'components/workspace': 1, // 2026-11-05: the New chat tile's hand-drawn outcome chip went with the tile's redraw
       // 35 → 34, 2026-09-06: the retired plan door's plan column was deleted
       // with its door (a70ba0931).
       // 34 → 26, 2026-09-08: SwitchboardBoardPanel, SwitchboardWorkspacePanel and
@@ -236,9 +236,12 @@ test('designSystemAxes', async () => {
       // when the queued message began floating over the transcript.
       // 5 → 4, 2026-10-08: the composer's drop overlay moved onto the ladder.
       // 4 → 3, 2026-11-21: the knowledge graph panel was removed.
-      'components/panels': 3,
+      // 3 → 1, 2026-12-25: the drop highlight that both terminal panes drew is
+      // drawn once, in the overlays that they share (components/terminal).
+      'components/panels': 1,
+      'components/terminal': 1,
       'components/ui': 1,
-      'components/auxWindows': 1,
+      'components/auxWindows': 0,
     },
     type: {
       // 10 → 9: the session composer's raw `text-sm` became the `text-body`
@@ -324,8 +327,8 @@ test('designSystemAxes', async () => {
       // 12 → 11, 2026-12-06: the skill offer's rule left with the area skills.
       // 11 → 10, 2026-12-11: the built-in Design door left for its extension.
       // 8 → 7, 2026-12-17: the canvas pane left with the built-in Canvas.
-      'components/workspace': 7,
-      'components/worktree': 1,
+      'components/workspace': 6,
+      'components/worktree': 0,
       utils: 5,
     },
   }

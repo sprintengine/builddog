@@ -373,8 +373,10 @@ test('accessibility-contracts', async () => {
   )
   // The backdrop must not eat clicks meant for the workspace behind it — the card
   // itself takes pointer events, the region it centres in does not.
-  expectIncludes(firstRunCliCard, 'pointer-events-none', 'FirstRunCliCard lets clicks through its centring region')
-  expectIncludes(firstRunCliCard, 'pointer-events-auto', 'FirstRunCliCard itself is interactive')
+  const firstRunCard = read('src/renderer/src/components/onboarding/FirstRunCard.tsx')
+  expectIncludes(firstRunCliCard, '<FirstRunCard', 'FirstRunCliCard is drawn by the shared first-run card')
+  expectIncludes(firstRunCard, 'pointer-events-none', 'FirstRunCard lets clicks through its centring region')
+  expectIncludes(firstRunCard, 'pointer-events-auto', 'FirstRunCard itself is interactive')
   expectIncludes(firstRunCliCard, 'Not now', 'FirstRunCliCard offers an explicit dismiss')
 
   // Toast — tone-driven live region. Polite/assertive split keys off StatusDot tones.

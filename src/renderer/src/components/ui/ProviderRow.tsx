@@ -83,6 +83,10 @@ export type ProviderRowProps = {
   /** Row-scoped actions (an Install button, a Get button) placed before the
    *  chevron. Keep to one: the row is not a toolbar. */
   actions?: React.ReactNode
+  /** Makes the mark and the text one button that opens what the row is about,
+   *  by keyboard as well as by mouse. The row's own action button stays a
+   *  separate tab stop. Ignored when the row is disclosable. */
+  onSelect?: () => void
   /** The per-instance detail revealed by the chevron. */
   children?: React.ReactNode
   /**
@@ -131,6 +135,7 @@ export function ProviderRow({
   expanded = false,
   onExpandedChange,
   actions,
+  onSelect,
   children,
   surface = 'page',
   as: Host = 'div',
@@ -138,12 +143,88 @@ export function ProviderRow({
   const detailId = `${React.useId()}-detail`
   const inCard = surface === 'card'
   const disclosable = Boolean(onExpandedChange && children)
+  const selectable = Boolean(onSelect) && !disclosable
   const switchable = typeof enabled === 'boolean' && Boolean(onEnabledChange)
   const open = disclosable && expanded
 
   const toggleExpanded = React.useCallback(() => {
     onExpandedChange?.(!expanded)
   }, [expanded, onExpandedChange])
+
+  // The mark and the text: one unit, which a selectable row makes one button.
+  const face = (
+    <>
+      <span
+        className={[
+          'relative mt-px grid size-icon-lg shrink-0 place-items-center',
+          // A brand mark is an image, so its contrast step is opacity rather
+          // than an ink token — the same move the sidebar makes on a row whose
+          // folder is gone.
+          recessed ? 'opacity-60' : '',
+        ].join(' ')}
+      >
+        {icon}
+        {/* The health mark, docked on the mark's corner: the tone's status
+              glyph (the app draws no status dots) on a disc of the row's own
+              ground, so the brand mark does not show through its ring.
+              Decorative: the state line carries the meaning, so the colour is
+              never the only thing saying it. Absent `health`, the row draws
+              none — see rule 4. */}
+        {health ? (
+          <span
+            aria-hidden="true"
+            data-health={health}
+            className={[
+              'absolute -left-1 -top-1 flex size-2.5 items-center justify-center rounded-full',
+              // Tracks the fill the face will actually take. A face that no
+              // longer paints a hover fill must not ring its dot in the hover
+              // colour either, or the keyline halos on a surface-coloured row.
+              disclosable || selectable ? `${DOT_KEYLINE_HOVER} ${DOT_GROUND_HOVER}` : '',
+              inCard ? DOT_KEYLINE_RESTING_CARD : DOT_KEYLINE_RESTING,
+              inCard ? DOT_GROUND_RESTING_CARD : DOT_GROUND_RESTING,
+            ].join(' ')}
+          >
+            <StatusDot tone={health} size={10} />
+          </span>
+        ) : null}
+      </span>
+
+      {/* At least 8rem wide: trailing
+            controls that would leave the name and the state line less than that
+            wrap onto a line of their own (see the row below), so the state line
+            never breaks one word to a line. */}
+      <span className="min-w-0 flex-1 basis-32">
+        <span className="flex items-baseline gap-2">
+          {/* Name and version are a baseline PAIR — neither grows, so they
+                stay adjacent instead of the version drifting to the far edge on
+                a row with no trailing controls. Both may truncate; flex shrink
+                is proportional to content, so a `--version` that prints a whole
+                sentence (GNU bash) absorbs nearly all of it and the name
+                survives. The 45% cap is the backstop for the pathological case
+                an uncapped slot got wrong: a one-letter name beside a full
+                sentence of version output. */}
+          <span
+            className={`min-w-0 truncate text-body font-semibold ${
+              recessed ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-strong)]'
+            }`}
+          >
+            {name}
+          </span>
+          {version ? (
+            <span
+              title={version}
+              className="min-w-0 max-w-[45%] truncate font-mono text-micro tabular-nums text-[color:var(--text-subtle)]"
+            >
+              {version}
+            </span>
+          ) : null}
+        </span>
+        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)]">
+          {stateLine}
+        </span>
+      </span>
+    </>
+  )
 
   return (
     <Host>
@@ -172,78 +253,21 @@ export function ProviderRow({
           // system a row that lights up says "you can act on me" — a marketplace
           // row whose only control is its Get button, or an onboarding row with
           // nothing behind a chevron, must not make that promise.
-          disclosable ? 'cursor-pointer hover:bg-[color:var(--bg-hover)]' : '',
+          disclosable || selectable ? 'cursor-pointer hover:bg-[color:var(--bg-hover)]' : '',
         ].join(' ')}
       >
-        <span
-          className={[
-            'relative mt-px grid size-icon-lg shrink-0 place-items-center',
-            // A brand mark is an image, so its contrast step is opacity rather
-            // than an ink token — the same move the sidebar makes on a row whose
-            // folder is gone.
-            recessed ? 'opacity-60' : '',
-          ].join(' ')}
-        >
-          {icon}
-          {/* The health mark, docked on the mark's corner: the tone's status
-              glyph (the app draws no status dots) on a disc of the row's own
-              ground, so the brand mark does not show through its ring.
-              Decorative: the state line carries the meaning, so the colour is
-              never the only thing saying it. Absent `health`, the row draws
-              none — see rule 4. */}
-          {health ? (
-            <span
-              aria-hidden="true"
-              data-health={health}
-              className={[
-                'absolute -left-1 -top-1 flex size-2.5 items-center justify-center rounded-full',
-                // Tracks the fill the face will actually take. A face that no
-                // longer paints a hover fill must not ring its dot in the hover
-                // colour either, or the keyline halos on a surface-coloured row.
-                disclosable ? `${DOT_KEYLINE_HOVER} ${DOT_GROUND_HOVER}` : '',
-                inCard ? DOT_KEYLINE_RESTING_CARD : DOT_KEYLINE_RESTING,
-                inCard ? DOT_GROUND_RESTING_CARD : DOT_GROUND_RESTING,
-              ].join(' ')}
-            >
-              <StatusDot tone={health} size={10} />
-            </span>
-          ) : null}
-        </span>
-
-        {/* At least 8rem wide: trailing
-            controls that would leave the name and the state line less than that
-            wrap onto a line of their own (see the row below), so the state line
-            never breaks one word to a line. */}
-        <span className="min-w-0 flex-1 basis-32">
-          <span className="flex items-baseline gap-2">
-            {/* Name and version are a baseline PAIR — neither grows, so they
-                stay adjacent instead of the version drifting to the far edge on
-                a row with no trailing controls. Both may truncate; flex shrink
-                is proportional to content, so a `--version` that prints a whole
-                sentence (GNU bash) absorbs nearly all of it and the name
-                survives. The 45% cap is the backstop for the pathological case
-                an uncapped slot got wrong: a one-letter name beside a full
-                sentence of version output. */}
-            <span
-              className={`min-w-0 truncate text-body font-semibold ${
-                recessed ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-strong)]'
-              }`}
-            >
-              {name}
-            </span>
-            {version ? (
-              <span
-                title={version}
-                className="min-w-0 max-w-[45%] truncate font-mono text-micro tabular-nums text-[color:var(--text-subtle)]"
-              >
-                {version}
-              </span>
-            ) : null}
-          </span>
-          <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)]">
-            {stateLine}
-          </span>
-        </span>
+        {selectable ? (
+          <button
+            type="button"
+            onClick={onSelect}
+            aria-label={copy.ui.providerRow.showDetailsFor(name)}
+            className={`flex min-w-0 flex-1 basis-40 items-start gap-3 rounded-[var(--radius-xs)] text-left ${FOCUS_RING_CLASS}`}
+          >
+            {face}
+          </button>
+        ) : (
+          face
+        )}
 
         {actions || disclosable || switchable ? (
           <span
