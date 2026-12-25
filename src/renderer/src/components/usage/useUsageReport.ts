@@ -26,8 +26,7 @@ import { errorMessage } from '../../../../shared/errors'
 // its way. A machine filter is answered from what was last heard, without
 // asking the machines again, and so is an agent filter.
 
-/** `agent` is the one agent that the report was asked to count, or null for every one. */
-type Answer = { report: UsageReport; window: UsageWindow; agent: string | null }
+type Answer = { report: UsageReport; window: UsageWindow }
 
 const lastAnswers = new Map<string, Answer>()
 const answerKey = (range: UsageRange, machine: string | null, agent: string | null): string =>
@@ -85,7 +84,7 @@ export function useUsageReport(
       }
       const current = (): boolean => ticket === request.current
       const take = (report: UsageReport): void => {
-        const next = { report, window, agent }
+        const next = { report, window }
         lastAnswers.set(answerKey(range, machine, agent), next)
         setAnswer(next)
         setError(null)
