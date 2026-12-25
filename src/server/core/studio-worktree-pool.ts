@@ -50,6 +50,9 @@ export type WorktreeTerminalPaths = {
    */
   processAlive?: boolean
   suspended?: boolean
+  /** The agent that runs in it, when it is one's rather than a shell. */
+  agentId?: string
+  workspaceId?: string
   cwd?: string | null
   observedCheckout?: { cwd?: string | null; gitRoot?: string | null } | null
 }
@@ -102,13 +105,16 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
   // every live terminal, the checkout it observes, and the folder of every
   // chat whose provider session is working now. One list, so neither
   // recycles a folder the other would have kept.
+  const liveTerminals = () =>
+    (deps.listTerminalSessions?.() ?? []).filter(
+      (session) => session.processAlive !== false || session.suspended === true,
+    )
   const liveWorkPaths = async (): Promise<string[]> => {
     return [
-      ...(deps.listTerminalSessions?.() ?? []).flatMap((session) =>
-        (session.processAlive === false && session.suspended !== true
-          ? []
-          : [session.cwd, session.observedCheckout?.cwd, session.observedCheckout?.gitRoot]
-        ).filter((path): path is string => typeof path === 'string' && path.length > 0),
+      ...liveTerminals().flatMap((session) =>
+        [session.cwd, session.observedCheckout?.cwd, session.observedCheckout?.gitRoot].filter(
+          (path): path is string => typeof path === 'string' && path.length > 0,
+        ),
       ),
       ...(await liveConversationPaths()),
     ]
@@ -142,6 +148,8 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     branchLedger,
     livePaths: liveWorkPaths,
     liveSessionPaths: liveConversationPaths,
+    liveTerminalAgents: () =>
+      liveTerminals().flatMap(({ agentId, workspaceId }) => (agentId && workspaceId ? [{ agentId, workspaceId }] : [])),
     // Recovery, holds and evictions are what a person asks about later.
     log: diagnosticLogger('worktree-pool'),
     onChange: (snapshot) => tell(poolListeners, snapshot),
