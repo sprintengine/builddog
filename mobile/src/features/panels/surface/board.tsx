@@ -40,7 +40,7 @@ import {
   type StepDirection,
 } from "../boardLogic";
 import { callbackOf, isAwayItem } from "../panelLogic";
-import { ColumnContext, FooterContext, usePanelView } from "./context";
+import { ColumnContext, FooterContext, textProp, usePanelView } from "./context";
 import type { Measurable } from "./gestures";
 import { PanelIcon } from "./icons";
 import { useContextMenu, withoutContextMenu } from "./overlays";
@@ -439,7 +439,7 @@ function CardFace({ node, path, lifted = false, row = false, icon }: Props & { l
   const view = usePanelView();
   const { colors, depth } = useTheme();
   const shown = withoutContextMenu(node);
-  const description = typeof node.props.description === "string" && node.props.description ? node.props.description : null;
+  const description = textProp(node.props.description);
   if (row)
     return (
       <View style={[styles.row, node.props.selected === true ? { backgroundColor: colors.bgSelected } : null]}>

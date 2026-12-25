@@ -9,7 +9,7 @@ import { useTheme } from "../../../theme/ThemeProvider";
 import { controlSize, fontWeight, iconSize, radius, space, typography } from "../../../theme/tokens";
 import { MAX_HEIGHT_POINTS, callbackOf, nextSort, toggledSelection, treeItemOpens, visibleColumns, visibleTreeRows } from "../panelLogic";
 import { RelativeTimeText } from "./content";
-import { editAckOf, useHostValue, usePanelView } from "./context";
+import { stringProp, useNodeValue, usePanelView } from "./context";
 import { PanelIcon } from "./icons";
 
 // A surface panel's Table and Tree on the phone. A tap selects, and a long
@@ -90,13 +90,12 @@ export function TableView({ node }: { node: ComponentNode; path: string }) {
   const sort = node.props.sort as Sort | undefined;
   const mode = (node.props.selectionMode as "none" | "single" | "multiple" | undefined) ?? "none";
   const max = MAX_HEIGHT_POINTS[String(node.props.maxHeight ?? "md")];
-  const selection = useHostValue<string[]>({
-    value: Array.isArray(node.props.selected) ? (node.props.selected as string[]) : undefined,
-    defaultValue: Array.isArray(node.props.defaultSelected) ? (node.props.defaultSelected as string[]) : undefined,
+  const selection = useNodeValue<string[]>(node, {
+    prop: "selected",
+    read: (value) => (Array.isArray(value) ? (value as string[]) : undefined),
     fallback: [],
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onSelectionChange),
-    send: (callback, keys, edit) => view.send(callback, [{ keys }], edit),
+    change: "onSelectionChange",
+    args: (keys) => [{ keys }],
   });
   const selected = new Set(selection.value);
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
@@ -287,14 +286,7 @@ export function TreeView({ node }: { node: ComponentNode; path: string }) {
     Array.isArray(node.props.defaultExpanded) ? (node.props.defaultExpanded as string[]) : [],
   );
   const open = useMemo(() => new Set(controlled ?? ownOpen), [controlled, ownOpen]);
-  const selection = useHostValue<string>({
-    value: typeof node.props.selected === "string" ? node.props.selected : undefined,
-    defaultValue: typeof node.props.defaultSelected === "string" ? node.props.defaultSelected : undefined,
-    fallback: "",
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onSelect),
-    send: (callback, key, edit) => view.send(callback, [{ key }], edit),
-  });
+  const selection = useNodeValue(node, { prop: "selected", read: stringProp, fallback: "", change: "onSelect", args: (key) => [{ key }] });
   const rows = visibleTreeRows(items, open, copy.extensions.components.componentsTree.loading);
   const max = MAX_HEIGHT_POINTS[String(node.props.maxHeight ?? "md")];
   const acts = callbackOf(node.props.onAction) !== undefined;

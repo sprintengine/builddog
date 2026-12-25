@@ -15,7 +15,7 @@ import { useTheme } from "../../../theme/ThemeProvider";
 import { iconSize, radius, space, typography } from "../../../theme/tokens";
 import { copy } from "../../../../../src/shared/copy";
 import { callbackOf } from "../panelLogic";
-import { ColumnContext, editAckOf, useHostValue, usePanelView } from "./context";
+import { booleanProp, ColumnContext, textProp, useNodeValue, usePanelView } from "./context";
 import { PhoneGesturesContext, isControlSettled, useGestureRef } from "./gestures";
 import { PanelIcon } from "./icons";
 import { SheetAroundContext, useNestedSheet } from "./nestedSheet";
@@ -145,17 +145,9 @@ function MenuItems({ menu, onChosen }: { menu: ComponentNode; onChosen: MenuClos
  */
 function useMenuOpen(node: ComponentNode): { open: boolean; setOpen: (next: boolean) => void; held: boolean } {
   const view = usePanelView();
-  const onOpenChange = callbackOf(node.props.onOpenChange);
-  const held = node.props.open !== undefined || onOpenChange !== undefined;
+  const held = node.props.open !== undefined || callbackOf(node.props.onOpenChange) !== undefined;
   const [own, setOwn] = useState(false);
-  const host = useHostValue<boolean>({
-    value: typeof node.props.open === "boolean" ? node.props.open : undefined,
-    defaultValue: undefined,
-    fallback: false,
-    acked: editAckOf(node),
-    callback: onOpenChange,
-    send: (callback, next, edit) => view.send(callback, [next], edit),
-  });
+  const host = useNodeValue(node, { prop: "open", read: booleanProp, fallback: false, change: "onOpenChange" });
   if (!held) return { open: own, setOpen: setOwn, held };
   return {
     open: host.value,
@@ -279,20 +271,11 @@ export function useContextMenu(
   };
 }
 
-const text = (value: unknown): string | undefined => (typeof value === "string" && value ? value : undefined);
-
 /** Whether an overlay is shown, by the edit protocol, and how the person closes it. */
 function useOverlayOpen(node: ComponentNode): { open: boolean; close: () => void } {
   const view = usePanelView();
   const onClose = callbackOf(node.props.onClose);
-  const host = useHostValue<boolean>({
-    value: node.props.open === true,
-    defaultValue: undefined,
-    fallback: false,
-    acked: editAckOf(node),
-    callback: onClose,
-    send: (callback, _open, edit) => view.send(callback, [], edit),
-  });
+  const host = useNodeValue(node, { prop: "open", read: (open) => open === true, fallback: false, change: "onClose", args: () => [] });
   return {
     open: host.value,
     close: () => {
@@ -308,8 +291,8 @@ export function DialogView({ node, path }: Props) {
   const { open, close } = useOverlayOpen(node);
   const sheet = useNestedSheet(open);
   const onConfirm = callbackOf(node.props.onConfirm);
-  const confirmLabel = text(node.props.confirmLabel);
-  const cancelLabel = text(node.props.cancelLabel);
+  const confirmLabel = textProp(node.props.confirmLabel);
+  const cancelLabel = textProp(node.props.cancelLabel);
   const title = String(node.props.title ?? "");
   return (
     <Modal
