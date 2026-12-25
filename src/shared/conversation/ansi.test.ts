@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import {
-  ansiPlainText,
-  createAnsiPlainTextReader,
-  createAnsiState,
-  parseAnsi,
-  type AnsiColor,
-  type AnsiLine,
-} from './ansi'
+import { ansiPlainText, createAnsiPlainTextReader, parseAnsi, type AnsiColor, type AnsiLine } from './ansi'
 
 const fg = (index: number): AnsiColor => ({ kind: 'palette', index })
 const rgb = (r: number, g: number, b: number): AnsiColor => ({ kind: 'rgb', r, g, b })
@@ -68,52 +61,40 @@ test('parses styling, controls, and terminal progress into spans', () => {
   for (const [input, expected] of cases) assert.deepEqual(parseAnsi(input), expected, JSON.stringify(input))
 })
 
+// What a log shows as it grows by `chunks`, after each of them.
+function shownAfter(...chunks: string[]): string[] {
+  const read = createAnsiPlainTextReader()
+  let log = ''
+  return chunks.map((chunk) => read((log += chunk)))
+}
+
+const CAP = 2 * 1024 * 1024
+
 test('keeps escape sequences and cursor state across chunks', () => {
-  const state = createAnsiState()
-  assert.deepEqual(parseAnsi('abc\x1b[38;2;1;', state).lines, [[{ text: 'abc' }]])
-  assert.deepEqual(parseAnsi('2;3mX', state).lines, [[{ text: 'abc' }, { text: 'X', fg: rgb(1, 2, 3) }]])
-  assert.deepEqual(parseAnsi('\rY', state).lines, [
+  assert.deepEqual(shownAfter('abc\x1b[38;2;1;', '2;3mX', '\rY'), ['abc', 'abcX', 'YbcX'])
+  assert.deepEqual(parseAnsi('abc\x1b[38;2;1;2;3mX\rY'), [
     [{ text: 'Y', fg: rgb(1, 2, 3) }, { text: 'bc' }, { text: 'X', fg: rgb(1, 2, 3) }],
   ])
-  const osc = createAnsiState()
-  parseAnsi('\x1b]8;;https://example.com\x1b', osc)
-  assert.deepEqual(parseAnsi('\\visible', osc).lines, [[{ text: 'visible' }]])
-  const capped = createAnsiState()
-  parseAnsi('x'.repeat(2 * 1024 * 1024), capped)
-  assert.equal(parseAnsi('tail', capped).lines[0].at(-1)?.text.endsWith('tail'), true)
+  assert.deepEqual(shownAfter('\x1b]8;;https://example.com\x1b', '\\visible'), ['', 'visible'])
+  assert.equal(shownAfter('x'.repeat(CAP), 'tail')[1].endsWith('xtail'), true)
 })
 
 test('long incomplete OSC and CSI sequences remain linear and terminate across chunks', () => {
   const start = performance.now()
-  for (const introducer of [']', '[']) {
-    const state = createAnsiState()
-    parseAnsi(`\x1b${introducer}`, state)
-    for (let index = 0; index < 16; index++) parseAnsi('1'.repeat(64 * 1024), state)
-    assert.equal(state.pending.length, 1024 * 1024 + 2)
-    if (introducer === ']') {
-      parseAnsi('\x1b', state)
-      assert.deepEqual(parseAnsi('\\visible', state).lines, [[{ text: 'visible' }]])
-    } else assert.deepEqual(parseAnsi('Kvisible', state).lines, [[{ text: 'visible' }]])
-    assert.equal(state.pending, '')
-  }
+  const long = Array.from({ length: 16 }, () => '1'.repeat(64 * 1024))
+  assert.equal(shownAfter('\x1b]', ...long, '\x1b', '\\visible').at(-1), 'visible')
+  assert.equal(shownAfter('\x1b[', ...long, 'Kvisible').at(-1), 'visible')
   assert.ok(performance.now() - start < 1500, 'bounded control parsing must not rescan the growing pending sequence')
-  const bell = createAnsiState()
-  parseAnsi('\x1b]', bell)
-  parseAnsi('title\x1b', bell)
-  assert.deepEqual(parseAnsi('\x07done', bell).lines, [[{ text: 'done' }]])
-  const capped = createAnsiState()
-  capped.consumed = 2 * 1024 * 1024 - 3
-  assert.deepEqual(parseAnsi('\x1b]x\x1b[31m', capped).lines, [[{ text: '\x1b]x\x1b[31m' }]])
-  assert.equal(capped.pending, '')
+  assert.deepEqual(shownAfter('\x1b]', 'title\x1b', '\x07done'), ['', '', 'done'])
+  // Past the cap the rest is text, an escape cut by it included.
+  assert.equal(shownAfter('x'.repeat(CAP - 3), '\x1b]x\x1b[31m')[1].endsWith('x\x1b]x\x1b[31m'), true)
 })
 
 test('character set selections leave no stray final byte, even split across chunks', () => {
   // tput sgr0 emits `ESC ( B` after resetting colors.
   assert.deepEqual(parseAnsi('\x1b[31mred\x1b(B\x1b[m done'), [[{ text: 'red', fg: fg(1) }, { text: ' done' }]])
   assert.deepEqual(parseAnsi('a\x1b)0b\x1b#8c'), [[{ text: 'abc' }]])
-  let state = createAnsiState()
-  state = parseAnsi('x\x1b(', state).state
-  assert.deepEqual(parseAnsi('By', state).lines, [[{ text: 'xy' }]])
+  assert.deepEqual(shownAfter('x\x1b(', 'By'), ['x', 'xy'])
 })
 
 test('plain text keeps the words a terminal would show and drops every escape', () => {

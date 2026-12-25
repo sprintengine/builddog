@@ -1,6 +1,7 @@
 import { inferConversationToolKind } from './toolKind'
 import type { ConversationToolKind } from '../conversation-runtime'
 import { STUDIO_MCP_SERVER_ID } from '../product-identity'
+import { asRecord } from '../records'
 
 export type ApprovalRuleRequest = {
   action: string
@@ -15,7 +16,7 @@ import { copy } from '../copy'
 export type { ConversationApprovalRule }
 type ApprovalCommandMatcher = Extract<ConversationApprovalRule['matcher'], { type: 'command' }>
 export function approvalInput(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+  return asRecord(value) ?? {}
 }
 
 // Programs whose arguments are data rather than an action, so one grant for
@@ -558,10 +559,11 @@ export function approvalRememberLabels(rule: Pick<ConversationApprovalRule, 'too
   }
 }
 
-function normalizedPath(value: string): string | null {
+/** An absolute path, `/`-separated with `.` and `..` resolved; null for a relative one, or one that climbs above the root of the disk. */
+function resolvedPath(value: string): string | null {
   const path = value.replace(/\\/gu, '/')
   if (!path.startsWith('/') && !/^[A-Za-z]:\//u.test(path)) return null
-  const prefix = path.startsWith('/') ? '/' : path.slice(0, 3).toLowerCase()
+  const prefix = path.startsWith('/') ? '/' : path.slice(0, 3)
   const parts: string[] = []
   for (const part of path.slice(prefix.length).split('/')) {
     if (!part || part === '.') continue
@@ -572,11 +574,34 @@ function normalizedPath(value: string): string | null {
   }
   return prefix + parts.join('/')
 }
+
+/** A path as rules compare it: resolved, with a Windows drive in lower case. */
+function normalizedPath(value: string): string | null {
+  return resolvedPath(value)?.replace(/^[A-Z]:/u, (drive) => drive.toLowerCase()) ?? null
+}
+
+/** Where a path a tool named is, a relative one read against `root`; null when it cannot be placed. */
+export function placedPath(raw: string, root: string): string | null {
+  if (raw.includes('\0') || raw.startsWith('~')) return null
+  return resolvedPath(/^(?:\/|[A-Za-z]:[\\/])/u.test(raw) ? raw : `${root}/${raw}`)
+}
+
+const PATH_KEYS = ['file_path', 'path', 'filePath', 'notebook_path'] as const
+
+/** The file that a tool's input, or one edit or location in it, names at its top. */
+export function namedPath(input: Record<string, unknown>): string | undefined {
+  for (const key of PATH_KEYS) {
+    const value = input[key]
+    if (typeof value === 'string' && value) return value
+  }
+  return undefined
+}
+
 export function approvalFilePath(request: ApprovalRuleRequest, workspaceRoot: string): string | null {
   const input = approvalInput(request.input)
   const raw = input.file_path ?? input.path ?? input.filePath
-  if (typeof raw !== 'string' || !raw || raw.includes('\0') || raw.startsWith('~')) return null
-  return normalizedPath(/^(?:\/|[A-Za-z]:[\\/])/u.test(raw) ? raw : `${workspaceRoot}/${raw}`)
+  const path = typeof raw === 'string' && raw ? placedPath(raw, workspaceRoot) : null
+  return path && normalizedPath(path)
 }
 export function isPathWithinApprovalRoot(path: string, root: string): boolean {
   const normalized = normalizedPath(root)
@@ -601,7 +626,7 @@ export function isApprovalPathInGitDirectory(path: string, root: string): boolea
 // remembered grant covers them, and a rule saved before this is not honoured.
 // Matched on any server named for the gateway (the plugin copy prefixes it)
 // and on the tool as either spelling, since some CLIs rewrite the dot.
-export const AGENT_LAUNCHING_GATEWAY_TOOLS: ReadonlySet<string> = new Set([
+const AGENT_LAUNCHING_GATEWAY_TOOLS: ReadonlySet<string> = new Set([
   'agent.launch',
   'conversation.create',
   'schedule.create',
