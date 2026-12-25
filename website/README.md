@@ -99,13 +99,17 @@ to an installer attached to a GitHub release of `sprintengine/builddog`, or of
 
 | Route | Installer |
 | --- | --- |
-| `/download` | The visitor's platform from the latest stable release. A Mac gets the Apple Silicon build. A phone, or a platform the Worker can't tell, goes to the release page. |
-| `/download/<platform>` | One installer from the latest stable release. The platform is `mac-arm64`, `mac-x64`, `windows` or `linux`. |
+| `/download` | The visitor's platform from the latest stable release. An Android phone gets the phone app. A Mac gets the Apple Silicon build, unless the browser says that it has an Intel chip, which Chrome and Edge do and Safari doesn't. An iPhone, or a platform that the Worker can't tell, goes to `/downloads`. |
+| `/download/<platform>` | One installer from the latest stable release. The platform is `mac-arm64`, `mac-x64`, `windows`, `linux` or `android`. |
 | `/download/nightly` and `/download/nightly/<platform>` | The same, from the newest nightly. |
-| `/download/bark`, with `/nightly` and `/<platform>` after it as above | The same for Bark. It has no `mac-x64` build. |
+| `/download/bark`, with `/nightly` and `/<platform>` after it as above | The same for Bark. It has no `mac-x64` or `android` build. |
+| `/downloads` | A page that lists every installer (`public/downloads.html`). |
 
 Both repos are public, so these routes redirect to each asset's public URL. The
-GitHub API lookup is cached for ten minutes in each data centre.
+Worker reads the newest version from GitHub's website, because GitHub's API often
+refuses a Worker. Each data centre checks again after ten minutes, and keeps the
+last version that it found in case GitHub doesn't answer. The installers' names
+are written out in `worker.js`, so change them there when a release renames one.
 
 ## Running and deploying
 
