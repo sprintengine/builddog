@@ -19,10 +19,8 @@ import { DesktopBrowserTabs } from "./DesktopBrowserTabs";
 import { DesktopHomeMachine } from "./DesktopHomeMachine";
 import { copy } from "../../../../src/shared/copy";
 
-
 /**
- * One paired desktop: the diagnostics, and the controls that end the pairing
- *.
+ * One paired desktop: the diagnostics, and the controls that end the pairing.
  *
  * This is where the old Settings root's first screen went. It is the same
  * information — endpoint, this phone's device id, last seen, protocol, scopes
@@ -43,7 +41,10 @@ export function DesktopDetailScreen({
   isActive: boolean;
   onBack: () => void;
   onStartPairing: () => void;
-  /** Removes it from this phone. */
+  /**
+   * Removes it from this phone. The desktop takes no revoke from a phone: its
+   * own Settings ends the pairing there.
+   */
   onForget: () => void;
   onSelect: () => void;
   /** Renames it on this phone only; nothing is sent to the desktop. */
@@ -70,10 +71,6 @@ export function DesktopDetailScreen({
 
   const status = desktopStatus(session);
   const isRevoked = sessionDisplayStatus(session) === "revoked";
-
-  // The desktop takes no revoke from a phone: forgetting removes the pairing
-  // here, and the desktop's own Settings ends it there.
-  const forget = () => onForget();
 
   return (
     <ScreenFrame
@@ -131,7 +128,7 @@ export function DesktopDetailScreen({
             <PrimaryButton label={copy.phone.settings.desktopDetailScreen.useThisDesktop} onPress={onSelect} variant="secondary" />
           ) : null}
           <PrimaryButton label={copy.phone.settings.desktopDetailScreen.pairAnotherDesktop} onPress={onStartPairing} variant="secondary" />
-          <PrimaryButton label={copy.phone.settings.desktopDetailScreen.forgetThisDesktop} onPress={forget} variant="danger" />
+          <PrimaryButton label={copy.phone.settings.desktopDetailScreen.forgetThisDesktop} onPress={onForget} variant="danger" />
         </View>
         <Text style={styles.foot}>{copy.phone.settings.desktopDetailScreen.removesThisDesktopFromThis}</Text>
       </ScrollView>
@@ -139,10 +136,10 @@ export function DesktopDetailScreen({
   );
 }
 
-function Field({ label, value, mono = false, first = false }: { label: string; value: string; mono?: boolean; first?: boolean }) {
+function Field({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   const styles = useThemedStyles(createStyles);
   return (
-    <View style={[styles.field, first ? styles.fieldFirst : null]}>
+    <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <Text numberOfLines={2} style={[styles.fieldValue, mono ? styles.fieldMono : null]}>
         {value}
@@ -168,9 +165,6 @@ const createStyles = ({ colors }: Theme) =>
       paddingVertical: space.lg,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,
-    },
-    fieldFirst: {
-      borderTopWidth: 0,
     },
     nameField: {
       gap: space["3xs"],
@@ -214,9 +208,5 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textMuted,
       paddingVertical: space.sm,
       textAlign: "center",
-    },
-    error: {
-      ...typography.meta,
-      color: colors.toneError,
     },
   });

@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { chooseDesktopAgentSetup, readDesktopAgentSetup } from "../../api/desktopReads";
-import { studioTargetOf } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
-import { SettingsCard, SettingsChoice } from "../../components/SettingsRow";
-import { useThemedStyles } from "../../theme/ThemeProvider";
-import { space, typography, type Theme } from "../../theme/tokens";
+import { SettingsCard, SettingsChoice, SettingsNote } from "../../components/SettingsRow";
+import { space } from "../../theme/tokens";
 import { AGENT_SETUP_MODES, type AgentSetupMode } from "../../../../packages/studio-protocol/src/public";
+import { useDesktopAnswer } from "./useDesktopAnswer";
 import { copy } from "../../../../src/shared/copy";
 
 // Which setup a paired desktop's agents read, under that desktop in Settings:
@@ -23,24 +22,8 @@ const WORDS: Record<AgentSetupMode, { label: string; sub: string }> = {
 };
 
 export function DesktopAgentSetup({ session }: { session: MobileSession }) {
-  const styles = useThemedStyles(createStyles);
-  const [answer, setAnswer] = useState<{ setup: AgentSetupMode; canChoose: boolean } | null>(null);
+  const { target, answer, setAnswer, read } = useDesktopAnswer(session, readDesktopAgentSetup, POLL_MS);
   const [notice, setNotice] = useState<string | null>(null);
-  const target = studioTargetOf(session);
-
-  const read = useCallback(async () => {
-    const result = await readDesktopAgentSetup(target);
-    if (result.ok) setAnswer(result.data ?? null);
-  }, [target.baseUrl, target.deviceToken]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    void read();
-    // A phone with the app out of front does not ask: nobody is looking.
-    const timer = setInterval(() => {
-      if (AppState.currentState === "active") void read();
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [read]);
 
   if (!answer) return null;
   const choose = (setup: AgentSetupMode) => {
@@ -67,20 +50,14 @@ export function DesktopAgentSetup({ session }: { session: MobileSession }) {
           />
         ))}
       </SettingsCard>
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      {notice ? <SettingsNote centered>{notice}</SettingsNote> : null}
     </View>
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
-    section: {
-      gap: space.sm,
-      paddingTop: space.lg,
-    },
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      textAlign: "center",
-    },
-  });
+const styles = StyleSheet.create({
+  section: {
+    gap: space.sm,
+    paddingTop: space.lg,
+  },
+});
