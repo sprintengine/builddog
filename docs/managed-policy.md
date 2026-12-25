@@ -164,7 +164,8 @@ variable in a shell profile cannot route around the mirror that you chose.
 | `limits.extensions.autoUpdate`       | true or false | true    | Whether installed extensions update themselves from the catalogue.                                                                                            |
 
 An extension that the policy refuses stays installed but does not load, and
-BuildDog says why in its list of extensions.
+BuildDog says why in its list of extensions. Its panels are not shown, and
+agents are not given its tools, its skills or its MCP servers.
 
 ### Remote control, containers, the browser and the spellchecker
 

@@ -32,6 +32,7 @@ import {
   installedNeedsApproval,
   type ExtensionApprovalRecord,
 } from './extension-approvals'
+import type { InstalledModule } from './user-module-registry'
 import { copy } from '../../shared/copy'
 
 export { moduleFileDigestIssuesSync }
@@ -58,6 +59,8 @@ export type ExtensionStandingContext = {
    * when their tier alone would not (`ExtensionInstallRecord.askPerson`).
    */
   askPerson?: ReadonlySet<string>
+  /** Whether this machine's managed policy blocks an extension (`installedExtensionRefusal`). */
+  blockedByPolicy?: (installed: InstalledModule) => boolean
 }
 
 export type ModuleTrustIssue = { path: string; message: string }
@@ -89,6 +92,8 @@ export type ExtensionStanding = {
   contentDigest?: string
   /** The kill list holds this version: it never runs, and everything it added is retracted. */
   killed?: { reason: string; advisoryUrl?: string }
+  /** The managed policy does not allow it: it stays installed and listed, and nothing of it runs or is handed out. */
+  policyBlocked?: true
   /**
    * When it may run: the digests its files were checked against. The loader
    * and the window-code server hold the files to these again before using them.
@@ -96,10 +101,11 @@ export type ExtensionStanding = {
   verifiedFiles?: ModuleFileDigests
 }
 
-/** Whether an extension may be drawn and run: approved (or content only) and not broken. */
+/** Whether an extension may be drawn and run: approved (or content only), not broken and allowed by the managed policy. */
 export function isExtensionRunnable(standing: ExtensionStanding): boolean {
   return (
     standing.killed === undefined &&
+    standing.policyBlocked === undefined &&
     standing.signature !== 'invalid' &&
     standing.verifiedFiles !== undefined &&
     (standing.approval.state === 'approved' || standing.approval.state === 'not-needed')

@@ -115,6 +115,14 @@ function mainEntryLaunchView(
         : copy.main.modules.thirdPartyModuleView.itsSignatureIsInvalidSo,
     }
   }
+  if (standing.policyBlocked) {
+    return {
+      status: 'launch_error',
+      hasMainEntry,
+      expectedToLoad: false,
+      message: copy.main.modules.moduleLifecycle.yourOrganisationDoesNotAllow,
+    }
+  }
   if (!isExtensionRunnable(standing)) {
     return {
       status: 'awaiting_approval',

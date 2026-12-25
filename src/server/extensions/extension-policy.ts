@@ -19,8 +19,10 @@ import {
 // (docs/managed-policy.md, `limits.extensions`).
 //
 // It is asked in two places. An extension that is already installed and that
-// the policy does not allow is passed to the kernel as ineligible, with the
-// reason `policy_blocked`, so nothing of it loads (`planInstalledExtensions`).
+// the policy does not allow has a standing that says so (`policyBlocked`), so
+// its panels, its content and what it hands agents are all held back, and it
+// is passed to the kernel as ineligible, with the reason `policy_blocked`, so
+// nothing of it loads (`planInstalledExtensions`).
 // An install that the policy does not allow is refused before anything is
 // copied (`policyInstallRefusal`), whichever client asked for it: a window,
 // a paired desktop, the phone or an agent.
