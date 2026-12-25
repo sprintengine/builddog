@@ -27,8 +27,7 @@ export function openGitHubSettings(): void {
  * True once a token is known to be configured, false once it is known not to
  * be, null while neither is known.
  *
- * A failed call, and a build whose preload predates it, read as NOT configured
- * — the head line then offers the setting (linked-plugins review, 2026-09-06).
+ * A failed call reads as NOT configured — the head line then offers the setting (linked-plugins review, 2026-09-06).
  * The other way round was chosen to avoid nagging somebody who already has a
  * token, and it got the trade backwards: offering Settings to a person who does
  * not need it costs them one glance, while hiding the only remedy from a person
@@ -39,10 +38,6 @@ export function useGitHubTokenConfigured(): boolean | null {
   const [configured, setConfigured] = useState<boolean | null>(null)
   useEffect(() => {
     let cancelled = false
-    if (typeof gitApi.getGitHubTokenStatus !== 'function') {
-      setConfigured(false)
-      return
-    }
     void gitApi
       .getGitHubTokenStatus()
       .then((status) => {

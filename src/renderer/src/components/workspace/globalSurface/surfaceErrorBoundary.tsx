@@ -5,19 +5,15 @@
 // error shape: state first, blast radius named, two recoveries — remount the
 // surface, or close the door and keep working.
 //
-// It lives beside `surfaceSubstrate.tsx` rather than inside it because
-// `WorkspaceManager` wraps every door in this boundary at first paint, and the
-// substrate is a door's own furniture, which no boot render touches. The error card it draws is the
-// substrate's `SurfaceCanvasState`, fetched only if a door actually crashes.
+// The card is a notice in the canvas, never a dialog: the shell keeps its rail.
 
 import React from 'react'
 
 import { GhostButton } from '../../ui/Buttons'
-import { copy as appCopy } from '../../../../../shared/copy'
+import { InlineNotice } from '../../ui/InlineNotice'
+import { copy } from '../../../../../shared/copy'
 
-const SurfaceCanvasState = React.lazy(() =>
-  import('./surfaceSubstrate').then((m) => ({ default: m.SurfaceCanvasState })),
-)
+const words = copy.workspace.globalSurface.surfaceErrorBoundary
 
 interface GlobalSurfaceErrorBoundaryProps {
   /** The door id ("design", "automations", …) — names the surface in the log line. */
@@ -58,22 +54,19 @@ export class GlobalSurfaceErrorBoundary extends React.Component<
   render(): React.ReactNode {
     if (this.state.failed) {
       return (
-        // The card is fetched at failure time. `fallback={null}` because the
-        // door's own frame is already on screen and one blank frame beats a
-        // spinner that announces a second wait after a crash.
-        <React.Suspense fallback={null}>
-          <SurfaceCanvasState
-            kind="error"
-            title={appCopy.workspace.globalSurface.surfaceErrorBoundary.hitAProblemAndStopped(this.props.surfaceLabel)}
-            onRetry={() => this.setState({ failed: false })}
-            retryLabel={appCopy.workspace.globalSurface.surfaceErrorBoundary.reloadSurface}
-            extraAction={
-              <GhostButton onClick={this.props.onClose}>
-                {appCopy.workspace.globalSurface.surfaceErrorBoundary.close}
-              </GhostButton>
+        <div className="flex h-full w-full items-center justify-center px-6">
+          <InlineNotice
+            tone="error"
+            title={words.hitAProblemAndStopped(this.props.surfaceLabel)}
+            className="w-full max-w-md"
+            action={
+              <>
+                <GhostButton onClick={this.props.onClose}>{words.close}</GhostButton>
+                <GhostButton onClick={() => this.setState({ failed: false })}>{words.reloadSurface}</GhostButton>
+              </>
             }
           />
-        </React.Suspense>
+        </div>
       )
     }
     return this.props.children

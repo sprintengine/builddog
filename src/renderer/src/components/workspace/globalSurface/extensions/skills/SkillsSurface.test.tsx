@@ -182,7 +182,6 @@ test('SkillsSurface', async () => {
         skill={one}
         installed={false}
         installing={false}
-        availability={{ enabled: true, reason: null }}
         onInstall={() => {}}
         onClose={() => {}}
       />,
@@ -206,7 +205,6 @@ test('SkillsSurface', async () => {
           skill={one}
           installed={installed}
           installing={false}
-          availability={{ enabled: true, reason: null }}
           workspaceRoot="/ws"
           onInstall={() => {}}
           onInstallForUse={withInstallForUse ? async () => true : undefined}
@@ -247,7 +245,6 @@ test('SkillsSurface', async () => {
         skill={skill('external_plugins/discord/skills/access', { name: 'access' })}
         installed={false}
         installing={false}
-        availability={{ enabled: true, reason: null }}
         onInstall={() => {}}
         onClose={() => {}}
       />,
@@ -269,7 +266,6 @@ test('SkillsSurface', async () => {
         })}
         installed={false}
         installing={false}
-        availability={{ enabled: true, reason: null }}
         onInstall={() => {}}
         onClose={() => {}}
       />,
@@ -288,7 +284,6 @@ test('SkillsSurface', async () => {
         skill={skill('skills/pdf')}
         installed={false}
         installing={false}
-        availability={{ enabled: true, reason: null }}
         onInstall={() => {}}
         onClose={() => {}}
       />,
@@ -305,7 +300,6 @@ test('SkillsSurface', async () => {
         skill={skill('template', { name: 'template-skill' })}
         installed={false}
         installing={false}
-        availability={{ enabled: true, reason: null }}
         onInstall={() => {}}
         onClose={() => {}}
       />,
@@ -325,7 +319,6 @@ test('SkillsSurface', async () => {
         skill={skill('skills/tdd')}
         installed={false}
         installing={false}
-        availability={{ enabled: true, reason: null }}
         onInstall={() => {}}
         onClose={() => {}}
       />,
@@ -367,9 +360,8 @@ test('SkillsSurface', async () => {
     return renderToStaticMarkup(
       <SourceTabActions
         source={{ ...SOURCE, ...over }}
-        workspaceRoot="/proj"
-        onSynced={() => {}}
-        onSyncFailed={() => {}}
+        sync={{ syncingId: null, run: async () => {} }}
+        onFailed={() => {}}
         onRemoved={() => {}}
         onCheckReport={() => {}}
       />,

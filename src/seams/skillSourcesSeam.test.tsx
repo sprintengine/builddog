@@ -475,6 +475,7 @@ test('skillSourcesSeam', async () => {
           query={query}
           onQueryChange={setQuery}
           add={{ onAddFromFile: () => {}, onAddFromGitHub: () => {} }}
+          onSourceAdded={() => {}}
           addNotice={null}
           onDismissAddNotice={() => {}}
           onUseSkillInNewAgent={() => {}}

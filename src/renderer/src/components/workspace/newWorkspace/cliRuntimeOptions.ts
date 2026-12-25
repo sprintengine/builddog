@@ -156,11 +156,10 @@ function legacyCliRuntimeOptions(
   const seen = new Set<AgentCli>()
   const orderedIds: AgentCli[] = []
   for (const id of ['codex', CLAUDE_CODE_PLUGIN_ID, 'opencode', ...Object.keys(cliRuntimes ?? {})]) {
-    const trimmed = id.trim()
-    const canonical = pluginRegistryIdForCli(trimmed)
-    if (!canonical || seen.has(canonical) || AGENT_PICKER_HIDDEN_CLI_IDS.has(canonical)) continue
-    seen.add(canonical)
-    orderedIds.push(canonical)
+    const cli = id.trim()
+    if (!cli || seen.has(cli) || AGENT_PICKER_HIDDEN_CLI_IDS.has(cli)) continue
+    seen.add(cli)
+    orderedIds.push(cli)
   }
   return orderedIds.map((value) => {
     const modelSelection = mergeCliModelCatalog(
@@ -179,10 +178,6 @@ function legacyCliRuntimeOptions(
   })
 }
 
-export function pluginRegistryIdForCli(cli: AgentCli): AgentCli {
-  return cli
-}
-
 // What the install route offers, named from the registry rather than a
 // hardcoded list, so the line on the install surfaces cannot drift from the
 // plugins that actually ship. Empty string when there is nothing to name.
@@ -191,6 +186,10 @@ export function installableCliSummary(labels: string[]): string {
   if (named.length === 0) return ''
   const rest = labels.length - named.length
   return rest > 0 ? `${named.join(', ')}, and ${rest} more.` : `${named.join(', ')}.`
+}
+
+function bundledFirst(entries: readonly PluginCatalogEntry[]): PluginCatalogEntry[] {
+  return [...entries].sort((a, b) => (a.source === b.source ? 0 : a.source === 'bundled' ? -1 : 1))
 }
 
 // Bundled entries first, then user entries, deduped by id — the row order for
@@ -202,7 +201,7 @@ export function orderInstalledPlugins(entries: PluginCatalogEntry[] | null | und
   if (!entries) return []
   const seen = new Set<string>()
   const ordered: PluginCatalogEntry[] = []
-  for (const entry of [...entries].sort((a, b) => (a.source === b.source ? 0 : a.source === 'bundled' ? -1 : 1))) {
+  for (const entry of bundledFirst(entries)) {
     const id = entry.id.trim()
     if (!id || seen.has(id) || isCustomAgentCli(id)) continue
     seen.add(id)
@@ -251,8 +250,7 @@ export function conversationCliRuntimesFor(
 }
 
 export function isAgentCliAvailable(cli: AgentCli, catalog: AgentCliCatalogOption[]): boolean {
-  const registryId = pluginRegistryIdForCli(cli)
-  return catalog.some((option) => option.value === cli || option.value === registryId)
+  return catalog.some((option) => option.value === cli)
 }
 
 export function resolveAvailableAgentCli(
@@ -260,7 +258,7 @@ export function resolveAvailableAgentCli(
   catalog: AgentCliCatalogOption[],
   fallback: AgentCli = CLAUDE_CODE_PLUGIN_ID,
 ): AgentCli {
-  if (cli && isAgentCliAvailable(cli, catalog)) return pluginRegistryIdForCli(cli)
+  if (cli && isAgentCliAvailable(cli, catalog)) return cli
   if (isAgentCliAvailable(fallback, catalog)) return fallback
   return catalog[0]?.value ?? fallback
 }
@@ -289,7 +287,7 @@ export function isAgentCliMissing(cli: AgentCli | null | undefined, catalog: Age
 // CLI a New chat / template agent should spawn with.
 //
 // It NORMALISES; it does not verify. An explicit selection is answered with its
-// registry id and nothing else is asked of it — this function never checks that
+// id, trimmed, and nothing else is asked of it — this function never checks that
 // the machine has that runtime, and callers must not read it as if it had. The
 // check a spawn needs is `resolveLaunchableAgentCli`, which the spawn paths run
 // on their way in and which answers null when the machine has nothing to launch.
@@ -303,7 +301,7 @@ export function resolveTemplateAgentCli(
   catalog: AgentCliCatalogOption[],
 ): AgentCli {
   const explicit = explicitCli?.trim()
-  if (explicit) return pluginRegistryIdForCli(explicit)
+  if (explicit) return explicit
   return resolveAvailableAgentCli(lastSelectedCli, catalog, catalog[0]?.value ?? lastSelectedCli)
 }
 
@@ -330,12 +328,8 @@ export function buildAgentCliCatalog(
   if (!plugins) return legacyCliRuntimeOptions(cliRuntimes, discovered, now, manifest)
 
   const seen = new Set<AgentCli>()
-  const ordered = [...plugins].sort((a, b) => {
-    if (a.source === b.source) return 0
-    return a.source === 'bundled' ? -1 : 1
-  })
   const options: AgentCliCatalogOption[] = []
-  for (const plugin of ordered) {
+  for (const plugin of bundledFirst(plugins)) {
     const id = plugin.id.trim()
     if (!id || seen.has(id) || AGENT_PICKER_HIDDEN_CLI_IDS.has(id)) continue
     // The manifest-driven gate: a plugin whose manifest declares no
@@ -414,7 +408,7 @@ export function optionsOnMachine(
 // Effective model for a launch surface: the surface's own override only when
 // it was picked for this CLI. Otherwise undefined means the CLI's own default,
 // with no model flag passed.
-export function resolveCliModel(
+export function resolveSurfaceModel(
   cli: AgentCli,
   override: AgentCliModelSelection | null | undefined,
 ): string | undefined {
@@ -423,7 +417,7 @@ export function resolveCliModel(
 }
 
 // Effective reasoning-effort level for a launch surface. Same guard as
-// resolveCliModel, and for the same reason: levels are per-CLI manifest
+// resolveSurfaceModel, and for the same reason: levels are per-CLI manifest
 // knowledge, so a level picked for Codex must never reach a Claude launch (the
 // two CLIs do not even share a level set). Undefined means the CLI's own
 // default effort, with no flag passed — and the render boundary drops a level
@@ -434,22 +428,6 @@ export function resolveCliReasoning(
 ): string | undefined {
   const overrideReasoning = override && override.cli === cli ? override.reasoning?.trim() : ''
   return overrideReasoning || undefined
-}
-
-// Effective model for a per-surface picker: the
-// surface's own (cli, model) override when it matches the bound CLI, else no
-// model — the CLI's own default, no flag.
-export function resolveSurfaceModel(
-  cli: AgentCli,
-  override: AgentCliModelSelection | null | undefined,
-): string | undefined {
-  return resolveCliModel(cli, override)
-}
-
-export function buildCliRuntimeOptions(
-  cliRuntimes: Partial<Record<AgentCli, Partial<CliRuntimeSettings>>> | undefined,
-): AgentCliCatalogOption[] {
-  return buildAgentCliCatalog(null, cliRuntimes)
 }
 
 // Renderer picker entry point: turns the non-persisted plugin catalog slice

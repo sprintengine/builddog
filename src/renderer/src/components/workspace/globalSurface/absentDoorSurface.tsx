@@ -28,6 +28,21 @@ export function doorLabelForSurfaceId(surfaceId: string, registeredLabel?: strin
   return surfaceId.charAt(0).toUpperCase() + surfaceId.slice(1)
 }
 
+type OpenExtensions = (target: { view: CatalogueView; installed?: boolean }) => void
+
+export function resolveActiveDoorSurface(
+  surfaceId: string,
+  getSurface: (id: string) => RegisteredGlobalSurface | undefined,
+  moduleEnabled: (moduleId: string) => boolean,
+  openExtensions: OpenExtensions,
+): RegisteredGlobalSurface {
+  const entry = getSurface(surfaceId)
+  if (entry && moduleEnabled(entry.moduleId)) return entry
+  // An absent door brings no rail, so it must not take the sidebar column:
+  // the drawer row that led here stays put, which is also the way back.
+  return { ...absentSurface(surfaceId, entry, openExtensions), railPlacement: 'inline' }
+}
+
 // The same resolution for a MODAL surface (doors→modals, 2026-09-01). A
 // deep-link opener — a notification whose module was toggled off since, say —
 // must produce feedback, not a silent no-op: the modal opens
@@ -39,57 +54,36 @@ export function resolveActiveModalSurface(
   surfaceId: string,
   getSurface: (id: string) => RegisteredModalSurface | undefined,
   moduleEnabled: (moduleId: string) => boolean,
-  openExtensions: (target: { view: CatalogueView; installed?: boolean }) => void,
+  openExtensions: OpenExtensions,
 ): Pick<RegisteredModalSurface, 'id' | 'moduleId' | 'label' | 'Component'> {
   const entry = getSurface(surfaceId)
   if (entry && moduleEnabled(entry.moduleId)) return entry
-  const installed = entry !== undefined
-  return {
-    id: surfaceId,
-    moduleId: entry?.moduleId ?? surfaceId,
-    label: entry?.label ?? doorLabelForSurfaceId(surfaceId),
-    Component: function AbsentModalSurface() {
-      return (
-        <DoorModuleNotInstalledSurface
-          label={entry?.label ?? doorLabelForSurfaceId(surfaceId)}
-          installed={installed}
-          onOpenExtensions={() => openExtensions({ view: CATALOGUE_VIEWS.plugins, installed })}
-        />
-      )
-    },
-  }
+  return absentSurface(surfaceId, entry, openExtensions)
 }
 
-export function resolveActiveDoorSurface(
+function absentSurface(
   surfaceId: string,
-  getSurface: (id: string) => RegisteredGlobalSurface | undefined,
-  moduleEnabled: (moduleId: string) => boolean,
-  openExtensions: (target: { view: CatalogueView; installed?: boolean }) => void,
-): RegisteredGlobalSurface {
-  const entry = getSurface(surfaceId)
-  if (entry && moduleEnabled(entry.moduleId)) return entry
+  entry: { moduleId: string; label?: string } | undefined,
+  openExtensions: OpenExtensions,
+): { id: string; moduleId: string; label: string; Component: () => React.JSX.Element } {
   // Registered-but-disabled means the module is on the machine, so the CTA
   // lands on the Plugins view's Installed tab, where what this machine has is
   // listed; never-registered lands on the catalogue itself.
   const installed = entry !== undefined
+  // The name survives the module's absence: the mount titles its region
+  // and its error boundary from this, and "Extensions" where the person reads
+  // "Plugins" would be a second name for the same room.
+  const label = doorLabelForSurfaceId(surfaceId, entry?.label)
   return {
     id: surfaceId,
     moduleId: entry?.moduleId ?? surfaceId,
-    // The name survives the module's absence: the door mount titles its region
-    // and its error boundary from this, and "Extensions" where the person reads
-    // "Plugins" would be a second name for the same room.
-    label: doorLabelForSurfaceId(surfaceId, entry?.label),
-    // An absent door brings no rail, so it must not take the sidebar column:
-    // the drawer row that led here stays put, which is also the way back.
-    railPlacement: 'inline',
-    Component: function AbsentDoorSurface() {
-      return (
-        <DoorModuleNotInstalledSurface
-          label={doorLabelForSurfaceId(surfaceId, entry?.label)}
-          installed={installed}
-          onOpenExtensions={() => openExtensions({ view: CATALOGUE_VIEWS.plugins, installed })}
-        />
-      )
-    },
+    label,
+    Component: () => (
+      <DoorModuleNotInstalledSurface
+        label={label}
+        installed={installed}
+        onOpenExtensions={() => openExtensions({ view: CATALOGUE_VIEWS.plugins, installed })}
+      />
+    ),
   }
 }

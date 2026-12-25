@@ -33,6 +33,7 @@ import {
 } from '../../../../../../../shared/studio-plugin'
 import {
   STUDIO_SKILL_SOURCE_ID,
+  findScannedPlugin,
   scanMcpServers,
   scanPlugins,
   pluginNeedsRead,
@@ -44,7 +45,7 @@ import {
   type SkillHarness,
   type SkillSource,
 } from '../../../../../../../shared/skills'
-import { GhostButton, InlineNotice, Spinner } from '../../../../ui'
+import { GhostButton, InlineNotice } from '../../../../ui'
 import { ExtensionIcon } from '../../../../ui/ExtensionIcon'
 import { PluginDetailPanel } from '../../../../settings/BrowseStorefront'
 import { ConnectorEntryRow, ConnectorRow } from '../../../../panels/ConnectorsPanel/ConnectorRow'
@@ -60,58 +61,37 @@ import { mcpServerConfigFromScanned } from '../../../../../../../shared/mcp/serv
 import type { ConnectorSources } from '../../../../panels/ConnectorsPanel/useConnectorSources'
 import type { AgentComposerConnector } from '../../../agentComposer/useAgentComposer'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
-import { sourceDisplayName, summarizeSyncRun } from '../skills/skillsSurfaceModel'
-import type { SkillSourcesState } from '../skills/useSkillSources'
+import type { CatalogueSection } from '../catalogue/CatalogueSurface'
 import {
-  CatalogueHead,
-  CatalogueSurface,
-  type CatalogueAddMenu,
-  type CatalogueSection,
-} from '../catalogue/CatalogueSurface'
-import { SourceAvatar } from '../catalogue/SourceAvatar'
+  CatalogueLoadingLine,
+  countSources,
+  SourceCatalogueView,
+  useSourceCatalogue,
+  type SourceActionResult,
+  type SourceCatalogueProps,
+} from '../catalogue/SourceCatalogue'
 import { extensionIconProps, pluginArtwork, sourceArtwork, type ExtensionArtwork } from '../catalogue/pluginArtwork'
-import {
-  catalogueMonogram,
-  catalogueTabLabel,
-  deriveCatalogueTabs,
-  resolveCatalogueTab,
-  INSTALLED_TAB_ID,
-  type CatalogueCount,
-} from '../catalogue/catalogueTabs'
-import { resolveCatalogueLanding, type CatalogueLanding } from '../catalogue/catalogueLanding'
-import {
-  crossSourceStateLine,
-  isCrossSourceQuery,
-  searchAcrossSources,
-  unreadSourcesLine,
-} from '../catalogue/catalogueSearch'
-import { RecommendedSources } from '../catalogue/RecommendedSources'
-import { SourceTabActions, useSourceSync, type SourceSyncResult } from '../catalogue/SourceTabActions'
-import { SourceStatusLine } from '../catalogue/SourceStatusLine'
-import { sourceStatus, type SourceOutcome } from '../catalogue/sourceStatus'
-import { openGitHubSettings, useGitHubTokenConfigured } from '../catalogue/useGitHubToken'
+import type { CatalogueCount } from '../catalogue/catalogueTabs'
+import { searchAcrossSources } from '../catalogue/catalogueSearch'
+import { useGitHubTokenConfigured } from '../catalogue/useGitHubToken'
 import { PluginDetailPane } from './PluginDetailPane'
 import {
   countPluginUpdates,
   derivePluginInstallAvailability,
   derivePluginInstallState,
   derivePluginRows,
-  findPlugin,
-  pluginCommit,
   summarizePluginInstall,
   type PluginListItem,
 } from './pluginsSurfaceModel'
+import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
-import { copy as appCopy } from '../../../../../../../shared/copy'
+import { copy } from '../../../../../../../shared/copy'
 
-const MISSING_API_MESSAGE = appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.pluginsNeedAnAppRestart
+const words = copy.workspace.globalSurface.extensions.plugins.pluginsCatalogue
 
 /** The row's icon slot, in one place: the artwork ladder asks for its size. */
 const ROW_ICON_SIZE = 36
-
-/** The source's mark before a section heading, when the sections are sources. */
-const SECTION_AVATAR_SIZE = 22
 
 /**
  * Every shape a row in this view can take; one union, so one pager walks them
@@ -150,60 +130,28 @@ function pluginItemKey(item: PluginItem): string {
   }
 }
 
+/** One list for every render before the registry is read, so nothing derived from it is made again. */
+const NO_PLUGINS: never[] = []
+
 export function PluginsCatalogue({
-  sources,
   connectors,
-  workspaceRoot,
   harnesses,
-  activeTabId,
-  onSelectTab,
-  query,
-  onQueryChange,
-  landing = null,
-  onLanded,
-  add,
-  addNotice,
-  onDismissAddNotice,
   onAddMcpServers,
   onRemoveMcpServers,
   onLaunchConnector,
-}: {
-  sources: SkillSourcesState
-  /** The MCP catalogue and the marketplace registry, read once by the door. */
+  ...page
+}: SourceCatalogueProps & {
+  /** The MCP catalogue and the marketplace registry, read once by the page. */
   connectors: ConnectorSources
-  workspaceRoot: string | null
   harnesses: readonly SkillHarness[]
-  activeTabId: string | null
-  onSelectTab: (tabId: string) => void
-  query: string
-  onQueryChange: (value: string) => void
-  /**
-   * A deep link's plugin to open once its source's scan is in hand
-   * (catalogueLanding.ts). The door holds it; this view resolves it and calls
-   * `onLanded` when it has, landed or missed.
-   */
-  landing?: CatalogueLanding | null
-  onLanded?: () => void
-  add: CatalogueAddMenu
-  /** A source that could not be added — stated where the person is looking. */
-  addNotice: string | null
-  onDismissAddNotice: () => void
   onAddMcpServers: (servers: McpServerConfig[]) => void
   onRemoveMcpServers: (serverIds: string[]) => void
   onLaunchConnector: (connector: AgentComposerConnector) => void
 }): JSX.Element {
+  const { sources, workspaceRoot, query } = page
   const [openRow, setOpenRow] = useState<OpenRow | null>(null)
   const [reading, setReading] = useState<string | null>(null)
   const [readError, setReadError] = useState<{ pluginId: string; message: string } | null>(null)
-  const [busyItem, setBusyItem] = useState<string | null>(null)
-  const [report, setReport] = useState<{
-    sourceId: string
-    outcome: SourceOutcome | null
-    error: string | null
-  } | null>(null)
-  // A deep link that could not be honoured in full, said once where the
-  // person landed instead.
-  const [landingNotice, setLandingNotice] = useState<string | null>(null)
   const removeMcpServer = useWorkspaceStore((s) => s.removeMcpServer)
   const moduleOverrides = useWorkspaceStore((s) => s.appSettings.modules)
   // The app's own plugin. Read once per workspace: it is installed by main when
@@ -226,7 +174,7 @@ export function PluginsCatalogue({
     }
   }, [workspaceRoot])
 
-  const registry = connectors.registryLoad.status === 'ready' ? connectors.registryLoad.data : []
+  const registry = connectors.registryLoad.status === 'ready' ? connectors.registryLoad.data : NO_PLUGINS
 
   // The app's own catalogue holds the registry's plugins. Its tab count is what
   // the tab actually lists.
@@ -238,41 +186,31 @@ export function PluginsCatalogue({
     if (connectors.registryLoad.status === 'error') {
       return {
         status: 'error',
-        message: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.theMarketplaceIsUnavailable,
+        message: words.theMarketplaceIsUnavailable,
       }
     }
     return { status: 'ready', count: appEntries.length }
   }, [appEntries.length, connectors.registryLoad])
 
-  const counts = useMemo<Record<string, CatalogueCount>>(() => {
-    const map: Record<string, CatalogueCount> = {}
-    for (const source of sources.sources) {
-      const load = sources.scans[source.id]
-      // Our own plugin still counts — it IS a row, the built-in one. What is
-      // not a row is the MCP server it declares: that server is part of that
-      // plugin and is disclosed on its row, so listing it again would be one
-      // thing counted twice (see `hiddenMcpFor` and the section builder).
-      const mine = source.id === STUDIO_SKILL_SOURCE_ID
-      const scanned: CatalogueCount =
-        !load || load.status === 'loading'
-          ? { status: 'loading' }
-          : load.status === 'error'
-            ? { status: 'error', message: load.message }
-            : {
-                status: 'ready',
-                count:
-                  scanPlugins(load.scan).length +
-                  scanMcpServers(load.scan).filter((server) => server.declaredBy !== hiddenMcpFor(source.id)).length,
-              }
-      // Our own tab holds two populations, and the number on it has to be the
-      // number of rows under it: the marketplace repository's plugins and
-      // servers (studio-marketplace ruling, 2026-09-06) plus the app's own
-      // registry's entries, the agent CLIs it ships, which a Claude
-      // marketplace cannot carry. Neither half is spoken while it is still
-      // unknown.
-      map[source.id] = mine ? sumCounts(scanned, appCount) : scanned
-    }
-    return map
+  // Our own plugin still counts — it IS a row, the built-in one. What is not a
+  // row is the MCP server it declares: that server is part of that plugin and
+  // is disclosed on its row, so listing it again would be one thing counted
+  // twice (see `hiddenMcpFor` and the section builder).
+  const counts = useMemo(() => {
+    const map = countSources(
+      { sources: sources.sources, scans: sources.scans },
+      (source, scan) =>
+        scanPlugins(scan).length +
+        scanMcpServers(scan).filter((server) => server.declaredBy !== hiddenMcpFor(source.id)).length,
+    )
+    // Our own tab holds two populations, and the number on it has to be the
+    // number of rows under it: the marketplace repository's plugins and
+    // servers (studio-marketplace ruling, 2026-09-06) plus the app's own
+    // registry's entries, the agent CLIs it ships, which a Claude
+    // marketplace cannot carry. Neither half is spoken while it is still
+    // unknown.
+    const own = map[STUDIO_SKILL_SOURCE_ID]
+    return own ? { ...map, [STUDIO_SKILL_SOURCE_ID]: sumCounts(own, appCount) } : map
   }, [appCount, sources.scans, sources.sources])
 
   const mcpServers = useMemo(() => Object.values(connectors.mcpSettings.servers), [connectors.mcpSettings.servers])
@@ -300,66 +238,24 @@ export function PluginsCatalogue({
     }
     return map
   }, [sources.installedPlugins, sources.scans, sources.sources])
-  const tabs = deriveCatalogueTabs({
+  const catalogue = useSourceCatalogue(page, {
     kind: 'plugins',
-    sources: sources.sources,
     installedCount: mcpServers.length,
     counts,
     updateCounts,
+    has: hasPlugin,
+    onOpen: (sourceId, pluginId) => openPluginRow(sourceId, pluginId),
   })
-  const tabId = resolveCatalogueTab(tabs, activeTabId)
-  const activeSource = tabs.find((tab) => tab.id === tabId)?.source ?? null
-  const activeScan = activeSource ? sources.scans[activeSource.id] : undefined
-  const scan = activeScan && activeScan.status === 'ready' ? activeScan.scan : null
-  // A query reads every source at once (catalogueSearch.ts); an empty box is
-  // the tab, as before.
-  const searching = isCrossSourceQuery(query)
-
-  // Every source and every ready scan by id: a row names its source, and the
-  // open pane, the install and the artwork are all looked up from the row's
-  // source rather than the tab's.
-  const sourceById = useMemo(() => new Map(sources.sources.map((source) => [source.id, source])), [sources.sources])
-  const readyScan = useCallback(
-    (sourceId: string): ScanResult | null => {
-      const load = sources.scans[sourceId]
-      return load && load.status === 'ready' ? load.scan : null
-    },
-    [sources.scans],
-  )
-
-  // The tab being looked at is the one whose source is read. A repository that
-  // has never been scanned is a network read, so it waits for this rather than
-  // firing on mount for every source in the list (useSkillSources).
-  const ensureScan = sources.ensureScan
-  useEffect(() => {
-    if (activeSource) ensureScan(activeSource.id)
-  }, [activeSource, ensureScan])
+  const { activeSource, scan, searching, sourceById, readyScan, report, setReport, busy: busyItem, act } = catalogue
   const isApp = activeSource?.id === STUDIO_SKILL_SOURCE_ID
   // Null until the answer lands, and the status line holds its tongue until
   // then rather than telling somebody to add a token they already added.
   const tokenConfigured = useGitHubTokenConfigured()
-  const onSynced = (source: SkillSource, result: SourceSyncResult): void => {
-    sources.applySync(source, result.scan)
-    sources.refreshInstalled()
-    setReport({
-      sourceId: source.id,
-      outcome: { text: summarizeSyncRun(result), tone: result.failures.length > 0 ? 'warn' : 'info' },
-      error: null,
-    })
-  }
-  const onSyncFailed = (source: SkillSource, message: string): void =>
-    setReport({ sourceId: source.id, outcome: null, error: message })
-  // One Sync for the head's button and the status line's Try again.
-  const sourceSync = useSourceSync({ workspaceRoot, onSynced, onSyncFailed })
 
   // ── Install / read / sync ──────────────────────────────────────────────────
 
   const readLinked = useCallback(
     async (source: SkillSource, plugin: ScannedPlugin): Promise<void> => {
-      if (typeof agentSkillsApi.skillsScanLinkedPlugin !== 'function') {
-        setReadError({ pluginId: plugin.id, message: MISSING_API_MESSAGE })
-        return
-      }
       setReading(plugin.id)
       setReadError(null)
       try {
@@ -370,7 +266,7 @@ export function PluginsCatalogue({
         }
         sources.applySync(result.source, result.scan)
       } catch (error) {
-        setReadError({ pluginId: plugin.id, message: describe(error) })
+        setReadError({ pluginId: plugin.id, message: errorMessage(error) })
       } finally {
         setReading((current) => (current === plugin.id ? null : current))
       }
@@ -385,7 +281,7 @@ export function PluginsCatalogue({
       const source = sourceById.get(sourceId)
       const sourceScan = readyScan(sourceId)
       if (!source || !sourceScan) return
-      const plugin = findPlugin(sourceScan, pluginId)
+      const plugin = findScannedPlugin(sourceScan, pluginId)
       // Only a LINKED plugin has a repository to go and read. An in-tree one
       // that the scan skipped for being past its plugin limit has nothing to
       // fetch, and asking main to read it returned the same unread plugin —
@@ -399,190 +295,74 @@ export function PluginsCatalogue({
     [sourceById, readyScan, readLinked],
   )
 
-  // A deep link's plugin: opened the moment its source's scan is in hand,
-  // which may be now, or after the read the tab selection just started. What
-  // cannot be opened is said under the head, and the person stays on the
-  // source's tab (or the view) rather than a blank (catalogueLanding.ts).
-  useEffect(() => {
-    if (!landing) return
-    const outcome = resolveCatalogueLanding({
-      landing,
-      sourcesLoad: sources.sourcesLoad,
-      sources: sources.sources,
-      scans: sources.scans,
-      noun: 'plugin',
-      has: (candidate, id) => findPlugin(candidate, id) !== null,
+  /** Every install and removal below writes into the open folder, so none runs without one. */
+  const actInWorkspace = async (
+    source: SkillSource,
+    busyKey: string,
+    action: (workspaceRoot: string) => Promise<SourceActionResult>,
+  ): Promise<void> => {
+    if (workspaceRoot) await act(source.id, busyKey, () => action(workspaceRoot))
+  }
+
+  const installPluginItems = (
+    source: SkillSource,
+    plugin: ScannedPlugin,
+    selection: { skillIds?: string[]; mcpServerIds?: string[] },
+    busyKey: string,
+  ): Promise<void> =>
+    actInWorkspace(source, busyKey, async (workspaceRoot) => {
+      const result = await agentSkillsApi.skillsInstallPlugin({
+        sourceId: source.id,
+        pluginId: plugin.id,
+        workspaceRoot,
+        ...selection,
+      })
+      if (!result.ok) {
+        if (result.needsHookAcknowledgement === true) await readLinked(source, plugin)
+        return result
+      }
+      if (result.mcpServers.length > 0) onAddMcpServers(result.mcpServers)
+      return { ok: true, text: summarizePluginInstall(result), tone: result.warnings.length > 0 ? 'warn' : 'info' }
     })
-    if (outcome.status === 'waiting') return
-    if (outcome.status === 'landed') {
-      if (outcome.source.id !== tabId) onSelectTab(outcome.source.id)
-      if (outcome.itemId) openPluginRow(outcome.source.id, outcome.itemId)
-      // A link that landed retires the notice an earlier one left: it named
-      // what could not be opened THEN, and standing over the pane that just
-      // opened it would read as a warning about this plugin (review, 2026-09-10).
-      setLandingNotice(null)
-    } else {
-      setLandingNotice(outcome.notice)
-    }
-    onLanded?.()
-  }, [landing, onLanded, onSelectTab, openPluginRow, sources.scans, sources.sources, sources.sourcesLoad, tabId])
 
-  const installPluginItems = useCallback(
-    async (
-      source: SkillSource,
-      plugin: ScannedPlugin,
-      selection: { skillIds?: string[]; mcpServerIds?: string[] },
-      busyKey: string,
-    ): Promise<boolean> => {
-      if (!workspaceRoot) return false
-      if (typeof agentSkillsApi.skillsInstallPlugin !== 'function') {
-        setReport({ sourceId: source.id, outcome: null, error: MISSING_API_MESSAGE })
-        return false
+  const uninstallPlugin = (source: SkillSource, record: InstalledPluginRecord): Promise<void> =>
+    actInWorkspace(source, 'plugin', async (workspaceRoot) => {
+      const { sourceId, pluginId, pluginName } = record
+      const result = await agentSkillsApi.skillsUninstallPlugin({ sourceId, pluginId, workspaceRoot })
+      if (!result.ok) return result
+      if (result.mcpServerIds.length > 0) onRemoveMcpServers(result.mcpServerIds)
+      return {
+        ok: true,
+        // The copies are gone either way; a settings file that refused its
+        // edit is said here rather than swallowed.
+        text: [words.removedPlugin(pluginName, result.disabledClaudePluginKey), ...result.warnings].join(' '),
+        tone: result.warnings.length > 0 ? 'warn' : 'info',
       }
-      setBusyItem(busyKey)
-      setReport(null)
-      try {
-        const result = await agentSkillsApi.skillsInstallPlugin({
-          sourceId: source.id,
-          pluginId: plugin.id,
-          workspaceRoot,
-          skillIds: selection.skillIds,
-          mcpServerIds: selection.mcpServerIds,
-        })
-        if (!result.ok) {
-          setReport({ sourceId: source.id, outcome: null, error: result.message })
-          if (result.needsHookAcknowledgement === true) await readLinked(source, plugin)
-          return false
-        }
-        if (result.mcpServers.length > 0) onAddMcpServers(result.mcpServers)
-        setReport({
-          sourceId: source.id,
-          outcome: { text: summarizePluginInstall(result), tone: result.warnings.length > 0 ? 'warn' : 'info' },
-          error: null,
-        })
-        sources.refreshInstalled()
-        return true
-      } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
-        return false
-      } finally {
-        setBusyItem(null)
-      }
-    },
-    [workspaceRoot, onAddMcpServers, sources, readLinked],
-  )
+    })
 
-  const uninstallPlugin = useCallback(
-    async (source: SkillSource, record: InstalledPluginRecord): Promise<void> => {
-      if (!workspaceRoot || typeof agentSkillsApi.skillsUninstallPlugin !== 'function') return
-      setBusyItem('plugin')
-      setReport(null)
-      try {
-        const result = await agentSkillsApi.skillsUninstallPlugin({
-          sourceId: record.sourceId,
-          pluginId: record.pluginId,
-          workspaceRoot,
-        })
-        if (!result.ok) {
-          setReport({ sourceId: source.id, outcome: null, error: result.message })
-          return
-        }
-        if (result.mcpServerIds.length > 0) onRemoveMcpServers(result.mcpServerIds)
-        setReport({
-          sourceId: source.id,
-          outcome: {
-            text: [
-              appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.removedPlugin(
-                record.pluginName,
-                result.disabledClaudePluginKey,
-              ),
-              // The copies are gone either way; a settings file that refused its
-              // edit is said here rather than swallowed.
-              ...result.warnings,
-            ].join(' '),
-            tone: result.warnings.length > 0 ? 'warn' : 'info',
-          },
-          error: null,
-        })
-        sources.refreshInstalled()
-      } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
-      } finally {
-        setBusyItem(null)
-      }
-    },
-    [workspaceRoot, onRemoveMcpServers, sources],
-  )
+  const removePluginSkill = (source: SkillSource, skillId: string): Promise<void> =>
+    actInWorkspace(source, `skill:${skillId}`, async (workspaceRoot) => {
+      const dirName = skillDirName(skillId)
+      const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName })
+      return result.ok ? { ok: true, text: words.removed(dirName) } : result
+    })
 
-  const removePluginSkill = useCallback(
-    async (source: SkillSource, skillId: string): Promise<void> => {
-      if (!workspaceRoot || typeof agentSkillsApi.skillsUninstall !== 'function') return
-      setBusyItem(`skill:${skillId}`)
-      setReport(null)
-      try {
-        const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName: skillDirName(skillId) })
-        setReport({
-          sourceId: source.id,
-          outcome: result.ok
-            ? {
-                text: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.removed(
-                  skillDirName(skillId),
-                ),
-                tone: 'info',
-              }
-            : null,
-          error: result.ok ? null : result.message,
-        })
-        if (result.ok) {
-          sources.refreshInstalled()
-        }
-      } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
-      } finally {
-        setBusyItem(null)
+  const removePluginMcp = (
+    source: SkillSource,
+    record: InstalledPluginRecord | null,
+    mcpServerId: string,
+  ): Promise<void> =>
+    actInWorkspace(source, `mcp:${mcpServerId}`, async (workspaceRoot) => {
+      let removed = [mcpServerId]
+      if (record) {
+        const { sourceId, pluginId } = record
+        const result = await agentSkillsApi.skillsUninstallPlugin({ sourceId, pluginId, workspaceRoot, mcpServerId })
+        if (!result.ok) return result
+        removed = result.mcpServerIds
       }
-    },
-    [workspaceRoot, sources],
-  )
-
-  const removePluginMcp = useCallback(
-    async (source: SkillSource, record: InstalledPluginRecord | null, serverId: string): Promise<void> => {
-      if (!workspaceRoot) return
-      setBusyItem(`mcp:${serverId}`)
-      setReport(null)
-      try {
-        if (record && typeof agentSkillsApi.skillsUninstallPlugin === 'function') {
-          const result = await agentSkillsApi.skillsUninstallPlugin({
-            sourceId: record.sourceId,
-            pluginId: record.pluginId,
-            workspaceRoot,
-            mcpServerId: serverId,
-          })
-          if (!result.ok) {
-            setReport({ sourceId: source.id, outcome: null, error: result.message })
-            return
-          }
-          if (result.mcpServerIds.length > 0) onRemoveMcpServers(result.mcpServerIds)
-        } else {
-          onRemoveMcpServers([serverId])
-        }
-        setReport({
-          sourceId: source.id,
-          outcome: {
-            text: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.removed(serverId),
-            tone: 'info',
-          },
-          error: null,
-        })
-        sources.refreshInstalled()
-      } catch (error) {
-        setReport({ sourceId: source.id, outcome: null, error: describe(error) })
-      } finally {
-        setBusyItem(null)
-      }
-    },
-    [workspaceRoot, onRemoveMcpServers, sources],
-  )
+      if (removed.length > 0) onRemoveMcpServers(removed)
+      return { ok: true, text: words.removed(mcpServerId) }
+    })
 
   /**
    * A source's MCP server, added to MCP settings from the row it sits on.
@@ -689,27 +469,13 @@ export function PluginsCatalogue({
   }, [appEntries, builtinRow, mcpServers, query, searching, sourceRows, sources.scans, sources.sources])
 
   const sections = useMemo<CatalogueSection<PluginItem>[]>(() => {
-    if (crossSearch) {
-      return crossSearch.sections.map((section) => ({
-        key: section.key,
-        label: section.label,
-        items: section.items,
-        leading: section.source ? (
-          <SourceAvatar
-            source={section.source}
-            monogram={catalogueMonogram(section.source)}
-            size={SECTION_AVATAR_SIZE}
-          />
-        ) : undefined,
-      }))
-    }
-    if (!activeSource) return []
-    const builtin = isApp ? builtinRow(query) : null
+    if (searching || !activeSource) return []
+    const builtin = isApp ? builtinRow('') : null
     const builtinSection: CatalogueSection<PluginItem>[] = builtin
       ? [
           {
             key: 'built-in',
-            label: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.builtIn,
+            label: words.builtIn,
             items: [builtin],
           },
         ]
@@ -717,13 +483,13 @@ export function PluginsCatalogue({
     // What the source's REPOSITORY holds. Our own tab reads its marketplace
     // exactly like Anthropic's now, rather than being a registry view with a
     // different backend under Skills (studio-marketplace ruling, 2026-09-06).
-    const { plugins, servers } = scan ? sourceRows(activeSource, scan, query) : { plugins: [], servers: [] }
+    const { plugins, servers } = scan ? sourceRows(activeSource, scan, '') : { plugins: [], servers: [] }
     // …and, on our tab only, the signed registry, under ONE set of headings —
     // the catalogue's own categories — rather than a "Plugins" block and then
     // the categories. Two sets would ask a person to know which half a thing
     // is in before they could look for it.
     const registrySections: CatalogueSection<PluginItem>[] = isApp
-      ? sectionConnectors(searchConnectors(appEntries, query)).map((section) => ({
+      ? sectionConnectors(appEntries).map((section) => ({
           key: section.title,
           label: section.title,
           items: section.entries.map((entry) => ({ kind: 'connector' as const, entry })),
@@ -735,7 +501,7 @@ export function PluginsCatalogue({
         ? [
             {
               key: 'plugins',
-              label: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.plugins,
+              label: words.plugins,
               items: plugins,
             },
           ]
@@ -744,14 +510,14 @@ export function PluginsCatalogue({
         ? [
             {
               key: 'mcp',
-              label: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServers,
+              label: words.mCPServers,
               items: servers,
             },
           ]
         : []),
       ...registrySections,
     ]
-  }, [activeSource, appEntries, builtinRow, crossSearch, isApp, query, scan, sourceRows])
+  }, [activeSource, appEntries, builtinRow, isApp, scan, searching, sourceRows])
 
   // ── Rows ───────────────────────────────────────────────────────────────────
 
@@ -796,9 +562,7 @@ export function PluginsCatalogue({
             // row is for is saying it is there, and which version.
             actions={
               <span className="pr-1 text-meta font-medium text-[color:var(--text-muted)]">
-                {row.updateAvailable
-                  ? appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.refreshesOnReopen
-                  : appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.alwaysInstalled}
+                {row.updateAvailable ? words.refreshesOnReopen : words.alwaysInstalled}
               </span>
             }
           />
@@ -837,9 +601,7 @@ export function PluginsCatalogue({
               row.install.kind === 'update-available'
                 ? {
                     count: 1,
-                    label: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.updateAvailable(
-                      row.name,
-                    ),
+                    label: words.updateAvailable(row.name),
                   }
                 : null
             }
@@ -853,12 +615,8 @@ export function PluginsCatalogue({
               // lists, so an unread one is otherwise indistinguishable from a
               // read one (linked-plugins ruling, 2026-09-06).
               ...(row.unread ? [row.unread] : []),
-              ...(row.install.kind === 'installed'
-                ? [appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.installed]
-                : []),
-              ...(row.install.kind === 'update-available'
-                ? [appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.updateAvailable2]
-                : []),
+              ...(row.install.kind === 'installed' ? [words.installed] : []),
+              ...(row.install.kind === 'update-available' ? [words.updateAvailable2] : []),
             ]}
             selected={selected}
             onOpen={() => openPluginRow(item.sourceId, row.pluginId)}
@@ -879,9 +637,9 @@ export function PluginsCatalogue({
                 size="sm"
                 onClick={() => openPluginRow(item.sourceId, row.pluginId)}
                 className="border border-[color:var(--border-default)]"
-                aria-label={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.detailsFor(row.name)}
+                aria-label={words.detailsFor(row.name)}
               >
-                {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.details}
+                {words.details}
               </GhostButton>
             }
           />
@@ -899,14 +657,9 @@ export function PluginsCatalogue({
             icon={<ExtensionIcon name={server.name} size={ROW_ICON_SIZE} />}
             name={server.name}
             summary={server.description || server.command || server.url || server.id}
-            chips={[
-              appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer,
-              appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.installed,
-            ]}
+            chips={[words.mCPServer, words.installed]}
             actions={
-              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">
-                {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.added}
-              </span>
+              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.added}</span>
             }
           />
         )
@@ -939,35 +692,22 @@ export function PluginsCatalogue({
           name={server.name}
           summary={
             needsPlugin
-              ? appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.runsFromThePluginsOwnDirectory(
-                  server.declaredBy,
-                )
+              ? words.runsFromThePluginsOwnDirectory(server.declaredBy)
               : server.description || server.declaredIn
           }
-          chips={
-            needsPlugin
-              ? [
-                  appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer,
-                  appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.partOfAPlugin,
-                ]
-              : [appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer]
-          }
+          chips={needsPlugin ? [words.mCPServer, words.partOfAPlugin] : [words.mCPServer]}
           actions={
             installed ? (
-              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">
-                {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.added}
-              </span>
+              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.added}</span>
             ) : needsPlugin ? (
               server.declaredBy ? (
                 <GhostButton
                   size="sm"
                   onClick={() => openPluginRow(item.sourceId, server.declaredBy)}
                   className="border border-[color:var(--border-default)]"
-                  aria-label={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.open(
-                    server.declaredBy,
-                  )}
+                  aria-label={words.open(server.declaredBy)}
                 >
-                  {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.openPlugin}
+                  {words.openPlugin}
                 </GhostButton>
               ) : null
             ) : (
@@ -975,9 +715,9 @@ export function PluginsCatalogue({
                 size="sm"
                 onClick={() => rowSource && rowScan && addScannedServer(rowSource, rowScan, server)}
                 className="border border-[color:var(--border-default)]"
-                aria-label={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.add(server.name)}
+                aria-label={words.add(server.name)}
               >
-                {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.add2}
+                {words.add2}
               </GhostButton>
             )
           }
@@ -987,220 +727,7 @@ export function PluginsCatalogue({
     [addScannedServer, artworkByPlugin, connectors, openPluginRow, openRow, readyScan, sourceById],
   )
 
-  // ── Head, notices, body, detail ────────────────────────────────────────────
-
-  // A report belongs to the source it happened on. Under a search the rows of
-  // every source are on screen, so every source's report is too.
-  const thisReport = report && (searching || report.sourceId === activeSource?.id) ? report : null
-  const status =
-    activeSource && !isApp && !searching
-      ? sourceStatus({
-          outcome: thisReport?.outcome ?? null,
-          scan,
-          tokenConfigured,
-          transport: sources.transport,
-          gitInstalled: sources.gitInstalled,
-        })
-      : thisReport?.outcome
-        ? { outcome: thisReport.outcome, shortfall: null }
-        : null
-  const head = crossSearch ? (
-    <CatalogueHead name="All sources" stateLine={crossSourceStateLine(crossSearch)} />
-  ) : tabId === INSTALLED_TAB_ID ? (
-    <CatalogueHead
-      name="Installed"
-      stateLine={
-        workspaceRoot
-          ? undefined
-          : appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.toInstallAnMCPServerOpenAWorkspace
-      }
-    />
-  ) : activeSource ? (
-    <CatalogueHead
-      monogram={<SourceAvatar source={activeSource} monogram={catalogueMonogram(activeSource)} />}
-      name={catalogueTabLabel(activeSource)}
-      // Where it comes from, and nothing else. What it holds is on the tab
-      // and the section headings; what happened to it last, and whether the
-      // scan read everything, are notices under the head (extensions
-      // review, 2026-09-08 — this line had grown to four).
-      stateLine={activeSource.path || sourceDisplayName(activeSource)}
-      actions={
-        <SourceTabActions
-          source={activeSource}
-          sync={sourceSync}
-          onSynced={onSynced}
-          // The manual update check reports into the same status line a sync
-          // reports into: one place the source says what just happened to it.
-          onCheckReport={(source, message) =>
-            setReport({ sourceId: source.id, outcome: { text: message, tone: 'info' }, error: null })
-          }
-          onSyncFailed={onSyncFailed}
-          onRemoved={() => {
-            sources.refreshSources()
-            onSelectTab(STUDIO_SKILL_SOURCE_ID)
-          }}
-          workspaceRoot={workspaceRoot}
-        />
-      }
-    />
-  ) : null
-
-  const unreadLine = crossSearch ? unreadSourcesLine(crossSearch.unread) : null
-  const notices = (
-    <>
-      {landingNotice ? (
-        <InlineNotice
-          tone="warn"
-          action={
-            <GhostButton onClick={() => setLandingNotice(null)}>
-              {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.dismiss}
-            </GhostButton>
-          }
-        >
-          {landingNotice}
-        </InlineNotice>
-      ) : null}
-      {thisReport?.error ? (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.thatDidNotComplete}
-          hint={thisReport.error}
-        />
-      ) : null}
-      <SourceStatusLine
-        status={status}
-        syncing={activeSource !== null && sourceSync.syncingId === activeSource?.id}
-        onRetry={() => {
-          if (activeSource) void sourceSync.run(activeSource)
-        }}
-        onOpenGitHubSettings={openGitHubSettings}
-      />
-      {/* A search that did not cover every source says which it left out and
-          why, rather than reading as a complete answer. */}
-      {unreadLine ? <InlineNotice tone="warn">{unreadLine}</InlineNotice> : null}
-      {addNotice ? (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.thatSourceWasNotAdded}
-          hint={addNotice}
-          action={
-            <GhostButton onClick={onDismissAddNotice}>
-              {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.dismiss}
-            </GhostButton>
-          }
-        />
-      ) : null}
-      {sources.installedPluginsRead.status === 'error' ? (
-        <InlineNotice tone="warn">
-          {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.couldntReadInstalledPluginsSo(
-            sources.installedPluginsRead.message,
-          )}
-        </InlineNotice>
-      ) : null}
-    </>
-  )
-
-  const body = ((): React.ReactNode => {
-    if (sources.sourcesLoad.status === 'error') {
-      return (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.couldnTReadYourSources}
-          hint={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.nothingChangedTryAgainOr}
-          detail={sources.sourcesLoad.message}
-          action={
-            <GhostButton onClick={sources.refreshSources}>
-              {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.tryAgain}
-            </GhostButton>
-          }
-        />
-      )
-    }
-    // Under a search the sections ARE the body, whatever tab is selected; the
-    // only state that is not a list is the source list itself still loading.
-    if (searching) {
-      return sources.sourcesLoad.status === 'loading' ? (
-        <LoadingLine label={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.loadingSources} />
-      ) : null
-    }
-    if (tabId === INSTALLED_TAB_ID) {
-      return (
-        <div className="space-y-6">
-          <InstalledExtensionsInventory
-            mcpServers={mcpServers}
-            moduleOverrides={moduleOverrides}
-            workspaceRoot={workspaceRoot}
-            kind="mcp"
-            sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
-            paging={{ noun: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.mCPServer, query }}
-            onLaunchConnector={onLaunchConnector}
-            onRemoveMcpServer={removeMcpServer}
-          />
-          {/* Where somebody stands when they have run out of plugins to
-              install: under what they have, the places to get more. */}
-          <RecommendedSources
-            existingSources={sources.sources}
-            onAdded={(sourceId) => {
-              sources.refreshSources()
-              onSelectTab(sourceId)
-            }}
-          />
-        </div>
-      )
-    }
-    if (!activeSource)
-      return <LoadingLine label={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.loadingSources} />
-    if (isApp) {
-      if (appCount.status === 'loading')
-        return (
-          <LoadingLine
-            label={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.readingTheMarketplace}
-          />
-        )
-      if (appCount.status === 'error') {
-        return (
-          <InlineNotice
-            tone="error"
-            title={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.theMarketplaceIsUnavailable}
-            hint={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.itsPluginsAndMCPServers}
-            action={
-              <GhostButton onClick={() => void connectors.loadRegistry(true)}>
-                {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.tryAgain}
-              </GhostButton>
-            }
-          />
-        )
-      }
-      return null
-    }
-    if (!activeScan || activeScan.status === 'loading') {
-      return (
-        <LoadingLine
-          label={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.reading(
-            catalogueTabLabel(activeSource),
-          )}
-        />
-      )
-    }
-    if (activeScan.status === 'error') {
-      return (
-        <InlineNotice
-          tone="error"
-          title={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.couldnTRead(
-            catalogueTabLabel(activeSource),
-          )}
-          hint={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.itsPluginsCanTBe}
-          detail={activeScan.message}
-          action={
-            <GhostButton onClick={() => sources.refreshScan(activeSource.id)}>
-              {appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.tryAgain}
-            </GhostButton>
-          }
-        />
-      )
-    }
-    return null
-  })()
+  // ── What a row opens ───────────────────────────────────────────────────────
 
   const openConnector =
     openRow?.kind === 'connector' ? (appEntries.find((entry) => entry.key === openRow.key) ?? null) : null
@@ -1208,17 +735,10 @@ export function PluginsCatalogue({
   // need not be the tab's.
   const openSource = openRow?.kind === 'plugin' ? (sourceById.get(openRow.sourceId) ?? null) : null
   const openScan = openRow?.kind === 'plugin' ? readyScan(openRow.sourceId) : null
-  const openPlugin = openScan && openRow?.kind === 'plugin' ? findPlugin(openScan, openRow.id) : null
-  const marketplaceName = openScan?.marketplaceName ?? ''
+  const openPlugin = openScan && openRow?.kind === 'plugin' ? findScannedPlugin(openScan, openRow.id) : null
   const openInstall =
-    openSource && openPlugin
-      ? derivePluginInstallState(
-          sources.installedPlugins,
-          openSource.id,
-          openPlugin,
-          marketplaceName,
-          pluginCommit(openPlugin, openSource),
-        )
+    openSource && openScan && openPlugin
+      ? derivePluginInstallState(sources.installedPlugins, openSource, openScan, openPlugin)
       : { kind: 'not-installed' as const }
   const openInstallRecord = openInstall.kind === 'not-installed' ? null : openInstall.record
 
@@ -1237,7 +757,6 @@ export function PluginsCatalogue({
     <PluginDetailPane
       source={openSource}
       shape={scanShape(openScan)}
-      marketplaceName={marketplaceName}
       plugin={openPlugin}
       reading={reading === openPlugin.id}
       readError={readError?.pluginId === openPlugin.id ? readError.message : null}
@@ -1265,15 +784,7 @@ export function PluginsCatalogue({
           'connect',
         )
       }
-      notice={
-        report?.sourceId === openSource.id
-          ? report.error
-            ? { text: report.error, tone: 'error' }
-            : report.outcome
-              ? { text: report.outcome.text, tone: report.outcome.tone }
-              : null
-          : null
-      }
+      notice={report?.sourceId === openSource.id ? report : null}
       onUpdateInstalled={() => {
         if (!openInstallRecord) return
         const skillIds = openPlugin.components.skills
@@ -1294,32 +805,60 @@ export function PluginsCatalogue({
     />
   ) : null
 
+  // Our own tab lists the registry too, so its loading and error states are the
+  // registry's, and its repository's own never blank the rows it holds.
+  const ownBody =
+    appCount.status === 'loading' ? (
+      <CatalogueLoadingLine label={words.readingTheMarketplace} />
+    ) : appCount.status === 'error' ? (
+      <InlineNotice
+        tone="error"
+        title={words.theMarketplaceIsUnavailable}
+        hint={words.itsPluginsAndMCPServers}
+        action={<GhostButton onClick={() => void connectors.loadRegistry(true)}>{words.tryAgain}</GhostButton>}
+      />
+    ) : null
+
   return (
-    <CatalogueSurface<PluginItem>
-      title={appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.plugins}
-      tabs={tabs}
-      activeTabId={tabId}
-      onSelectTab={(next) => {
-        setOpenRow(null)
-        onSelectTab(next)
-      }}
-      search={{
-        query,
-        onQueryChange,
-        placeholder: appCopy.workspace.globalSurface.extensions.plugins.pluginsCatalogue.searchAllSources,
-        scope: 'sources',
-      }}
-      add={add}
-      head={head}
-      notices={notices}
-      body={body}
+    <SourceCatalogueView<PluginItem>
+      catalogue={catalogue}
+      title={words.plugins}
+      crossSearch={crossSearch}
       sections={sections}
+      statusScan={isApp ? null : scan}
+      tokenConfigured={tokenConfigured}
+      installed={
+        <InstalledExtensionsInventory
+          mcpServers={mcpServers}
+          moduleOverrides={moduleOverrides}
+          workspaceRoot={workspaceRoot}
+          kind="mcp"
+          sourceGrouping={{ sources: sources.sources, records: sources.installedPlugins }}
+          paging={{ noun: words.mCPServer, query }}
+          onLaunchConnector={onLaunchConnector}
+          onRemoveMcpServer={removeMcpServer}
+        />
+      }
+      installedStateLine={workspaceRoot ? undefined : words.toInstallAnMCPServerOpenAWorkspace}
+      ownBody={isApp ? ownBody : undefined}
+      notices={
+        sources.installedPluginsRead.status === 'error' ? (
+          <InlineNotice tone="warn">
+            {words.couldntReadInstalledPluginsSo(sources.installedPluginsRead.message)}
+          </InlineNotice>
+        ) : null
+      }
+      tabAfterRemove={STUDIO_SKILL_SOURCE_ID}
+      onLeaveTab={() => setOpenRow(null)}
       renderRow={renderRow}
       rowKey={pluginItemKey}
-      noun="plugin"
       detail={detail}
     />
   )
+}
+
+function hasPlugin(scan: ScanResult, pluginId: string): boolean {
+  return findScannedPlugin(scan, pluginId) !== null
 }
 
 /**
@@ -1348,17 +887,4 @@ function sumCounts(left: CatalogueCount, right: CatalogueCount): CatalogueCount 
  */
 function hiddenMcpFor(sourceId: string): string {
   return sourceId === STUDIO_SKILL_SOURCE_ID ? STUDIO_PLUGIN_ID : ''
-}
-
-function LoadingLine({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="flex items-center gap-2 py-8 text-body text-[color:var(--text-muted)]">
-      <Spinner size={14} />
-      {label}
-    </div>
-  )
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

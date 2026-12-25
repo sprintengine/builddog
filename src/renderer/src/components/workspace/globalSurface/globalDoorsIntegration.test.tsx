@@ -203,9 +203,6 @@ test('globalDoorsIntegration', async () => {
     // A surface that throws during render must land in the boundary's fallback —
     // with both recoveries working — instead of white-screening the renderer.
     const { GlobalSurfaceErrorBoundary } = await import('./surfaceErrorBoundary')
-    // The boundary draws its card from the substrate's chunk, fetched only when a door crashes;
-    // loading it first keeps the fallback from arriving after the assertions.
-    await import('./surfaceSubstrate')
     let closed = 0
     let bombArmed = true
     function BombSurface(): React.ReactElement {

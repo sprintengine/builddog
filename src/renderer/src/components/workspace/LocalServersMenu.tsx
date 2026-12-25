@@ -13,6 +13,9 @@ import { isLocalServerRunConfirmed, rememberLocalServerRun, type LocalServerRun 
 import { removeLocalServer, runLocalServer, stopLocalServer, type LocalServerActionResult } from './useLocalServers'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
+
+const words = appCopy.workspace.localServersMenu
 
 // The one menu for the local servers a conversation's agents started, opened
 // from the open chat's composer strip and from the sidebar row's mark, so the
@@ -67,17 +70,15 @@ import { copy as appCopy } from '../../../../shared/copy'
 
 /** The state, in the word the strip, the mark and the menu all say. */
 export function localServerStateWord(state: StudioLocalServerState): string {
-  if (state === 'running') return appCopy.workspace.localServersMenu.running
-  if (state === 'starting') return appCopy.workspace.localServersMenu.starting
-  return appCopy.workspace.localServersMenu.stopped
+  if (state === 'running') return words.running
+  if (state === 'starting') return words.starting
+  return words.stopped
 }
 
 /** How the Studio's last run of a stopped server ended; null when there is nothing to say. */
 export function localServerExitLine(server: StudioLocalServer): string | null {
   if (server.state !== 'stopped' || !server.lastExit) return null
-  return server.lastExit.code === null
-    ? appCopy.workspace.localServersMenu.endedByASignal
-    : appCopy.workspace.localServersMenu.exitedWithCode(server.lastExit.code)
+  return server.lastExit.code === null ? words.endedByASignal : words.exitedWithCode(server.lastExit.code)
 }
 
 export type LocalServerActionId =
@@ -98,18 +99,6 @@ export type LocalServerAction = {
   disabled?: boolean
   reason?: string
   destructive?: boolean
-}
-
-/** Why "Run again" is off for a server whose agent gave no command. */
-export const NO_COMMAND_REASON = appCopy.workspace.localServersMenu.theAgentDidntSayHow
-
-/**
- * Whether a server's address names the machine it runs on and nothing else:
- * its loopback (`localhost`, `127.0.0.1`, a `*.localhost` name), which from
- * another machine is that machine's own.
- */
-export function localServerListensOnlyThere(url: string): boolean {
-  return listensOnLoopbackOnly(url)
 }
 
 /**
@@ -145,11 +134,6 @@ export type LocalServersElsewhere = {
   cannotShare?: boolean
 }
 
-/** Why a paired machine's server on its own loopback does not open here. */
-export function onlyThereReason(machineName: string): string {
-  return appCopy.workspace.localServersMenu.itListensOnOnlySo(machineName)
-}
-
 /**
  * What a server offers, in menu order (see the header). Pure, so the rules
  * are testable without a menu.
@@ -169,43 +153,40 @@ export function localServerActions(
     // Shared only where Serve reaches the same server (`isTailnetShareableUrl`):
     // an https or another 127.x address opens only there.
     const shareable = isTailnetShareableUrl(server.url)
-    if (localServerListensOnlyThere(server.url) && (!shareable || !elsewhere.share || elsewhere.cannotShare))
+    if (listensOnLoopbackOnly(server.url) && (!shareable || !elsewhere.share || elsewhere.cannotShare))
       actions.push({
         id: 'open',
-        label: appCopy.workspace.localServersMenu.open,
+        label: words.open,
         disabled: true,
         reason:
           shareable && elsewhere.cannotShare
-            ? appCopy.workspace.localServersMenu.updateBuildDogThereToOpen(elsewhere.machineName)
-            : onlyThereReason(elsewhere.machineName),
+            ? words.updateBuildDogThereToOpen(elsewhere.machineName)
+            : words.itListensOnOnlySo(elsewhere.machineName),
       })
     else {
-      if (context.canOpenInPane) actions.push({ id: 'open', label: appCopy.workspace.localServersMenu.open })
-      actions.push({ id: 'open-external', label: appCopy.workspace.localServersMenu.openInBrowser })
+      if (context.canOpenInPane) actions.push({ id: 'open', label: words.open })
+      actions.push({ id: 'open-external', label: words.openInBrowser })
     }
-    actions.push({ id: 'copy-link', label: appCopy.workspace.localServersMenu.copyLink })
+    actions.push({ id: 'copy-link', label: words.copyLink })
     return actions
   }
-  if (context.canOpenInPane) actions.push({ id: 'open', label: appCopy.workspace.localServersMenu.open })
-  actions.push(
-    { id: 'open-external', label: appCopy.workspace.localServersMenu.openInBrowser },
-    { id: 'copy-link', label: appCopy.workspace.localServersMenu.copyLink },
-  )
+  if (context.canOpenInPane) actions.push({ id: 'open', label: words.open })
+  actions.push({ id: 'open-external', label: words.openInBrowser }, { id: 'copy-link', label: words.copyLink })
   if (context.tailnet?.available && isLoopbackUrl(server.url)) {
     const shared = context.tailnet.shares.some((share) => share.localPort === server.port)
     if (shared)
       actions.push(
-        { id: 'copy-tailnet-link', label: appCopy.workspace.localServersMenu.copyTailnetLink },
-        { id: 'unshare-tailnet', label: appCopy.workspace.localServersMenu.stopSharing },
+        { id: 'copy-tailnet-link', label: words.copyTailnetLink },
+        { id: 'unshare-tailnet', label: words.stopSharing },
       )
     else if (context.tailnet.ladderFull)
       actions.push({
         id: 'share-tailnet',
-        label: appCopy.workspace.localServersMenu.shareOnTailnet,
+        label: words.shareOnTailnet,
         disabled: true,
-        reason: appCopy.workspace.localServersMenu.everyTailnetPortBuildDogCan,
+        reason: words.everyTailnetPortBuildDogCan,
       })
-    else actions.push({ id: 'share-tailnet', label: appCopy.workspace.localServersMenu.shareOnTailnet })
+    else actions.push({ id: 'share-tailnet', label: words.shareOnTailnet })
   }
   // A run the Studio started is stoppable for as long as its process lives,
   // whatever its port says: one that listens somewhere else, or takes longer
@@ -214,12 +195,12 @@ export function localServerActions(
   if (server.state === 'stopped' && !server.startedByStudio) {
     actions.push(
       server.command
-        ? { id: 'run', label: appCopy.workspace.localServersMenu.runAgain }
-        : { id: 'run', label: appCopy.workspace.localServersMenu.runAgain, disabled: true, reason: NO_COMMAND_REASON },
+        ? { id: 'run', label: words.runAgain }
+        : { id: 'run', label: words.runAgain, disabled: true, reason: words.theAgentDidntSayHow },
     )
   }
-  if (server.startedByStudio) actions.push({ id: 'stop', label: appCopy.workspace.localServersMenu.stop })
-  actions.push({ id: 'remove', label: appCopy.workspace.localServersMenu.remove, destructive: true })
+  if (server.startedByStudio) actions.push({ id: 'stop', label: words.stop })
+  actions.push({ id: 'remove', label: words.remove, destructive: true })
   return actions
 }
 
@@ -248,46 +229,38 @@ async function copy(text: string, title: string): Promise<void> {
   } catch (error) {
     showToast({
       tone: 'error',
-      title: appCopy.workspace.localServersMenu.couldNotCopyTheLink,
-      description: error instanceof Error ? error.message : String(error),
+      title: words.couldNotCopyTheLink,
+      description: errorMessage(error),
     })
   }
 }
 
 async function openExternal(url: string): Promise<void> {
+  const failed = (description: string): void => {
+    showToast({ tone: 'error', title: words.couldNotOpenTheLink, description })
+  }
   try {
     const result = await window.api.openExternal(url)
-    if (result && !result.ok)
-      showToast({
-        tone: 'error',
-        title: appCopy.workspace.localServersMenu.couldNotOpenTheLink,
-        description: result.message,
-      })
+    if (result && !result.ok) failed(result.message)
   } catch (error) {
-    showToast({
-      tone: 'error',
-      title: appCopy.workspace.localServersMenu.couldNotOpenTheLink,
-      description: error instanceof Error ? error.message : String(error),
-    })
+    failed(errorMessage(error))
   }
 }
 
 /** What the person is shown before an agent's command runs as them: the command, and the folder. */
 export function localServerRunQuestion(server: StudioLocalServer): ConfirmDialogOptions {
   return {
-    title: appCopy.workspace.localServersMenu.run(server.title),
+    title: words.run(server.title),
     body: (
       <div className="flex flex-col gap-2">
-        <span>{appCopy.workspace.localServersMenu.anAgentSuggestedThisCommand}</span>
+        <span>{words.anAgentSuggestedThisCommand}</span>
         <span className="break-all font-mono text-meta text-[color:var(--text-strong)]" data-local-server-confirm="">
           $ {server.command}
-          <span className="block break-all text-[color:var(--text-subtle)]">
-            {appCopy.workspace.localServersMenu.inFolder(server.cwd)}
-          </span>
+          <span className="block break-all text-[color:var(--text-subtle)]">{words.inFolder(server.cwd)}</span>
         </span>
       </div>
     ),
-    confirmLabel: appCopy.workspace.localServersMenu.run2,
+    confirmLabel: words.run2,
   }
 }
 
@@ -335,13 +308,12 @@ export function onSharedOrigin(linkedUrl: string, sharedUrl: string): string {
  * it on the tailnet. Null when it could not, after saying why.
  */
 async function reachableUrl(server: StudioLocalServer, elsewhere?: LocalServersElsewhere): Promise<string | null> {
-  if (!elsewhere?.share || !localServerListensOnlyThere(server.url)) return server.url
-  const words = appCopy.workspace.localServersMenu
+  if (!elsewhere?.share || !listensOnLoopbackOnly(server.url)) return server.url
   let answer: Awaited<ReturnType<NonNullable<LocalServersElsewhere['share']>>>
   try {
     answer = await elsewhere.share(server)
   } catch (error) {
-    answer = { ok: false, message: error instanceof Error ? error.message : String(error) }
+    answer = { ok: false, message: errorMessage(error) }
   }
   if (!answer.ok) {
     showToast({
@@ -387,17 +359,16 @@ async function runAction(
       return
     }
     case 'copy-link':
-      await copy(server.url, appCopy.workspace.localServersMenu.linkCopied)
+      await copy(server.url, words.linkCopied)
       return
     case 'copy-tailnet-link': {
       const url = tailnet?.shares.find((share) => share.localPort === server.port)?.url
-      if (url) await copy(url, appCopy.workspace.localServersMenu.tailnetLinkCopied)
+      if (url) await copy(url, words.tailnetLinkCopied)
       return
     }
     case 'unshare-tailnet': {
       const servePort = tailnet?.shares.find((share) => share.localPort === server.port)?.servePort
       if (servePort === undefined) return
-      const words = appCopy.workspace.localServersMenu
       try {
         const result = await tailnetApi.tailnetUnsharePort(servePort)
         showToast(
@@ -419,37 +390,34 @@ async function runAction(
           await window.api.clipboardWriteText(result.share.url).catch(() => undefined)
           showToast({
             tone: 'good',
-            title: appCopy.workspace.localServersMenu.sharedOnYourTailnetLink,
+            title: words.sharedOnYourTailnetLink,
             description: result.share.url,
           })
         } else {
           showToast({
             tone: 'error',
-            title: appCopy.workspace.localServersMenu.couldNotShareThisServer,
-            description: result.ok ? appCopy.workspace.localServersMenu.tailscaleDidNotSayWhere : result.message,
+            title: words.couldNotShareThisServer,
+            description: result.ok ? words.tailscaleDidNotSayWhere : result.message,
           })
         }
       } catch {
         showToast({
           tone: 'error',
-          title: appCopy.workspace.localServersMenu.couldNotShareThisServer,
-          description: appCopy.workspace.localServersMenu.studioCouldNotReachTailscale,
+          title: words.couldNotShareThisServer,
+          description: words.studioCouldNotReachTailscale,
         })
       }
       return
     }
     case 'run':
       if (!(await confirmRun(server, workspaceId, ask))) return
-      sayFailure(appCopy.workspace.localServersMenu.didNotStart(server.title), await runLocalServer(owner, server.id))
+      sayFailure(words.didNotStart(server.title), await runLocalServer(owner, server.id))
       return
     case 'stop':
-      sayFailure(appCopy.workspace.localServersMenu.didNotStop(server.title), await stopLocalServer(owner, server.id))
+      sayFailure(words.didNotStop(server.title), await stopLocalServer(owner, server.id))
       return
     case 'remove':
-      sayFailure(
-        appCopy.workspace.localServersMenu.wasNotRemoved(server.title),
-        await removeLocalServer(owner, server.id),
-      )
+      sayFailure(words.wasNotRemoved(server.title), await removeLocalServer(owner, server.id))
       return
   }
 }
@@ -503,8 +471,8 @@ export function LocalServersMenu({
       if (dialog) return dialog.confirm(options)
       showToast({
         tone: 'error',
-        title: appCopy.workspace.localServersMenu.couldNotAskBeforeRunning,
-        description: appCopy.workspace.localServersMenu.runItAgainFromThe,
+        title: words.couldNotAskBeforeRunning,
+        description: words.runItAgainFromThe,
       })
       return false
     },
@@ -625,7 +593,7 @@ function ServerSection({
         ) : null}
         {context.elsewhere ? (
           <span className="text-micro text-[color:var(--text-subtle)]" data-local-server-elsewhere="">
-            {appCopy.workspace.localServersMenu.onMachine(context.elsewhere.machineName)}
+            {words.onMachine(context.elsewhere.machineName)}
           </span>
         ) : null}
         {server.command ? (
@@ -633,9 +601,7 @@ function ServerSection({
           // person sees it before they run it.
           <span className="break-all font-mono text-micro text-[color:var(--text-subtle)]" data-local-server-command="">
             $ {server.command}
-            {server.cwd ? (
-              <span className="block truncate">{appCopy.workspace.localServersMenu.inFolder(server.cwd)}</span>
-            ) : null}
+            {server.cwd ? <span className="block truncate">{words.inFolder(server.cwd)}</span> : null}
           </span>
         ) : null}
         {exit ? (
@@ -652,7 +618,7 @@ function ServerSection({
       {output ? (
         <>
           <MenuItem expanded={showOutput} onClick={() => setShowOutput((shown) => !shown)}>
-            {showOutput ? appCopy.workspace.localServersMenu.hideOutput : appCopy.workspace.localServersMenu.showOutput}
+            {showOutput ? words.hideOutput : words.showOutput}
           </MenuItem>
           {showOutput ? (
             // The end of what the run printed, as it printed it. Selectable,

@@ -18856,7 +18856,6 @@ export const en = {
             viewAllIn: (length: unknown, label: unknown) => `View all ${length} in ${label}`,
             viewAll: 'View all',
             searchAcrossAllSources: (toLowerCase: unknown) => `Search ${toLowerCase} across all sources`,
-            searchInTheOpenTab: (toLowerCase: unknown) => `Search ${toLowerCase} in the open tab`,
             back: 'Back',
             backTo: (activeTabLabel: unknown) => `Back to ${activeTabLabel}`,
             sources: (title: unknown) => `${title} sources`,
@@ -18870,6 +18869,22 @@ export const en = {
             thisTab: 'this tab',
             acrossAllSources: (title: unknown) => `${title} across all sources`,
             labelInTab: (label: string, tab: string) => `${label} in ${tab}`,
+            searchAllSources: 'Search all sources',
+          },
+          // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/SourceCatalogue.tsx
+          sourceCatalogue: {
+            allSources: 'All sources',
+            installed: 'Installed',
+            dismiss: 'Dismiss',
+            thatDidNotComplete: 'Action failed. Try again.',
+            thatSourceWasNotAdded: 'Couldn’t add that source.',
+            couldntReadYourSources: 'Couldn’t read your sources.',
+            nothingChanged: 'Nothing changed. Try again, or add a source.',
+            tryAgain: 'Try again',
+            loadingSources: 'Loading sources…',
+            reading: (source: string) => `Reading ${source}…`,
+            couldntRead: (source: string) => `Couldn’t read ${source}.`,
+            cantBeListed: (things: string) => `Its ${things} can’t be listed right now.`,
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/catalogueTabs.ts
           catalogueTabs: {
@@ -19030,19 +19045,9 @@ export const en = {
             openPlugin: 'Open plugin',
             add: (name: unknown) => `Add ${name}`,
             add2: 'Add',
-            dismiss: 'Dismiss',
-            thatDidNotComplete: 'Action failed. Try again.',
-            thatSourceWasNotAdded: 'Couldn’t add that source.',
-            couldnTReadYourSources: "Couldn't read your sources",
-            nothingChangedTryAgainOr: 'Nothing changed. Try again or add a source.',
             tryAgain: 'Try again',
-            loadingSources: 'Loading sources…',
             readingTheMarketplace: 'Reading the marketplace…',
             itsPluginsAndMCPServers: "Its plugins and MCP servers can't be listed",
-            reading: (catalogueTabLabel: unknown) => `Reading ${catalogueTabLabel}…`,
-            couldnTRead: (catalogueTabLabel: unknown) => `Couldn't read ${catalogueTabLabel}`,
-            itsPluginsCanTBe: "Its plugins can't be listed",
-            searchAllSources: 'Search all sources',
             removed: (name: unknown) => `${name} removed.`,
             runsFromThePluginsOwnDirectory: (declaredBy: string) =>
               `This server needs files from ${declaredBy || 'its plugin'}. Open the plugin to install it.`,
@@ -19052,7 +19057,6 @@ export const en = {
               `Couldn't check which plugins are installed, so none are marked: ${message}`,
             removedPlugin: (pluginName: string, disabledPluginKey: string | null | undefined) =>
               `Removed ${pluginName}${disabledPluginKey ? ` and disabled ${disabledPluginKey}` : ''}.`,
-            pluginsNeedAnAppRestart: 'Restart BuildDog to use plugins.',
             installed: 'Installed',
             updateAvailable2: 'Update available',
             mCPServer: 'MCP server',
@@ -19099,7 +19103,6 @@ export const en = {
           addSkillSourceModal: {
             thatIsAlreadyTheTab: (name: unknown) => `That is already the ${name} tab.`,
             isBuiltInSoNothing: (repo: unknown) => `${repo} is built in, so nothing was added. Its list was refreshed.`,
-            restartTheAppToUse: 'Restart BuildDog to use skills.',
             addASourceFromA: 'Add a source from a git repository',
             ownerRepoOrAnyGit: 'owner/repo, or any git clone address',
             repository: 'Repository',
@@ -19128,7 +19131,7 @@ export const en = {
             whatItMayRun: 'What it may run',
             allowedToolsAndExecutables: (hasAllowedTools: boolean, hasExecutables: boolean) =>
               `${hasAllowedTools ? 'The skill itself lists these tools.' : 'This skill doesn’t list the tools it may use.'} ${hasExecutables ? 'It includes executable files, which an agent may run once it’s installed.' : 'It includes no executable files.'}`,
-            removing: 'Removing…',
+            thatDidNotComplete: 'Action failed. Try again.',
             remove: 'Remove',
             installing: 'Installing…',
             reinstall: 'Reinstall',
@@ -19147,7 +19150,6 @@ export const en = {
             fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
             reading: (path: unknown) => `Reading ${path}…`,
             carriesFrontmatterAndNoBody: (path: unknown) => `${path} has settings at the top but no other text.`,
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsCatalogue.tsx
           skillsCatalogue: {
@@ -19155,23 +19157,14 @@ export const en = {
             waitForTheOtherInstall: 'Wait for the other install to finish',
             install: (name: unknown) => `Install ${name}`,
             install2: 'Install',
-            dismiss: 'Dismiss',
-            thatDidNotComplete: 'Action failed. Try again.',
-            thatSourceWasNotAdded: 'Couldn’t add that source.',
-            couldnTReadYourSkill: "Couldn't read your skill sources.",
-            nothingChangedTryAgainOr: 'Nothing changed. Try again, or add a source.',
-            tryAgain: 'Try again',
-            loadingSkillSources: 'Loading skill sources…',
-            reading: (catalogueTabLabel: unknown) => `Reading ${catalogueTabLabel}…`,
-            couldnTRead: (catalogueTabLabel: unknown) => `Couldn't read ${catalogueTabLabel}.`,
-            itsSkillsCanTBe: "Its skills can't be shown right now.",
+            removed: (name: string) => `${name} removed.`,
             skills: 'Skills',
-            searchAllSources: 'Search all sources',
             fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
             installedInThisWorkspace: 'Installed in this workspace',
             installing: 'Installing…',
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
             runsScripts: 'Runs scripts',
+            installedOneSkill: 'Installed 1 skill.',
+            didNotInstall: (skill: string, message: string) => `${skill} did not install: ${message}`,
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsDiscover.tsx
           skillsDiscover: {
@@ -19203,18 +19196,11 @@ export const en = {
             addAGitHubToken: 'Add a GitHub token',
             addedAlreadyASource: (repo: string) => ['Added', ` — ${repo} is already one of your sources`] as const,
             starCount: (stars: string) => [stars, ' stars'] as const,
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/skillsSurfaceModel.ts
           skillsSurfaceModel: {
             skills: 'Skills',
             skillCount: (count: number) => `${count} ${count === 1 ? 'skill' : 'skills'}`,
-            installedSkills: (skills: string) => `Installed ${skills}.`,
-            didNotInstall: (skill: string, message: string) => `${skill} did not install: ${message}`,
-            noneOfTheSkillsInstalled: (total: number, message: string) =>
-              `None of the ${total} skills installed. ${message}`,
-            installedSomeOf: (installed: number, total: number, skill: string, message: string) =>
-              `Installed ${installed} of ${total}. ${skill} did not install: ${message}`,
             newSkills: (count: number) => `${count} new ${count === 1 ? 'skill' : 'skills'}`,
             removedUpstream: (count: number) => `${count} removed from the source`,
             noNewSkills: 'no new skills',
@@ -19234,10 +19220,6 @@ export const en = {
             noSKILLMdOnGitHub: (query: string) => `No SKILL.md on GitHub matches “${query}”.`,
             gitHubReturnedNoRepositoriesTagged: 'GitHub returned no repositories tagged as skill collections.',
           },
-          // src/renderer/src/components/workspace/globalSurface/extensions/skills/useSkillSources.ts
-          useSkillSources: {
-            skillsNeedAnAppRestart: 'Restart BuildDog to use skills.',
-          },
         },
         // src/renderer/src/components/workspace/globalSurface/extensions/UseSkillInAgentAction.tsx
         useSkillInAgentAction: {
@@ -19245,10 +19227,6 @@ export const en = {
           useInAgent: 'Use in agent',
           theInstallDidNotFinish: 'The install didn’t finish, so there’s nothing to use yet.',
           noWorkspaceIsOpenTo: 'No workspace is open to start an agent in.',
-        },
-        // src/renderer/src/components/workspace/globalSurface/extensions/ExtensionsGlobalSurface.tsx
-        extensionsGlobalSurface: {
-          addingAFolderNeedsA: 'Update and restart BuildDog to add a folder.',
         },
       },
       // src/renderer/src/components/workspace/globalSurface/GlobalSurfaceShell.tsx
@@ -19262,10 +19240,6 @@ export const en = {
         hitAProblemAndStopped: (surfaceLabel: unknown) => `${surfaceLabel} hit a problem and stopped.`,
         reloadSurface: 'Reload surface',
         close: 'Close',
-      },
-      // src/renderer/src/components/workspace/globalSurface/surfaceSubstrate.tsx
-      surfaceSubstrate: {
-        tryAgain: 'Try again',
       },
     },
     // src/renderer/src/components/workspace/LocalServerMarks.tsx

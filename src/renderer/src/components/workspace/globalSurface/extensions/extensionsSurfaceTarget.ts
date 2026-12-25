@@ -69,8 +69,6 @@ export function dispatchExtensionsSurfaceTarget(target: ExtensionsSurfaceTarget)
   }
 }
 
-// Drain the pending target (read once, then clear). The surface calls this on
-// mount so a target dispatched before it was listening is not lost.
 /**
  * The latched target WITHOUT draining it — for a surface seeding its first
  * render. The mount drain still consumes it (and applies the rest of it), so
@@ -83,6 +81,8 @@ export function peekPendingExtensionsSurfaceTarget(): ExtensionsSurfaceTarget | 
   return pendingTarget
 }
 
+// Drain the pending target (read once, then clear). The surface calls this on
+// mount so a target dispatched before it was listening is not lost.
 export function consumePendingExtensionsSurfaceTarget(): ExtensionsSurfaceTarget | null {
   const target = pendingTarget
   pendingTarget = null

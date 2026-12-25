@@ -9,6 +9,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { copy } from '../../../../shared/copy'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
 import { EMPTY_TAILNET_SHARE_STATUS, type TailnetShareStatus } from '../../../../shared/tailnet-share'
 
@@ -44,14 +45,8 @@ vi.mock('./pane/browser/openInPane', () => ({
 const { GhostButton } = await import('../ui')
 const { useToastStore } = await import('../../store/toastStore')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
-const {
-  LocalServersMenu,
-  NO_COMMAND_REASON,
-  localServerActions,
-  localServerExitLine,
-  localServerShareOf,
-  onSharedOrigin,
-} = await import('./LocalServersMenu')
+const { LocalServersMenu, localServerActions, localServerExitLine, localServerShareOf, onSharedOrigin } =
+  await import('./LocalServersMenu')
 type Elsewhere = import('./LocalServersMenu').LocalServersElsewhere
 
 function server(overrides: Partial<StudioLocalServer> = {}): StudioLocalServer {
@@ -87,7 +82,7 @@ test('Run again is offered only for a stopped server, and is off with a reason w
     (action) => action.id === 'run',
   )
   expect(noCommand?.disabled).toBe(true)
-  expect(noCommand?.reason).toBe(NO_COMMAND_REASON)
+  expect(noCommand?.reason).toBe(copy.workspace.localServersMenu.theAgentDidntSayHow)
 })
 
 test('Stop is offered for as long as a run the Studio started lives, and only for one', () => {
@@ -508,7 +503,9 @@ test('a reason an item is off is a line of text in the menu, not only a tooltip'
   expect(reason?.textContent).toBe('It only opens on mac-mini. Update BuildDog there to open it here.')
   expect(action('open')?.getAttribute('aria-describedby')).toBe(reason?.id)
   await openMenu([server({ state: 'stopped', command: undefined })])
-  expect(document.querySelector('[data-local-server-reason="run"]')?.textContent).toBe(NO_COMMAND_REASON)
+  expect(document.querySelector('[data-local-server-reason="run"]')?.textContent).toBe(
+    copy.workspace.localServersMenu.theAgentDidntSayHow,
+  )
 })
 
 test('the shared link keeps the page the linked address names: only its origin changes', async () => {

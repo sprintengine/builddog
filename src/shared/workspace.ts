@@ -197,7 +197,7 @@ export type KeybindingSettings = {
 //
 // `model` may therefore be empty while `reasoning` is set: choosing the CLI's
 // default model is a model switch, not a reason to forget the level. Readers
-// resolve through resolveCliModel / resolveCliReasoning, which treat an empty
+// resolve through resolveSurfaceModel / resolveCliReasoning, which treat an empty
 // value as "no flag".
 export type AgentCliModelSelection = {
   cli: AgentCli
