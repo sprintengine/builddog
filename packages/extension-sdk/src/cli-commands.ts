@@ -61,7 +61,7 @@ function dataDirOf(values: { 'data-dir'?: string | undefined }): { dataDir?: str
 async function run(output: Output, command: string, args: string[]): Promise<void> {
   if (command === 'release-entry') {
     const { positionals } = parseArgs({ args, options: COMMON, allowPositionals: true })
-    const dir = positionals[0] ?? '.'
+    const dir = extensionDirOf(positionals[0] ?? '.')
     const { releaseEntryForHead, releaseEntryWords } = await import('./release-entry.js')
     const report = await releaseEntryForHead(dir)
     if (!report.entry) throw new CliError('extension_invalid', releaseEntryWords(dir, report).join('\n'), { ...report })

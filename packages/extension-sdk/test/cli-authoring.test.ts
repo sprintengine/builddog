@@ -366,6 +366,23 @@ test('test runs the project’s tests as written and exits with the runner’s c
   assert.equal(failing.answer.error?.code, 'extension_tests_failed')
 })
 
+test('release-entry finds a project’s extension folder from the project, as the other commands do', () => {
+  const project = join(workDir, 'cli-release')
+  extension('cli-release/extension', GOOD, { id: 'cli-release', name: 'Release' })
+  const git = (...args: string[]) =>
+    assert.equal(
+      spawnSync('git', ['-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', ...args], { cwd: project }).status,
+      0,
+    )
+  git('init', '-q')
+  git('add', '-A')
+  git('commit', '-q', '-m', 'first')
+  const { status, answer } = run(['release-entry'], project)
+  assert.equal(status, 0, JSON.stringify(answer))
+  assert.equal(answer.result?.sourcePath, 'extension')
+  assert.equal((answer.result?.entry as { version: string }).version, '1.0.0')
+})
+
 test('validate takes the manifest file itself, as well as its folder', () => {
   const dir = extension('cli-manifest-file', GOOD)
   const valid = run(['validate', join(dir, 'extension.json')])
