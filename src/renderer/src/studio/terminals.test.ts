@@ -247,9 +247,10 @@ test('a pane hidden across a reconnect is sent only what it missed when it is sh
   const { runtime, window, pane, lastShown } = await paneHoldingOne()
   await setTerminalVisible('term-1', false)
   const client = await windowStudioClient(window.api)
+  const welcome = client.welcome
   await window.restart()
-  await until(() => client.state !== 'open', 'the drop')
-  await until(() => client.state === 'open', 'the reconnect')
+  // Each connection has a welcome of its own. A look at the state alone can miss a drop that is over at once.
+  await until(() => client.state === 'open' && client.welcome !== welcome, 'the reconnect')
   await new Promise((resolve) => setTimeout(resolve, 20))
   runtime.emit('term-1', 'two')
   await setTerminalVisible('term-1', true)
