@@ -165,27 +165,12 @@ export function activeConversationStage(
   entries: TranscriptEntry[],
   activeTurn: boolean,
 ): 'idle' | 'thinking' | 'tool' | 'approval' | 'responding' {
-  if (findLast(entries, (entry) => entry.kind === 'approval' && entry.status === 'pending')) return 'approval'
-  if (findLast(entries, (entry) => entry.kind === 'tool' && entry.status === 'running')) return 'tool'
+  if (entries.findLast((entry) => entry.kind === 'approval' && entry.status === 'pending')) return 'approval'
+  if (entries.findLast((entry) => entry.kind === 'tool' && entry.status === 'running')) return 'tool'
   if (!activeTurn) return 'idle'
-  const latestAssistant = findLast(entries, (entry) => entry.kind === 'assistant')
+  const latestAssistant = entries.findLast((entry) => entry.kind === 'assistant')
   if (latestAssistant?.kind === 'assistant' && /\S/u.test(latestAssistant.text)) return 'responding'
   return 'thinking'
-}
-
-// The last entry matching, read from the end without copying the list: the
-// timeline is derived on every token of the reply streaming now.
-function findLast<T extends TranscriptEntry>(
-  entries: readonly TranscriptEntry[],
-  match: (entry: TranscriptEntry) => entry is T,
-): T | undefined
-function findLast(
-  entries: readonly TranscriptEntry[],
-  match: (entry: TranscriptEntry) => boolean,
-): TranscriptEntry | undefined
-function findLast(entries: readonly TranscriptEntry[], match: (entry: TranscriptEntry) => boolean) {
-  for (let index = entries.length - 1; index >= 0; index--) if (match(entries[index]!)) return entries[index]
-  return undefined
 }
 
 export type ConversationApprovalEntry = Extract<TranscriptEntry, { kind: 'approval' }>
@@ -415,11 +400,10 @@ export function deriveConversationTimelineRows(
 ): ConversationTimelineRow[] {
   const rows: ConversationTimelineRow[] = []
   const stage = activeConversationStage(entries, activeTurn)
-  const latestAssistant = findLast(
-    entries,
+  const latestAssistant = entries.findLast(
     (entry): entry is Extract<TranscriptEntry, { kind: 'assistant' }> => entry.kind === 'assistant',
   )
-  const pendingApproval = findLast(entries, (entry) => entry.kind === 'approval' && entry.status === 'pending')
+  const pendingApproval = entries.findLast((entry) => entry.kind === 'approval' && entry.status === 'pending')
 
   let previousModelId: string | undefined
   for (let index = 0; index < entries.length; index += 1) {
@@ -509,8 +493,7 @@ export function deriveConversationTimelineRows(
   }
 
   if (stage !== 'idle' && !pendingApproval) {
-    const runningTool = findLast(
-      entries,
+    const runningTool = entries.findLast(
       (entry): entry is TranscriptToolEntry => entry.kind === 'tool' && entry.status === 'running',
     )
     // Fan-out is the headline: while background agents run, the live line
@@ -563,7 +546,6 @@ export function deriveConversationTimelineRows(
   return rows.map((row) => {
     const previous = previousById.get(row.id)
     if (!previous || previous.kind !== row.kind) return row
-    if (row.kind === 'user' && previous.kind === 'user' && row.entry === previous.entry) return previous
     if (row.kind === 'assistant' && previous.kind === 'assistant') {
       const sameTools =
         row.tools.length === previous.tools.length && row.tools.every((tool, index) => tool === previous.tools[index])
@@ -578,11 +560,7 @@ export function deriveConversationTimelineRows(
         ...(sameDecisionRows ? { decisions: previous.decisions } : {}),
       }
     }
-    if (row.kind === 'compaction' && previous.kind === 'compaction' && row.entry === previous.entry) return previous
-    if (row.kind === 'handoff' && previous.kind === 'handoff' && row.entry === previous.entry) return previous
-    if (row.kind === 'sideQuestion' && previous.kind === 'sideQuestion' && row.entry === previous.entry) return previous
-    if (row.kind === 'commandOutput' && previous.kind === 'commandOutput' && row.entry === previous.entry)
-      return previous
+    if ('entry' in row && 'entry' in previous) return row.entry === previous.entry ? previous : row
     if (row.kind === 'approval' && previous.kind === 'approval' && sameDecisions(row.decisions, previous.decisions))
       return previous
     if (

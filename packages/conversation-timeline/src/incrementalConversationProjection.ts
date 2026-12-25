@@ -12,9 +12,11 @@ import {
   openReasoningRun,
   projectConversation,
   readBoolean,
+  readCallId,
   readImagePaths,
   readNumber,
   readString,
+  readToolStatus,
   reopenAgentLane,
   type ConversationProjection,
   type ConversationProjectionOptions,
@@ -347,7 +349,6 @@ function updateTool(
 }
 
 function withOutput(tool: TranscriptToolEntry, event: ConversationEvent): TranscriptToolEntry {
-  const status = event.payload?.status
   const images = readImagePaths(event.payload) ?? tool.images
   return {
     ...tool,
@@ -356,10 +357,7 @@ function withOutput(tool: TranscriptToolEntry, event: ConversationEvent): Transc
     output: readString(event.payload, 'preview', 'output', 'text') ?? tool.output,
     truncated: readBoolean(event.payload, 'truncated') ?? tool.truncated,
     totalBytes: readNumber(event.payload, 'totalBytes') ?? tool.totalBytes,
-    outputStatus:
-      status === 'ok' || status === 'error' || status === 'declined' || status === 'stopped'
-        ? status
-        : tool.outputStatus,
+    outputStatus: readToolStatus(event.payload) ?? tool.outputStatus,
     exitCode: readNumber(event.payload, 'exitCode') ?? tool.exitCode,
     mime: readString(event.payload, 'mime') ?? tool.mime,
     ...(images ? { images } : {}),
@@ -418,7 +416,7 @@ function fastProjection(
     )
   }
   if (event.type === 'tool_output') {
-    const id = readString(event.payload, 'toolUseId', 'callId', 'id', 'toolCallId')
+    const id = readCallId(event.payload)
     if (!id) return null
     // What a step changed counts toward its turn's changes, which the fold sums.
     if (Array.isArray(event.payload?.fileChanges)) return null
