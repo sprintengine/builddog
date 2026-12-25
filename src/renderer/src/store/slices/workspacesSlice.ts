@@ -692,7 +692,7 @@ export function createWorkspacesSlice(
   // write: a `set` whose draft goes untouched still notifies every
   // subscriber through this store's middleware, and a refused agent move
   // tells its caller so.
-  getState: () => WorkspacesSliceCarrier,
+  getState: () => WorkspacesSliceCarrier & Pick<WorkspacesSliceActions, 'removeWorkspace'>,
 ): WorkspacesSlice {
   // A hand gesture on a chat's rest, already applied here, is asked of the
   // chat's Studio (`conversation.settle` / `conversation.snooze`, over the
@@ -1480,47 +1480,28 @@ export function createWorkspacesSlice(
 
     speaksForWorkspace: (id) => thisWindowSpeaksFor(getState(), id),
 
-    forgetFolder: (folderPath) =>
+    forgetFolder: (folderPath) => {
+      if (!folderPath) return
+      const key = projectFolderKey(folderPath)
+      // Matched on the project the workspace files under, not its own folder,
+      // so forgetting a project also takes its worktree chats with it. The
+      // forget dialog counts the group's rows and promises to close them; a
+      // surviving worktree row would re-found the header it just said goodbye to.
+      const forgotten = getState().workspaces.filter((ws) => {
+        const projectRoot = workspaceProjectRoot(ws)
+        return projectRoot !== null && projectFolderKey(projectRoot) === key
+      })
+      for (const ws of forgotten) getState().removeWorkspace(ws.id)
       set((state) => {
-        if (!folderPath) return
-        const normalize = projectFolderKey
-        const key = normalize(folderPath)
-        const before = state.workspaces
-        state.workspaces = state.workspaces.filter((ws) => {
-          // Matched on the project the workspace files under, not its own
-          // folder, so forgetting a project also takes its worktree chats with
-          // it. The forget dialog counts the group's rows and promises to close
-          // them; a surviving worktree row would re-found the header it just
-          // said goodbye to.
-          const projectRoot = workspaceProjectRoot(ws)
-          if (!projectRoot) return true
-          return normalize(projectRoot) !== key
-        })
-        dropViewsOfRemovedRecords(
-          state,
-          before.filter((ws) => !state.workspaces.includes(ws)),
-          windowAddressing(state),
-        )
-        fallBackFromRemovedActiveChat(state)
-        normalizeWindowAssignments(state)
         // Recents are bare paths with no marker to read, so a worktree path that
         // predates the project rule is recognised by the container convention
         // alone. Without this the forgotten project comes straight back in New
         // chat's picker as a project named after the worktree slug.
         state.appSettings.recentWorkspaceFolders = state.appSettings.recentWorkspaceFolders.filter(
-          (folder) => normalize(workspaceProjectRootOf({ folderPath: folder }) ?? folder) !== key,
+          (folder) => projectFolderKey(workspaceProjectRootOf({ folderPath: folder }) ?? folder) !== key,
         )
-        if (state.workspaces.length === 0) {
-          // forgetFolder is the second explicit removal path that can leave
-          // workspaces=[]. Mirror removeWorkspace's intent record so the
-          // empty-snapshot guard treats this as a valid intentional empty
-          // rather than a dangerous wipe.
-          state.workspaceRegistryEmptyState = {
-            reason: 'user_removed_all',
-            updatedAt: new Date().toISOString(),
-          }
-        }
-      }),
+      })
+    },
 
     addWorkspace: (template, options) => {
       let id = nanoid()
@@ -1855,29 +1836,31 @@ export function createWorkspacesSlice(
       if (opening) void openChatOfRecord(getState(), getCurrentWorkspaceWindowIdForSlice(), id, true)
     },
 
-    setFolderPath: (id, folderPath) =>
+    setFolderPath: (id, folderPath) => {
+      let changed = false
       set((state) => {
         const ws = state.workspaces.find((w) => w.id === id)
-        if (ws) {
-          const folderChanged = ws.folderPath !== folderPath
-          ws.folderPath = folderPath
-          ws.folderMissing = false
-          const view = folderChanged ? chatViewOfWorkspace(state, id) : undefined
-          if (view) {
-            // The new folder invalidates folder/repo-scoped view state: the file
-            // selection and the Git scope/commit drafts belong to the previous
-            // folder.
-            view.fileExplorerState = defaultWorkspaceFileExplorerState()
-            view.gitPanelState = undefined
-          }
-          if (folderPath) {
-            state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
-              [folderPath],
-              state.appSettings.recentWorkspaceFolders,
-            )
-          }
+        if (!ws) return
+        changed = ws.folderPath !== folderPath
+        ws.folderPath = folderPath
+        ws.folderMissing = false
+        const view = changed ? chatViewOfWorkspace(state, id) : undefined
+        if (view) {
+          // The new folder invalidates folder/repo-scoped view state: the file
+          // selection and the Git scope/commit drafts belong to the previous
+          // folder.
+          view.fileExplorerState = defaultWorkspaceFileExplorerState()
+          view.gitPanelState = undefined
         }
-      }),
+        if (folderPath) {
+          state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
+            [folderPath],
+            state.appSettings.recentWorkspaceFolders,
+          )
+        }
+      })
+      if (changed) void workspaceSyncClient.dispatchUpdateWorkspaceFields(id, { folderPath, folderMissing: false })
+    },
 
     setFolderMissing: (id, folderMissing) =>
       set((state) => {
