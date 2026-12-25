@@ -462,8 +462,10 @@ function subscribeGitStatusRevision(repoRoot: string, subscriber: GitStatusRevis
 }
 
 function refreshSharedGitStatus(repoRoot: string | null): Promise<void> {
-  if (!repoRoot) return Promise.resolve()
-  return refreshGitStatusSubscription(getGitStatusSubscription(repoRoot), 'manual')
+  // Only one that a view still holds: a refresh that ends after its panel closed
+  // would otherwise start watching the repository again, with nothing to stop it.
+  const subscription = repoRoot ? gitStatusSubscriptions.get(normalizePathKey(repoRoot)) : undefined
+  return subscription ? refreshGitStatusSubscription(subscription, 'manual') : Promise.resolve()
 }
 
 function resolveSharedGitRepoRoot(rootPath: string): Promise<string | null> {
