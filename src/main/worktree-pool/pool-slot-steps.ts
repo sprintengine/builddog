@@ -110,7 +110,15 @@ export async function hold(
   }
   await ctx.withPool(pool, async () => {
     slot.state = 'held'
-    slot.held = { reason, detail, changedPaths: extra.changedPaths ?? null, branch, since: ctx.now() }
+    slot.held = {
+      reason,
+      detail,
+      changedPaths: extra.changedPaths ?? null,
+      branch,
+      // Held again, it is still the same chat's.
+      leaseBranch: slot.lease?.branch ?? slot.held?.leaseBranch ?? null,
+      since: ctx.now(),
+    }
     slot.lease = null
     // Held is a person's to sort out, whoever it was kept for: their chat
     // finds it held when it comes back (`reclaim`), and is told so.
