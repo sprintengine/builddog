@@ -24,9 +24,7 @@ export function useGitBranch(folderPath: string | null): GitBranchState {
     let stopWatching: (() => void) | null = null
     setState({ branch: null, isRepo: false })
 
-    if (!folderPath || typeof gitApi.getGitRepoRoot !== 'function' || typeof gitApi.getGitBranches !== 'function') {
-      return
-    }
+    if (!folderPath) return
 
     const loadBranch = async (): Promise<void> => {
       if (!repoRoot) return
@@ -53,7 +51,7 @@ export function useGitBranch(folderPath: string | null): GitBranchState {
         return
       }
       await loadBranch()
-      if (cancelled || typeof gitApi.watchGitCheckout !== 'function') return
+      if (cancelled) return
       stopWatching = gitApi.watchGitCheckout(repoRoot, (change) => {
         if (change.kinds.includes('refs')) void loadBranch()
       })

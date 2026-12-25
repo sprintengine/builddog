@@ -1148,10 +1148,6 @@ export const en = {
       couldnTRestoreThisChat: 'Couldn’t restore this chat’s worktree.',
       failedToCheckWorkspaceFolder: 'Couldn’t check the workspace folder.',
     },
-    // src/renderer/src/hooks/useGitStatus.ts
-    useGitStatus: {
-      gitIntegrationIsUnavailable: 'Git can’t be used here.',
-    },
     // src/renderer/src/hooks/useTerminalSessions.ts
     useTerminalSessions: {
       idle: 'Idle',

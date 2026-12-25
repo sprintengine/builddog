@@ -6,7 +6,6 @@ import type { FileWatchEvent } from '../../../shared/ipc/filesystem'
 import { hostPlatform } from '../clientCapabilities'
 import { filesApi } from '../studio/files'
 import { gitApi } from '../studio/git'
-import { copy } from '../../../shared/copy'
 
 type UseGitStatusResult = {
   repoRoot: string | null
@@ -328,7 +327,7 @@ export function gitStatusWatchRefreshDelay(now: number, lastWatchRefreshAt: numb
 }
 
 function startGitStatusWatch(subscription: GitStatusSubscription): void {
-  if (subscription.watchStarting || subscription.stopWatching || typeof filesApi.watchPath !== 'function') return
+  if (subscription.watchStarting || subscription.stopWatching) return
   if (hostPlatform() === 'win32') {
     logPerfEvent('GitStatus', 'watch-disabled', {
       repoRoot: subscription.repoRoot,
@@ -410,11 +409,9 @@ function getGitStatusSubscription(repoRoot: string): GitStatusSubscription {
   // agent, or in a terminal — moves the index or HEAD, which main watches.
   // That is the one signal that reaches Windows too, where the working-tree
   // watch above is off.
-  if (typeof gitApi.watchGitCheckout === 'function') {
-    subscription.stopGitdirWatch = gitApi.watchGitCheckout(repoRoot, () => {
-      scheduleGitStatusRefresh(subscription, 'watch', GIT_STATUS_DEFAULT_REFRESH_DEBOUNCE_MS)
-    })
-  }
+  subscription.stopGitdirWatch = gitApi.watchGitCheckout(repoRoot, () => {
+    scheduleGitStatusRefresh(subscription, 'watch', GIT_STATUS_DEFAULT_REFRESH_DEBOUNCE_MS)
+  })
   return subscription
 }
 
@@ -465,7 +462,7 @@ function subscribeGitStatusRevision(repoRoot: string, subscriber: GitStatusRevis
 }
 
 function refreshSharedGitStatus(repoRoot: string | null): Promise<void> {
-  if (!repoRoot || typeof gitApi.getGitStatus !== 'function') return Promise.resolve()
+  if (!repoRoot) return Promise.resolve()
   return refreshGitStatusSubscription(getGitStatusSubscription(repoRoot), 'manual')
 }
 
@@ -532,12 +529,6 @@ export function useGitStatus(rootPath: string | null): UseGitStatusResult {
     setRepoState(rootPath ? 'loading' : 'idle')
 
     if (!rootPath) return
-    if (typeof gitApi.getGitRepoRoot !== 'function' || typeof gitApi.getGitStatus !== 'function') {
-      setErrorMessage(copy.hooks.useGitStatus.gitIntegrationIsUnavailable)
-      setRepoState('error')
-      return
-    }
-
     resolveSharedGitRepoRoot(rootPath).then((nextRepoRoot) => {
       if (cancelled) return
       repoRootRef.current = nextRepoRoot
