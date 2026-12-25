@@ -33,42 +33,44 @@ const event = (seq: number, type: string, payload: Record<string, unknown>) => (
   payload,
 })
 
-function source(): ConversationFollowSource {
+const GREEN_BUILD = [
+  event(1, 'user_message', { turnId: 't1', text: 'Is the build green?' }),
+  event(2, 'turn_started', { turnId: 't1' }),
+  event(3, 'content_delta', {
+    turnId: 't1',
+    text: 'Yes. See [the run](https://example.com/run) and `npm test`.',
+  }),
+  event(4, 'turn_completed', { turnId: 't1' }),
+]
+
+/** A source that answers with `events`, and stops when it is let go, as a stream does. */
+function source(events: ReturnType<typeof event>[] = GREEN_BUILD): ConversationFollowSource {
   return {
     follow: (_ref, _options, onFrame) => {
+      let stopped = false
       queueMicrotask(() => {
-        onFrame({
-          type: 'snapshot',
-          page: {
-            events: [
-              event(1, 'user_message', { turnId: 't1', text: 'Is the build green?' }),
-              event(2, 'turn_started', { turnId: 't1' }),
-              event(3, 'content_delta', {
-                turnId: 't1',
-                text: 'Yes. See [the run](https://example.com/run) and `npm test`.',
-              }),
-              event(4, 'turn_completed', { turnId: 't1' }),
-            ],
-            hasMore: false,
-            beforeCursor: null,
-          },
-        } as never)
-        onFrame({ type: 'synchronized', seq: 4 })
+        if (stopped) return
+        onFrame({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } } as never)
+        onFrame({ type: 'synchronized', seq: events.length })
       })
-      return () => undefined
+      return () => {
+        stopped = true
+      }
     },
     loadEarlier: async () => ({ ok: false, message: 'none' }),
   }
 }
 
+/** Draw `view` and let its source answer. */
+async function draw(view: React.ReactElement): Promise<void> {
+  await act(async () => root?.render(view))
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+}
+const CHAT = { workspaceId: 'ws-1', agentId: 'agent-1' }
+
 test('draws a conversation read-only in a shadow root of its own, links going to the page', async () => {
   const onLink = vi.fn()
-  await act(async () =>
-    root?.render(
-      <ConversationView source={source()} conversation={{ workspaceId: 'ws-1', agentId: 'agent-1' }} onLink={onLink} />,
-    ),
-  )
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  await draw(<ConversationView source={source()} conversation={CHAT} onLink={onLink} />)
   const shadow = host?.querySelector('div')?.shadowRoot
   expect(shadow).toBeTruthy()
   // Nothing of it leaks into the page's own DOM.
@@ -83,31 +85,27 @@ test('draws a conversation read-only in a shadow root of its own, links going to
 })
 
 test('agent-written markup is text, never HTML', async () => {
-  const unsafe: ConversationFollowSource = {
-    ...source(),
-    follow: (_ref, _options, onFrame) => {
-      queueMicrotask(() => {
-        onFrame({
-          type: 'snapshot',
-          page: {
-            events: [event(1, 'user_message', { turnId: 't1', text: '<img src=x onerror=alert(1)>' })],
-            hasMore: false,
-            beforeCursor: null,
-          },
-        } as never)
-        onFrame({ type: 'synchronized', seq: 1 })
-      })
-      return () => undefined
-    },
-  }
-  await act(async () =>
-    root?.render(
-      <ConversationView source={unsafe} conversation={{ workspaceId: 'ws-1', agentId: 'agent-1' }} isolation="none" />,
-    ),
-  )
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  const unsafe = source([event(1, 'user_message', { turnId: 't1', text: '<img src=x onerror=alert(1)>' })])
+  await draw(<ConversationView source={unsafe} conversation={CHAT} isolation="none" />)
   expect(host?.querySelector('img')).toBeNull()
   expect(host?.textContent).toContain('<img src=x onerror=alert(1)>')
+})
+
+test('permissions answered together say how they were answered once', async () => {
+  const asked = (seq: number, id: string) => [
+    event(seq, 'approval_requested', { turnId: 't1', requestId: id, action: 'Edit', summary: `${id}.ts` }),
+    event(seq + 1, 'approval_resolved', { turnId: 't1', requestId: id, approved: true }),
+  ]
+  const events = [
+    event(1, 'user_message', { turnId: 't1', text: 'Rename it' }),
+    event(2, 'turn_started', { turnId: 't1' }),
+    ...asked(3, 'a'),
+    ...asked(5, 'b'),
+    event(7, 'content_delta', { turnId: 't1', text: 'Done.' }),
+    event(8, 'turn_completed', { turnId: 't1' }),
+  ]
+  await draw(<ConversationView source={source(events)} conversation={CHAT} isolation="none" />)
+  expect([...(host?.querySelectorAll('.se-note') ?? [])].map((note) => note.textContent)).toEqual(['Approved 2 files'])
 })
 
 test('a token value cannot escape its declaration', () => {

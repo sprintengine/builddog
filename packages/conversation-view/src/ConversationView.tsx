@@ -148,7 +148,7 @@ function Timeline(props: ConversationViewProps): React.JSX.Element {
 }
 
 function decisionLabel(row: ConversationDecisionRow): string {
-  if (row.kind === 'decisionGroup') return `${DECISION_VERB[row.status]} ${row.label}`
+  if (row.kind === 'decisionGroup') return row.label
   const status = row.entry.status
   return `${status === 'pending' ? 'Waiting for an answer' : DECISION_VERB[status]}: ${row.entry.summary}`
 }
