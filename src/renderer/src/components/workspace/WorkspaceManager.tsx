@@ -4096,7 +4096,7 @@ export default function WorkspaceManager() {
       // ids and the chat view's model-picker toggle alike); module-contributed
       // ids were handled above.
       if (getCommandDefinition(commandId)?.handledBy === 'panel') {
-        dispatchPanelCommand(commandId)
+        dispatchPanelCommandEvent(commandId)
         return true
       }
       return false
