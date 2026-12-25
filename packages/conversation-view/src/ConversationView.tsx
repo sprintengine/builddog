@@ -6,6 +6,7 @@ import { CONVERSATION_VIEW_CSS, themeStyle, type ConversationViewTheme } from '.
 import {
   createConversationFollower,
   DECISION_VERB,
+  partitionWorkTimeline,
   toolObject,
   toolVerb,
   stepWentWrong,
@@ -176,15 +177,20 @@ function Row({
             {assistantName}
             {row.entry.modelId ? ` · ${row.entry.modelId}` : ''}
           </div>
-          {row.tools.length > 0 ? (
-            <ul className="se-steps" aria-label="Steps">
-              {row.tools.map((tool) => (
-                <li key={tool.id} className={stepWentWrong(tool) ? 'se-step-failed' : undefined}>
-                  {toolVerb(tool.name, tool.status === 'running')} <code>{toolObject(tool) || tool.name}</code>
-                </li>
+          {partitionWorkTimeline(row.tools, row.entry.intermediateText).map((part) => (
+            <React.Fragment key={part.tools[0]!.id}>
+              {part.text.map((text, index) => (
+                <Markdown key={index} text={text} onLink={onLink} />
               ))}
-            </ul>
-          ) : null}
+              <ul className="se-steps" aria-label="Steps">
+                {part.tools.map((tool) => (
+                  <li key={tool.id} className={stepWentWrong(tool) ? 'se-step-failed' : undefined}>
+                    {toolVerb(tool.name, tool.status === 'running')} <code>{toolObject(tool) || tool.name}</code>
+                  </li>
+                ))}
+              </ul>
+            </React.Fragment>
+          ))}
           {row.decisions.map((decision) => (
             <p key={decision.id} className="se-note">
               {decisionLabel(decision)}

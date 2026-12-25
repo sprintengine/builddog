@@ -108,6 +108,27 @@ test('permissions answered together say how they were answered once', async () =
   expect([...(host?.querySelectorAll('.se-note') ?? [])].map((note) => note.textContent)).toEqual(['Approved 2 files'])
 })
 
+test('what the agent said between its steps is drawn before the step it introduced', async () => {
+  const step = (seq: number, id: string, path: string) => [
+    event(seq, 'tool_started', { turnId: 't1', toolUseId: id, name: 'Read', summary: `Read: ${path}` }),
+    event(seq + 1, 'tool_output', { turnId: 't1', toolUseId: id, status: 'ok', preview: 'ok' }),
+  ]
+  const events = [
+    event(1, 'user_message', { turnId: 't1', text: 'Look around' }),
+    event(2, 'turn_started', { turnId: 't1' }),
+    ...step(3, 'first', 'one.ts'),
+    event(5, 'content_delta', { turnId: 't1', text: 'Now the second file.' }),
+    ...step(6, 'second', 'two.ts'),
+    event(8, 'content_delta', { turnId: 't1', text: 'Both look fine.' }),
+    event(9, 'turn_completed', { turnId: 't1' }),
+  ]
+  await draw(<ConversationView source={source(events)} conversation={CHAT} isolation="none" />)
+  const text = host?.querySelector('[role=log]')?.textContent ?? ''
+  const order = ['one.ts', 'Now the second file.', 'two.ts', 'Both look fine.'].map((part) => text.indexOf(part))
+  expect(order).not.toContain(-1)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+})
+
 test('a token value cannot escape its declaration', () => {
   expect(safeTokenValue('#123456')).toBe('#123456')
   expect(safeTokenValue('red; } body { display: none')).toBeNull()
