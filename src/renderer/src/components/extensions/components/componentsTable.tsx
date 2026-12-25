@@ -25,7 +25,7 @@ import { Spinner } from '../../ui/Spinner'
 import { Table } from '../../ui/Table'
 import { useHostValue } from './componentValue'
 import { RelativeTimeText } from './componentsContent'
-import { callbackOf, editAckOf, MAX_HEIGHT_PX, useComponents } from './componentsContext'
+import { callbackOf, MAX_HEIGHT_PX, useComponents } from './componentsContext'
 
 type Column = {
   key: string
@@ -83,13 +83,12 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
   const sort = node.props.sort as Sort | undefined
   const mode = (node.props.selectionMode as 'none' | 'single' | 'multiple' | undefined) ?? 'none'
   const max = MAX_HEIGHT_PX[String(node.props.maxHeight ?? 'md')]
-  const selection = useHostValue<string[]>({
+  const selection = useHostValue<string[]>(node, {
     value: Array.isArray(node.props.selected) ? (node.props.selected as string[]) : undefined,
     defaultValue: Array.isArray(node.props.defaultSelected) ? (node.props.defaultSelected as string[]) : undefined,
     fallback: [],
-    acked: editAckOf(node),
-    callback: callbackOf(node.props.onSelectionChange),
-    send: (callback, keys, edit) => view.send(callback, [{ keys }], edit),
+    on: node.props.onSelectionChange,
+    args: (keys) => [{ keys }],
   })
   const selected = new Set(selection.value)
   const scroller = useRef<HTMLDivElement | null>(null)

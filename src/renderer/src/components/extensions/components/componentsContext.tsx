@@ -4,7 +4,6 @@
 
 import { createContext, useContext, type ReactNode } from 'react'
 
-import { COMPONENT_EDIT_PROP } from '../../../../../../packages/extension-sdk/src/components/catalog'
 import type { ComponentChild, ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import type { CliRuntimeOption } from '../../ui/cliRuntimeCatalog'
 import { TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from '../../ui/tokens'
@@ -76,11 +75,12 @@ export function callbackOf(value: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined
 }
 
-/** A value control's `$edit`: the newest edit the panel had handled when it rendered. */
-export function editAckOf(node: ComponentNode): number | undefined {
-  const acked = node.props[COMPONENT_EDIT_PROP]
-  return typeof acked === 'number' ? acked : undefined
-}
+/** A prop when the panel gave it as this type, else undefined. */
+export const stringProp = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
+/** A prop when it is a text that is not empty. */
+export const textProp = (value: unknown): string | undefined => stringProp(value) || undefined
+export const numberProp = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined)
+export const booleanProp = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined)
 
 /** The catalogue's tones in the app's own vocabulary. */
 const TONES: Record<string, Tone> = {
@@ -124,6 +124,10 @@ export const JUSTIFY: Record<string, string> = {
 }
 /** A Table's, CodeView's or Tree's own scroll area. */
 export const MAX_HEIGHT_PX: Record<string, number | undefined> = { sm: 256, md: 384, lg: 512, none: undefined }
+
+/** Whether a child is a node, of one type when it is given. */
+export const isNode = (child: ComponentChild, type?: string): child is ComponentNode =>
+  typeof child === 'object' && child.type !== 'Unsupported' && (type === undefined || child.type === type)
 
 /** The words of a node's text children, for a button's or a link's name. */
 export function textOf(children: ComponentChild[]): string {

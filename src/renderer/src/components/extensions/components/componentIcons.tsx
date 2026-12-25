@@ -36,13 +36,12 @@ import {
   RocketGlyph,
   SearchGlyph,
 } from '../../ui/CommonGlyphs'
-import { ComposerPlusGlyph } from '../../ui/ComposerGlyphs'
+import { ComposerPlusGlyph, TerminalAgentGlyph } from '../../ui/ComposerGlyphs'
 import { DeleteChangelistGlyph, EditChangelistGlyph } from '../../ui/GitActionGlyphs'
 import { KebabGlyph } from '../../ui/KebabGlyph'
 import { OpenInWindowGlyph } from '../../ui/OpenInWindowGlyph'
 import { RefreshIcon } from '../../ui/RefreshIcon'
 import { PlayGlyph } from '../../ui/TourGlyphs'
-import { TerminalAgentGlyph } from '../../ui/ComposerGlyphs'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
 import { TerminalGlyph } from '../../workspace/pane/paneKinds'
 import { StopGlyph } from '../../panels/agentChat/stopGlyph'
