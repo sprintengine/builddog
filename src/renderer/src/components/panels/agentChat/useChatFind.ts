@@ -15,6 +15,7 @@ import {
   type ChatFindResults,
 } from './chatFind'
 import { clearChatFind, paintChatFind, renderedSegments, segmentRanges } from './chatFindHighlight'
+import { scrollLandingIntoView } from './useStickToBottom'
 import type { ConversationTimelineRow } from './conversationTimeline'
 
 /**
@@ -123,18 +124,8 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
   // ── Painting ──────────────────────────────────────────────────────────────
 
   const bringIntoView = useCallback(() => {
-    const list = latest.current.listRef.current
-    const scroller = list?.getScrollableNode()
-    const target = paintedCurrentRef.current.range ?? paintedCurrentRef.current.element
-    if (!list || !scroller || !target) return
-    const rect = target.getBoundingClientRect()
-    const view = scroller.getBoundingClientRect()
-    // A match already comfortably on screen stays where it is; one at the very
-    // edge, or off it, is brought to the upper third, where the eye starts.
-    const margin = Math.min(view.height / 6, 48)
-    if (rect.top >= view.top + margin && rect.bottom <= view.bottom - margin) return
-    const offset = scroller.scrollTop + rect.top - view.top - view.height / 3
-    void list.scrollToOffset({ offset: Math.max(0, offset), animated: false })
+    const { range, element } = paintedCurrentRef.current
+    scrollLandingIntoView(latest.current.listRef.current, range ?? element)
   }, [])
 
   const paint = useCallback(() => {

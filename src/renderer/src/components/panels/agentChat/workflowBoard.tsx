@@ -33,6 +33,7 @@ import type {
 import type { AgentCli } from '../../../../../shared/workspace'
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
+import { errorMessage } from '../../../../../shared/errors'
 import { copy } from '../../../../../shared/copy'
 import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
 import {
@@ -284,7 +285,7 @@ function useStopWorkflow(
           const result = await transport.stopSubagent!({ sessionId: sessionId!, toolUseId: workflow.toolUseId! })
           if (!result.ok) setRefusal(result.message)
         } catch (error) {
-          setRefusal(error instanceof Error ? error.message : String(error))
+          setRefusal(errorMessage(error))
         } finally {
           setStopping(false)
         }
@@ -317,12 +318,14 @@ export function WorkflowBoardContent({
   const marks = workflowPhaseMarks(workflow)
   const lanes = useMemo(() => collectAgentLanes(entries), [entries])
   const laneOf = (agent: ConversationWorkflowAgent) => lanes.find((lane) => lane.id === agent.laneId)
-  const [selected, setSelected] = useState<number | null>(null)
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  // The agent whose pop-out is open, and where that stands: worked out from
+  // its card as it is pressed, since an agent that moves on is drawn as a new
+  // card in another column and the pressed one is gone.
+  const [selected, setSelected] = useState<{ index: number; position: React.CSSProperties } | null>(null)
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const { stop, stopping, refusal } = useStopWorkflow(workspaceId, owner, workflow, ownerSession)
   const name = workflow.name ?? words.workflow
-  const selectedAgent = selected === null ? undefined : workflow.agents.find((agent) => agent.index === selected)
+  const selectedAgent = workflow.agents.find((agent) => agent.index === selected?.index)
 
   // Esc closes the pop-out, and with none open goes back to the chat.
   useEffect(() => {
@@ -342,14 +345,12 @@ export function WorkflowBoardContent({
     return () => document.removeEventListener('keydown', onKey)
   }, [selected, onBack])
 
-  const select = (agent: ConversationWorkflowAgent, element: HTMLElement) => {
-    if (selected === agent.index) {
-      setSelected(null)
-      return
-    }
-    setSelected(agent.index)
-    setAnchor(element)
-  }
+  const select = (agent: ConversationWorkflowAgent, element: HTMLElement) =>
+    setSelected(
+      selected?.index === agent.index
+        ? null
+        : { index: agent.index, position: popoutPosition(element, wrapRef.current) },
+    )
 
   const card = (agent: ConversationWorkflowAgent) => (
     <WorkflowCard
@@ -357,7 +358,7 @@ export function WorkflowBoardContent({
       agent={agent}
       lane={laneOf(agent)}
       cli={cli}
-      selected={selected === agent.index}
+      selected={selected?.index === agent.index}
       onSelect={select}
     />
   )
@@ -447,13 +448,12 @@ export function WorkflowBoardContent({
             {board.ended.map(card)}
           </Column>
         </div>
-        {selectedAgent && anchor ? (
+        {selected && selectedAgent ? (
           <WorkflowPopout
             agent={selectedAgent}
             lane={laneOf(selectedAgent)}
             cli={cli}
-            anchor={anchor}
-            container={wrapRef.current}
+            position={selected.position}
             onOpenAgent={onOpenAgent}
           />
         ) : null}
@@ -615,21 +615,18 @@ function WorkflowPopout({
   agent,
   lane,
   cli,
-  anchor,
-  container,
+  position,
   onOpenAgent,
 }: {
   agent: ConversationWorkflowAgent
   lane: TranscriptToolEntry | undefined
   cli: AgentCli | null
-  anchor: HTMLElement
-  container: HTMLElement | null
+  position: React.CSSProperties
   onOpenAgent: (laneId: string, label: string) => void
 }) {
   const answer = typeof lane?.output === 'string' ? lane.output : null
   const line = workflowAgentLine(agent, answer)
   const kids = cardAgents(lane)
-  const position = popoutPosition(anchor, container)
   const harness = cli ? harnessName(cli) : words.workflow
   const facts = [agent.model, words.state[agent.state]].filter(Boolean).join(' · ')
   return (

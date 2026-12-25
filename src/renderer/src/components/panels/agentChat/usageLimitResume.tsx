@@ -19,6 +19,7 @@ import { ComposerTrayRow } from './composerTray'
 import { formatTimeOfDay } from '../../../utils/clockFormat'
 import { copy } from '../../../../../shared/copy'
 
+const words = copy.panels.agentChat.usageLimitResume
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** "23:40" today, "Fri 23:40" within the week, "12 Oct, 23:40" beyond it. */
@@ -35,7 +36,6 @@ export function usageLimitResumeWords(
   notice: Pick<UsageLimitResumeNotice, 'limit' | 'resumeAt' | 'resetsAt'> & { provider: UsageLimitProvider },
   now: number,
 ): string {
-  const words = copy.panels.agentChat.usageLimitResume
   const limit =
     notice.limit === 'session' ? words.sessionLimit : notice.limit === 'weekly' ? words.weeklyLimit : words.usageLimit
   const head = words.limitUsedUp(usageProviderLabel(notice.provider), limit)
@@ -47,13 +47,9 @@ export function usageLimitResumeWords(
 }
 
 /** A refused resume in words: "Couldn't resume: the chat has no folder on this machine." */
-export function usageLimitResumeFailureWords(failure: string): string {
+function usageLimitResumeFailureWords(failure: string): string {
   const reason = failure.trim().replace(/\.$/u, '')
-  return copy.panels.agentChat.usageLimitResume.couldNotResume(
-    reason
-      ? reason.charAt(0).toLowerCase() + reason.slice(1)
-      : copy.panels.agentChat.usageLimitResume.chatCouldNotResume,
-  )
+  return words.couldNotResume(reason ? reason.charAt(0).toLowerCase() + reason.slice(1) : words.chatCouldNotResume)
 }
 
 /**
@@ -86,10 +82,10 @@ export function UsageLimitNoticeRow({
           act ? (
             <>
               <GhostButton size="xs" onClick={() => act('retry')}>
-                {copy.panels.agentChat.usageLimitResume.retry}
+                {words.retry}
               </GhostButton>
               <GhostButton size="xs" onClick={() => act('dismiss')}>
-                {copy.panels.agentChat.usageLimitResume.dismiss}
+                {words.dismiss}
               </GhostButton>
             </>
           ) : null
@@ -99,30 +95,16 @@ export function UsageLimitNoticeRow({
       </ComposerTrayRow>
     )
   }
+  let text: string
   if (notice.reason === 'restart') {
     if (notice.resumeAt === null) return null
-    return (
-      <ComposerTrayRow
-        tone="neutral"
-        actions={
-          act ? (
-            <GhostButton size="xs" onClick={() => act('cancel')}>
-              {copy.panels.agentChat.usageLimitResume.cancel}
-            </GhostButton>
-          ) : null
-        }
-      >
-        {copy.panels.agentChat.usageLimitResume.restartCarriesOnAt(
-          formatResumeClock(notice.resumeAt, now),
-          formatUsageResetIn(notice.resumeAt, now),
-        )}
-      </ComposerTrayRow>
-    )
+    text = words.restartCarriesOnAt(formatResumeClock(notice.resumeAt, now), formatUsageResetIn(notice.resumeAt, now))
+  } else {
+    if (notice.provider === null) return null
+    // Nothing scheduled and the limit has reset: the notice is no longer true.
+    if (notice.resumeAt === null && notice.resetsAt !== null && notice.resetsAt <= now) return null
+    text = usageLimitResumeWords({ ...notice, provider: notice.provider }, now)
   }
-  if (notice.provider === null) return null
-  // Nothing scheduled and the limit has reset: the notice is no longer true.
-  if (notice.resumeAt === null && notice.resetsAt !== null && notice.resetsAt <= now) return null
-  const words = usageLimitResumeWords({ ...notice, provider: notice.provider }, now)
 
   if (notice.resumeAt !== null) {
     return (
@@ -131,12 +113,12 @@ export function UsageLimitNoticeRow({
         actions={
           act ? (
             <GhostButton size="xs" onClick={() => act('cancel')}>
-              {copy.panels.agentChat.usageLimitResume.cancel}
+              {words.cancel}
             </GhostButton>
           ) : null
         }
       >
-        {words}
+        {text}
       </ComposerTrayRow>
     )
   }
@@ -145,29 +127,27 @@ export function UsageLimitNoticeRow({
   return (
     <ComposerTrayRow
       tone="warn"
-      summary={words}
+      summary={text}
       actions={
         act ? (
           <>
             {canSchedule ? (
               <GhostButton size="xs" onClick={() => act('schedule')}>
-                {copy.panels.agentChat.usageLimitResume.resumeAtReset}
+                {words.resumeAtReset}
               </GhostButton>
             ) : null}
             <GhostButton size="xs" onClick={() => act('dismiss')}>
-              {copy.panels.agentChat.usageLimitResume.dismiss}
+              {words.dismiss}
             </GhostButton>
           </>
         ) : null
       }
     >
-      {words}
+      {text}
       {act && canSchedule && !autoResume ? (
         <>
           {' '}
-          <LinkButton onClick={() => act('schedule', true)}>
-            {copy.panels.agentChat.usageLimitResume.alwaysResumeAtReset}
-          </LinkButton>
+          <LinkButton onClick={() => act('schedule', true)}>{words.alwaysResumeAtReset}</LinkButton>
         </>
       ) : null}
     </ComposerTrayRow>

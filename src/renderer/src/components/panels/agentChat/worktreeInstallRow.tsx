@@ -64,7 +64,7 @@ function useRunningWorktreeInstalls(active: boolean): WorktreeDependencyInstallV
 }
 
 /** The install running in `folder` now, kept current. Null outside the desktop app, where there is none to hear. */
-export function useWorktreeInstall(folder: string | null | undefined): WorktreeDependencyInstallView | null {
+function useWorktreeInstall(folder: string | null | undefined): WorktreeDependencyInstallView | null {
   return installIn(useRunningWorktreeInstalls(Boolean(folder)), folder)
 }
 

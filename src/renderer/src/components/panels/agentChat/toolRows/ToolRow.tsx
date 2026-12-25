@@ -47,6 +47,7 @@ import { useToolImage } from '../useLocalImage'
 import { systemViewer, ViewablePicture } from '../pictureViewer'
 import { isPreviewableImagePath } from '../../../../../../shared/links/imageSource'
 import { treeRelativePath } from '../../../../utils/fileTreeEntries'
+import { attachedFileName } from '../../../../utils/attachedFiles'
 import { revealLabel } from '../../../../utils/revealLabel'
 import { ChevronRightGlyph, ToolKindGlyph } from './ToolKindGlyph'
 import { InlineMarkdown } from './InlineMarkdown'
@@ -57,11 +58,15 @@ import {
   stepWentWrong,
   toolPresentationInput,
 } from '../../../../../../../packages/conversation-timeline/src/stepOutcome'
+import { errorMessage } from '../../../../../../shared/errors'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
 // How a step reads, and whether it went wrong, are the timeline package's:
 // a turn's footer counts what went wrong without drawing a row.
 export { stepWentWrong, toolPresentationInput }
+
+const words = appCopy.panels.agentChat.toolRows.toolRow
+
 function pretty(value: ConversationJsonValue | undefined): string {
   return typeof value === 'string' ? value : value == null ? '' : JSON.stringify(value, null, 2)
 }
@@ -90,13 +95,8 @@ export function ToolPanel({
   return (
     <div className="group/tool-panel relative rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)]">
       {copyText ? (
-        <div className="absolute right-1 top-1 opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100">
-          <CopyGlyphButton
-            text={copyText}
-            html={copyHtml}
-            label={appCopy.panels.agentChat.toolRows.toolRow.copyOutput}
-            size="xs"
-          />
+        <div className="absolute right-1 top-1 opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+          <CopyGlyphButton text={copyText} html={copyHtml} label={words.copyOutput} size="xs" />
         </div>
       ) : null}
       <div
@@ -120,7 +120,7 @@ const SYNTAX_FOREGROUND = 'var(--sem-syntax-foreground)'
 // quoted strings, the pipes and redirections each in their syntax ink — so a
 // long pipeline can be read at a glance. Plain text until the grammar has
 // loaded, and plain text if it never does: the words are the same either way.
-export function HighlightedCommand({ command }: { command: string }) {
+function HighlightedCommand({ command }: { command: string }) {
   const [highlighted, setHighlighted] = useState<{ command: string; lines: CodeLine[] } | null>(() => {
     const lines = cachedCodeLines(SHELL, command)
     return lines ? { command, lines } : null
@@ -208,23 +208,23 @@ function CommandPanel({
                 exitCode ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-subtle)]'
               }`}
             >
-              {appCopy.panels.agentChat.toolRows.toolRow.exitCode(exitCode)}
+              {words.exitCode(exitCode)}
             </span>
           </span>
         ) : null}
         {command ? (
           <CopyGlyphButton
             text={command}
-            label={appCopy.panels.agentChat.toolRows.toolRow.copyCommand}
+            label={words.copyCommand}
             size="xs"
-            className="opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100"
+            className="opacity-0 group-hover/tool-panel:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100"
           />
         ) : null}
       </div>
       {output ? (
         <div className="group/tool-output relative border-t border-[color:var(--border-subtle)]">
-          <div className="absolute right-1 top-1 opacity-0 group-hover/tool-output:opacity-100 focus-within:opacity-100">
-            <CopyGlyphButton text={output} label={appCopy.panels.agentChat.toolRows.toolRow.copyOutput} size="xs" />
+          <div className="absolute right-1 top-1 opacity-0 group-hover/tool-output:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+            <CopyGlyphButton text={output} label={words.copyOutput} size="xs" />
           </div>
           <div
             ref={scroller}
@@ -265,9 +265,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   if (status === 'declined' || status === 'stopped')
     return (
       <p className="text-[color:var(--text-muted)]">
-        {status === 'declined'
-          ? appCopy.panels.agentChat.toolRows.toolRow.toolRequestDeclined
-          : appCopy.panels.agentChat.toolRows.toolRow.toolStopped}
+        {status === 'declined' ? words.toolRequestDeclined : words.toolStopped}
       </p>
     )
   if (kind === 'command') {
@@ -277,10 +275,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   }
   if (tool.name === 'GenerateImage' && status !== 'error') {
     const prompt = String(input.prompt ?? '')
-    if (!path)
-      return (
-        <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.codexDidNotReturnA}</p>
-      )
+    if (!path) return <p className="text-[color:var(--text-muted)]">{words.codexDidNotReturnA}</p>
     return (
       <>
         {prompt ? <p className="text-[color:var(--text-muted)]">{prompt}</p> : null}
@@ -291,15 +286,15 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
   if (kind === 'file_read') {
     // A read that failed says why; there is no file behind it to show.
     if (status === 'error')
-      return (
-        <ToolPanel copyText={output || undefined}>
-          {output || appCopy.panels.agentChat.toolRows.toolRow.theFileCouldNotBe}
-        </ToolPanel>
-      )
+      return <ToolPanel copyText={output || undefined}>{output || words.theFileCouldNotBe}</ToolPanel>
     return previewsAsImage(path) ? (
       <ImagePreview path={path} toolUseId={tool.id} />
     ) : (
-      <ReadOutput output={output} path={path} />
+      // The row already names the file, so the block's header carries the
+      // language and the copy. How much of the file there is to show is the
+      // row's business: the transcript keeps a preview, and "Show full output"
+      // fetches the rest.
+      <CodeBlock code={output} language={path.split('.').at(-1)} />
     )
   }
   if (kind === 'file_edit' || kind === 'file_write') {
@@ -325,11 +320,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
             return (
               <li key={index} data-todo-status={String(todo.status ?? 'pending')} className="flex items-start gap-2">
                 <span className="flex h-5 shrink-0 items-center">
-                  <Checkbox
-                    readOnly
-                    checked={done}
-                    ariaLabel={text || appCopy.panels.agentChat.toolRows.toolRow.task}
-                  />
+                  <Checkbox readOnly checked={done} ariaLabel={text || words.task} />
                 </span>
                 <span
                   className={`min-w-0 leading-5 ${
@@ -341,9 +332,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
                   }`}
                 >
                   <InlineMarkdown text={text} />
-                  {active ? (
-                    <span className="sr-only">{appCopy.panels.agentChat.toolRows.toolRow.inProgress}</span>
-                  ) : null}
+                  {active ? <span className="sr-only">{words.inProgress}</span> : null}
                 </span>
               </li>
             )
@@ -362,13 +351,7 @@ export function ToolBody({ tool, detail }: { tool: TranscriptToolEntry; detail?:
           <div className="mb-1.5 text-[color:var(--text-strong)]">{conversationText(query)}</div>
         ) : null}
         <div className="text-[color:var(--text-muted)]">
-          {found ? (
-            <WebSearchResults {...found} />
-          ) : output ? (
-            <LinkedOutput output={output} />
-          ) : (
-            appCopy.panels.agentChat.toolRows.toolRow.noResults
-          )}
+          {found ? <WebSearchResults {...found} /> : output ? <LinkedOutput output={output} /> : words.noResults}
         </div>
         <ToolImages images={tool.images} toolUseId={tool.id} />
       </ToolPanel>
@@ -410,23 +393,18 @@ function ToolImages({ images, toolUseId }: { images: readonly string[] | undefin
 // machine by the step, where the machine serves pictures at all.
 function ImagePreview({ path, toolUseId, image }: { path: string; toolUseId: string; image?: number }) {
   const current = useToolImage(toolUseId, path, image)
-  if (!current.resolved)
-    return (
-      <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.thisImageIsOnAnother}</p>
-    )
+  if (!current.resolved) return <p className="text-[color:var(--text-muted)]">{words.thisImageIsOnAnother}</p>
   if (current.failed)
     // Screenshots in particular are often read from a temporary folder the
     // system empties minutes later, so a missing file is the expected case.
-    return (
-      <p className="text-[color:var(--text-muted)]">{appCopy.panels.agentChat.toolRows.toolRow.thisImageIsNoLonger}</p>
-    )
-  if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
-  const name = path.split(/[\\/]/).at(-1) ?? path
+    return <p className="text-[color:var(--text-muted)]">{words.thisImageIsNoLonger}</p>
+  if (!current.src) return <Spinner label={words.loadingImage} />
+  const name = attachedFileName(path)
   return (
     <ViewablePicture
       src={current.src}
       name={name}
-      label={appCopy.panels.agentChat.toolRows.toolRow.open(name)}
+      label={words.open(name)}
       elsewhere={systemViewer(current.src, name)}
       className="w-fit max-w-full"
       imageClassName="block max-h-64 max-w-full object-contain"
@@ -443,14 +421,14 @@ function ImagePreview({ path, toolUseId, image }: { path: string; toolUseId: str
 function GeneratedImage({ path, prompt, toolUseId }: { path: string; prompt?: string; toolUseId: string }) {
   const current = useToolImage(toolUseId, path)
   if (!current.resolved || current.failed) return null
-  if (!current.src) return <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingImage} />
-  const label = prompt || appCopy.panels.agentChat.toolRows.toolRow.generatedImage
+  if (!current.src) return <Spinner label={words.loadingImage} />
+  const label = prompt || words.generatedImage
   return (
     <figure data-generated-image="" className="mb-1.5 ml-6 mt-1 flex flex-col items-start gap-1">
       <ViewablePicture
         src={current.src}
         name={label}
-        label={appCopy.panels.agentChat.toolRows.toolRow.open(label)}
+        label={words.open(label)}
         elsewhere={systemViewer(current.src)}
         className="max-w-full"
         imageClassName="block max-h-96 max-w-full object-contain"
@@ -543,16 +521,6 @@ function EditBody({
   )
 }
 
-// A read shows the file's text under the row that already names the file, so
-// the block's header carries the language and the copy, not the path again. A
-// long read folds the way any long block does, with the block's own control:
-// the whole text stays in the block, so its copy glyph copies all of it. How
-// much of the file there is to show is the row's business — the transcript
-// keeps a preview, and "Show full output" fetches the rest.
-function ReadOutput({ output, path }: { output: string; path: string }) {
-  return <CodeBlock code={output} language={path.split('.').at(-1)} />
-}
-
 // How much of a search's or a fetch's output becomes links. Each link is a
 // component that asks the disk whether its path is a file, so linking every
 // word of a ten-thousand-line grep costs ten thousand lookups for rows nobody
@@ -593,7 +561,7 @@ function linkedHeadLength(output: string): number {
   return at + 1
 }
 
-export function LinkedOutput({ output }: { output: string }) {
+function LinkedOutput({ output }: { output: string }) {
   return useMemo(() => {
     const headLength = linkedHeadLength(output)
     const nodes: React.ReactNode[] = []
@@ -658,10 +626,6 @@ export function toolGlyphInk(tone: ToolPresentation['tone'] | 'running'): string
   return 'text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)]'
 }
 
-// A settled step that went wrong: one that failed, or a command that exited
-// non-zero. The row keeps a non-zero exit's glyph neutral — a search that
-// matched nothing exits 1 — but its "exit N" and any closed summary over it
-// still wear error ink, so a step that went wrong never folds away unseen.
 // A path as the row shows it: relative to where the agent runs, or to the
 // workspace, when it is inside either. An absolute path out of a temp folder is
 // most of a row's width spent on directories nobody needs to read.
@@ -692,7 +656,7 @@ export function forwardRowGroundClick(event: React.MouseEvent<HTMLElement>, butt
 // file's name; the whole path when it does not (a label shortened past it).
 // Empty for a file at the top of the workspace: its name is the whole of its
 // relative path, and the label has already said it.
-export function subjectFolder(path: string, title: string): string {
+function subjectFolder(path: string, title: string): string {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   const name = path.slice(cut + 1)
   if (!name || !title.endsWith(name)) return path
@@ -705,7 +669,7 @@ export function subjectFolder(path: string, title: string): string {
 // renders, and a transcript repeats commands, so the labels are kept.
 const MAX_COMMAND_LABELS = 512
 const commandLabels = new Map<string, string>()
-export function cachedCommandLabel(command: string): string {
+function cachedCommandLabel(command: string): string {
   const cached = commandLabels.get(command)
   if (cached !== undefined) {
     commandLabels.delete(command)
@@ -751,13 +715,11 @@ export function toolHasBody(tool: TranscriptToolEntry, kind: ToolPresentation['i
 // Clock setting (which it reads) does.
 const StepClock = memo(function StepClock({ at, started = false }: { at: number; started?: boolean }) {
   useClockFormat()
-  const full = appCopy.panels.agentChat.toolRows.toolRow.stepClock(started, formatMessageDateTime(at))
+  const full = words.stepClock(started, formatMessageDateTime(at))
   return (
     <Tooltip content={full}>
       <time dateTime={new Date(at).toISOString()}>
-        <span aria-hidden="true">
-          {started ? appCopy.panels.agentChat.toolRows.toolRow.from(formatMessageTime(at)) : formatMessageTime(at)}
-        </span>
+        <span aria-hidden="true">{started ? words.from(formatMessageTime(at)) : formatMessageTime(at)}</span>
         <span className="sr-only">{full}</span>
       </time>
     </Tooltip>
@@ -811,7 +773,7 @@ export const ToolRow = memo(function ToolRow({
   const detail = partial && !running ? undefined : fetched
   const expandable = toolHasBody(tool, presentation.icon)
   const tone = running ? 'running' : presentation.tone
-  const settledAt = running ? undefined : (tool.completedAt ?? tool.startedAt)
+  const clockAt = running ? tool.startedAt : (tool.completedAt ?? tool.startedAt)
   const durationMs =
     !running && tool.startedAt !== undefined && tool.completedAt !== undefined
       ? Math.max(0, tool.completedAt - tool.startedAt)
@@ -836,7 +798,7 @@ export const ToolRow = memo(function ToolRow({
   const generatedPrompt = typeof toolInput.prompt === 'string' ? toolInput.prompt : undefined
   async function fetchDetail() {
     if (!context?.agentId) {
-      setError(appCopy.panels.agentChat.toolRows.toolRow.toolDetailIsUnavailableFor)
+      setError(words.toolDetailIsUnavailableFor)
       return
     }
     const stillRunning = running
@@ -856,9 +818,7 @@ export const ToolRow = memo(function ToolRow({
         setFetched(result.detail)
       } else setError(result.message)
     } catch (failure) {
-      setError(
-        failure instanceof Error ? failure.message : appCopy.panels.agentChat.toolRows.toolRow.couldNotLoadToolOutput,
-      )
+      setError(errorMessage(failure, words.couldNotLoadToolOutput))
     } finally {
       setLoading(false)
     }
@@ -895,12 +855,10 @@ export const ToolRow = memo(function ToolRow({
         </span>
       ) : null}
       {origin ? (
-        <span className="shrink-0 text-micro text-[color:var(--text-disabled)]">
-          {appCopy.panels.agentChat.toolRows.toolRow.from(origin)}
-        </span>
+        <span className="shrink-0 text-micro text-[color:var(--text-disabled)]">{words.from(origin)}</span>
       ) : null}
-      {running ? <span className="sr-only">{appCopy.panels.agentChat.toolRows.toolRow.running}</span> : null}
-      {tone === 'error' ? <span className="sr-only">{appCopy.panels.agentChat.toolRows.toolRow.failed}</span> : null}
+      {running ? <span className="sr-only">{words.running}</span> : null}
+      {tone === 'error' ? <span className="sr-only">{words.failed}</span> : null}
     </>
   )
   return (
@@ -952,20 +910,14 @@ export const ToolRow = memo(function ToolRow({
           />
         ) : null}
         <span className="min-w-2 flex-1" />
-        {running && tool.startedAt !== undefined ? (
-          <span className="flex shrink-0 items-baseline gap-2 whitespace-nowrap text-micro tabular-nums text-[color:var(--text-subtle)]">
-            <span className="opacity-0 group-hover/tool-row:opacity-100 group-focus-within/tool-row:opacity-100 pointer-coarse:opacity-100">
-              <StepClock at={tool.startedAt} started />
-            </span>
-            <LiveElapsed startedAt={tool.startedAt} />
-          </span>
-        ) : settledAt !== undefined ? (
+        {clockAt !== undefined ? (
           <span className="flex shrink-0 items-baseline gap-2 whitespace-nowrap text-micro tabular-nums text-[color:var(--text-subtle)]">
             {/* When it happened is there for the asking; how long it took is
                 what a column of steps is scanned for, so it stays. */}
             <span className="opacity-0 group-hover/tool-row:opacity-100 group-focus-within/tool-row:opacity-100 pointer-coarse:opacity-100">
-              <StepClock at={settledAt} />
+              <StepClock at={clockAt} started={running} />
             </span>
+            {running ? <LiveElapsed startedAt={clockAt} /> : null}
             {durationMs !== undefined ? <span data-step-duration="">{formatStepDuration(durationMs)}</span> : null}
           </span>
         ) : null}
@@ -988,16 +940,14 @@ export const ToolRow = memo(function ToolRow({
           {heading?.body?.((running ? undefined : detail?.output) ?? tool.output) ?? (
             <ToolBody tool={tool} detail={detail} />
           )}
-          {detail?.clipped ? (
-            <InlineNotice tone="warn">{appCopy.panels.agentChat.toolRows.toolRow.outputTooLongShowingThe}</InlineNotice>
-          ) : null}
-          {loading ? <Spinner label={appCopy.panels.agentChat.toolRows.toolRow.loadingToolOutput} /> : null}
+          {detail?.clipped ? <InlineNotice tone="warn">{words.outputTooLongShowingThe}</InlineNotice> : null}
+          {loading ? <Spinner label={words.loadingToolOutput} /> : null}
           {error ? (
             <InlineNotice
               tone="error"
               action={
                 <GhostButton size="inline" onClick={() => void fetchDetail()}>
-                  {appCopy.panels.agentChat.toolRows.toolRow.retry}
+                  {words.retry}
                 </GhostButton>
               }
             >
@@ -1008,7 +958,7 @@ export const ToolRow = memo(function ToolRow({
               whole of it is offered once there is a whole. */}
           {!detail && !loading && ((tool.truncated && !running) || tool.inputTruncated) ? (
             <GhostButton size="inline" onClick={() => void fetchDetail()}>
-              {appCopy.panels.agentChat.toolRows.toolRow.showFullOutput}
+              {words.showFullOutput}
             </GhostButton>
           ) : null}
         </div>

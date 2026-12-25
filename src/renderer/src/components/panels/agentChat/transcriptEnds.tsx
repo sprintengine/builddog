@@ -178,7 +178,7 @@ export function useFloatClearance(transcriptRef: RefObject<HTMLElement | null>):
  * not spend most of its height above the message and a tall one does not
  * leave it pinned to the edge.
  */
-export const SENT_MESSAGE_REST_SHARE = 1 / 6
+const SENT_MESSAGE_REST_SHARE = 1 / 6
 
 /** How far below the transcript's top edge a sent message rests, in pixels, for a pane this tall. */
 export function sentMessageRestOffset(viewportHeight: number | undefined): number {
