@@ -10916,12 +10916,6 @@ export const en = {
       descending: 'Descending',
       outsideView: 'A component of a surface panel is drawn outside its view.',
     },
-    projects: {
-      // mobile/src/features/projects/worktreeProjectLogic.ts
-      worktreeProjectLogic: {
-        noProject: 'No project',
-      },
-    },
     pullRequests: {
       // mobile/src/features/pullRequests/PullRequestFileScreen.tsx
       pullRequestFileScreen: {

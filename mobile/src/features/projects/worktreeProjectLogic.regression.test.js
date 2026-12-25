@@ -7,15 +7,12 @@ const test = require('node:test')
 // desktop's sidebar files it: by the recorded root where the desktop sends
 // one, else by the container its worktrees are cut under.
 
-const buildRoot = path.resolve(__dirname, '../../../.mobile-test-build/mobile')
-const {
-  WORKTREE_CONTAINER_DIR,
-  PROJECTLESS_CHATS_LABEL,
-  projectFolderOf,
-  projectlessScopeOf,
-  repoRootFromWorktreePath,
-  workspaceProject,
-} = require(path.join(buildRoot, 'src/features/projects/worktreeProjectLogic.js'))
+const buildRoot = path.resolve(__dirname, '../../../.mobile-test-build')
+const { projectFolderOf, workspaceProject } = require(
+  path.join(buildRoot, 'mobile/src/features/projects/worktreeProjectLogic.js'),
+)
+const { PROJECTLESS_CHATS_LABEL, projectlessScopeOf } = require(path.join(buildRoot, 'src/shared/projectless-chats.js'))
+const { WORKTREE_CONTAINER_DIR, repoRootFromWorktreePath } = require(path.join(buildRoot, 'src/shared/worktree-paths.js'))
 
 test('a path in a worktree container names the checkout it was cut from', () => {
   assert.equal(WORKTREE_CONTAINER_DIR, '.builddog-worktrees')
