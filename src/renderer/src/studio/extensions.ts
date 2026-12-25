@@ -34,17 +34,15 @@ import {
   type PluginAvailabilityResult,
   type PluginDetectAvailabilityInput,
   type PluginRegistryListResult,
-  type StudioCapability,
-  type StudioMethod,
-  type StudioMethodParams,
-  type StudioMethodResult,
   type StudioModuleSummary,
   type StudioPluginStatus,
   type ThirdPartyModuleListResult,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush } from './windowStudioPush'
+import { windowStudioAsk } from './windowStudioAsk'
 import { windowStudioClient, windowStudioIsAnotherMachine } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 // The window's way to what its Studio is extended with: the marketplace and
 // installing from it or from GitHub (`marketplace.*`), the agent CLIs' plugin
@@ -122,77 +120,56 @@ export type ExtensionsApi = {
   setModuleRegistrySnapshot(snapshot: ModuleRegistrySnapshot): Promise<ModuleRegistrySnapshotWriteResult>
 }
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function call<M extends StudioMethod>(
-  capability: StudioCapability,
-  method: M,
-  params: StudioMethodParams<M>,
-): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(capability)) throw new Error(copy.studio.extensions.thisCopyOfBuildDogDoes(method))
-  return client.request(method, params)
-}
-
-const extensions = <M extends StudioMethod>(method: M, params: StudioMethodParams<M>) =>
-  call(STUDIO_EXTENSIONS_CAPABILITY, method, params)
-const modules = <M extends StudioMethod>(method: M, params: StudioMethodParams<M>) =>
-  call(STUDIO_EXTENSION_HOST_CAPABILITY, method, params)
-
-const clis = <M extends StudioMethod>(method: M, params: StudioMethodParams<M>) =>
-  call(STUDIO_AGENT_RUNTIMES_CAPABILITY, method, params)
+const words = copy.studio.extensions
+const extensions = windowStudioAsk(STUDIO_EXTENSIONS_CAPABILITY, words.thisCopyOfBuildDogDoes)
+const modules = windowStudioAsk(STUDIO_EXTENSION_HOST_CAPABILITY, words.thisCopyOfBuildDogDoes)
+const clis = windowStudioAsk(STUDIO_AGENT_RUNTIMES_CAPABILITY, words.thisCopyOfBuildDogDoes)
+const frames = windowStudioAsk(STUDIO_EXTENSION_FRAMES_CAPABILITY, words.thisCopyOfBuildDogDoes)
 
 export { windowHasStudio } from './windowStudioClient'
-
-function words(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /** A command's answer, or its failure to be asked in the shape its result says a failure. */
 async function answered<T>(work: () => Promise<T>, failed: (message: string) => T): Promise<T> {
   try {
     return await work()
   } catch (error) {
-    return failed(words(error))
+    return failed(errorMessage(error))
   }
 }
 
 export const extensionsApi: ExtensionsApi = {
-  readMarketplaceRegistry: (input = {}) => extensions('marketplace.read', input),
-  readMarketplacePluginUpdateStates: (input = {}) => extensions('marketplace.updateStates', input),
-  verifyMarketplacePlugin: ({ id }) => extensions('marketplace.verify', { id }),
+  readMarketplaceRegistry: (input = {}) => extensions.call('marketplace.read', input),
+  readMarketplacePluginUpdateStates: (input = {}) => extensions.call('marketplace.updateStates', input),
+  verifyMarketplacePlugin: ({ id }) => extensions.call('marketplace.verify', { id }),
   installMarketplacePluginFromRegistry: (input) =>
     answered(
-      () => extensions('marketplace.install', { ...input, commandId: commandId() }),
+      () => extensions.act('marketplace.install', input),
       (message) => ({ ok: false, message }),
     ),
   updateMarketplacePluginFromRegistry: (input) =>
     answered(
-      () => extensions('marketplace.update', { ...input, commandId: commandId() }),
+      () => extensions.act('marketplace.update', input),
       (message) => ({ ok: false, message }),
     ),
   uninstallMarketplacePlugin: (input) =>
     answered(
-      () => extensions('marketplace.uninstall', { ...input, commandId: commandId() }),
+      () => extensions.act('marketplace.uninstall', input),
       (message) => ({ ok: false, message }),
     ),
-  pluginsList: () => clis('cliPlugins.list', {}),
-  pluginsDetectAvailability: (input = {}) => clis('cliPlugins.availability', input),
-  agentLaunchPreview: (input) => clis('cliPlugins.launchPreview', input),
-  studioPluginStatus: ({ workspaceRoot }) => extensions('studioPlugin.status', { workspaceFolder: workspaceRoot }),
-  extensionScaffoldHome: async () => (await extensions('extensionScaffold.home', {})).folder,
-  extensionScaffoldTarget: async (input) => (await extensions('extensionScaffold.target', input)).target,
+  pluginsList: () => clis.call('cliPlugins.list', {}),
+  pluginsDetectAvailability: (input = {}) => clis.call('cliPlugins.availability', input),
+  agentLaunchPreview: (input) => clis.call('cliPlugins.launchPreview', input),
+  studioPluginStatus: ({ workspaceRoot }) => extensions.call('studioPlugin.status', { workspaceFolder: workspaceRoot }),
+  extensionScaffoldHome: async () => (await extensions.call('extensionScaffold.home', {})).folder,
+  extensionScaffoldTarget: async (input) => (await extensions.call('extensionScaffold.target', input)).target,
   extensionScaffoldCreate: (input) =>
     answered(
-      () => extensions('extensionScaffold.create', { ...input, commandId: commandId() }),
+      () => extensions.act('extensionScaffold.create', input),
       (message) => ({ ok: false, code: 'io_error', message }),
     ),
-  hostedSourcesFeedGet: () => extensions('sourcesFeed.get', {}),
-  listThirdPartyModules: () => modules('extension.installed', {}),
-  listStudioModules: async () => (await modules('extension.list', {})).modules,
+  hostedSourcesFeedGet: () => extensions.call('sourcesFeed.get', {}),
+  listThirdPartyModules: () => modules.call('extension.installed', {}),
+  listStudioModules: async () => (await modules.call('extension.list', {})).modules,
   // A Studio with no extension host (a WSL, SSH or headless one) adds nothing.
   listExtensionContributions: async () => {
     const client = await windowStudioClient()
@@ -205,14 +182,14 @@ export const extensionsApi: ExtensionsApi = {
   drawsExtensionFrames: async () => (await windowStudioClient()).supports(STUDIO_EXTENSION_FRAMES_CAPABILITY),
   opensExtensionEditors: async () => (await windowStudioClient()).supports(STUDIO_EXTENSION_EDITORS_CAPABILITY),
   canWriteFiles: async () => studioGrantAllows((await windowStudioClient()).grant, 'files.writeText'),
-  extensionFrame: (request) => call(STUDIO_EXTENSION_FRAMES_CAPABILITY, 'extension.frame', request),
+  extensionFrame: (request) => frames.call('extension.frame', request),
   extensionCall: (request) =>
     answered(
-      () => call(STUDIO_EXTENSION_FRAMES_CAPABILITY, 'extension.call', { ...request, commandId: commandId() }),
+      () => frames.act('extension.call', request),
       (message) => ({ ok: false, code: 'unavailable', message }),
     ),
-  extensionContent: (request) => modules('extension.content', request),
-  extensionSettings: async (moduleId) => (await modules('extension.settings', { moduleId })).values,
+  extensionContent: (request) => modules.call('extension.content', request),
+  extensionSettings: async (moduleId) => (await modules.call('extension.settings', { moduleId })).values,
   canChangeExtensionSettings: async () => {
     const client = await windowStudioClient()
     return client.supports(STUDIO_EXTENSION_HOST_CAPABILITY) && studioGrantAllows(client.grant, 'extension.setSetting')
@@ -228,7 +205,7 @@ export const extensionsApi: ExtensionsApi = {
     }),
   setExtensionSetting: (input) =>
     answered(
-      () => modules('extension.setSetting', { ...input, commandId: commandId() }),
+      () => modules.act('extension.setSetting', input),
       (message) => ({ ok: false, message }),
     ),
   onExtensionEvents: (moduleId, cb) =>
@@ -262,7 +239,5 @@ export const extensionsApi: ExtensionsApi = {
       onReopen: () => cb(),
     }),
   setModuleRegistrySnapshot: async (snapshot) =>
-    windowStudioIsAnotherMachine()
-      ? { ok: true }
-      : modules('extension.reportRegistry', { snapshot, commandId: commandId() }),
+    windowStudioIsAnotherMachine() ? { ok: true } : modules.act('extension.reportRegistry', { snapshot }),
 }

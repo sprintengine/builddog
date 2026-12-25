@@ -5,6 +5,7 @@ import {
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import {
   environmentCommandId,
   holdEnvironmentStudio,
@@ -93,7 +94,7 @@ export function holdMachineExtensions(
       try {
         return await (await client()).request('extension.setSetting', { ...input, commandId: environmentCommandId() })
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, message: errorMessage(error) }
       }
     },
   }

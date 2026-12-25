@@ -1,6 +1,6 @@
 import { STUDIO_WEB_DEVICES_CAPABILITY, type WebDevicesStatus } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
 
 // A web tab's way to the browsers paired with its server's web listener
@@ -20,31 +20,19 @@ export type WebDevicesApi = {
   onWebDevicesChanged(cb: (status: WebDevicesStatus) => void): () => void
 }
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function served() {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_WEB_DEVICES_CAPABILITY)) throw new Error(copy.studio.webDevices.thisCopyOfBuildDogRuns)
-  return client
-}
+const { call, act } = windowStudioAsk(STUDIO_WEB_DEVICES_CAPABILITY, copy.studio.webDevices.thisCopyOfBuildDogRuns)
 
 export const webDevicesApi: WebDevicesApi = {
-  webDevicesStatus: async () => (await served()).request('webDevices.status', {}),
-  webDevicesRevoke: async (id) =>
-    (await (await served()).request('webDevices.revoke', { id, commandId: commandId() })).revoked,
-  webDevicesApprove: async (requestId, code) =>
-    (await served()).request('webDevices.approve', { requestId, code, commandId: commandId() }),
-  webDevicesDecline: async (requestId) =>
-    (await (await served()).request('webDevices.decline', { requestId, commandId: commandId() })).declined,
+  webDevicesStatus: () => call('webDevices.status', {}),
+  webDevicesRevoke: async (id) => (await act('webDevices.revoke', { id })).revoked,
+  webDevicesApprove: (requestId, code) => act('webDevices.approve', { requestId, code }),
+  webDevicesDecline: async (requestId) => (await act('webDevices.decline', { requestId })).declined,
   onWebDevicesChanged: (cb) =>
     followWindowStudioPush({
       topic: 'webDevices.changed',
       params: {},
       capability: STUDIO_WEB_DEVICES_CAPABILITY,
       onPayload: cb,
-      reread: rereadOnReopen(async () => (await served()).request('webDevices.status', {}), cb),
+      reread: rereadOnReopen(() => call('webDevices.status', {}), cb),
     }),
 }

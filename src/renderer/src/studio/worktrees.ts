@@ -25,8 +25,10 @@ import {
 import { machineRouteOfPath } from '../../../shared/machine-spelling'
 import { askStudioAtPath, askStudioOfPaths } from './paneStudio'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { windowStudioAsk } from './windowStudioAsk'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
+import { randomId } from '../../../shared/random-id'
 
 // The window's way to the worktrees its chats run in: the Studio protocol's
 // `worktrees.*` and `settledChats.*` and their streams, as every other client
@@ -82,11 +84,6 @@ export type WorktreesApi = {
 
 const UNSERVED = copy.studio.worktrees.thisCopyOfBuildDogDoes
 
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
 /** Ask the Studio on the machine the folders in `params` are on, or at `at`'s machine when given. */
 function call<M extends StudioMethod>(
   method: M,
@@ -108,14 +105,7 @@ function act<M extends StudioMethod>(
 }
 
 /** What only the window's own Studio keeps: the pool's settings, the installs. */
-async function callOwn<M extends StudioMethod>(
-  method: M,
-  params: StudioMethodParams<M>,
-): Promise<StudioMethodResult<M>> {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_WORKTREES_CAPABILITY)) throw new Error(UNSERVED)
-  return client.request(method, params)
-}
+const own = windowStudioAsk(STUDIO_WORKTREES_CAPABILITY, UNSERVED)
 
 /** The machine a path is on, by its route; '' for this computer's. */
 function machineKeyOf(path: string): string {
@@ -136,11 +126,11 @@ async function inventoryAcrossMachines(input: WorktreeInventoryInput): Promise<W
   const measure = input.measure ? { measure: true as const } : {}
   const answers = await Promise.all(
     [...byMachine].map(async ([key, repoRoots]): Promise<WorktreeInventory> => {
-      if (key === '') return callOwn('worktrees.inventory', { repoRoots, ...measure })
+      if (key === '') return own.call('worktrees.inventory', { repoRoots, ...measure })
       try {
         return await call('worktrees.inventory', { repoRoots, ...measure }, repoRoots[0])
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorMessage(error)
         return {
           projects: repoRoots.map((repoRoot) => ({
             repoRoot,
@@ -154,10 +144,10 @@ async function inventoryAcrossMachines(input: WorktreeInventoryInput): Promise<W
       }
     }),
   )
-  const [own, ...machines] = answers
+  const [here, ...machines] = answers
   return {
     projects: answers.flatMap((answer) => answer.projects),
-    measuredAt: own?.measuredAt ?? machines.find((answer) => answer.measuredAt !== null)?.measuredAt ?? null,
+    measuredAt: here?.measuredAt ?? machines.find((answer) => answer.measuredAt !== null)?.measuredAt ?? null,
   }
 }
 
@@ -184,13 +174,13 @@ export const worktreesApi: WorktreesApi = {
   worktreePoolAction: (action, at) => act('worktrees.poolAction', { action }, at),
   removeOtherWorktree: (input) => act('worktrees.removeOther', input),
   getWorktreePoolSettings: (at) =>
-    at === undefined ? callOwn('worktrees.poolSettings', {}) : call('worktrees.poolSettings', {}, at),
+    at === undefined ? own.call('worktrees.poolSettings', {}) : call('worktrees.poolSettings', {}, at),
   setWorktreePoolSettings: (patch, at) =>
     at === undefined
-      ? callOwn('worktrees.setPoolSettings', { patch, commandId: randomId() })
+      ? own.act('worktrees.setPoolSettings', { patch })
       : act('worktrees.setPoolSettings', { patch }, at),
   getWorktreeInventory: inventoryAcrossMachines,
-  listWorktreeInstalls: async () => (await callOwn('worktrees.installs', {})).installs,
+  listWorktreeInstalls: async () => (await own.call('worktrees.installs', {})).installs,
   onWorktreeInstallChanged: (cb) =>
     followWindowStudioPush({
       topic: 'worktrees.installChanged',
@@ -199,18 +189,16 @@ export const worktreesApi: WorktreesApi = {
       onPayload: cb,
       // The installs running now, each as its own change.
       reread: rereadOnReopen(
-        async () => (await callOwn('worktrees.installs', {})).installs,
+        async () => (await own.call('worktrees.installs', {})).installs,
         (installs) => installs.forEach(cb),
       ),
     }),
-  cancelWorktreeInstall: async (id) =>
-    (await callOwn('worktrees.cancelInstall', { id, commandId: randomId() })).cancelled,
+  cancelWorktreeInstall: async (id) => (await own.act('worktrees.cancelInstall', { id })).cancelled,
   createGitWorktree: (input) => act('worktrees.create', { input }),
   restoreGitWorktree: (input) => act('worktrees.restore', { input }),
   removeGitWorktree: (input) => act('worktrees.remove', { input }),
   cleanupAgentWorktrees: cleanupOnItsMachine,
   // A settled chat is a record of the window's own Studio, which deletes it.
-  planSettledChatDeletion: async (workspaceIds) => (await callOwn('settledChats.planDelete', { workspaceIds })).plans,
-  deleteSettledChats: async (workspaceIds) =>
-    (await callOwn('settledChats.delete', { workspaceIds, commandId: randomId() })).outcomes,
+  planSettledChatDeletion: async (workspaceIds) => (await own.call('settledChats.planDelete', { workspaceIds })).plans,
+  deleteSettledChats: async (workspaceIds) => (await own.act('settledChats.delete', { workspaceIds })).outcomes,
 }

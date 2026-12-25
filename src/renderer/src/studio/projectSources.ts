@@ -26,6 +26,7 @@ import { gitApi } from './git'
 import { cancelForgeSignIn, listForgeRepositories, startForgeSignIn, waitForForgeSignIn } from './forgeSetup'
 import { filesApi } from './files'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 
 /**
  * Where a new project comes from, on one machine: a clone, a new folder, and
@@ -104,14 +105,13 @@ const LONG_WORK_MS = 30 * 60 * 1000
 export function environmentProjectSources(target: EnvironmentTarget): ProjectSources {
   const ask = <T>(work: (client: StudioClient) => Promise<T>, timeoutMs?: number) =>
     withEnvironmentStudio(target, work, timeoutMs === undefined ? {} : { timeoutMs })
-  const failed = (error: unknown) => (error instanceof Error ? error.message : String(error))
   return {
     clone: (input) =>
       ask(async (client) => {
         if (!client.supports(STUDIO_GIT_CAPABILITY))
           throw new Error(copy.studio.projectSources.cannotClone(target.name))
         return client.rpc['github.clone']({ commandId: environmentCommandId(), input })
-      }, LONG_WORK_MS).catch((error: unknown): RepositoryCloneResult => ({ ok: false, message: failed(error) })),
+      }, LONG_WORK_MS).catch((error: unknown): RepositoryCloneResult => ({ ok: false, message: errorMessage(error) })),
     cancelClone: async (cloneId) => {
       await ask((client) => client.rpc['github.cancelClone']({ commandId: environmentCommandId(), cloneId }))
     },
@@ -140,7 +140,7 @@ export function environmentProjectSources(target: EnvironmentTarget): ProjectSou
       }, LONG_WORK_MS).catch((error: unknown): NewProjectResult => ({
         ok: false,
         reason: 'failed',
-        message: failed(error),
+        message: errorMessage(error),
       })),
     listOwners: () => ask((client) => client.rpc['github.listOwners']({})),
     defaultParent: () =>
@@ -155,19 +155,19 @@ export function environmentProjectSources(target: EnvironmentTarget): ProjectSou
       ),
     listRepositories: (page) =>
       ask((client) => client.rpc['versionControl.listRepositories']({ providerId: 'gh', page })).catch(
-        (error: unknown): VersionControlRepositoryPage => ({ ok: false, message: failed(error) }),
+        (error: unknown): VersionControlRepositoryPage => ({ ok: false, message: errorMessage(error) }),
       ),
     signInToGitHub: () =>
       ask(async (client) => {
         if (!client.supports(STUDIO_PROVIDER_SIGN_IN_FLOW_CAPABILITY))
           throw new Error(copy.studio.projectSources.cannotSignIn(target.name))
         return client.rpc['providers.signInStart']({ commandId: environmentCommandId(), providerId: 'github' })
-      }).catch((error: unknown): StudioSignInStarted => ({ ok: false, message: failed(error) })),
+      }).catch((error: unknown): StudioSignInStarted => ({ ok: false, message: errorMessage(error) })),
     waitForSignIn: (id) =>
       ask(
         (client) => client.rpc['providers.signInWait']({ commandId: environmentCommandId(), id }),
         SIGN_IN_WAIT_MS,
-      ).catch((error: unknown): StudioSignInDone => ({ ok: false, message: failed(error) })),
+      ).catch((error: unknown): StudioSignInDone => ({ ok: false, message: errorMessage(error) })),
     cancelSignIn: async (id) => {
       await ask((client) => client.rpc['providers.signInCancel']({ commandId: environmentCommandId(), id })).catch(
         () => undefined,

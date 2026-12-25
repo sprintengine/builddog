@@ -1,4 +1,5 @@
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { StudioError, type StudioClient, type StudioClientState } from '../../../../packages/client-runtime/src/public'
 import {
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
@@ -627,7 +628,7 @@ export function createEnvironmentChatSource(
       .catch((error: unknown) => {
         failed = true
         notAnswered = true
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorMessage(error)
         publishRows((rows) => ({
           ...rows,
           loading: false,

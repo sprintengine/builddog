@@ -9,6 +9,7 @@ import {
   type StudioModuleEvent,
 } from '../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { environmentCommandId, holdEnvironmentStudio, type EnvironmentTarget } from './environmentStudio'
 import { extensionsApi } from './extensions'
 
@@ -80,7 +81,7 @@ export function holdMachineFrameStudio(
         const client = await framing('extension.call')
         return await client.request('extension.call', { ...request, commandId: environmentCommandId() })
       } catch (error) {
-        return { ok: false, code: 'unavailable', message: error instanceof Error ? error.message : String(error) }
+        return { ok: false, code: 'unavailable', message: errorMessage(error) }
       }
     },
     onEvents: (moduleId, listener) =>

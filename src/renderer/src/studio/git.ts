@@ -50,6 +50,7 @@ import { isMachinePath } from '../../../shared/machine-paths'
 import { askStudioOfPaths, followMachinePush } from './paneStudio'
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { randomId } from '../../../shared/random-id'
 
 // The window's way to git on its Studio's machine: the Studio protocol's
 // `git.*`, `github.*` and `versionControl.*` and their streams, over the
@@ -147,11 +148,6 @@ export type GitApi = {
 }
 
 const UNSERVED = copy.studio.git.thisCopyOfBuildDogDoes
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
 
 /** Ask the Studio on the machine the folder is on: the window's own, or an SSH machine's (`paneStudio.ts`). */
 function call<M extends StudioMethod>(

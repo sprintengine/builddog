@@ -4,6 +4,8 @@ import type { ModuleCallAnswer, ModuleMethodContract } from '../../../shared/mod
 import type { ModuleMethodCall, ModuleMethodCaller } from '../modules/renderer-host'
 import { windowStudioClient } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
+import { randomId } from '../../../shared/random-id'
 
 // A module's renderer half calls its own declared methods over the window's
 // Studio connection: `extension.read` for a read, `extension.operate` for an
@@ -13,17 +15,12 @@ import { copy } from '../../../shared/copy'
 
 type Answer = ModuleCallAnswer<ModuleMethodContract>
 
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
 /** What a thrown request said: the protocol's code when it carried one. */
 function refusalOf(error: unknown): { code: string; message: string } {
   const code = (error as { code?: unknown } | null)?.code
   return {
     code: typeof code === 'string' && code ? code : 'unavailable',
-    message: error instanceof Error ? error.message : String(error),
+    message: errorMessage(error),
   }
 }
 

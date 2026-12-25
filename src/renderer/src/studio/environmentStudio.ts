@@ -19,6 +19,7 @@ import type { EnvironmentEntry } from '../../../shared/environments'
 import { routeStudioClient } from '../../../shared/machine-studio-client'
 import { watchWindowStudio, windowHasStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { randomId } from '../../../shared/random-id'
 
 // This window's own client of each other environment's Studio:
 // the protocol every
@@ -653,7 +654,5 @@ export async function askEnvironment<T>(
 
 /** A command id for one change asked of another environment: a retry of the ask is the same change there. */
 export function environmentCommandId(): string {
-  const bytes = new Uint8Array(12)
-  crypto.getRandomValues(bytes)
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return randomId()
 }

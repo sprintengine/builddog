@@ -14808,6 +14808,9 @@ export const en = {
     // src/renderer/src/studio/agentSettings.ts
     agentSettings: {
       thisCopyOfBuildDogDoes: (method: unknown) => `This copy of BuildDog can’t do that (${method}).`,
+      doesNotManageItsCLIs:
+        'This copy of BuildDog is older than this app and does not manage its CLIs. Update it to use them here.',
+      doesNotServeItsLaunchSettings: 'This copy of BuildDog does not serve its launch settings.',
     },
     // src/renderer/src/studio/environmentChatSnapshots.ts
     environmentChatSnapshots: {

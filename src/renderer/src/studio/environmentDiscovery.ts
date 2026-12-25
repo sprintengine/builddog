@@ -49,6 +49,7 @@ import {
   type EnvironmentTarget,
 } from './environmentStudio'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
 import { machineSpellingOf } from '../../../shared/machine-spelling'
 
 // What this window reads of another environment before it starts a chat
@@ -548,10 +549,7 @@ export async function createEnvironmentChat(
         ...(files.length > 0 ? { files: files.map((path) => ({ path })) } : {}),
         ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
       })
-      .then(
-        (answer) => (answer.ok ? null : answer.message),
-        (error: unknown) => (error instanceof Error ? error.message : String(error)),
-      )
+      .then((answer) => (answer.ok ? null : answer.message), errorMessage)
     // A send is answered only when its turn ends, which can be many minutes
     // later. The chat has started once its feed shows the person's message,
     // so the window opens it then. A send that is refused before that, such

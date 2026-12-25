@@ -24,6 +24,8 @@ import {
 } from './environmentStudio'
 import { watchWindowStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
+import { randomId } from '../../../shared/random-id'
 
 // Terminals over the Studio protocol (`terminal.*` in
 // packages/studio-protocol/src/terminals.ts). A Studio runs the ptys; a pane
@@ -83,11 +85,6 @@ type Api = Parameters<typeof windowStudioClient>[0]
 function windowApi(): Api | null {
   const api = typeof window === 'undefined' ? null : (window.api as Api | undefined)
   return typeof api?.studioWindowTicket === 'function' ? api : null
-}
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
 // ── The connection a set of terminals is reached over ───────────────────────
@@ -232,7 +229,7 @@ function openParams(
 }
 
 function failed(sessionId: string, error: unknown): TerminalSpawnResult {
-  return { ok: false, sessionId, message: error instanceof Error ? error.message : String(error), exitCode: 1 }
+  return { ok: false, sessionId, message: errorMessage(error), exitCode: 1 }
 }
 
 /**

@@ -15,7 +15,7 @@ import type {
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import type { StudioScheduleFile } from '../../../../packages/studio-protocol/src/schedules'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { servingStudioClient, windowStudioAsk } from './windowStudioAsk'
 import {
   scheduleFilesEdit,
   uploadScheduleFiles,
@@ -23,6 +23,8 @@ import {
   type ScheduleFilesEdit,
 } from './scheduleUploads'
 import { copy } from '../../../shared/copy'
+import { errorMessage } from '../../../shared/errors'
+import { randomId } from '../../../shared/random-id'
 
 // The window's way to this machine's scheduled agents: the Studio protocol's
 // `schedules.*` and its `schedules.changed` stream, over the window's own
@@ -66,20 +68,7 @@ export type SchedulesApi = {
 
 const UNSERVED = copy.studio.schedules.thisCopyOfBuildDogDoes
 
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-async function schedulesClient(): Promise<StudioClient> {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_SCHEDULES_CAPABILITY)) throw new Error(UNSERVED)
-  return client
-}
-
-async function call<M extends StudioMethod>(method: M, params: StudioMethodParams<M>): Promise<StudioMethodResult<M>> {
-  return (await schedulesClient()).request(method, params)
-}
+const { call } = windowStudioAsk(STUDIO_SCHEDULES_CAPABILITY, UNSERVED)
 
 /**
  * A write under a command id of its own, its refusal answered in words as the
@@ -93,7 +82,7 @@ async function act<M extends StudioMethod, R>(
   attach?: (client: StudioClient) => Promise<StudioScheduleFile[]>,
 ): Promise<R | { ok: false; message: string }> {
   try {
-    const client = await schedulesClient()
+    const client = await servingStudioClient(STUDIO_SCHEDULES_CAPABILITY, UNSERVED)
     const attachments = attach ? await attach(client) : undefined
     return answer(
       await client.request(method, {
@@ -103,7 +92,7 @@ async function act<M extends StudioMethod, R>(
       } as StudioMethodParams<M>),
     )
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorMessage(error) }
   }
 }
 

@@ -21,6 +21,7 @@ import { askStudioAtPath, askStudioOfPaths, followMachinePush } from './paneStud
 import { watchWindowStudio, windowStudioState } from './windowStudioClient'
 import { uploadInPieces } from './uploadInPieces'
 import { copy } from '../../../shared/copy'
+import { randomId } from '../../../shared/random-id'
 
 // The window's way to the files on its Studio's machine: the Studio protocol's
 // `files.*` methods by path and the `files.watchPath` stream, over the
@@ -94,11 +95,6 @@ export type FilesApi = {
 }
 
 const UNSERVED = copy.studio.files.thisCopyOfBuildDogDoes
-
-function randomId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
 
 /** Ask the Studio on the machine the path is on: the window's own, or an SSH machine's (`paneStudio.ts`). */
 function call<M extends StudioMethod>(
