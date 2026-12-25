@@ -14,6 +14,7 @@
 
 import type { BranchStepSelection } from './ipc/git'
 import { copy } from './copy'
+import { isRecord } from './records'
 
 /** 1-based, inclusive, the way Monaco and every agent's `file:line` count. */
 export type EditorRange = {
@@ -70,10 +71,10 @@ function positiveInteger(value: unknown): number | null {
  * was the typo would highlight the wrong code with confidence.
  */
 export function parseEditorRange(value: unknown): Parsed<EditorRange> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return { ok: false, message: copy.shared.editorReveal.rangeMustBeAnObject }
   }
-  const raw = value as Record<string, unknown>
+  const raw = value
   const startLine = positiveInteger(raw.startLine)
   if (startLine === null) return { ok: false, message: copy.shared.editorReveal.rangeStartLineMustBeA }
   const range: EditorRange = { startLine }
@@ -90,10 +91,10 @@ export function parseEditorRange(value: unknown): Parsed<EditorRange> {
 }
 
 export function parseEditorLocation(value: unknown): Parsed<EditorLocation> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return { ok: false, message: copy.shared.editorReveal.eachLocationMustBeAn }
   }
-  const raw = value as Record<string, unknown>
+  const raw = value
   const path = typeof raw.path === 'string' ? raw.path.trim() : ''
   if (!path) return { ok: false, message: copy.shared.editorReveal.eachLocationNeedsANon }
   if (path.includes('\0')) return { ok: false, message: copy.shared.editorReveal.pathContainsANULByte }

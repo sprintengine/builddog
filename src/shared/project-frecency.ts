@@ -29,6 +29,7 @@
 
 import type { ProjectUsage, ProjectUsageMap } from '../../packages/studio-protocol/src/public'
 import { normalizeFolderKey } from './project-hue'
+import { isRecord } from './records'
 
 /** One project's uses, folded into a running score; and usage by `projectUsageKey`. */
 export type { ProjectUsage, ProjectUsageMap }
@@ -104,8 +105,8 @@ export function withProjectUse(usage: ProjectUsageMap, folderPath: string, at: n
 
 /** One stored entry, or null when it is not one. Never throws. */
 export function normalizeProjectUsage(value: unknown): ProjectUsage | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const raw = value as Record<string, unknown>
+  if (!isRecord(value)) return null
+  const raw = value
   const score = finite(raw.score)
   const scoredAt = finite(raw.scoredAt)
   const lastUsedAt = finite(raw.lastUsedAt)
@@ -118,7 +119,7 @@ export function normalizeProjectUsage(value: unknown): ProjectUsage | null {
 /** A stored map, fail-soft: entries that are not usage are dropped. */
 export function normalizeProjectUsageMap(value: unknown): ProjectUsageMap {
   const map: ProjectUsageMap = {}
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return map
+  if (!isRecord(value)) return map
   for (const [key, entry] of Object.entries(value)) {
     const usage = key ? normalizeProjectUsage(entry) : null
     if (usage) map[key] = usage

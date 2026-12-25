@@ -13,6 +13,7 @@ import type {
   Changelist,
 } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../copy'
+import { isRecord } from '../records'
 // Changelists — the app's own grouping of a repository's changed files,
 // and since agent changelists,
 // of a file's individual HUNKS.
@@ -243,8 +244,8 @@ function touchesHunks(span: OwnedSpan, hunks: HunkRange[]): boolean {
 
 function readSpanRecord(value: unknown): Record<string, OwnedSpan[]> {
   const out: Record<string, OwnedSpan[]> = {}
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return out
-  for (const [rawPath, rawSpans] of Object.entries(value as Record<string, unknown>)) {
+  if (!isRecord(value)) return out
+  for (const [rawPath, rawSpans] of Object.entries(value)) {
     const path = normalizeChangelistPath(rawPath)
     if (!path || !Array.isArray(rawSpans)) continue
     const spans = rawSpans.filter(isSpanShape).map((span) => ({ start: span.start, lines: span.lines }))

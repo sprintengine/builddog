@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
-import { validateCliPluginManifest, type CliPluginManifest } from './cli-plugin-manifest'
+import { validateCliPluginManifest } from './cli-plugin-manifest'
+import type { PluginManifest } from './plugin-manifest'
 
 // A minimal-but-complete valid CLI plugin manifest.
-const VALID: CliPluginManifest = {
+const VALID: PluginManifest = {
   id: 'my-cli',
   displayName: 'My CLI',
   version: 1,

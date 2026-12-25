@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path'
 
 import { test } from 'vitest'
 
-import { stableJson } from '../../shared/person-preferences'
+import { stableJson } from '../../shared/stable-json'
 import { AGENT_STATE_HOOK_TAG } from '../../main/agent-state'
 import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
 import { MANAGED_SKILL_MANIFEST_FILE } from '../../main/builtin-skills'

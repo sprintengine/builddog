@@ -2,6 +2,7 @@ import type { IJsonModel } from 'flexlayout-react'
 
 import { formatChatAddress, isChatAddress, isEnvironmentId } from '../../packages/studio-protocol/src/environment'
 import type { Workspace, WorkspaceModuleStateBag, WorkspacePaneState } from './workspace'
+import { isRecord } from './records'
 
 // A window arranges chats by their address.
 //
@@ -156,11 +157,11 @@ export function splitRecordArrangement<T extends object>(
 ): { record: Omit<T, (typeof RECORD_ARRANGEMENT_FIELDS)[number]>; arrangement: Partial<ChatViewArrangement> } {
   const record = { ...body } as Record<string, unknown>
   const arrangement: Partial<ChatViewArrangement> = {}
-  if (isObject(record.layoutModel)) arrangement.layoutModel = record.layoutModel as unknown as IJsonModel
-  if (isObject(record.paneState)) arrangement.paneState = record.paneState as unknown as WorkspacePaneState
-  if (isObject(record.moduleState)) arrangement.moduleState = record.moduleState
+  if (isRecord(record.layoutModel)) arrangement.layoutModel = record.layoutModel as unknown as IJsonModel
+  if (isRecord(record.paneState)) arrangement.paneState = record.paneState as unknown as WorkspacePaneState
+  if (isRecord(record.moduleState)) arrangement.moduleState = record.moduleState
   for (const field of RECORD_ARRANGEMENT_FIELDS) delete record[field]
-  if (isObject(record.fieldEditedAt) && 'layoutModel' in record.fieldEditedAt) {
+  if (isRecord(record.fieldEditedAt) && 'layoutModel' in record.fieldEditedAt) {
     const { layoutModel: _layout, ...stamps } = record.fieldEditedAt
     record.fieldEditedAt = stamps
   }
@@ -169,13 +170,13 @@ export function splitRecordArrangement<T extends object>(
 
 /** A view as stored or sent, or null when it does not read. */
 export function parseChatView(raw: unknown, key?: string): ChatView | null {
-  if (!isObject(raw)) return null
+  if (!isRecord(raw)) return null
   const viewKey = key ?? raw.key
   if (typeof viewKey !== 'string' || !viewKey) return null
   if (typeof raw.chatId !== 'string' || !raw.chatId) return null
   if (raw.route !== null && typeof raw.route !== 'string') return null
   if (raw.environmentId !== null && typeof raw.environmentId !== 'string') return null
-  if (!isObject(raw.layoutModel)) return null
+  if (!isRecord(raw.layoutModel)) return null
   return {
     key: viewKey,
     chatId: raw.chatId,
@@ -184,8 +185,8 @@ export function parseChatView(raw: unknown, key?: string): ChatView | null {
     layoutModel: raw.layoutModel as unknown as IJsonModel,
     layoutEditedAt:
       typeof raw.layoutEditedAt === 'number' && Number.isFinite(raw.layoutEditedAt) ? raw.layoutEditedAt : 0,
-    ...(isObject(raw.paneState) ? { paneState: raw.paneState as unknown as WorkspacePaneState } : {}),
-    ...(isObject(raw.moduleState) ? { moduleState: raw.moduleState } : {}),
+    ...(isRecord(raw.paneState) ? { paneState: raw.paneState as unknown as WorkspacePaneState } : {}),
+    ...(isRecord(raw.moduleState) ? { moduleState: raw.moduleState } : {}),
   }
 }
 
@@ -193,8 +194,4 @@ export function parseChatView(raw: unknown, key?: string): ChatView | null {
 export function chatViewBody(view: ChatView): string {
   const { key: _key, ...body } = view
   return JSON.stringify(body)
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

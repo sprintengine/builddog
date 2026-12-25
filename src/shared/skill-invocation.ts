@@ -1,19 +1,5 @@
 import type { PluginSkillInvocation, PluginSkillSupport } from './plugin-manifest'
 
-// Renders a plugin's declared skill-invocation template. Shared by the terminal
-// file-drop path ({{path}} templates) and the skill picker (explicit templates
-// without a path). Kept node-free so main and renderer resolve invocations
-// through one contract.
-export function renderSkillInvocationTemplate(
-  template: string,
-  values: { skillId: string; skillName: string; path?: string },
-): string {
-  return template
-    .replace(/\{\{\s*skillId\s*\}\}/g, values.skillId)
-    .replace(/\{\{\s*skillName\s*\}\}/g, values.skillName)
-    .replace(/\{\{\s*path\s*\}\}/g, values.path ?? '')
-}
-
 /**
  * The plain-prompt invocation, for a CLI with no native explicit form. Every
  * agent can follow it, so it is the fallback wherever a native template is

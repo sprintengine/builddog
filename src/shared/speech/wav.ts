@@ -1,9 +1,9 @@
 // The one audio format that dictation sends: a WAV file of 16 kHz, mono,
 // 16-bit PCM, about 1.9 MB a minute. A client records at whatever rate its
-// microphone gives, turns the samples into this with `encodeSpeechWav`, and
-// uploads the file (`uploads.begin` with `purpose: 'audio'`). The server reads
-// the header back with `readSpeechWav` before a provider is handed the file,
-// so a provider is only ever handed what the SDK promises it
+// microphone gives, brings the samples to 16 kHz, writes them with
+// `pcm16ToWav`, and uploads the file (`uploads.begin` with `purpose: 'audio'`).
+// The server reads the header back with `readSpeechWav` before a provider is
+// handed the file, so a provider is only ever handed what the SDK promises it
 // (`SPEECH_AUDIO_FORMAT`).
 //
 // Pure, with no Node or DOM APIs, so that the desktop's window, the phone and
@@ -12,28 +12,8 @@
 /** The sample rate that dictation sends. */
 export const SPEECH_SAMPLE_RATE = 16_000
 
-/** The size of the header that `encodeSpeechWav` writes. */
+/** The size of the header that `pcm16ToWav` writes. */
 const HEADER_BYTES = 44
-
-/** Linear interpolation from `inputRate` down to `targetRate`; the input itself when no change is needed. */
-export function downsampleSpeech(
-  input: Float32Array,
-  inputRate: number,
-  targetRate: number = SPEECH_SAMPLE_RATE,
-): Float32Array {
-  if (targetRate >= inputRate || input.length === 0) return input
-  const ratio = inputRate / targetRate
-  const length = Math.floor(input.length / ratio)
-  const output = new Float32Array(length)
-  for (let index = 0; index < length; index += 1) {
-    const position = index * ratio
-    const lower = Math.floor(position)
-    const upper = Math.min(lower + 1, input.length - 1)
-    const weight = position - lower
-    output[index] = input[lower]! * (1 - weight) + input[upper]! * weight
-  }
-  return output
-}
 
 /** Samples between -1 and 1 as signed 16-bit PCM. */
 export function floatToPcm16(input: Float32Array): Int16Array {
@@ -68,11 +48,6 @@ export function pcm16ToWav(samples: Int16Array, sampleRate: number = SPEECH_SAMP
   view.setUint32(40, dataBytes, true)
   for (let index = 0; index < samples.length; index += 1) view.setInt16(HEADER_BYTES + index * 2, samples[index]!, true)
   return bytes
-}
-
-/** A recording's samples, at the rate that they were taken at, as the WAV file that dictation sends. */
-export function encodeSpeechWav(input: Float32Array, inputRate: number): Uint8Array {
-  return pcm16ToWav(floatToPcm16(downsampleSpeech(input, inputRate)), SPEECH_SAMPLE_RATE)
 }
 
 /** What a WAV file's header says. */

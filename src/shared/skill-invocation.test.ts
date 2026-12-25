@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  plainSkillInvocation,
-  renderSkillInvocationTemplate,
-  resolveSkillInvocation,
-  resolveSkillMentionPrefix,
-} from './skill-invocation'
+import { plainSkillInvocation, resolveSkillInvocation, resolveSkillMentionPrefix } from './skill-invocation'
 import { test } from 'vitest'
 
 test('skill-invocation', async () => {
@@ -46,10 +41,6 @@ test('skill-invocation', async () => {
   //    (debug launch, connector chat).
   {
     assert.equal(resolveSkillInvocation(integration({ explicitTemplate: 'Use ${{skillId}}.' }), 'debug'), 'Use $debug.')
-    assert.equal(
-      renderSkillInvocationTemplate('/{{skillId}} {{path}}', { skillId: 'a', skillName: 'A', path: 'p' }),
-      '/a p',
-    )
     assert.equal(plainSkillInvocation('debug'), 'Use the debug skill.')
   }
 

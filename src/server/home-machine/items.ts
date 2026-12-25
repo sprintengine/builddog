@@ -13,10 +13,10 @@ import { LOCAL_MACHINE_MARK_ID, normalizeMachineMarkSetting } from '../../shared
 import {
   isPersonPreference,
   readPersonPreferences,
-  stableJson,
   writePersonPreferences,
   type PreferenceSources,
 } from '../../shared/person-preferences'
+import { stableJson } from '../../shared/stable-json'
 import type { SettledChatsSettings } from '../../shared/workspace-settlement'
 import type { TextGenerationSettings } from '../../shared/text-generation/contract'
 import { partOf, SYNC_RUNTIMES, syncedFolder, type SyncRuntime } from '../agent-sync/runtime-setups'

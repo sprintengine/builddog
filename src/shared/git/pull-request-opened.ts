@@ -38,6 +38,7 @@
 // `pull_request.link`.
 
 import { classifyPullRequestUrl, type PullRequestForge } from './pr-url'
+import { isRecord } from '../records'
 
 /** One tool call, as the server saw it: in a chat's stream, or forwarded from a terminal agent's hook. */
 export type PullRequestToolCall = {
@@ -208,8 +209,8 @@ function withoutHereDocBodies(command: string): string {
  * `script`. Anything else is no command.
  */
 export function toolCommandOf(input: unknown): string | null {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
-  const record = input as Record<string, unknown>
+  if (!isRecord(input)) return null
+  const record = input
   for (const candidate of [record.command, record.cmd, record.script]) {
     if (typeof candidate === 'string' && candidate.length > 0) return candidate
     if (Array.isArray(candidate)) {

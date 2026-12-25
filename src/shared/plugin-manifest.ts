@@ -1,7 +1,8 @@
 // Plugin manifest schema for the BYO-CLI system.
 //
-// The CLI contract is `CliPluginManifest` in `./cli-plugin-manifest`; the
-// bundled manifests under `resources/plugins/` are the worked examples.
+// The CLI contract is `PluginManifest` below, checked by
+// `./cli-plugin-manifest`; the bundled manifests under `resources/plugins/` are
+// the worked examples.
 //
 // The running app consumes the registry for terminal agent launches, the
 // renderer agent CLI catalog, and provider-only conversation manifests. Provider
@@ -69,6 +70,11 @@ export type PluginPermissionPreset = {
   description?: string
 }
 
+// A launch/resume argv token: a literal string, or a directive the host expands
+// from the launch's variables.
+// - `{ spread }` splices an array variable in place.
+// - `{ spreadIf }` splices a variable only when it is set.
+// - `{ valueIf, value }` emits `value` only when the named variable is set.
 export type PluginArgvToken = string | { spread: string } | { spreadIf: string } | { valueIf: string; value: string }
 
 type PluginLaunchSpec = {
@@ -111,7 +117,7 @@ export type PluginReadinessSignal =
 //   then renders a one-line note pointing at that file.
 //
 // A `send-after-ready` manifest types every first message in, so its `input`
-// args and env ride every launch that carries one.
+// args and env ride every launch that carries one; `file` is not valid there.
 type PluginPromptOverflow =
   { mode: 'input'; args?: string[]; env?: Record<string, string> } | { mode: 'file'; args: string[] }
 
@@ -617,15 +623,3 @@ export type LoadedConversationProvider = {
   pluginRoot: string
   adapter: StudioProviderAdapterClassification
 }
-
-// Renderer-facing model-selection metadata. `args` stays main-process-only;
-// pickers need the choices and whether free-text ids are allowed.
-
-// Renderer-facing reasoning-selection metadata. `args` stays main-process-only;
-// pickers need the levels and which one is the CLI's default.
-
-// Renderer-facing skill-integration metadata. Carries the declared install
-// targets verbatim (path template included) because the template *is* the
-// declaration of where a harness keeps its skills — `buildHarnessMap`
-// (src/shared/harness-map.ts) parses it, and nothing anywhere writes a harness
-// directory as a string literal.

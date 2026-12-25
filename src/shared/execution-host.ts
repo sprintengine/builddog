@@ -29,6 +29,7 @@ import type {
   WslServerSummary,
 } from '../../packages/studio-protocol/src/public'
 import { copy } from './copy'
+import { isRecord } from './records'
 
 /**
  * The per-machine settings, as the Studio protocol carries them. The local
@@ -231,13 +232,9 @@ export function emptyExecutionHostSettings(): ExecutionHostSettings {
   return { enabled: false, cliCommands: {}, env: {} }
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-}
-
 function stringRecord(value: unknown): Record<string, string> {
   const out: Record<string, string> = {}
-  if (!isPlainObject(value)) return out
+  if (!isRecord(value)) return out
   for (const [key, entry] of Object.entries(value)) {
     if (key && typeof entry === 'string') out[key] = entry
   }
@@ -250,7 +247,7 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u
 
 /** Fail-soft parse of one host's settings. Never throws. */
 export function normalizeExecutionHostSettings(value: unknown): ExecutionHostSettings {
-  if (!isPlainObject(value)) return emptyExecutionHostSettings()
+  if (!isRecord(value)) return emptyExecutionHostSettings()
   const env = Object.fromEntries(Object.entries(stringRecord(value.env)).filter(([name]) => ENV_NAME.test(name)))
   // Kept as typed (the launch trims it): the Settings field writes on every
   // keystroke, and trimming here would eat the space before a flag.
