@@ -19,8 +19,6 @@ import {
 import { paintFor, rememberPaints, THEME_VARIABLE_NAMES, type ThemePaint } from '../utils/themePaint'
 import { servedThemesVersion, subscribeServedThemes } from '../utils/servedThemes'
 
-export type { ResolvedAppTheme }
-
 const LIGHT_MEDIA_QUERY = '(prefers-color-scheme: light)'
 
 function prefersLight(): boolean {
@@ -236,31 +234,6 @@ export function useAppTheme({ mirrorToMain = true }: { mirrorToMain?: boolean } 
   }, [mirrorToMain, theme, systemThemes])
 }
 
-// The two hook-free halves of `useResolvedColorScheme`, for readers that are
-// not inside the React tree — the module host's `watchColorScheme`, which
-// publishes this same answer to module code as a subscription. Kept here, next
-// to the hook, so there is one resolution rule rather than a second copy that
-// drifts.
-export function resolvedColorScheme(theme: AppTheme): ColorScheme {
-  return paintFor(resolveTheme(theme)).scheme
-}
-
-/** Fires on every OS light/dark switch; returns the unsubscriber. */
-export function subscribeSystemColorScheme(onChange: () => void): () => void {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return () => {}
-  }
-  const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-  const listener = (): void => onChange()
-  if (typeof media.addEventListener === 'function') {
-    media.addEventListener('change', listener)
-    return () => media.removeEventListener('change', listener)
-  }
-  // Safari < 14 fallback.
-  media.addListener(listener)
-  return () => media.removeListener(listener)
-}
-
 // Resolved light/dark surface of the active theme, reactive to both an explicit
 // theme change and — under `system` — an OS light/dark switch (the store value
 // stays `'system'`, so the media query is the only signal). Editor surfaces that
@@ -289,38 +262,6 @@ export function useResolvedColorScheme(): ColorScheme {
   }, [theme, systemThemes])
 
   return scheme
-}
-
-// The concrete resolved theme id of the active preference, reactive to both an
-// explicit theme change and — under `system` — an OS light/dark switch (the
-// store value stays `'system'`, so the media query is the only signal). Surfaces
-// that key off the specific theme rather than just its light/dark scheme (e.g.
-// per-theme backdrop plates) read this. Mirrors useResolvedColorScheme but
-// returns the full id instead of collapsing to a scheme.
-export function useResolvedTheme(): ResolvedAppTheme {
-  const theme = useWorkspaceStore((s) => s.appSettings.appearance.theme)
-  const systemThemes = useSystemThemes()
-  const [resolved, setResolved] = useState<ResolvedAppTheme>(() => resolveTheme(theme))
-
-  useEffect(() => {
-    setResolved(resolveTheme(theme))
-
-    if (theme !== 'system') return undefined
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return undefined
-    }
-    const media = window.matchMedia(LIGHT_MEDIA_QUERY)
-    const onChange = (): void => setResolved(resolveTheme('system'))
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    }
-    // Safari < 14 fallback.
-    media.addListener(onChange)
-    return () => media.removeListener(onChange)
-  }, [theme, systemThemes])
-
-  return resolved
 }
 
 // Monaco ships only a light (`vs`) and dark (`vs-dark`) built-in base theme, so
