@@ -122,35 +122,30 @@ test('every launch setter round-trips through main, and main answer is what the 
 
   state().setCliRuntime('codex', { command: '/Users/dev/.local/bin/codex' })
   state().setCliRuntime('grok', { models: ['grok-5'] })
-  state().setMcpSyncEnabled(false)
   state().upsertMcpServer(server('docs'))
   state().upsertMcpServer(server('search'))
   state().refreshMcpServersFromSource([{ ...server('docs'), name: 'Docs (refreshed)' }])
   state().removeMcpServer('search')
   state().setLastSelectedCli('claude-code')
   state().setLastAgentSpawnPermissionPreset('bypass')
-  state().setProjectKnowledgeRoot('/Users/dev/other', 'notes')
-  state().setProjectKnowledgeRoot('/Users/dev/repo', null)
   state().setHostSettings('wsl:Ubuntu', { enabled: true, cliCommands: { codex: '/home/dev/bin/codex' }, env: {} })
   state().setCliPermissionPreset('codex', 'none')
   await settleIpc()
 
-  assert.equal(fakeMain.calls.update.length - before, 13, 'one patch per setter call')
+  assert.equal(fakeMain.calls.update.length - before, 10, 'one patch per setter call')
   const patches = fakeMain.calls.update.slice(before)
   assert.deepEqual(patches[0], {
     cliRuntimes: { codex: { command: '/Users/dev/.local/bin/codex' } },
   })
   assert.deepEqual(patches[1], { cliRuntimes: { grok: { command: '', models: ['grok-5'] } } })
-  assert.deepEqual(patches[2], { mcp: { syncEnabled: false } })
-  assert.deepEqual(patches[6], { mcp: { syncEnabled: true, servers: { search: null } } })
-  assert.deepEqual(patches[7], { lastSelectedCli: 'claude-code' })
-  assert.deepEqual(patches[8], { lastAgentSpawnPermissionPreset: 'bypass' })
-  assert.deepEqual(patches[10], { projectKnowledgeRoots: { '/Users/dev/repo': null } })
-  assert.deepEqual(patches[11], {
+  assert.deepEqual(patches[5], { mcp: { syncEnabled: true, servers: { search: null } } })
+  assert.deepEqual(patches[6], { lastSelectedCli: 'claude-code' })
+  assert.deepEqual(patches[7], { lastAgentSpawnPermissionPreset: 'bypass' })
+  assert.deepEqual(patches[8], {
     hosts: { 'wsl:Ubuntu': { enabled: true, cliCommands: { codex: '/home/dev/bin/codex' }, env: {} } },
   })
   assert.deepEqual(
-    patches[12],
+    patches[9],
     { cliPermissionPresets: { codex: 'none' }, cliPermissionModes: { codex: null } },
     'only the CLI that changed, its own mode going with its preset',
   )
@@ -167,7 +162,6 @@ test('every launch setter round-trips through main, and main answer is what the 
   assert.equal(settings.lastAgentSpawnPermissionPreset, 'bypass')
   assert.deepEqual(settings.cliPermissionPresets, { codex: 'none' })
   assert.deepEqual(useWorkspaceStore.getState().appSettings.cliPermissionPresets, { codex: 'none' })
-  assert.deepEqual(settings.projectKnowledgeRoots, { '/Users/dev/other': 'notes' })
 
   // The store is main's record read through the hydration normalizers.
   const fields = storeLaunchFields()

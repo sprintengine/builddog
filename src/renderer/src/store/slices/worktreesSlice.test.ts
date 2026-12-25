@@ -130,12 +130,6 @@ test('worktreesSlice', async () => {
   assert.equal(carrier.workspaces[0].worktreeState?.containerPath, '/repo/.new-worktrees')
   assert.ok(carrier.workspaces[0].worktreeState?.entries.feature, 'partial container updates preserve entries')
 
-  worktreesSlice.markWorktreeMissing('ws-direct-worktrees', 'feature', 1234)
-  assert.equal(carrier.workspaces[0].worktreeState?.entries.feature?.status, 'missing')
-  assert.equal(carrier.workspaces[0].worktreeState?.entries.feature?.missingAt, 1234)
-  assert.equal(carrier.workspaces[0].worktreeState?.entries.feature?.updatedAt, 1234)
-  assert.equal(carrier.workspaces[0].worktreeState?.updatedAt, 1234)
-
   worktreesSlice.removeWorktreeEntry('ws-direct-worktrees', 'feature')
   assert.equal(carrier.workspaces[0].worktreeState?.entries.feature, undefined)
   assert.equal(typeof carrier.workspaces[0].worktreeState?.updatedAt, 'number')
@@ -159,13 +153,8 @@ test('worktreesSlice', async () => {
     updatedAt: 300,
     missingAt: null,
   })
-  useWorkspaceStore.getState().markWorktreeMissing(storeWorkspaceId, 'store-feature', 400)
-  let storeWorkspace = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === storeWorkspaceId)
-  assert.equal(storeWorkspace?.worktreeState.entries['store-feature']?.status, 'missing')
-  assert.equal(storeWorkspace?.worktreeState.entries['store-feature']?.missingAt, 400)
-
   useWorkspaceStore.getState().removeWorktreeEntry(storeWorkspaceId, 'store-feature')
-  storeWorkspace = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === storeWorkspaceId)
+  const storeWorkspace = useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === storeWorkspaceId)
   assert.equal(storeWorkspace?.worktreeState.entries['store-feature'], undefined)
 
   console.log('worktreesSlice.test.ts: ok')

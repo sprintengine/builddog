@@ -978,9 +978,10 @@ test('settingsSlice', async () => {
       sourceRef: { sourceId: 'github:acme/plugins', itemId: 'context7', commitSha: 'b81f77a' },
       riskLevel: 'local-command' as const,
     }
-    const mcpStore = useWorkspaceStore.getState()
-    mcpStore.setMcpSyncEnabled(false)
-    mcpStore.refreshMcpServersFromSource([server])
+    useWorkspaceStore.setState((state) => {
+      state.appSettings.mcp = { ...state.appSettings.mcp!, syncEnabled: false }
+    })
+    useWorkspaceStore.getState().refreshMcpServersFromSource([server])
     const after = useWorkspaceStore.getState().appSettings.mcp
     assert.equal(after?.syncEnabled, false, 'a refresh leaves MCP config sync exactly as they set it')
     assert.equal(after?.servers.context7?.command, 'npx')

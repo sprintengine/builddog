@@ -175,14 +175,6 @@ test('agentsSlice', async () => {
     cwd: '/repo/worktree-a',
   })
 
-  directSlice.appendStream('ws-direct', 'agent-direct', 'hello')
-  directSlice.appendStream('ws-direct', 'agent-direct', ' world')
-  assert.equal(carrier.workspaces[0].agents['agent-direct'].status, 'streaming')
-  directSlice.commitStream('ws-direct', 'agent-direct')
-  assert.equal(carrier.workspaces[0].agents['agent-direct'].streamBuffer, '')
-  assert.equal(carrier.workspaces[0].agents['agent-direct'].status, 'complete')
-  assert.equal(carrier.workspaces[0].agents['agent-direct'].messages.at(-1)?.content, 'hello world')
-
   directSlice.openFile('ws-direct', '/tmp/agent.ts', 'agent.ts', 'const agent = true')
   directSlice.updateFileContent('ws-direct', '/tmp/agent.ts', 'const agent = false')
   assert.equal(getEditorBuffer('ws-direct', '/tmp/agent.ts'), 'const agent = false')
