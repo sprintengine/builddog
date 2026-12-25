@@ -59,7 +59,8 @@ export function holdMachineFrameStudio(
       throw new Error(copy.studio.extensions.thisCopyOfBuildDogDoes(method))
     return client
   }
-  const follow = (start: (client: StudioClient) => () => void) => followOnHold(held, start)
+  const follow = (start: (client: StudioClient) => () => void, onReopen?: () => void) =>
+    followOnHold(held, start, onReopen)
   return {
     client: held.client,
     frame: async (request) => (await framing('extension.frame')).request('extension.frame', request),
@@ -82,8 +83,11 @@ export function holdMachineFrameStudio(
         ),
       ),
     onSettingsChanged: (listener) =>
-      follow((client) =>
-        client.subscribe('extension.settingsChanged', {}, { onPayload: (changed) => listener(changed.moduleId) }),
+      follow(
+        (client) =>
+          client.subscribe('extension.settingsChanged', {}, { onPayload: (changed) => listener(changed.moduleId) }),
+        // What changed while the connection was away is not known: read every one again.
+        () => listener(null),
       ),
     canWriteFiles: async () => studioGrantAllows((await held.client).grant, 'files.writeText'),
     release: () => held.release(),
