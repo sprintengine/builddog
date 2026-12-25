@@ -12,9 +12,18 @@ export type AnsiSpan = {
 }
 export type AnsiLine = AnsiSpan[]
 
+// One character of a row, or in a row that was only ever added to, a stretch
+// of them in one style.
 type Cell = { text: string; style: Omit<AnsiSpan, 'text'> }
+/**
+ * A row holds stretches of text until something writes over it (a progress line
+ * after `\r`, a backspace, an erase), and one cell a character from then on.
+ * Nearly every line of a log is only ever added to, and an object for each of
+ * its characters made a 2 MB log cost over 100 MB to read.
+ */
+type Row = { cells: Cell[]; split: boolean; length: number }
 type AnsiState = {
-  rows: Cell[][]
+  rows: Row[]
   cursor: number
   style: Omit<AnsiSpan, 'text'>
   pending: string
@@ -73,19 +82,55 @@ function updateStyle(state: AnsiState, params: string): void {
   state.style = next
 }
 
-function appendPlain(state: AnsiState, text: string): void {
-  for (const char of text) {
-    if (char === '\n') {
-      state.rows.push([])
-      state.cursor = 0
-    } else if (char === '\r') state.cursor = 0
-    else if (char === '\b') state.cursor = Math.max(0, state.cursor - 1)
-    else {
-      const row = state.rows[state.rows.length - 1]
-      row[state.cursor] = { text: char, style: state.style }
-      state.cursor++
-    }
+function newRow(): Row {
+  return { cells: [], split: false, length: 0 }
+}
+
+/** The row with one cell for each character, so that one can be written over. */
+function splitRow(row: Row): Cell[] {
+  if (!row.split) {
+    row.cells = row.cells.flatMap(({ text, style }) => Array.from(text, (char) => ({ text: char, style })))
+    row.split = true
   }
+  return row.cells
+}
+
+const SURROGATE = /[\ud800-\udfff]/
+const LOW_SURROGATE_FIRST = /^[\udc00-\udfff]/
+
+/** Text with no control character in it, written from the cursor on. */
+function writeText(state: AnsiState, text: string): void {
+  const row = state.rows[state.rows.length - 1]
+  if (!row.split && state.cursor === row.length) {
+    const last = row.cells.at(-1)
+    // The second half of a character that two chunks cut in two stays apart from
+    // the first: joined, they would be one cell where the cursor counted two.
+    if (last && last.style === state.style && !LOW_SURROGATE_FIRST.test(text)) last.text += text
+    else row.cells.push({ text, style: state.style })
+    // The cursor counts characters, and one outside the basic plane is one.
+    row.length += SURROGATE.test(text) ? Array.from(text).length : text.length
+    state.cursor = row.length
+    return
+  }
+  const cells = splitRow(row)
+  for (const char of text) cells[state.cursor++] = { text: char, style: state.style }
+  row.length = cells.length
+}
+
+const CONTROL = /[\n\r\b]/g
+
+function appendPlain(state: AnsiState, text: string): void {
+  let from = 0
+  for (const { 0: control, index } of text.matchAll(CONTROL)) {
+    if (index > from) writeText(state, text.slice(from, index))
+    from = index + 1
+    if (control === '\n') {
+      state.rows.push(newRow())
+      state.cursor = 0
+    } else if (control === '\r') state.cursor = 0
+    else state.cursor = Math.max(0, state.cursor - 1)
+  }
+  if (from < text.length) writeText(state, from ? text.slice(from) : text)
 }
 
 /**
@@ -97,13 +142,16 @@ function appendPlain(state: AnsiState, text: string): void {
 function eraseInLine(state: AnsiState, params: string): void {
   const row = state.rows[state.rows.length - 1]
   const mode = params === '' ? 0 : Number(params)
-  if (mode === 0) {
-    if (row.length > state.cursor) row.length = state.cursor
-  } else if (mode === 1 || mode === 2) {
-    const blank = Math.min(row.length, mode === 1 ? state.cursor + 1 : row.length)
-    for (let index = 0; index < blank; index++) row[index] = { text: ' ', style: {} }
-    if (mode === 2 && row.length > state.cursor) row.length = state.cursor
+  if (mode !== 0 && mode !== 1 && mode !== 2) return
+  // Nothing after the cursor to erase, as in the `CSI K` that ends many a line.
+  if (mode === 0 && row.length <= state.cursor) return
+  const cells = splitRow(row)
+  if (mode !== 0) {
+    const blank = Math.min(cells.length, mode === 1 ? state.cursor + 1 : cells.length)
+    for (let index = 0; index < blank; index++) cells[index] = { text: ' ', style: {} }
   }
+  if (mode !== 1 && cells.length > state.cursor) cells.length = state.cursor
+  row.length = cells.length
 }
 
 function sameStyle(a: Cell['style'], b: Cell['style']): boolean {
@@ -114,16 +162,23 @@ function sameStyle(a: Cell['style'], b: Cell['style']): boolean {
     a.underline === b.underline &&
     a.inverse === b.inverse &&
     a.strike === b.strike &&
-    JSON.stringify(a.fg) === JSON.stringify(b.fg) &&
-    JSON.stringify(a.bg) === JSON.stringify(b.bg)
+    sameColor(a.fg, b.fg) &&
+    sameColor(a.bg, b.bg)
   )
+}
+
+function sameColor(a: AnsiColor | undefined, b: AnsiColor | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  if (a.kind === 'palette') return b.kind === 'palette' && a.index === b.index
+  return b.kind === 'rgb' && a.r === b.r && a.g === b.g && a.b === b.b
 }
 
 function toLines(state: AnsiState): AnsiLine[] {
   return state.rows.map((row) => {
     const line: AnsiLine = []
     let style: Cell['style'] | undefined
-    for (const cell of row) {
+    for (const cell of row.cells) {
       // Cells written in one stretch share one style object, so most need no comparison.
       if (style && (style === cell.style || sameStyle(style, cell.style))) line[line.length - 1].text += cell.text
       else line.push({ text: cell.text, ...cell.style })
@@ -134,7 +189,7 @@ function toLines(state: AnsiState): AnsiLine[] {
 }
 
 function createState(): AnsiState {
-  return { rows: [[]], cursor: 0, style: {}, pending: '', consumed: 0 }
+  return { rows: [newRow()], cursor: 0, style: {}, pending: '', consumed: 0 }
 }
 
 function consumeEscape(state: AnsiState, char: string): boolean {
@@ -205,19 +260,40 @@ function consumeEscape(state: AnsiState, char: string): boolean {
   return true
 }
 
+// eslint-disable-next-line no-control-regex -- the escape byte is what is being looked for
+const WHOLE_ESCAPE = /\x1b\[([\d;]*)([mK])/y
+
 function consume(state: AnsiState, chunk: string): void {
   const remaining = Math.max(0, INPUT_CAP - state.consumed)
   const parsed = chunk.slice(0, remaining)
   state.consumed += parsed.length
-  for (const char of parsed) {
+  let at = 0
+  while (at < parsed.length) {
     if (state.pending) {
+      // An escape is read a character at a time; the text around it is not.
+      const char = String.fromCodePoint(parsed.codePointAt(at)!)
+      at += char.length
       consumeEscape(state, char)
-    } else if (char === '\x1b') {
-      state.pending = char
-      state.escapeKind = 'start'
-    } else {
-      appendPlain(state, char)
+      continue
     }
+    const escape = parsed.indexOf('\x1b', at)
+    const end = escape < 0 ? parsed.length : escape
+    if (end > at) appendPlain(state, parsed.slice(at, end))
+    at = end
+    if (escape < 0) break
+    // A whole colour change or erase, which is nearly every escape of a log.
+    // Anything else, and one that the chunk cuts short, is read below.
+    WHOLE_ESCAPE.lastIndex = at
+    const whole = WHOLE_ESCAPE.exec(parsed)
+    if (whole) {
+      if (whole[2] === 'm') updateStyle(state, whole[1])
+      else eraseInLine(state, whole[1])
+      at += whole[0].length
+      continue
+    }
+    state.pending = '\x1b'
+    state.escapeKind = 'start'
+    at += 1
   }
   if (parsed.length < chunk.length) {
     if (state.pending) {
@@ -262,7 +338,7 @@ export function createAnsiPlainTextReader(): (text: string) => string {
   // each with its newline.
   let finished = ''
   let finishedRows = 0
-  const rowText = (row: Cell[]) => row.map((cell) => cell.text).join('')
+  const rowText = (row: Row) => row.cells.map((cell) => cell.text).join('')
   return (text) => {
     if (!text.startsWith(source)) {
       source = ''
@@ -274,6 +350,6 @@ export function createAnsiPlainTextReader(): (text: string) => string {
     source = text
     for (; finishedRows < state.rows.length - 1; finishedRows += 1)
       finished += `${rowText(state.rows[finishedRows]!)}\n`
-    return finished + rowText(state.rows.at(-1) ?? [])
+    return finished + rowText(state.rows.at(-1) ?? newRow())
   }
 }

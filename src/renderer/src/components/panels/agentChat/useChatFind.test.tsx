@@ -6,6 +6,7 @@ import type { LegendListRef } from '@legendapp/list/react'
 
 import type { ConversationTimelineRow } from './conversationTimeline'
 import { useChatFind, type ChatFind } from './useChatFind'
+import { REVEAL_MATCH_EVENT } from '../../../utils/revealMatch'
 
 type UserRow = Extract<ConversationTimelineRow, { kind: 'user' }>
 type AssistantRow = Extract<ConversationTimelineRow, { kind: 'assistant' }>
@@ -27,6 +28,8 @@ let root: Root | null = null
 let host: HTMLElement | null = null
 let find: ChatFind | null = null
 let firstVisibleRow = 0
+let scroller: HTMLElement | null = null
+const scrollToOffset = vi.fn()
 const jumpToRow = vi.fn()
 const pauseFollowing = vi.fn()
 const focusFallback = vi.fn()
@@ -35,6 +38,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   firstVisibleRow = 0
+  scroller = null
+  scrollToOffset.mockClear()
   jumpToRow.mockClear()
   pauseFollowing.mockClear()
   focusFallback.mockClear()
@@ -55,7 +60,8 @@ function Harness({ rows }: { rows: readonly ConversationTimelineRow[] }) {
   // The list is not mounted here: the find asks it only where the reader is.
   const listRef = useRef({
     getState: () => ({ start: firstVisibleRow }),
-    getScrollableNode: () => null,
+    getScrollableNode: () => scroller,
+    scrollToOffset,
   } as unknown as LegendListRef)
   find = useChatFind({ rows, listRef, transcriptRef, shellRef, jumpToRow, pauseFollowing, focusFallback })
   return (
@@ -143,6 +149,53 @@ test('a reply streaming on is recounted at a steady pace without moving the read
   await advance(300)
   expect(find!.status).toBe('3 of 7')
   expect(jumpToRow.mock.calls.length).toBe(jumps)
+})
+
+test('a fold that draws its text anew as it opens is still scrolled to at the match', async () => {
+  let frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+  const nextFrame = () =>
+    act(async () => {
+      const due = frames
+      frames = []
+      for (const callback of due) {
+        callback(0)
+        // As in a browser, a change is reported before the next callback runs.
+        await Promise.resolve()
+      }
+    })
+  await mount([reply('t1', 'the hidden deploy')])
+  scroller = host!
+  const segment = document.createElement('div')
+  segment.setAttribute('data-chat-find-segment', 'reply:t1')
+  segment.textContent = 'the hidden deploy'
+  document.getElementById('transcript')!.append(segment)
+  // Opened and drawn only in the frame that the landing scrolls in.
+  segment.addEventListener(REVEAL_MATCH_EVENT, () =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        segment.innerHTML = '<span>the hidden </span><b>deploy</b>'
+      }),
+    ),
+  )
+  const landedOn: string[] = []
+  const range = Range.prototype as { getBoundingClientRect?: () => DOMRect }
+  const before = range.getBoundingClientRect
+  range.getBoundingClientRect = function (this: Range) {
+    landedOn.push(`${this.startContainer.parentElement?.tagName} ${String(this)}`)
+    return { top: 5000, bottom: 5010 } as DOMRect
+  }
+  try {
+    await act(async () => find!.openFind())
+    await act(async () => find!.setQuery('deploy'))
+    await advance(120)
+    for (let frame = 0; frame < 6; frame++) await nextFrame()
+    expect(scrollToOffset).toHaveBeenCalledOnce()
+    expect(landedOn).toEqual(['B deploy'])
+  } finally {
+    range.getBoundingClientRect = before
+    vi.unstubAllGlobals()
+  }
 })
 
 test('Esc returns the keyboard to where it was when the bar opened', async () => {

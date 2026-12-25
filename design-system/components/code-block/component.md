@@ -25,7 +25,7 @@ bottom:
 4. **Note** — a quiet line under the block: "Highlighting stopped at 2000
    lines" past 2000 lines, or the surface's own word on the block, such as why
    a diagram shows as its source. A surface may give it one action, set after
-   it as a link button behind ` · ` ("Retry" when a diagram's renderer did not
+   it as a link button behind `·` ("Retry" when a diagram's renderer did not
    load).
 
 A filename comes from the fence info: `title="src/app.ts"`, `file=` /
@@ -81,7 +81,8 @@ there is nothing else to exclude.
 - **Folded**: a settled block over 20 lines shows its first 12, the last few
   fading out, and "Show all N lines" below. "Show less" folds it again. A block
   first seen while streaming stays open when it settles, so it never pulls lines
-  away from someone reading them. Every line is in the DOM either way. A find
+  away from someone reading them. Every line is in the DOM either way; only the
+  first 20 are highlighted until the block is opened. A find
   the app runs over its own text (Find in chat) that lands on a folded line
   opens the block, as "Show all" would.
 - **Actions**: at rest `text.subtle`; `text.default` under the pointer and
