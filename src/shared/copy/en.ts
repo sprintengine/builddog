@@ -9881,6 +9881,8 @@ export const en = {
       jumpToLatest: {
         jumpToLatest: 'Jump to latest',
         questionWaiting: 'Question waiting',
+        notSent: (count: number) => `${count} ${count === 1 ? 'message' : 'messages'} not sent`,
+        waitingToSend: (count: number) => `${count} ${count === 1 ? 'message' : 'messages'} waiting to send`,
         jumpToLatest2: (label: unknown) => `${label}, jump to latest`,
       },
       // mobile/src/features/conversations/launchLogic.ts

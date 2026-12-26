@@ -520,6 +520,7 @@ export function ConversationScreen({
   // How tall the queued bubble floating over the transcript is, so the last
   // reply can scroll clear of it.
   const [floatHeight, setFloatHeight] = useState(0);
+  const [footRoom, setFootRoom] = useState(0);
   const list = useRef<FlatList<ConversationRow>>(null);
   const following = useRef(true);
   // Opening a chat lands on its last message, not at the top with a visible
@@ -1693,7 +1694,21 @@ export function ConversationScreen({
     () => (jumpFrom ? newRepliesSince(chat.rows, jumpFrom, liveTurn, chat.turnBusy) : 0),
     [jumpFrom, chat.rows, liveTurn, chat.turnBusy],
   );
-  const jump = jumpToLatest({ away, landed, scrollable, newReplies, questionWaiting: questions.length > 0 });
+  const jump = jumpToLatest({
+    away,
+    landed,
+    scrollable,
+    newReplies,
+    questionWaiting: questions.length > 0,
+    waiting: queuedShown ? bubbles.length : 0,
+    notSent: queuedShown ? bubbles.filter((bubble) => bubble.where === "desktop" && bubble.failure !== undefined).length : 0,
+  });
+  // Read back up, the messages that wait would cover what is being read, so
+  // the control at the end counts them instead. The room under the last
+  // message stays as it was: less of it would bring the end up to the reader.
+  const queueFolded = queuedShown && jump !== null;
+  const queueFoldedNow = useRef(queueFolded);
+  queueFoldedNow.current = queueFolded;
   // A turn's footer copies its reply from the rows as they are when pressed:
   // read through a ref, the footer's handler never changes, and a delta to
   // the reply above it does not draw the footer again.
@@ -1989,7 +2004,7 @@ export function ConversationScreen({
             styles.transcript,
             styles.underFloat,
             parent ? styles.underParentLink : null,
-            { paddingBottom: space.lg + floatHeight },
+            { paddingBottom: space.lg + footRoom },
           ]}
           initialNumToRender={12}
           maxToRenderPerBatch={8}
@@ -2280,9 +2295,13 @@ export function ConversationScreen({
         <View
           pointerEvents="box-none"
           style={styles.floatFoot}
-          onLayout={(event) => setFloatHeight(event.nativeEvent.layout.height)}
+          onLayout={(event) => {
+            const { height } = event.nativeEvent.layout;
+            setFloatHeight(height);
+            if (!queueFoldedNow.current) setFootRoom(height);
+          }}
         >
-          {queuedShown ? (
+          {queuedShown && !queueFolded ? (
             <QueuedList scrolls={bubbles.length > 3}>
               {bubbles.map((bubble) => (
                 <QueuedEntry

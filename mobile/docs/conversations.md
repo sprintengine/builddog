@@ -927,6 +927,10 @@ refused when its turn came stays in the list with its `failure`, which the
 bubble shows in the error ink as "Not sent: …". A send the desktop will not hold (its twenty are
 full, say) is shown as not sent, with the reason, as any refused send is.
 
+Scrolled back up the chat, the waiting messages fold into the control that goes
+to its end, which counts them ("2 messages waiting to send"), so that they do
+not cover what is being read. One that was not sent is always said there.
+
 Stop, on the phone or anywhere else, holds what waits on the desktop (`onHold` in
 the list). With the box empty, Resume takes the send's place and lets it go on
 (`resumeQueued`). Send now sends one and leaves the rest, and a new message goes
