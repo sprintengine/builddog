@@ -8606,7 +8606,7 @@ export const en = {
       changeRowMenu: {
         newChangelist: 'New changelist…',
         changelist: 'Changelist',
-        deleteChangelist: (name: string) => `Delete “${name}”`,
+        deleteChangelist: (name: string) => `Delete “${name}”…`,
         editChangelist: (name: string) => `Edit “${name}”…`,
         newChangesGoHere: (name: string) => `Put new changes in “${name}”`,
         active: (name: unknown) => `${name} (new changes go here)`,
@@ -8769,7 +8769,7 @@ export const en = {
       mergeInto: (label: unknown, currentBranch: unknown) => `Merge ${label} into ${currentBranch}`,
       rebaseOntoThisCommit: (currentBranch: unknown) => `Rebase ${currentBranch} onto this commit`,
       rebaseOnto: (currentBranch: unknown, label: unknown) => `Rebase ${currentBranch} onto ${label}`,
-      cherryPickInto: (currentBranch: unknown) => `Copy this commit onto ${currentBranch} (cherry-pick)`,
+      cherryPickInto: (currentBranch: unknown) => `Copy this commit onto ${currentBranch} (cherry-pick)…`,
       revertThisCommit: 'Undo this commit with a new one (revert)…',
       resetToHere: (currentBranch: string, how: string) => `Move ${currentBranch} back here, ${how}…`,
       checkoutThisCommit: 'Check out this commit…',
