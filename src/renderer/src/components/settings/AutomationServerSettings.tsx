@@ -16,8 +16,8 @@ const readStatus = () => accessApi.automationGetStatus()
 
 /**
  * Settings ▸ Advanced: whether the MCP gateway's socket is up, and where it
- * listens. Nothing else shows the socket's path, so it sits beside the server
- * that hosts it.
+ * listens. Nothing else gives the socket's path, so the row copies it, beside
+ * the server that hosts it.
  */
 export function McpGatewaySocketSettings() {
   const { value: status, error, reading, retry } = useRead<AutomationServerStatus>(readStatus)
@@ -32,11 +32,9 @@ export function McpGatewaySocketSettings() {
       <SettingsRow
         label={STUDIO_MCP_SERVER_NAME}
         help={
-          status.running && status.socketPath ? (
-            <span className="break-all font-mono text-meta">{status.socketPath}</span>
-          ) : (
-            appCopy.settings.automationServerSettings.notRunning
-          )
+          status.running
+            ? appCopy.settings.automationServerSettings.whereAgentsReachIt
+            : appCopy.settings.automationServerSettings.notRunning
         }
       >
         <span className="text-body text-[color:var(--text-muted)]">
@@ -44,6 +42,9 @@ export function McpGatewaySocketSettings() {
             ? appCopy.settings.automationServerSettings.alwaysOn
             : appCopy.settings.automationServerSettings.off}
         </span>
+        {status.running && status.socketPath ? (
+          <CopyGlyphButton text={status.socketPath} label={appCopy.settings.automationServerSettings.copyItsAddress} />
+        ) : null}
       </SettingsRow>
     </SettingCard>
   )

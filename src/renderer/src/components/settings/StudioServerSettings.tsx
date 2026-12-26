@@ -1,103 +1,129 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-import type { StudioServerInfo, StudioServerStatus } from '../../../../shared/studio-server-status'
-import { useStudioServerStatus } from '../studioServer/useStudioServerStatus'
+import type { StudioServerStatus } from '../../../../shared/studio-server-status'
+import { useAction } from '../actions/useAction'
+import { UnreadableRow } from '../actions/StateRows'
+import { useRead } from '../actions/useRead'
 import { uptimeWords } from '../studioServer/studioServerWords'
 import { restartQuestionBody } from '../studioServer/restartQuestion'
 import { offersRetry } from '../studioServer/studioServerToast'
 import { useConversationSessions } from '../../hooks/conversationSessionsStore'
 import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { GhostButton, useConfirmDialog } from '../ui'
+import { confirmAction } from '../actions/confirmAction'
+import { GhostButton } from '../ui'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
+
+const words = copy.settings.studioServerSettings
 
 // Settings → Agents → Studio server: what the server, in its own process, is
 // doing in words, with the actions a person takes on it.
 
 const PHASE_WORDS: Record<StudioServerStatus['phase'], string> = {
-  starting: copy.settings.studioServerSettings.starting,
-  running: copy.settings.studioServerSettings.running,
-  reconnecting: copy.settings.studioServerSettings.reconnecting,
-  stopped: copy.settings.studioServerSettings.stopped,
-  stopping: copy.settings.studioServerSettings.stopping,
+  starting: words.starting,
+  running: words.running,
+  reconnecting: words.reconnecting,
+  stopped: words.stopped,
+  stopping: words.stopping,
 }
 
+const readServer = () => window.api.studioServerStatus()
+
 export function StudioServerSettings() {
-  const [status] = useStudioServerStatus()
-  const confirmDialog = useConfirmDialog()
+  // A browser tab has no such call, and no server of its own to look after.
+  const {
+    value: status,
+    error,
+    reading,
+    retry,
+    set,
+  } = useRead<StudioServerStatus>(typeof window.api?.studioServerStatus === 'function' ? readServer : undefined)
+  useEffect(() => window.api?.onStudioServerStatus?.(set), [set])
+  const { run, busy } = useAction()
   const chats = useConversationSessions()
   const terminals = useTerminalSessions()
-  const [info, setInfo] = useState<StudioServerInfo | null>(null)
+  const [open, setOpen] = useState(false)
 
   const running = status?.phase === 'running'
-  const down = offersRetry(status)
-  useEffect(() => {
-    if (!running) {
-      setInfo(null)
-      return
-    }
-    let cancelled = false
-    void window.api
-      .studioServerInfo()
-      .then((next) => {
-        if (!cancelled) setInfo(next)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [running, status?.pid])
+  const pid = status?.pid
+  // Read again for each new process, whose id the read itself does not take.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const readInfo = useCallback(() => window.api.studioServerInfo(), [pid])
+  const details = useRead(running ? readInfo : undefined)
+  const info = running ? details.value : undefined
 
   // The restart ends every process the server runs, so it asks first while a
   // chat works, and names the chats. With none working there is nothing to lose.
-  const restart = async () => {
+  const restart = () => {
+    const act = () => window.api.studioServerRestart()
     const body = restartQuestionBody(chats, terminals, useWorkspaceStore.getState().workspaces)
-    if (body !== null) {
-      const agreed = await confirmDialog.confirm({
-        title: copy.settings.studioServerSettings.restartTitle,
-        body,
-        confirmLabel: copy.settings.studioServerSettings.restartServer,
-      })
-      if (!agreed) return
-    }
-    await window.api.studioServerRestart()
+    if (body === null) return void run({ key: 'restart', failed: words.couldNotRestart, act })
+    void confirmAction({
+      title: words.restartTitle,
+      body,
+      confirmLabel: words.restartServer,
+      pendingLabel: words.restarting,
+      tone: 'default',
+      failed: words.couldNotRestart,
+      act,
+    })
   }
+  const openLog = () =>
+    run({
+      key: 'log',
+      failed: words.couldNotOpenLog,
+      act: async () => ({ ok: await window.api.studioServerOpenLog(), message: words.noLogYet }),
+    })
 
-  if (!status) return null
+  if (!status && !error) return null
   return (
     <section className="space-y-3 pt-2">
-      <SettingsSectionTitle>{copy.settings.studioServerSettings.studioServer}</SettingsSectionTitle>
+      <SettingsSectionTitle>{words.studioServer}</SettingsSectionTitle>
       <SettingCard>
-        <SettingsRow
-          label={PHASE_WORDS[status.phase]}
-          help={
-            info
-              ? copy.settings.studioServerSettings.processUp(
-                  info.pid,
-                  uptimeWords(info.uptimeMs),
-                  info.rssMb,
-                  status.restarts,
-                )
-              : status.reason
-          }
-        >
-          <span className="flex items-center gap-2">
-            <GhostButton onClick={() => void window.api.studioServerOpenLog()}>
-              {copy.settings.studioServerSettings.openLog}
-            </GhostButton>
-            {down ? (
-              // The same Retry the toast offers, so dismissing it loses nothing.
-              <GhostButton onClick={() => void window.api.studioServerRetry()}>
-                {copy.settings.studioServerSettings.retry}
+        {status ? (
+          <SettingsRow
+            label={info ? words.runningFor(uptimeWords(info.uptimeMs)) : PHASE_WORDS[status.phase]}
+            help={
+              open && info ? (
+                words.processDetails(info.pid, info.rssMb, status.restarts)
+              ) : details.error ? (
+                <span title={details.error.detail}>{words.noDetails(details.error.text)}</span>
+              ) : (
+                status.reason
+              )
+            }
+          >
+            <span className="flex items-center gap-2">
+              {info ? (
+                <GhostButton onClick={() => setOpen(!open)} aria-expanded={open}>
+                  {words.details}
+                </GhostButton>
+              ) : null}
+              <GhostButton onClick={() => void openLog()} busy={busy('log')} disabled={busy('log')}>
+                {words.openLog}
               </GhostButton>
-            ) : (
-              <GhostButton onClick={() => void restart()} disabled={!running}>
-                {copy.settings.studioServerSettings.restartServer}
-              </GhostButton>
-            )}
-          </span>
-        </SettingsRow>
+              {offersRetry(status) ? (
+                // The same Retry the toast offers, so dismissing it loses nothing.
+                <GhostButton
+                  onClick={() =>
+                    void run({ key: 'retry', failed: words.couldNotStart, act: () => window.api.studioServerRetry() })
+                  }
+                  busy={busy('retry')}
+                  disabled={busy('retry')}
+                >
+                  {copy.actions.tryAgain}
+                </GhostButton>
+              ) : (
+                <GhostButton onClick={restart} busy={busy('restart')} disabled={!running || busy('restart')}>
+                  {busy('restart') ? words.restarting : words.restartServer}
+                </GhostButton>
+              )}
+            </span>
+          </SettingsRow>
+        ) : error ? (
+          <UnreadableRow label={words.studioServer} error={error} reading={reading} onRetry={retry} />
+        ) : null}
       </SettingCard>
     </section>
   )

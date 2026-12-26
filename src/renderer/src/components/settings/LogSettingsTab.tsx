@@ -20,6 +20,8 @@ import {
   type LogFilter,
 } from '../../utils/logEntries'
 import { resolveNotificationActions, type ResolvedNotificationAction } from '../../utils/notificationActions'
+import { confirmAction } from '../actions/confirmAction'
+import { useAction } from '../actions/useAction'
 import {
   CopyGlyphButton,
   EmptyState,
@@ -101,6 +103,7 @@ export function LogSection({ onLeave }: { onLeave: () => void }): JSX.Element {
   const entries = useNotificationStore((s) => s.notifications)
   const clearAll = useNotificationStore((s) => s.clearAll)
   const resolveActions = useLogEntryActions(onLeave)
+  const { run } = useAction()
   // A toast's Open the log names the failure that sent the person here. The
   // page opens on it, and a press while the page is already up moves it there.
   const [requested, setRequested] = useState(() => ({ id: takeRequestedLogEntry(), visit: 0 }))
@@ -119,11 +122,27 @@ export function LogSection({ onLeave }: { onLeave: () => void }): JSX.Element {
       key={requested.visit}
       initialOpenId={requested.id ?? undefined}
       entries={entries}
-      onClear={clearAll}
+      onClear={() =>
+        void confirmAction({
+          title: copy.settings.logSettingsTab.clearTitle,
+          body: copy.settings.logSettingsTab.clearBody(entries.length),
+          confirmLabel: copy.settings.logSettingsTab.clearConfirm,
+          pendingLabel: copy.settings.logSettingsTab.clearing,
+          failed: copy.settings.logSettingsTab.couldNotClear,
+          act: async () => clearAll(),
+        })
+      }
       // The log folder is on the machine the desktop app runs on; a browser
       // tab has none to open, and a button that refuses is worse than none.
       onOpenLogFolder={
-        clientSupports('reveal-in-folder') ? () => void window.api.openDiagnosticsLogsFolder() : undefined
+        clientSupports('reveal-in-folder')
+          ? () =>
+              void run({
+                key: 'folder',
+                failed: copy.settings.logSettingsTab.couldNotOpenLogFolder,
+                act: () => window.api.openDiagnosticsLogsFolder(),
+              })
+          : undefined
       }
       resolveActions={resolveActions}
     />

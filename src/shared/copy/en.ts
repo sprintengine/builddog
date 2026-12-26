@@ -11631,6 +11631,8 @@ export const en = {
       copyTheBridgeCommand: 'Copy the bridge command',
       whatTheCommandDoes: 'Run it once in a terminal to give Claude Code BuildDog’s tools.',
       alwaysOn: 'Always on',
+      whereAgentsReachIt: 'How agents on this machine use BuildDog’s tools.',
+      copyItsAddress: 'Copy its address',
       off: 'Off',
       notRunning: 'Not running',
     },
@@ -12570,7 +12572,14 @@ export const en = {
       copyAll: 'Copy all',
       copy: 'Copy',
       openLogFolder: 'Open log folder',
-      clear: 'Clear',
+      couldNotOpenLogFolder: 'Couldn’t open the log folder',
+      clear: 'Clear log…',
+      clearTitle: 'Clear the log?',
+      clearBody: (count: number) =>
+        `${count === 1 ? 'Its 1 entry goes' : `All ${count} entries go`} for good. The log files on disk stay.`,
+      clearConfirm: 'Clear log',
+      clearing: 'Clearing…',
+      couldNotClear: 'Couldn’t clear the log',
       more: 'More',
       moreLogActions: 'More log actions',
       show: 'Show',
@@ -12805,7 +12814,15 @@ export const en = {
     // src/renderer/src/components/settings/StudioServerSettings.tsx
     studioServerSettings: {
       studioServer: 'BuildDog server',
-      openLog: 'Open log',
+      openLog: 'Open server log',
+      details: 'Details',
+      runningFor: (uptime: string) => `Running, for ${uptime}`,
+      noDetails: (reason: string) => `Couldn’t read its details. ${reason}`,
+      noLogYet: 'The server hasn’t written a log yet.',
+      couldNotOpenLog: 'Couldn’t open the server log',
+      couldNotRestart: 'Couldn’t restart the server',
+      couldNotStart: 'Couldn’t start the server',
+      restarting: 'Restarting…',
       restartServer: 'Restart server',
       restartTitle: 'Restart the server?',
       unnamedChat: 'An unnamed chat',
@@ -12823,8 +12840,8 @@ export const en = {
       reconnecting: 'Reconnecting',
       stopped: 'Stopped',
       stopping: 'Stopping',
-      processUp: (pid: number, uptime: string, rssMb: number, restarts: number) =>
-        `Process ${pid}, up ${uptime}, ${rssMb} MB` +
+      processDetails: (pid: number, rssMb: number, restarts: number) =>
+        `Process ${pid}, using ${rssMb} MB of memory` +
         (restarts > 0 ? `, restarted ${restarts} time${restarts === 1 ? '' : 's'}` : ''),
     },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
