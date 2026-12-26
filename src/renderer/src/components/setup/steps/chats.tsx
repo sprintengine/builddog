@@ -4,7 +4,7 @@ import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
 import { describeImportResult, defaultImportSelection } from '../../onboarding/conversationImport'
 import { ConversationImportPicker, importSelected } from '../../onboarding/ConversationImportPicker'
-import { SetupNote } from '../parts'
+import { SetupProblem } from '../parts'
 import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
 import { useSetupImportScan } from './useSetupImportScan'
 
@@ -16,7 +16,7 @@ import { useSetupImportScan } from './useSetupImportScan'
 // setup can place it, with its words, by its `step`.
 
 function ChatsBody() {
-  const scan = useSetupImportScan()
+  const { scan, retry } = useSetupImportScan()
   const folders = useMemo(() => (scan.status === 'ready' ? scan.folders : []), [scan])
   // Null until the person changes a tick: the default range follows the scan until then.
   const [chosen, setChosen] = useSetupState<string[] | null>('chats.selected', null)
@@ -44,10 +44,16 @@ function ChatsBody() {
     return false
   })
 
+  if (scan.status === 'error')
+    return (
+      <SetupProblem onRetry={retry}>
+        {copy.onboarding.conversationImportPicker.couldnTReadSavedSessions} {scan.message}
+      </SetupProblem>
+    )
   return (
     <>
       <ConversationImportPicker scan={scan} selected={selected} onSelectedChange={(next) => setChosen([...next])} />
-      {importError ? <SetupNote>{importError}</SetupNote> : null}
+      {importError ? <SetupProblem>{importError}</SetupProblem> : null}
     </>
   )
 }

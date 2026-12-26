@@ -6,30 +6,35 @@ import CliIcon from '../../CliIcon'
 import { LinkButton } from '../../ui/LinkButton'
 import { resolveCliProviderState } from '../../ui/cliProviderState'
 import { orderInstalledPlugins } from '../../workspace/newWorkspace/cliRuntimeOptions'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupOk, SetupProgressBar, SetupRow, SetupSmallButton } from '../parts'
+import { agentSignInName } from '../../../../../../packages/client-runtime/src/public'
+import { SetupCard, SetupGlyphTile, SetupNote, SetupOk, SetupProblem, SetupRow } from '../parts'
 import {
-  installSetupAgent,
+  CliInstallButton,
+  cliInstallLine,
+  CliInstallOptions,
+  CliInstallStatus,
   shortVersion,
-  shownDefaultAgent,
-  splitAgentRows,
-  useSetupAgentInstalls,
-} from '../setupAgents'
+  shownInstall,
+} from '../../settings/CliInstall'
+import { shownDefaultAgent, splitAgentRows, useSetupAgentInstalls } from '../setupAgents'
 import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
 import './agents.css'
 
 // The agents step: each agent CLI that the app supports, with its own mark.
 // One that is on this computer says its version and wears a tick, and one of
 // those is the default that a new chat starts with. One that is not has
-// Install, which installs it in its row by the method that Settings ▸ Agents
-// would pick. The common agents come first and the rest wait behind one row.
+// Install, which installs it in its row and shows there what the installer
+// says, and Options, which says which installer that is. The common agents come
+// first and the rest wait behind one row.
 //
 // What is installed comes from the availability check that the app runs at
 // boot (the same answer that Settings ▸ Agents draws), so the step probes
-// nothing itself. Installs are held in setupAgents.ts, so Continue never
-// waits for one. The default is written on Continue. Signing in is the next
+// nothing itself. Installs are held in settings/cliInstalls.ts, so Continue
+// never waits for one. The default is written on Continue. Signing in is the next
 // step's (signIn.tsx), which lists an agent that this step installed too.
 
 const words = copy.setup.agents
+const installWords = copy.settings.cliInstall
 
 function AgentsBody() {
   const entries = useWorkspaceStore((s) => s.pluginCatalogEntries)
@@ -40,7 +45,10 @@ function AgentsBody() {
   const availabilityError = useWorkspaceStore((s) => s.cliAvailabilityError)
   const storedDefault = useWorkspaceStore((s) => s.appSettings.lastSelectedCli)
   const setLastSelectedCli = useWorkspaceStore((s) => s.setLastSelectedCli)
+  const refreshPluginCatalog = useWorkspaceStore((s) => s.refreshPluginCatalog)
+  const refreshCliAvailability = useWorkspaceStore((s) => s.refreshCliAvailability)
   const installOf = useSetupAgentInstalls()
+  const [optionsOf, setOptionsOf] = useSetupState<string | null>('agents.options', null)
   const [pickedDefault, setPickedDefault] = useSetupState<string | null>('agents.default', null)
   const [showAll, setShowAll] = useSetupState('agents.showAll', false)
 
@@ -50,8 +58,8 @@ function AgentsBody() {
   )
   const rows = [...first, ...rest].map((entry) => {
     const state = resolveCliProviderState(availability[entry.id], availabilityStatus)
-    const install = installOf(entry.id)
-    const installed = state.installed || install?.status === 'installed'
+    const install = shownInstall(installOf(entry.id), state.installed)
+    const installed = install?.status === 'installed' || (state.installed && !install)
     const version = state.version ?? (install?.status === 'installed' ? install.version : null)
     return { entry, state, install, installed, version }
   })
@@ -64,22 +72,24 @@ function AgentsBody() {
   })
 
   if (entries.length === 0) {
-    return <SetupNote>{catalogStatus === 'error' ? words.listFailed(catalogError) : words.looking}</SetupNote>
+    if (catalogStatus !== 'error') return <SetupNote>{words.looking}</SetupNote>
+    return <SetupProblem onRetry={() => void refreshPluginCatalog()}>{words.listFailed(catalogError)}</SetupProblem>
   }
 
   const shown = showAll ? rows : rows.slice(0, first.length)
-  const failures = rows.flatMap((row) => (row.install?.status === 'failed' ? [row.install.message] : []))
+  const anyInstalling = rows.some((row) => row.install?.status === 'installing')
   const noneInstalled =
     availabilityStatus === 'ready' &&
     installedIds.length === 0 &&
-    !rows.some((row) => row.install?.status === 'installing')
+    !anyInstalling &&
+    !rows.some((row) => row.install?.status === 'failed')
 
   return (
     <>
       <SetupCard>
         {shown.map(({ entry, state, install, installed, version }) => {
-          const installing = install?.status === 'installing'
-          const failed = install?.status === 'failed'
+          const missing = !installed && !install && state.health === 'missing'
+          const optionsOpen = missing && optionsOf === entry.id
           const defaultControl =
             entry.id === defaultAgent ? (
               <span className="setup-agents-default">{words.default}</span>
@@ -94,34 +104,46 @@ function AgentsBody() {
                 {words.makeDefault}
               </LinkButton>
             )
-          const description = installing
-            ? words.installing
-            : installed
-              ? version
-                ? words.versionInstalled(shortVersion(version))
-                : words.installed
-              : failed
-                ? words.didNotInstall
-                : state.health === 'missing'
-                  ? words.notInstalled
-                  : state.health === 'checking'
-                    ? words.checking
-                    : words.couldNotCheck
-          const trailing = installing ? (
-            <SetupProgressBar value={null} label={words.installingName(entry.displayName)} />
-          ) : installed ? (
+          // An agent that was installed just now is signed in to on the next step.
+          const next = install?.status === 'installed' && agentSignInName(entry.id) !== null
+          const description =
+            cliInstallLine(install) ??
+            (installed
+              ? next
+                ? words.signInNext(version && shortVersion(version))
+                : version
+                  ? words.versionInstalled(shortVersion(version))
+                  : words.installed
+              : state.health === 'missing'
+                ? words.notInstalled
+                : state.health === 'checking'
+                  ? words.checking
+                  : words.couldNotCheck)
+          const trailing = installed ? (
             <>
               {defaultControl}
               <SetupOk />
             </>
-          ) : state.health === 'missing' || failed ? (
-            <SetupSmallButton
-              quiet
-              onClick={() => void installSetupAgent(entry.id, entry.displayName)}
-              aria-label={words.installName(entry.displayName)}
-            >
-              {words.install}
-            </SetupSmallButton>
+          ) : missing || install ? (
+            <>
+              {missing ? (
+                <LinkButton
+                  ink="quiet"
+                  underline="never"
+                  aria-expanded={optionsOpen}
+                  aria-label={installWords.optionsFor(entry.displayName)}
+                  onClick={() => setOptionsOf(optionsOpen ? null : entry.id)}
+                >
+                  {installWords.options}
+                </LinkButton>
+              ) : null}
+              <CliInstallButton cli={entry.id} name={entry.displayName} />
+            </>
+          ) : null
+          const below = optionsOpen ? (
+            <CliInstallOptions cli={entry.id} name={entry.displayName} binary={entry.binary} />
+          ) : install && !installed ? (
+            <CliInstallStatus cli={entry.id} name={entry.displayName} />
           ) : null
           return (
             <SetupRow
@@ -134,6 +156,7 @@ function AgentsBody() {
               title={entry.displayName}
               description={description}
               trailing={trailing}
+              below={below}
             />
           )
         })}
@@ -144,10 +167,19 @@ function AgentsBody() {
           />
         ) : null}
       </SetupCard>
-      {failures.map((message) => (
-        <SetupNote key={message}>{message}</SetupNote>
-      ))}
-      {availabilityStatus === 'error' ? <SetupNote>{words.checkFailed(availabilityError)}</SetupNote> : null}
+      {anyInstalling ? <SetupNote>{words.keepsGoing}</SetupNote> : null}
+      {availabilityStatus === 'error' ? (
+        <SetupProblem
+          onRetry={() =>
+            void refreshCliAvailability({
+              force: true,
+              cliRuntimes: useWorkspaceStore.getState().appSettings.cliRuntimes,
+            })
+          }
+        >
+          {words.checkFailed(availabilityError)}
+        </SetupProblem>
+      ) : null}
       {noneInstalled ? <SetupNote>{words.noneInstalled}</SetupNote> : null}
     </>
   )

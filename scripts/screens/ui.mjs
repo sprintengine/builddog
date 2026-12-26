@@ -333,14 +333,14 @@ export async function worldOf(ui) {
 /**
  * Starts a second app on a fresh profile that is past first-run setup and has
  * no chats, and returns its window at the main window's size once it shows
- * `heading`. `plant` puts files in its world before it starts, and
- * `closeFreshApps` ends it.
+ * `heading`. With `firstRun` it starts in first-run setup instead. `plant` puts
+ * files in its world before it starts, and `closeFreshApps` ends it.
  */
-export async function openFreshApp(ui, { name, plant, heading }) {
+export async function openFreshApp(ui, { name, plant, heading, firstRun = false }) {
   const { root, work } = await worldOf(ui)
   const at = join(dirname(work), name)
   rmSync(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
-  const world = prepareWorld(root, at)
+  const world = prepareWorld(root, at, { firstRun })
   await plant({ ...world, bin: join(at, 'bin') })
   const { app, page } = await launchApp(root, world)
   APP_OF.set(page, app)

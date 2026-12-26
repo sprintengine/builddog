@@ -17,6 +17,7 @@ const calls = vi.hoisted(() => ({
   gate: null as Promise<void> | null,
   runs: [] as string[],
   onData: [] as Array<(chunk: string) => void>,
+  signals: [] as Array<AbortSignal | undefined>,
 }))
 
 async function run(kind: string, onData?: (chunk: string) => void) {
@@ -37,7 +38,15 @@ vi.mock('./cli-runtime-install', () => ({
     hostId: 'local',
     error: null,
   }),
-  installCli: async (_input: unknown, _runtime: unknown, onData?: (chunk: string) => void) => run('install', onData),
+  installCli: async (
+    _input: unknown,
+    _runtime: unknown,
+    onData?: (chunk: string) => void,
+    options?: { signal?: AbortSignal },
+  ) => {
+    calls.signals.push(options?.signal)
+    return run('install', onData)
+  },
   updateCli: async (_cli: unknown, _runtime: unknown, onData?: (chunk: string) => void) => run('update', onData),
 }))
 vi.mock('./cli-version-advisory-service', () => ({
@@ -75,6 +84,7 @@ beforeEach(() => {
   calls.gate = null
   calls.runs.length = 0
   calls.onData.length = 0
+  calls.signals.length = 0
   calls.noted.length = 0
   calls.recorded.length = 0
   calls.discovered.length = 0
@@ -129,6 +139,25 @@ function follower() {
   const stop = runtimes.onOutput((cli, hostId, chunk) => void sent.push([`${cli}@${hostId}`, chunk]))
   return { sent, stop }
 }
+
+test('stopping an install reaches that machine’s install and no update', async () => {
+  calls.result = result()
+  const release = held()
+  assert.equal(runtimes.cancelInstall('codex'), false, 'nothing runs yet')
+  const here = runtimes.install({ cli: 'codex', methodId: 'npm' })
+  const there = runtimes.install({ cli: 'codex', methodId: 'npm' }, { hostId: 'wsl:Ubuntu' })
+  const update = runtimes.update('claude-code')
+  await Promise.resolve()
+  assert.equal(runtimes.cancelInstall('codex'), true)
+  assert.equal(runtimes.cancelInstall('claude-code'), false, 'an update is left to finish')
+  assert.deepEqual(
+    calls.signals.map((signal) => signal?.aborted),
+    [true, false],
+  )
+  release()
+  await Promise.all([here, there, update])
+  assert.equal(runtimes.cancelInstall('codex'), false)
+})
 
 test('a second update of a CLI on the same machine joins the one running instead of starting another', async () => {
   calls.result = result()

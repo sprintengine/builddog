@@ -5898,6 +5898,9 @@ export const en = {
       noLoginShellAnsweredWith: 'Couldn’t read your shell’s PATH to look for the CLI.',
       noInstallMethodForOn: (methodId: unknown, cli: unknown, target: unknown) =>
         `No install method "${methodId}" for ${cli} on ${target}.`,
+      installTookTooLong: 'The installer took more than 15 minutes, so BuildDog stopped it.',
+      installedButDoesNotStart: 'The installer finished, but the program doesn’t start.',
+      tryingOwnNpm: 'Your npm can’t install this here, so BuildDog is trying again with its own copy of npm.',
       cLINotFoundOnPATH: 'The install finished, but the CLI isn’t on your PATH.',
       cLINotFoundOnPATH2: 'The update finished, but the CLI isn’t on your PATH.',
       isNotInstalledHereSo: (displayName: unknown) =>
@@ -5913,7 +5916,6 @@ export const en = {
       noUpdatePathForOn: (cli: unknown, target: unknown) => `BuildDog doesn’t know how to update ${cli} on ${target}.`,
       cannotUpdateItself: (displayName: string, version: string | null | undefined) =>
         `This ${displayName} (${version ?? 'an older version'}) cannot update itself. Run its installer again to update it.`,
-      requiresOnPATH: (requires: unknown) => `Needs "${requires}" on your PATH`,
       installCommandExitedWithCode: (code: unknown) => `Install command exited with code ${code}.`,
       updateCommandExitedWithCode: (code: unknown, said: string) =>
         said ? `Update command exited with code ${code}: ${said}` : `Update command exited with code ${code}.`,
@@ -6592,11 +6594,7 @@ export const en = {
       setUpAnAgentCLI: 'Set up an agent CLI',
       noAgentCLIIsInstalled: 'No agent CLI is installed. Install one to start.',
       noAgentCLIsAreAvailable: 'There are no agent CLIs to install here.',
-      installing: 'Installing',
       notNow: 'Not now',
-      install: 'Install',
-      installingVia: (methodLabel: string | null | undefined) =>
-        `Installing${methodLabel ? ` via ${methodLabel}` : ''}…`,
     },
     // src/renderer/src/components/onboarding/useConversationImportScan.ts
     useConversationImportScan: {
@@ -11606,36 +11604,88 @@ export const en = {
       asTheyReWritten: 'As they’re written',
       aParagraphAtATime: 'A paragraph at a time',
     },
-    // src/renderer/src/components/settings/CliInstallControl.tsx
-    cliInstallControl: {
-      detected: (displayName: unknown) => `${displayName} detected`,
-      notFound: (displayName: unknown) => `${displayName} not found`,
-      reCheck: 'Re-check',
+    // src/renderer/src/components/settings/CliInstall.tsx and cliInstalls.ts, which Settings, the first-run card and setup share.
+    cliInstall: {
       install: 'Install',
-      loading: ' Loading…',
-      noInstallerForThisPlatform: <T>(binary: T, hostDriven: boolean) =>
-        [
-          'BuildDog can’t install this for you here. Install ',
-          binary,
-          ` yourself, then set its path ${hostDriven ? 'in Settings → Agents.' : 'above.'}`,
-        ] as const,
-      installMethod: (displayName: unknown) => `${displayName} install method`,
+      installName: (name: string) => `Install ${name}`,
       cancel: 'Cancel',
-      willRun: 'Will run:',
-      installing: 'Installing…',
-      runInstall: 'Run install',
-      starting: 'Starting…',
-      noAutomaticInstallerFor: (displayName: string) =>
-        `BuildDog can't install ${displayName} for you on this computer.`,
-      isUnavailableBecause: (method: string, reason: string) => `Can't use ${method}: ${reason}`,
-      isUnavailableOnThisMachine: (method: string) => `Can't use ${method} on this machine.`,
-      checkingFor: (binary: string) => `Checking for ${binary}…`,
-      detecting: 'Detecting…',
-      nameDetected: (displayName: string, versionSuffix: string) => `${displayName} detected${versionSuffix}`,
-      unavailable: 'unavailable',
-      detectedVersion: (versionSuffix: string) => `Detected${versionSuffix}`,
-      notFoundAlone: 'Not found',
-      installDidNotCompleteSee: 'The install didn’t finish. See the log above.',
+      cancelName: (name: string) => `Stop installing ${name}`,
+      stopping: 'Stopping…',
+      // The installers, as a sentence names them. One that is not here goes by its own label.
+      installers: {
+        official: 'the official installer',
+        script: 'the official installer',
+        npm: 'npm',
+        brew: 'Homebrew',
+        scoop: 'Scoop',
+        choco: 'Chocolatey',
+      } as Readonly<Record<string, string>>,
+      installing: 'Getting ready to install…',
+      installingWith: (installer: string) => `Installing with ${installer}`,
+      installed: 'Installed',
+      didNotInstall: 'Not installed',
+      // The line under a running install, until the installer says something itself.
+      starting: 'Starting the installer…',
+      downloading: 'Downloading. This can take a minute or two.',
+      progress: (name: string) => `What the ${name} installer says`,
+      seconds: (seconds: number) => `${seconds}s`,
+      minutes: (minutes: number, seconds: number) => `${minutes}m ${String(seconds).padStart(2, '0')}s`,
+      quiet:
+        'The installer hasn’t said anything for a while. A slow connection can do that. You can wait, or cancel and try again.',
+      showOutput: 'Show everything it says',
+      insteadOf: (wanted: string, tool: string | null, used: string) =>
+        tool
+          ? `BuildDog is using ${used}, because ${wanted} needs ${tool}, which isn’t on this computer.`
+          : `BuildDog is using ${used}, because ${wanted} can’t run on this computer.`,
+      // A failure: what happened, why, and what to do.
+      failed: (name: string) => `${name} didn’t install`,
+      tryAgain: 'Try again',
+      tryWith: (installer: string) => `Try with ${installer}`,
+      why: {
+        no_connection:
+          'This computer couldn’t reach the download site. Check your internet connection, then try again.',
+        certificate:
+          'This computer didn’t trust the download site’s certificate. A company network or a proxy often causes this. Ask whoever runs your network, or try another network.',
+        download_refused:
+          'The download site refused the download. It may be down, or not available where you are. Try again in a few minutes.',
+        no_permission: 'The installer isn’t allowed to write to the folder it installs into.',
+        disk_full: 'This computer’s disk is full. Free up some space, then try again.',
+        old_node: 'The Node.js on this computer is too old for it. Update Node.js, or use another installer.',
+        unsupported: 'It doesn’t run on this kind of computer.',
+        missing_tool: 'The installer needs a tool that isn’t on this computer.',
+        timed_out:
+          'The installer took more than 15 minutes, so BuildDog stopped it. Check your internet connection, then try again.',
+        not_found_after: 'The installer finished, but BuildDog can’t find what it installed.',
+        does_not_start: 'The installer finished, but the program it installed doesn’t start.',
+        failed: 'The installer stopped with an error.',
+        no_installer: 'BuildDog has no installer for this kind of computer.',
+        no_answer: 'BuildDog lost touch with the installer, so it may still be running. Wait a moment, then try again.',
+      },
+      needsTool: (installer: string, tool: string) => `${installer} needs ${tool}, which isn’t on this computer.`,
+      itSaid: (line: string) => `It said: ${line}`,
+      runItYourself: 'Or run this in a terminal, then check again:',
+      copyCommand: (name: string) => `Copy the command that installs ${name}`,
+      checkAgain: 'Check again',
+      checking: 'Checking…',
+      // The choice of installer.
+      options: 'Options',
+      optionsFor: (name: string) => `Choose how to install ${name}`,
+      whichInstaller: (name: string) => `Installer for ${name}`,
+      recommended: (installer: string) => `${installer} (recommended)`,
+      needs: (tool: string) => `Needs ${tool}, which isn’t on this computer`,
+      cannotRun: 'Can’t run on this computer',
+      looking: 'Looking for ways to install it…',
+      couldNotLook: (why: string) => `BuildDog couldn’t look up the installers. ${why}`,
+      commandToRun: 'It runs this command. You can also run it yourself in a terminal.',
+      noInstaller: (binary: string) =>
+        `BuildDog can’t install this for you here. Install ${binary} yourself, then check again.`,
+      // Once it is there.
+      ready: (name: string, version: string | null) =>
+        version ? `${name} ${version} is installed.` : `${name} is installed.`,
+      signInNext: 'Sign in to start using it.',
+      signIn: 'Sign in',
+      signInName: (name: string) => `Sign in to ${name}`,
+      signedIn: (name: string) => `You’re signed in to ${name}.`,
     },
     // src/renderer/src/components/settings/CliModelList.tsx
     cliModelList: {
@@ -13052,6 +13102,8 @@ export const en = {
       done: 'Done',
       progress: (step: number, of: number) => `Step ${step} of ${of}`,
       setUp: 'Set up',
+      tryAgain: 'Try again',
+      didNotSave: (why: string) => `That didn’t work. ${why} Try again, or skip this step.`,
     },
 
     // src/renderer/src/components/setup/steps/welcome.tsx
@@ -13067,7 +13119,7 @@ export const en = {
       sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
       couldNotApply: (why: string) => `BuildDog couldn’t set up your agents. ${why}`,
       couldNotRead: (why: string) => `BuildDog couldn’t read your agents’ setup. ${why}`,
-      tryAgain: 'Try again',
+      reading: 'Reading your agents’ setup…',
     },
 
     // src/renderer/src/components/setup/steps/agents.tsx
@@ -13087,23 +13139,17 @@ export const en = {
       notInstalled: 'Not installed',
       checking: 'Checking if it’s installed…',
       couldNotCheck: 'Couldn’t check if it’s installed',
-      installing: 'Installing…',
       installingName: (name: string) => `Installing ${name}`,
-      didNotInstall: 'The install didn’t finish',
-      install: 'Install',
-      installName: (name: string) => `Install ${name}`,
+      keepsGoing: 'You can go on to the next step. The install keeps going.',
+      signInNext: (version: string | null) =>
+        version
+          ? `Version ${version} is installed. You sign in on the next step.`
+          : 'Installed. You sign in on the next step.',
       default: 'Default',
       makeDefault: 'Make default',
       makeNameDefault: (name: string) => `Make ${name} the default`,
       showMore: (count: number) => `Show ${count} more`,
       noneInstalled: 'A chat needs at least one agent. Install one here, or later from Settings.',
-      noInstaller: (name: string) => `BuildDog can’t install ${name} on this computer.`,
-      methodUnavailable: (name: string, method: string, reason: string | null) =>
-        reason
-          ? `Couldn’t install ${name} with ${method}, because ${reason}.`
-          : `Couldn’t install ${name} with ${method} on this computer.`,
-      installFailed: (name: string, reason: string | null) =>
-        reason ? `Couldn’t install ${name}: ${reason}` : `Couldn’t install ${name}.`,
     },
 
     // src/renderer/src/components/setup/steps/signIn.tsx
@@ -13112,11 +13158,17 @@ export const en = {
       sentence: '',
       signIn: 'Sign in',
       signInName: (name: string) => `Sign in to ${name}`,
+      signedIn: 'You’re signed in',
       startingSignIn: 'Starting the sign-in.',
       typeCode: 'Type this code on the page that opened in your browser:',
       finishInBrowser: 'Finish signing in on the page that opened in your browser.',
       pasteCode: 'Paste the code that the page shows, then press Return.',
       codeFromPage: 'The code from the page',
+      checkingCode: 'Checking the code…',
+      cancel: 'Cancel',
+      couldNotRead: (message: string) => `BuildDog couldn’t check which agents are signed in. ${message}`,
+      tryAgain: 'Try again',
+      reading: 'Checking which agents are signed in…',
       openPage: 'Open the page',
       signInFailed: (message: string) => `Sign-in didn’t finish. ${message}`,
     },
@@ -13161,6 +13213,8 @@ export const en = {
       remove: 'Remove',
       found: 'Folders where you already use an agent',
       foundLooking: 'Your agents keep their chats by folder. We are looking through them now.',
+      foundFailed: (message: string) =>
+        `Couldn’t look for folders where you already use an agent. ${message} You can still add a folder yourself.`,
       foundCount: (count: number) =>
         count === 1
           ? 'Your agents keep their chats by folder, so we can see one of them.'
@@ -13201,6 +13255,7 @@ export const en = {
       typeCode: 'Type this code on the page that opened in your browser:',
       finishInBrowser: 'Finish signing in on the page that opened in your browser.',
       openPage: 'Open the page',
+      cancel: 'Cancel',
       signInFailed: (message: string) => `Sign-in didn’t finish. ${message}`,
       signedInAs: (login: string) => `Signed in as ${login}`,
       // The repositories.
@@ -13218,6 +13273,10 @@ export const en = {
       cloned: 'Cloned',
       alreadyHere: 'Already here, so we didn’t clone it again',
       waiting: 'Waiting for its turn',
+      someNotCloned: (count: number) =>
+        count === 1
+          ? 'One repository wasn’t cloned. Press Done to try it again, or untick it.'
+          : `${count} repositories weren’t cloned. Press Done to try them again, or untick them.`,
       // What the main process says back.
       service: {
         notInstalled: (tool: string) => `${tool} isn’t installed on this computer.`,
@@ -13265,6 +13324,7 @@ export const en = {
       turnOn: 'Turn on',
       didNotStart: 'Remote access didn’t start',
       tryAgain: 'Try again',
+      couldNotLook: 'Couldn’t look for your computers',
       looking: 'Looking for your computers',
       lookingSentence: 'Asking Tailscale which machines are on your network.',
       noneYet: 'No other computers are on your network yet',
@@ -13281,6 +13341,7 @@ export const en = {
       asleep: 'Asleep',
       connected: 'Connected',
       fromConfig: 'From your SSH config',
+      add: 'Add',
       byHand: 'Or add a machine by hand, as user@host',
       byHandLabel: 'Add a machine by its SSH address',
       note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
@@ -13301,7 +13362,10 @@ export const en = {
       couldNotCopy: 'Couldn’t copy the link.',
       off: 'Your phone needs remote access, which is turned off.',
       turnOn: 'Turn it on',
+      looking: 'Checking if your phone can reach this computer…',
+      makingCode: 'Making a code for your phone…',
       noTailscale: 'Your phone reaches this computer through Tailscale, which isn’t running here.',
+      noTailscaleNext: 'Open Tailscale and sign in, or get it first. This page will continue on its own.',
       notListening: 'Remote access is on, but it couldn’t start.',
       tryAgain: 'Try again',
       paired: (name: string) => `${name} is paired with this computer.`,
@@ -13318,6 +13382,8 @@ export const en = {
       reading: 'Loading extensions.',
       couldNotRead: (message: string) => `Couldn’t load extensions. ${message}`,
       couldNotInstall: (name: string, message: string) => `Couldn’t install ${name}. ${message}`,
+      installing: (name: string) => `Installing ${name}…`,
+      pressDoneAgain: 'Press Done to try again.',
       installed: 'Installed',
     },
 

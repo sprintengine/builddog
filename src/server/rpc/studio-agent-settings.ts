@@ -29,6 +29,8 @@ export function createStudioAgentSettingsHandlers(
       })),
     'cliRuntimes.install': ({ cli, methodId, runtime }) =>
       serve('cliRuntimes.install', runtimes, (clis) => clis.install({ cli, methodId }, runtime)),
+    'cliRuntimes.cancelInstall': ({ cli, runtime }) =>
+      serve('cliRuntimes.cancelInstall', runtimes, (clis) => ({ cancelled: clis.cancelInstall(cli, runtime) })),
     'cliRuntimes.update': ({ cli, runtime }) =>
       serve('cliRuntimes.update', runtimes, (clis) => clis.update(cli, runtime)),
     'cliRuntimes.updateAll': () => serve('cliRuntimes.updateAll', runtimes, (clis) => clis.updateAll()),

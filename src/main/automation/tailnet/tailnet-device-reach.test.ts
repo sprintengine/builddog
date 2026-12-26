@@ -446,6 +446,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'cliRuntimes.detect',
           'cliRuntimes.installMethods',
           'cliRuntimes.install',
+          'cliRuntimes.cancelInstall',
           'cliRuntimes.update',
           'cliRuntimes.updateAll',
           'cliRuntimes.output',

@@ -1140,7 +1140,7 @@ pieces. An owner's connection other than the app's own window is never sent a
 session's `lastPrompt` or its launch record's MCP settings. `agent-runtimes` and
 `agent-settings` (2026-11-12) add the agent CLIs and the launch settings.
 `agent-runtimes` is `cliRuntimes.detect`, `.installMethods`, `.install`,
-`.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
+`.cancelInstall` (which stops a running install), `.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
 machine) and `cliRuntimes.updateAllProgress`, and `cliVersions.advisories` and
 `.setEnabled` with `cliVersions.changed`. It is also the catalogue that a
 window's pickers list (`cliPlugins.list`, `.availability`, `.launchPreview`),
@@ -1170,7 +1170,9 @@ can run is `providers:read`; a title or a commit message is
 only inside the folders the BuildDog knows. An older BuildDog may
 still mark a chat with `dog` in `workspaces.list` and advertise `dog` and
 `dog-mark`. Nothing reads them since 2026-12-24, when the orchestrator that they
-stood for was removed. An update's answer (`cliRuntimes.update`)
+stood for was removed. An install's answer that failed carries a
+`problem` from a closed list (`CLI_INSTALL_PROBLEMS`), and one that a person
+stopped says `cancelled`. An update's answer (`cliRuntimes.update`)
 carries optional members since 2026-11-29: `outcome` (`updated`, `up_to_date`,
 `unchanged`, `manual`, `failed`), the `command` that ran, the `manualCommand` to
 run by hand, and `previousVersion` and `latestVersion`. An advisory's

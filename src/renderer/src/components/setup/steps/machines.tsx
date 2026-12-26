@@ -29,6 +29,7 @@ import {
   SetupMachineGlyph,
   SetupNote,
   SetupOk,
+  SetupProblem,
   SetupProgressBar,
   SetupRow,
   SetupSmallButton,
@@ -43,6 +44,8 @@ import {
   sshTrouble,
   sshWorking,
   tailnetRows,
+  TAILSCALE_DOWNLOAD,
+  TAILSCALE_WATCH_MS,
   tailscaleStage,
   type SshRow,
   type TailnetRow,
@@ -68,12 +71,6 @@ import {
 // Every action applies when it is pressed, so Done has nothing left to apply.
 
 const words = copy.setup.machines
-
-// not-copy: a web address, which the browser opens
-const TAILSCALE_DOWNLOAD = 'https://tailscale.com/download'
-
-/** How often the step looks again while Tailscale is not there yet. */
-const WATCH_MS = 4000
 
 /** The key that the field which adds a machine by hand keeps its progress and its error under. */
 const BY_HAND = 'by-hand'
@@ -109,19 +106,21 @@ function MachinesBody() {
   const [suggestions, setSuggestions] = useState<string[]>([])
 
   const look = useCallback(async () => {
-    const [nextStatus, nextScan] = await Promise.all([
-      tailnetApi.tailnetGetStatus(),
-      tailnetApi.tailnetListPeers().catch(() => null),
-    ])
+    const [nextStatus, nextScan] = await Promise.all([tailnetApi.tailnetGetStatus(), tailnetApi.tailnetListPeers()])
     setStatus(nextStatus)
     setScan(nextScan)
     setNow(Date.now())
   }, [])
 
-  useEffect(() => {
-    void look().catch((error: unknown) => setProblem(errorMessage(error, words.didNotWork)))
-    return tailnetApi.onTailnetEvent((payload) => setStatus(payload.status))
+  const lookAgain = useCallback(async () => {
+    setProblem(null)
+    await look().catch((error: unknown) => setProblem(errorMessage(error, words.didNotWork)))
   }, [look])
+
+  useEffect(() => {
+    void lookAgain()
+    return tailnetApi.onTailnetEvent((payload) => setStatus(payload.status))
+  }, [lookAgain])
 
   useEffect(() => {
     if (!sshApi) return
@@ -137,7 +136,7 @@ function MachinesBody() {
   const watching = stage.stage === 'missing' || stage.stage === 'signed-out'
   useEffect(() => {
     if (!watching) return
-    const timer = setInterval(() => void look().catch(() => undefined), WATCH_MS)
+    const timer = setInterval(() => void look().catch(() => undefined), TAILSCALE_WATCH_MS)
     return () => clearInterval(timer)
   }, [watching, look])
 
@@ -289,7 +288,13 @@ function MachinesBody() {
   return (
     <>
       <SetupCard>
-        <TailscaleRows stage={stage} turningOn={turningOn} problem={problem} onTurnOn={() => void turnOn()}>
+        <TailscaleRows
+          stage={stage}
+          turningOn={turningOn}
+          problem={problem}
+          onTurnOn={() => void turnOn()}
+          onLook={() => void lookAgain()}
+        >
           {tailnet.map((row) => {
             const key = row.machine.key
             const address = peerOf(row.machine, scan)?.address ?? null
@@ -438,18 +443,31 @@ function TailscaleRows({
   turningOn,
   problem,
   onTurnOn,
+  onLook,
   children,
 }: {
   stage: TailscaleStage
   turningOn: boolean
   problem: string | null
   onTurnOn: () => void
+  onLook: () => void
   /** The machines' rows, drawn once the tailnet has answered. */
   children: React.ReactNode[]
 }) {
   switch (stage.stage) {
     case 'loading':
     case 'looking':
+      // A look that failed ends here, so the row says so in place of looking for ever.
+      if (problem)
+        return (
+          <SetupRow
+            glyph={MACHINE_GLYPH}
+            title={words.couldNotLook}
+            description={problem}
+            wrap
+            trailing={<SetupSmallButton onClick={onLook}>{words.tryAgain}</SetupSmallButton>}
+          />
+        )
       return (
         <SetupRow
           glyph={MACHINE_GLYPH}
@@ -636,23 +654,28 @@ function AddByHand({
   }
   return (
     <div className="flex flex-col gap-2">
-      <Input
-        value={text}
-        disabled={busy}
-        onChange={(event) => setText(event.target.value)}
-        placeholder={words.byHand}
-        aria-label={words.byHandLabel}
-        spellCheck={false}
-        autoComplete="off"
-        onKeyDown={(event) => {
-          if (isImeKey(event)) return
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            void add()
-          }
-        }}
-      />
-      {error ? <SetupNote>{error}</SetupNote> : null}
+      <div className="flex items-center gap-2">
+        <Input
+          value={text}
+          disabled={busy}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={words.byHand}
+          aria-label={words.byHandLabel}
+          spellCheck={false}
+          autoComplete="off"
+          onKeyDown={(event) => {
+            if (isImeKey(event)) return
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              void add()
+            }
+          }}
+        />
+        <SetupSmallButton quiet busy={busy} disabled={busy || !text.trim()} onClick={() => void add()}>
+          {words.add}
+        </SetupSmallButton>
+      </div>
+      {error ? <SetupProblem>{error}</SetupProblem> : null}
     </div>
   )
 }

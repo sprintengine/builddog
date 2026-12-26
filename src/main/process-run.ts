@@ -23,7 +23,15 @@ export type SpawnDescriptor = { file: string; args: string[]; stdin?: string; wi
 // distinguish "no answer" from "a real answer" reads this flag instead.
 // `spawnFailed` is set when the process never started at all, so its "output"
 // is the error message and must not be read as anything the process printed.
-export type RunOutcome = { code: number; stdout: string; stderr: string; timedOut: boolean; spawnFailed?: boolean }
+// `aborted` is set when the caller's `signal` ended it.
+export type RunOutcome = {
+  code: number
+  stdout: string
+  stderr: string
+  timedOut: boolean
+  spawnFailed?: boolean
+  aborted?: boolean
+}
 
 export type RunOptions = {
   onData?: (chunk: string) => void
@@ -51,6 +59,9 @@ export type RunOptions = {
   // the shell started does not outlive it. Never set on Windows, where
   // `detached` gives the process a console window of its own.
   detached?: boolean
+  // Ends the process tree when it aborts, as a deadline does. The outcome comes
+  // once the process has gone, and says `aborted`.
+  signal?: AbortSignal
 }
 
 // How long after the process exits its pipes may stay open before the outcome
@@ -61,7 +72,17 @@ export type RunOptions = {
 const PIPE_DRAIN_GRACE_MS = 2_000
 
 export function runSpawnDescriptor(desc: SpawnDescriptor, options: RunOptions = {}): Promise<RunOutcome> {
-  const { onData, env = process.env, timeoutMs, timedOutCode = 1, decodeStdout, decodeStderr, cwd, detached } = options
+  const {
+    onData,
+    env = process.env,
+    timeoutMs,
+    timedOutCode = 1,
+    decodeStdout,
+    decodeStderr,
+    cwd,
+    detached,
+    signal,
+  } = options
   return new Promise((resolve) => {
     const child = spawn(desc.file, desc.args, {
       env,
@@ -85,6 +106,9 @@ export function runSpawnDescriptor(desc: SpawnDescriptor, options: RunOptions = 
           killProcessTree(child, { processGroup: detached })
         }, timeoutMs)
       : null
+    const abort = () => killProcessTree(child, { processGroup: detached })
+    if (signal?.aborted) abort()
+    else signal?.addEventListener('abort', abort, { once: true })
     const stdoutText = (): string => {
       const bytes = Buffer.concat(stdoutChunks)
       return decodeStdout ? decodeStdout(bytes) : bytes.toString('utf8')
@@ -98,7 +122,8 @@ export function runSpawnDescriptor(desc: SpawnDescriptor, options: RunOptions = 
       settled = true
       if (timer) clearTimeout(timer)
       if (drainTimer) clearTimeout(drainTimer)
-      resolve(outcome)
+      signal?.removeEventListener('abort', abort)
+      resolve(signal?.aborted ? { ...outcome, aborted: true } : outcome)
     }
     const settleTimedOut = () =>
       settle({

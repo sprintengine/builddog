@@ -579,7 +579,7 @@ test('ProviderRow', async () => {
         /state\.health === 'missing' \? \(/,
         `${label} offers Install only on a definitive negative probe`,
       )
-      assert.match(source, /showStatus=\{false\}/, `${label} does not repeat the row's state inside it`)
+      assert.match(source, /status=\{/, `${label} shows an install under its row, without opening it`)
     }
 
     // The old boxed card grid is gone from the settings list.

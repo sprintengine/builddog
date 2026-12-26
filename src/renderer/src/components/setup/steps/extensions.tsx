@@ -10,7 +10,7 @@ import { useExtensionCatalogues } from '../../settings/useExtensionCatalogues'
 import { CardButton } from '../../ui/CardButton'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { setupExtensionChoices, type SetupExtensionChoice } from '../packSetupModel'
-import { SetupNote, SetupOk, SetupTick } from '../parts'
+import { SetupNote, SetupOk, SetupProblem, SetupProgressBar, SetupTick } from '../parts'
 import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
 
 // The extensions sub-step of the pack: the extensions that the official
@@ -56,15 +56,20 @@ function ExtensionsBody() {
   const choices = useMemo(() => setupExtensionChoices(catalogues.catalogues), [catalogues.catalogues])
   const [ticked, setTicked] = useSetupState<string[]>('extensions.ticked', [])
   const [failures, setFailures] = useState<string[]>([])
+  // The one being installed, so that its card says so while Done waits.
+  const [installing, setInstalling] = useState<string | null>(null)
 
   useSetupContinue(async () => {
     const wanted = choices.filter((choice) => !choice.installed && ticked.includes(choice.id))
     if (wanted.length === 0) return true
     const failed: string[] = []
+    setFailures([])
     for (const choice of wanted) {
+      setInstalling(choice.id)
       const problem = await installChoice(choice).catch((cause: unknown) => errorMessage(cause))
       if (problem !== null) failed.push(words.couldNotInstall(choice.name, problem))
     }
+    setInstalling(null)
     await refreshThirdPartyRendererModules().catch(() => undefined)
     await catalogues.reload()
     setFailures(failed)
@@ -81,14 +86,18 @@ function ExtensionsBody() {
     catalogues.catalogues.length === 0 ||
     catalogues.catalogues.every((catalogue) => catalogue.unread)
   if (choices.length === 0 && catalogues.error && !catalogues.loading)
-    return <SetupNote>{words.couldNotRead(catalogues.error)}</SetupNote>
+    return <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(catalogues.error)}</SetupProblem>
   if (choices.length === 0 && reading) return <SetupNote>{words.reading}</SetupNote>
 
   if (choices.length === 0) {
     const failure = catalogues.catalogues.find(
       (catalogue) => catalogue.kind === 'official' && catalogue.error && !catalogue.unread,
     )?.error
-    return <SetupNote>{failure ? words.couldNotRead(failure) : words.nothingYet}</SetupNote>
+    return failure ? (
+      <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(failure)}</SetupProblem>
+    ) : (
+      <SetupNote>{words.nothingYet}</SetupNote>
+    )
   }
 
   return (
@@ -104,7 +113,7 @@ function ExtensionsBody() {
               role="checkbox"
               aria-checked={on}
               aria-pressed={undefined}
-              disabled={choice.installed}
+              disabled={choice.installed || installing !== null}
               className="setup-option flex-row items-start gap-3 disabled:opacity-100"
               onClick={() => toggle(choice.id)}
             >
@@ -115,14 +124,28 @@ function ExtensionsBody() {
                   <span className="setup-row-description whitespace-normal">{choice.sentence}</span>
                 ) : null}
               </span>
-              {choice.installed ? <SetupOk>{words.installed}</SetupOk> : <SetupTick checked={on} />}
+              {choice.installed ? (
+                <SetupOk>{words.installed}</SetupOk>
+              ) : installing === choice.id ? (
+                <SetupProgressBar value={null} label={words.installing(choice.name)} />
+              ) : (
+                <SetupTick checked={on} />
+              )}
             </CardButton>
           )
         })}
       </div>
-      {failures.map((failure) => (
-        <SetupNote key={failure}>{failure}</SetupNote>
-      ))}
+      {installing !== null ? (
+        <SetupNote>{words.installing(choices.find((choice) => choice.id === installing)?.name ?? '')}</SetupNote>
+      ) : null}
+      {failures.length > 0 ? (
+        <SetupProblem>
+          {failures.map((failure) => (
+            <p key={failure}>{failure}</p>
+          ))}
+          <p>{words.pressDoneAgain}</p>
+        </SetupProblem>
+      ) : null}
     </>
   )
 }

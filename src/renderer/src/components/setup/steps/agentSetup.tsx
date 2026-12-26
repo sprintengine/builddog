@@ -11,7 +11,7 @@ import {
   readWindowAgentSetup,
 } from '../../../studio/agentSetupImport'
 import CliIcon from '../../CliIcon'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupPick, SetupRow, SetupSmallButton, SetupTick } from '../parts'
+import { SetupCard, SetupGlyphTile, SetupNote, SetupPick, SetupProblem, SetupRow, SetupTick } from '../parts'
 import { useSetupContinue, useSetupSkip, useSetupState, type SetupStep } from '../setupStep'
 
 // The setup step: which setup this computer's agents read, and, with
@@ -96,13 +96,10 @@ function AgentSetupBody() {
 
   if (!read)
     return readFailed ? (
-      <SetupNote>
-        {readFailed}{' '}
-        <SetupSmallButton quiet onClick={() => setAttempt((n) => n + 1)}>
-          {words.tryAgain}
-        </SetupSmallButton>
-      </SetupNote>
-    ) : null
+      <SetupProblem onRetry={() => setAttempt((n) => n + 1)}>{readFailed}</SetupProblem>
+    ) : (
+      <SetupNote>{words.reading}</SetupNote>
+    )
 
   return (
     <>
@@ -138,7 +135,7 @@ function AgentSetupBody() {
           })}
         </SetupCard>
       ) : null}
-      {problem ? <SetupNote>{problem}</SetupNote> : null}
+      {problem ? <SetupProblem>{problem}</SetupProblem> : null}
     </>
   )
 }

@@ -14,7 +14,7 @@ import { orderCatalogueSources } from '../../workspace/globalSurface/extensions/
 import { extensionIconProps, pluginArtwork } from '../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import { useSkillSources } from '../../workspace/globalSurface/extensions/skills/useSkillSources'
 import { setupPluginRows, type SetupPluginRow } from '../packSetupModel'
-import { SetupCard, SetupNote, SetupOk, SetupRow, SetupSmallButton } from '../parts'
+import { SetupCard, SetupNote, SetupOk, SetupProblem, SetupRow, SetupSmallButton } from '../parts'
 import type { SetupStep } from '../setupStep'
 
 // The plugins sub-step of the pack: one search over every plugin in the
@@ -120,7 +120,7 @@ function PluginsBody() {
         aria-label={words.search}
       />
       {!workspaceRoot ? <SetupNote>{words.needsProject}</SetupNote> : null}
-      {problem ? <SetupNote>{problem}</SetupNote> : null}
+      {problem ? <SetupProblem>{problem}</SetupProblem> : null}
       {rows.length > 0 ? (
         <SetupCard>
           {rows.map((row) => {
@@ -157,7 +157,15 @@ function PluginsBody() {
           })}
         </SetupCard>
       ) : failure ? (
-        <SetupNote>{words.couldNotRead(failure)}</SetupNote>
+        <SetupProblem
+          onRetry={() =>
+            sources.sourcesLoad.status === 'error'
+              ? sources.refreshSources()
+              : sources.refreshScan(OFFICIAL_PLUGINS_SKILL_SOURCE_ID)
+          }
+        >
+          {words.couldNotRead(failure)}
+        </SetupProblem>
       ) : reading ? (
         <SetupNote>{words.reading}</SetupNote>
       ) : searching ? (
