@@ -275,7 +275,7 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         assert.ok(!detected.includes(WORKTREE), 'never about the worktree it was cut into')
         const items = view.folderMenuItems(headers[0]!)
         assert.ok(items.includes('New chat in project'), 'a project with no plain row open is still a live project')
-        assert.ok(items.includes('Reveal folder'), 'and it can still be revealed')
+        assert.ok(items.includes('Reveal in Finder'), 'and it can still be revealed')
       })
       view.unmount()
     }
@@ -300,7 +300,7 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         )
         const items = view.folderMenuItems(header)
         assert.ok(items.includes('New chat in project'), 'so the header keeps its New chat')
-        assert.ok(items.includes('Reveal folder'))
+        assert.ok(items.includes('Reveal in Finder'))
         const section = header.closest('section')!
         const worktreeRow = [...section.querySelectorAll('[role="treeitem"]')].find((row) =>
           (row.textContent ?? '').includes('Perf review'),
@@ -314,7 +314,7 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         newChatCalls.length = 0
         const rowMenu = view.openRowMenu(worktreeRow)
         assert.ok(rowMenu.labels.includes('New chat in project'), 'a pruned worktree still has a project to chat in')
-        assert.ok(!rowMenu.labels.includes('Reveal folder'), 'but nothing of its own left to reveal')
+        assert.ok(!rowMenu.labels.includes('Reveal in Finder'), 'but nothing of its own left to reveal')
         rowMenu.click('New chat in project')
         assert.deepEqual(newChatCalls, [PARENT], 'and it fires into the project, not the worktree that is gone')
       })

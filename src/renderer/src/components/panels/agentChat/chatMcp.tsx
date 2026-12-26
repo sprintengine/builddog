@@ -59,6 +59,7 @@ import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import type { ChatSkillEntry } from './chatSkills'
 import { McpSignInFinish, type ChatMcpActionResult } from './mcpSignIn'
+import { isImeKey } from '../../../utils/imeKey'
 
 const words = copy.panels.agentChat.chatMcp
 
@@ -367,7 +368,7 @@ export function ChatMcpCard({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return
+              if (isImeKey(event)) return
               if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && matches.length) {
                 event.preventDefault()
                 const at = selected ? matches.indexOf(selected) : -1

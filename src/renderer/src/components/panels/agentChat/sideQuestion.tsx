@@ -27,6 +27,7 @@ import { turnPreviewText } from './turnNavigation'
 import { errorMessage } from '../../../../../shared/errors'
 import { prefixedId } from '../../../../../shared/random-id'
 import { copy } from '../../../../../shared/copy'
+import { isImeKey } from '../../../utils/imeKey'
 
 /** A side question the chat keeps, as its transcript reads it. */
 export type KeptSideQuestion = Extract<TranscriptEntry, { kind: 'sideQuestion' }>
@@ -302,7 +303,7 @@ export function SideQuestionDrawer({
             data-side-question-input="true"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event)) {
                 event.preventDefault()
                 submit()
               }

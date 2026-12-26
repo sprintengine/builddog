@@ -24,7 +24,7 @@ import { useConversationImportScan } from '../onboarding/useConversationImportSc
 import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
-import { MODAL_SURFACE_SELECTOR, Modal } from '../ui/Modal'
+import { MODAL_SURFACE_SELECTOR, Modal, questionDialogOpen } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
@@ -369,6 +369,7 @@ import { type KeybindingPlatform } from '../../commands/keybindings'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
 import { basename } from '../../utils/paths'
+import { SNOOZE_COMMAND_PREFIX } from '../../utils/workspaceSnooze'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import {
   closeTerminal,
@@ -407,7 +408,7 @@ import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/termina
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
 import { drawnSidebarChatKeys, numberedChats } from './manager/numberedChats'
 import { NO_CHATS_WANTING, railChats, type RailChat } from './sidebar/railChats'
-import { shellTakesChordFrom } from '../../commands/keyTargetGate'
+import { shellAnswerTo } from '../../commands/keyTargetGate'
 import { listenForSwipes, type SwipeDirection } from '../../utils/swipeNavigation'
 import {
   closeActiveLayoutTab,
@@ -3842,9 +3843,15 @@ export default function WorkspaceManager() {
         else if (!settingsOverlayOpen) setSidebarCollapsed(!sidebarCollapsed)
         return true
       }
-      if (commandId === 'chat.settle' || commandId === 'chat.star' || commandId === 'chat.regenerateTitle') {
-        // The chat on screen, which the sidebar settles or renames the way its
-        // row would: it owns the hand-off to the next chat and the remote ask.
+      if (
+        commandId === 'chat.settle' ||
+        commandId === 'chat.star' ||
+        commandId === 'chat.regenerateTitle' ||
+        commandId === 'chat.markUnread' ||
+        commandId.startsWith(SNOOZE_COMMAND_PREFIX)
+      ) {
+        // The chat on screen, which the sidebar settles, snoozes or renames the
+        // way its row would: it owns the hand-off to the next chat and the remote ask.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
@@ -4204,7 +4211,13 @@ export default function WorkspaceManager() {
         return
       }
       // A chord an editor or a terminal owns goes on to it (keyTargetGate.ts).
-      if (!shellTakesChordFrom(result.commandId, event.target, context.platform, event)) return
+      const answer = shellAnswerTo(result.commandId, event, context.platform, questionDialogOpen())
+      if (answer === 'leave') return
+      if (answer === 'swallow') {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
       // Ctrl+Tab inside a marked group of tabs (Settings' sections, the
       // conversations tree) steps through that group, as it always did. The
       // chat step's other keys, and every key inside the pane, step the chats.
@@ -4232,7 +4245,7 @@ export default function WorkspaceManager() {
     const onKeyUp = (event: KeyboardEvent) => {
       if (useFirstRunSetup.getState().open) return
       const result = commandDispatcherRef.current.resolveKeyUp(event, dispatcherContext(event))
-      if (result.kind !== 'matched') return
+      if (result.kind !== 'matched' || questionDialogOpen()) return
       if (runPersonCommand(result.commandId)) {
         event.preventDefault()
         event.stopPropagation()
@@ -4276,7 +4289,7 @@ export default function WorkspaceManager() {
       // navigation — in this shell they mean workspace navigation, full stop.
       event.preventDefault()
       event.stopPropagation()
-      runPersonCommand(commandId)
+      if (!questionDialogOpen()) runPersonCommand(commandId)
     }
     window.addEventListener('mouseup', onMouseUp, true)
     return () => window.removeEventListener('mouseup', onMouseUp, true)

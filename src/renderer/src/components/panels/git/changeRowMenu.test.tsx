@@ -9,9 +9,13 @@ import {
 } from './changeRowMenu'
 import type { Changelist } from '../../../../../shared/git/changelists'
 import type { GitChangeGroup, GitChangeRow } from './gitChangesModel'
-import { test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
+
+afterEach(() => vi.unstubAllGlobals())
+const onPlatform = (platform: string) => vi.stubGlobal('window', { api: { platform } })
 
 test('changeRowMenu', async () => {
+  onPlatform('darwin')
   // The row menu and the band menu, as DATA (adversarial review). They are built as arrays precisely so they can be read
   // without a DOM, and until now nothing read them.
   //
@@ -151,6 +155,16 @@ test('changeRowMenu', async () => {
     )
   }
 
+  // ── the hints are the keys of the keyboard in front of the person ───────────
+  {
+    onPlatform('linux')
+    assert.deepEqual(
+      rowMenu().flatMap((entry) => (entry.kind === 'item' && entry.shortcut ? [entry.shortcut] : [])),
+      ['Ctrl+Alt+Z', 'Ctrl+D', 'Ctrl+Down', 'Backspace', 'F2'],
+    )
+    onPlatform('darwin')
+  }
+
   // ── the hints, and only where the key works with the menu closed ─────────────
   {
     const entries = rowMenu()
@@ -160,7 +174,7 @@ test('changeRowMenu', async () => {
     assert.deepEqual(
       Object.fromEntries(hints),
       {
-        discard: '⌥⌘Z',
+        discard: '⌘⌥Z',
         'show-diff': '⌘D',
         'open-in-editor': '⌘↓',
         'delete-files': '⌫',
@@ -175,7 +189,7 @@ test('changeRowMenu', async () => {
     )
     assert.equal(
       (find(rowMenu({ untracked: true }), 'add-to-git') as { shortcut?: string }).shortcut,
-      '⌥⌘A',
+      '⌘⌥A',
       'and the untracked-only item carries its own',
     )
   }

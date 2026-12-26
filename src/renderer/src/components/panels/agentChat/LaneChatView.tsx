@@ -49,6 +49,7 @@ import { isWorkflowAgentLane, WorkflowAgentComposer } from './workflowBoard'
 import type { SubagentView } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
+import { isImeKey } from '../../../utils/imeKey'
 
 // An agent a chat's CLI spawned, read as a chat of its own: what it was asked,
 // its steps and words, and what it reported, drawn by the chat's own timeline
@@ -385,6 +386,7 @@ function LaneConversation({
         <div data-transcript-foot="">
           {questionAsked ? (
             <TranscriptQuestions
+              chat={`${workspaceId}:${owner}`}
               pendingApprovals={questions}
               onApprove={(...answer) => void respond(...answer)}
               busy={responding || !transport.capabilities.operate}
@@ -581,7 +583,7 @@ function LaneComposer({
           historyScope={key}
           onChange={write}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.key !== 'Enter' || event.shiftKey) return
+            if (isImeKey(event) || event.key !== 'Enter' || event.shiftKey) return
             event.preventDefault()
             void send()
           }}

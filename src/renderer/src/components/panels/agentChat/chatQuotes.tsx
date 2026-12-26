@@ -14,6 +14,7 @@ import { LinkButton, QuoteLinkButton } from '../../ui/LinkButton'
 import { PointerPopover } from '../../ui/PointerPopover'
 import { QuoteGlyph } from '../../ui/QuoteGlyph'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { isImeKey } from '../../../utils/imeKey'
 
 // The pieces a quote is drawn with (shared/chat-quotes.ts is what it is):
 //
@@ -255,7 +256,7 @@ export function QuoteCommentEditor({
     node.scrollTop = node.scrollHeight
   }, [])
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return
+    if (isImeKey(event)) return
     if (event.key === 'Escape') {
       event.preventDefault()
       finish(onCancel)

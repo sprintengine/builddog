@@ -73,20 +73,21 @@ test('openInEditorTargets', async () => {
   })
 
   run('the file manager is named by the OS, not by us', () => {
-    assert.equal(folderOpenTargetLabel('finder', true), 'Finder')
-    assert.equal(folderOpenTargetLabel('finder', false), 'File manager')
-    assert.equal(folderOpenTargetLabel('vscode', false), 'VS Code')
-    assert.equal(folderOpenTargetLabel('intellij', true), 'IntelliJ IDEA')
+    assert.equal(folderOpenTargetLabel('finder', 'darwin'), 'Finder')
+    assert.equal(folderOpenTargetLabel('finder', 'linux'), 'your file manager')
+    assert.equal(folderOpenTargetLabel('finder', 'win32'), 'Explorer')
+    assert.equal(folderOpenTargetLabel('vscode', 'linux'), 'VS Code')
+    assert.equal(folderOpenTargetLabel('intellij', 'darwin'), 'IntelliJ IDEA')
   })
 
   run('every editor has its product name', () => {
-    assert.equal(folderOpenTargetLabel('cursor', true), 'Cursor')
-    assert.equal(folderOpenTargetLabel('windsurf', true), 'Windsurf')
-    assert.equal(folderOpenTargetLabel('zed', true), 'Zed')
-    assert.equal(folderOpenTargetLabel('sublime', true), 'Sublime Text')
-    assert.equal(folderOpenTargetLabel('webstorm', true), 'WebStorm')
-    assert.equal(folderOpenTargetLabel('pycharm', true), 'PyCharm')
-    assert.equal(folderOpenTargetLabel('goland', true), 'GoLand')
+    assert.equal(folderOpenTargetLabel('cursor', 'darwin'), 'Cursor')
+    assert.equal(folderOpenTargetLabel('windsurf', 'darwin'), 'Windsurf')
+    assert.equal(folderOpenTargetLabel('zed', 'darwin'), 'Zed')
+    assert.equal(folderOpenTargetLabel('sublime', 'darwin'), 'Sublime Text')
+    assert.equal(folderOpenTargetLabel('webstorm', 'darwin'), 'WebStorm')
+    assert.equal(folderOpenTargetLabel('pycharm', 'darwin'), 'PyCharm')
+    assert.equal(folderOpenTargetLabel('goland', 'darwin'), 'GoLand')
   })
 
   run('only the installed editors are offered, in the shared order', () => {
@@ -105,12 +106,12 @@ test('openInEditorTargets', async () => {
 })
 
 test('every target is called by a name no other target shares', () => {
-  const labels = FOLDER_OPEN_TARGET_IDS.map((id) => folderOpenTargetLabel(id, true))
+  const labels = FOLDER_OPEN_TARGET_IDS.map((id) => folderOpenTargetLabel(id, 'darwin'))
   assert.equal(new Set(labels).size, labels.length)
-  assert.equal(folderOpenTargetLabel('vscode-insiders', true), 'VS Code Insiders')
-  assert.equal(folderOpenTargetLabel('vscodium', true), 'VSCodium')
-  assert.equal(folderOpenTargetLabel('antigravity', true), 'Antigravity')
-  assert.equal(folderOpenTargetLabel('rustrover', true), 'RustRover')
+  assert.equal(folderOpenTargetLabel('vscode-insiders', 'darwin'), 'VS Code Insiders')
+  assert.equal(folderOpenTargetLabel('vscodium', 'darwin'), 'VSCodium')
+  assert.equal(folderOpenTargetLabel('antigravity', 'darwin'), 'Antigravity')
+  assert.equal(folderOpenTargetLabel('rustrover', 'darwin'), 'RustRover')
 })
 
 test('a newer editor is offered beside its family, not at the end of the menu', () => {

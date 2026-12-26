@@ -8,7 +8,7 @@ import {
   type FolderOpenTargetAvailability,
   type FolderOpenTargetId,
 } from '../../../../shared/folder-open-targets'
-import { copy } from '../../../../shared/copy'
+import { fileManagerName } from '../../../../shared/file-manager'
 
 /**
  * The targets to offer, in the shared id order (which is also the preference
@@ -67,14 +67,11 @@ const EDITOR_LABELS: Record<Exclude<FolderOpenTargetId, 'finder'>, string> = {
   datagrip: 'DataGrip',
 }
 
-// not-copy: the name of the macOS file manager, which stays as Apple spells it.
-const FINDER = 'Finder'
-
 /**
  * What a target is called in the UI. The file manager's name belongs to the OS,
  * not to us: "Finder" is only true on macOS.
  */
-export function folderOpenTargetLabel(target: FolderOpenTargetId, isMac: boolean): string {
-  if (target === 'finder') return isMac ? FINDER : copy.workspace.openInEditorTargets.fileManager
+export function folderOpenTargetLabel(target: FolderOpenTargetId, platform: string): string {
+  if (target === 'finder') return fileManagerName(platform)
   return EDITOR_LABELS[target]
 }

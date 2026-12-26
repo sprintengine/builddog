@@ -33,7 +33,8 @@ import { TerminalMount } from '../terminal/TerminalMount'
 import { TerminalFindBar } from '../terminal/TerminalFindBar'
 import { TerminalJumpToLatest } from '../terminal/TerminalJumpToLatest'
 import { inspectLinkedPath, useTerminalPaneOverlays } from '../terminal/useTerminalPaneOverlays'
-import { hostPlatform } from '../../clientCapabilities'
+import { clientPlatform, hostPlatform } from '../../clientCapabilities'
+import { lineEditSequence } from '../../utils/terminalLineEditKeys'
 import { filesApi } from '../../studio/files'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
@@ -259,7 +260,14 @@ function PlainTerminalPanelOnItsMachine({
       if (event.type === 'keydown') {
         terminalDiagnostics.recordKeydown(event)
       }
-      return true
+      const sequence = lineEditSequence(event, {
+        mac: clientPlatform() === 'darwin',
+        fullScreen: term.buffer.active.type === 'alternate',
+      })
+      if (sequence === null) return true
+      event.preventDefault()
+      term.input(sequence)
+      return false
     })
     term.open(mount)
     // Immediately after `open()`: the WebGL addon reads `term.element`, and a

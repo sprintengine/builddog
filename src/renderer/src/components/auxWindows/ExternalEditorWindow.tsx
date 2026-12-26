@@ -1,3 +1,4 @@
+import { chordLabel } from '../../commands/chordLabel'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MonacoEditor from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
@@ -582,7 +583,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   openAnyFileRef.current = openAnyFileHere
   const openFileButton = openFileOffered ? (
     <Tooltip
-      content={appCopy.auxWindows.externalEditorWindow.openFileShortcut(isMac ? '⌘O' : 'Ctrl+O')}
+      content={appCopy.auxWindows.externalEditorWindow.openFileShortcut(chordLabel('Primary+O'))}
       placement="bottom"
     >
       <IconButton

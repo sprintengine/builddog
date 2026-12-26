@@ -89,6 +89,17 @@ export function shouldRedirectToComposer(target: EventTarget | null, doc: Docume
   return true
 }
 
+/**
+ * Whether a key or paste belongs to the open chat although a sidebar row holds
+ * the keyboard. Clicking a chat leaves the keyboard on its row, so the arrows
+ * can walk the list, and the next thing most people do is type. Not from a
+ * field or a button inside the row (a chat being renamed), nor with a menu open.
+ */
+export function chatRowPassesTyping(target: EventTarget | null, doc: Document = document): boolean {
+  if (!target || typeof (target as Element).matches !== 'function') return false
+  return (target as Element).matches('[role="treeitem"][data-row-key]') && !popupOpen(doc)
+}
+
 // What counts as a popup that is up: a menu (always a popup here), a modal
 // dialog, or the trigger of any popup saying it is expanded — which covers a
 // listbox or a popover. A listbox on its own is not one: the Git panel keeps
@@ -100,7 +111,7 @@ const OPEN_POPUP = [
 ].join(',')
 
 /** Whether an element is on screen: not in a hidden, inert or parked layer, and drawn. */
-function shown(element: Element): boolean {
+export function isOnScreen(element: Element): boolean {
   // Workspace layers kept warm off screen are `invisible`, `inert` or
   // `aria-hidden`; a pane tab not in front is the same.
   if (element.closest('[hidden], [inert], [aria-hidden="true"], .invisible')) return false
@@ -112,7 +123,7 @@ function shown(element: Element): boolean {
 function popupOpen(doc: Document): boolean {
   for (const element of doc.querySelectorAll(OPEN_POPUP)) {
     if (element.getAttribute('aria-haspopup') === 'false') continue
-    if (shown(element)) return true
+    if (isOnScreen(element)) return true
   }
   return false
 }

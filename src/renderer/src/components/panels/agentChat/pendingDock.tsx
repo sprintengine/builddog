@@ -25,6 +25,7 @@ import { withoutNoNewlineMarkers } from './toolRows/ToolRow'
 import { deriveEditHunks } from '../../../../../shared/conversation/editHunks'
 import { asRecord } from '../../../../../shared/records'
 import { useConversationTransport } from './conversationTransport'
+import { dropQuestionDraft, keepQuestionDraft, questionDraftKey, questionDraftOf } from './questionDrafts'
 import { OpenPlanButton, planIsLong, usePlanOpener } from './planCard'
 import type { ConversationApprovalDecision, ConversationQuestion } from '../../../../../shared/conversation-runtime'
 import type { CliPermissionPreset } from '../../../../../shared/cli-permission-preset'
@@ -34,6 +35,7 @@ import {
   approvalRuleCandidate,
   isPathWithinApprovalRoot,
 } from '../../../../../shared/conversation/approvalRules'
+import { isImeKey } from '../../../utils/imeKey'
 import { useClientToolOrigin } from '../../../studio/clientTools'
 import { copy } from '../../../../../shared/copy'
 
@@ -176,7 +178,14 @@ function ArrivalAnnouncement({ text }: { text: string }) {
 // A card's keys: Enter answers yes, Escape no, and `others` are the card's own.
 function cardKeys(busy: boolean, accept: () => void, refuse: () => void, others: Record<string, () => void> = {}) {
   return (event: React.KeyboardEvent): void => {
-    if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (busy || event.defaultPrevented || isImeKey(event)) return
+    // A held key answers once: a repeat would press a button again, or answer
+    // the card that comes after this one. The arrows may be held to keep moving.
+    const answers = event.key === 'Enter' || event.key === 'Escape' || (event.key in others && /^\d$/.test(event.key))
+    if (event.repeat && answers) {
+      event.preventDefault()
+      return
+    }
     // Buttons own Enter themselves; the card shortcut is only for its empty
     // focus target, so Deny or a menu trigger can never bubble into approval.
     if (event.key === 'Enter' && event.target !== event.currentTarget) return
@@ -286,6 +295,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   inSight,
   selectedId: heldSelectedId,
   onSelect,
+  chat,
 }: {
   pendingApprovals: ApprovalEntry[]
   workspaceRoot?: string
@@ -304,6 +314,8 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   /** The request that the person paged to, held by a view that acts on it too; without it the dock holds its own. */
   selectedId?: string | null
   onSelect?: (requestId: string | null) => void
+  /** The chat that asks, for keeping a half-answered question (`ConversationQuestionCard`). */
+  chat?: string
 }) {
   const entries = orderedPendingRequests(pendingApprovals).filter(
     (entry) => !placement || askedInTranscript(entry) === (placement === 'transcript'),
@@ -354,6 +366,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
               busy={busy}
               active={index === selectedIndex}
               inTranscript={placement === 'transcript'}
+              {...(chat ? { chat } : {})}
               {...(inSight ? { inSight } : {})}
             />
           ) : entry.requestKind === 'plan' ? (
@@ -378,7 +391,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
 export function TranscriptQuestions(
   props: Pick<
     React.ComponentProps<typeof ConversationPendingDock>,
-    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect'
+    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect' | 'chat'
   >,
 ) {
   return (
@@ -663,8 +676,8 @@ export function ConversationPlanCard({
 }
 
 // Structured question card, one question at a time ("1 of N" when the model
-// bundles several). Keyboard-first: 1–9 pick options, ↑↓ move, ⏎ advances or
-// submits, ⎋ dismisses. Answers submit with the ORIGINAL option labels so the
+// bundles several). Keyboard-first: 1–9 pick options, ↑↓ move, ⏎ picks the row
+// it is pressed on and, once that is picked, advances or submits, ⎋ dismisses. Answers submit with the ORIGINAL option labels so the
 // tool call round-trips; only the display strips "(Recommended)".
 //
 // Where the question takes free text, "Something else" is a row of its own,
@@ -680,6 +693,7 @@ export function ConversationQuestionCard({
   active = true,
   inTranscript = false,
   inSight,
+  chat,
 }: {
   requestId: string
   questions: ConversationQuestion[]
@@ -689,12 +703,28 @@ export function ConversationQuestionCard({
   /** The card sits at the end of the conversation rather than in the tray. */
   inTranscript?: boolean
   inSight?: () => boolean
+  /** The chat that asks, in this window: what is picked so far is kept by it (`questionDrafts.ts`). */
+  chat?: string
 }) {
-  const [stepIndex, setStepIndex] = useState(0)
-  const [selected, setSelected] = useState<Record<string, string[]>>({})
-  const [otherText, setOtherText] = useState<Record<string, string>>({})
-  const [otherPicked, setOtherPicked] = useState<Record<string, boolean>>({})
+  const { environment } = useConversationTransport()
+  const draftKey = chat ? questionDraftKey(environment.route, chat, requestId) : null
+  const [kept] = useState(() => questionDraftOf(draftKey))
+  const [stepIndex, setStepIndex] = useState(kept?.stepIndex ?? 0)
+  const [selected, setSelected] = useState<Record<string, string[]>>(kept?.selected ?? {})
+  const [otherText, setOtherText] = useState<Record<string, string>>(kept?.otherText ?? {})
+  const [otherPicked, setOtherPicked] = useState<Record<string, boolean>>(kept?.otherPicked ?? {})
+  // An answer on its way is not a draft; one that was refused is again, since
+  // the card is still there and no longer busy.
+  useEffect(() => {
+    if (draftKey && !busy) keepQuestionDraft(draftKey, { stepIndex, selected, otherText, otherPicked })
+  }, [draftKey, busy, stepIndex, selected, otherText, otherPicked])
+  const answer = (approved: boolean, answers?: Record<string, string>): void => {
+    if (draftKey) dropQuestionDraft(draftKey)
+    if (answers) onAnswer(requestId, approved, answers)
+    else onAnswer(requestId, approved)
+  }
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const optionsRef = useRef<HTMLDivElement | null>(null)
   const otherInputRef = useRef<HTMLInputElement | null>(null)
   // Set when "Something else" is picked, so the field it opens takes the caret
   // once it has rendered.
@@ -728,6 +758,8 @@ export function ConversationQuestionCard({
   }
   const currentAnswered = answerFor(question).length > 0
 
+  const optionRows = () => [...(optionsRef.current?.querySelectorAll<HTMLElement>(':scope > button') ?? [])]
+
   const toggleOther = (): void => {
     const next = !otherPicked[question.question]
     focusOtherInput.current = next
@@ -749,16 +781,22 @@ export function ConversationQuestionCard({
     })
   }
 
-  const moveSelection = (delta: number): void => {
-    if (question.multiSelect || question.options.length === 0) return
+  // The arrows step through the options, from the row with the keyboard or else
+  // the one picked, and the keyboard goes with them, so that Enter then acts on
+  // the row that shows. In a choose-one question each step is the pick; where
+  // several may be picked it only moves, and Space or Enter picks.
+  const step = (delta: -1 | 1): void => {
+    const rows = optionRows()
+    const labels = question.options.map((option) => option.label)
+    const count = question.multiSelect ? rows.length : labels.length
+    if (count === 0) return
+    const focused = rows.indexOf(document.activeElement as HTMLElement)
+    const from = focused >= 0 ? focused : picks[0] ? labels.indexOf(picks[0]) : -1
+    const to = delta > 0 ? (from + 1 < count ? from + 1 : 0) : from > 0 ? from - 1 : count - 1
+    rows[to]?.focus()
+    if (question.multiSelect) return
     setOtherPicked((current) => ({ ...current, [question.question]: false }))
-    setSelected((current) => {
-      const currentPicks = current[question.question] ?? []
-      const labels = question.options.map((option) => option.label)
-      const index = currentPicks[0] ? labels.indexOf(currentPicks[0]) : -1
-      const next = labels[(index + delta + labels.length) % labels.length]
-      return next ? { ...current, [question.question]: [next] } : current
-    })
+    setSelected((current) => ({ ...current, [question.question]: [labels[to]] }))
   }
 
   const advance = (): void => {
@@ -769,17 +807,29 @@ export function ConversationQuestionCard({
     }
     const answers: Record<string, string> = {}
     for (const target of questions) answers[target.question] = answerFor(target)
-    onAnswer(requestId, true, answers)
+    answer(true, answers)
   }
 
-  // The digits pick the options, and the one after them "Something else".
+  // Enter picks the row that it is pressed on, as a click does; on a row that is
+  // already picked it goes on, rather than taking the pick back.
+  const onRowEnter = (picked: boolean, goOn: () => void) => (event: React.KeyboardEvent) => {
+    if (!picked || event.key !== 'Enter' || event.repeat || isImeKey(event)) return
+    event.preventDefault()
+    goOn()
+  }
+
+  // The digits pick the options, and the one after them "Something else". The
+  // keyboard goes to the row, so that Enter does not act on the one it left.
   const rowKeys = [
-    ...question.options.map((option) => () => toggleOption(option.label)),
+    ...question.options.map((option, index) => () => {
+      optionRows()[index]?.focus()
+      toggleOption(option.label)
+    }),
     ...(offersOther ? [toggleOther] : []),
   ].slice(0, 9)
-  const next = () => moveSelection(1)
-  const previous = () => moveSelection(-1)
-  const handleKeyDown = cardKeys(busy, advance, () => onAnswer(requestId, false), {
+  const next = () => step(1)
+  const previous = () => step(-1)
+  const handleKeyDown = cardKeys(busy, advance, () => answer(false), {
     ...Object.fromEntries(rowKeys.map((pick, index) => [`${index + 1}`, pick])),
     ArrowDown: next,
     ArrowRight: next,
@@ -798,7 +848,7 @@ export function ConversationQuestionCard({
       fullHeight={inTranscript}
       actions={
         <>
-          <GhostButton onClick={() => onAnswer(requestId, false)} disabled={busy}>
+          <GhostButton onClick={() => answer(false)} disabled={busy}>
             {copy.panels.agentChat.pendingDock.dismiss}
           </GhostButton>
           <OutlineButton size="sm" onClick={advance} disabled={busy || !currentAnswered}>
@@ -812,6 +862,7 @@ export function ConversationQuestionCard({
         <ConversationMarkdown size="compact" text={question.question} />
       </div>
       <div
+        ref={optionsRef}
         role={question.multiSelect ? 'group' : 'radiogroup'}
         aria-label={question.header ?? plainInlineText(question.question)}
         className="flex flex-col px-2 pt-1"
@@ -831,6 +882,7 @@ export function ConversationQuestionCard({
               selected={checked}
               disabled={busy}
               onClick={() => toggleOption(option.label)}
+              onKeyDown={onRowEnter(checked, advance)}
               // The marker says what kind of answer this is — a radio for one, a
               // box for several — not which digit picks it. The digits still
               // work; a numbered square on every row was a key hint by another
@@ -864,6 +916,9 @@ export function ConversationQuestionCard({
             selected={otherOpen}
             disabled={busy}
             onClick={toggleOther}
+            onKeyDown={onRowEnter(otherOpen, () =>
+              otherText[question.question]?.trim() ? advance() : otherInputRef.current?.focus(),
+            )}
             icon={
               <span className="mt-0.5 flex shrink-0">
                 {question.multiSelect ? <CheckboxBox checked={otherOpen} /> : <RadioMark checked={otherOpen} />}
@@ -891,7 +946,7 @@ export function ConversationQuestionCard({
               // The card's container hotkeys (digits pick options, arrows move)
               // must not fire while typing a free-text answer.
               event.stopPropagation()
-              cardKeys(busy, advance, () => onAnswer(requestId, false))(event)
+              cardKeys(busy, advance, () => answer(false))(event)
             }}
             placeholder={copy.panels.agentChat.pendingDock.yourAnswer}
             disabled={busy}

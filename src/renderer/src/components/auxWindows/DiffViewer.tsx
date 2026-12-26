@@ -1,3 +1,4 @@
+import { chordLabel } from '../../commands/chordLabel'
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { DiffOnMount } from '@monaco-editor/react'
 import type { DiffEditorHandle } from './diffEditorHandle'
@@ -1602,12 +1603,7 @@ export function DiffSourceViewer({
             {/* An agent's new tour, waiting: at the front of the band, where a
                 narrow window cannot clip it off. */}
             {tour.offerChip}
-            <Tooltip
-              content={appCopy.auxWindows.diffViewer.previousChange(
-                isMac ? '⇧F7' : appCopy.auxWindows.diffViewer.shiftF7,
-              )}
-              placement="bottom"
-            >
+            <Tooltip content={appCopy.auxWindows.diffViewer.previousChange(chordLabel('Shift+F7'))} placement="bottom">
               <ToolbarButton
                 ariaLabel={appCopy.auxWindows.diffViewer.previousChange2}
                 disabled={noFiles}
@@ -1628,7 +1624,7 @@ export function DiffSourceViewer({
             <ToolbarDivider />
             {/* The FILE steppers, as opposed to the change steppers beside them. */}
             <Tooltip
-              content={appCopy.auxWindows.diffViewer.previousFile(isMac ? '⌘↑' : appCopy.auxWindows.diffViewer.ctrlUp)}
+              content={appCopy.auxWindows.diffViewer.previousFile(chordLabel('Primary+ArrowUp'))}
               placement="bottom"
             >
               <ToolbarButton
@@ -1640,7 +1636,7 @@ export function DiffSourceViewer({
               </ToolbarButton>
             </Tooltip>
             <Tooltip
-              content={appCopy.auxWindows.diffViewer.nextFile(isMac ? '⌘↓' : appCopy.auxWindows.diffViewer.ctrlDown)}
+              content={appCopy.auxWindows.diffViewer.nextFile(chordLabel('Primary+ArrowDown'))}
               placement="bottom"
             >
               <ToolbarButton

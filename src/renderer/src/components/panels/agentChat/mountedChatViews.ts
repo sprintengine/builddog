@@ -32,6 +32,10 @@ export type MountedChatView = {
   openFind?: () => void
   /** Put the keyboard in the composer (`terminal.focus`, pressed from a terminal). */
   focusComposer?: () => void
+  /** Put a character typed elsewhere into the composer; whether it took it. */
+  takeTyping?: (event: KeyboardEvent) => boolean
+  /** The same for a paste, with what the event carried. */
+  takePaste?: (data: DataTransfer | null) => boolean
   /** Set a quote into the composer where its caret is, and put the keyboard there. */
   insertQuote?: (text: string) => void
   /**
@@ -238,6 +242,23 @@ export function focusChatComposer(workspaceId: string, showChat?: (agentId: stri
   view.focusComposer()
   requestAnimationFrame(() => view.focusComposer?.())
   return true
+}
+
+/**
+ * The chat that typing on a sidebar row goes to: the open one, unless a New
+ * chat covers it, since the person would then be typing where they cannot see.
+ */
+const chatToTypeInto = () =>
+  newChatComposers.some((composer) => composer.isShown()) ? undefined : activeWorkspaceView()
+
+/** Put a character typed on a chat's row into the open chat's composer; whether it took it. */
+export function typeIntoOpenChat(event: KeyboardEvent): boolean {
+  return chatToTypeInto()?.takeTyping?.(event) ?? false
+}
+
+/** Hand a paste made on a chat's row to the open chat's composer; whether it took it. */
+export function pasteIntoOpenChat(data: DataTransfer | null): boolean {
+  return chatToTypeInto()?.takePaste?.(data) ?? false
 }
 
 /** The mounted view of one chat, if this window draws it. */

@@ -18,6 +18,7 @@ import { TruncatedText } from './TruncatedText'
 import { modalSurfaceAbove } from './Modal'
 import { FOCUS_RING_INSET_CLASS } from './tokens'
 import { copy as appCopy } from '../../../../shared/copy'
+import { isImeKey } from '../../utils/imeKey'
 
 type DrawerLifecycle = 'closed' | 'entering' | 'open' | 'closing'
 
@@ -207,7 +208,12 @@ function DrawerRoot({
       return root ? listenForContainedEscape(root, onClose) : undefined
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !modalSurfaceAbove(panelRef.current)) {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !isImeKey(event) &&
+        !modalSurfaceAbove(panelRef.current)
+      ) {
         event.preventDefault()
         event.stopPropagation()
         onClose()

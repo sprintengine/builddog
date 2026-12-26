@@ -53,6 +53,7 @@ import {
   Spinner,
   Tooltip,
 } from '../../ui'
+import { isImeKey } from '../../../utils/imeKey'
 
 const words = copy.panels.agentChat.chatSkills
 
@@ -354,7 +355,7 @@ export function ChatSkillsCard({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return
+              if (isImeKey(event)) return
               if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && flat.length) {
                 event.preventDefault()
                 const delta = event.key === 'ArrowDown' ? 1 : -1

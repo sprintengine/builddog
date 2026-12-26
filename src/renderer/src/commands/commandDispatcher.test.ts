@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { RendererCommandDispatcher, type CommandDispatcherKeyEvent } from './commandDispatcher'
+import { keyFromEvent, RendererCommandDispatcher, type CommandDispatcherKeyEvent } from './commandDispatcher'
 import { COMMAND_REGISTRY } from './commandRegistry'
 import type { KeybindingSettings } from '../../../shared/workspace'
 import type { CommandContribution } from './types'
@@ -800,4 +800,66 @@ test('a key typed with AltGr off macOS is a character, not Primary+Alt', () => {
   assert.equal(dispatcher.resolve(altGr('~', 'BracketRight'), { ...context, now: 10 }).kind, 'unmatched')
   const pressed = dispatcher.resolve({ key: 'e', code: 'KeyE', ctrlKey: true, altKey: true }, { ...context, now: 20 })
   assert.equal(pressed.kind === 'matched' ? pressed.commandId : null, 'pane.maximise', 'Ctrl+Alt+E still maximises')
+})
+
+test('the first key of a chord held down waits for the second, rather than being it', () => {
+  const dispatcher = new RendererCommandDispatcher()
+  const context = {
+    activeScopes: ['global'] as const,
+    platform: 'linux' as const,
+    commands: [
+      { id: 'demo.open', title: 'Open', category: 'Demo', scopes: ['global'], defaultKeybindings: ['G then O'] },
+    ] satisfies CommandContribution[],
+  }
+  assert.equal(dispatcher.resolve({ key: 'g', code: 'KeyG' }, { ...context, now: 0 }).kind, 'pending')
+  assert.equal(dispatcher.resolve({ key: 'g', code: 'KeyG', repeat: true }, { ...context, now: 300 }).kind, 'pending')
+  assert.equal(dispatcher.resolve({ key: 'o', code: 'KeyO' }, { ...context, now: 500 }).kind, 'matched')
+})
+
+// One press of a key, by its place on the board and what it types there.
+const press = (
+  code: string,
+  key: string,
+  held: Partial<CommandDispatcherKeyEvent> = {},
+): CommandDispatcherKeyEvent => ({
+  code,
+  key,
+  ...held,
+})
+const cmd = { metaKey: true }
+
+test('on AZERTY a shortcut is the letter printed on the key', () => {
+  assert.equal(keyFromEvent(press('KeyQ', 'a', cmd)), 'a')
+  assert.equal(keyFromEvent(press('KeyA', 'q', cmd)), 'q')
+  // M sits where an American board has the semicolon, and the comma where it has M.
+  assert.equal(keyFromEvent(press('Semicolon', 'm', cmd)), 'm')
+  assert.equal(keyFromEvent(press('KeyM', ',', cmd)), ',')
+  // The digits need Shift there, and are read by their place.
+  assert.equal(keyFromEvent(press('Digit1', '&', cmd)), '1')
+  // Option types a sign, so the key is known by what it typed alone.
+  keyFromEvent(press('KeyQ', 'a'))
+  assert.equal(keyFromEvent(press('KeyQ', 'æ', { ...cmd, altKey: true })), 'a')
+  assert.equal(keyFromEvent(press('KeyQ', 'A', { ...cmd, shiftKey: true })), 'a')
+})
+
+test('on Dvorak the comma opens Settings and does not close the tab', () => {
+  assert.equal(keyFromEvent(press('KeyW', ',', cmd)), ',')
+  assert.equal(keyFromEvent(press('Comma', 'w', cmd)), 'w')
+  assert.equal(keyFromEvent(press('Equal', ']', cmd)), ']')
+  keyFromEvent(press('Equal', ']'))
+  assert.equal(keyFromEvent(press('Equal', '}', { ...cmd, shiftKey: true })), ']')
+})
+
+test('on a Cyrillic keyboard a key is the letter in its place, and Option on a Mac does not hide it', () => {
+  assert.equal(keyFromEvent(press('KeyK', 'л')), 'k')
+  assert.equal(keyFromEvent(press('KeyK', 'л', cmd)), 'k')
+  assert.equal(keyFromEvent(press('KeyB', 'и', { ...cmd, altKey: true })), 'b')
+  assert.equal(keyFromEvent(press('KeyB', '∫', { ...cmd, altKey: true })), 'b')
+  assert.equal(keyFromEvent(press('Comma', 'б', cmd)), ',')
+})
+
+test('Shift does not change which mark a German key is', () => {
+  keyFromEvent(press('Period', '.'))
+  assert.equal(keyFromEvent(press('Period', ':', { ctrlKey: true, shiftKey: true })), '.')
+  assert.equal(keyFromEvent(press('KeyY', 'z', cmd)), 'z')
 })

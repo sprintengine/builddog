@@ -162,8 +162,7 @@ const RECORDER_IGNORED_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'OS', 
 
 export type RecorderKeyEvent = {
   key: string
-  /** Physical key code (e.g. `Slash`). Used for the key identity so it matches
-   *  the dispatcher, which normalizes off `code` rather than the shifted key. */
+  /** Physical key code (e.g. `Slash`), for the keys that the dispatcher reads by their place. */
   code?: string
   ctrlKey: boolean
   metaKey: boolean
@@ -174,7 +173,8 @@ export type RecorderKeyEvent = {
 /**
  * Convert a recorder keydown into a canonical chord, or null when the press is
  * a lone modifier / unparseable. The key identity comes from the dispatcher's
- * `keyFromEvent` (physical `code`), so e.g. Shift+/ records as `shift+/` and
+ * `keyFromEvent`, so the key printed A records as `a` on every keyboard, and
+ * Shift+/ records as `shift+/` and
  * resolves at dispatch instead of saving the unmatched shifted char `?`. The
  * platform's primary accelerator (Cmd on macOS, Ctrl elsewhere) maps to the
  * abstract `Primary` modifier so recorded chords match the registry convention

@@ -1,3 +1,4 @@
+import { chordLabel } from '../../commands/chordLabel'
 import React, { type JSX } from 'react'
 
 import { ScheduleGlyph } from '../AppIcons'
@@ -580,7 +581,6 @@ export function CliModelPopoverSurface({
   ]
   const activeRail = searching ? null : activeFilter
   const railNote = activeRail === null ? null : groupNote?.(activeRail as AgentCli)
-  const chordModifier = quickSelectModifier()
 
   return (
     <div
@@ -672,7 +672,6 @@ export function CliModelPopoverSurface({
                 selected={isSelected(entry.row)}
                 active={activeIndex === index}
                 chord={index < QUICK_SELECT_LIMIT ? index + 1 : undefined}
-                chordModifier={chordModifier}
                 chordShown={chordsShown && index < QUICK_SELECT_LIMIT}
                 showId={repeatedNames.has(entry.row.name)}
                 showProvider={searching || activeFilter === FAVOURITES_FILTER}
@@ -819,7 +818,6 @@ const ModelRowView = React.memo(function ModelRowView({
   selected,
   active,
   chord,
-  chordModifier,
   chordShown,
   showId,
   showProvider,
@@ -835,7 +833,6 @@ const ModelRowView = React.memo(function ModelRowView({
   /** The keyboard highlight: this row is the search field's `aria-activedescendant`. */
   active: boolean
   chord?: number
-  chordModifier: string
   /** Whether the key hint is drawn. Its room is kept either way, so the row does not move. */
   chordShown: boolean
   /** True while another row in the list has the same name, so the id tells them apart. */
@@ -906,8 +903,7 @@ const ModelRowView = React.memo(function ModelRowView({
         <kbd
           className={`shrink-0 rounded-xs bg-[color:var(--bg-active)] px-1 font-mono text-micro tracking-wide text-[color:var(--text-subtle)] ${chordShown ? '' : 'invisible'}`}
         >
-          {chordModifier}
-          {chord}
+          {chordLabel(`Primary+${chord}`)}
         </kbd>
       ) : null}
       {row.recent ? null : (
@@ -960,15 +956,6 @@ const ModelRowView = React.memo(function ModelRowView({
     </div>
   )
 })
-
-// The chord the rows advertise. Cmd on macOS, Ctrl elsewhere — the handler
-// accepts either, so a mislabelled platform is cosmetic, not a dead shortcut.
-// Read per render, never once at module load: preload publishes `window.api`
-// after this module is first evaluated, so a module constant freezes on the
-// wrong platform for the life of the session.
-function quickSelectModifier(): string {
-  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : copy.ui.cliModelPicker.ctrl
-}
 
 // Whether Cmd or Ctrl is down, which is when the rows show their key hints.
 // Heard on the window as the event goes down, because the search field stops

@@ -1,5 +1,6 @@
 // The composer's buttons and its context menu.
 
+import { chordLabel } from '../../../commands/chordLabel'
 import React from 'react'
 import { SendButton, IconButton, ContextMenu, MenuItem, MenuDivider } from '../../ui'
 import { copy } from '../../../../../shared/copy'
@@ -7,7 +8,7 @@ import { copy } from '../../../../../shared/copy'
 // Menu shortcut hints use the platform's own editing chords, so the composer
 // menu teaches the keyboard path instead of inventing one.
 export function editingShortcut(platform: string, key: string): string {
-  return platform === 'darwin' ? `⌘${key}` : `Ctrl+${key}`
+  return chordLabel(`Primary+${key}`, platform)
 }
 
 // The composer's action (30px): the accent-filled send, or a neutral stop

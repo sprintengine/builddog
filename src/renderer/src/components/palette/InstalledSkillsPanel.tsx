@@ -1,3 +1,4 @@
+import { revealLabel } from '../../utils/revealLabel'
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import type { InstalledSkill, InstalledSkillsInput, InstalledSkillsResult } from '../../../../shared/installed-skills'
@@ -381,7 +382,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                 {appCopy.palette.installedSkillsPanel.useInAgent}
               </OutlineButton>
               <GhostButton disabled={busy} onClick={() => void run(() => window.api.showItemInFolder(detail.path))}>
-                {appCopy.palette.installedSkillsPanel.showFolder}
+                {revealLabel(hostPlatform())}
               </GhostButton>
               <GhostButton tone="danger" disabled={busy || !detail.removable} onClick={() => setConfirmRemove(true)}>
                 {appCopy.palette.installedSkillsPanel.remove}

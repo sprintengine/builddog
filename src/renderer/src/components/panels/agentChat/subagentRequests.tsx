@@ -59,6 +59,7 @@ function ChildRequests({
         </span>
       </p>
       <ConversationPendingDock
+        chat={`${workspaceId}:${subagent.id}`}
         pendingApprovals={pending}
         onApprove={respond}
         // A pairing that may only follow sees what is asked, and cannot answer.

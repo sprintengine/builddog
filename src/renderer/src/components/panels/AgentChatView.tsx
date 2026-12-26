@@ -268,6 +268,7 @@ import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import {
   forwardPasteToComposer,
   isEditableElement,
+  isOnScreen,
   shouldRedirectToComposer,
   typedCharacter,
 } from './agentChat/typeToComposer'
@@ -454,7 +455,7 @@ import {
   DICTATE_COMMAND,
   type ChatQuoteMemory,
 } from './agentChat/mountedChatViews'
-import { useChatFind } from './agentChat/useChatFind'
+import { useChatFind, type ChatFind } from './agentChat/useChatFind'
 import { FindBar } from '../find/FindBar'
 import { ContextWindowNotice } from './agentChat/ContextWindowNotice'
 import { buildModelGroups } from './agentChat/modelGroups'
@@ -462,6 +463,7 @@ import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 import { customAgentCli } from '../../../../shared/custom-agents'
 import { useServerClock } from '../../studio/serverClock'
+import { isImeKey } from '../../utils/imeKey'
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -3997,38 +3999,51 @@ function ConversationChatBodyAt({
   composerEditableRef.current = () => {
     if (composerInputDisabled || replay !== null) return null
     const editable = shellRef.current?.querySelector<HTMLElement>('[data-composer-field] .cm-content') ?? null
-    // Hidden while the chat moves to another machine or takes no messages.
-    return editable && isEditableElement(editable) && !editable.closest('.hidden, [hidden]') ? editable : null
+    // Hidden while the chat moves to another machine or takes no messages, and
+    // off screen while a terminal's tab or a page covers the chat.
+    return editable && isEditableElement(editable) && !editable.closest('.hidden') && isOnScreen(editable)
+      ? editable
+      : null
   }
   // On the shell through React rather than bound once at mount: the view
   // first renders a shell of its own while the chat is loading, and this one
   // arrives later.
+  // What the composer takes of a key or a paste that was pressed elsewhere: in
+  // this chat's shell below, or on a chat's row in the sidebar
+  // (`mountedChatViews.ts`). Each says whether it took it.
+  const takeTyping = useCallback((event: KeyboardEvent): boolean => {
+    const text = typedCharacter(event)
+    return Boolean(text && composerEditableRef.current() && typeIntoComposerRef.current(text))
+  }, [])
+  const takePaste = useCallback((data: DataTransfer | null): boolean => {
+    const editable = composerEditableRef.current()
+    if (!editable) return false
+    composerRef.current?.focus()
+    if (data && forwardPasteToComposer(editable, data)) return true
+    // A paste whose text the event did not carry (the clipboard bridge's
+    // case): read it, as the bridge does for the composer itself.
+    void window.api
+      .clipboardReadText()
+      .then((text) => {
+        if (text && editable.isConnected) pasteIntoComposer(editable, text)
+      })
+      .catch(() => undefined)
+    return true
+  }, [])
+  const findTakesKeyRef = useRef<ChatFind['takeKey']>(() => false)
   const redirectHandlers = useMemo<React.HTMLAttributes<HTMLDivElement>>(
     () => ({
       onKeyDown: (event) => {
         if (event.defaultPrevented) return
-        const text = typedCharacter(event.nativeEvent)
-        if (!text || !shouldRedirectToComposer(event.target) || !composerEditableRef.current()) return
-        if (typeIntoComposerRef.current(text)) event.preventDefault()
+        if (findTakesKeyRef.current(event)) event.preventDefault()
+        else if (shouldRedirectToComposer(event.target) && takeTyping(event.nativeEvent)) event.preventDefault()
       },
       onPaste: (event) => {
         if (event.defaultPrevented || !shouldRedirectToComposer(event.target)) return
-        const editable = composerEditableRef.current()
-        if (!editable) return
-        composerRef.current?.focus()
-        event.preventDefault()
-        if (event.clipboardData && forwardPasteToComposer(editable, event.clipboardData)) return
-        // A paste whose text the event did not carry (the clipboard bridge's
-        // case): read it, as the bridge does for the composer itself.
-        void window.api
-          .clipboardReadText()
-          .then((text) => {
-            if (text && editable.isConnected) pasteIntoComposer(editable, text)
-          })
-          .catch(() => undefined)
+        if (takePaste(event.clipboardData)) event.preventDefault()
       },
     }),
-    [],
+    [takeTyping, takePaste],
   )
   const chatFind = useChatFind({
     rows: timelineRows,
@@ -4039,6 +4054,8 @@ function ConversationChatBodyAt({
     pauseFollowing,
     focusFallback: () => composerRef.current?.focus(),
   })
+  // Playing back, the bar is not drawn.
+  findTakesKeyRef.current = (event) => replay === null && chatFind.takeKey(event)
   const openChatFind = chatFind.openFind
   // Export chat asks this before it offers itself: a chat with no message has
   // nothing to export. Earlier pages not read in yet are messages too.
@@ -4093,6 +4110,8 @@ function ConversationChatBodyAt({
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
         focusComposer: () => composerRef.current?.focus(),
+        takeTyping,
+        takePaste,
         openSideQuestion: () => openSideQuestionRef.current(),
         toggleDictation: () => dictationRef.current?.pressFromShortcut(),
         ensureSession: () => ensureSessionRef.current(),
@@ -4111,7 +4130,7 @@ function ConversationChatBodyAt({
             }
           : {}),
       }),
-    [workspaceId, agentId, stepTurn, openChatFind, exportable, exportsFromView],
+    [workspaceId, agentId, stepTurn, openChatFind, takeTyping, takePaste, exportable, exportsFromView],
   )
   const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel, quoteShortcutLabel] = useMemo(
     () =>
@@ -4850,6 +4869,7 @@ function ConversationChatBodyAt({
     () =>
       questions.length > 0 ? (
         <TranscriptQuestions
+          chat={`${workspaceId}:${agentId}`}
           pendingApprovals={questions}
           onApprove={answerQuestion}
           // Read-only: the question is shown, not answerable.
@@ -4860,7 +4880,7 @@ function ConversationChatBodyAt({
           onSelect={setSelectedRequestId}
         />
       ) : null,
-    [questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
+    [workspaceId, agentId, questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
   )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (a long-lived
@@ -6566,7 +6586,7 @@ function ConversationChatBodyAt({
                     onSelectionChange={moveComposerCaret}
                     onContextMenu={(event, field) => void openComposerMenu(event, field)}
                     onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing) return
+                      if (isImeKey(event)) return
                       if (contextPicker.handleKeyDown(event)) return
                       // Paste with Shift keeps a long paste as words. Read here,
                       // since a Mac hands the page no paste for this chord.

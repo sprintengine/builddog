@@ -1,3 +1,5 @@
+import { hostPlatform } from '../../clientCapabilities'
+import { revealLabel } from '../../utils/revealLabel'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { EMPTY_CHAT_TEMPLATE } from '../../../../shared/layouts/templates'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -834,7 +836,7 @@ export default function WorktreeManager({
                     items={[
                       {
                         id: 'reveal',
-                        label: appCopy.worktree.worktreeManager.revealInFileManager,
+                        label: revealLabel(hostPlatform()),
                         onSelect: () => void handleReveal(row),
                         disabled: formDisabled || !canUsePath,
                       },

@@ -1,5 +1,5 @@
-import { clientSupports } from '../clientCapabilities'
-import { normalizeKeybinding } from './keybindings'
+import { clientPlatform, clientSupports } from '../clientCapabilities'
+import { normalizeKeybinding, parseKeybinding } from './keybindings'
 
 // The default chords a browser tab keeps for itself (phase 9 spec, 4.2;
 // decision R54). In a browser tab the browser sees a chord before the page:
@@ -63,14 +63,26 @@ function swap(chord: string): string | null {
   return workspace ? canonical(`Alt+${workspace[1]}`) : chord
 }
 
+/**
+ * A default written with Meta is a Mac's alone: elsewhere that is the Windows
+ * key, which the system keeps, and the shortcut lists would name a key that a
+ * PC does not have. A platform that is not known yet drops nothing.
+ */
+function macOnly(chord: string): boolean {
+  const parsed = parseKeybinding(chord)
+  return parsed.ok && parsed.chord.strokes.some((stroke) => stroke.modifiers.includes('meta'))
+}
+
 /** A command's default chords as this shell can actually receive them. */
 export function defaultKeybindingsHere(
   defaults: readonly string[],
   browserTab: boolean = !clientSupports('app-menu'),
+  platform: string = clientPlatform(),
 ): readonly string[] {
-  if (!browserTab) return defaults
+  const here = platform === '' || platform === 'darwin' ? defaults : defaults.filter((chord) => !macOnly(chord))
+  if (!browserTab) return here
   const swapped: string[] = []
-  for (const chord of defaults) {
+  for (const chord of here) {
     const next = swap(chord)
     if (next !== null && !swapped.includes(next)) swapped.push(next)
   }

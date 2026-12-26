@@ -32,6 +32,7 @@ import { OverlaySurfaceContext } from './overlaySurface'
 import { TruncatedText } from './TruncatedText'
 import { FOCUS_RING_INSET_CLASS, OVERLAY_SHELL_CLASS, overlayWidthStyle, type OverlayWidth } from './tokens'
 import { copy } from '../../../../shared/copy'
+import { isImeKey } from '../../utils/imeKey'
 
 type ModalProps = {
   open: boolean
@@ -78,6 +79,8 @@ type ModalProps = {
    * blur over a streaming terminal). Over a terminal it stays the plain tone.
    */
   backdrop?: 'plain' | 'glass'
+  /** The dialog asks something and waits for the answer (`questionDialogOpen`). */
+  asks?: boolean
 }
 
 /**
@@ -90,6 +93,18 @@ type ModalProps = {
  * retyped at each call site.
  */
 export const MODAL_SURFACE_SELECTOR = '[role="dialog"][aria-modal="true"]'
+
+/**
+ * Marks a dialog that asks the person something and waits for the answer: a
+ * confirmation, a choice or a name to type. Until it is answered no shortcut
+ * of the app acts, since what it acted on would be behind the question.
+ */
+const QUESTION_DIALOG_ATTRIBUTE = 'data-question-dialog'
+
+/** Whether such a dialog is up. */
+export function questionDialogOpen(): boolean {
+  return document.querySelector(`[${QUESTION_DIALOG_ATTRIBUTE}]`) !== null
+}
 
 /**
  * Whether another modal surface is stacked over `panel`. Escape belongs to the
@@ -124,6 +139,7 @@ export function Modal({
   contained = false,
   takeFocus = true,
   backdrop = 'plain',
+  asks = false,
 }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
@@ -215,7 +231,7 @@ export function Modal({
       // stacked over this one (a confirm) takes it before this one does.
       // Marking it handled here keeps the dialog below from taking the same
       // press once this one has gone.
-      if (event.key === 'Escape' && !event.defaultPrevented && !modalSurfaceAbove(ref.current)) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !isImeKey(event) && !modalSurfaceAbove(ref.current)) {
         event.preventDefault()
         onClose()
       }
@@ -272,6 +288,8 @@ export function Modal({
           // dialog leaves the rest of the app reachable, so claiming
           // `aria-modal` would tell a screen reader the opposite of the truth.
           aria-modal={contained ? undefined : 'true'}
+          // One bounded by its panel leaves the rest of the app in use.
+          {...(asks && !contained ? { [QUESTION_DIALOG_ATTRIBUTE]: '' } : {})}
           aria-labelledby={labelledBy}
           aria-label={label}
           tabIndex={-1}

@@ -8,6 +8,7 @@ import { OVERLAY_SURFACE_CLASS } from '../ui/tokens'
 import { placeQuoteToolbar, type SelectionAnchor } from '../panels/agentChat/quoteSelection'
 import type { DiffChatSelection } from './diffToChat'
 import { copy } from '../../../../shared/copy'
+import { isImeKey } from '../../utils/imeKey'
 
 // "Add to chat" over a selection in the diff: lines selected on either side
 // raise a small toolbar under them, with a field for what to ask about them
@@ -193,7 +194,7 @@ export function DiffChatToolbar({
         value={note}
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          if (event.key === 'Enter' && !isImeKey(event)) {
             event.preventDefault()
             void send()
           }

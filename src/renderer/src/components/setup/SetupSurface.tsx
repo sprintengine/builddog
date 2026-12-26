@@ -10,6 +10,7 @@ import { SetupProblem } from './parts'
 import { leaveFirstRunSetup } from './firstRunSetup'
 import { SetupFrameContext, type SetupContinueHandler, type SetupSkipHandler, type SetupStepId } from './setupStep'
 import { SETUP_CORE_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
+import { isImeKey } from '../../utils/imeKey'
 
 // First-run setup's frame. A painting fills the window, and a cream card on
 // top of it holds the step: its headline, its one sentence, its choices, and a
@@ -243,8 +244,7 @@ export default function SetupSurface() {
   const onKeyDown = (event: React.KeyboardEvent) => {
     // Nothing that is pressed in setup reaches the app underneath it.
     event.stopPropagation()
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.nativeEvent.isComposing)
-      return
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isImeKey(event)) return
     if (isTypingIn(event.target)) return
     if (event.key === 'Enter' || event.key === 'ArrowRight') {
       if (event.key === 'Enter' && focusedControlTakesEnter(event.target)) return

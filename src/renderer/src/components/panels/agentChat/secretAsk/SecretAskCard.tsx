@@ -13,6 +13,7 @@ import { useResidentChat } from '../../../residents/residentChat'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { useConversationTransport, type ConversationTransport } from '../conversationTransport'
 import { secretAskCall } from '../turnFolds'
+import { isImeKey } from '../../../../utils/imeKey'
 
 // A password, a key or another secret that the chat's agent asks the person
 // for (Studio's `secret.ask`), drawn where the call is. The ask and its answer
@@ -171,7 +172,7 @@ export function SecretAskBody({
         setProblem(null)
       }}
       onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+        if (event.key !== 'Enter' || isImeKey(event)) return
         event.preventDefault()
         save()
       }}

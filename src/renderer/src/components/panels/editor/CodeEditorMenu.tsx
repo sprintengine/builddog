@@ -1,3 +1,4 @@
+import { chordLabel } from '../../../commands/chordLabel'
 import type { OnMount } from '@monaco-editor/react'
 import React from 'react'
 
@@ -104,23 +105,23 @@ export function CodeEditorMenu({
     >
       <MenuItem
         disabled={!at.hasSelection}
-        shortcut={`${editorModifier()}X`}
+        shortcut={chordLabel('Primary+X')}
         onClick={() => runEditorAction('editor.action.clipboardCutAction')}
       >
         {appCopy.panels.editorPanel.cut}
       </MenuItem>
       <MenuItem
         disabled={!at.hasSelection}
-        shortcut={`${editorModifier()}C`}
+        shortcut={chordLabel('Primary+C')}
         onClick={() => runEditorAction('editor.action.clipboardCopyAction')}
       >
         {appCopy.panels.editorPanel.copy}
       </MenuItem>
-      <MenuItem shortcut={`${editorModifier()}V`} onClick={pasteFromClipboard}>
+      <MenuItem shortcut={chordLabel('Primary+V')} onClick={pasteFromClipboard}>
         {appCopy.panels.editorPanel.paste}
       </MenuItem>
       <MenuDivider />
-      <MenuItem shortcut={`${editorModifier()}A`} onClick={() => runEditorAction('editor.action.selectAll')}>
+      <MenuItem shortcut={chordLabel('Primary+A')} onClick={() => runEditorAction('editor.action.selectAll')}>
         {appCopy.panels.editorPanel.selectAll}
       </MenuItem>
       <MenuDivider />

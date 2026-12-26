@@ -32,6 +32,7 @@
 //   SENTENCE CASE, and the labels say the SCOPE out loud when the selection is
 //   more than the row that was clicked.
 
+import { chordLabel } from '../../../commands/chordLabel'
 import React from 'react'
 
 import {
@@ -296,7 +297,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
           ? appCopy.panels.git.changeRowMenu.discardChangesInSelectedFiles(context.selectedCount)
           : appCopy.panels.git.changeRowMenu.discardChanges2,
       icon: <RollbackGlyph className="icon-xs" />,
-      ...(context.partialOnly ? {} : { shortcut: '⌥⌘Z' }),
+      ...(context.partialOnly ? {} : { shortcut: chordLabel('Primary+Alt+Z') }),
       danger: !context.partialOnly,
       disabled: context.busy || context.partialOnly,
       onSelect: context.onDiscard,
@@ -314,7 +315,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
       id: 'show-diff',
       label: appCopy.panels.git.changeRowMenu.showDiff,
       icon: <ShowDiffGlyph className="icon-xs" />,
-      shortcut: '⌘D',
+      shortcut: chordLabel('Primary+D'),
       onSelect: context.onShowDiff,
     },
     {
@@ -322,7 +323,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
       id: 'open-in-editor',
       label: appCopy.panels.git.changeRowMenu.openInEditor,
       icon: <OpenInEditorGlyph className="icon-xs" />,
-      shortcut: '⌘↓',
+      shortcut: chordLabel('Primary+ArrowDown'),
       onSelect: context.onOpenInEditor,
     },
     {
@@ -368,7 +369,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
           ? appCopy.panels.git.changeRowMenu.deleteSelectedFiles(context.selectedCount)
           : appCopy.panels.git.changeRowMenu.delete2,
       icon: menuIconSlot(),
-      ...(context.partialOnly ? {} : { shortcut: '⌫' }),
+      ...(context.partialOnly ? {} : { shortcut: chordLabel('backspace') }),
       danger: !context.partialOnly,
       disabled: context.busy || context.partialOnly,
       onSelect: context.onDeleteFiles,
@@ -384,7 +385,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
               ? appCopy.panels.git.changeRowMenu.addSelectedFilesToGit(context.selectedCount)
               : appCopy.panels.git.changeRowMenu.addToGit,
             icon: menuIconSlot(),
-            shortcut: '⌥⌘A',
+            shortcut: chordLabel('Primary+Alt+A'),
             disabled: context.busy,
             onSelect: context.onAddToGit,
           },
@@ -484,7 +485,7 @@ export function buildChangeGroupMenu(context: ChangeGroupMenuContext): ChangeRow
             // The hint is legal here for the same reason the row menu's is: ⌘D
             // works with this menu CLOSED, on a focused group band, and the
             // panel routes it to this very action.
-            shortcut: '⌘D',
+            shortcut: chordLabel('Primary+D'),
             disabled: empty,
             onSelect: context.onShowChangelistDiff,
           },

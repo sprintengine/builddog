@@ -177,8 +177,10 @@ skip it, and it stays in the transcript once it is answered): the card is `Trans
 the answered one is `src/renderer/src/components/panels/agentChat/answeredQuestion.tsx`, which reads the answer with
 `packages/conversation-timeline/src/answeredQuestion.ts`, as the phone does
 (`mobile/src/features/conversations/TranscriptRow.tsx`, `RequestCard.tsx`, `questionStepLogic.ts`). Words reach the agent through
-`declines` on a send (`src/main/conversation-runtime.ts`). Tests:
+`declines` on a send (`src/main/conversation-runtime.ts`). What is picked and typed so far outlives leaving the chat, in
+`src/renderer/src/components/panels/agentChat/questionDrafts.ts`. Tests:
 `src/renderer/src/components/panels/agentChat/pendingDock.test.tsx`,
+`src/renderer/src/components/panels/agentChat/pendingDock.question.test.tsx`,
 `src/renderer/src/components/panels/agentChat/answeredQuestion.test.tsx`,
 `packages/conversation-timeline/test/answeredQuestion.test.ts`, `src/main/conversation-runtime-steer.test.ts`,
 `mobile/src/features/conversations/questionStep.regression.test.js`.
@@ -430,6 +432,9 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 **When a snoozed chat comes back**: the wake times are in `src/renderer/src/utils/workspaceSnooze.ts` and the menu's
 pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
 `mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
+Each wake time is also a command for the chat in front (`chat.snooze.…`, beside `chat.markUnread`), with no key until
+the person sets one, and a row of the command palette (`src/renderer/src/components/palette/chatCommands.ts`, tested in
+`src/renderer/src/components/palette/chatCommands.test.ts`).
 
 **The phone's chat list at launch** (the chats that the last launch left, drawn until each desktop answers): drawn and
 saved by `mobile/src/features/conversations/ChatsContext.tsx`, with what the file holds in
@@ -645,7 +650,8 @@ only the desktop that holds the distribution does. What each server says of itse
 one says where to open it. Tests: `src/renderer/src/components/panels/agentChat/paneTerminalsElsewhere.test.tsx`. Where a chat's terminals run is `paneReachOf` in
 `src/renderer/src/components/panels/agentChat/paneChat.ts`; the client of one Studio's terminals, the window's or
 another environment's (`terminalsOn`), is `src/renderer/src/studio/terminals.ts`; the pane is
-`src/renderer/src/components/panels/PlainTerminalPanel.tsx`, and the folder there is `useChatFolderThere` in
+`src/renderer/src/components/panels/PlainTerminalPanel.tsx` (what a Mac's Option and Command send with the arrows is
+`src/renderer/src/utils/terminalLineEditKeys.ts`), and the folder there is `useChatFolderThere` in
 `src/renderer/src/components/panels/agentChat/paneFolder.ts`. The chat's shells that are already running there,
 opened from any window, that desktop's own included, are read off that server's list (`terminalSessionsStoreOn` in
 `src/renderer/src/hooks/terminalSessionsStore.ts`, `useChatShells` in `paneChat.ts`). They are lines on the chat's

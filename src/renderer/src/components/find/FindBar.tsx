@@ -1,10 +1,11 @@
 import React from 'react'
 
 import { clientPlatform } from '../../clientCapabilities'
-import { keydownMatchesKeybindings } from '../../commands/commandDispatcher'
+import { keydownMatchesKeybindings, type CommandDispatcherKeyEvent } from '../../commands/commandDispatcher'
 import type { KeybindingPlatform } from '../../commands/keybindings'
 import { CloseIconButton, IconButton, Input } from '../ui'
 import { copy } from '../../../../shared/copy'
+import { isImeKey } from '../../utils/imeKey'
 
 /**
  * The find strip a surface floats over its own top-right corner: a terminal's
@@ -61,6 +62,15 @@ function keybindingPlatform(): KeybindingPlatform {
   return platform === 'darwin' ? 'darwin' : platform === 'win32' ? 'windows' : 'linux'
 }
 
+/**
+ * Whether a key is the find's "next match", Primary+G. Its partner,
+ * Primary+Shift+G, is not claimed: it toggles the Git panel and carries that
+ * View menu item's accelerator, so Shift+Enter in the field is the way back.
+ */
+export function isFindNextKey(event: CommandDispatcherKeyEvent): boolean {
+  return keydownMatchesKeybindings(event, ['Primary+G'], keybindingPlatform())
+}
+
 export function FindBar({
   label,
   query,
@@ -98,22 +108,19 @@ export function FindBar({
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={(event) => {
+          // The Enter that commits a composed word is not a step, nor the Escape that drops one a close.
+          if (isImeKey(event)) return
           if (event.key === 'Escape') {
             event.preventDefault()
             onClose()
             return
           }
-          // Primary+G is the next match in most finds a person has used. Its
-          // partner, Primary+Shift+G, is not claimed here: it toggles the Git
-          // panel and carries that View menu item's accelerator, so Shift+Enter
-          // is the way back.
-          if (keydownMatchesKeybindings(event, ['Primary+G'], keybindingPlatform())) {
+          if (isFindNextKey(event)) {
             event.preventDefault()
             onNext()
             return
           }
-          // An Enter that commits an IME composition is the input method's, not a step.
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+          if (event.key !== 'Enter') return
           event.preventDefault()
           // Enter walks forward, Shift+Enter back — the find idiom everywhere
           // else, and the reason the two buttons are a convenience rather than
