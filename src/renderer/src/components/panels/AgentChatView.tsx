@@ -4857,7 +4857,12 @@ function ConversationChatBodyAt({
     oldChrome.latestTurnId === latestTurnId &&
     oldChrome.retryTurnId === lastFailedTurnId &&
     oldChrome.onRetry === retry &&
-    oldChrome.retryDisabled === composerDisabled &&
+    oldChrome.onContinue === onContinue &&
+    oldChrome.retryDisabled === retryDisabled &&
+  // A chat that this view only reads (one that moved to another machine) can
+  // still look ready; its composer is gone, and no card may send into it.
+  const onContinue = operate ? continueTurn : undefined
+  const retryDisabled = composerDisabled || !operate
     oldChrome.onSignIn === onSignIn &&
     oldChrome.onOpenPrivacySettings === onOpenPrivacySettings &&
     oldChrome.checkpointsEnabled === (capabilities?.checkpoints === true && !isSubagent) &&
@@ -4873,8 +4878,8 @@ function ConversationChatBodyAt({
           latestTurnId,
           retryTurnId: lastFailedTurnId,
           onRetry: retry,
-          onContinue: continueTurn,
-          retryDisabled: composerDisabled,
+          onContinue,
+          retryDisabled,
           onSignIn,
           signInFlow,
           signInName,

@@ -3643,6 +3643,50 @@ test("an @ in a chat over there searches the chat's folder there, and the send n
 
 test('the "+" schedules a message on a machine that keeps them: it goes there, and the Scheduled pill draws what it keeps', async () => {
   const chat = await mountRemote({ access: 'operate', scheduledSends: true })
+test('an empty @ in a chat over there lists the files opened from it, as one here does', async () => {
+  const chat = await mountRemote({ access: 'operate', mentions: true, knowledgeBase: 'served' })
+  const { rememberFileVisit } = await import('../../../utils/recentFileVisits')
+  try {
+    await settleTurn(chat)
+    // The chat's folder there comes with what that machine holds.
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    // As the window spells a file of that machine's when one is opened in a pane.
+    rememberFileVisit(`paired://${key.connectionId}/Users/dev/studio/docs/seen-there.md`)
+    await chat.act(async () => chat.type('@'))
+    await settleSearch(chat)
+    const rows = Array.from(chat.document.querySelectorAll('[role="option"]')).map((row) => row.textContent)
+    expect(rows.join(' ')).toContain('seen-there.md')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a stopped turn offers Continue until its chat moves to another machine', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: true }) })
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 'a', reason: 'interrupted' }) })
+    })
+    expect(chat.host.textContent).toContain('Stopped')
+    expect(buttons(chat, 'Continue')).toHaveLength(1)
+    await chat.act(async () =>
+      chat.emit({
+        type: 'event',
+        event: event('chat_transferred', {
+          state: 'moved',
+          transferId: 'transfer-1',
+          to: { environmentId: 'env-build-box', name: 'build-box' },
+        }),
+      }),
+    )
+    expect(chat.host.textContent).toContain('Stopped')
+    expect(buttons(chat, 'Continue')).toHaveLength(0)
+  } finally {
+    await chat.unmount()
+  }
+})
+
   try {
     const plus = chat.host.querySelector<HTMLButtonElement>('[data-composer-options]')
     await chat.act(async () => plus!.click())
