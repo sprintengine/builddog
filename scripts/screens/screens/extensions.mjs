@@ -31,6 +31,10 @@ async function removeRepository(ui) {
 async function removeSource(ui) {
   await ui.click('More actions for git.example.com/acme/team-plugins')
   await ui.page.getByRole('menuitem', { name: 'Remove source' }).click()
+  await ui.page
+    .getByRole('dialog', { name: /^Remove/ })
+    .getByRole('button', { name: /^Remove/ })
+    .click()
   await ui.button('More actions for git.example.com/acme/team-plugins').waitFor({ state: 'hidden' })
 }
 

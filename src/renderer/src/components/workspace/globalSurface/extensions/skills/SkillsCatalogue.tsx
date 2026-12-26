@@ -33,6 +33,7 @@ import type { CatalogueSection } from '../catalogue/CatalogueSurface'
 import {
   countSources,
   NO_SOURCE,
+  PressedFailure,
   SourceCatalogueView,
   useSourceCatalogue,
   type SourceCatalogueProps,
@@ -89,7 +90,18 @@ export function SkillsCatalogue({
     has: hasSkill,
     onOpen: (sourceId, skillId) => setOpenSkill({ sourceId, skillId }),
   })
-  const { activeSource, scan, searching, sourceById, readyScan, report, setReport, busy: installing, act } = catalogue
+  const {
+    activeSource,
+    scan,
+    searching,
+    sourceById,
+    readyScan,
+    report,
+    setReport,
+    busy: installing,
+    act,
+    remove,
+  } = catalogue
 
   const installSkill = useCallback(
     // Reports whether the skill landed, so the page's one "Install and use"
@@ -109,13 +121,19 @@ export function SkillsCatalogue({
   // Removing an installed skill takes its directory back out of every harness
   // dir that holds a copy. The outcome is stated: a removal that failed must
   // never leave the row looking gone.
-  const removeSkill = (sourceId: string, dirName: string): Promise<boolean> =>
-    act(sourceId, null, async () => {
+  const removeSkill = (sourceId: string, dirName: string): Promise<boolean> => {
+    const question = {
+      title: words.removeTitle(dirName),
+      body: words.removeBody,
+      failed: words.couldNotRemove(dirName),
+    }
+    return remove(sourceId, question, async () => {
       const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName })
       if (!result.ok) return result
       setInventoryNonce((count) => count + 1)
       return { ok: true, text: words.removed(dirName) }
     })
+  }
 
   // With a query on, every source the door holds a scan for, grouped by
   // source and flat within it (the folder groups are a source's own shape,
@@ -190,68 +208,71 @@ export function SkillsCatalogue({
       // there is no scan to read it from — and no Install, because it is.
       const orphan = row.sourceId === NO_SOURCE
       return (
-        <ConnectorRow
-          surface="card"
-          icon={
-            <SkillMark
-              name={item.name}
-              size={ROW_ICON_SIZE}
-              logo={extensionIconProps(skillArtwork(pluginsBySource.get(row.sourceId)?.(item.skillId)))}
-            />
-          }
-          name={item.name}
-          // The plugin it ships inside, when that is what tells it apart from
-          // the row above it: "access · discord", "access · telegram".
-          meta={item.plugin || undefined}
-          summary={orphan ? words.installedInThisWorkspace : item.description || words.fileCount(item.fileCount)}
-          // Not "Skill": every row in the Skills door is one. What a chip is for
-          // is a fact the name does not carry.
-          chips={item.hasExecutables ? [words.runsScripts] : []}
-          // A name the Agent Skills specification would reject is stated on the
-          // row: the skill still lists, and still installs. Truncated like the
-          // summary above it, because a row is one line per fact — the detail
-          // pane has the room to say it in full.
-          status={
-            item.nameWarning ? (
-              <>
-                <StatusDot tone="warn" />
-                <TruncatedText as="span" text={item.nameWarning} className="min-w-0 flex-1" />
-              </>
-            ) : undefined
-          }
-          selected={openSkill?.sourceId === row.sourceId && openSkill.skillId === item.skillId}
-          onOpen={orphan ? undefined : () => setOpenSkill({ sourceId: row.sourceId, skillId: item.skillId })}
-          actions={
-            item.installed ? (
-              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.installed}</span>
-            ) : installing !== null && installing !== item.skillId ? (
-              // A disabled Install says why rather than leaving a blocked cursor to guess at.
-              <Tooltip content={words.waitForTheOtherInstall}>
+        <>
+          <ConnectorRow
+            surface="card"
+            icon={
+              <SkillMark
+                name={item.name}
+                size={ROW_ICON_SIZE}
+                logo={extensionIconProps(skillArtwork(pluginsBySource.get(row.sourceId)?.(item.skillId)))}
+              />
+            }
+            name={item.name}
+            // The plugin it ships inside, when that is what tells it apart from
+            // the row above it: "access · discord", "access · telegram".
+            meta={item.plugin || undefined}
+            summary={orphan ? words.installedInThisWorkspace : item.description || words.fileCount(item.fileCount)}
+            // Not "Skill": every row in the Skills door is one. What a chip is for
+            // is a fact the name does not carry.
+            chips={item.hasExecutables ? [words.runsScripts] : []}
+            // A name the Agent Skills specification would reject is stated on the
+            // row: the skill still lists, and still installs. Truncated like the
+            // summary above it, because a row is one line per fact — the detail
+            // pane has the room to say it in full.
+            status={
+              item.nameWarning ? (
+                <>
+                  <StatusDot tone="warn" />
+                  <TruncatedText as="span" text={item.nameWarning} className="min-w-0 flex-1" />
+                </>
+              ) : undefined
+            }
+            selected={openSkill?.sourceId === row.sourceId && openSkill.skillId === item.skillId}
+            onOpen={orphan ? undefined : () => setOpenSkill({ sourceId: row.sourceId, skillId: item.skillId })}
+            actions={
+              item.installed ? (
+                <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.installed}</span>
+              ) : installing !== null && installing !== item.skillId ? (
+                // A disabled Install says why rather than leaving a blocked cursor to guess at.
+                <Tooltip content={words.waitForTheOtherInstall}>
+                  <GhostButton
+                    size="sm"
+                    disabled
+                    className="border border-[color:var(--border-default)]"
+                    aria-label={words.install(item.name)}
+                  >
+                    {words.install2}
+                  </GhostButton>
+                </Tooltip>
+              ) : (
                 <GhostButton
                   size="sm"
-                  disabled
+                  busy={installing === item.skillId}
+                  onClick={() => rowSource && void installSkill(rowSource, item.skillId)}
                   className="border border-[color:var(--border-default)]"
                   aria-label={words.install(item.name)}
                 >
-                  {words.install2}
+                  {installing === item.skillId ? words.installing : words.install2}
                 </GhostButton>
-              </Tooltip>
-            ) : (
-              <GhostButton
-                size="sm"
-                disabled={installing !== null}
-                onClick={() => rowSource && void installSkill(rowSource, item.skillId)}
-                className="border border-[color:var(--border-default)]"
-                aria-label={words.install(item.name)}
-              >
-                {installing === item.skillId ? words.installing : words.install2}
-              </GhostButton>
-            )
-          }
-        />
+              )
+            }
+          />
+          <PressedFailure report={report} sourceId={row.sourceId} pressed={item.skillId} />
+        </>
       )
     },
-    [installSkill, installing, openSkill, pluginsBySource, sourceById],
+    [installSkill, installing, openSkill, pluginsBySource, report, sourceById],
   )
 
   // The open skill's OWN source and scan — the row's, which under a search
@@ -277,7 +298,7 @@ export function SkillsCatalogue({
             ? () => void removeSkill(openSource.id, skillDirName(opened.id))
             : undefined
         }
-        error={report?.sourceId === openSource.id && report.tone === 'error' ? report.text : null}
+        failure={<PressedFailure report={report} sourceId={openSource.id} pressed={opened.id} className="px-0" />}
         onClose={() => {
           // The page showed its own failure, so the list under it does not repeat it.
           if (report?.tone === 'error') setReport(null)

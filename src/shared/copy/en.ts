@@ -2433,7 +2433,8 @@ export const en = {
           // Read in the middle of a sentence, such as "BuildDog couldn't reach the dog bots' computer".
           label: "the dog bots' computer",
           off: 'Dog bots are off. Turn them on in Settings › Dog bots.',
-          thisBuildCannot: 'This version of BuildDog can’t make the computer that dog bots work on. Install the latest version.',
+          thisBuildCannot:
+            'This version of BuildDog can’t make the computer that dog bots work on. Install the latest version.',
           offByPolicy: "Your organization doesn't allow dog bots on this computer.",
           asleep: "The dog bots' computer is asleep. Open a dog bot to wake it.",
           notDeletedHere: "The dog bots' computer is deleted in Settings › Dog bots.",
@@ -19478,7 +19479,9 @@ export const en = {
             allSources: 'All sources',
             installed: 'Installed',
             dismiss: 'Dismiss',
-            thatDidNotComplete: 'Action failed. Try again.',
+            remove: 'Remove',
+            removing: 'Removing…',
+            thatDidNotComplete: 'That didn’t work',
             thatSourceWasNotAdded: 'Couldn’t add that source.',
             couldntReadYourSources: 'Couldn’t read your sources.',
             nothingChanged: 'Nothing changed. Try again, or add a source.',
@@ -19516,6 +19519,11 @@ export const en = {
             openOnGitHub: 'Open on GitHub',
             openInBrowser: 'Open in browser',
             removeSource: 'Remove source',
+            removing: 'Removing…',
+            removeSourceTitle: (name: string) => `Remove ${name}?`,
+            removeSourceBody:
+              'It leaves your list of sources. What you installed from it stays, but no longer gets updates from it.',
+            couldNotRemoveSource: (name: string) => `Couldn’t remove ${name}`,
             updateAvailable: 'An update is available. Sync to get it.',
             upToDate: 'This source is up to date.',
             syncing: 'Syncing…',
@@ -19582,19 +19590,27 @@ export const en = {
         plugins: {
           // src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx
           pluginDetailPane: {
-            connect: 'Connect',
-            connecting: 'Connecting…',
-            connectAddsServers: (name: string) =>
-              `Connect adds ${name}'s MCP server to your chats in every project, without its skills.`,
-            connectedEverywhere: 'Your chats in every project can use this server.',
+            installPlugin: 'Install plugin',
+            installRest: 'Install the rest',
+            installAdds: (skills: number, servers: number) =>
+              `Adds ${[
+                ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'} to this project`] : []),
+                ...(servers > 0
+                  ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'} to your chats in every project`]
+                  : []),
+              ].join(' and ')}.`,
+            allInstalled: 'Everything in this plugin is installed.',
+            nothingToInstall: 'This plugin has nothing that BuildDog can install.',
+            installManyTitle: (name: string, skills: number) => `Install all ${skills} skills from ${name}?`,
+            installManyBody:
+              'Every agent in this project will know about all of them, which uses up some of what it can keep in mind. You can also install only the ones you want, from the list.',
+            couldNotInstall: (name: string) => `Couldn’t install ${name}`,
             couldnTRead: (name: unknown) => `Couldn't read ${name}`,
             itsComponentsCanTBe: "Can't show what's in it",
-            tryAgain: 'Try again',
             about: 'About',
             filter: (name: unknown) => `Filter ${name}`,
             filterSkillsAndServers: 'Filter skills and servers',
             skills: 'Skills',
-            none: 'None',
             noSkillsMatch: 'No skills match.',
             mCPServers: 'MCP servers',
             noServersMatch: 'No servers match.',
@@ -19644,11 +19660,19 @@ export const en = {
             updateAvailable: (name: unknown) => `${name} — update available`,
             detailsFor: (name: unknown) => `Details for ${name}`,
             details: 'Details',
-            added: 'Added',
             open: (declaredBy: unknown) => `Open ${declaredBy}`,
             openPlugin: 'Open plugin',
-            add: (name: unknown) => `Add ${name}`,
-            add2: 'Add',
+            install: (name: unknown) => `Install ${name}`,
+            install2: 'Install',
+            removePluginTitle: (name: string) => `Remove ${name}?`,
+            removePluginBody: (skills: number, servers: number) =>
+              skills + servers === 0
+                ? 'You can install it again from here.'
+                : `This removes ${[
+                    ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'}`] : []),
+                    ...(servers > 0 ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'}`] : []),
+                  ].join(' and ')}. You can install it again from here.`,
+            couldNotRemovePlugin: (name: string) => `Couldn’t remove ${name}`,
             tryAgain: 'Try again',
             readingTheMarketplace: 'Reading the marketplace…',
             itsPluginsAndMCPServers: "Its plugins and MCP servers can't be listed",
@@ -19708,8 +19732,11 @@ export const en = {
             thatIsAlreadyTheTab: (name: unknown) => `That is already the ${name} tab.`,
             isBuiltInSoNothing: (repo: unknown) => `${repo} is built in, so nothing was added. Its list was refreshed.`,
             addASourceFromA: 'Add a source from a git repository',
-            ownerRepoOrAnyGit: 'owner/repo, or any git clone address',
-            repository: 'Repository',
+            repositoryAddress: 'Repository address',
+            addressExample: 'owner/repo',
+            addressHelp: 'A GitHub owner/repo, or the address that any git host gives you to clone it.',
+            couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
+            inCategories: (skills: number, categories: number) => `${skills}, in ${categories} categories`,
             thatRepositoryWasNotAdded: 'Couldn’t add that repository.',
             done: 'Done',
             cancel: 'Cancel',
@@ -19720,6 +19747,7 @@ export const en = {
             pluginCount: (count: number, linked: number) =>
               linked > 0 ? `${count} · ${linked} of them link to other repositories and load when opened` : `${count}`,
             walking: (repo: unknown) => `Looking through ${repo}…`,
+            stillWalking: (repo: unknown) => `Still looking through ${repo}. A big repository can take a minute…`,
             hideSearch: 'Hide search',
             dontHaveOneInMind: "Don't have one in mind? Search GitHub",
             removing: 'Removing…',
@@ -19730,12 +19758,12 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillPage.tsx
           skillPage: {
             installed: 'Installed',
-            thisProjectOnly: 'This project only',
+            whereToInstall: 'Where to install it',
+            onlyInThisProject: 'Install only in this project',
             noDescription: 'No description',
             whatItMayRun: 'What it may run',
             allowedToolsAndExecutables: (hasAllowedTools: boolean, hasExecutables: boolean) =>
               `${hasAllowedTools ? 'The skill itself lists these tools.' : 'This skill doesn’t list the tools it may use.'} ${hasExecutables ? 'It includes executable files, which an agent may run once it’s installed.' : 'It includes no executable files.'}`,
-            thatDidNotComplete: 'Action failed. Try again.',
             remove: 'Remove',
             installing: 'Installing…',
             reinstall: 'Reinstall',
@@ -19768,6 +19796,10 @@ export const en = {
             installing: 'Installing…',
             runsScripts: 'Runs scripts',
             installedOneSkill: 'Installed 1 skill.',
+            removeTitle: (name: string) => `Remove ${name}?`,
+            removeBody:
+              'This removes it from this project, and the copy that every project shares. Changes you made to its files go with it.',
+            couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
             didNotInstall: (skill: string, message: string) => `${skill} did not install: ${message}`,
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsDiscover.tsx

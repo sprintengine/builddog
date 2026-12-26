@@ -26,6 +26,7 @@ import {
 } from '../../../../../../../shared/skills'
 import { serversUnchangedDuringSync } from '../../../../../../../shared/mcp/server-from-scanned'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
+import { confirmAction } from '../../../../actions/confirmAction'
 import { OutlineButton, OverflowMenu } from '../../../../ui'
 import { skillSourceCommitsUrl } from '../skills/skillsSurfaceModel'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
@@ -157,6 +158,20 @@ export function useSourceSync({
   return { syncingId, run }
 }
 
+/** Asks before a source leaves the list. What was installed from it stays, and the question says so. */
+export function confirmRemoveSource(source: SkillSource): Promise<boolean> {
+  const words = copy.workspace.globalSurface.extensions.catalogue.sourceTabActions
+  const name = source.repo || source.name
+  return confirmAction({
+    title: words.removeSourceTitle(name),
+    body: words.removeSourceBody,
+    confirmLabel: words.removeSource,
+    pendingLabel: words.removing,
+    failed: words.couldNotRemoveSource(name),
+    act: () => agentSkillsApi.skillsRemoveSource({ sourceId: source.id }),
+  })
+}
+
 export function SourceTabActions({
   source,
   sync,
@@ -189,17 +204,17 @@ export function SourceTabActions({
   }
 
   const remove = async (): Promise<void> => {
-    const result = await agentSkillsApi.skillsRemoveSource({ sourceId: source.id })
-    if (!result.ok) {
-      onFailed(source, plainReason(extensionsFailed.couldNotReadSource, result.message))
-      return
-    }
-    onRemoved()
+    if (await confirmRemoveSource(source)) onRemoved()
   }
 
   return (
     <>
-      <OutlineButton size="sm" onClick={() => void sync.run(source)} disabled={syncing}>
+      <OutlineButton
+        size="sm"
+        onClick={() => void sync.run(source)}
+        busy={sync.syncingId === source.id}
+        disabled={syncing && sync.syncingId !== source.id}
+      >
         {sync.syncingId === source.id
           ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncing
           : sourceHasUpdate(source)
