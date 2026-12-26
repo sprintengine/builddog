@@ -118,7 +118,7 @@ export type { FilterMenuGroup } from './FilterMenu'
 export type { PopoverProps, PopoverPlacement, PopoverTriggerArgs } from './Popover'
 export { UseSkillInAgentMenu } from './UseSkillInAgentMenu'
 
-export { useWorkspaceSkills, InlineSkillPicker } from './SkillPickerPopover'
+export { NoSkillsNote, usePickerSkills, useWorkspaceSkills, InlineSkillPicker } from './SkillPickerPopover'
 export type { InlinePickerCommand, InlineSkillPickerHandle } from './SkillPickerPopover'
 export { OverflowMenu } from './OverflowMenu'
 export type { OverflowMenuItem } from './OverflowMenu'
