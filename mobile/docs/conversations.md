@@ -395,6 +395,11 @@ an entry that is not an absolute path within bounds is skipped, each path
 shows once, and no more than the desktop's fifty are drawn. A message of
 files alone has no bubble, only its cards.
 
+A long message of yours folds to its first eleven lines, with "Show full
+message" under them, by the desktop's own rule
+(`src/shared/user-message-fold.ts`, `SentWordsFold.tsx`). One that you open
+stays open while the app runs.
+
 Pictures you sent with a message show in your bubble above your words, a
 64-point rounded square each, as the desktop's sent bubble draws them, and a
 tap opens one full screen. The desktop records each on the `user_message` as

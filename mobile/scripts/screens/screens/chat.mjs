@@ -21,6 +21,9 @@ const listed = (name, workspaceId, shows, more = {}) => ({
   },
 })
 
+// Longer than a sent message shows before it folds.
+const LONG_MESSAGE = Array.from({ length: 30 }, (_, line) => `${line + 1}. Pairing step ${line + 1}, see https://example.com/steps/${line + 1}`).join('\n')
+
 export default [
   { name: 'chat-running', group, path, env: running, covers: ['Conversation'], shows: 'See subagents' },
   { name: 'chat-running-top', group, path, env: running, opens: 'See subagents', run: (phone) => phone.scrollTo('top'), shows: /Context compacted/ },
@@ -50,6 +53,18 @@ export default [
       await phone.tap('Send')
     },
     shows: 'Send again',
+  },
+  {
+    name: 'chat-long-message',
+    group,
+    path,
+    env: settled,
+    opens: 'View changed files',
+    run: async (phone) => {
+      await phone.type('Message', LONG_MESSAGE)
+      await phone.tap('Send')
+    },
+    shows: 'Show full message',
   },
   { name: 'chat-settled', group, path, env: settled, shows: 'View changed files' },
   { name: 'chat-asking', group, path, env: asking, shows: 'Permission needed' },

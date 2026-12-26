@@ -32,6 +32,7 @@ import { PlaceLight } from "./placeLight";
 import { QuotedWords, QuoteReplyButton, ShareReplyButton } from "./QuoteViews";
 import type { ChatQuoteToken } from "../../../../src/shared/chat-quotes";
 import { isSubagentStart, subagentStartFacts } from "./subagentLogic";
+import { SentWordsFold } from "./SentWordsFold";
 import { CompactGlyph } from "./toolGlyphs";
 import { messageCopyText } from "./copyText";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -40,6 +41,9 @@ import { readAnsweredQuestion } from "../../../../packages/conversation-timeline
 
 // One row of a chat's transcript, by its kind: the person's bubble, the reply,
 // its steps, a plan, a settled question, and the quiet lines between them.
+
+/** A line of the person's own words. */
+const USER_LINE_HEIGHT = 22;
 
 /** The person's bubble, with Copy at its foot on the open side, and the pictures they sent above the words. */
 export function UserBubble({
@@ -63,7 +67,11 @@ export function UserBubble({
       {messageCopyText(copyText) ? <CopyButton label={appCopy.phone.conversations.conversationScreen.copyMessage} text={messageCopyText(copyText)} /> : null}
       <View style={styles.user}>
         {images.length ? <SentPhotoSquares images={images} sent={sent} /> : null}
-        {words ? <QuotedWords text={words} style={styles.userText} onOpenQuote={onOpenQuote} /> : null}
+        {words ? (
+          <SentWordsFold key={words} words={words} lineHeight={USER_LINE_HEIGHT}>
+            <QuotedWords text={words} style={styles.userText} onOpenQuote={onOpenQuote} />
+          </SentWordsFold>
+        ) : null}
       </View>
     </View>
   );
@@ -491,7 +499,7 @@ const createStyles = (theme: Theme) => {
       borderBottomRightRadius: radius.control,
       gap: space.xs,
     },
-    userText: { ...typography.body, lineHeight: 22, color: colors.textPrimary },
+    userText: { ...typography.body, lineHeight: USER_LINE_HEIGHT, color: colors.textPrimary },
     // The bubble and its Copy, held to the right: the bubble keeps its 84%.
     userLine: { flexDirection: "row", justifyContent: "flex-end", alignItems: "flex-end", gap: space["2xs"] },
     userWithFiles: { gap: space.xs },
