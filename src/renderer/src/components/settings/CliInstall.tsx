@@ -116,7 +116,7 @@ export function CliInstallStatus({
     const failedNow = before.current === 'installing' && status === 'failed'
     before.current = status
     if (failedNow)
-      failure.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      failure.current?.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [status])
   if (run?.status === 'installing') return <Installing name={name} run={run} />
   if (run?.status === 'failed')
