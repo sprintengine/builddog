@@ -3,7 +3,7 @@
 A spawned agent drawn as a small character. While its agent works the character
 moves; when the agent ends it stands still and its face says how it ended.
 
-It answers one question, *where is this agent*, for the agents a conversation
+It answers one question, _where is this agent_, for the agents a conversation
 sends off to do part of the work: a search, a plan, a review. It is the
 [liveness](../liveness/component.md) mark for an agent, and the one mark in the
 system that is allowed a personality (ruling 2026-09-28): an agent is a helper
@@ -12,23 +12,23 @@ reads faster than a fourth identical row.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Glyph | `.ds-agent-glyph` | yes — a 16px SVG on the glyph grid, `currentColor` line work (1.4 stroke for the outline, 1.3 for detail) |
-| Character | `.ds-agent-glyph--<character>` | yes — which drawing |
-| State | `.ds-agent-glyph--<state>` | yes — working, done, failed, stopped or unknown; picks the ink and the face |
-| Moving parts | `.ds-agent-glyph-whole`, `-eyes`, `-antenna`, `-string`, `-whiskers`, `-hat`, `-nose`, `-bow` | while working — the parts a character's loop moves |
+| Part         | Class                                                                                         | Required                                                                                                  |
+| ------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Glyph        | `.ds-agent-glyph`                                                                             | yes — a 16px SVG on the glyph grid, `currentColor` line work (1.4 stroke for the outline, 1.3 for detail) |
+| Character    | `.ds-agent-glyph--<character>`                                                                | yes — which drawing                                                                                       |
+| State        | `.ds-agent-glyph--<state>`                                                                    | yes — working, done, failed, stopped or unknown; picks the ink and the face                               |
+| Moving parts | `.ds-agent-glyph-whole`, `-eyes`, `-antenna`, `-string`, `-whiskers`, `-hat`, `-nose`, `-bow` | while working — the parts a character's loop moves                                                        |
 
 ## Variants
 
 The characters come in seasonal pools. Each pool holds at least three, and the
 robot is in every one, so an agent is never a stranger.
 
-| Pool | When | Characters |
-|---|---|---|
-| Everyday | most of the year | robot, bubble, balloon, bear, gent, mushroom |
-| Halloween | 1–31 October | robot, pumpkin, ghost, black cat, witch, skull |
-| Christmas | 1–26 December | robot, elf, Santa, reindeer, present |
+| Pool      | When             | Characters                                     |
+| --------- | ---------------- | ---------------------------------------------- |
+| Everyday  | most of the year | robot, bubble, balloon, bear, gent, mushroom   |
+| Halloween | 1–31 October     | robot, pumpkin, ghost, black cat, witch, skull |
+| Christmas | 1–26 December    | robot, elf, Santa, reindeer, present           |
 
 The character is picked from the current pool by the agent's id (the id of the
 tool call that spawned it), so an agent keeps its face for as long as it is on
@@ -50,14 +50,14 @@ this size and leaves no room for the finished faces.
 
 ## States
 
-| State | Ink | Face |
-|---|---|---|
-| Working | `accent.primary` | eyes open, moving |
-| Done | `text.subtle` | eyes closed, content (^ ^) |
-| Failed | `status.danger` | crossed out (x x) |
-| Stopped | `text.subtle` | switched off (- -) |
-| Unknown | `text.subtle` | as done — an agent from a transcript that never recorded how it ended |
-| Reduced motion | as its state | a working character holds still, eyes open |
+| State          | Ink              | Face                                                                  |
+| -------------- | ---------------- | --------------------------------------------------------------------- |
+| Working        | `accent.primary` | eyes open, moving                                                     |
+| Done           | `text.subtle`    | eyes closed, content (^ ^)                                            |
+| Failed         | `status.danger`  | crossed out (x x)                                                     |
+| Stopped        | `text.subtle`    | switched off (- -)                                                    |
+| Unknown        | `text.subtle`    | as done — an agent from a transcript that never recorded how it ended |
+| Reduced motion | as its state     | a working character holds still, eyes open                            |
 
 Every loop also holds still while the window is hidden or in the background,
 and a transcript row pauses its own when it scrolls out of view.

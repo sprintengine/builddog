@@ -69,7 +69,11 @@
 /* The raised surface is darker than the track on a dark theme, so the thumb
  * takes the selection fill there, with some of the ink mixed in. */
 [data-mode='dark'] .ds-segmented-control-segment[aria-checked='true'] {
-  background: color-mix(in srgb, var(--sem-color-bg-selected) 93%, var(--sem-color-text-primary)); /* ds-lint-allow: a mix of two tokens, a step brighter than any one of them */
+  background: color-mix(
+    in srgb,
+    var(--sem-color-bg-selected) 93%,
+    var(--sem-color-text-primary)
+  ); /* ds-lint-allow: a mix of two tokens, a step brighter than any one of them */
 }
 
 /* Dense variant for inline sub-controls inside compact popovers. */

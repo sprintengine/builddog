@@ -17,11 +17,11 @@ you picked the wrong control.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Group (the track) | `.ds-segmented-control` | yes — `role="radiogroup"` with an accessible name; owns the height, the well and the radius |
-| Segment | `.ds-segmented-control-segment` | 2–4 — real `<button>`s with `role="radio"` |
-| Count | the [badge](../badge/component.md) count species, inside a segment after its label | no — see "Badged segment" |
+| Part              | Class                                                                              | Required                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Group (the track) | `.ds-segmented-control`                                                            | yes — `role="radiogroup"` with an accessible name; owns the height, the well and the radius |
+| Segment           | `.ds-segmented-control-segment`                                                    | 2–4 — real `<button>`s with `role="radio"`                                                  |
+| Count             | the [badge](../badge/component.md) count species, inside a segment after its label | no — see "Badged segment"                                                                   |
 
 ### Track and thumb (owner ruling 2026-10-04)
 
@@ -41,7 +41,7 @@ This is the one control lift besides the primary action's highlight
 ([button → Control tiers](../button/component.md)), and it is a lift, not an
 invitation to press: the thumb marks a selection.
 
-*History.* The 2026-10-01 ruling made the track a groove — a `border.subtle`
+_History._ The 2026-10-01 ruling made the track a groove — a `border.subtle`
 hairline and the inset `shadow.control-track` — and the thumb a raised piece on
 `bg.surface-raised`, `shadow.control-edge` and `gradient.control-sheen`. That
 replaced a strip of hairline-separated cells over one flat fill, where the
@@ -77,20 +77,20 @@ retired.
   room beside the glyph. Nothing at zero. The count is news, not a second
   selection state — the selected fill stays the only thing that says which
   segment is chosen.
-- **No accent variant.** The selected segment is a *selection*, and selection
+- **No accent variant.** The selected segment is a _selection_, and selection
   is neutral: the `bg.selected` thumb with the label lifted to `text.primary`. An
   accent-filled segment would spend the one solid accent on a state display.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Selected | The thumb — `bg.surface-raised` over `shadow.control-thumb` — label at `text.primary`. Exactly one, always. On `--icon-only` the glyph takes the ink lift; the thumb is the same |
-| Unselected | No ground of its own — the well shows through — label at `text.muted` |
-| Hover (unselected) | `bg.hover`, label lifts to `text.primary` |
-| No room even alone on its row | The strip scrolls in its own track |
-| Focus | `focus.ring`, drawn inward on the segment, on `:focus-visible` only |
-| Disabled segment | 45% opacity, `not-allowed`; skipped by arrow keys |
+| State                         | Treatment                                                                                                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Selected                      | The thumb — `bg.surface-raised` over `shadow.control-thumb` — label at `text.primary`. Exactly one, always. On `--icon-only` the glyph takes the ink lift; the thumb is the same |
+| Unselected                    | No ground of its own — the well shows through — label at `text.muted`                                                                                                            |
+| Hover (unselected)            | `bg.hover`, label lifts to `text.primary`                                                                                                                                        |
+| No room even alone on its row | The strip scrolls in its own track                                                                                                                                               |
+| Focus                         | `focus.ring`, drawn inward on the segment, on `:focus-visible` only                                                                                                              |
+| Disabled segment              | 45% opacity, `not-allowed`; skipped by arrow keys                                                                                                                                |
 
 There is no empty state. A segmented control renders with a selection and
 keeps one; "none of these" is itself a segment if the domain has it.
@@ -108,7 +108,7 @@ The group is a **single tab stop**, and selection follows focus:
   button activation.
 
 Selection-follows-focus is the deliberate choice, and it is why the control is
-restricted to cheap, reversible values: arrowing through the options *applies*
+restricted to cheap, reversible values: arrowing through the options _applies_
 them. A choice with side effects (kicking off work, discarding state) must not
 live here — it belongs in a select or radio rows, where focus and commitment
 are separate steps.
@@ -117,7 +117,7 @@ are separate steps.
 
 - Labels are one or two words, sentence case, and a glyph is not a label. **One
   carve-out, added 2026-09-09** — the same one [tabs](../tabs/component.md)
-  already carries: the `--icon-only` variant may draw the glyph *instead of* the
+  already carries: the `--icon-only` variant may draw the glyph _instead of_ the
   word, and only because the word is still there. It becomes the segment's
   `aria-label` and its tooltip, so the name is one hover or one focus away and
   unchanged for assistive tech, and the accessible name is identical in both
@@ -163,7 +163,7 @@ are separate steps.
 - Selection is conveyed by `aria-checked`, with the neutral fill and ink lift
   as its visual echo — it survives grayscale because the fill is a
   luminance step, not a hue.
-- Disabled segments stay in the DOM and visible: which options *exist* is
+- Disabled segments stay in the DOM and visible: which options _exist_ is
   information even when one is unavailable.
 - A badged segment names itself with the count in it ("This PC, 1 CLI update
   available") as an explicit `aria-label`. The count is the badge's named live

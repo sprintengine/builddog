@@ -173,15 +173,31 @@
  * gradient stops are a mask's alpha channel (opaque / transparent), not ink,
  * so no colour token can express them. */
 .ds-tabs-scroller--fade-start {
-  mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 100%); /* ds-lint-allow: mask alpha channel, not ink */
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 28px,
+    #000 100%
+  ); /* ds-lint-allow: mask alpha channel, not ink */
 }
 
 .ds-tabs-scroller--fade-end {
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%); /* ds-lint-allow: mask alpha channel, not ink */
+  mask-image: linear-gradient(
+    to right,
+    #000 0,
+    #000 calc(100% - 28px),
+    transparent 100%
+  ); /* ds-lint-allow: mask alpha channel, not ink */
 }
 
 .ds-tabs-scroller--fade-start.ds-tabs-scroller--fade-end {
-  mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%); /* ds-lint-allow: mask alpha channel, not ink */
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 28px,
+    #000 calc(100% - 28px),
+    transparent 100%
+  ); /* ds-lint-allow: mask alpha channel, not ink */
 }
 
 /* ── Panel ───────────────────────────────────────────────────────────────

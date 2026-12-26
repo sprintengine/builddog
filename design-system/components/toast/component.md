@@ -284,7 +284,7 @@ would have chosen. A second consumer, or a second field, is a modal.
 | Entering    | An 8px rise-and-fade at `motion.duration.normal` / `motion.ease.standard` — a _just-changed_ motion composing the sanctioned pair, removed under reduced motion |
 | Resting     | Static; no pulse, no progress ring counting down the dismissal                                                                                                  |
 | Busy action | The app-update toast: the pressed button disabled with a spinner while the work it started runs (above)                                                         |
-| Dismissed | Fades out over `motion.duration.fast`, and the toasts that stay slide to their new places; both removed under reduced motion |
+| Dismissed   | Fades out over `motion.duration.fast`, and the toasts that stay slide to their new places; both removed under reduced motion                                    |
 
 ## Usage
 

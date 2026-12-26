@@ -11,14 +11,14 @@ known before the work starts.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Timeline | `.ds-timeline` | yes. It is one tab stop |
-| Row | `.ds-timeline-row`, with `--ds-timeline-indent` | one for each item |
-| Line | `.ds-timeline-rail`, `.ds-timeline-bend` | the lines that pass a row, or that leave another for it |
-| Item | `.ds-timeline-item` and a kind | yes |
-| Title | `.ds-timeline-title` | yes, at most two lines |
-| Quiet line | `.ds-timeline-quiet` | what was done, the diff count, and the time that it took. An item with only a glyph and a time has none |
+| Part       | Class                                           | Required                                                                                                |
+| ---------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Timeline   | `.ds-timeline`                                  | yes. It is one tab stop                                                                                 |
+| Row        | `.ds-timeline-row`, with `--ds-timeline-indent` | one for each item                                                                                       |
+| Line       | `.ds-timeline-rail`, `.ds-timeline-bend`        | the lines that pass a row, or that leave another for it                                                 |
+| Item       | `.ds-timeline-item` and a kind                  | yes                                                                                                     |
+| Title      | `.ds-timeline-title`                            | yes, at most two lines                                                                                  |
+| Quiet line | `.ds-timeline-quiet`                            | what was done, the diff count, and the time that it took. An item with only a glyph and a time has none |
 
 ## Kinds
 
@@ -43,16 +43,16 @@ known before the work starts.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Not started | The empty ring of the lifecycle glyphs, and a muted title |
-| Running | The [working mark](../liveness/component.md), and a time that counts up |
-| Done | The item's own glyph. Nothing marks it, since most items are done |
-| Failed | The failed glyph and the word "Failed" in `status.danger` |
-| Abandoned | A dashed edge, a struck-through title and a dashed line. It stands beside its line, which goes on past it |
-| Hover | The hover ground and the strong hairline |
-| Selected | `bg.selected` with the strong hairline |
-| Focus | The ring, inside the item that the keyboard is on |
+| State       | Treatment                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| Not started | The empty ring of the lifecycle glyphs, and a muted title                                                 |
+| Running     | The [working mark](../liveness/component.md), and a time that counts up                                   |
+| Done        | The item's own glyph. Nothing marks it, since most items are done                                         |
+| Failed      | The failed glyph and the word "Failed" in `status.danger`                                                 |
+| Abandoned   | A dashed edge, a struck-through title and a dashed line. It stands beside its line, which goes on past it |
+| Hover       | The hover ground and the strong hairline                                                                  |
+| Selected    | `bg.selected` with the strong hairline                                                                    |
+| Focus       | The ring, inside the item that the keyboard is on                                                         |
 
 ## Usage
 

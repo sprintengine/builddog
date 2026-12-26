@@ -13,11 +13,11 @@ is the idiom; for something that completes, use a progress indicator.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Bar | `.ds-meter` | yes — the track, `bg.active` on a `border.default` inset hairline |
-| Fill | `.ds-meter-fill` | yes — the spent share, `accent.primary` |
-| Marker | `.ds-meter-marker` | no — a 2px tick at a second point the value is read against |
+| Part   | Class              | Required                                                          |
+| ------ | ------------------ | ----------------------------------------------------------------- |
+| Bar    | `.ds-meter`        | yes — the track, `bg.active` on a `border.default` inset hairline |
+| Fill   | `.ds-meter-fill`   | yes — the spent share, `accent.primary`                           |
+| Marker | `.ds-meter-marker` | no — a 2px tick at a second point the value is read against       |
 
 The value is the custom property `--ds-meter-value` (0–1) on the root, and the
 marker's position is `--ds-meter-marker` (0–1). Both are per-instance data set
@@ -41,17 +41,17 @@ could have been told.
   trigger). Decorative there: the control carries the accessible name.
 
 **The marker as pace.** For a window that refills on a schedule, the marker
-stands at the share of the window's *time* gone by. A fill past the marker is
+stands at the share of the window's _time_ gone by. A fill past the marker is
 running ahead of the window; short of it, there is room to spare. The consumer
 says which in words ("ahead of pace"); the marker never stands alone.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Ordinary | accent fill |
-| Warn | status.warn fill |
-| Unknown | track only, 60% opacity |
+| State    | Treatment               |
+| -------- | ----------------------- |
+| Ordinary | accent fill             |
+| Warn     | status.warn fill        |
+| Unknown  | track only, 60% opacity |
 
 A meter is not interactive and has no hover, focus or disabled state. A meter
 inside a control takes that control's states.

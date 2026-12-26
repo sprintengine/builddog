@@ -4,9 +4,9 @@ The list ROW as a control: full width, left-aligned, content height, and its
 layout in its children.
 
 It is the button family's full-bleed member, and it exists because the family
-had no such member. [button](../button/component.md) answers *a thing you
-press* — `inline-flex … justify-center` on a `size.control.*` step with a label
-weight of its own. [list-row](../list-row/component.md) answers *a worklist row*
+had no such member. [button](../button/component.md) answers _a thing you
+press_ — `inline-flex … justify-center` on a `size.control.*` step with a label
+weight of its own. [list-row](../list-row/component.md) answers _a worklist row_
 — a title, a supporting line, a trailing meta, revealed actions, at most four
 elements at rest. Between them sits the row that is neither: a rail entry with
 three stacked lines, a listbox option, a settings rail tab, a skill file path
@@ -27,12 +27,12 @@ use this.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Row | `.ds-row-button` | yes — always a `<button>` |
-| Density | `--nav` / `--bleed` / `--flush` | no — the default is the inset row |
-| Variant | `--dashed` | no — the create affordance |
-| Contents | — | yes, and they are the CALLER's: a glyph slot, one or more lines, a trailing gutter |
+| Part     | Class                           | Required                                                                           |
+| -------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| Row      | `.ds-row-button`                | yes — always a `<button>`                                                          |
+| Density  | `--nav` / `--bleed` / `--flush` | no — the default is the inset row                                                  |
+| Variant  | `--dashed`                      | no — the create affordance                                                         |
+| Contents | —                               | yes, and they are the CALLER's: a glyph slot, one or more lines, a trailing gutter |
 
 The component states **no height, no `justify-content`, no font weight and no
 gap between the lines**. Those are the composition, and the composition differs
@@ -55,12 +55,12 @@ here.
 
 Four steps, and each is a statement about what the row TOUCHES.
 
-| Density | Radius | Ground | Focus ring | For |
-|---|---|---|---|---|
-| `row` (default) | `radius.overlay` | its own | outset | an inset row in a padded rail |
-| `--nav` | `radius.overlay` | its own | outset | the sidebar's rhythm — a `size.control.sm` floor so a one-line door row matches the controls above it. Rests in `text.muted`; the chosen row takes `text.primary` at the medium weight, so the place you are is the one bright line |
-| `--bleed` | none | its own | **inset** | a full-bleed row in a list that reaches its container's edges |
-| `--flush` | none | **none** | **inset** | one of two targets inside a wrapper that owns the fill |
+| Density         | Radius           | Ground   | Focus ring | For                                                                                                                                                                                                                                 |
+| --------------- | ---------------- | -------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `row` (default) | `radius.overlay` | its own  | outset     | an inset row in a padded rail                                                                                                                                                                                                       |
+| `--nav`         | `radius.overlay` | its own  | outset     | the sidebar's rhythm — a `size.control.sm` floor so a one-line door row matches the controls above it. Rests in `text.muted`; the chosen row takes `text.primary` at the medium weight, so the place you are is the one bright line |
+| `--bleed`       | none             | its own  | **inset**  | a full-bleed row in a list that reaches its container's edges                                                                                                                                                                       |
+| `--flush`       | none             | **none** | **inset**  | one of two targets inside a wrapper that owns the fill                                                                                                                                                                              |
 
 Two rules produce that table, and neither is a preference:
 
@@ -75,19 +75,19 @@ Two rules produce that table, and neither is a preference:
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Transparent (or the dashed edge), `text.default` ink |
-| Hover | `bg.hover` ground, ink lifts to `text.primary`. `--flush` lifts the ink only — the wrapper paints the ground |
-| Selected | `bg.selected` fill, ink at `text.primary`, and a **2px inset `accent.primary` edge**. Hover is **not applied** while selected |
-| Focus-visible | The shared ring; inset at `--bleed` and `--flush` |
-| Disabled | 45% opacity, `not-allowed`, hover suppressed |
-| Unavailable | `aria-disabled` rather than `disabled`, same look, tab stop kept — for a row whose tooltip explains why it is off |
+| State         | Treatment                                                                                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Rest          | Transparent (or the dashed edge), `text.default` ink                                                                          |
+| Hover         | `bg.hover` ground, ink lifts to `text.primary`. `--flush` lifts the ink only — the wrapper paints the ground                  |
+| Selected      | `bg.selected` fill, ink at `text.primary`, and a **2px inset `accent.primary` edge**. Hover is **not applied** while selected |
+| Focus-visible | The shared ring; inset at `--bleed` and `--flush`                                                                             |
+| Disabled      | 45% opacity, `not-allowed`, hover suppressed                                                                                  |
+| Unavailable   | `aria-disabled` rather than `disabled`, same look, tab stop kept — for a row whose tooltip explains why it is off             |
 
 **Why hover is excluded from a selected row rather than repainted over it.**
-`bg.hover` sits *below* `bg.selected` on the surface ramp. A selected row that
-also took the hover step would go *darker* under the pointer in light mode and
-*lighter* in dark — either way it reads as the row letting go of the choice.
+`bg.hover` sits _below_ `bg.selected` on the surface ramp. A selected row that
+also took the hover step would go _darker_ under the pointer in light mode and
+_lighter_ in dark — either way it reads as the row letting go of the choice.
 Repainting it (`hover:bg-selected` next to `hover:bg-hover`) is two declarations
 of one property at equal specificity, which is settled by stylesheet order; the
 fix is that a selected row never receives the hover step at all.

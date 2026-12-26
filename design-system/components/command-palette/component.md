@@ -18,27 +18,27 @@ see Material.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Scrim | `.ds-command-palette-scrim` | yes — full-viewport `overlay.scrim` at `z.modal`, dismissing on a press that both starts and ends on it; a plain tone, blurred as well only over a conversation with no terminal in view (see Material) |
-| Shell | `.ds-command-palette` | yes — the modal shell's chrome at the `palette` width step (600px, capped `95vw`) on the glass ground, clipping its own corners |
-| Band | `.ds-command-palette-band` | yes — the one band of chrome: the strip and the field; no rule beneath |
-| Scope strip | `.ds-command-palette-tabs` | yes — a borderless [tabs](../tabs/component.md) strip, `role="tablist"` labelled "Search in": All, then the five narrowings |
-| Query row | `.ds-command-palette-query` | yes — `space.lg`/`space.xl` insets, no hairline of its own |
-| Leading hint | `.ds-command-palette-hint` | yes — the kit's search glyph in `text.disabled`; it is decoration and says so |
-| Input | `.ds-command-palette-input` | yes — `role="combobox"`, transparent, `font.size.heading` |
-| Working note | `.ds-command-palette-status` | no — `role="status"`, a line in the list: the word and the liveness working mark, for a search in flight or an install round trip |
-| Results | `.ds-command-palette-results` | yes — `role="listbox"` with a required label, height-capped and scrolling |
-| Group | `.ds-command-palette-group` | no — `role="group"` with the group's name as its label |
-| Group heading | `.ds-command-palette-group-heading` | with a group — the name alone, `font.size.meta` in `text.muted`; no rule, no count; `aria-hidden` |
-| Option | `.ds-command-palette-option` | yes — `role="option"`, a stable `id`, `aria-selected` |
-| Option mark | `.ds-command-palette-option-mark` | no — a file's kind glyph in its kind's hue, a skill's or plugin's own artwork, an action's glyph, or (`--chip`) a chat's provider chip; `aria-hidden` |
-| Option label | `.ds-command-palette-option-label` | yes — truncating; `font.size.heading` |
-| File heading | `.ds-command-palette-file-heading` | in the Text group — `role="presentation"`: the file's kind glyph, its name, its folder, and how many lines matched; not an option |
-| Line option | `.ds-command-palette-option--line` | in the Text group — a matched line under its file heading: the line number in the gutter (`.ds-command-palette-line-number`), then the line, mono at `font.size.meta` |
-| Option detail | `.ds-command-palette-option-detail` | no — the locator under the label, `font.size.micro` in `text.disabled` |
-| Shortcut | `.ds-command-palette-shortcut` | no — the command's chord, trailing, a [kbd-chord](../kbd-chord/component.md) capsule |
-| Empty | `.ds-command-palette-empty` | no — the one-sentence state when nothing matched |
+| Part          | Class                               | Required                                                                                                                                                                                                |
+| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scrim         | `.ds-command-palette-scrim`         | yes — full-viewport `overlay.scrim` at `z.modal`, dismissing on a press that both starts and ends on it; a plain tone, blurred as well only over a conversation with no terminal in view (see Material) |
+| Shell         | `.ds-command-palette`               | yes — the modal shell's chrome at the `palette` width step (600px, capped `95vw`) on the glass ground, clipping its own corners                                                                         |
+| Band          | `.ds-command-palette-band`          | yes — the one band of chrome: the strip and the field; no rule beneath                                                                                                                                  |
+| Scope strip   | `.ds-command-palette-tabs`          | yes — a borderless [tabs](../tabs/component.md) strip, `role="tablist"` labelled "Search in": All, then the five narrowings                                                                             |
+| Query row     | `.ds-command-palette-query`         | yes — `space.lg`/`space.xl` insets, no hairline of its own                                                                                                                                              |
+| Leading hint  | `.ds-command-palette-hint`          | yes — the kit's search glyph in `text.disabled`; it is decoration and says so                                                                                                                           |
+| Input         | `.ds-command-palette-input`         | yes — `role="combobox"`, transparent, `font.size.heading`                                                                                                                                               |
+| Working note  | `.ds-command-palette-status`        | no — `role="status"`, a line in the list: the word and the liveness working mark, for a search in flight or an install round trip                                                                       |
+| Results       | `.ds-command-palette-results`       | yes — `role="listbox"` with a required label, height-capped and scrolling                                                                                                                               |
+| Group         | `.ds-command-palette-group`         | no — `role="group"` with the group's name as its label                                                                                                                                                  |
+| Group heading | `.ds-command-palette-group-heading` | with a group — the name alone, `font.size.meta` in `text.muted`; no rule, no count; `aria-hidden`                                                                                                       |
+| Option        | `.ds-command-palette-option`        | yes — `role="option"`, a stable `id`, `aria-selected`                                                                                                                                                   |
+| Option mark   | `.ds-command-palette-option-mark`   | no — a file's kind glyph in its kind's hue, a skill's or plugin's own artwork, an action's glyph, or (`--chip`) a chat's provider chip; `aria-hidden`                                                   |
+| Option label  | `.ds-command-palette-option-label`  | yes — truncating; `font.size.heading`                                                                                                                                                                   |
+| File heading  | `.ds-command-palette-file-heading`  | in the Text group — `role="presentation"`: the file's kind glyph, its name, its folder, and how many lines matched; not an option                                                                       |
+| Line option   | `.ds-command-palette-option--line`  | in the Text group — a matched line under its file heading: the line number in the gutter (`.ds-command-palette-line-number`), then the line, mono at `font.size.meta`                                   |
+| Option detail | `.ds-command-palette-option-detail` | no — the locator under the label, `font.size.micro` in `text.disabled`                                                                                                                                  |
+| Shortcut      | `.ds-command-palette-shortcut`      | no — the command's chord, trailing, a [kbd-chord](../kbd-chord/component.md) capsule                                                                                                                    |
+| Empty         | `.ds-command-palette-empty`         | no — the one-sentence state when nothing matched                                                                                                                                                        |
 
 **The shell is the modal's, not its own — except its ground.** Radius, border,
 elevation and width all come from the overlay scale; the palette's local
@@ -152,19 +152,19 @@ The product-specific inventory lives in `InstalledSkillsPanel`; its directory
 discovery and removal semantics are not design-system primitives. The generic
 controls, focus behavior, type, spacing and row states follow this system.
 
-| State | Treatment |
-|---|---|
-| Resting (no query, All) | The resting page: **Actions** — New chat in *project*, Go to file, Search project contents, Open settings, Open remote connections, each with its glyph and chord — then **Recent conversations**, the chats with a living process, most recently spoken in first, a screen's worth. Not a preview of every group (owner rulings 2026-09-10/11) |
-| Resting (no query, a narrowing) | The tab's groups show a capped preview, except Skills, which lists installations under Project then Global, ten per group, each group closing with a Show more row while it holds more |
-| Skills, no agent to decide by | The meta line reads "No agent in focus" and the list says to focus an agent; Browse skills stays reachable |
-| Skills, a group of more than ten | A Show more row, in `text.muted`, with how many are still hidden in `text.disabled`; pressing it reveals ten more of that group only. Typing resets every group to ten |
-| Typing | The in-memory groups filter on the keystroke; disk-backed groups debounce and appear beneath the rest |
-| Working | The `role="status"` line in the list — "Searching" or "Working" beside the [liveness](../liveness/component.md) working mark. Never beside the query (a note on the field's own line read as part of what was typed), and never a static ellipsis pretending to move |
-| Rest (row) | `text.default` — the sidebar's row ink. The heading above it is the quieter one, not the row |
-| Active option | `bg.selected` with `text.primary` ink — a cursor, moved by the arrows and by the pointer entering a row, never DOM focus |
-| Opening, closing | Arrives as a dialog does, at `motion.duration.fast`, and fades out the same way. Typing never waits for either |
-| Hover (inactive row) | `bg.hover` and `text.primary`, at `motion.duration.fast` |
-| Empty | One line, and it distinguishes *searching* (the working note), *nothing matched*, and *the search failed* — never one "No results" standing in for a failure |
+| State                            | Treatment                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resting (no query, All)          | The resting page: **Actions** — New chat in _project_, Go to file, Search project contents, Open settings, Open remote connections, each with its glyph and chord — then **Recent conversations**, the chats with a living process, most recently spoken in first, a screen's worth. Not a preview of every group (owner rulings 2026-09-10/11) |
+| Resting (no query, a narrowing)  | The tab's groups show a capped preview, except Skills, which lists installations under Project then Global, ten per group, each group closing with a Show more row while it holds more                                                                                                                                                          |
+| Skills, no agent to decide by    | The meta line reads "No agent in focus" and the list says to focus an agent; Browse skills stays reachable                                                                                                                                                                                                                                      |
+| Skills, a group of more than ten | A Show more row, in `text.muted`, with how many are still hidden in `text.disabled`; pressing it reveals ten more of that group only. Typing resets every group to ten                                                                                                                                                                          |
+| Typing                           | The in-memory groups filter on the keystroke; disk-backed groups debounce and appear beneath the rest                                                                                                                                                                                                                                           |
+| Working                          | The `role="status"` line in the list — "Searching" or "Working" beside the [liveness](../liveness/component.md) working mark. Never beside the query (a note on the field's own line read as part of what was typed), and never a static ellipsis pretending to move                                                                            |
+| Rest (row)                       | `text.default` — the sidebar's row ink. The heading above it is the quieter one, not the row                                                                                                                                                                                                                                                    |
+| Active option                    | `bg.selected` with `text.primary` ink — a cursor, moved by the arrows and by the pointer entering a row, never DOM focus                                                                                                                                                                                                                        |
+| Opening, closing                 | Arrives as a dialog does, at `motion.duration.fast`, and fades out the same way. Typing never waits for either                                                                                                                                                                                                                                  |
+| Hover (inactive row)             | `bg.hover` and `text.primary`, at `motion.duration.fast`                                                                                                                                                                                                                                                                                        |
+| Empty                            | One line, and it distinguishes _searching_ (the working note), _nothing matched_, and _the search failed_ — never one "No results" standing in for a failure                                                                                                                                                                                    |
 
 The active row scrolls itself into view (`block: 'nearest'`) as the selection
 moves, so a keyboard walk never runs off the bottom of the capped list.
@@ -186,7 +186,7 @@ every verb the product has: the agent spawn rows that used to sit here
 belong to the spawn menu and its chords, and "Add project" is the New chat
 panel's job (owner, 2026-09-11). "New chat" opens that panel — the one way to
 start — never a workspace on the spot. "Go to file" and "Search project
-contents" are the two rows that do not close the palette: each *is* a tab
+contents" are the two rows that do not close the palette: each _is_ a tab
 (Files, Text), so choosing it narrows in place and leaves the caret where the
 query is about to be typed. A resting palette that lists a
 sample of every group — six workspaces, six commands, six skills — has
@@ -196,7 +196,7 @@ every group at once; a narrowing at rest previews its own groups, capped.
 **Say which nothing it is.** "No results" is only true once the search that
 would have produced them has finished. Populated, empty, loading and error are
 four different states here — the principles require a failed dependency to
-never render identically to an empty list. What the palette does *not* say is
+never render identically to an empty list. What the palette does _not_ say is
 why a search had nothing to look through ("open a folder to…"): that sentence
 told the person about the app's state when they had asked about their query,
 and went (owner, 2026-09-10).
@@ -289,7 +289,7 @@ is glass, the terminal repaint hold that makes it affordable.
 ## Known drift
 
 - **A matched line sets at `font.size.meta` (12px)**, under the 13px floor
-  the type rules put on primary content — and on a text hit that line *is*
+  the type rules put on primary content — and on a text hit that line _is_
   the primary content. Either the line moves up to `font.size.body`, or the
   floor gains a documented exception for a mono code excerpt. Recorded here
   rather than quietly kept.

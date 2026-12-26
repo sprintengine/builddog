@@ -34,7 +34,7 @@ checkbox:
 - **No change handler.** A controlled input with a checked state and no handler
   needs `readonly`; without it every rendered task list logs a warning per box.
 - **Not `disabled`.** A disabled input is skipped by some assistive technology
-  and announces as *unavailable*, which this is not. `aria-readonly` says the
+  and announces as _unavailable_, which this is not. `aria-readonly` says the
   true thing: the state is real, and it is not yours to change here.
 
 The **drawn box is unchanged** — same `radius.chip` box, same `accent.primary`

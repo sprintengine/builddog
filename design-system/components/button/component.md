@@ -23,7 +23,7 @@ primary button, and it shares its hue with selection chrome.
   The canonical close affordance uses the `close` glyph.
 - `ds-button--outline` — a standalone neutral secondary: a lighter fill, a
   `border.default` hairline, `text.default` label and the small drop of
-  `shadow.control-lift` (owner ruling 2026-12-22). Raised rather than a third *filled* variant, so
+  `shadow.control-lift` (owner ruling 2026-12-22). Raised rather than a third _filled_ variant, so
   the one-accent rule still holds. Use it where a ghost reads too weak to be
   found but the action is not the view's primary — and only where it stands on
   its own: inside a toolbar or a panel header the same action is a ghost.
@@ -56,7 +56,7 @@ It takes `radius.chip` rather than `radius.control`: at a line box's height the
 7px control radius eats the corners of a two-word label.
 
 **The hit-target floor does not apply**, and that is the one place this entry
-departs from *Space and size*. A control set in running text is a link — its
+departs from _Space and size_. A control set in running text is a link — its
 target is the text — and growing its box to `size.hit-target-min` would push the
 lines around it apart. The floor governs a **standalone glyph**, which has no
 line to belong to, and the icon steps below honour it exactly.
@@ -91,16 +91,16 @@ are **not ramp steps**, and they are not a licence to shrink a toolbar. Each is 
 glyph inside something whose height is already decided, where a 26px square would
 set that container's height instead of riding it.
 
-| Step | Box | Where |
-|---|---|---|
-| `--icon-xs` | 24px = `size.hit-target-min` | the floor exactly — a canvas header or browser-toolbar glyph, and the first step to reach for |
-| `--icon-2xs` | 22px = `icon.size.lg` | inside a tab strip |
-| `--icon-3xs` | 16px = `icon.size.sm` | inside a chip or a heading; pair with an ink-only tone, since a 16px fill is a speck |
-| `inline` | the glyph plus a 2px inset | a glyph in a title row, where even 16px would be a decision the row has not made |
+| Step         | Box                          | Where                                                                                         |
+| ------------ | ---------------------------- | --------------------------------------------------------------------------------------------- |
+| `--icon-xs`  | 24px = `size.hit-target-min` | the floor exactly — a canvas header or browser-toolbar glyph, and the first step to reach for |
+| `--icon-2xs` | 22px = `icon.size.lg`        | inside a tab strip                                                                            |
+| `--icon-3xs` | 16px = `icon.size.sm`        | inside a chip or a heading; pair with an ink-only tone, since a 16px fill is a speck          |
+| `inline`     | the glyph plus a 2px inset   | a glyph in a title row, where even 16px would be a decision the row has not made              |
 
 **Everything under 24px pads out to `size.hit-target-min` with a transparent
 overlay** rather than shrinking its target. Not padding: padding would grow the
-*drawn* box, and the drawn box is what these steps exist to keep small. The
+_drawn_ box, and the drawn box is what these steps exist to keep small. The
 target does not shrink; only the paint does.
 
 They take `radius.chip` rather than `radius.control`, because 7px on a 16px
@@ -163,7 +163,7 @@ it reads as a second action beside the content rather than a property of it.
 - **Idle** — the `copy` glyph on an icon step: `--icon-xs` (24px, with a 13px
   glyph) in a dense header, the default `sm` (26px, 16px glyph) in a toolbar.
   Neutral ink, the family's hover.
-- **Confirmed** — on a copy that *landed*, the glyph swaps to `check` in
+- **Confirmed** — on a copy that _landed_, the glyph swaps to `check` in
   `status.good` ink and holds for **1200ms**, then swaps back. No transition: it
   is a state flip, and the hold is a timer rather than motion, so it takes no
   duration token. A click while confirmed does nothing — the clipboard already
@@ -206,7 +206,7 @@ system's, and each would be a defect anywhere else in the product:
 - **The ring is drawn inward.** An outset ring at the window's corner is clipped
   by the frame.
 - **Close paints the platform's own hover red.** A brand colour of the operating
-  system's in exactly the sense a vendor mark is (*Identity colour*): tokenising
+  system's in exactly the sense a vendor mark is (_Identity colour_): tokenising
   it would replace a colour every other window on the machine agrees on with one
   of ours. It carries its lint marker on the line.
 
@@ -217,15 +217,15 @@ destructive, and there is no third emphasis. A **borderless** control has no fil
 to carry emphasis, so what varies is where on the ink ramp it rests and whether
 it takes a ground at all, and the product uses six pairs:
 
-| Tone | Rest | Hover | Ground |
-|---|---|---|---|
-| `neutral` | `text.muted` | `text.primary` | `bg.hover` |
-| `danger` | `status.danger` | unchanged | `status.danger-soft` |
-| `quiet` | `text.disabled` | `text.default` | `bg.hover` |
-| `subtle` | `text.subtle` | `text.default` | `bg.hover` |
-| `strong` | `text.primary` | unchanged | `bg.hover` |
-| `accent` | `accent.primary` | `accent.hover` | **none** |
-| `ink` | `text.subtle` | `text.default` | **none** |
+| Tone      | Rest             | Hover          | Ground               |
+| --------- | ---------------- | -------------- | -------------------- |
+| `neutral` | `text.muted`     | `text.primary` | `bg.hover`           |
+| `danger`  | `status.danger`  | unchanged      | `status.danger-soft` |
+| `quiet`   | `text.disabled`  | `text.default` | `bg.hover`           |
+| `subtle`  | `text.subtle`    | `text.default` | `bg.hover`           |
+| `strong`  | `text.primary`   | unchanged      | `bg.hover`           |
+| `accent`  | `accent.primary` | `accent.hover` | **none**             |
+| `ink`     | `text.subtle`    | `text.default` | **none**             |
 
 Three rules govern the set:
 
@@ -233,7 +233,7 @@ Three rules govern the set:
   contrast, so it may mark a glyph that is nearly invisible until its row is
   hovered, and it may never carry a label.
 - **`strong` holds its ink flat and moves only the ground.** It is for a control
-  whose *open* state is already the loud one: hovering an open panel's toggle
+  whose _open_ state is already the loud one: hovering an open panel's toggle
   must not read as dimming it.
 - **`accent` and `ink` take no ground at any state.** They live inside something
   that already has one — a sentence, a chip, a heading — where a second ground
@@ -247,11 +247,11 @@ override does not merely risk losing, it loses under the pointer specifically.
 
 ## Control depth
 
-| Tier | Where | Treatment |
-|---|---|---|
-| 1 | The main action: `--primary`, the round send, and the destructive fill | The filled ground with `shadow.control-primary`: a lit top edge, a little shade toward the bottom, and a small drop |
-| 2 | Anything else that stands on its own: `--outline`, a [split button](../split-button/component.md), a [field](../input/component.md), a [select](../select/component.md), a [trigger](../trigger-button/component.md), a [card button](../card-button/component.md) | A fill lighter than the panel, a `border.default` hairline and `shadow.control-lift` |
-| 3 | A control inside a toolbar, a header or a composer row | Flat: no edge and no ground until the pointer arrives, then `bg.hover` |
+| Tier | Where                                                                                                                                                                                                                                                              | Treatment                                                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| 1    | The main action: `--primary`, the round send, and the destructive fill                                                                                                                                                                                             | The filled ground with `shadow.control-primary`: a lit top edge, a little shade toward the bottom, and a small drop |
+| 2    | Anything else that stands on its own: `--outline`, a [split button](../split-button/component.md), a [field](../input/component.md), a [select](../select/component.md), a [trigger](../trigger-button/component.md), a [card button](../card-button/component.md) | A fill lighter than the panel, a `border.default` hairline and `shadow.control-lift`                                |
+| 3    | A control inside a toolbar, a header or a composer row                                                                                                                                                                                                             | Flat: no edge and no ground until the pointer arrives, then `bg.hover`                                              |
 
 Every control presses by `scale(0.97)`, and not at all under
 `prefers-reduced-motion: reduce`. A disabled control loses its shadow.
@@ -290,7 +290,7 @@ Every control presses by `scale(0.97)`, and not at all under
 A control that is not merely thrown but **listening**: the shortcut recorder
 while it captures a chord, and nothing else so far. It is the one borderless
 state that takes the accent, and it takes it as `accent.primary-soft` — a tint,
-not the solid fill the view's primary action owns — because *recording right now*
+not the solid fill the view's primary action owns — because _recording right now_
 is the live-process case the accent budget explicitly reserves ink and hairlines
 for.
 
@@ -313,10 +313,10 @@ Two states that both look "off" and mean different things, and neither is
 - **Long label** — one line, cut at the button's edge, whole on hover.
 - **Busy, icon-only** — disabled _because the control is working_. An "Open in browser"
   that has been pressed, a save mid-flight. It announces `aria-busy` and swaps
-  the cursor to `wait`, which says *wait* where `not-allowed` says *no*.
+  the cursor to `wait`, which says _wait_ where `not-allowed` says _no_.
 - **Unavailable** — `aria-disabled` rather than `disabled`, so the control keeps
   its tab stop. `disabled` takes it out of the tab order, which leaves the
-  tooltip explaining *why* it is off reachable with a pointer only. The look is
+  tooltip explaining _why_ it is off reachable with a pointer only. The look is
   identical; the press scale is suppressed either way.
 
 ## Usage

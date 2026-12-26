@@ -16,13 +16,13 @@ rejected idea below.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Root | `.ds-drawer-root` | yes — fixed, full-viewport, `z.drawer`; carries `data-state` |
-| Scrim | `.ds-drawer-scrim` | yes — `overlay.scrim`, `aria-hidden`, fades with the panel; pointer-down closes |
-| Panel | `.ds-drawer` | yes — `role="dialog"`, `aria-modal="true"`, `aria-labelledby` the title, `tabindex="-1"`; right-docked, full-height |
+| Part   | Class               | Required                                                                                                                  |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Root   | `.ds-drawer-root`   | yes — fixed, full-viewport, `z.drawer`; carries `data-state`                                                              |
+| Scrim  | `.ds-drawer-scrim`  | yes — `overlay.scrim`, `aria-hidden`, fades with the panel; pointer-down closes                                           |
+| Panel  | `.ds-drawer`        | yes — `role="dialog"`, `aria-modal="true"`, `aria-labelledby` the title, `tabindex="-1"`; right-docked, full-height       |
 | Header | `.ds-drawer-header` | yes — title `.ds-drawer-title` plus the close button; no rule beneath. `--wrap` on both when the title is content (below) |
-| Body | `.ds-drawer-body` | yes — the scroll container, a [scroll-area](../scroll-area/component.md); the header never scrolls away |
+| Body   | `.ds-drawer-body`   | yes — the scroll container, a [scroll-area](../scroll-area/component.md); the header never scrolls away                   |
 
 The panel sits on `bg.surface`, separated from the page by `shadow.drawer` and
 a left hairline of `border.strong` — the elevation ramp's middle step, between
@@ -31,7 +31,7 @@ a left hairline of `border.strong` — the elevation ramp's middle step, between
 the panel never exceeds the viewport.
 
 The header draws no rule. A drawer is an overlay, and inside an overlay space
-separates (`principles.md`, *Hairlines carry the structure*). The body does
+separates (`principles.md`, _Hairlines carry the structure_). The body does
 scroll under the header, and that seam is real — so the body is a
 [scroll-area](../scroll-area/component.md), whose top edge fades only while a
 row is scrolled beneath the header. A permanent hairline said "edge" whether or
@@ -69,12 +69,12 @@ single class. It has its own entry.
 
 ## States
 
-| State | `data-state` | Treatment |
-|---|---|---|
-| Closed | — | Not in the document |
-| Entering | `entering` | Panel offscreen (`translate3d(100%,0,0)`), scrim transparent; one frame later flips to open so the transition runs |
-| Open | `open` | Panel at rest, scrim at full opacity — both over `motion.duration.deliberate` / `motion.ease.standard`, the drawer's sanctioned pace |
-| Closing | `closing` | The same transition reversed; the node leaves the document when the slide ends, with a timeout fallback so a missed event can never wedge the lifecycle. The panel keeps the content of its last open render meanwhile, so a consumer that clears its state in the update that closes the drawer does not flash the cleared state on the way out |
+| State    | `data-state` | Treatment                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Closed   | —            | Not in the document                                                                                                                                                                                                                                                                                                                              |
+| Entering | `entering`   | Panel offscreen (`translate3d(100%,0,0)`), scrim transparent; one frame later flips to open so the transition runs                                                                                                                                                                                                                               |
+| Open     | `open`       | Panel at rest, scrim at full opacity — both over `motion.duration.deliberate` / `motion.ease.standard`, the drawer's sanctioned pace                                                                                                                                                                                                             |
+| Closing  | `closing`    | The same transition reversed; the node leaves the document when the slide ends, with a timeout fallback so a missed event can never wedge the lifecycle. The panel keeps the content of its last open render meanwhile, so a consumer that clears its state in the update that closes the drawer does not flash the cleared state on the way out |
 
 Under `prefers-reduced-motion: reduce` the slide and fade are dropped — the
 drawer appears and disappears in place, and closing skips straight to closed.

@@ -7,7 +7,7 @@ use is a paused agent terminal resuming: the frozen output stays up, readable
 and scrollable, until the relaunched agent's first frame replaces it, and the
 edge is what says the click was heard.
 
-It is a [liveness](../liveness/component.md) mark: it means *alive right now*.
+It is a [liveness](../liveness/component.md) mark: it means _alive right now_.
 What sets it apart from the spinner and the working mark is where it sits. Both
 of those are marks placed beside something; the working edge belongs to a whole
 surface, and it is the one liveness mark that can run while the content it
@@ -16,10 +16,10 @@ content.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Edge | `.ds-working-edge` | yes. An empty element, last child of a positioned surface; it fills that surface's box and follows its radius |
-| Status | `role="status"`, visually hidden | yes. One short phrase ("Resuming agent") |
+| Part   | Class                            | Required                                                                                                      |
+| ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Edge   | `.ds-working-edge`               | yes. An empty element, last child of a positioned surface; it fills that surface's box and follows its radius |
+| Status | `role="status"`, visually hidden | yes. One short phrase ("Resuming agent")                                                                      |
 
 The edge is a 2px ring: the element's border box with its padding box masked
 out. It is a faint `accent.soft` track all the way round with an
@@ -37,13 +37,13 @@ by the surface or a notice, when it happens.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Absent | Not rendered. The surface at rest carries no edge at all |
-| Working | The light laps the edge; it fades in on `motion.duration.normal` |
-| Reduced motion | A still `accent.soft` ring. No lap, no fade |
-| Forced colors | A still ring in the system `Highlight` colour: a forced palette paints no gradient, so the light would otherwise vanish |
-| Done | Removed the moment the work lands, with no exit choreography; what replaced the old content is the signal |
+| State          | Treatment                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Absent         | Not rendered. The surface at rest carries no edge at all                                                                |
+| Working        | The light laps the edge; it fades in on `motion.duration.normal`                                                        |
+| Reduced motion | A still `accent.soft` ring. No lap, no fade                                                                             |
+| Forced colors  | A still ring in the system `Highlight` colour: a forced palette paints no gradient, so the light would otherwise vanish |
+| Done           | Removed the moment the work lands, with no exit choreography; what replaced the old content is the signal               |
 
 ## Usage
 

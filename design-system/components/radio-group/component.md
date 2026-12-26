@@ -12,13 +12,13 @@ long closed list with no explanation is a [select](../select/component.md).
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Group | `.ds-radio-group` | yes — `role="radiogroup"` with an accessible name |
-| Row | `.ds-radio-group-row` | yes — `role="radio"`, `aria-checked`; the tab stop when chosen |
-| Mark | `.ds-radio-group-mark` | yes — the radio mark, `aria-hidden` |
-| Label | `.ds-radio-group-label` | yes — `text.default` at `font.size.body` |
-| Description | `.ds-radio-group-description` | no — `text.muted` at `font.size.meta`, under the label |
+| Part        | Class                         | Required                                                       |
+| ----------- | ----------------------------- | -------------------------------------------------------------- |
+| Group       | `.ds-radio-group`             | yes — `role="radiogroup"` with an accessible name              |
+| Row         | `.ds-radio-group-row`         | yes — `role="radio"`, `aria-checked`; the tab stop when chosen |
+| Mark        | `.ds-radio-group-mark`        | yes — the radio mark, `aria-hidden`                            |
+| Label       | `.ds-radio-group-label`       | yes — `text.default` at `font.size.body`                       |
+| Description | `.ds-radio-group-description` | no — `text.muted` at `font.size.meta`, under the label         |
 
 ## Variants
 
@@ -28,12 +28,12 @@ long closed list with no explanation is a [select](../select/component.md).
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | the mark's well, label in `text.default` |
-| Hover | the row takes `bg.hover` |
-| Chosen | the mark's accent fill and disc |
-| Focus | the shared focus ring on the row |
+| State    | Treatment                                                         |
+| -------- | ----------------------------------------------------------------- |
+| Rest     | the mark's well, label in `text.default`                          |
+| Hover    | the row takes `bg.hover`                                          |
+| Chosen   | the mark's accent fill and disc                                   |
+| Focus    | the shared focus ring on the row                                  |
 | Disabled | the row at the kit's 45% fade, `aria-disabled`, still in the walk |
 
 ## Usage

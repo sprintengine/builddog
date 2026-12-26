@@ -14,11 +14,11 @@ component to consume it.
 
 Three densities:
 
-| Density | Where | Shape |
-|---|---|---|
-| `pane` (default) | a region with nothing in it — no workspace open, nothing selected | fills the height, centred |
-| `list` | a list that came back empty | top-aligned and compact |
-| `menu` | a menu or a picker with no rows to show | one quiet line, the title alone |
+| Density          | Where                                                             | Shape                           |
+| ---------------- | ----------------------------------------------------------------- | ------------------------------- |
+| `pane` (default) | a region with nothing in it — no workspace open, nothing selected | fills the height, centred       |
+| `list`           | a list that came back empty                                       | top-aligned and compact         |
+| `menu`           | a menu or a picker with no rows to show                           | one quiet line, the title alone |
 
 The title is `text.primary` at `font.weight.emphasis`, so that an empty page has
 somewhere to look first; then the body in `text.muted` and at most one action. A

@@ -16,7 +16,7 @@ is that convention's home in the system.
   color a hard failure amber, and never a degraded state red.
 
 Panel-spanning conditions belong to the `banner`; transient confirmations to a
-toast. The inline notice is for the state that lives *here* — next to the form
+toast. The inline notice is for the state that lives _here_ — next to the form
 that failed, inside the pane whose sync is paused.
 
 ## No left tone-bar
@@ -37,16 +37,16 @@ reporting the same condition say it with the same shape.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Card | `.ds-inline-notice` | yes — `border.subtle` hairline, soft tint, `radius.control` |
-| Glyph | `.ds-inline-notice-glyph` | yes — `icon.size.sm` lifecycle glyph in the tone hue, `aria-hidden` |
-| Body | `.ds-inline-notice-body` | yes — everything after the glyph; shrinks first |
-| Title | `.ds-inline-notice-title` | structured card — the plain sentence, `font.size.body` in `text.primary` |
-| Hint | `.ds-inline-notice-hint` | no — what it means, `font.size.meta` in `text.muted` |
-| Details | `.ds-inline-notice-details` | no — a collapsed `<details>` disclosure; the raw string renders in `.ds-inline-notice-detail`, a mono block |
-| Actions | `.ds-inline-notice-actions` | structured card, danger: required — recovery buttons on their own row |
-| Trailing action | `.ds-inline-notice-trailing` | plain advisory — the one action at the trailing edge |
+| Part            | Class                        | Required                                                                                                    |
+| --------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Card            | `.ds-inline-notice`          | yes — `border.subtle` hairline, soft tint, `radius.control`                                                 |
+| Glyph           | `.ds-inline-notice-glyph`    | yes — `icon.size.sm` lifecycle glyph in the tone hue, `aria-hidden`                                         |
+| Body            | `.ds-inline-notice-body`     | yes — everything after the glyph; shrinks first                                                             |
+| Title           | `.ds-inline-notice-title`    | structured card — the plain sentence, `font.size.body` in `text.primary`                                    |
+| Hint            | `.ds-inline-notice-hint`     | no — what it means, `font.size.meta` in `text.muted`                                                        |
+| Details         | `.ds-inline-notice-details`  | no — a collapsed `<details>` disclosure; the raw string renders in `.ds-inline-notice-detail`, a mono block |
+| Actions         | `.ds-inline-notice-actions`  | structured card, danger: required — recovery buttons on their own row                                       |
+| Trailing action | `.ds-inline-notice-trailing` | plain advisory — the one action at the trailing edge                                                        |
 
 ## Variants
 
@@ -62,12 +62,12 @@ reporting the same condition say it with the same shape.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Present | The condition holds; the notice sits in flow at its scope |
-| Details closed | Default. The raw string exists but does not shout |
-| Details open | `<details>` disclosure; mono block on `bg.surface` behind a `border.default` hairline, `radius.chip` |
-| Resolved | Unmounts. No success residue |
+| State          | Treatment                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| Present        | The condition holds; the notice sits in flow at its scope                                            |
+| Details closed | Default. The raw string exists but does not shout                                                    |
+| Details open   | `<details>` disclosure; mono block on `bg.surface` behind a `border.default` hairline, `radius.chip` |
+| Resolved       | Unmounts. No success residue                                                                         |
 
 ## Usage
 

@@ -24,7 +24,7 @@ A list of extensions used to carry each scope's consent sentence on the row:
 warning sentences; they read as texture after the second row, which is the
 opposite of what a warning is for. A count of triangles is read at a glance —
 three asks for a closer look than one, and none draws nothing at all ("healthy
-renders no mark", *Status is earned*). What the triangles stand for is one hover
+renders no mark", _Status is earned_). What the triangles stand for is one hover
 or one Tab away, and the details and the trust review say it in full, so the
 glyphs are never the only route to the list.
 
@@ -47,14 +47,14 @@ glyphs are never the only route to the list.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Glyphs | `.ds-access-glyphs` | the row part — a focusable inline group with `role="img"` and an `aria-label` naming every title |
-| Glyph list | `.ds-access-glyphs-list` | the glyphs' tooltip body — one line per triangle |
-| Care list | `.ds-access-care` | the details part — a labelled `<ul>` |
-| Care item | `.ds-access-care-item` | title, why, and optionally the id |
-| Title / why / id | `.ds-access-care-title`, `-why`, `-id` | title required; why on every care scope; id in the details only |
-| Chips | `.ds-access-chips` | a labelled `<ul>` of `.ds-access-chip` |
+| Part             | Class                                  | Required                                                                                         |
+| ---------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Glyphs           | `.ds-access-glyphs`                    | the row part — a focusable inline group with `role="img"` and an `aria-label` naming every title |
+| Glyph list       | `.ds-access-glyphs-list`               | the glyphs' tooltip body — one line per triangle                                                 |
+| Care list        | `.ds-access-care`                      | the details part — a labelled `<ul>`                                                             |
+| Care item        | `.ds-access-care-item`                 | title, why, and optionally the id                                                                |
+| Title / why / id | `.ds-access-care-title`, `-why`, `-id` | title required; why on every care scope; id in the details only                                  |
+| Chips            | `.ds-access-chips`                     | a labelled `<ul>` of `.ds-access-chip`                                                           |
 
 ## Variants
 
@@ -64,13 +64,13 @@ list and the chips without the ids.
 
 ## States
 
-| Part | State | Treatment |
-|---|---|---|
-| Glyphs | Rest | `status.warn` ink, no ground |
-| Glyphs | Hover | `status.warn-soft` ground; the tooltip opens after the shared delay |
-| Glyphs | Focus-visible | The shared ring, and the tooltip opens at once |
-| Glyphs | None to show | Nothing is drawn — not an empty box, not a zero |
-| Care list, chips | — | Display only. No hover, no focus, no pressed state |
+| Part             | State         | Treatment                                                           |
+| ---------------- | ------------- | ------------------------------------------------------------------- |
+| Glyphs           | Rest          | `status.warn` ink, no ground                                        |
+| Glyphs           | Hover         | `status.warn-soft` ground; the tooltip opens after the shared delay |
+| Glyphs           | Focus-visible | The shared ring, and the tooltip opens at once                      |
+| Glyphs           | None to show  | Nothing is drawn — not an empty box, not a zero                     |
+| Care list, chips | —             | Display only. No hover, no focus, no pressed state                  |
 
 ## Usage
 

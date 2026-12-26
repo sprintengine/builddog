@@ -1,527 +1,1122 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Glyphs</title>
-<link rel="stylesheet" href="../../foundations/tokens.css" />
-<link rel="stylesheet" href="component.css" />
-<style>
-  body {
-    margin: 0;
-    font-family: var(--sem-font-family-ui);
-  }
-  .demo-stage {
-    padding: var(--sem-space-3xl);
-    background: var(--sem-color-bg-app);
-    color: var(--sem-color-text-default);
-  }
-  .demo-label {
-    margin: 0 0 var(--sem-space-lg);
-    font-size: var(--sem-font-size-meta);
-    color: var(--sem-color-text-subtle);
-  }
-  .demo-section {
-    margin: 0 0 var(--sem-space-2xl);
-  }
-  .demo-heading {
-    margin: 0 0 var(--sem-space-sm);
-    font-size: var(--sem-font-size-meta);
-    font-weight: var(--sem-font-weight-medium);
-    color: var(--sem-color-text-muted);
-  }
-  .demo-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--sem-space-xl);
-  }
-  .demo-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--sem-space-2xs);
-    color: var(--sem-color-text-muted);
-  }
-  .demo-name {
-    font-size: var(--sem-font-size-micro);
-    color: var(--sem-color-text-subtle);
-  }
-  /* Toned lifecycle/status cells — the shape carries the state; ink only
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glyphs</title>
+    <link rel="stylesheet" href="../../foundations/tokens.css" />
+    <link rel="stylesheet" href="component.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+      }
+      .demo-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+      }
+      .demo-label {
+        margin: 0 0 var(--sem-space-lg);
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+      }
+      .demo-section {
+        margin: 0 0 var(--sem-space-2xl);
+      }
+      .demo-heading {
+        margin: 0 0 var(--sem-space-sm);
+        font-size: var(--sem-font-size-meta);
+        font-weight: var(--sem-font-weight-medium);
+        color: var(--sem-color-text-muted);
+      }
+      .demo-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--sem-space-xl);
+      }
+      .demo-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--sem-space-2xs);
+        color: var(--sem-color-text-muted);
+      }
+      .demo-name {
+        font-size: var(--sem-font-size-micro);
+        color: var(--sem-color-text-subtle);
+      }
+      /* Toned lifecycle/status cells — the shape carries the state; ink only
      reinforces, exactly as in the shipped LifecycleGlyph TONE map. */
-  .demo-tone-live { color: var(--sem-color-accent-primary); }
-  .demo-tone-good { color: var(--sem-color-status-good); }
-  .demo-tone-warn { color: var(--sem-color-status-warn); }
-  .demo-tone-danger { color: var(--sem-color-status-danger); }
-  .demo-tone-disabled { color: var(--sem-color-text-disabled); }
-  .demo-mark-blue { color: var(--sem-color-mark-blue); }
-  .demo-mark-teal { color: var(--sem-color-mark-teal); }
-  .demo-mark-cyan { color: var(--sem-color-mark-cyan); }
-  .demo-mark-orange { color: var(--sem-color-mark-orange); }
-  .demo-mark-yellow { color: var(--sem-color-mark-yellow); }
-  .demo-mark-violet { color: var(--sem-color-mark-violet); }
-  .demo-mark-red { color: var(--sem-color-mark-red); }
-  .demo-mark-neutral { color: var(--sem-color-text-muted); }
-</style>
-</head>
-<body>
-
-<!-- Every glyph is defined once as a symbol and referenced from both stages,
+      .demo-tone-live {
+        color: var(--sem-color-accent-primary);
+      }
+      .demo-tone-good {
+        color: var(--sem-color-status-good);
+      }
+      .demo-tone-warn {
+        color: var(--sem-color-status-warn);
+      }
+      .demo-tone-danger {
+        color: var(--sem-color-status-danger);
+      }
+      .demo-tone-disabled {
+        color: var(--sem-color-text-disabled);
+      }
+      .demo-mark-blue {
+        color: var(--sem-color-mark-blue);
+      }
+      .demo-mark-teal {
+        color: var(--sem-color-mark-teal);
+      }
+      .demo-mark-cyan {
+        color: var(--sem-color-mark-cyan);
+      }
+      .demo-mark-orange {
+        color: var(--sem-color-mark-orange);
+      }
+      .demo-mark-yellow {
+        color: var(--sem-color-mark-yellow);
+      }
+      .demo-mark-violet {
+        color: var(--sem-color-mark-violet);
+      }
+      .demo-mark-red {
+        color: var(--sem-color-mark-red);
+      }
+      .demo-mark-neutral {
+        color: var(--sem-color-text-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Every glyph is defined once as a symbol and referenced from both stages,
      so the light and dark specimens are literally the same geometry — the way
      the shipped vocabulary has one export per concept. Path data is copied
      from AppIcons.tsx (24-grid, stroke 1.7) and the ui/ primitives (16-grid,
      stroke 1.2–1.5). -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <!-- 24-grid core actions, iconStroke 1.7 -->
-    <symbol id="g-plus" viewBox="0 0 24 24" fill="none">
-      <path d="M12 5.5V18.5M5.5 12H18.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-minus" viewBox="0 0 24 24" fill="none">
-      <path d="M5.5 12H18.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-close" viewBox="0 0 24 24" fill="none">
-      <path d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-check" viewBox="0 0 24 24" fill="none">
-      <path d="M5 12.5L10 17L19 7.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-chevron-down" viewBox="0 0 24 24" fill="none">
-      <path d="M6 9.5L12 15L18 9.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-arrow-right" viewBox="0 0 24 24" fill="none">
-      <path d="M5 12H18.5M13 6.5L18.5 12L13 17.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-copy" viewBox="0 0 24 24" fill="none">
-      <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.7"/>
-      <path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5V5A2 2 0 0 1 5 3H13.5A1.5 1.5 0 0 1 15 4.5V5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-comment" viewBox="0 0 24 24" fill="none">
-      <path d="M5 6.5C5 5.95 5.45 5.5 6 5.5H18C18.55 5.5 19 5.95 19 6.5V14.5C19 15.05 18.55 15.5 18 15.5H10.5L7 18.5V15.5H6C5.45 15.5 5 15.05 5 14.5V6.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-new-chat" viewBox="0 0 24 24" fill="none">
-      <path d="M12 4H6.5C5.4 4 4.5 4.9 4.5 6V17.5C4.5 18.6 5.4 19.5 6.5 19.5H18C19.1 19.5 20 18.6 20 17.5V12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M17.6 4a1.6 1.6 0 0 1 2.4 2.4l-7.3 7.3a2 2 0 0 1-.85.5l-2.4.66a.5.5 0 0 1-.62-.62l.66-2.4a2 2 0 0 1 .5-.85z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-warning" viewBox="0 0 24 24" fill="none">
-      <path d="M12 4.75L20.5 19.25H3.5L12 4.75Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M12 10V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-      <path d="M12 16.75H12.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-    </symbol>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <!-- 24-grid core actions, iconStroke 1.7 -->
+        <symbol id="g-plus" viewBox="0 0 24 24" fill="none">
+          <path d="M12 5.5V18.5M5.5 12H18.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-minus" viewBox="0 0 24 24" fill="none">
+          <path d="M5.5 12H18.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-close" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="g-check" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M5 12.5L10 17L19 7.5"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-chevron-down" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M6 9.5L12 15L18 9.5"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-arrow-right" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M5 12H18.5M13 6.5L18.5 12L13 17.5"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-copy" viewBox="0 0 24 24" fill="none">
+          <rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.7" />
+          <path
+            d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5V5A2 2 0 0 1 5 3H13.5A1.5 1.5 0 0 1 15 4.5V5"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-comment" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M5 6.5C5 5.95 5.45 5.5 6 5.5H18C18.55 5.5 19 5.95 19 6.5V14.5C19 15.05 18.55 15.5 18 15.5H10.5L7 18.5V15.5H6C5.45 15.5 5 15.05 5 14.5V6.5Z"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-new-chat" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M12 4H6.5C5.4 4 4.5 4.9 4.5 6V17.5C4.5 18.6 5.4 19.5 6.5 19.5H18C19.1 19.5 20 18.6 20 17.5V12"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M17.6 4a1.6 1.6 0 0 1 2.4 2.4l-7.3 7.3a2 2 0 0 1-.85.5l-2.4.66a.5.5 0 0 1-.62-.62l.66-2.4a2 2 0 0 1 .5-.85z"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-warning" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M12 4.75L20.5 19.25H3.5L12 4.75Z"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path d="M12 10V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <path d="M12 16.75H12.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </symbol>
 
-    <!-- 24-grid workspace-type identity -->
-    <symbol id="g-ws-standard" viewBox="0 0 24 24" fill="none">
-      <rect x="4" y="5.5" width="16" height="13" rx="2.2" stroke="currentColor" stroke-width="1.7"/>
-      <path d="M7.25 10L10 12.5L7.25 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M12.5 15H16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-ws-automations" viewBox="0 0 24 24" fill="none">
-      <path d="M19.5 12a7.5 7.5 0 1 1-3.4-6.28" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-      <path d="M12.6 7.3 9 12.4h2.7l-.7 4 3.6-5.1h-2.7l.7-4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18"/>
-    </symbol>
+        <!-- 24-grid workspace-type identity -->
+        <symbol id="g-ws-standard" viewBox="0 0 24 24" fill="none">
+          <rect x="4" y="5.5" width="16" height="13" rx="2.2" stroke="currentColor" stroke-width="1.7" />
+          <path
+            d="M7.25 10L10 12.5L7.25 15"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path d="M12.5 15H16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-ws-automations" viewBox="0 0 24 24" fill="none">
+          <path d="M19.5 12a7.5 7.5 0 1 1-3.4-6.28" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <path
+            d="M12.6 7.3 9 12.4h2.7l-.7 4 3.6-5.1h-2.7l.7-4z"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+            fill="currentColor"
+            fill-opacity="0.18"
+          />
+        </symbol>
 
-    <!-- 16-grid lifecycle vocabulary (LifecycleGlyph) -->
-    <symbol id="g-lc-todo" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"/>
-    </symbol>
-    <symbol id="g-lc-idea" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.2 2.2"/>
-    </symbol>
-    <symbol id="g-lc-ready" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.5"/>
-    </symbol>
-    <symbol id="g-lc-blocked" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M5.6 8h4.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-lc-paused" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M6.5 5.9v4.2M9.5 5.9v4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-lc-needs-input" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M8 5.3v3.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-      <circle cx="8" cy="10.7" r="0.9" fill="currentColor"/>
-    </symbol>
-    <symbol id="g-lc-in-progress" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.22"/>
-      <path d="M8 3a5 5 0 0 1 5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-lc-done" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5.25" fill="currentColor"/>
-      <path d="M5.5 8.2l1.7 1.7 3.4-3.9" style="stroke: var(--sem-color-bg-app)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-lc-archived" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M4.7 11.3l6.6-6.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-lc-failed" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
+        <!-- 16-grid lifecycle vocabulary (LifecycleGlyph) -->
+        <symbol id="g-lc-todo" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" />
+        </symbol>
+        <symbol id="g-lc-idea" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.2 2.2" />
+        </symbol>
+        <symbol id="g-lc-ready" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.5" />
+        </symbol>
+        <symbol id="g-lc-blocked" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M5.6 8h4.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-lc-paused" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M6.5 5.9v4.2M9.5 5.9v4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-lc-needs-input" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M8 5.3v3.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          <circle cx="8" cy="10.7" r="0.9" fill="currentColor" />
+        </symbol>
+        <symbol id="g-lc-in-progress" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.22" />
+          <path d="M8 3a5 5 0 0 1 5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-lc-done" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5.25" fill="currentColor" />
+          <path
+            d="M5.5 8.2l1.7 1.7 3.4-3.9"
+            style="stroke: var(--sem-color-bg-app)"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-lc-archived" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M4.7 11.3l6.6-6.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-lc-failed" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M6 6l4 4M10 6l-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
 
-    <!-- 16-grid capability + utility -->
-    <symbol id="g-skills" viewBox="0 0 16 16" fill="none">
-      <path d="M3 3h10v10H3zM3 6h10M6 6v7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-mcp" viewBox="0 0 16 16" fill="none">
-      <path d="M5.5 2v3M10.5 2v3M4 5h8v3.5a4 4 0 0 1-8 0zM8 12.5V14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-star-filled" viewBox="0 0 16 16" fill="currentColor">
-      <path d="M8 1.5L9.95 5.7L14.5 6.3L11.2 9.55L12 14.1L8 11.95L4 14.1L4.8 9.55L1.5 6.3L6.05 5.7L8 1.5Z"/>
-    </symbol>
-    <symbol id="g-star-stroked" viewBox="0 0 16 16" fill="none">
-      <path d="M8 1.5L9.95 5.7L14.5 6.3L11.2 9.55L12 14.1L8 11.95L4 14.1L4.8 9.55L1.5 6.3L6.05 5.7L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-refresh" viewBox="0 0 16 16" fill="none">
-      <path d="M13.25 7.25A5.25 5.25 0 0 0 4.05 4.1L2.75 5.5m0 0H6m-3.25 0V2.25M2.75 8.75a5.25 5.25 0 0 0 9.2 3.15l1.3-1.4m0 0H10m3.25 0v3.25" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
+        <!-- 16-grid capability + utility -->
+        <symbol id="g-skills" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M3 3h10v10H3zM3 6h10M6 6v7"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-mcp" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M5.5 2v3M10.5 2v3M4 5h8v3.5a4 4 0 0 1-8 0zM8 12.5V14"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-star-filled" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M8 1.5L9.95 5.7L14.5 6.3L11.2 9.55L12 14.1L8 11.95L4 14.1L4.8 9.55L1.5 6.3L6.05 5.7L8 1.5Z" />
+        </symbol>
+        <symbol id="g-star-stroked" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M8 1.5L9.95 5.7L14.5 6.3L11.2 9.55L12 14.1L8 11.95L4 14.1L4.8 9.55L1.5 6.3L6.05 5.7L8 1.5Z"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-refresh" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M13.25 7.25A5.25 5.25 0 0 0 4.05 4.1L2.75 5.5m0 0H6m-3.25 0V2.25M2.75 8.75a5.25 5.25 0 0 0 9.2 3.15l1.3-1.4m0 0H10m3.25 0v3.25"
+            stroke="currentColor"
+            stroke-width="1.35"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
 
-    <!-- 16-grid file-type family (ui/FileTypeGlyph): letter tile at 1.2 frame /
+        <!-- 16-grid file-type family (ui/FileTypeGlyph): letter tile at 1.2 frame /
          1.45 letterform, the notched test tile, and the shape marks -->
-    <symbol id="g-file-typescript" viewBox="0 0 16 16" fill="none">
-      <rect x="1.5" y="1.5" width="13" height="13" rx="2.25" stroke="currentColor" stroke-width="1.2"/>
-      <path d="M3.1 4.9h4.2M5.2 4.9v6.35" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
-      <path d="M12.35 5.85c-.5-.65-1.25-1-2.05-1-1.15 0-1.9.6-1.9 1.45 0 .95.8 1.25 1.9 1.55 1.15.3 2 .75 2 1.8 0 1-.85 1.65-2.1 1.65-.95 0-1.7-.4-2.25-1.05" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-file-typescript-test" viewBox="0 0 16 16" fill="none">
-      <path d="M14.5 8.75V3.75c0-1.24-1-2.25-2.25-2.25H3.75C2.5 1.5 1.5 2.5 1.5 3.75v8.5c0 1.24 1 2.25 2.25 2.25h5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-      <path d="M3.1 4.9h4.2M5.2 4.9v6.35" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
-      <path d="M12.35 5.85c-.5-.65-1.25-1-2.05-1-1.15 0-1.9.6-1.9 1.45 0 .95.8 1.25 1.9 1.55 1.15.3 2 .75 2 1.8 0 1-.85 1.65-2.1 1.65-.95 0-1.7-.4-2.25-1.05" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
-      <path d="M10.5 12.4l1.5 1.6 2.75-3.1" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-file-react" viewBox="0 0 16 16" fill="none">
-      <ellipse cx="8" cy="8" rx="6.25" ry="2.45" stroke="currentColor" stroke-width="1.1"/>
-      <ellipse cx="8" cy="8" rx="6.25" ry="2.45" transform="rotate(60 8 8)" stroke="currentColor" stroke-width="1.1"/>
-      <ellipse cx="8" cy="8" rx="6.25" ry="2.45" transform="rotate(120 8 8)" stroke="currentColor" stroke-width="1.1"/>
-      <circle cx="8" cy="8" r="1.15" fill="currentColor"/>
-    </symbol>
-    <symbol id="g-file-json" viewBox="0 0 16 16" fill="none">
-      <path d="M6.1 2.75c-1.3 0-1.9.6-1.9 1.75v1.65c0 .95-.55 1.55-1.6 1.85 1.05.3 1.6.9 1.6 1.85v1.65c0 1.15.6 1.75 1.9 1.75M9.9 2.75c1.3 0 1.9.6 1.9 1.75v1.65c0 .95.55 1.55 1.6 1.85-1.05.3-1.6.9-1.6 1.85v1.65c0 1.15-.6 1.75-1.9 1.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-file-markdown" viewBox="0 0 16 16" fill="none">
-      <path d="M2 11.25V4.9l2.95 3.5L7.9 4.9v6.35" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M11.75 4.9v6.1M9.55 8.85l2.2 2.3 2.2-2.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-file-generic" viewBox="0 0 16 16" fill="none">
-      <path d="M4.25 1.75h5.4l2.1 2.1v10.4H4.25a1.5 1.5 0 0 1-1.5-1.5v-9.5a1.5 1.5 0 0 1 1.5-1.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-      <path d="M9.5 1.9v2.25h2.25" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-folder" viewBox="0 0 16 16" fill="none">
-      <path d="M1.75 4.75c0-.83.67-1.5 1.5-1.5h3.1l1.5 1.5h5.4c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-    </symbol>
+        <symbol id="g-file-typescript" viewBox="0 0 16 16" fill="none">
+          <rect x="1.5" y="1.5" width="13" height="13" rx="2.25" stroke="currentColor" stroke-width="1.2" />
+          <path d="M3.1 4.9h4.2M5.2 4.9v6.35" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
+          <path
+            d="M12.35 5.85c-.5-.65-1.25-1-2.05-1-1.15 0-1.9.6-1.9 1.45 0 .95.8 1.25 1.9 1.55 1.15.3 2 .75 2 1.8 0 1-.85 1.65-2.1 1.65-.95 0-1.7-.4-2.25-1.05"
+            stroke="currentColor"
+            stroke-width="1.45"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="g-file-typescript-test" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M14.5 8.75V3.75c0-1.24-1-2.25-2.25-2.25H3.75C2.5 1.5 1.5 2.5 1.5 3.75v8.5c0 1.24 1 2.25 2.25 2.25h5"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linecap="round"
+          />
+          <path d="M3.1 4.9h4.2M5.2 4.9v6.35" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
+          <path
+            d="M12.35 5.85c-.5-.65-1.25-1-2.05-1-1.15 0-1.9.6-1.9 1.45 0 .95.8 1.25 1.9 1.55 1.15.3 2 .75 2 1.8 0 1-.85 1.65-2.1 1.65-.95 0-1.7-.4-2.25-1.05"
+            stroke="currentColor"
+            stroke-width="1.45"
+            stroke-linecap="round"
+          />
+          <path
+            d="M10.5 12.4l1.5 1.6 2.75-3.1"
+            stroke="currentColor"
+            stroke-width="1.45"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-file-react" viewBox="0 0 16 16" fill="none">
+          <ellipse cx="8" cy="8" rx="6.25" ry="2.45" stroke="currentColor" stroke-width="1.1" />
+          <ellipse
+            cx="8"
+            cy="8"
+            rx="6.25"
+            ry="2.45"
+            transform="rotate(60 8 8)"
+            stroke="currentColor"
+            stroke-width="1.1"
+          />
+          <ellipse
+            cx="8"
+            cy="8"
+            rx="6.25"
+            ry="2.45"
+            transform="rotate(120 8 8)"
+            stroke="currentColor"
+            stroke-width="1.1"
+          />
+          <circle cx="8" cy="8" r="1.15" fill="currentColor" />
+        </symbol>
+        <symbol id="g-file-json" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M6.1 2.75c-1.3 0-1.9.6-1.9 1.75v1.65c0 .95-.55 1.55-1.6 1.85 1.05.3 1.6.9 1.6 1.85v1.65c0 1.15.6 1.75 1.9 1.75M9.9 2.75c1.3 0 1.9.6 1.9 1.75v1.65c0 .95.55 1.55 1.6 1.85-1.05.3-1.6.9-1.6 1.85v1.65c0 1.15-.6 1.75-1.9 1.75"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-file-markdown" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M2 11.25V4.9l2.95 3.5L7.9 4.9v6.35"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M11.75 4.9v6.1M9.55 8.85l2.2 2.3 2.2-2.3"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-file-generic" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M4.25 1.75h5.4l2.1 2.1v10.4H4.25a1.5 1.5 0 0 1-1.5-1.5v-9.5a1.5 1.5 0 0 1 1.5-1.5Z"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M9.5 1.9v2.25h2.25"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-folder" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M1.75 4.75c0-.83.67-1.5 1.5-1.5h3.1l1.5 1.5h5.4c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5z"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linejoin="round"
+          />
+        </symbol>
 
-    <!-- 16-grid Git view marks (panels/GitPanel): commit node, worktree, history -->
-    <symbol id="g-commit" viewBox="0 0 16 16" fill="none">
-      <circle cx="8" cy="8" r="2.6" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M1.75 8h3.65M10.6 8h3.65" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-worktree" viewBox="0 0 16 16" fill="none">
-      <path d="M1.75 4.75c0-.83.67-1.5 1.5-1.5h3.1l1.5 1.5h5.4c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
-      <circle cx="8" cy="9.6" r="1.25" stroke="currentColor" stroke-width="1.2"/>
-      <path d="M4.25 9.6h2.5M9.25 9.6h2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-history" viewBox="0 0 16 16" fill="none">
-      <path d="M2.75 8a5.25 5.25 0 1 0 1.55-3.72" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-      <path d="M2.6 2.5v2.95h2.95" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M8 5.1V8.2l2.2 1.35" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
+        <!-- 16-grid Git view marks (panels/GitPanel): commit node, worktree, history -->
+        <symbol id="g-commit" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="2.6" stroke="currentColor" stroke-width="1.4" />
+          <path d="M1.75 8h3.65M10.6 8h3.65" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-worktree" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M1.75 4.75c0-.83.67-1.5 1.5-1.5h3.1l1.5 1.5h5.4c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5z"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linejoin="round"
+          />
+          <circle cx="8" cy="9.6" r="1.25" stroke="currentColor" stroke-width="1.2" />
+          <path d="M4.25 9.6h2.5M9.25 9.6h2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-history" viewBox="0 0 16 16" fill="none">
+          <path d="M2.75 8a5.25 5.25 0 1 0 1.55-3.72" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          <path
+            d="M2.6 2.5v2.95h2.95"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M8 5.1V8.2l2.2 1.35"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
 
-    <!-- 24-grid CLI marks: the terminal fallback and one placeholder tile
+        <!-- 24-grid CLI marks: the terminal fallback and one placeholder tile
          (1.7 frame, 1.9 letterform) -->
-    <symbol id="g-cli-terminal" viewBox="0 0 24 24" fill="none">
-      <rect x="3.75" y="5" width="16.5" height="14" rx="2.25" stroke="currentColor" stroke-width="1.7"/>
-      <path d="M7.5 9L10.75 12L7.5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M12.75 15H16.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-cli-tile" viewBox="0 0 24 24" fill="none">
-      <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" stroke-width="1.7"/>
-      <path d="M8.25 8.5H15.75L8.25 15.5H15.75" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
+        <symbol id="g-cli-terminal" viewBox="0 0 24 24" fill="none">
+          <rect x="3.75" y="5" width="16.5" height="14" rx="2.25" stroke="currentColor" stroke-width="1.7" />
+          <path
+            d="M7.5 9L10.75 12L7.5 15"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path d="M12.75 15H16.75" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-cli-tile" viewBox="0 0 24 24" fill="none">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" stroke-width="1.7" />
+          <path
+            d="M8.25 8.5H15.75L8.25 15.5H15.75"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
 
-    <!-- 24-grid settings rail (four of the fourteen) -->
-    <symbol id="g-set-general" viewBox="0 0 24 24" fill="none">
-      <path d="M4 8H7.4M11.6 8H20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-      <circle cx="9.5" cy="8" r="2.1" stroke="currentColor" stroke-width="1.7"/>
-      <path d="M4 16H13.4M17.6 16H20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-      <circle cx="15.5" cy="16" r="2.1" stroke="currentColor" stroke-width="1.7"/>
-    </symbol>
-    <symbol id="g-set-agents" viewBox="0 0 24 24" fill="none">
-      <rect x="5" y="8" width="14" height="11" rx="3" stroke="currentColor" stroke-width="1.7"/>
-      <path d="M12 5v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-      <circle cx="12" cy="4" r="1.2" stroke="currentColor" stroke-width="1.7"/>
-      <path d="M9.5 13h.01M14.5 13h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-set-modules" viewBox="0 0 24 24" fill="none">
-      <rect x="4" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
-      <rect x="13" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
-      <rect x="4" y="13" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
-      <rect x="13" y="13" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7"/>
-    </symbol>
-    <symbol id="g-device-mac" viewBox="0 0 16 16" fill="none">
-      <rect x="2" y="5.2" width="12" height="5.6" rx="1.6" stroke="currentColor" stroke-width="1.4"/>
-      <circle cx="4.7" cy="8" r="0.75" fill="currentColor"/>
-    </symbol>
-    <symbol id="g-device-desktop" viewBox="0 0 16 16" fill="none">
-      <rect x="2" y="2.6" width="12" height="8.4" rx="1.4" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M8 11v2.4M5.4 13.4h5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-device-laptop" viewBox="0 0 16 16" fill="none">
-      <rect x="3" y="2.8" width="10" height="7.4" rx="1.3" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M1.8 12.2h12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-device-phone" viewBox="0 0 16 16" fill="none">
-      <rect x="4.7" y="1.7" width="6.6" height="12.6" rx="1.8" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M6.9 12.1h2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </symbol>
-    <symbol id="g-remote-machine" viewBox="0 0 16 16" fill="none">
-      <path d="M1.8 6.6h7.4v5.2H1.8ZM5.5 11.8v1.8M3.6 13.6h3.8M10.6 3.2a2.2 2.2 0 0 1 2.2 2.2M10.6 1.4a4 4 0 0 1 4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-wsl-machine" viewBox="0 0 16 16" fill="none">
-      <rect x="2" y="2.4" width="12" height="11.2" rx="1.4" stroke="currentColor" stroke-width="1.4" fill="none"/>
-      <path d="M2 5.4h12M4.8 7.8l1.8 1.6-1.8 1.6M8.4 11h2.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-machine-mini" viewBox="0 0 16 16" fill="none">
-      <rect x="2" y="7.4" width="12" height="4.6" rx="1.3" stroke="currentColor" stroke-width="1.4" fill="none"/>
-      <path d="M3.3 7.4 4.5 4.6h7l1.2 2.8M4.6 9.7h1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-machine-tower" viewBox="0 0 16 16" fill="none">
-      <rect x="4.4" y="1.8" width="7.2" height="12.4" rx="1.3" stroke="currentColor" stroke-width="1.4" fill="none"/>
-      <path d="M6.6 4.6h2.8M6.6 6.8h2.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-machine-server" viewBox="0 0 16 16" fill="none">
-      <rect x="2" y="2.2" width="12" height="11.6" rx="1.4" stroke="currentColor" stroke-width="1.4" fill="none"/>
-      <path d="M2 6.07h12M2 9.93h12M4.4 4.13h1.6M4.4 8h1.6M4.4 11.87h1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-machine-cloud" viewBox="0 0 16 16" fill="none">
-      <path d="M4.4 12.2A2.6 2.6 0 0 1 4.9 7.1A3.4 3.4 0 0 1 11.3 6.7A2.8 2.8 0 0 1 11.6 12.2Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-machine-container" viewBox="0 0 16 16" fill="none">
-      <path d="M8 1.9 13.4 5v6L8 14.1 2.6 11V5ZM2.6 5 8 8.1 13.4 5M8 8.1v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-    <symbol id="g-machine-board" viewBox="0 0 16 16" fill="none">
-      <rect x="2" y="3" width="12" height="10" rx="1.2" stroke="currentColor" stroke-width="1.4" fill="none"/>
-      <rect x="4.2" y="5.6" width="4.6" height="4.8" rx="0.6" stroke="currentColor" stroke-width="1.4" fill="none"/>
-      <path d="M10.9 6.4h1.2M10.9 9.6h1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-    </symbol>
-  </defs>
-</svg>
+        <!-- 24-grid settings rail (four of the fourteen) -->
+        <symbol id="g-set-general" viewBox="0 0 24 24" fill="none">
+          <path d="M4 8H7.4M11.6 8H20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <circle cx="9.5" cy="8" r="2.1" stroke="currentColor" stroke-width="1.7" />
+          <path d="M4 16H13.4M17.6 16H20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <circle cx="15.5" cy="16" r="2.1" stroke="currentColor" stroke-width="1.7" />
+        </symbol>
+        <symbol id="g-set-agents" viewBox="0 0 24 24" fill="none">
+          <rect x="5" y="8" width="14" height="11" rx="3" stroke="currentColor" stroke-width="1.7" />
+          <path d="M12 5v3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <circle cx="12" cy="4" r="1.2" stroke="currentColor" stroke-width="1.7" />
+          <path d="M9.5 13h.01M14.5 13h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-set-modules" viewBox="0 0 24 24" fill="none">
+          <rect x="4" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7" />
+          <rect x="13" y="4" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7" />
+          <rect x="4" y="13" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7" />
+          <rect x="13" y="13" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.7" />
+        </symbol>
+        <symbol id="g-device-mac" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="5.2" width="12" height="5.6" rx="1.6" stroke="currentColor" stroke-width="1.4" />
+          <circle cx="4.7" cy="8" r="0.75" fill="currentColor" />
+        </symbol>
+        <symbol id="g-device-desktop" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="2.6" width="12" height="8.4" rx="1.4" stroke="currentColor" stroke-width="1.4" />
+          <path d="M8 11v2.4M5.4 13.4h5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-device-laptop" viewBox="0 0 16 16" fill="none">
+          <rect x="3" y="2.8" width="10" height="7.4" rx="1.3" stroke="currentColor" stroke-width="1.4" />
+          <path d="M1.8 12.2h12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-device-phone" viewBox="0 0 16 16" fill="none">
+          <rect x="4.7" y="1.7" width="6.6" height="12.6" rx="1.8" stroke="currentColor" stroke-width="1.4" />
+          <path d="M6.9 12.1h2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        </symbol>
+        <symbol id="g-remote-machine" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M1.8 6.6h7.4v5.2H1.8ZM5.5 11.8v1.8M3.6 13.6h3.8M10.6 3.2a2.2 2.2 0 0 1 2.2 2.2M10.6 1.4a4 4 0 0 1 4 4"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-wsl-machine" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="2.4" width="12" height="11.2" rx="1.4" stroke="currentColor" stroke-width="1.4" fill="none" />
+          <path
+            d="M2 5.4h12M4.8 7.8l1.8 1.6-1.8 1.6M8.4 11h2.8"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-machine-mini" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="7.4" width="12" height="4.6" rx="1.3" stroke="currentColor" stroke-width="1.4" fill="none" />
+          <path
+            d="M3.3 7.4 4.5 4.6h7l1.2 2.8M4.6 9.7h1.6"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-machine-tower" viewBox="0 0 16 16" fill="none">
+          <rect
+            x="4.4"
+            y="1.8"
+            width="7.2"
+            height="12.4"
+            rx="1.3"
+            stroke="currentColor"
+            stroke-width="1.4"
+            fill="none"
+          />
+          <path
+            d="M6.6 4.6h2.8M6.6 6.8h2.8"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-machine-server" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="2.2" width="12" height="11.6" rx="1.4" stroke="currentColor" stroke-width="1.4" fill="none" />
+          <path
+            d="M2 6.07h12M2 9.93h12M4.4 4.13h1.6M4.4 8h1.6M4.4 11.87h1.6"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-machine-cloud" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M4.4 12.2A2.6 2.6 0 0 1 4.9 7.1A3.4 3.4 0 0 1 11.3 6.7A2.8 2.8 0 0 1 11.6 12.2Z"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-machine-container" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M8 1.9 13.4 5v6L8 14.1 2.6 11V5ZM2.6 5 8 8.1 13.4 5M8 8.1v6"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+        <symbol id="g-machine-board" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="3" width="12" height="10" rx="1.2" stroke="currentColor" stroke-width="1.4" fill="none" />
+          <rect
+            x="4.2"
+            y="5.6"
+            width="4.6"
+            height="4.8"
+            rx="0.6"
+            stroke="currentColor"
+            stroke-width="1.4"
+            fill="none"
+          />
+          <path
+            d="M10.9 6.4h1.2M10.9 9.6h1.2"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </symbol>
+      </defs>
+    </svg>
 
-<div class="demo-stage" data-mode="light">
-  <p class="demo-label">Light — the size ramp, then one row per family. Ink is the surrounding text color; tone cells show the lifecycle TONE map.</p>
+    <div class="demo-stage" data-mode="light">
+      <p class="demo-label">
+        Light — the size ramp, then one row per family. Ink is the surrounding text color; tone cells show the lifecycle
+        TONE map.
+      </p>
 
-  <div class="demo-section">
-    <h2 class="demo-heading">Size ramp — the four sanctioned steps; sm (16px) is the rail canon</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">xs · 13px</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">sm · 16px</span></span>
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--md" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">md · 18px</span></span>
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--lg" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">lg · 22px</span></span>
+      <div class="demo-section">
+        <h2 class="demo-heading">Size ramp — the four sanctioned steps; sm (16px) is the rail canon</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">xs · 13px</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">sm · 16px</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--md" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">md · 18px</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--lg" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">lg · 22px</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Core actions — 24-grid, iconStroke 1.7</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-plus" /></svg
+            ><span class="demo-name">plus</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-minus" /></svg
+            ><span class="demo-name">minus</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-close" /></svg
+            ><span class="demo-name">close</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-check" /></svg
+            ><span class="demo-name">check</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-chevron-down" /></svg
+            ><span class="demo-name">chevron</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-arrow-right" /></svg
+            ><span class="demo-name">arrow</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-copy" /></svg
+            ><span class="demo-name">copy</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-comment" /></svg
+            ><span class="demo-name">comment</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-new-chat" /></svg
+            ><span class="demo-name">new-chat</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-warning" /></svg
+            ><span class="demo-name">warning</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Device identity — 16-grid, stroke 1.4, one shape per kind of machine</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-mac" /></svg
+            ><span class="demo-name">device-mac</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop" /></svg
+            ><span class="demo-name">device-desktop</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop" /></svg
+            ><span class="demo-name">device-laptop</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-phone" /></svg
+            ><span class="demo-name">device-phone</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-remote-machine" /></svg
+            ><span class="demo-name">remote-machine · the Beam, fallback</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">
+          Machine kinds — 16-grid, stroke 1.4, each in a machine colour (the seven mark hues and the neutral)
+        </h2>
+        <div class="demo-row">
+          <span class="demo-cell demo-mark-blue"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop" /></svg
+            ><span class="demo-name">laptop · blue</span></span
+          >
+          <span class="demo-cell demo-mark-teal"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop" /></svg
+            ><span class="demo-name">desktop · teal</span></span
+          >
+          <span class="demo-cell demo-mark-cyan"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-mini" /></svg
+            ><span class="demo-name">mini · cyan</span></span
+          >
+          <span class="demo-cell demo-mark-orange"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-tower" /></svg
+            ><span class="demo-name">tower · orange</span></span
+          >
+          <span class="demo-cell demo-mark-yellow"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-server" /></svg
+            ><span class="demo-name">server · yellow</span></span
+          >
+          <span class="demo-cell demo-mark-violet"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-cloud" /></svg
+            ><span class="demo-name">cloud · violet</span></span
+          >
+          <span class="demo-cell demo-mark-red"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-container" /></svg
+            ><span class="demo-name">container · red</span></span
+          >
+          <span class="demo-cell demo-mark-neutral"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-board" /></svg
+            ><span class="demo-name">board · neutral</span></span
+          >
+          <span class="demo-cell demo-mark-blue"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-wsl-machine" /></svg
+            ><span class="demo-name">wsl · blue</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Workspace-type identity — registry-resolved</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">standard</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-automations" /></svg
+            ><span class="demo-name">automations</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Lifecycle — 16-grid, shape first; tone reinforces</h2>
+        <div class="demo-row">
+          <span class="demo-cell demo-tone-disabled"
+            ><svg class="ds-glyph" role="img" aria-label="Idea"><use href="#g-lc-idea" /></svg
+            ><span class="demo-name">idea</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" role="img" aria-label="To do"><use href="#g-lc-todo" /></svg
+            ><span class="demo-name">todo</span></span
+          >
+          <span class="demo-cell demo-tone-live"
+            ><svg class="ds-glyph" role="img" aria-label="Ready"><use href="#g-lc-ready" /></svg
+            ><span class="demo-name">ready</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" role="img" aria-label="Blocked"><use href="#g-lc-blocked" /></svg
+            ><span class="demo-name">blocked</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" role="img" aria-label="Paused"><use href="#g-lc-paused" /></svg
+            ><span class="demo-name">paused</span></span
+          >
+          <span class="demo-cell demo-tone-live"
+            ><svg class="ds-glyph ds-glyph--spin" role="img" aria-label="In progress">
+              <use href="#g-lc-in-progress" /></svg
+            ><span class="demo-name">in progress</span></span
+          >
+          <span class="demo-cell demo-tone-warn"
+            ><svg class="ds-glyph" role="img" aria-label="Needs input"><use href="#g-lc-needs-input" /></svg
+            ><span class="demo-name">needs input</span></span
+          >
+          <span class="demo-cell demo-tone-good"
+            ><svg class="ds-glyph" role="img" aria-label="Done"><use href="#g-lc-done" /></svg
+            ><span class="demo-name">done</span></span
+          >
+          <span class="demo-cell demo-tone-disabled"
+            ><svg class="ds-glyph" role="img" aria-label="Archived"><use href="#g-lc-archived" /></svg
+            ><span class="demo-name">archived</span></span
+          >
+          <span class="demo-cell demo-tone-danger"
+            ><svg class="ds-glyph" role="img" aria-label="Failed"><use href="#g-lc-failed" /></svg
+            ><span class="demo-name">failed</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Capability &amp; utility — 16-grid</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-skills" /></svg
+            ><span class="demo-name">skills</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-mcp" /></svg
+            ><span class="demo-name">mcp</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" role="img" aria-label="Starred"><use href="#g-star-filled" /></svg
+            ><span class="demo-name">star (earned)</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-star-stroked" /></svg
+            ><span class="demo-name">star (menu)</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-refresh" /></svg
+            ><span class="demo-name">refresh</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">File type &amp; folder — 16-grid, monochrome, one shape per kind</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-folder" /></svg
+            ><span class="demo-name">folder</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript" /></svg
+            ><span class="demo-name">typescript</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript-test" /></svg
+            ><span class="demo-name">typescript test</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-react" /></svg
+            ><span class="demo-name">react</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-json" /></svg
+            ><span class="demo-name">json</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-markdown" /></svg
+            ><span class="demo-name">markdown</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-generic" /></svg
+            ><span class="demo-name">generic</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Git views — the panel's glyph-only strip</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-commit" /></svg
+            ><span class="demo-name">changes</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-worktree" /></svg
+            ><span class="demo-name">worktrees</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-history" /></svg
+            ><span class="demo-name">log</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">CLI marks — terminal fallback and the placeholder tile idiom</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-cli-terminal" /></svg
+            ><span class="demo-name">terminal</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-cli-tile" /></svg
+            ><span class="demo-name">tile mark</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Settings rail — four of fourteen, one stroke, one set</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-set-general" /></svg
+            ><span class="demo-name">general</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-set-agents" /></svg
+            ><span class="demo-name">agents</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-set-modules" /></svg
+            ><span class="demo-name">modules</span></span
+          >
+        </div>
+      </div>
     </div>
-  </div>
 
-  <div class="demo-section">
-    <h2 class="demo-heading">Core actions — 24-grid, iconStroke 1.7</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-plus"/></svg><span class="demo-name">plus</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-minus"/></svg><span class="demo-name">minus</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-close"/></svg><span class="demo-name">close</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-check"/></svg><span class="demo-name">check</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-chevron-down"/></svg><span class="demo-name">chevron</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-arrow-right"/></svg><span class="demo-name">arrow</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-copy"/></svg><span class="demo-name">copy</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-comment"/></svg><span class="demo-name">comment</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-new-chat"/></svg><span class="demo-name">new-chat</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-warning"/></svg><span class="demo-name">warning</span></span>
+    <div class="demo-stage" data-mode="dark">
+      <p class="demo-label">
+        Dark — the same symbols, re-inked by the semantic tokens; no glyph carries a per-mode override.
+      </p>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Size ramp</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">xs · 13px</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">sm · 16px</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--md" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">md · 18px</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph ds-glyph--lg" aria-hidden="true"><use href="#g-ws-standard" /></svg
+            ><span class="demo-name">lg · 22px</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Core actions</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-plus" /></svg
+            ><span class="demo-name">plus</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-close" /></svg
+            ><span class="demo-name">close</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-check" /></svg
+            ><span class="demo-name">check</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-new-chat" /></svg
+            ><span class="demo-name">new-chat</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-warning" /></svg
+            ><span class="demo-name">warning</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Device identity — 16-grid, stroke 1.4, one shape per kind of machine</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-mac" /></svg
+            ><span class="demo-name">device-mac</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop" /></svg
+            ><span class="demo-name">device-desktop</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop" /></svg
+            ><span class="demo-name">device-laptop</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-phone" /></svg
+            ><span class="demo-name">device-phone</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-remote-machine" /></svg
+            ><span class="demo-name">remote-machine · the Beam, fallback</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">
+          Machine kinds — 16-grid, stroke 1.4, each in a machine colour (the seven mark hues and the neutral)
+        </h2>
+        <div class="demo-row">
+          <span class="demo-cell demo-mark-blue"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop" /></svg
+            ><span class="demo-name">laptop · blue</span></span
+          >
+          <span class="demo-cell demo-mark-teal"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop" /></svg
+            ><span class="demo-name">desktop · teal</span></span
+          >
+          <span class="demo-cell demo-mark-cyan"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-mini" /></svg
+            ><span class="demo-name">mini · cyan</span></span
+          >
+          <span class="demo-cell demo-mark-orange"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-tower" /></svg
+            ><span class="demo-name">tower · orange</span></span
+          >
+          <span class="demo-cell demo-mark-yellow"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-server" /></svg
+            ><span class="demo-name">server · yellow</span></span
+          >
+          <span class="demo-cell demo-mark-violet"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-cloud" /></svg
+            ><span class="demo-name">cloud · violet</span></span
+          >
+          <span class="demo-cell demo-mark-red"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-container" /></svg
+            ><span class="demo-name">container · red</span></span
+          >
+          <span class="demo-cell demo-mark-neutral"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-board" /></svg
+            ><span class="demo-name">board · neutral</span></span
+          >
+          <span class="demo-cell demo-mark-blue"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-wsl-machine" /></svg
+            ><span class="demo-name">wsl · blue</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Lifecycle tones on the dark ramp</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" role="img" aria-label="To do"><use href="#g-lc-todo" /></svg
+            ><span class="demo-name">todo</span></span
+          >
+          <span class="demo-cell demo-tone-live"
+            ><svg class="ds-glyph ds-glyph--spin" role="img" aria-label="In progress">
+              <use href="#g-lc-in-progress" /></svg
+            ><span class="demo-name">in progress</span></span
+          >
+          <span class="demo-cell demo-tone-warn"
+            ><svg class="ds-glyph" role="img" aria-label="Needs input"><use href="#g-lc-needs-input" /></svg
+            ><span class="demo-name">needs input</span></span
+          >
+          <span class="demo-cell demo-tone-good"
+            ><svg class="ds-glyph" role="img" aria-label="Done"><use href="#g-lc-done" /></svg
+            ><span class="demo-name">done</span></span
+          >
+          <span class="demo-cell demo-tone-danger"
+            ><svg class="ds-glyph" role="img" aria-label="Failed"><use href="#g-lc-failed" /></svg
+            ><span class="demo-name">failed</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">Identity &amp; utility</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-automations" /></svg
+            ><span class="demo-name">automations</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" role="img" aria-label="Starred"><use href="#g-star-filled" /></svg
+            ><span class="demo-name">star</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-refresh" /></svg
+            ><span class="demo-name">refresh</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-cli-terminal" /></svg
+            ><span class="demo-name">terminal</span></span
+          >
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <h2 class="demo-heading">File type, folder &amp; Git views on the dark ramp</h2>
+        <div class="demo-row">
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-folder" /></svg
+            ><span class="demo-name">folder</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript" /></svg
+            ><span class="demo-name">typescript</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript-test" /></svg
+            ><span class="demo-name">typescript test</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-react" /></svg
+            ><span class="demo-name">react</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-json" /></svg
+            ><span class="demo-name">json</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-commit" /></svg
+            ><span class="demo-name">changes</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-worktree" /></svg
+            ><span class="demo-name">worktrees</span></span
+          >
+          <span class="demo-cell"
+            ><svg class="ds-glyph" aria-hidden="true"><use href="#g-history" /></svg
+            ><span class="demo-name">log</span></span
+          >
+        </div>
+      </div>
     </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Device identity — 16-grid, stroke 1.4, one shape per kind of machine</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-mac"/></svg><span class="demo-name">device-mac</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop"/></svg><span class="demo-name">device-desktop</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop"/></svg><span class="demo-name">device-laptop</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-phone"/></svg><span class="demo-name">device-phone</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-remote-machine"/></svg><span class="demo-name">remote-machine · the Beam, fallback</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Machine kinds — 16-grid, stroke 1.4, each in a machine colour (the seven mark hues and the neutral)</h2>
-    <div class="demo-row">
-      <span class="demo-cell demo-mark-blue"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop"/></svg><span class="demo-name">laptop · blue</span></span>
-      <span class="demo-cell demo-mark-teal"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop"/></svg><span class="demo-name">desktop · teal</span></span>
-      <span class="demo-cell demo-mark-cyan"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-mini"/></svg><span class="demo-name">mini · cyan</span></span>
-      <span class="demo-cell demo-mark-orange"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-tower"/></svg><span class="demo-name">tower · orange</span></span>
-      <span class="demo-cell demo-mark-yellow"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-server"/></svg><span class="demo-name">server · yellow</span></span>
-      <span class="demo-cell demo-mark-violet"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-cloud"/></svg><span class="demo-name">cloud · violet</span></span>
-      <span class="demo-cell demo-mark-red"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-container"/></svg><span class="demo-name">container · red</span></span>
-      <span class="demo-cell demo-mark-neutral"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-board"/></svg><span class="demo-name">board · neutral</span></span>
-      <span class="demo-cell demo-mark-blue"><svg class="ds-glyph" aria-hidden="true"><use href="#g-wsl-machine"/></svg><span class="demo-name">wsl · blue</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Workspace-type identity — registry-resolved</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">standard</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-automations"/></svg><span class="demo-name">automations</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Lifecycle — 16-grid, shape first; tone reinforces</h2>
-    <div class="demo-row">
-      <span class="demo-cell demo-tone-disabled"><svg class="ds-glyph" role="img" aria-label="Idea"><use href="#g-lc-idea"/></svg><span class="demo-name">idea</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" role="img" aria-label="To do"><use href="#g-lc-todo"/></svg><span class="demo-name">todo</span></span>
-      <span class="demo-cell demo-tone-live"><svg class="ds-glyph" role="img" aria-label="Ready"><use href="#g-lc-ready"/></svg><span class="demo-name">ready</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" role="img" aria-label="Blocked"><use href="#g-lc-blocked"/></svg><span class="demo-name">blocked</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" role="img" aria-label="Paused"><use href="#g-lc-paused"/></svg><span class="demo-name">paused</span></span>
-      <span class="demo-cell demo-tone-live"><svg class="ds-glyph ds-glyph--spin" role="img" aria-label="In progress"><use href="#g-lc-in-progress"/></svg><span class="demo-name">in progress</span></span>
-      <span class="demo-cell demo-tone-warn"><svg class="ds-glyph" role="img" aria-label="Needs input"><use href="#g-lc-needs-input"/></svg><span class="demo-name">needs input</span></span>
-      <span class="demo-cell demo-tone-good"><svg class="ds-glyph" role="img" aria-label="Done"><use href="#g-lc-done"/></svg><span class="demo-name">done</span></span>
-      <span class="demo-cell demo-tone-disabled"><svg class="ds-glyph" role="img" aria-label="Archived"><use href="#g-lc-archived"/></svg><span class="demo-name">archived</span></span>
-      <span class="demo-cell demo-tone-danger"><svg class="ds-glyph" role="img" aria-label="Failed"><use href="#g-lc-failed"/></svg><span class="demo-name">failed</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Capability &amp; utility — 16-grid</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-skills"/></svg><span class="demo-name">skills</span></span>
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-mcp"/></svg><span class="demo-name">mcp</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" role="img" aria-label="Starred"><use href="#g-star-filled"/></svg><span class="demo-name">star (earned)</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-star-stroked"/></svg><span class="demo-name">star (menu)</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-refresh"/></svg><span class="demo-name">refresh</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">File type &amp; folder — 16-grid, monochrome, one shape per kind</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-folder"/></svg><span class="demo-name">folder</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript"/></svg><span class="demo-name">typescript</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript-test"/></svg><span class="demo-name">typescript test</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-react"/></svg><span class="demo-name">react</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-json"/></svg><span class="demo-name">json</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-markdown"/></svg><span class="demo-name">markdown</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-generic"/></svg><span class="demo-name">generic</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Git views — the panel's glyph-only strip</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-commit"/></svg><span class="demo-name">changes</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-worktree"/></svg><span class="demo-name">worktrees</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-history"/></svg><span class="demo-name">log</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">CLI marks — terminal fallback and the placeholder tile idiom</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-cli-terminal"/></svg><span class="demo-name">terminal</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-cli-tile"/></svg><span class="demo-name">tile mark</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Settings rail — four of fourteen, one stroke, one set</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-set-general"/></svg><span class="demo-name">general</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-set-agents"/></svg><span class="demo-name">agents</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-set-modules"/></svg><span class="demo-name">modules</span></span>
-    </div>
-  </div>
-</div>
-
-<div class="demo-stage" data-mode="dark">
-  <p class="demo-label">Dark — the same symbols, re-inked by the semantic tokens; no glyph carries a per-mode override.</p>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Size ramp</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--xs" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">xs · 13px</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">sm · 16px</span></span>
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--md" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">md · 18px</span></span>
-      <span class="demo-cell"><svg class="ds-glyph ds-glyph--lg" aria-hidden="true"><use href="#g-ws-standard"/></svg><span class="demo-name">lg · 22px</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Core actions</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-plus"/></svg><span class="demo-name">plus</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-close"/></svg><span class="demo-name">close</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-check"/></svg><span class="demo-name">check</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-new-chat"/></svg><span class="demo-name">new-chat</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-warning"/></svg><span class="demo-name">warning</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Device identity — 16-grid, stroke 1.4, one shape per kind of machine</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-mac"/></svg><span class="demo-name">device-mac</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop"/></svg><span class="demo-name">device-desktop</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop"/></svg><span class="demo-name">device-laptop</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-phone"/></svg><span class="demo-name">device-phone</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-remote-machine"/></svg><span class="demo-name">remote-machine · the Beam, fallback</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Machine kinds — 16-grid, stroke 1.4, each in a machine colour (the seven mark hues and the neutral)</h2>
-    <div class="demo-row">
-      <span class="demo-cell demo-mark-blue"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-laptop"/></svg><span class="demo-name">laptop · blue</span></span>
-      <span class="demo-cell demo-mark-teal"><svg class="ds-glyph" aria-hidden="true"><use href="#g-device-desktop"/></svg><span class="demo-name">desktop · teal</span></span>
-      <span class="demo-cell demo-mark-cyan"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-mini"/></svg><span class="demo-name">mini · cyan</span></span>
-      <span class="demo-cell demo-mark-orange"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-tower"/></svg><span class="demo-name">tower · orange</span></span>
-      <span class="demo-cell demo-mark-yellow"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-server"/></svg><span class="demo-name">server · yellow</span></span>
-      <span class="demo-cell demo-mark-violet"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-cloud"/></svg><span class="demo-name">cloud · violet</span></span>
-      <span class="demo-cell demo-mark-red"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-container"/></svg><span class="demo-name">container · red</span></span>
-      <span class="demo-cell demo-mark-neutral"><svg class="ds-glyph" aria-hidden="true"><use href="#g-machine-board"/></svg><span class="demo-name">board · neutral</span></span>
-      <span class="demo-cell demo-mark-blue"><svg class="ds-glyph" aria-hidden="true"><use href="#g-wsl-machine"/></svg><span class="demo-name">wsl · blue</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Lifecycle tones on the dark ramp</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" role="img" aria-label="To do"><use href="#g-lc-todo"/></svg><span class="demo-name">todo</span></span>
-      <span class="demo-cell demo-tone-live"><svg class="ds-glyph ds-glyph--spin" role="img" aria-label="In progress"><use href="#g-lc-in-progress"/></svg><span class="demo-name">in progress</span></span>
-      <span class="demo-cell demo-tone-warn"><svg class="ds-glyph" role="img" aria-label="Needs input"><use href="#g-lc-needs-input"/></svg><span class="demo-name">needs input</span></span>
-      <span class="demo-cell demo-tone-good"><svg class="ds-glyph" role="img" aria-label="Done"><use href="#g-lc-done"/></svg><span class="demo-name">done</span></span>
-      <span class="demo-cell demo-tone-danger"><svg class="ds-glyph" role="img" aria-label="Failed"><use href="#g-lc-failed"/></svg><span class="demo-name">failed</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">Identity &amp; utility</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-ws-automations"/></svg><span class="demo-name">automations</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" role="img" aria-label="Starred"><use href="#g-star-filled"/></svg><span class="demo-name">star</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-refresh"/></svg><span class="demo-name">refresh</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-cli-terminal"/></svg><span class="demo-name">terminal</span></span>
-    </div>
-  </div>
-
-  <div class="demo-section">
-    <h2 class="demo-heading">File type, folder &amp; Git views on the dark ramp</h2>
-    <div class="demo-row">
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-folder"/></svg><span class="demo-name">folder</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript"/></svg><span class="demo-name">typescript</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-typescript-test"/></svg><span class="demo-name">typescript test</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-react"/></svg><span class="demo-name">react</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-file-json"/></svg><span class="demo-name">json</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-commit"/></svg><span class="demo-name">changes</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-worktree"/></svg><span class="demo-name">worktrees</span></span>
-      <span class="demo-cell"><svg class="ds-glyph" aria-hidden="true"><use href="#g-history"/></svg><span class="demo-name">log</span></span>
-    </div>
-  </div>
-</div>
-
-</body>
+  </body>
 </html>

@@ -73,8 +73,7 @@
   /* The entrance scales from the caret so the box visibly emanates from the
    * click; the pair is the sanctioned popover motion, not a fourth one. */
   transform-origin: var(--ds-popover-caret-left, 50%) var(--ds-popover-caret-origin, 100%);
-  animation: ds-popover-cursor-error-enter var(--sem-motion-duration-normal)
-    var(--sem-motion-ease-standard);
+  animation: ds-popover-cursor-error-enter var(--sem-motion-duration-normal) var(--sem-motion-ease-standard);
 }
 
 /* Collapsed shows one clipped line; expanded grows to the message and scrolls.

@@ -11,12 +11,12 @@ that moves while it works. What motion
 never does is decorate something at rest. A mark that moves while nothing is
 happening teaches people to ignore movement.
 
-| Mark | Means | Shipped as |
-|---|---|---|
-| Working mark | alive right now, for an unknown duration | `ui/WorkingMark.tsx` |
-| Agent glyph | this spawned agent is working, or how it ended | [agent-glyph](../agent-glyph/component.md) |
-| Change pulse | just changed, one shot | `hooks/useChangePulse.ts` |
-| Spinner | alive right now, for a bounded wait | [spinner](../spinner/component.md) |
+| Mark         | Means                                                                | Shipped as                                   |
+| ------------ | -------------------------------------------------------------------- | -------------------------------------------- |
+| Working mark | alive right now, for an unknown duration                             | `ui/WorkingMark.tsx`                         |
+| Agent glyph  | this spawned agent is working, or how it ended                       | [agent-glyph](../agent-glyph/component.md)   |
+| Change pulse | just changed, one shot                                               | `hooks/useChangePulse.ts`                    |
+| Spinner      | alive right now, for a bounded wait                                  | [spinner](../spinner/component.md)           |
 | Working edge | alive right now, on a surface whose content stays readable meanwhile | [working-edge](../working-edge/component.md) |
 
 ## Working mark
@@ -55,11 +55,11 @@ nothing depends on having seen the animation.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | no motion at all: the mark is absent, the pulse static |
-| Live | the wave runs; the surface around it stays interactive |
-| Changed | one pulse, then rest — never a repeat, never a loop |
+| State          | Treatment                                                                             |
+| -------------- | ------------------------------------------------------------------------------------- |
+| Rest           | no motion at all: the mark is absent, the pulse static                                |
+| Live           | the wave runs; the surface around it stays interactive                                |
+| Changed        | one pulse, then rest — never a repeat, never a loop                                   |
 | Reduced motion | every working mark holds its first frame, three dots at rest; the pulse does not play |
 
 Reduced motion is handled in the stylesheet rather than in each component, so a
@@ -85,7 +85,7 @@ and a transcript row pauses its own when it scrolls out of view.
 
 ## Usage
 
-- One liveness mark per row. A working mark *and* a spinner *and* a pulsing
+- One liveness mark per row. A working mark _and_ a spinner _and_ a pulsing
   badge on the same row is three components saying one thing.
 - Never pulse on a value the person just typed. The pulse means "this changed
   underneath you"; replaying their own edit back at them is noise.

@@ -22,14 +22,14 @@ in the product reading as one system.
 The card variant (`.ds-task-card--card`) stacks its content in a body
 (`.ds-task-card-body`) instead of one line:
 
-| Part | Class | Required |
-|---|---|---|
-| Body | `.ds-task-card-body` | yes — the column that holds the parts below |
-| Title | `.ds-task-card-title` | yes — `font.size.body` at `font.weight.medium`, clamped to two lines |
-| Supporting line | `.ds-task-card-supporting` | no — `font.size.micro` in `text.muted`, clamped to two lines |
-| Footer | `.ds-task-card-footer` | no — one row in `font.size.micro` and `text.subtle` that never wraps |
-| Footer text | `.ds-task-card-footer-text` | no — the footer's words; they take the room that is left and truncate |
-| Footer mark | `.ds-task-card-footer-mark` | no — a display-only glyph at `icon.size.xs`: the agent that works the task, a pull request, a design preview |
+| Part            | Class                       | Required                                                                                                     |
+| --------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Body            | `.ds-task-card-body`        | yes — the column that holds the parts below                                                                  |
+| Title           | `.ds-task-card-title`       | yes — `font.size.body` at `font.weight.medium`, clamped to two lines                                         |
+| Supporting line | `.ds-task-card-supporting`  | no — `font.size.micro` in `text.muted`, clamped to two lines                                                 |
+| Footer          | `.ds-task-card-footer`      | no — one row in `font.size.micro` and `text.subtle` that never wraps                                         |
+| Footer text     | `.ds-task-card-footer-text` | no — the footer's words; they take the room that is left and truncate                                        |
+| Footer mark     | `.ds-task-card-footer-mark` | no — a display-only glyph at `icon.size.xs`: the agent that works the task, a pull request, a design preview |
 
 Everything in the card aligns to the start, so neighbouring cards whose titles
 take one and two lines still start their titles on the same line. In the

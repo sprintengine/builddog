@@ -20,9 +20,9 @@ by hand.
 
 Choosing among the three loading idioms:
 
-- **Spinner** — a *specific, named* process is live: this task, this sync,
+- **Spinner** — a _specific, named_ process is live: this task, this sync,
   this button's submit.
-- **Skeleton** — the panel's incoming *shape* is known; ghost it (see
+- **Skeleton** — the panel's incoming _shape_ is known; ghost it (see
   `skeleton`).
 - **Loading line or overlay** — there is no shape to promise yet: a spinner and
   one sentence.
@@ -35,18 +35,18 @@ The working mark keeps one meaning: an agent or a process is at work.
 
 Spinner:
 
-| Part | Class | Required |
-|---|---|---|
+| Part | Class         | Required                                                                    |
+| ---- | ------------- | --------------------------------------------------------------------------- |
 | Mark | `.ds-spinner` | yes — an inline SVG: track circle at 22% stroke opacity, quarter arc on top |
 
 Loading overlay:
 
-| Part | Class | Required |
-|---|---|---|
-| Region | `.ds-loading-overlay` | yes — fills and centers within the panel |
-| Body | `.ds-loading-overlay-body` | yes — mark + label cluster, `space.sm` gap |
-| Mark | `.ds-spinner` | yes — `aria-hidden` |
-| Label | `.ds-loading-overlay-label` | yes — one sentence, `font.size.meta` in `text.muted` |
+| Part   | Class                       | Required                                             |
+| ------ | --------------------------- | ---------------------------------------------------- |
+| Region | `.ds-loading-overlay`       | yes — fills and centers within the panel             |
+| Body   | `.ds-loading-overlay-body`  | yes — mark + label cluster, `space.sm` gap           |
+| Mark   | `.ds-spinner`               | yes — `aria-hidden`                                  |
+| Label  | `.ds-loading-overlay-label` | yes — one sentence, `font.size.meta` in `text.muted` |
 
 ## Variants
 
@@ -58,11 +58,11 @@ Loading overlay:
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Live | The arc rotates, continuous |
+| State          | Treatment                                                               |
+| -------------- | ----------------------------------------------------------------------- |
+| Live           | The arc rotates, continuous                                             |
 | Reduced motion | Freezes to its at-rest arc. The shape and the label still say "working" |
-| Done | The mark unmounts. No completion flourish |
+| Done           | The mark unmounts. No completion flourish                               |
 
 A frozen spinner still reads: track + arc is the in-progress shape whether or
 not it moves, which is what makes the reduced-motion state honest rather than

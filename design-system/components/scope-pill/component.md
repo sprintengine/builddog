@@ -17,7 +17,7 @@ first; this entry exists because both were tried and both were wrong for the
 same underlying reason.
 
 **They are UI-face labels. This is code.** A badge says "draft", "merged", "3".
-A micro chip says "Default". Those are words *about* the thing beside them,
+A micro chip says "Default". Those are words _about_ the thing beside them,
 written in the reader's language, in the UI family, in sentence case. A scope
 pill's content is not a word about anything — it **is** the identifier, the same
 string that appears in the pairing request, in the audit line, and in the
@@ -25,13 +25,13 @@ string that appears in the pairing request, in the audit line, and in the
 consequences follow, and each of them is a rule one of those two components
 holds the other way:
 
-| | badge | micro-chip | scope pill |
-|---|---|---|---|
-| Family | UI | UI | **mono** |
-| Tone | `status.*-soft` fills, a tone per state | none, permanently | none, permanently |
-| Shape | `radius.pill` | `radius.chip` (rectangular, explicitly) | `radius.pill` |
-| Content | a state word or a count | one fact, one or two words | an API identifier |
-| Tracking | — | `tracking.wide` | `tracking.normal` |
+|          | badge                                   | micro-chip                              | scope pill        |
+| -------- | --------------------------------------- | --------------------------------------- | ----------------- |
+| Family   | UI                                      | UI                                      | **mono**          |
+| Tone     | `status.*-soft` fills, a tone per state | none, permanently                       | none, permanently |
+| Shape    | `radius.pill`                           | `radius.chip` (rectangular, explicitly) | `radius.pill`     |
+| Content  | a state word or a count                 | one fact, one or two words              | an API identifier |
+| Tracking | —                                       | `tracking.wide`                         | `tracking.normal` |
 
 - **The family is not a style choice here.** `conversation:operate` at 11px in the
   UI family is exactly where `l` / `1` / `I` and `:` / `;` stop being
@@ -39,11 +39,11 @@ holds the other way:
   machine may do on this one. Mono is what makes the string checkable.
 - **It can never take a tone**, which rules out the badge family outright: the
   badge's whole vocabulary is `status.*-soft` fills that grade a state, and a
-  scope has no state. It is held or it is not, and *that* is said by the
+  scope has no state. It is held or it is not, and _that_ is said by the
   heading above the set, not by a colour on the pill.
 - **It is a pill, and micro-chip hands the rectangle back on purpose** — that
   entry quotes badge's ruling that "`radius.chip` is the right token for a
-  *rectangular* chip". A wrapped set of six colon-joined strings needs the
+  _rectangular_ chip". A wrapped set of six colon-joined strings needs the
   round end to read as six objects rather than as one broken line; the
   rectangle at that density reads as a table with no rules.
 
@@ -53,10 +53,10 @@ all.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Pill | `.ds-scope-pill` | yes — an inline `<span>` (or an `<li>` inside a set) holding exactly one scope name |
-| Set | `.ds-scope-pill-set` | no — the wrapping container, `space.xs` in both axes |
+| Part | Class                | Required                                                                            |
+| ---- | -------------------- | ----------------------------------------------------------------------------------- |
+| Pill | `.ds-scope-pill`     | yes — an inline `<span>` (or an `<li>` inside a set) holding exactly one scope name |
+| Set  | `.ds-scope-pill-set` | no — the wrapping container, `space.xs` in both axes                                |
 
 No glyph slot, no dismiss affordance, no count, no truncation. A pill holds one
 identifier and the whole of it: a scope shown as `conversation:op…` is a scope
@@ -65,9 +65,9 @@ that does not exist.
 ## Variants
 
 - **Granted (no modifier).** `border.default`, `text.default`, `bg.surface`.
-  The default, because the common list is the list of what a machine *has*.
+  The default, because the common list is the list of what a machine _has_.
 - **`--missing`.** One step quieter on both axes — `border.subtle` and
-  `text.subtle` — for a scope listed as *not* granted beside the ones that are.
+  `text.subtle` — for a scope listed as _not_ granted beside the ones that are.
   It is deliberately not a `status.danger` tint: a scope the person never
   granted is a fact, not a fault, and tinting it red would say the opposite of
   what the surface means. The difference is shape-coded by the heading the set
@@ -79,12 +79,12 @@ that does not exist.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | The only state |
-| Hover / focus / pressed | None. It is not interactive and must not advertise a click it does not have |
-| Inside a hovered row | Unchanged — the row paints `bg.hover` behind it; the pill's own `bg.surface` ground is what keeps the identifier legible over it |
-| Disabled | Not a state this has. A pill in a disabled region dims with the region |
+| State                   | Treatment                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Rest                    | The only state                                                                                                                   |
+| Hover / focus / pressed | None. It is not interactive and must not advertise a click it does not have                                                      |
+| Inside a hovered row    | Unchanged — the row paints `bg.hover` behind it; the pill's own `bg.surface` ground is what keeps the identifier legible over it |
+| Disabled                | Not a state this has. A pill in a disabled region dims with the region                                                           |
 
 ## Usage
 

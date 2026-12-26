@@ -1,6 +1,6 @@
 # Provider row
 
-One row for a *provider*: something the product talks to that can be
+One row for a _provider_: something the product talks to that can be
 present-or-absent, healthy-or-not, and configured per-instance. An agent CLI, a
 source-control forge, an MCP server, a capability module. Extracted from the
 source product's Agent CLIs lists.
@@ -22,7 +22,7 @@ the other.
 - `ds-provider-row__face` — the resting row: `space.lg` of vertical padding,
   `space.md` at the sides, and **no border**. Five bordered bars in a list read
   as five panels; space and the hover fill do the separating. Where the list
-  itself is a settings group or a catalogue page, the *list* takes one edge —
+  itself is a settings group or a catalogue page, the _list_ takes one edge —
   the list card — and the rows inside it are still borderless, divided by the
   card's hairlines (the `--in-card` variant below).
 - `ds-provider-row__mark` — the brand mark's slot at `icon.size.lg`. The row
@@ -72,7 +72,7 @@ the other.
 - Selected (`ds-provider-row--selected`) — Tier 1 selection for a list that
   drives a detail pane: a neutral fill, no left bar, no accent.
 - Badged (`__badge` present) — a count on the mark's corner. Often "1", and that
-  is not a mistake: on a row the counter's job is *this one, here*, and the
+  is not a mistake: on a row the counter's job is _this one, here_, and the
   number is what makes it a pip rather than one more status colour.
 - Recessed (`ds-provider-row--recessed`) — the provider is not present on this
   machine. The mark drops to 60% and the name drops from `text.primary` to
@@ -86,7 +86,7 @@ the other.
   pulls the eye straight back to the rows the list recedes (owner ruling
   2026-09-24). The accent stays for the action on a present row (Update).
 - In a card (`ds-provider-row--in-card`) — the row inside the list card
-  ([setting-row](../setting-row/component.md) → *The list card*, ruled
+  ([setting-row](../setting-row/component.md) → _The list card_, ruled
   2026-09-15). The face drops its radius and takes the card's `space.xl` side
   inset; the health mark's disc and keyline and the corner count's ring follow the
   card's raised ground so neither halos. Everything else — the axes, the

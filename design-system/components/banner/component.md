@@ -16,7 +16,7 @@ A banner is about **this panel's content** — the feed did not load, posting is
 paused, the connection dropped. A problem scoped to one section, row, or
 operation belongs to an `inline-notice` inside that scope; a transient
 confirmation belongs to a toast. And a banner is not chrome: it is a notice
-*about* the content, so it keeps its own band below the panel's chrome row
+_about_ the content, so it keeps its own band below the panel's chrome row
 without violating the one-chrome-band rule.
 
 Tone vocabulary — the same two tones as `inline-notice`, and the same
@@ -32,13 +32,13 @@ panel's content; success is the state the screen already shows.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Strip | `.ds-banner` | yes — full width of the panel's content region |
-| Body | `.ds-banner-body` | yes — mark + message cluster; shrinks first |
-| Mark | `.ds-status-dot` + the tone modifier | yes — the `status-dot` component's glyph in the tone's ink, `aria-hidden` |
-| Message | `.ds-banner-message` | yes — one line, truncates |
-| Action | `.ds-banner-action` | danger: required; warn: optional — holds a ghost button (`.ds-button.ds-button--ghost`) |
+| Part    | Class                                | Required                                                                                |
+| ------- | ------------------------------------ | --------------------------------------------------------------------------------------- |
+| Strip   | `.ds-banner`                         | yes — full width of the panel's content region                                          |
+| Body    | `.ds-banner-body`                    | yes — mark + message cluster; shrinks first                                             |
+| Mark    | `.ds-status-dot` + the tone modifier | yes — the `status-dot` component's glyph in the tone's ink, `aria-hidden`               |
+| Message | `.ds-banner-message`                 | yes — one line, truncates                                                               |
+| Action  | `.ds-banner-action`                  | danger: required; warn: optional — holds a ghost button (`.ds-button.ds-button--ghost`) |
 
 The strip: the tone's **soft** tint over the surface and no hairline — the
 tint is already the strip's edge, and a rule along the bottom of a tinted band
@@ -61,10 +61,10 @@ still having with worse visibility.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Present | The condition holds. One banner per panel — the worst condition wins |
-| Resolved | The banner unmounts. No success flash in its place |
+| State    | Treatment                                                            |
+| -------- | -------------------------------------------------------------------- |
+| Present  | The condition holds. One banner per panel — the worst condition wins |
+| Resolved | The banner unmounts. No success flash in its place                   |
 
 The banner itself has no hover or selection; its one action is the only
 interactive part.
@@ -110,7 +110,7 @@ interactive part.
 ## The action slot (2026-08-05)
 
 The anatomy above says the action slot "holds a ghost button" — it did not say
-that button has to be spelled *Retry*, and the two strips that were rebuilding
+that button has to be spelled _Retry_, and the two strips that were rebuilding
 this component by hand both needed to say something else: a **Relink** beside
 the retry on a surface whose saved folder went missing, and **Refresh
 walkthrough** on a review whose head moved. Shipped `Banner` takes an optional

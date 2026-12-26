@@ -134,8 +134,7 @@
 .ds-safe-markdown :is(p, ul, ol, pre, blockquote) {
   margin: 0 0 var(--ds-safe-markdown-gap);
 }
-.ds-safe-markdown
-  :is(p, ul, ol, pre, blockquote, .ds-safe-markdown__table-block, .ds-safe-markdown__alert):last-child {
+.ds-safe-markdown :is(p, ul, ol, pre, blockquote, .ds-safe-markdown__table-block, .ds-safe-markdown__alert):last-child {
   margin-bottom: 0;
 }
 
