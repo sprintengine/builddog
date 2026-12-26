@@ -366,6 +366,8 @@ Its project and machine chips are sliding menus: the project chip in
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+A clone goes on when its menu closes: a toast then says how far it is, with Cancel, and Try again when it fails
+(`src/renderer/src/components/workspace/agentComposer/cloneToast.ts`, whose test is `cloneToast.test.ts` beside it).
 Another machine's folders offer Import from Git and New project too, in both menus, run by that machine's own server
 with `github.clone`, `github.cloneProgress` and `github.newProject`
 (`src/renderer/src/studio/projectSources.ts`,
@@ -1146,7 +1148,8 @@ the server tree that WSL, SSH machines and containers run carries no ripgrep (`s
 
 **Search** (⌘K, what was said in chats, Settings, the model pickers and the phone's chat list): one matcher reads what a
 person types, `src/shared/text-search.ts`: every word in any order, a phrase in double quotes, accents and apostrophes
-folded, and the runs to mark. The palette ranks with it in `src/renderer/src/components/commandPaletteSearch.ts`. What
+folded, and the runs to mark. The chat list's Search button
+(`src/renderer/src/components/workspace/sidebar/SearchChatsButton.tsx`) opens the palette on chats. The palette ranks with it in `src/renderer/src/components/commandPaletteSearch.ts`. What
 was said is found by each machine's own server (`conversation.searchChats`: `src/main/automation/conversation-search.ts`
 over `src/main/conversation-index.ts`, whose index folds the same way since the `chat-search-folded` migration), asked
 of every connected machine by `src/renderer/src/components/palette/conversationHistoryProvider.ts` and drawn by
@@ -2234,7 +2237,7 @@ first; the bell they used to live in is gone): the list is `src/renderer/src/sto
 `publishDiagnostic` (`src/renderer/src/utils/diagnostics.ts`), a module's `notify`
 (`src/renderer/src/components/workspace/useModuleNotificationIngest.ts`) and an undelivered first message. The page
 is `src/renderer/src/components/settings/LogSettingsTab.tsx`, its rows' actions from
-`src/renderer/src/utils/notificationActions.ts`. A failure's toast, with Open the log, is told from the same list by
+`src/renderer/src/utils/notificationActions.ts`. A failure's toast, with Open chat or Open the log, is told from the same list by
 `src/renderer/src/components/workspace/useFailureToasts.ts` and `failureToastFor` in
 `src/renderer/src/utils/logEntries.ts`. Desktop only: the log is this window's own record, and the phone's bell is a
 view over its chats. Tests: `src/renderer/src/utils/logEntries.test.ts`,

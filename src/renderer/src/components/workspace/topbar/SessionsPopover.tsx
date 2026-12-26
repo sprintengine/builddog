@@ -8,6 +8,7 @@ import type { AgentCli, Workspace } from '../../../../../shared/workspace'
 import { getWorkspaceAccentHex, isStarred } from '../../../utils/highlight'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
 import { TerminalSessionIcon } from '../agentComposer/agentSpawnShared'
+import { labelForCliRuntime } from '../newWorkspace/cliRuntimeOptions'
 import { groupSessionItems } from '../workspaceManagerHelpers'
 import { StopIcon } from './StopIcon'
 import { copy } from '../../../../../shared/copy'
@@ -105,7 +106,7 @@ function sessionStatusDot(status: SessionItem['status']): { tone: 'warn' | 'good
 }
 
 // Honest status + recency, e.g. "Needs input · waiting 4m", "Working · 2m",
-// "idle · 18m", "Exit 1 · 8m ago". Carries the truth in text so the dot can stay
+// "Idle · 18m", "Failed (exit code 1) · 8m ago". Carries the truth in text so the dot can stay
 // decorative and idle rows can drop it entirely.
 function sessionStatusMeta(item: SessionItem, now: number): string {
   switch (item.status) {
@@ -122,7 +123,11 @@ function sessionStatusMeta(item: SessionItem, now: number): string {
         : copy.workspace.topbar.sessionsPopover.working
     }
     case 'failed':
-      return `${copy.workspace.topbar.sessionsPopover.exitCode(item.exitCode ?? 1)} · ${formatRelativeMsAgo(item.activitySince, now)}`
+      return `${
+        item.exitCode === null
+          ? copy.workspace.topbar.sessionsPopover.failed
+          : copy.workspace.topbar.sessionsPopover.failedExit(item.exitCode)
+      } · ${formatRelativeMsAgo(item.activitySince, now)}`
     case 'idle': {
       const rel = formatRelativeMs(item.lastActivityAt ?? item.activitySince, now)
       return rel ? `${copy.workspace.topbar.sessionsPopover.idle} · ${rel}` : copy.workspace.topbar.sessionsPopover.idle
@@ -165,46 +170,48 @@ export function SessionsPopover({
             const accent = workspace ? getWorkspaceAccentHex(workspace) : null
             const starred = workspace ? isStarred(workspace.highlight) : false
             const headerColor = accent ?? 'var(--text-subtle)'
+            // A chat with one session of the same name says it once, on the row.
+            const headed = group.items.length > 1 || group.items[0]?.label !== group.group.label
             return (
               <div key={group.group.id} className="py-1">
-                <div
-                  className="flex items-center gap-2 px-2.5 py-1.5 text-meta font-semibold"
-                  style={{ color: headerColor }}
-                >
-                  {workspace ? <WorkspaceTypeIcon mode={workspace.mode} className="size-icon-xs shrink-0" /> : null}
-                  <TruncatedText as="span" text={group.group.label} className="min-w-0" />
-                  {starred ? (
-                    <StarGlyph
-                      filled
-                      className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
-                      label={copy.workspace.topbar.sessionsPopover.starredWorkspace}
-                    />
-                  ) : null}
-                  {group.items.length > 1 ? (
-                    // Destructive stays ink: the outline's danger tone recolours
-                    // the label on hover and never fills the button with the
-                    // error hue (button/component.md).
-                    <OutlineButton
-                      size="xs"
-                      tone="danger"
-                      onClick={() => void onStopGroup(group.group, group.items)}
-                      className="ml-auto shrink-0"
-                      aria-label={copy.workspace.topbar.sessionsPopover.stopAllSessionsIn(
-                        group.items.length,
-                        group.group.label,
-                      )}
-                    >
-                      <StopIcon className="icon-xs" />
-                      {copy.workspace.topbar.sessionsPopover.stopAll}
-                    </OutlineButton>
-                  ) : null}
-                </div>
+                {headed ? (
+                  <div
+                    className="flex items-center gap-2 px-2.5 py-1.5 text-meta font-semibold"
+                    style={{ color: headerColor }}
+                  >
+                    {workspace ? <WorkspaceTypeIcon mode={workspace.mode} className="size-icon-xs shrink-0" /> : null}
+                    <TruncatedText as="span" text={group.group.label} className="min-w-0" />
+                    {starred ? (
+                      <StarGlyph
+                        filled
+                        className="icon-xs shrink-0 text-[color:var(--tone-warn)]"
+                        label={copy.workspace.topbar.sessionsPopover.starredWorkspace}
+                      />
+                    ) : null}
+                    {group.items.length > 1 ? (
+                      // Destructive stays ink: the outline's danger tone recolours
+                      // the label on hover and never fills the button with the
+                      // error hue (button/component.md).
+                      <OutlineButton
+                        size="xs"
+                        tone="danger"
+                        onClick={() => void onStopGroup(group.group, group.items)}
+                        className="ml-auto shrink-0"
+                        aria-label={copy.workspace.topbar.sessionsPopover.stopAllSessionsIn(
+                          group.items.length,
+                          group.group.label,
+                        )}
+                      >
+                        <StopIcon className="icon-xs" />
+                        {copy.workspace.topbar.sessionsPopover.stopAll}
+                      </OutlineButton>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="space-y-1">
                   {group.items.map((item) => {
                     const identityParts =
-                      item.kind === 'terminal'
-                        ? [item.label.toLowerCase()]
-                        : [item.cli].filter((value): value is string => Boolean(value))
+                      item.kind === 'terminal' ? [item.label.toLowerCase()] : [labelForCliRuntime(item.cli)]
                     // Lead the subline with honest status + recency, then identity.
                     const subline =
                       [sessionStatusMeta(item, now), ...identityParts].filter(Boolean).join(' · ') || item.cli
@@ -262,23 +269,18 @@ export function SessionsPopover({
 
                           {/* A failed session has no process to stop — the action
                             disposes the retained crash row, so it reads as "Dismiss".
-                            Neutral ink at rest: the tooltip and name say what it
-                            does, and a status hue as a button ground is not a
-                            button variant the system has. */}
-                          <Tooltip
-                            content={
-                              item.status === 'failed'
-                                ? copy.workspace.topbar.sessionsPopover.dismiss
-                                : copy.workspace.topbar.sessionsPopover.stop
-                            }
+                            Said in a word beside Open: a bare square was read as a
+                            box to tick. */}
+                          <OutlineButton
+                            size="xs"
+                            tone={item.status === 'failed' ? undefined : 'danger'}
+                            onClick={() => onStop(item)}
+                            aria-label={`${item.status === 'failed' ? copy.workspace.topbar.sessionsPopover.dismiss : copy.workspace.topbar.sessionsPopover.stop} ${item.label}`}
                           >
-                            <IconButton
-                              onClick={() => onStop(item)}
-                              aria-label={`${item.status === 'failed' ? copy.workspace.topbar.sessionsPopover.dismiss : copy.workspace.topbar.sessionsPopover.stop} ${item.label}`}
-                            >
-                              <StopIcon className="icon-sm" />
-                            </IconButton>
-                          </Tooltip>
+                            {item.status === 'failed'
+                              ? copy.workspace.topbar.sessionsPopover.dismiss
+                              : copy.workspace.topbar.sessionsPopover.stop}
+                          </OutlineButton>
                         </div>
                       </div>
                     )

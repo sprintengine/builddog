@@ -8,7 +8,7 @@
 //   waiting      "2 agents are working"  Update now (the install waits for them, ten minutes at most)
 //   installing   "Installing update"     Restart to update, busy (the press went through)
 //   refused      "Update not installed"  Later · Restart to update, and why
-//   failed       "The update did not download", and why (the glyph is the retry)
+//   failed       "The update did not download", Try again, and why (the glyph tries again too)
 //
 // and, at the start after an update, "Updated to X" or "Update to X did not
 // install".
@@ -99,6 +99,16 @@ function showDownloadFailed(version: string | null, message: string): void {
     title: copy.workspace.manager.appUpdateToast.theUpdateDidNotDownload,
     description: message,
     onDismissPressed: dismissUpdate(version, 'offer'),
+    actions: [
+      {
+        id: 'again',
+        label: copy.workspace.manager.appUpdateToast.tryAgain,
+        run: () => {
+          dismiss()
+          void downloadAppUpdate(version)
+        },
+      },
+    ],
   })
 }
 

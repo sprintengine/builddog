@@ -280,7 +280,7 @@ export type WorkspaceSyncClient = {
     chat: Pick<ChatView, 'chatId' | 'route' | 'environmentId'>,
     windowId: WorkspaceWindowId,
     activate: boolean,
-    /** Only Move to New Window says it: the registry makes that window. */
+    /** Only Move to new window says it: the registry makes that window. */
     options?: { newWindow?: true; revealAgent?: { agentId: string; name: string } },
   ) => Promise<void>
   /** Take a chat's view out of its window (`chat_view.close`). */

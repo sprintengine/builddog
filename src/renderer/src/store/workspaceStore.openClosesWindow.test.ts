@@ -11,7 +11,7 @@ import { windowChatView } from './windowChatViews'
 // registry drops it, and the window closes itself, as one whose last chat moved
 // out does: it never goes on showing the primary window's chats.
 
-test('a detached window an open empties closes itself, but not while its own Move to New Window runs', async () => {
+test('a detached window an open empties closes itself, but not while its own Move to new window runs', async () => {
   const stored: Record<string, string> = { 'builddog.workspaceStorageLiveSync': '1' }
   const localStorageMock = {
     getItem: (key: string) => stored[key] ?? null,
@@ -102,7 +102,7 @@ test('a detached window an open empties closes itself, but not while its own Mov
     'the chat is in the main window and the emptied window has no entry',
   )
   assert.equal(closes, 1, 'and the emptied window asks to close')
-  // Its own Move to New Window: B holds off closing until the move has settled.
+  // Its own Move to new window: B holds off closing until the move has settled.
   const { holdWindowOpenWhile } = await import('./workspaceStore')
   const movedKey = `${DESK_B}:chat-7`
   const moved = { ...ownChatView('chat-7'), key: movedKey, route: 'tailnet:desk-b', environmentId: DESK_B }

@@ -969,7 +969,7 @@ function initWorkspaceSyncClient(): void {
     applyChatViewsPlaced: (apply) => {
       // A detached window the place itself left with no chat closes, as one
       // whose last chat moved out does (`windowLeftEmpty`). One that held no
-      // chat before it (a window Move to New Window just made, whose entry the
+      // chat before it (a window Move to new window just made, whose entry the
       // registry has not answered with yet) was not emptied by it, and stays.
       const windowId = getCurrentWorkspaceWindowIdForSlice()
       const heldChats = !windowLeftEmpty(useWorkspaceStore.getState(), windowId)
@@ -1118,7 +1118,7 @@ export function adoptStoredSettings(settings: Partial<WorkspaceStore>): void {
 }
 
 // A detached window an event left with no chat closes itself, as one whose
-// last chat moved out does. Not while this window's own Move to New Window is
+// last chat moved out does. Not while this window's own Move to new window is
 // in flight: the chat may come back to it if the new window cannot be made, so
 // it decides once that settles (`holdWindowOpenWhile`).
 let windowHolds = 0

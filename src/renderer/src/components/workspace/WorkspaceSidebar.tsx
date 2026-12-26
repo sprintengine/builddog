@@ -40,9 +40,9 @@ import { getRendererHost, selectModuleEnabled } from '../../modules'
 import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
-import { IconButton, RowButton, StatusDot, Tooltip } from '../ui'
+import { IconButton, InlineNotice, RowButton, StatusDot, Tooltip } from '../ui'
 import { SearchChatsButton } from './sidebar/SearchChatsButton'
-import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
+import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { ChatListGroupingMenu } from './sidebar/ChatListGroupingMenu'
@@ -137,7 +137,8 @@ import {
 import { PauseAllScheduledAgentsControl, ScheduledAgentsPausedNotice } from './sidebar/ScheduledPauseControls'
 import { setScheduledAgentPaused } from '../../utils/scheduledAgentsPause'
 import { scheduledAgentRunInProgress } from '../../utils/scheduledAgentRuns'
-import type { ScheduledAgentView } from '../../../../shared/scheduled-agents'
+import { scheduledAgentTitle, type ScheduledAgentView } from '../../../../shared/scheduled-agents'
+import { confirmAction } from '../actions/confirmAction'
 import {
   buildFolderGroups,
   selectMeshPanesByWorkspaceId,
@@ -503,20 +504,13 @@ function WorkspaceSidebar({
       })
       .catch(() => {})
   }, [])
-  // Closing a card is how a scheduled agent is switched off: removed at once,
-  // and said so. No Undo on the toast — the toast spec keeps its action row for
-  // its two named consumers, and an undo racing a dismissal timer is not one.
-  const closeScheduledAgent = useCallback((agent: ScheduledAgentView) => {
-    void schedulesApi
-      .removeScheduledAgent(agent.id)
-      .then((removed) => {
-        showToast(
-          removed.ok
-            ? { tone: 'neutral', title: appCopy.workspace.workspaceSidebar.scheduledAgentClosed }
-            : { tone: 'error', title: appCopy.workspace.workspaceSidebar.notClosed, description: removed.message },
-        )
-      })
-      .catch(() => {})
+  // Deleting a schedule loses its prompt and the files it keeps, and an undo
+  // could not put the files back, so it is asked first, as the phone asks. The
+  // dialog says why when it does not work, with Try again.
+  const deleteScheduledAgent = useCallback((agent: ScheduledAgentView) => {
+    void confirmScheduleDelete(agent, () => schedulesApi.removeScheduledAgent(agent.id)).then((deleted) => {
+      if (deleted) showToast({ tone: 'neutral', title: appCopy.workspace.workspaceSidebar.scheduledAgentDeleted })
+    })
   }, [])
   // The tree stays mounted while a door's rail owns the column: its folds and
   // scroll offset are the person's.
@@ -1264,25 +1258,37 @@ function WorkspaceSidebar({
   const refreshRemoteScheduled = remoteScheduled.refresh
   const actOnRemoteScheduled = useCallback(
     (machine: RemoteScheduledMachine, agent: ScheduledAgentView, action: 'run' | 'pause' | 'resume' | 'delete') => {
-      void pairedScheduledAgentAction(
-        machine.connectionId
-          ? { id: machine.connectionId, machineName: machine.machineName }
-          : { route: machine.route, name: machine.machineName },
-        agent.id,
-        action,
-      )
+      const ask = () =>
+        pairedScheduledAgentAction(
+          machine.connectionId
+            ? { id: machine.connectionId, machineName: machine.machineName }
+            : { route: machine.route, name: machine.machineName },
+          agent.id,
+          action,
+        )
+      if (action === 'delete') {
+        void confirmScheduleDelete(agent, ask).then((deleted) => {
+          if (deleted)
+            showToast({
+              tone: 'neutral',
+              title: appCopy.workspace.workspaceSidebar.scheduledAgentDeleted,
+              description: remoteScheduleActionWords('delete', machine.machineName),
+            })
+          refreshRemoteScheduled(machine.route)
+        })
+        return
+      }
+      void ask()
         .then((result) => {
           const titles = {
             run: appCopy.workspace.workspaceSidebar.started,
             pause: appCopy.workspace.workspaceSidebar.paused,
             resume: appCopy.workspace.workspaceSidebar.resumed,
-            delete: appCopy.workspace.workspaceSidebar.scheduledAgentClosed,
           }
           const failed = {
             run: appCopy.workspace.workspaceSidebar.didNotRun,
             pause: appCopy.workspace.workspaceSidebar.notPaused,
             resume: appCopy.workspace.workspaceSidebar.notResumed,
-            delete: appCopy.workspace.workspaceSidebar.notClosed,
           }
           showToast(
             result.ok
@@ -2942,7 +2948,7 @@ function WorkspaceSidebar({
                   selected={openScheduledAgent?.route === null && openScheduledAgent.id === agent.id}
                   pausedAll={scheduledPausedAll !== null}
                   onOpen={() => onOpenScheduledAgent?.({ route: null, id: agent.id })}
-                  onClose={() => closeScheduledAgent(agent)}
+                  onClose={() => deleteScheduledAgent(agent)}
                   onTogglePause={() => void setScheduledAgentPaused(agent, agent.pausedAt === undefined)}
                   onRunNow={() => runScheduledAgentNow(agent)}
                 />
@@ -3963,7 +3969,7 @@ function WorkspaceSidebar({
         />
       ) : null}
 
-      {/* Forget folder confirm */}
+      {/* Remove project confirm */}
       <Modal
         open={confirmForget !== null}
         onClose={() => setConfirmForget(null)}
@@ -3973,16 +3979,31 @@ function WorkspaceSidebar({
         {confirmForget
           ? (() => {
               const group = groups.find((g) => g.fullPath === confirmForget)
-              // Forgetting a folder closes its rows here.
+              // Removing a project closes its rows here, so the ones at work are named first.
               const count = group?.workspaces.length ?? 0
+              const atWork =
+                group?.workspaces.filter((workspace) => activityByWorkspaceId[workspace.id] === 'working') ?? []
               return (
                 <>
                   <ModalHeader
                     titleId="ws-forget-title"
-                    title={appCopy.workspace.workspaceSidebar.forgetFolder(folderDisplayName(confirmForget))}
+                    title={appCopy.workspace.workspaceSidebar.removeProject(folderDisplayName(confirmForget))}
                     subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
                     onClose={() => setConfirmForget(null)}
                   />
+                  {atWork.length > 0 ? (
+                    <ModalBody>
+                      <InlineNotice tone="warn">
+                        {appCopy.workspace.workspaceSidebar.chatsStillWorking(
+                          atWork
+                            .slice(0, NAMED_WORKING_CHATS)
+                            .map((workspace) => workspace.name)
+                            .join(', '),
+                          Math.max(0, atWork.length - NAMED_WORKING_CHATS),
+                        )}
+                      </InlineNotice>
+                    </ModalBody>
+                  ) : null}
                   <ModalFooter>
                     <ModalButton onClick={() => setConfirmForget(null)}>
                       {appCopy.workspace.workspaceSidebar.cancel}
@@ -3995,7 +4016,7 @@ function WorkspaceSidebar({
                         if (path) onForgetFolder(path)
                       }}
                     >
-                      {appCopy.workspace.workspaceSidebar.forgetFolder2}
+                      {appCopy.workspace.workspaceSidebar.removeProject2}
                     </ModalButton>
                   </ModalFooter>
                 </>
@@ -4005,6 +4026,25 @@ function WorkspaceSidebar({
       </Modal>
     </aside>
   )
+}
+
+/** How many of a project's working chats the question before removing it names. */
+const NAMED_WORKING_CHATS = 3
+
+/** Asks before a schedule is deleted, on this computer or a paired machine. */
+function confirmScheduleDelete(
+  agent: ScheduledAgentView,
+  act: () => Promise<{ ok: true } | { ok: false; message: string }>,
+): Promise<boolean> {
+  const words = appCopy.workspace.workspaceSidebar
+  return confirmAction({
+    title: words.deleteScheduleQuestion(scheduledAgentTitle(agent.prompt, agent.name)),
+    body: words.deleteScheduleBody,
+    confirmLabel: words.deleteSchedule,
+    pendingLabel: words.deletingSchedule,
+    failed: words.scheduleNotDeleted,
+    act,
+  })
 }
 
 const NO_SESSIONS: TerminalSessionSnapshot[] = []

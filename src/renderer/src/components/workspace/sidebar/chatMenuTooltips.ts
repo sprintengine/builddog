@@ -95,8 +95,7 @@ export const chatMenuTooltips = {
   // Studio's own compaction before a cache expires (conversation-auto-compact.ts):
   // idle, Claude only, at least 100k tokens, a minute or five before expiry.
   // A chat left to the default follows Settings ▸ Agents until switched here.
-  autoCompact: (claude: boolean, byDefault = false) =>
-    claude ? words.compactWhileIdle(byDefault) : words.claudeChatsOnly,
+  autoCompact: (byDefault = false) => words.compactWhileIdle(byDefault),
   highlight: (color: HighlightColor | null, where: ChatMenuPlace = LOCAL) =>
     words.highlight(color === null ? null : getHighlightSwatch(color).label, markKept(where)),
   typeAction: (label: string) => label,

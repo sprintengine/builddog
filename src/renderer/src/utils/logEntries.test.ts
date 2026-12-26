@@ -89,6 +89,22 @@ test('a failure gets a toast with Open the log, and pressing it takes the toast 
   expect(calls).toEqual([`dismiss:${toast?.id}`, 'open-log:e-1'])
 })
 
+test('an agent’s failure in a chat this window can show offers the chat, and the log otherwise', () => {
+  const opened: string[] = []
+  const context = {
+    onScreenWorkspaceId: null,
+    openLog: () => {},
+    openChat: (workspaceId: string) => (workspaceId === 'ws-1' ? () => opened.push(workspaceId) : null),
+    dismiss: () => {},
+  }
+  const toast = failureToastFor(entry({ workspaceId: 'ws-1', agentId: 'agent-1' }), context)
+  expect(toast?.actions?.map((action) => action.label)).toEqual(['Open chat'])
+  toast?.actions?.[0].run()
+  expect(opened).toEqual(['ws-1'])
+  const elsewhere = failureToastFor(entry({ workspaceId: 'ws-9', agentId: 'agent-1' }), context)
+  expect(elsewhere?.actions?.map((action) => action.label)).toEqual(['Open the log'])
+})
+
 test('the same failure again replaces its toast; a different one does not', () => {
   const context = { onScreenWorkspaceId: null, openLog: () => {}, dismiss: () => {} }
   const first = failureToastFor(entry({ id: 'a' }), context)

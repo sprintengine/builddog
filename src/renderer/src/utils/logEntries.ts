@@ -99,7 +99,8 @@ export function logCopyAllText(entries: readonly DiagnosticLogEntry[]): string {
  * reached its agent, which has a toast of its own that says where the message
  * is kept.
  *
- * The toast has the one fix action an error may carry, Open the log, beside the
+ * The toast has the one fix action an error may carry, Open chat for an agent's
+ * failure in a chat this window can show and Open the log otherwise, beside the
  * Copy error that every error toast draws. Pressing it takes the toast down and
  * opens the page. The toast's id names the failure and where it happened, not
  * the entry, so a failure that repeats replaces its toast rather than stacking
@@ -111,6 +112,8 @@ export function failureToastFor(
     onScreenWorkspaceId: string | null
     /** Open the log in Settings ▸ Advanced at this entry. */
     openLog: (entryId: string) => void
+    /** How to open a chat this window can show, or null when it holds no such chat. */
+    openChat?: (workspaceId: string) => (() => void) | null
     dismiss: (toastId: string) => void
   },
 ): ShowToastInput | null {
@@ -119,6 +122,9 @@ export function failureToastFor(
   if (toldAlready.delete(entry.id)) return null
   if (entry.agentId && entry.workspaceId && entry.workspaceId === context.onScreenWorkspaceId) return null
   const id = failureToastId(entry)
+  // A failed agent says more in its own chat, with what to do next, than its
+  // line in the log does. A chat that cannot be opened from here leaves the log.
+  const openChat = entry.agentId && entry.workspaceId ? (context.openChat?.(entry.workspaceId) ?? null) : null
   return {
     id,
     tone: 'error',
@@ -126,14 +132,23 @@ export function failureToastFor(
     description: entry.message,
     ...(entry.details ? { detail: entry.details } : {}),
     actions: [
-      {
-        id: 'open-log',
-        label: copy.utils.logEntries.openTheLog,
-        run: () => {
-          context.dismiss(id)
-          context.openLog(entry.id)
-        },
-      },
+      openChat
+        ? {
+            id: 'open-chat',
+            label: copy.utils.logEntries.openChat,
+            run: () => {
+              context.dismiss(id)
+              openChat()
+            },
+          }
+        : {
+            id: 'open-log',
+            label: copy.utils.logEntries.openTheLog,
+            run: () => {
+              context.dismiss(id)
+              context.openLog(entry.id)
+            },
+          },
     ],
   }
 }

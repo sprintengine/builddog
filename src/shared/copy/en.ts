@@ -2519,7 +2519,7 @@ export const en = {
             `The BuildDog server on ${label} is older than this app. Update it in Settings › Machines.`,
           didNotGiveThisWindow: (label: unknown, reason: unknown) =>
             `${label} didn't let this window connect: ${reason}`,
-          thisChatHasNoCLI: 'This chat has no agent CLI to sign in to.',
+          thisChatHasNoCLI: 'This chat has no agent to sign in to.',
           theBuildDogServerOnCannot: (label: unknown, over: unknown) =>
             `The BuildDog server on ${label} can't sign in to a CLI this way. ${over}`,
           theConnectionToWasLost: (label: unknown, reason: string) =>
@@ -8398,7 +8398,7 @@ export const en = {
         remove: 'Remove',
         remove2: (name: unknown) => `Remove ${name}`,
         couldNotListInstalledModules2: 'Couldn’t list installed extensions.',
-        couldNotListInstalledAgent: 'Couldn’t list installed agent CLIs.',
+        couldNotListInstalledAgent: 'Couldn’t check which agents are installed.',
         couldNotListInstalledSkills: 'Couldn’t list installed skills.',
         active: 'Active',
         notActive: 'Not active',
@@ -8993,7 +8993,7 @@ export const en = {
     terminalView: {
       unableToResolveWorkspaceKnowledge: 'Couldn’t read this project’s knowledge base.',
       wasNotStarted: (agentName: unknown) => `${agentName} wasn’t started`,
-      agentTerminalIsMissingIts: 'No agent CLI is chosen for this terminal.',
+      agentTerminalIsMissingIts: 'No agent is chosen for this terminal.',
       exited: (agentName: unknown) => `${agentName} exited`,
       terminalExitedWithCode: (code: unknown) => `Terminal exited with code ${code}.`,
       failedToStart: (agentName: unknown) => `${agentName} failed to start`,
@@ -10959,26 +10959,26 @@ export const en = {
         noneBody:
           'Give an agent a prompt and a time, and your desktop runs it for you. Each run is a chat in your list.',
         noneBodyNoNew: 'A prompt that you schedule on a desktop shows here.',
-        runNowPauseResumeOr: 'Run now, pause, resume or close it.',
+        runNowPauseResumeOr: 'Run now, pause, resume or delete it.',
         in: (title: unknown, projectName: unknown, scheduleStatusLine: unknown) =>
           `${title}, in ${projectName}. ${scheduleStatusLine}.`,
         scheduledAgent: 'Scheduled agent',
         runNow: 'Run now',
         resumeSchedule: 'Resume schedule',
         pauseSchedule: 'Pause schedule',
-        closeSchedule: 'Close schedule',
-        closeQuestion: (title: string) => `Close “${title}”?`,
-        closing: 'Closing…',
+        closeSchedule: 'Delete schedule',
+        closeQuestion: (title: string) => `Delete the schedule “${title}”?`,
+        closing: 'Deleting…',
         startingIt: 'Starting…',
         saving: 'Saving…',
         runNowSub: 'Starts a chat with this prompt',
-        closeScheduleKeepsChats: 'This stops the schedule for good. The chats it started are kept.',
+        closeScheduleKeepsChats: 'It won’t run again, and you can’t undo this. The chats it started are kept.',
         theDesktopDidNotAnswer: 'The desktop didn’t respond.',
         theDesktopRefusedIt: 'The desktop didn’t accept that.',
         startedItsChatIsIn: 'Started. Its chat is in your list.',
         pausedARunAlreadyGoing: 'Paused. If it’s running now, that run will finish.',
         resumedItRunsAtIts: 'Resumed. It will run at its next scheduled time.',
-        closedItWillNotRun: 'Closed. It won’t run again.',
+        closedItWillNotRun: 'Deleted. It won’t run again.',
         paused: 'Paused',
       },
       // mobile/src/features/scheduled/sendTime.ts
@@ -11593,7 +11593,7 @@ export const en = {
     },
     agentClisSection: {
       machine: 'Machine',
-      loadingAgentCLIs: 'Loading agent CLIs…',
+      loadingAgentCLIs: 'Loading agents…',
       thePluginRegistryCouldNot: 'Couldn’t load your agent plugins.',
       retry: 'Retry',
       noAgentPluginsAreInstalled: 'No agent plugins are installed.',
@@ -11614,7 +11614,7 @@ export const en = {
       setByAnEnvironmentVariable: 'This is set outside BuildDog, in an environment variable. Change it there.',
       keptUntilTheAppQuits: 'BuildDog keeps this key only until you quit the app.',
       agentClisCouldNotBeChecked: (machineLabel: string | null, error: unknown) =>
-        `Couldn't check agent CLIs${machineLabel === null ? '' : ` on ${machineLabel}`}: ${error}`,
+        `Couldn’t check which agents are installed${machineLabel === null ? '' : ` on ${machineLabel}`}: ${error}`,
       installedFromAFolder: 'installed from a folder',
       notInstalled: 'Not installed',
       pressEnterToSave: 'Press Enter to save.',
@@ -14562,7 +14562,7 @@ export const en = {
       aScheduledAgentsTagIs: (max: unknown) => `A scheduled agent's tag can be up to ${max} characters.`,
       needsAPrompt: 'A scheduled agent needs a prompt.',
       needsAProjectFolder: 'A scheduled agent needs a project folder to run in.',
-      needsAnAgentCli: 'Choose an agent CLI for this scheduled agent.',
+      needsAnAgentCli: 'Choose which agent runs this schedule.',
       scheduledAgent: 'Scheduled agent',
       once: (when: string) => `Once, ${when}`,
     },
@@ -18408,6 +18408,7 @@ export const en = {
       error: 'Error',
       warning: 'Warning',
       info: 'Info',
+      openChat: 'Open chat',
       openTheLog: 'Open the log',
       copiedExtension: (name: string) => `Extension: ${name}`,
       copiedChat: (name: string) => `Chat: ${name}`,
@@ -18762,18 +18763,25 @@ export const en = {
       requestsWaiting: (count: number) => `${count} waiting`,
       machines: (count: number) => (count === 1 ? '1 machine' : `${count} machines`),
       pairRequests: (requestCount: unknown) => `${requestCount} pair requests`,
-      // The Sessions row's meta: what runs, and apart from it what failed.
-      sessionsMeta: (running: number, failed: number) =>
-        [running > 0 ? `${running} running` : null, failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · '),
-      // The avatar badge's accessible name, counting the same rows.
-      sessionsBadge: (running: number, failed: number) =>
+      // The Sessions row's meta: what wants the person, then what works, then what only waits.
+      sessionsMeta: ({ needsYou, failed, working, idle }: Record<'needsYou' | 'failed' | 'working' | 'idle', number>) =>
         [
-          running > 0 ? (running === 1 ? '1 session running' : `${running} sessions running`) : null,
+          needsYou > 0 ? (needsYou === 1 ? '1 needs you' : `${needsYou} need you`) : null,
+          failed > 0 ? `${failed} failed` : null,
+          working > 0 ? `${working} working` : null,
+          idle > 0 ? `${idle} idle` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      // The avatar badge's accessible name: only what wants the person is counted there.
+      sessionsBadge: (needsYou: number, failed: number) =>
+        [
+          needsYou > 0 ? (needsYou === 1 ? '1 session needs you' : `${needsYou} sessions need you`) : null,
           failed > 0 ? (failed === 1 ? '1 session failed' : `${failed} sessions failed`) : null,
         ]
           .filter(Boolean)
           .join(', '),
-      leftBehind: (count: number) => `${count} left behind`,
+      leftBehind: (count: number) => `${count} still running`,
       playingSound: (count: number) => (count === 1 ? '1 playing sound' : `${count} playing sound`),
     },
     agentComposer: {
@@ -18992,8 +19000,8 @@ export const en = {
         orStartWithoutAProject: 'or start without a project',
         cancel: 'Cancel',
         whatShouldYourExtensionDo: 'What should your extension do?',
-        noAgentCLIOnThis: 'No agent CLI on this machine can run as a chat.',
-        noAgentCLIIsInstalled: 'No agent CLI is installed on this machine.',
+        noAgentCLIOnThis: 'No agent on this machine can run as a chat.',
+        noAgentCLIIsInstalled: 'No agent is installed on this machine.',
         installOneThatCanRun: 'Install one that can run as a chat.',
         installOneToStartAn: 'Install one to start an agent here.',
         whatThisAgentShouldDo: 'What this agent should do',
@@ -19099,6 +19107,16 @@ export const en = {
         clone: 'Clone',
         chooseAFolder: 'Choose a folder',
         parentFolder: '/path/to/folder',
+      },
+      // src/renderer/src/components/workspace/agentComposer/cloneToast.ts
+      cloneToast: {
+        cloning: (name: string) => `Cloning ${name}`,
+        cloned: (name: string) => `Cloned ${name}`,
+        couldNotClone: (name: string) => `Couldn’t clone ${name}`,
+        percent: (percent: number) => `${percent}%`,
+        cancel: 'Cancel',
+        tryAgain: 'Try again',
+        openIt: 'Open it',
       },
       // src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx
       remoteProjectPicker: {
@@ -19396,7 +19414,7 @@ export const en = {
     },
     // src/renderer/src/components/workspace/cliInstallRoute.tsx
     cliInstallRoute: {
-      installAnAgentCLI: 'Install an agent CLI',
+      installAnAgentCLI: 'Install an agent',
     },
     // src/renderer/src/components/workspace/ConversationPeekCard.tsx
     conversationPeekCard: {
@@ -19929,12 +19947,13 @@ export const en = {
       appUpdateToast: {
         later: 'Later',
         theUpdateDidNotDownload: 'The update did not download',
+        tryAgain: 'Try again',
         restarting: 'Restarting…',
         restartToUpdate: 'Restart to update',
         updateDownloaded: 'Update downloaded',
         versionIsReadyRestartFrom: (updateVersion: unknown) =>
-          `Version ${updateVersion} is ready. Restart from the update button on the rail.`,
-        restartFromTheUpdateButton: 'Restart from the update button on the rail.',
+          `Version ${updateVersion} is ready. Restart from the update button at the bottom left.`,
+        restartFromTheUpdateButton: 'Restart from the update button at the bottom left.',
         releaseNotes: 'Release notes',
         installingUpdate: 'Installing update',
         windowsAsksForAdminPermission: 'Windows asks for admin permission, then the app restarts.',
@@ -20003,7 +20022,7 @@ export const en = {
         thatWorkspaceHasNoProject: 'That workspace has no project folder, so there is nowhere for a chat to work.',
         cannotRunAsAChat: (cli: unknown) =>
           `"${cli}" cannot run as a chat agent here. Ask for another CLI, or leave it out to use the person's own.`,
-        noAgentCLIIsChosen: 'No agent CLI is chosen on this machine to run a chat on.',
+        noAgentCLIIsChosen: 'Choose an agent on this machine to run a chat on.',
         cannotRunAsAChat2: (cli: unknown) => `"${cli}" cannot run as a chat agent here.`,
       },
       // src/renderer/src/components/workspace/manager/cliUpdateProgress.ts
@@ -20517,6 +20536,7 @@ export const en = {
       chatUndo: {
         settled: (count: number) => (count === 1 ? 'Settled 1 chat' : `Settled ${count} chats`),
         snoozed: (count: number) => (count === 1 ? 'Snoozed 1 chat' : `Snoozed ${count} chats`),
+        whereSettledChatsAre: 'It’s in Settings › Settled chats. A new message brings it back.',
         undo: 'Undo',
         wasNotBroughtBack: (title: unknown) => `${title} was not brought back`,
       },
@@ -20546,11 +20566,9 @@ export const en = {
         noOtherMachineHasIt: 'Project not found there',
         findAProject: 'Find a project',
         noProjectMatches: 'No project matches',
-        noOtherProject: 'No other project',
         inAWorktree: 'In a worktree',
         elsewhere: 'Not here',
         autoSettle: 'Auto-settle',
-        claudeOnly: 'Claude only',
         autoCompact: 'Auto compact',
         byDefault: '(default)',
         highlightColor: 'Highlight color',
@@ -20563,15 +20581,15 @@ export const en = {
         on: (machineName: unknown) => `On ${machineName}`,
         missing: 'Missing',
         copyLinkToChat: 'Copy link to chat',
-        moveToMainWindow: 'Move to Main Window',
-        moveToNewWindow: 'Move to New Window',
+        moveToMainWindow: 'Move to main window',
+        moveToNewWindow: 'Move to new window',
         stopWatching: 'Stop watching #',
         deleteChat: 'Delete chat…',
         chatActionsOn: (title: unknown, machineName: unknown) => `Chat actions: ${title} on ${machineName}`,
-        folderActions: (displayName: unknown) => `Folder actions: ${displayName}`,
+        folderActions: (displayName: unknown) => `Project actions: ${displayName}`,
         projectIcon: 'Project icon…',
         projectColor: 'Project color',
-        forgetFolder: 'Forget folder…',
+        removeProject: 'Remove project…',
         unstar: 'Unstar',
         star: 'Star',
         newChatWithoutAProject: 'New chat without a project',
@@ -20626,8 +20644,8 @@ export const en = {
         pausedWithEveryScheduledAgent: 'Paused (all scheduled agents are paused)',
         nextRun: (nextFull: unknown) => `Next run ${nextFull}`,
         runsNext: (when: unknown) => `Runs next ${when}`,
-        closeStopsTheSchedule: 'Close and stop the schedule',
-        closeScheduledAgent: (title: unknown) => `Close scheduled agent: ${title}`,
+        deleteSchedule: 'Delete schedule…',
+        deleteScheduledAgent: (title: unknown) => `Delete schedule: ${title}`,
         scheduledAgentIn: (
           title: string,
           project: string,
@@ -20640,7 +20658,6 @@ export const en = {
         scheduledAgentActions: (title: unknown) => `Scheduled agent actions: ${title}`,
         open: 'Open',
         runNow: 'Run now',
-        closeSchedule: 'Close schedule',
         runInProgress: 'Run in progress',
         runWaitingOnYou: 'Run waiting on you',
         lastRunFailed: (failure: unknown) => `Last run failed: ${failure}`,
@@ -20716,7 +20733,6 @@ export const en = {
           `Settle after ${days === 1 ? 'a day' : `${days} days`} idle, or when its PRs merge`,
         compactWhileIdle: (byDefault: boolean) =>
           `Shorten this chat while it’s idle, so your next message costs less (100k+ tokens)${byDefault ? '. Follows Settings until you change it here' : ''}`,
-        claudeChatsOnly: 'Claude chats only',
         highlight: (colorLabel: string | null, syncsTo: string | null | undefined) =>
           `${colorLabel === null ? 'Remove highlight' : `Highlight ${colorLabel.toLowerCase()}`}${syncsTo === undefined ? '' : syncsTo === null ? ' (this computer only)' : ` (syncs to ${syncsTo})`}`,
         deleteChatAndHistoryOn: (machineName: string) => `Delete chat and history on ${machineName} for good`,
@@ -20871,8 +20887,9 @@ export const en = {
         needsInputWaiting: (waited: string) => `Needs input · waiting ${waited}`,
         needsInput: 'Needs input',
         working: 'Working',
-        exitCode: (code: number) => `Exit ${code}`,
-        idle: 'idle',
+        failed: 'Failed',
+        failedExit: (code: number) => `Failed (exit code ${code})`,
+        idle: 'Idle',
       },
       // src/renderer/src/components/workspace/topbar/ProcessesPopover.tsx
       processesPopover: {
@@ -20884,8 +20901,8 @@ export const en = {
         browserTabs: 'Browser tabs',
         programs: 'Programs agents started',
         chatNoLongerOpen: 'Chat no longer open',
-        leftBehind: 'Left behind',
-        leftBehindHint: 'The chat that started it was settled or removed, and this kept running.',
+        leftBehind: 'Chat closed',
+        leftBehindHint: 'The chat that started it was settled or removed, but this is still running.',
         agentIdle: 'Agent idle',
         agentIdleHint: 'Its chat is open and the agent is idle.',
         onItsOwn: 'Running on its own',
@@ -20904,11 +20921,11 @@ export const en = {
         days: (count: number) => (count === 1 ? '1 day' : `${count} days`),
         stop: 'Stop',
         stopNamed: (name: unknown) => `Stop ${name}`,
-        stopAllLeftBehind: 'Stop all left behind',
-        stopAllLeftBehindIn: (count: unknown, label: unknown) => `Stop all ${count} left behind in ${label}`,
+        stopAllLeftBehind: 'Stop all from closed chats',
+        stopAllLeftBehindIn: (count: unknown, label: unknown) => `Stop all ${count} from closed chats in ${label}`,
         stopAll: 'Stop all',
         confirmStop: (count: number) =>
-          count === 1 ? 'Stop 1 program left behind?' : `Stop ${count} programs left behind?`,
+          count === 1 ? 'Stop 1 program from a closed chat?' : `Stop ${count} programs from closed chats?`,
         confirmStopButton: (count: number) => `Stop ${count}`,
         cancel: 'Cancel',
         notAllowed: "Process controls aren't available here",
@@ -21011,7 +21028,7 @@ export const en = {
       couldNotOpenExtensionLink: 'Couldn’t open that extension link',
       stoppedWithAnError: (name: unknown) => `${name} stopped with an error`,
       aChatYouStartedStopped: 'A chat you started stopped with an error',
-      itIsInTheSidebar: 'Open it from the sidebar to see the error.',
+      openChat: 'Open chat',
       couldNotStartWithoutA: 'Couldn’t start without a project',
       couldNotCloneTheRepository: 'Couldn’t clone the repository.',
       cloned: (newChatFolderLabel: unknown) => `Cloned ${newChatFolderLabel}`,
@@ -21078,8 +21095,12 @@ export const en = {
       started: 'Started',
       itsChatIsInThe: 'Open the new chat from the sidebar.',
       didNotRun: 'Did not run',
-      scheduledAgentClosed: 'Scheduled agent closed',
-      notClosed: 'Not closed',
+      scheduledAgentDeleted: 'Schedule deleted',
+      deleteScheduleQuestion: (title: string) => `Delete the schedule “${title}”?`,
+      deleteScheduleBody: 'It won’t run again, and you can’t undo this. The chats it started are kept.',
+      deleteSchedule: 'Delete schedule',
+      deletingSchedule: 'Deleting…',
+      scheduleNotDeleted: 'Couldn’t delete the schedule',
       itsMachineDoesNotTakeSettle: (machineName: unknown) => `${machineName} can't settle chats from here.`,
       wasNotSettled: (title: unknown) => `${title} was not settled`,
       notMarkedUnread: 'Not marked unread',
@@ -21133,11 +21154,15 @@ export const en = {
       newScheduledAgentAllPaused: 'New scheduled agent (all paused)',
       newScheduledAgent: 'New scheduled agent',
       starredWorkspaces: 'Starred workspaces',
-      forgetFolder: (folderDisplayName: unknown) => `Forget folder “${folderDisplayName}”?`,
+      removeProject: (project: unknown) => `Remove ${project} from BuildDog?`,
       closesWorkspaceAndRemovesIt: (count: number) =>
-        `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. Files on disk are kept.`,
+        count === 0
+          ? 'The files on your disk are kept.'
+          : `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. The files on your disk are kept.`,
+      chatsStillWorking: (names: string, more: number) =>
+        `Working now: ${names}${more > 0 ? ` and ${more} more` : ''}.`,
       cancel: 'Cancel',
-      forgetFolder2: 'Forget folder',
+      removeProject2: 'Remove project',
       unSettle: 'Un-settle',
       unSettle2: (name: unknown) => `Un-settle ${name}`,
       watchingPullRequest: (number: unknown) => `Watching pull request #${number}`,

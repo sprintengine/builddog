@@ -19,6 +19,8 @@ export type FailureToastContext = {
   /** The chat in front of the person, or null while a page covers it. */
   onScreenWorkspaceId: string | null
   openLog: () => void
+  /** How to open a chat, on any machine, or null when it is not one this window lists. */
+  openChat: (workspaceId: string) => (() => void) | null
 }
 
 /** The entries in `next` that `previous` did not have, oldest first. */
@@ -47,6 +49,7 @@ export function useFailureToasts(context: FailureToastContext): void {
               requestLogEntry(entryId)
               contextRef.current.openLog()
             },
+            openChat: (workspaceId) => contextRef.current.openChat(workspaceId),
             dismiss: (id) => useToastStore.getState().dismissToast(id),
           })
           if (toast) showToast(toast)

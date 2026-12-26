@@ -370,6 +370,7 @@ function MenuItemRow({
   className,
   ...rest
 }: MenuItemProps & { tooltip?: React.ReactNode }) {
+  const ticked = checked !== undefined && !trailing
   const checkableRole = selection === 'one-of' ? 'menuitemradio' : 'menuitemcheckbox'
   const row = (
     <button
@@ -402,17 +403,23 @@ function MenuItemRow({
           : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]'
       } ${className ?? ''}`}
     >
-      {icon ?? (checked !== undefined ? <MenuTick on={checked} /> : null)}
+      {/* A row that draws its own state at its end (a switch, a check) needs no tick beside it. */}
+      {icon ?? (ticked ? <MenuTick on={checked === true} /> : null)}
       {/* The name keeps its width and the hint gives way: a long reason (a
           machine's host name) once squeezed the row's name down to a letter. */}
       <span className="min-w-0 flex-auto truncate">{children}</span>
       {(shortcut ?? hint) ? (
-        <span className="min-w-0 shrink-[100] truncate text-micro text-[color:var(--text-disabled)] font-mono">
+        // A key is set in the code font; a hint is words, or a time, so it reads as the row does.
+        <span
+          className={`min-w-0 shrink-[100] truncate text-micro text-[color:var(--text-disabled)] ${
+            shortcut ? 'font-mono' : 'tabular-nums'
+          }`}
+        >
           {shortcut ?? hint}
         </span>
       ) : null}
       {trailing}
-      {icon && checked !== undefined ? <MenuTick on={checked} /> : null}
+      {icon && ticked ? <MenuTick on={checked === true} /> : null}
     </button>
   )
   return tooltip ? <MenuTooltip content={tooltip}>{row}</MenuTooltip> : row
@@ -873,7 +880,7 @@ export function MenuFlyoutItem({
       {icon ?? null}
       <span className="min-w-0 flex-auto truncate">{label}</span>
       {hint ? (
-        <span className="min-w-0 shrink-[100] truncate text-micro text-[color:var(--text-disabled)] font-mono">
+        <span className="min-w-0 shrink-[100] truncate text-micro tabular-nums text-[color:var(--text-disabled)]">
           {hint}
         </span>
       ) : null}

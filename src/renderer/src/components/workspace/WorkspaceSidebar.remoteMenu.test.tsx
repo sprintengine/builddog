@@ -236,7 +236,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
 
       const surface = await openMenuOf('Review the parser')
       const items = itemsOf(surface)
-      for (const label of ['Open', 'Mark unread', 'Move to New Window', 'Star', 'Settle', 'Snooze', 'Auto-settle'])
+      for (const label of ['Open', 'Mark unread', 'Move to new window', 'Star', 'Settle', 'Snooze', 'Auto-settle'])
         assert.ok(
           items.some((item) => item.startsWith(label)),
           `the menu offers ${label}: ${items.join(', ')}`,
@@ -316,9 +316,9 @@ test('WorkspaceSidebar.remoteMenu', async () => {
       assert.equal(new Date(snoozed.params.until).getMinutes(), 0, 'the whole hour that the page opens on')
       assert.ok(snoozed.params.until > Date.now())
 
-      // Move to New Window opens it in a window of its own.
+      // Move to new window opens it in a window of its own.
       const moveMenu = await openMenuOf('Review the parser')
-      await click(moveMenu, 'Move to New Window')
+      await click(moveMenu, 'Move to new window')
       assert.equal((opened.at(-1) as { place: unknown }).place, 'new-window')
       assert.equal((opened.at(-1) as { spec: { chatId: string } }).spec.chatId, 'rw1')
 
@@ -381,7 +381,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
       )
       assert.ok(olderMenu, 'the older machine’s chat opens a menu')
       const olderItems = itemsOf(olderMenu)
-      assert.ok(olderItems.includes('Move to Main Window'), `from a window of its own: ${olderItems.join(', ')}`)
+      assert.ok(olderItems.includes('Move to main window'), `from a window of its own: ${olderItems.join(', ')}`)
       assert.ok(olderItems.includes('Settle'))
       for (const label of ['Star', 'Snooze', 'Auto-settle', 'Mark unread'])
         assert.ok(!olderItems.some((item) => item.startsWith(label)), `and no ${label}`)

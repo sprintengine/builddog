@@ -17,7 +17,6 @@ import {
   MenuItem,
   DescribedMenuItem,
   MenuDivider,
-  StarGlyph,
   MenuSwatchRow,
   ProjectColorSwatchRow,
   SwitchGlyph,
@@ -281,17 +280,9 @@ function ChatRestAndMarkItems({
   return (
     <>
       <ChatMenuItem
-        checked={starred}
         tooltip={tips.star(starred, where)}
         onClick={() => onSelect('toggle-star')}
         shortcut={keysOf('chat.star')}
-        icon={
-          <StarGlyph
-            filled={starred}
-            stroked
-            className={`icon-sm shrink-0 ${starred ? 'text-[color:var(--tone-warn)]' : 'text-[color:var(--text-disabled)]'}`}
-          />
-        }
       >
         {starred ? appCopy.workspace.sidebar.contextMenus.unstar : appCopy.workspace.sidebar.contextMenus.star}
       </ChatMenuItem>
@@ -359,20 +350,19 @@ function ChatRestAndMarkItems({
       ) : null}
       {/* Whether Studio compacts the chat by itself before its prompt cache
           expires. Beside Auto-settle, as the other standing rule about what
-          happens to an idle chat, and a switch the same way. Off, and said
-          why, for a chat that is not Claude's. A chat left to the default
-          says so beside the switch, so the switch is not read as its own. */}
-      {autoCompact ? (
+          happens to an idle chat, and a switch the same way. Only a Claude
+          chat has it: a row that can never be switched on is one more line
+          to read past. A chat left to the default says so beside the switch,
+          so the switch is not read as its own. */}
+      {autoCompact?.claude ? (
         <ChatMenuItem
-          checked={autoCompact.claude && autoCompact.on}
-          disabled={!autoCompact.claude}
-          hint={autoCompact.claude ? undefined : appCopy.workspace.sidebar.contextMenus.claudeOnly}
-          trailing={<SwitchGlyph checked={autoCompact.claude && autoCompact.on} />}
-          tooltip={tips.autoCompact(autoCompact.claude, autoCompact.byDefault === true)}
+          checked={autoCompact.on}
+          trailing={<SwitchGlyph checked={autoCompact.on} />}
+          tooltip={tips.autoCompact(autoCompact.byDefault === true)}
           onClick={() => onSelect('toggle-auto-compact')}
         >
           {appCopy.workspace.sidebar.contextMenus.autoCompact}
-          {autoCompact.claude && autoCompact.byDefault ? (
+          {autoCompact.byDefault ? (
             <span className="text-[color:var(--text-subtle)]"> {appCopy.workspace.sidebar.contextMenus.byDefault}</span>
           ) : null}
         </ChatMenuItem>
@@ -540,15 +530,15 @@ export function EnvironmentChatContextMenu({
     : settled
       ? null
       : { disabled: workspace ? !canSnoozeWorkspace(workspace) : false }
+  // With no other project on its machine there is nowhere to move the chat, so
+  // the row is left out. One that is only off for now stays and says why.
+  const moveOffered = Boolean(
+    move && (move.unavailable || move.projects.some((project) => project.folder !== move.current)),
+  )
   // Why Move to project is off, in a word beside it; null when it is on.
   const moveOff = !move
     ? null
-    : (move.unavailable?.hint ??
-      (working
-        ? appCopy.workspace.sidebar.contextMenus.working
-        : move.projects.every((project) => project.folder === move.current)
-          ? appCopy.workspace.sidebar.contextMenus.noOtherProject
-          : null))
+    : (move.unavailable?.hint ?? (working ? appCopy.workspace.sidebar.contextMenus.working : null))
   const page = (id: string): SlidingMenuPage | null => {
     if (id === MOVE_PAGE && move && onMove)
       return {
@@ -666,7 +656,7 @@ export function EnvironmentChatContextMenu({
             {/* Its folder there, and so its project, changed: a page of
                 that machine's projects (conversation-move.ts). Off while an
                 agent works, as Settle is, and said why where it cannot move. */}
-            {move ? (
+            {move && moveOffered ? (
               <SlidingMenuRow
                 to={MOVE_PAGE}
                 disabled={moveOff !== null}
@@ -890,7 +880,7 @@ export function FolderContextMenu({
       {canCreateWorkspace && canForget ? <MenuDivider /> : null}
       {canForget ? (
         <MenuItem variant="danger" onClick={() => onSelect('forget')}>
-          {appCopy.workspace.sidebar.contextMenus.forgetFolder}
+          {appCopy.workspace.sidebar.contextMenus.removeProject}
         </MenuItem>
       ) : null}
     </ContextMenu>

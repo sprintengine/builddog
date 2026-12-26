@@ -35,7 +35,13 @@ type UndoEntry = {
   stillAsLeft?: () => boolean
 }
 
-type UndoGroup = { kind: UndoKind; entries: UndoEntry[]; toastId: string }
+type UndoGroup = {
+  kind: UndoKind
+  entries: UndoEntry[]
+  toastId: string
+  /** Its toast says where settled chats go: the first few times only. */
+  explained: boolean
+}
 
 const REPORT: Readonly<Record<UndoKind, (count: number) => string>> = {
   settle: copy.workspace.sidebar.chatUndo.settled,
@@ -45,6 +51,24 @@ const REPORT: Readonly<Record<UndoKind, (count: number) => string>> = {
 // The asks that change a chat's rest, which a Settle or a Snooze is about.
 const REST_ASKS: ReadonlySet<ChatAsk> = new Set<ChatAsk>(['rest', 'snooze'])
 const CONFLICTS: Readonly<Record<UndoKind, ReadonlySet<ChatAsk>>> = { settle: REST_ASKS, snooze: REST_ASKS }
+
+// A settled chat leaves the list, which reads as deleted to a person who has
+// not met the word. The first settles say where the chat went, and then it is known.
+const SETTLE_HINT_KEY = 'builddog.settle-explained'
+const SETTLE_HINTS = 2
+/** Long enough to read two sentences. */
+const EXPLAINED_MS = 9000
+
+function takeSettleHint(): boolean {
+  try {
+    const shown = Number(window.localStorage.getItem(SETTLE_HINT_KEY) ?? 0)
+    if (shown >= SETTLE_HINTS) return false
+    window.localStorage.setItem(SETTLE_HINT_KEY, String(shown + 1))
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** Oldest first; the newest group is the last. */
 let groups: UndoGroup[] = []
@@ -75,6 +99,8 @@ function showToastFor(group: UndoGroup): void {
     id: group.toastId,
     tone: 'neutral',
     title: REPORT[group.kind](group.entries.length),
+    ...(group.explained ? { description: copy.workspace.sidebar.chatUndo.whereSettledChatsAre } : {}),
+    ...(group.explained ? { autoDismissMs: EXPLAINED_MS } : {}),
     actions: [{ id: 'undo', label: copy.workspace.sidebar.chatUndo.undo, run: () => undoGroup(group) }],
   })
   if (previous) useToastStore.getState().dismissToast(previous)
@@ -108,6 +134,7 @@ function cancelOlder(chat: string, ask: ChatAsk): void {
         id: group.toastId,
         tone: 'neutral',
         title: REPORT[group.kind](group.entries.length),
+        ...(group.explained ? { description: copy.workspace.sidebar.chatUndo.whereSettledChatsAre } : {}),
         actions: [{ id: 'undo', label: copy.workspace.sidebar.chatUndo.undo, run: () => undoGroup(group) }],
       })
   }
@@ -128,7 +155,7 @@ export function recordUndoable(kind: UndoKind, entry: UndoEntry): void {
     newest.entries = [...newest.entries.filter((each) => each.stillAsLeft?.() !== false), entry]
     showToastFor(newest)
   } else {
-    const group: UndoGroup = { kind, entries: [entry], toastId: '' }
+    const group: UndoGroup = { kind, entries: [entry], toastId: '', explained: kind === 'settle' && takeSettleHint() }
     groups.push(group)
     showToastFor(group)
   }

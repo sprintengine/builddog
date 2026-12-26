@@ -29,7 +29,7 @@ import { copy } from '../../../../../shared/copy'
 // leave the person somewhere the rail cannot take them back from.
 //
 // Main sends the link to the window that holds the chat. One filed under a
-// window that is not open is moved here, as "Move to Main Window" would. The
+// window that is not open is moved here, as "Move to main window" would. The
 // link has opened once the chat's view is in this window, not when it is asked.
 //
 // Store-free, so every path is tested without a window: WorkspaceManager hands

@@ -2,7 +2,7 @@ import type { ChatView } from '../../../../../shared/chat-views'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
 
-// Move to New Window for a chat opened by its address (another machine's):
+// Move to new window for a chat opened by its address (another machine's):
 // the registry opens the chat in a window being made now, and the native
 // window is made beside it. A window that could not be made must not strand
 // the chat in a registry window nothing shows: the chat goes back to the
@@ -11,7 +11,7 @@ import { errorMessage } from '../../../../../shared/errors'
 type Chat = Pick<ChatView, 'chatId' | 'route' | 'environmentId'>
 
 export type ChatInNewWindowDeps = {
-  /** The window Move to New Window was asked from. */
+  /** The window Move to new window was asked from. */
   sourceWindowId: string
   /** The primary window, which the chat goes back to when the source window is gone from the registry. */
   primaryWindowId: string

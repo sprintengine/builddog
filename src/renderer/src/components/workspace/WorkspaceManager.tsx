@@ -2669,11 +2669,6 @@ export default function WorkspaceManager() {
     onScreenWorkspaceId,
     activeGlobalSurface,
   })
-  // A failure that reaches the log says so in the corner, with Open the log,
-  // unless the chat on screen already shows it (utils/logEntries.ts).
-  const openLog = useStableCallback(() => openSettings(false, 'log'))
-  useFailureToasts({ onScreenWorkspaceId, openLog })
-
   // A chat ⌘⏎ started from New chat that fails in its first minute gets a
   // toast: the person stayed on New chat and would not see it go wrong. The
   // same reading lets go of the chats whose agent is now under way.
@@ -2697,7 +2692,13 @@ export default function WorkspaceManager() {
         title: name
           ? appCopy.workspace.workspaceManager.stoppedWithAnError(name)
           : appCopy.workspace.workspaceManager.aChatYouStartedStopped,
-        description: appCopy.workspace.workspaceManager.itIsInTheSidebar,
+        actions: [
+          {
+            id: 'open-chat',
+            label: appCopy.workspace.workspaceManager.openChat,
+            run: () => sidebarSelectWorkspace(workspaceId),
+          },
+        ],
       })
     }
   }, [
@@ -3568,7 +3569,7 @@ export default function WorkspaceManager() {
     return true
   }
 
-  // Move to New Window for a chat held by its address: the registry opens it
+  // Move to new window for a chat held by its address: the registry opens it
   // in a window made for it, and when that window cannot be made, the chat
   // goes back to this one, behind `sourceActive`, which comes forward again.
   // The row menu and the chat's tab menu both move a chat this way.
@@ -3606,7 +3607,7 @@ export default function WorkspaceManager() {
 
   // A chat on another environment, opened from its row by its address
   // (`chat_view.open`): the registry opens its view in this window, or in the
-  // window `place` names (the row menu's Move to New Window or Move to Main
+  // window `place` names (the row menu's Move to new window or Move to Main
   // Window), whether or not a record here stands for it. Its tabs are its
   // agents (`WorkspaceLayout`); the agent asked for is brought to the front
   // once the view is there. Answers the layer the chat is in now or will be
@@ -3719,6 +3720,16 @@ export default function WorkspaceManager() {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
     else setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
   })
+  // A failure that reaches the log says so in the corner, with Open chat or
+  // Open the log, unless the chat on screen already shows it (utils/logEntries.ts).
+  const openLog = useStableCallback(() => openSettings(false, 'log'))
+  const openChatById = useStableCallback((workspaceId: string) => {
+    const chat = railChatsNow().find(
+      (each) => !each.passedOver && (each.conversation?.workspaceId ?? each.key) === workspaceId,
+    )
+    return chat ? () => openRailChat(chat) : null
+  })
+  useFailureToasts({ onScreenWorkspaceId, openLog, openChat: openChatById })
   // Settings ▸ Settled chats' Open on another environment's chat: Settings
   // has no path to this opener, so it asks by a window event.
   useEffect(() => subscribeEnvironmentChatOpenRequest((spec) => void openRemoteSession(spec)), [openRemoteSession])
@@ -4813,7 +4824,7 @@ export default function WorkspaceManager() {
     void moveChatViewToNewWindow(view, own?.activeChat)
   })
   // A chat that has a row in the sidebar: a rail chat, or another machine's
-  // chat held here. The sidebar offers Move to New Window in the main window alone.
+  // chat held here. The sidebar offers Move to new window in the main window alone.
   const railWorkspaceIdSet = useMemo(() => new Set(railWorkspaces.map((workspace) => workspace.id)), [railWorkspaces])
   const layerHasRow = (layerId: string): boolean =>
     railWorkspaceIdSet.has(layerId) || viewOnlyLayerIds.includes(layerId)

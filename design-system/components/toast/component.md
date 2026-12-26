@@ -87,7 +87,7 @@ producer that needs a toast to stay says so with `autoDismissMs: false` (the
 app-update steps). (The shipped kit names the danger tone `error`; the class
 here follows the token grammar, `status.danger`.)
 
-**The action row, nine consumers.** Owner ruling 2026-09-04: the CLI-update
+**The action row, ten consumers.** Owner ruling 2026-09-04: the CLI-update
 toast ("Update available: Codex 0.153.3")
 carries `.ds-toast-actions` with **Settings** (ghost) and **Update** (primary),
 and `.ds-toast-glyph` — the agent CLI's icon — in place of the tone's mark. It
@@ -195,7 +195,8 @@ in a row. Each new one shows the toast afresh, so it stays five seconds after
 the latest. Undo, or ⌘Z while focus is not in a text field, puts every chat in
 the toast back through that chat's own machine, and takes the toast down. A
 later change to one of the chats by hand, such as waking it, takes that chat
-out of the count. Like the stash's Undo, nothing rides the timer: every
+out of the count. The first two settles also say where the chat went, for a
+person who has not met the word. Like the stash's Undo, nothing rides the timer: every
 settled chat is one Un-settle away in Settled chats, and every snoozed chat
 one Wake away on its row, so a toast that times out unpressed loses nothing.
 It is a toast and not a notice in the sidebar, because a transient
@@ -209,7 +210,15 @@ and one **Choose** (primary), which opens Settings ▸ Machines. It stays until
 answered, because it is shown only once, and it goes by itself when a home
 machine is chosen. A browser tab does not show it, because the desktop's own
 window does. Dismissing it loses nothing: the setting is where it leads.
-These nine, and error toasts (below), are the only toasts in the system with
+
+**The action row's tenth consumer (2026-12-26): a clone whose menu closed.**
+Importing a project from Git goes on when the menu that started it closes, and
+nothing on screen said so. A toast takes over: "Cloning parser-kit" (neutral
+mark), how far it is in steps of ten percent, and one **Cancel** (ghost). It
+stays while the clone runs and goes when it ends. A failure is an error toast
+with **Try again**, or **Open it** when the folder is there already.
+
+These ten, and error toasts (below), are the only toasts in the system with
 buttons.
 
 **Error toasts (owner ruling 2026-11-29).** Every error toast carries
@@ -225,8 +234,10 @@ a sign the error belongs on the surface that failed, not in the corner.
 **The failure toast (2026-12-04).** The bell is gone (owner, 2026-11-30), so
 a failure says so here, within a second: every error that reaches the
 window's log (Settings ▸ Log) shows an error toast, its title and its line,
-the raw words under Details, Copy error, and one fix action, **Open the log**
-(ghost), which takes the toast down and opens the page. A repeat of the same
+the raw words under Details, Copy error, and one fix action (ghost), which
+takes the toast down: **Open chat** when an agent failed in a chat this window
+can show, because that chat says what happened and takes the next message, and
+**Open the log** for everything else. A repeat of the same
 failure replaces its toast in place. Two errors stay quiet: one about an
 agent of the chat on screen, which that chat already shows where it
 happened, and a first message that never reached its agent, whose own warn
@@ -284,7 +295,7 @@ would have chosen. A second consumer, or a second field, is a modal.
 | Entering    | An 8px rise-and-fade at `motion.duration.normal` / `motion.ease.standard` — a _just-changed_ motion composing the sanctioned pair, removed under reduced motion |
 | Resting     | Static; no pulse, no progress ring counting down the dismissal                                                                                                  |
 | Busy action | The app-update toast: the pressed button disabled with a spinner while the work it started runs (above)                                                         |
-| Dismissed | Fades out over `motion.duration.fast`, and the toasts that stay slide to their new places; both removed under reduced motion |
+| Dismissed   | Fades out over `motion.duration.fast`, and the toasts that stay slide to their new places; both removed under reduced motion                                    |
 
 ## Usage
 

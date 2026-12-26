@@ -114,7 +114,7 @@ test('a detached window a place leaves with no chat closes itself; the primary w
   )
   assert.equal(closes, 1, 'and it asks to close')
 
-  // A window Move to New Window just made can start before the
+  // A window Move to new window just made can start before the
   // registry's open that makes its entry lands. A place in that gap did not
   // empty it, so it stays open.
   const otherWaiting = { ...waiting, key: 'waiting:tailnet:desk-b|chat-8', chatId: 'chat-8' }

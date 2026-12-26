@@ -17,7 +17,7 @@ let host: HTMLDivElement
 let opened = 0
 
 function Probe({ onScreenWorkspaceId }: { onScreenWorkspaceId: string | null }): null {
-  useFailureToasts({ onScreenWorkspaceId, openLog: () => (opened += 1) })
+  useFailureToasts({ onScreenWorkspaceId, openLog: () => (opened += 1), openChat: () => null })
   return null
 }
 

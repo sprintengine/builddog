@@ -141,7 +141,7 @@ test('AgentPanel.mount', async () => {
     try {
       const labels = buttonLabels(fresh.container)
       assert.equal(
-        labels.some((label) => label.startsWith('Spawn') || label.startsWith('Install an agent CLI')),
+        labels.some((label) => label.startsWith('Spawn') || label.startsWith('Install an agent')),
         false,
         `a new agent must not park on the missing-CLI pane (rendered: ${JSON.stringify(labels)})`,
       )
@@ -161,7 +161,7 @@ test('AgentPanel.mount', async () => {
     try {
       const labels = buttonLabels(missing.container)
       assert.equal(
-        labels.some((label) => label.startsWith('Install an agent CLI')),
+        labels.some((label) => label.startsWith('Install an agent')),
         true,
         `the missing-CLI pane offers the CLI install row (rendered: ${JSON.stringify(labels)})`,
       )

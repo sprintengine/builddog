@@ -1427,7 +1427,7 @@ open to hear it. It is the one way any machine's chat opens in a window: another
 machine's chat opens at its address, with no record here, and this Studio's own
 chat opens only while its record is here (`no_chat_record` otherwise). It
 refuses an open into a window it does not know (`unknown_window`), unless the
-open says it makes that window (`newWindow`, Move to New Window).
+open says it makes that window (`newWindow`, Move to new window).
 `chat_view.close {chat}` takes a view out of its window and the registry
 (`chat_view.closed`); a window does it when it has deleted another machine's
 chat there (or that machine said it was gone already). No signal tells a desktop

@@ -138,7 +138,7 @@ export function ScheduledAgentRow({
   pausedAll?: boolean
   /** Open its editor. Absent (a paired machine's), opening it opens its menu. */
   onOpen?: () => void
-  /** Close it for good. Absent, neither the row nor its menu offers it. */
+  /** Delete it for good. Absent, neither the row nor its menu offers it. */
   onClose?: () => void
   /** Pause it, or resume it when it is paused. Absent, the row offers neither. */
   onTogglePause?: () => void
@@ -226,10 +226,10 @@ export function ScheduledAgentRow({
           </Tooltip>
         ) : null}
         {onClose ? (
-          <Tooltip content={copy.workspace.sidebar.scheduledAgentRow.closeStopsTheSchedule}>
+          <Tooltip content={copy.workspace.sidebar.scheduledAgentRow.deleteSchedule}>
             <IconButton
               tone="quiet"
-              aria-label={copy.workspace.sidebar.scheduledAgentRow.closeScheduledAgent(title)}
+              aria-label={copy.workspace.sidebar.scheduledAgentRow.deleteScheduledAgent(title)}
               onClick={(event) => {
                 event.stopPropagation()
                 onClose()
@@ -323,7 +323,7 @@ export function ScheduledAgentRow({
             <>
               <MenuDivider />
               <MenuItem variant="danger" onClick={() => select('close')}>
-                {copy.workspace.sidebar.scheduledAgentRow.closeSchedule}
+                {copy.workspace.sidebar.scheduledAgentRow.deleteSchedule}
               </MenuItem>
             </>
           ) : null}

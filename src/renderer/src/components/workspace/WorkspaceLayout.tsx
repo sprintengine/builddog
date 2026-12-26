@@ -172,7 +172,7 @@ interface Props {
   renderNewAgentPanel?: (tabId: string, agentName?: string) => React.ReactNode
   /**
    * Moves this chat, by the layer's id, into another workspace window, or into
-   * a new window when `windowId` is null, as the sidebar's Move to New Window
+   * a new window when `windowId` is null, as the sidebar's Move to new window
    * does. Absent for a layer that has no row in the sidebar.
    */
   onMoveToWindow?: (layerId: string, windowId: string | null) => void

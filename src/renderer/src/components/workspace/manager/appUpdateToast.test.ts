@@ -139,7 +139,7 @@ test('the download landing says so once, points at the rail, and files no bell r
   drive(state({ status: 'downloaded', updateVersion: '0.7.0', downloaded: true }))
   assert.equal(toast()?.tone, 'good')
   assert.equal(toast()?.title, 'Update downloaded')
-  assert.equal(toast()?.description, 'Version 0.7.0 is ready. Restart from the update button on the rail.')
+  assert.equal(toast()?.description, 'Version 0.7.0 is ready. Restart from the update button at the bottom left.')
   assert.notEqual(toast()?.autoDismissMs, false, 'the lit glyph keeps saying it; the toast is news')
   assert.deepEqual(diagnostics.published, [], 'an update being ready is the glyph and the toast, not a report')
 

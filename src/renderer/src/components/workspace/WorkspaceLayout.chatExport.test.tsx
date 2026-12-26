@@ -269,7 +269,7 @@ async function setup() {
       (row.textContent ?? '').startsWith('Export chat'),
     )
 
-  // The sidebar's Move to New Window, as the main window hands it to the strip.
+  // The sidebar's Move to new window, as the main window hands it to the strip.
   const movedToNewWindow: Array<[string, string | null]> = []
   const onMoveToWindow = (layerId: string, windowId: string | null) => movedToNewWindow.push([layerId, windowId])
 

@@ -15,7 +15,6 @@ import {
   newChatInheritedScope,
   newChatProjectOptionsOf,
   sessionCounts,
-  sessionsAttentionTone,
   workspaceLayerAccess,
 } from './workspaceManagerHelpers'
 import type { SessionItem } from './topbar/SessionsPopover'
@@ -32,7 +31,6 @@ test('workspaceManagerHelpers', async () => {
 
     assertLastActivityIsMaxOfOutputAndInput()
     assertAttentionFirstOrdering()
-    assertAttentionToneNeverLies()
     assertConversationSessionsSurfaceInSessionItems()
     assertAgentlessPtySessionsSurfaceWithHumanLabel()
     assertWorkspacelessSessionsStillSurface()
@@ -497,18 +495,6 @@ test('workspaceManagerHelpers', async () => {
       .map((row) => row.lastActivityAt)
     assert.deepEqual(idleByRecency, [900, 100], 'more recent idle first')
   }
-
-  // The trigger badge tone must escalate, never repeat a flat "all good".
-  function assertAttentionToneNeverLies(): void {
-    assert.equal(sessionsAttentionTone([]), 'good')
-    assert.equal(sessionsAttentionTone([item({ status: 'working' }), item({ status: 'idle' })]), 'good')
-    assert.equal(sessionsAttentionTone([item({ status: 'failed' }), item({ status: 'working' })]), 'error')
-    assert.equal(
-      sessionsAttentionTone([item({ status: 'failed' }), item({ status: 'needs-input' })]),
-      'warn',
-      'needs-input outranks failed for tone',
-    )
-  }
 })
 
 test('New chat offers each project once, never a chat worktree folder, with its last message time', () => {
@@ -697,25 +683,19 @@ test('a turn still open is listed even when its child is already gone', () => {
   )
 })
 
-test('failed sessions are counted apart from the running ones', () => {
-  const items = getSessionItems(
-    [listedWorkspace],
-    [],
-    [
-      chatSession('a', 'ready'),
-      chatSession('b', 'active'),
-      chatSession('c', 'failed'),
-      chatSession('d', 'ready', true),
-    ],
-  )
-  assert.deepEqual(sessionCounts(items), { running: 2, failed: 1 })
-  assert.deepEqual(sessionCounts([]), { running: 0, failed: 0 })
+test('sessions are counted by what they are doing, and only those that want the person reach the badge', () => {
+  const statuses = ['idle', 'working', 'failed', 'needs-input', 'idle'] as const
+  assert.deepEqual(sessionCounts(statuses.map((status) => ({ status }))), {
+    needsYou: 1,
+    failed: 1,
+    working: 1,
+    idle: 2,
+  })
   const words = copy.workspace.accountSurfaces
-  assert.equal(words.sessionsMeta(2, 1), '2 running · 1 failed')
-  assert.equal(words.sessionsMeta(2, 0), '2 running')
-  assert.equal(words.sessionsMeta(0, 1), '1 failed')
-  assert.equal(words.sessionsBadge(1, 0), '1 session running')
-  assert.equal(words.sessionsBadge(3, 2), '3 sessions running, 2 sessions failed')
+  assert.equal(words.sessionsMeta({ needsYou: 0, failed: 0, working: 2, idle: 3 }), '2 working · 3 idle')
+  assert.equal(words.sessionsMeta({ needsYou: 1, failed: 1, working: 0, idle: 0 }), '1 needs you · 1 failed')
+  assert.equal(words.sessionsBadge(1, 0), '1 session needs you')
+  assert.equal(words.sessionsBadge(2, 1), '2 sessions need you, 1 session failed')
 })
 
 test("another machine's chat in front with no record here enables the window's chat commands", () => {
