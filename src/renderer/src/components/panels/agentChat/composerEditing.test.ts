@@ -92,6 +92,8 @@ test('Tab puts a list item under the one above, and Shift+Tab takes it back out'
     ['1. a\n   1. b\n2. c|', '1. a\n   1. b\n   2. c|'],
     ['- a\n- b|\n  - under b\n- c', '- a\n  - b|\n    - under b\n- c'],
     ['- a\n- |b\n- c|\n- d', '- a\n  - |b\n  - c|\n- d'],
+    // A list that is not the moved item's keeps the number it opens on.
+    ['- a\n- b|\n- c\n  3. foo', '- a\n  - b|\n- c\n  3. foo'],
   ]
   for (const [before, after] of cases) {
     const { view } = await field(before)
@@ -104,6 +106,12 @@ test('Tab puts a list item under the one above, and Shift+Tab takes it back out'
   const alike = await field('1. a\n1. b\n1. c|\n1. d')
   nestListItem(alike.view)
   expect(shown(alike.view)).toBe('1. a\n1. b\n   1. c|\n1. d')
+  const middle = await field('1. a\n1. b|\n1. c')
+  nestListItem(middle.view)
+  expect(shown(middle.view)).toBe('1. a\n   1. b|\n1. c')
+  const under = await field('- a\n- b|\n  5. x\n  6. y')
+  nestListItem(under.view)
+  expect(shown(under.view)).toBe('- a\n  - b|\n    5. x\n    6. y')
 })
 
 test('Tab does nothing to the first item, and is not taken where there is no level or no list', async () => {

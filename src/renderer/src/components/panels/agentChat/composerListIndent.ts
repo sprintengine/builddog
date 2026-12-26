@@ -60,6 +60,25 @@ function itemLineAt(state: EditorState, pos: number): number | null {
   return null
 }
 
+/** Whether every item of the list that line `at` is in, two or more, has the same number. */
+function numbersAlike(state: EditorState, at: number): boolean {
+  const { doc } = state
+  const item = itemOf(doc.line(at).text)!
+  if (item.number === null) return false
+  let others = 0
+  for (const step of [-1, 1])
+    for (let number = at + step; number >= 1 && number <= doc.lines; number += step) {
+      const { text } = doc.line(number)
+      const other = itemOf(text)
+      if (!other ? !indentOf(text) : other.indent < item.indent) break
+      if (!other || other.indent > item.indent) continue
+      if (other.number === null) break
+      if (other.number !== item.number) return false
+      others++
+    }
+  return others > 0
+}
+
 function moveItem(state: EditorState, way: 'in' | 'out'): ChangeSpec[] | null {
   const { doc } = state
   const selection = state.selection.main
@@ -98,8 +117,10 @@ function moveItem(state: EditorState, way: 'in' | 'out'): ChangeSpec[] | null {
 
   const changes: ChangeSpec[] = []
   const counts = new Map<number, number>()
+  // The number that each list began at before the move, by its level.
+  const starts = new Map<number, number>()
   // A list that numbers every item alike is left to number itself.
-  let alike = false
+  let alike = numbersAlike(state, first)
   for (let number = start; number <= doc.lines; number++) {
     const line = doc.line(number)
     const own = itemOf(line.text)
@@ -113,13 +134,25 @@ function moveItem(state: EditorState, way: 'in' | 'out'): ChangeSpec[] | null {
     if (moved) changes.push({ from: line.from, to: line.from + space.length, insert: ' '.repeat(indent) })
     if (!own) continue
     for (const level of counts.keys()) if (level > indent) counts.delete(level)
+    for (const level of starts.keys()) if (level > own.indent) starts.delete(level)
     if (own.number === null) {
       counts.delete(indent)
+      starts.delete(own.indent)
       continue
     }
+    if (!starts.has(own.indent)) starts.set(own.indent, own.number)
     const before = counts.get(indent)
     if (number < first && before === own.number) alike = true
-    const next = number < first || alike ? own.number : before === undefined ? 1 : before + 1
+    // Only the item that moved begins a new list, at 1. Any other that is now
+    // the first at its level goes on from where its list began.
+    const next =
+      number < first || alike
+        ? own.number
+        : before !== undefined
+          ? before + 1
+          : number === first
+            ? 1
+            : starts.get(own.indent)!
     counts.set(indent, next)
     if (next !== own.number) {
       const from = line.from + space.length
