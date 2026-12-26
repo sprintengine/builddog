@@ -14181,6 +14181,17 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   top: 0;
   right: 0;
   z-index: 2;
+  display: flex;
+  height: var(--sem-space-4xl);
+  --text-muted: var(--brand-ink);
+}
+.ds-surface-stage .setup-caption[data-scene='dusk'], .ds-surface-stage .setup-caption[data-scene='night'] {
+  --text-muted: var(--brand-cream);
+  --text-strong: var(--brand-cream);
+  --bg-hover: var(--brand-cream);
+  @supports (color: color-mix(in lab, red, red)) {
+    --bg-hover: color-mix(in srgb, var(--brand-cream) 18%, transparent);
+  }
 }
 .ds-surface-stage .setup-scene {
   position: absolute;
@@ -14294,7 +14305,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--sem-space-xl) var(--sem-space-3xl) var(--sem-space-sm);
+  --setup-scrollbar: 10px;
+  scrollbar-gutter: stable;
+  padding: var(--sem-space-xl) calc(var(--sem-space-3xl) - var(--setup-scrollbar)) var(--sem-space-sm) var(--sem-space-3xl);
 }
 .ds-surface-stage .setup-body > * + * {
   margin-top: var(--sem-space-lg);
@@ -14386,6 +14399,19 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   gap: var(--sem-space-3xs);
   padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
+}
+.ds-surface-stage .setup-option > .setup-glyph-tile:first-child {
+  margin-bottom: var(--sem-space-sm);
+}
+.ds-surface-stage .setup-pick-brief .setup-option {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sem-space-md);
+  padding-block: var(--sem-space-sm);
+}
+.ds-surface-stage .setup-pick-brief .setup-pick-meaning {
+  margin: var(--sem-space-xs) 0 0;
 }
 .ds-surface-stage .setup-option .setup-row-description, .ds-surface-stage .setup-hub-summary {
   white-space: normal;
@@ -14536,6 +14562,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 .ds-surface-stage [data-resident-painting='night'], .ds-surface-stage [data-resident-ground='night'] {
   --resident-painting: url('./paintings/setup-night.webp');
+}
+.ds-surface-stage [data-mode='dark'] [data-resident-painting]:not([data-resident-painting='night']), .ds-surface-stage [data-mode='dark'] [data-resident-ground]:not([data-resident-ground='night'])::before {
+  filter: brightness(0.5) saturate(0.75);
 }
 .ds-surface-stage [data-resident-painting] {
   background: var(--resident-painting) center / cover no-repeat;
@@ -15712,6 +15741,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     opacity: 0;
     transform: translateY(-4px);
   }
+}
+.ds-surface-stage .install-failure {
+  scroll-margin: calc(var(--sem-size-control-lg) + var(--sem-space-2xl)) 0 var(--sem-space-2xl);
 }
 .ds-surface-stage .install-status {
   animation: install-status-in var(--motion-normal) var(--motion-ease);
