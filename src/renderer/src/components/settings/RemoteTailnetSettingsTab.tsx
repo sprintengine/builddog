@@ -23,7 +23,7 @@ import { PairRequestCard } from '../remote/PairRequestCard'
 import { OutboundPairRequestCard } from '../remote/OutboundPairRequestCard'
 import { requestIsFor } from '../remote/machineRowModel'
 import { removeDevice, removeMachine } from '../remote/removeAccess'
-import { AccessList } from './AccessList'
+import { AccessList, accessRead } from './AccessList'
 import { ConnectMcpClient } from './AutomationServerSettings'
 import { useLocalApps } from './LocalAppsSettings'
 import { useMcpHttpClients } from './McpHttpSettings'
@@ -478,6 +478,12 @@ export function RemoteTailnetSettingsTab() {
       <AccessList
         sources={[
           {
+            read: accessRead(appCopy.settings.accessList.devices, {
+              value,
+              error: unreadable,
+              reading,
+              retry,
+            }),
             rows: [
               ...allowedIn.map(machineRow),
               ...mcpDevices.map((device) => (

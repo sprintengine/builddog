@@ -674,8 +674,8 @@ export const en = {
       noPauses: (since: string) => `It hasn’t paused ${since}.`,
       shortPauses: (count: number, since: string) =>
         count === 1
-          ? 'It paused once in the last minute, too briefly to notice.'
-          : `It paused ${count} times in the last minute, each too briefly to notice.`,
+          ? `It paused once ${since}, too briefly to notice.`
+          : `It paused ${count} times ${since}, each too briefly to notice.`,
       chatsRunning: (count: number) => (count === 1 ? '1 chat is running' : `${count} chats are running`),
       chatsUse: (size: string) =>
         `Their agents and terminals use ${size} of memory. If you’re short of it, close the ones at the top.`,
@@ -11709,10 +11709,13 @@ export const en = {
     // src/renderer/src/components/settings/AccessList.tsx
     accessList: {
       whoHasAccess: 'Who has access',
-      mcpClients: 'MCP clients',
+      mcpClients: 'MCP clients on this computer',
       add: 'Add',
       addAccess: 'Add access',
       onlyYou: 'Nobody but you',
+      noMcpClients: 'No MCP clients on this computer',
+      checking: 'Checking who has access…',
+      devices: 'Paired devices and their MCP clients',
       whatAddDoes: 'Add a phone, a computer, an app or an MCP client, and it shows here with what it may do.',
     },
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
@@ -12978,15 +12981,15 @@ export const en = {
       ) =>
         [
           inbound ? `${name} can’t see or use this machine any more.` : null,
-          outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
-          'To undo this, pair again.',
-        ]
           inbound && inbound.clients.length > 0
             ? `${inbound.clients.length === 1 ? 'The MCP client on it is' : 'The MCP clients on it are'} signed out too: ${new Intl.ListFormat('en').format(inbound.clients)}.`
             : null,
           inbound?.elsewhere
             ? 'Any other machines of yours cut it off as well, with the MCP clients on it, once they’re on.'
             : null,
+          outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
+          'To undo this, pair again.',
+        ]
           .filter(Boolean)
           .join(' '),
       revokeClientBody:

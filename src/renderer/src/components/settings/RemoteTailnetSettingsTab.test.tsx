@@ -448,6 +448,12 @@ test('RemoteTailnetSettingsTab', async () => {
     const { host, unmount } = await mount()
     assert.match(host.textContent ?? '', /Remote control from your other devices/)
     assert.doesNotMatch(host.textContent ?? '', /ECONNREFUSED/)
+    // Nor does the list say that nobody has access, which it has not been told.
+    assert.doesNotMatch(host.textContent ?? '', /Nobody but you/)
+    assert.match(
+      host.querySelector('ul[aria-label="Who has access"]')?.textContent ?? '',
+      /Paired devices and their MCP clients.*Try again/,
+    )
     api.tailnetGetStatus = read
     await act(async () => {
       buttonNamed(host, /^Try again$/)?.click()
