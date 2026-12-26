@@ -9044,8 +9044,6 @@ export const en = {
       },
       // mobile/src/api/tailnetTransport.ts
       tailnetTransport: {
-        tailnetVersion: (version: number) => `tailnet v${version}`,
-        tailnetVersionNotDeclared: 'tailnet, version not declared',
         theDesktopCouldNotConfirm:
           'Your desktop couldn’t check that this is your phone. Make sure Tailscale is running on both. It will try again.',
         theDesktopPairedThisPhone: 'Your desktop doesn’t recognize this phone any more. Pair again to continue.',
@@ -10871,15 +10869,13 @@ export const en = {
         backToDesktops: 'Back to desktops',
         desktop: 'Desktop',
         thisDesktopIsNoLonger: 'This desktop is no longer paired with the phone.',
-        tailnet: ' · tailnet',
+        tailnet: ' · Tailscale',
         name: 'Name',
         yourDevicesShowThisName: 'Your other desktops and phones show this name too.',
         desktopName: 'Desktop name',
         endpoint: 'Address',
-        thisPhone: 'This phone',
         lastSeen: 'Last seen',
         protocol: 'Protocol',
-        transport: 'Connection',
         storage: 'Storage',
         useThisDesktop: 'Use this desktop',
         pairAnotherDesktop: 'Pair another desktop',
