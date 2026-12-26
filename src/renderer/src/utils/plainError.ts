@@ -17,10 +17,23 @@ export type PlainError = {
   detail?: string
 }
 
+// How a failed launch names its program: Node, zsh, bash, and sh, which leaves
+// out "command", so its line has to open on the shell ("image foo:latest: not
+// found" names no program).
+const LAUNCHES = [
+  /\bspawn (.+?) ENOENT\b/u,
+  /\bcommand not found: (\S+)/u,
+  /([\w./-]+): command not found\b/u,
+  /^(?:\/\S+\/)?(?:da|a)?sh: (?:(?:line )?\d+: )?([\w./-]+): not found\b/mu,
+]
+
 /** The program a failed launch names: `spawn /usr/bin/ssh ENOENT` is ssh. */
 const missingProgram = (raw: string): string | null => {
-  const path = /\bspawn (.+?) ENOENT\b/u.exec(raw)?.[1] ?? /\b([\w.-]+): (?:command )?not found\b/u.exec(raw)?.[1]
-  return path?.split(/[\\/]/u).pop() ?? null
+  for (const launch of LAUNCHES) {
+    const path = launch.exec(raw)?.[1]
+    if (path) return path.split(/[\\/]/u).pop() ?? null
+  }
+  return null
 }
 
 // First match wins, so the particular comes before the general.
