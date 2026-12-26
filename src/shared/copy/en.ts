@@ -7491,6 +7491,7 @@ export const en = {
         openThisPage: 'Open this page?',
         searchTheWeb: 'Search the web?',
         useIt: (tool: string) => `Use ${tool}?`,
+        doIt: (action: string) => `${action}?`,
         allowThis: 'Allow this?',
         from: (origin: string) => `from ${origin}`,
         permissionRequestShiftTabFrom: (action: string) =>
