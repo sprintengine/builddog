@@ -568,24 +568,34 @@ export default function SettingsPanel({
   // against the registry, and both lists read that answer back. The hourly
   // check never detects, so a CLI installed or removed outside the app shows
   // here once this is pressed.
-  const [agentsRechecking, setAgentsRechecking] = useState(false)
+  const agentsAction = useAction()
+  const agentsRechecking = agentsAction.busy('recheck')
   // Re-check asks a WSL machine's `gh` again too.
   const [agentsGhRecheck, setAgentsGhRecheck] = useState(0)
   const reloadAgentsMachine = agentsMachineCli.reload
-  const recheckAgentClis = useCallback(async () => {
-    setAgentsRechecking(true)
+  const runAgents = agentsAction.run
+  const recheckAgentClis = useCallback(() => {
     setAgentsGhRecheck((count) => count + 1)
-    try {
-      await refreshCliVersionAdvisories({ detect: true, ...(cliVersionChecks.value ? { force: true } : {}) })
-      await refreshCliAvailability({ cliRuntimes })
-      // After detection, so a CLI updated or signed in since is asked as it is
-      // now, and what it lists replaces what the pickers hold.
-      await forceCliModelRefresh(useWorkspaceStore)
-      reloadAgentsMachine()
-    } finally {
-      setAgentsRechecking(false)
-    }
-  }, [cliVersionChecks.value, cliRuntimes, refreshCliAvailability, refreshCliVersionAdvisories, reloadAgentsMachine])
+    void runAgents({
+      key: 'recheck',
+      failed: appCopy.settings.settingsPanel.couldNotRecheck,
+      act: async () => {
+        await refreshCliVersionAdvisories({ detect: true, ...(cliVersionChecks.value ? { force: true } : {}) })
+        await refreshCliAvailability({ cliRuntimes })
+        // After detection, so a CLI updated or signed in since is asked as it is
+        // now, and what it lists replaces what the pickers hold.
+        await forceCliModelRefresh(useWorkspaceStore)
+        reloadAgentsMachine()
+      },
+    })
+  }, [
+    cliVersionChecks.value,
+    cliRuntimes,
+    refreshCliAvailability,
+    refreshCliVersionAdvisories,
+    reloadAgentsMachine,
+    runAgents,
+  ])
 
   // If the active tab is no longer visible (e.g. the Mobile module was disabled
   // while its tab was active), fall back to the first visible tab so the panel
@@ -1147,7 +1157,9 @@ export default function SettingsPanel({
 
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
 
-      {activeSettingsTab === 'residents' ? <ResidentsSettingsTab /> : null}
+      {activeSettingsTab === 'residents' ? (
+        <ResidentsSettingsTab onOpenMachines={() => showSettingsTab('machines')} />
+      ) : null}
 
       {activeSettingsTab === 'dictation' ? <DictationSettingsTab /> : null}
 

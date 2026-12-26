@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 import type { RegistryAgent, RegistryAgentsResult } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 import { agentSettingsApi } from '../../studio/agentSettings'
-import { EmptyState, InboxSearchInput, InlineNotice, RowButton, Spinner } from '../ui'
+import { orThrow } from '../../utils/reportFailure'
+import { UnreadableRow, WaitingLine } from '../actions/StateRows'
+import { useRead } from '../actions/useRead'
+import { EmptyState, InboxSearchInput, RowButton, Spinner } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 
 // The public registry of agents, where the person adds one: a search and the
@@ -12,6 +14,12 @@ import { ExtensionIcon } from '../ui/ExtensionIcon'
 // its own page. The last row is for a command of the person's own.
 
 const words = copy.settings.customAgentsSection.registry
+
+const readRegistry = async (): Promise<RegistryAgentsResult> => {
+  const answer = await agentSettingsApi.customAgentsRegistry()
+  if (!answer.agents && answer.message) return orThrow({ ok: false, ...answer }) as never
+  return answer
+}
 
 export function AgentRegistryList({
   installed,
@@ -33,22 +41,22 @@ export function AgentRegistryList({
   /** The person has a command of their own, or there is no list to choose from. */
   onCommand: () => void
 }): React.JSX.Element {
-  const [list, setList] = useState<RegistryAgentsResult | null>(null)
   const [search, setSearch] = useState(searchFirst)
-
-  const read = useCallback(async () => {
-    try {
-      const next = await agentSettingsApi.customAgentsRegistry()
-      // No list and nothing wrong: a policy turned it off, or this BuildDog is too old to have one.
-      if (!next.agents && !next.message) onCommand()
-      else setList(next)
-    } catch (error) {
-      setList({ agents: null, message: errorMessage(error) })
-    }
-    // `onCommand` is only for an answer without a list, and a new one of it is no reason to read again.
+  const { value: list, error, reading, retry } = useRead<RegistryAgentsResult>(readRegistry)
+  // An install that ended may have changed the list.
+  const seen = useRef(ended)
+  useEffect(() => {
+    if (seen.current === ended) return
+    seen.current = ended
+    retry()
+  }, [ended, retry])
+  // No list and nothing wrong: a policy turned it off, or this BuildDog is too old to have one.
+  const nothingToChoose = list !== undefined && !list.agents
+  useEffect(() => {
+    if (nothingToChoose) onCommand()
+    // `onCommand` is a new function each time, which is no reason to go there again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  useEffect(() => void read(), [read, ended])
+  }, [nothingToChoose])
 
   const typed = search.trim().toLowerCase()
   const shown = (list?.agents ?? []).filter(
@@ -67,15 +75,13 @@ export function AgentRegistryList({
           autoFocus
         />
       </div>
-      {list?.message ? (
-        <div className="px-4 pb-3">
-          <InlineNotice tone="error" title={words.couldNotBeRead} hint={list.message} />
-        </div>
+      {error && !list ? (
+        <UnreadableRow label={words.couldNotBeRead} error={error} reading={reading} onRetry={retry} />
       ) : null}
-      <ul aria-label={words.agents} aria-busy={!list} className="max-h-96 overflow-y-auto px-2">
-        {!list ? (
+      <ul aria-label={words.agents} aria-busy={!list && !error} className="max-h-96 overflow-y-auto px-2">
+        {!list && !error ? (
           <li className="flex justify-center py-6">
-            <Spinner className="icon-sm" />
+            <WaitingLine label={words.gettingTheList} />
           </li>
         ) : null}
         {shown.map((agent) => (
@@ -94,7 +100,11 @@ export function AgentRegistryList({
                   {agent.name}
                 </span>
                 <span className="block text-meta text-[color:var(--text-muted)]">
-                  {agent.installs ? agent.description : words.byHand(agent.description)}
+                  {installing === agent.id
+                    ? words.installing(agent.name)
+                    : agent.installs
+                      ? agent.description
+                      : words.byHand(agent.description)}
                 </span>
               </span>
               {installing === agent.id ? <Spinner className="icon-sm" label={words.installing(agent.name)} /> : null}

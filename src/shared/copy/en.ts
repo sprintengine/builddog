@@ -11267,6 +11267,16 @@ export const en = {
   settings: {
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
     residentsSettingsTab: {
+      needDocker: 'Docker isn’t installed',
+      dockerIsNotRunning: 'Docker isn’t running',
+      whatDockerIsFor: 'Dog bots live in a container on this machine, and Docker runs it.',
+      setUpDocker: 'Set up Docker',
+      settingUpTheirComputer: 'Setting up their computer',
+      firstTimeTakesMinutes: 'The first time takes a few minutes. You can leave this page.',
+      starting: 'Starting…',
+      couldNotSetUp: 'Couldn’t set up their computer',
+      triesAgain: 'It tries again when you open a dog bot.',
+      deletingIt: 'Deleting…',
       dogBots: 'Dog bots',
       dogBotsOn: (computer: string) => `Dog bots on ${computer}`,
       dogBotsHere: 'Dog bots on this computer',
@@ -11344,9 +11354,9 @@ export const en = {
     customAgentsSection: {
       title: 'Agents you add',
       add: 'Add an agent',
-      none: 'You can add any agent that speaks the Agent Client Protocol (ACP). BuildDog starts it on this computer, with your account’s access.',
-      couldNotBeRead: 'Couldn’t read the agents that you added.',
-      retry: 'Retry',
+      none: 'No agents added yet',
+      whatTheyAre:
+        'Any agent that speaks the Agent Client Protocol (ACP) works. BuildDog starts it on this computer, with your account’s access.',
       name: 'Name',
       command: 'Command',
       commandHelp: 'The program alone, by its name or its full path.',
@@ -11361,6 +11371,8 @@ export const en = {
       save: 'Save',
       cancel: 'Cancel',
       remove: 'Remove',
+      removing: 'Removing…',
+      couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
       trying: 'Starting the agent to check it…',
       needsSignIn: (name: string, hint: string | undefined) =>
         `${name} was added, and it says that nobody is signed in to it. ${hint ?? 'Sign in to it with its own command.'}`,
@@ -11371,7 +11383,11 @@ export const en = {
       registry: {
         agents: 'Agents that you can install',
         search: 'Search for an agent',
-        couldNotBeRead: 'Couldn’t read the public list of agents.',
+        couldNotBeRead: 'Public list of agents',
+        gettingTheList: 'Getting the list of agents…',
+        isReady: (name: string) => `${name} is installed`,
+        pickItInNewChat: 'Pick it when you start a new chat.',
+        updating: 'Updating…',
         noneFound: 'No agent matches your search.',
         byHand: (description: string) =>
           `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
@@ -11382,7 +11398,7 @@ export const en = {
           `This runs code from ${publisher} on this computer, with access to your files and the network.`,
         install: 'Install',
         installing: (name: string) => `Installing ${name}…`,
-        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}`,
         updateAvailable: (version: string) => `Update available · ${version}`,
         update: 'Update now',
       },
@@ -11405,7 +11421,6 @@ export const en = {
       commandOverride: 'Command override',
       commandOverrideOn: (displayName: unknown, label: unknown) => `${displayName} command override on ${label}`,
       commandOverride2: (displayName: unknown) => `${displayName} command override`,
-      aPIKeyIsSaved: (displayName: unknown) => `${displayName} API key is saved`,
       aPIKey: ' API key',
       pasteAPIKey: 'Paste API key',
       setByAnEnvironmentVariable: 'This is set outside BuildDog, in an environment variable. Change it there.',
@@ -11413,8 +11428,19 @@ export const en = {
       agentClisCouldNotBeChecked: (machineLabel: string | null, error: unknown) =>
         `Couldn't check agent CLIs${machineLabel === null ? '' : ` on ${machineLabel}`}: ${error}`,
       installedFromAFolder: 'installed from a folder',
-      aPIKeySaved: 'API key saved.',
-      aPIKeyRemoved: 'API key removed.',
+      notInstalled: 'Not installed',
+      pressEnterToSave: 'Press Enter to save.',
+      whatTheCommandIsFor: (binary: string) => `Only needed if ${binary} isn’t the command to run, or isn’t found.`,
+      lookingForTheCommand: 'Looking for this command…',
+      commandNotFound: 'Couldn’t find this command. Check the path, or clear it to use the usual one.',
+      commandFound: (version: string | null) => (version ? `Found, version ${version}.` : 'Found.'),
+      couldNotSaveTheKey: (name: string) => `Couldn’t save the ${name} API key`,
+      couldNotRemoveTheKey: (name: string) => `Couldn’t remove the ${name} API key`,
+      keySavedFor: (name: string) => `${name} API key saved`,
+      aKeyIsSaved: 'A key is saved. BuildDog never shows it again.',
+      removeTheKey: (name: string) => `Remove the ${name} API key?`,
+      whatRemovingTheKeyDoes: (name: string) =>
+        `Chats with ${name} stop working until you add a key. BuildDog doesn’t keep a copy, so have the key ready if you want it back.`,
       removing: 'Removing…',
       remove: 'Remove',
       saving: 'Saving…',
@@ -11446,7 +11472,8 @@ export const en = {
       ownLine: 'Can sync across your machines.',
       existing: 'Use your existing setup',
       existingLine: "Shared with your terminal. Doesn't sync.",
-      couldNotChoose: (why: string) => `BuildDog couldn't change the setup. ${why}`,
+      heading: 'Setup your agents use',
+      couldNotChoose: 'Couldn’t change the setup your agents use',
       // The import that a switch to BuildDog's own setup offers (AgentSetupImportRows.tsx).
       importRows: 'What to bring over from your existing setup',
       bringOver: (name: string) => `Bring over ${name}`,
@@ -11897,8 +11924,8 @@ export const en = {
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {
       rememberedChatPermissions: 'Remembered chat permissions',
-      retry: 'Retry',
-      loadingChatPermissions: 'Loading chat permissions',
+      couldNotRevoke: (label: string) => `Couldn’t revoke ${label}`,
+      loadingChatPermissions: 'Loading chat permissions…',
       revoke: (label: unknown) => `Revoke ${label}`,
       noRememberedPermissions: 'No remembered permissions.',
       on: 'On ',
@@ -12523,6 +12550,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
+      couldNotRecheck: 'Couldn’t check your agents again',
       onThisPc: (tool: string) => `${tool} — This PC (Windows)`,
       general: 'General',
       appearance: 'Appearance',
@@ -12591,7 +12619,7 @@ export const en = {
         thenAuthenticate
           ? (['Not installed — ', command, ', then sign in'] as const)
           : (['Not installed — ', command] as const),
-      notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed — no ', binary, ' on PATH'] as const,
+      notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed. Couldn’t find ', binary] as const,
       savedBuildDogCanNowRead: 'Saved. BuildDog can now read private GitHub repositories.',
       couldNotSaveTheGitHub: 'Couldn’t save the GitHub token.',
       savedTokenClearedGitHubImports:
@@ -12879,6 +12907,9 @@ export const en = {
     },
     // src/renderer/src/components/settings/UpdateEverythingCard.tsx
     updateEverythingCard: {
+      couldNotStart: 'Couldn’t start the updates',
+      tryAgainFor: (name: string) => `Try updating ${name} again`,
+      copyDetails: (name: string) => `Copy what ${name}’s update printed`,
       updateEverything: 'Update everything',
       nothingToUpdate: 'Nothing to update',
       updatesOn: (executionHostLabel: unknown) => `Updates on ${executionHostLabel}`,
@@ -17795,7 +17826,7 @@ export const en = {
       availabilityUnknownBecause: (reason: string) => `Couldn’t check if this is available: ${reason}`,
       checking: 'Checking…',
       ready: 'Ready',
-      notInstalledNoOnPATH: (binary: unknown) => `Not installed. Couldn’t find ${binary} on PATH`,
+      notInstalledNoOnPATH: (binary: unknown) => `Not installed. Couldn’t find ${binary}`,
       availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
       availabilityUnknownTheCheckDid2: (binary: unknown) => `Couldn’t check if ${binary} is available`,
     },

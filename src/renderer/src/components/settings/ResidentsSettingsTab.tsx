@@ -8,6 +8,8 @@
 
 import { useEffect, useMemo, useState, type JSX } from 'react'
 
+import type { ResidentComputer } from '../../../../../packages/studio-protocol/src/public'
+import type { DockerStatus } from '../../../../shared/containers'
 import type { ResidentsSettings } from '../../../../shared/residents'
 import { residentsAvailability } from '../../../../shared/residents'
 import { residentsDefaultModel } from '../../../../shared/cli-model-catalog'
@@ -24,19 +26,33 @@ import {
   useResidentDesktops,
   useResidentHome,
 } from '../../studio/residents'
-import { showToast } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { noNewOneWords } from '../residents/ResidentsList'
-import { CliModelPickerButton, OutlineButton, useConfirmDialog } from '../ui'
+import { plainError } from '../../utils/plainError'
+import { reportDone, reportFailure } from '../../utils/reportFailure'
+import { confirmAction } from '../actions/confirmAction'
+import { RequirementRow, WaitingLine } from '../actions/StateRows'
+import { useRead } from '../actions/useRead'
+import { CliModelPickerButton, OutlineButton } from '../ui'
 import { selectAgentCliCatalog } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { optionsUnderPolicy } from '../workspace/newWorkspace/policyCliOptions'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingToggle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 
 const words = copy.settings.residentsSettingsTab
 
-export function ResidentsSettingsTab(): JSX.Element {
+/** Undefined on a client that has no Docker of its own to ask, such as a browser tab. */
+const readDocker = async (): Promise<DockerStatus | undefined> =>
+  typeof window.api?.containerDockerStatus === 'function'
+    ? window.api.containerDockerStatus({ kind: 'local' })
+    : undefined
+
+export function ResidentsSettingsTab({
+  onOpenMachines,
+}: {
+  /** Settings ▸ Machines, where Docker is installed and started. */
+  onOpenMachines?: () => void
+} = {}): JSX.Element {
   const home = useResidentHome()
   const elsewhere = home.name
   const ownName = ownDesktopName()
@@ -47,7 +63,13 @@ export function ResidentsSettingsTab(): JSX.Element {
       <SettingsPageHeader title={words.dogBots} />
       {/* Nothing is known of the home machine yet, so nothing says whose switch this is. */}
       {home.target === null && elsewhere === null ? null : elsewhere === null ? (
-        <DesktopCard key={OWN_DESKTOP.route} desktop={OWN_DESKTOP} name={null} about={words.whatTheyAre} />
+        <DesktopCard
+          key={OWN_DESKTOP.route}
+          desktop={OWN_DESKTOP}
+          name={null}
+          about={words.whatTheyAre}
+          onOpenMachines={onOpenMachines}
+        />
       ) : (
         <>
           {reached ? (
@@ -71,6 +93,7 @@ export function ResidentsSettingsTab(): JSX.Element {
             name={null}
             title={ownName ? words.dogBotsOn(ownName) : words.dogBotsHere}
             about={words.madeElsewhere(elsewhere)}
+            onOpenMachines={onOpenMachines}
             onlyIfChosen
           />
         </>
@@ -86,6 +109,7 @@ function DesktopCard({
   title = words.dogBots,
   about,
   onlyIfChosen = false,
+  onOpenMachines,
 }: {
   desktop: EnvironmentTarget
   /** Null for this window's own desktop. */
@@ -94,13 +118,12 @@ function DesktopCard({
   about: string
   /** Draw nothing where nobody ever turned them on or off. */
   onlyIfChosen?: boolean
+  onOpenMachines?: () => void
 }): JSX.Element | null {
   // Undefined until the desktop has said.
   const [stored, setStored] = useState<ResidentsSettings | null | undefined>(undefined)
-  const [deleting, setDeleting] = useState(false)
   const snapshot = useResidentDesktops().find((each) => each.target.route === desktop.route)?.snapshot
   const managed = useManagedPolicy()
-  const dialog = useConfirmDialog()
 
   const { route, name: called } = desktop
   useEffect(() => followResidentsSettings({ route, name: called }, setStored), [route, called])
@@ -120,34 +143,19 @@ function DesktopCard({
     setStored({ enabled: null, model: null, workWithChats: null, ...stored, ...patch })
     residentsApi.saveSettings(desktop, patch).catch((error: unknown) => {
       setStored(before)
-      showToast({
-        tone: 'error',
-        title: words.notSaved,
-        description: errorMessage(error),
-      })
+      reportFailure(words.notSaved, error, () => update(patch))
     })
   }
   const deleteComputer = async (): Promise<void> => {
-    const sure = await dialog.confirm({
+    const did = await confirmAction({
       title: words.deleteComputerTitle,
       body: words.deleteComputerBody,
       confirmLabel: words.deleteIt,
-      tone: 'danger',
+      pendingLabel: words.deletingIt,
+      failed: words.couldNotDeleteComputer,
+      act: () => residentsApi.deleteComputer(desktop),
     })
-    if (!sure) return
-    setDeleting(true)
-    try {
-      await residentsApi.deleteComputer(desktop)
-      showToast({ tone: 'good', title: words.computerDeleted })
-    } catch (error) {
-      showToast({
-        tone: 'error',
-        title: words.couldNotDeleteComputer,
-        description: errorMessage(error),
-      })
-    } finally {
-      setDeleting(false)
-    }
+    if (did) reportDone(words.computerDeleted)
   }
 
   if (onlyIfChosen && (stored?.enabled ?? null) === null) return null
@@ -162,6 +170,9 @@ function DesktopCard({
         onChange={(enabled) => update({ enabled })}
         disabled={forbidden}
       />
+      {/* Another desktop's Docker is asked from that desktop. */}
+      {name === null && !forbidden ? <DockerRequirement onOpenMachines={onOpenMachines} /> : null}
+      {on && snapshot ? <ComputerProgress computer={snapshot.computer} /> : null}
       {on ? (
         <ModelRow
           desktop={desktop}
@@ -188,12 +199,57 @@ function DesktopCard({
       ) : null}
       {on && computer !== 'none' ? (
         <SettingsRow label={words.deleteComputer} help={words.deleteComputerHelp}>
-          <OutlineButton tone="danger" busy={deleting} onClick={() => void deleteComputer()}>
+          <OutlineButton tone="danger" onClick={() => void deleteComputer()}>
             {words.deleteIt}
           </OutlineButton>
         </SettingsRow>
       ) : null}
     </SettingCard>
+  )
+}
+
+/** Their computer is a container, so what this machine lacks for one is said before the switch is pressed. */
+function DockerRequirement({ onOpenMachines }: { onOpenMachines?: () => void }): JSX.Element | null {
+  const { value: docker, reading, retry } = useRead(readDocker)
+  const missing = docker !== undefined && docker.state !== 'ready'
+  // Docker is started or installed outside this page, and the person comes back to it.
+  useEffect(() => {
+    if (!missing) return
+    window.addEventListener('focus', retry)
+    return () => window.removeEventListener('focus', retry)
+  }, [missing, retry])
+  if (!missing) return null
+  return (
+    <RequirementRow
+      label={docker.state === 'missing' ? words.needDocker : words.dockerIsNotRunning}
+      help={words.whatDockerIsFor}
+      {...(onOpenMachines ? { get: { label: words.setUpDocker, onPress: onOpenMachines } } : {})}
+      onCheck={retry}
+      checking={reading}
+    />
+  )
+}
+
+/** Making their computer takes minutes the first time, and it can fail. */
+function ComputerProgress({ computer }: { computer: ResidentComputer }): JSX.Element | null {
+  if (computer.state === 'making' || computer.state === 'starting')
+    return (
+      <SettingsRow label={words.settingUpTheirComputer} help={words.firstTimeTakesMinutes}>
+        <WaitingLine label={computer.steps.at(-1) ?? words.starting} />
+      </SettingsRow>
+    )
+  if (computer.state !== 'failed') return null
+  return (
+    <SettingsRow
+      label={words.couldNotSetUp}
+      help={
+        <span role="alert" title={computer.problem ?? undefined}>
+          {plainError(computer.problem ?? '').text} {words.triesAgain}
+        </span>
+      }
+    >
+      {null}
+    </SettingsRow>
   )
 }
 

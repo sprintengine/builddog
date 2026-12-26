@@ -47,8 +47,13 @@ const REASONS: ReadonlyArray<readonly [RegExp, string]> = [
 // Written for a person already: starts like a sentence, and holds no code,
 // path, stack or JSON. Our own refusals read this way and are shown as they are.
 const readsAsWords = (text: string): boolean =>
-  text.length <= 280 &&
-  /^[\p{Lu}“"]\S*\s+\S/u.test(text) &&
+  text.length <= 280 && /^[\p{Lu}“"]\S*\s+\S/u.test(text) && holdsNoCode(text)
+
+// A sentence of ours that opens on a name: "build-box doesn’t share its chats yet."
+const readsAsNamedSentence = (text: string): boolean =>
+  text.length <= 280 && /^[\p{Ll}\d][^:]*[.!?]$/u.test(text) && holdsNoCode(text)
+
+const holdsNoCode = (text: string): boolean =>
   !/\n|[{}<>]|=>|::|\b[A-Z]+_[A-Z_]+\b|\bE[A-Z]{4,}\b|\bis not (a function|defined|iterable)\b|\bof (undefined|null)\b/u.test(
     text,
   )
@@ -65,6 +70,7 @@ export function plainError(error: unknown): PlainError {
   // A sentence of ours may say "timed out" or name a certificate, and says it better than the table.
   if (readsAsWords(raw)) return { text: raw }
   const known = REASONS.find(([pattern]) => pattern.test(raw))
+  if (!known && readsAsNamedSentence(raw)) return { text: raw }
   return { text: known?.[1] ?? words.unknown, detail: raw }
 }
 

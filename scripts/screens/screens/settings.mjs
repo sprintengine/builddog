@@ -263,7 +263,7 @@ export default [
     section: 'agents',
     press: 'Add an agent',
     until: (ui) => ui.page.getByPlaceholder('Search for an agent'),
-    leave: (ui) => ui.click('Cancel'),
+    leave: (ui) => ui.click('Close'),
   }),
   {
     // Only Claude Code and Codex can name chats, so there is no choice without one.

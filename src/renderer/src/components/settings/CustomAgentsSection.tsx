@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 
 import type {
   CustomAgentInput,
@@ -8,7 +8,6 @@ import type {
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { policyAllowsCustomAgents } from '../../../../shared/policy/policy-limits'
-import { errorMessage } from '../../../../shared/errors'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { useManagedPolicy } from '../../studio/managedPolicy'
@@ -25,23 +24,28 @@ import {
   PrimaryButton,
   ProviderRow,
   ProviderStateId,
-  Spinner,
   Textarea,
   useConfirmDialog,
-  WorkingMark,
 } from '../ui'
+import { Modal, ModalBody, ModalHeader } from '../ui/Modal'
+import { plainError } from '../../utils/plainError'
+import { reportDone } from '../../utils/reportFailure'
+import { confirmAction } from '../actions/confirmAction'
+import { UnreadableRow, WaitingLine } from '../actions/StateRows'
+import { useRead } from '../actions/useRead'
 import { AgentRegistryList } from './AgentRegistryList'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 
 // Settings ▸ Agents ▸ Agents you add: programs that speak the Agent Client
 // Protocol, which BuildDog runs in chats. The person installs one from the
-// public registry (AgentRegistryList), or names a command. Clicking an
+// public registry (AgentRegistryList), or names a command, both in one dialog. Clicking an
 // agent opens its form in its place. The Studio starts an agent before it
 // saves it, so what is in this list has answered at least once.
 
 const words = copy.settings.customAgentsSection
 const NEW = 'new'
 const REGISTRY = 'registry'
+const readAgents = () => agentSettingsApi.customAgentsList()
 
 type Installable = { id: string; name: string; version: string }
 
@@ -78,10 +82,11 @@ export function useCustomAgentInstall() {
       if (result.ok) {
         saved(result)
         setOpen(null)
+        reportDone(words.registry.isReady(agent.name), words.registry.pickItInNewChat)
         await refreshNewChat()
-      } else setNotInstalled({ name: agent.name, message: result.message, output: result.output })
+      } else setNotInstalled({ name: agent.name, message: plainError(result.message).text, output: result.output })
     } catch (error) {
-      setNotInstalled({ name: agent.name, message: errorMessage(error) })
+      setNotInstalled({ name: agent.name, message: plainError(error).text })
     }
     setInstalling(null)
     setEnded((count) => count + 1)
@@ -103,34 +108,33 @@ export function CustomAgentsSection({
 }): React.JSX.Element | null {
   const { open, setOpen, signIn, notInstalled, ended, refreshNewChat, install } = run
   const installing = run.installing?.id ?? null
-  const [agents, setAgents] = useState<CustomAgentListing[] | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const { value: listed, error: unreadable, reading, retry: read } = useRead(readAgents)
+  const agents = listed ?? undefined
   const managed = useManagedPolicy()
   const { confirm: askFirst } = useConfirmDialog()
+  const dialogTitle = useId()
 
-  const read = useCallback(async () => {
-    try {
-      setAgents(await agentSettingsApi.customAgentsList())
-      setProblem(null)
-    } catch (error) {
-      setProblem(errorMessage(error))
-    }
-  }, [])
   // An agent's version in the registry may be another one after a failure, too.
-  useEffect(() => void read(), [read, ended])
+  const seen = useRef(ended)
+  useEffect(() => {
+    if (seen.current === ended) return
+    seen.current = ended
+    read()
+  }, [ended, read])
 
   const changed = async (): Promise<void> => {
     setOpen(null)
-    await Promise.all([read(), refreshNewChat()])
+    read()
+    await refreshNewChat()
   }
 
   const save = async (input: CustomAgentInput): Promise<Failure | null> => {
     try {
       const saved = await agentSettingsApi.customAgentsSave(input)
-      if (!saved.ok) return { message: saved.message, output: saved.output }
+      if (!saved.ok) return { message: plainError(saved.message).text, output: saved.output }
       run.saved(saved)
     } catch (error) {
-      return { message: errorMessage(error) }
+      return { message: plainError(error).text }
     }
     await changed()
     return null
@@ -145,86 +149,79 @@ export function CustomAgentsSection({
     if (sure) await install(agent)
   }
 
-  const remove = async (agent: CustomAgentListing): Promise<Failure | null> => {
-    const sure = await askFirst({
+  const remove = async (agent: CustomAgentListing): Promise<void> => {
+    const did = await confirmAction({
       title: words.removeIt(agent.name),
       body: words.removeStops(agent.runningChats),
       confirmLabel: words.remove,
-      tone: 'danger',
+      pendingLabel: words.removing,
+      failed: words.couldNotRemove(agent.name),
+      act: () => agentSettingsApi.customAgentsRemove(agent.id),
     })
-    if (!sure) return null
-    try {
-      await agentSettingsApi.customAgentsRemove(agent.id)
-    } catch (error) {
-      return { message: errorMessage(error) }
-    }
+    if (!did) return
     run.clear()
     await changed()
-    return null
   }
 
-  if (problem !== null)
-    return (
-      <InlineNotice
-        tone="error"
-        title={words.couldNotBeRead}
-        hint={problem}
-        action={
-          <OutlineButton size="md" onClick={() => void read()}>
-            {words.retry}
-          </OutlineButton>
-        }
-      />
-    )
   // A Studio that is too old to have any, or one that has not answered yet.
-  if (!agents) return null
+  if (!agents && !unreadable) return null
 
   const refusedBy = managed && !policyAllowsCustomAgents(managed.policy) ? managed.organization : null
-  if (refusedBy && agents.length === 0) return null
-  const installed = new Set(agents.flatMap(({ source }) => (source.kind === 'registry' ? [source.agentId] : [])))
+  if (refusedBy && agents?.length === 0) return null
+  const installed = new Set(
+    (agents ?? []).flatMap(({ source }) => (source.kind === 'registry' ? [source.agentId] : [])),
+  )
+  const adding = open === REGISTRY || open === NEW
+  const close = () => setOpen(null)
+  const failed = notInstalled ? (
+    <InlineNotice tone="error" title={words.registry.couldNotInstall(notInstalled.name)} hint={notInstalled.message}>
+      <Printed output={notInstalled.output} />
+    </InlineNotice>
+  ) : null
+  const add = (
+    <OutlineButton size="sm" onClick={() => setOpen(REGISTRY)}>
+      {words.add}
+    </OutlineButton>
+  )
   return (
     <section className="space-y-2">
-      <SettingsSectionTitle
-        action={
-          refusedBy || open === NEW ? null : open === REGISTRY ? (
-            <GhostButton size="sm" disabled={installing !== null} onClick={() => setOpen(null)}>
-              {words.cancel}
-            </GhostButton>
-          ) : (
-            <OutlineButton size="sm" onClick={() => setOpen(REGISTRY)}>
-              {words.add}
-            </OutlineButton>
-          )
-        }
-      >
-        {words.title}
-      </SettingsSectionTitle>
+      <SettingsSectionTitle action={refusedBy || agents?.length === 0 ? null : add}>{words.title}</SettingsSectionTitle>
       {refusedBy ? <InlineNotice tone="warn">{words.notAllowed(refusedBy)}</InlineNotice> : null}
       {signIn ? <InlineNotice tone="warn">{signIn}</InlineNotice> : null}
-      {notInstalled ? (
-        <InlineNotice
-          tone="error"
-          title={words.registry.couldNotInstall(notInstalled.name)}
-          hint={notInstalled.message}
-        >
-          <Printed output={notInstalled.output} />
-        </InlineNotice>
-      ) : null}
-      {open === REGISTRY ? (
+      {adding ? null : failed}
+      {/* The dialog may be closed while it goes on. */}
+      {!adding && run.installing ? <WaitingLine label={words.registry.installing(run.installing.name)} /> : null}
+      <Modal open={adding} onClose={close} labelledBy={dialogTitle} size="standard">
+        <ModalHeader
+          title={open === NEW ? words.registry.ownCommand : words.add}
+          titleId={dialogTitle}
+          onClose={close}
+        />
+        <ModalBody className="space-y-3">
+          {failed}
+          {open === NEW ? (
+            <CustomAgentForm onSave={save} onCancel={close} />
+          ) : (
+            <SettingCard>
+              <AgentRegistryList
+                installed={installed}
+                installing={installing}
+                search={run.installing?.name}
+                ended={ended}
+                onInstall={(agent) => void installFirst(agent)}
+                onCommand={() => setOpen(NEW)}
+              />
+            </SettingCard>
+          )}
+        </ModalBody>
+      </Modal>
+      {!agents && unreadable ? (
         <SettingCard>
-          <AgentRegistryList
-            installed={installed}
-            installing={installing}
-            search={run.installing?.name}
-            ended={ended}
-            onInstall={(agent) => void installFirst(agent)}
-            onCommand={() => setOpen(NEW)}
-          />
+          <UnreadableRow label={words.title} error={unreadable} reading={reading} onRetry={read} />
         </SettingCard>
-      ) : null}
-      {open === REGISTRY && agents.length === 0 ? null : (
+      ) : (
         <SettingCard as="ul" ariaLabel={words.title}>
-          {agents.map((agent) => (
+          {(agents ?? []).map((agent) => (
             <ProviderRow
               key={agent.id}
               as="li"
@@ -255,17 +252,13 @@ export function CustomAgentsSection({
                 agent={agent}
                 onSave={save}
                 onCancel={() => setOpen(null)}
-                onRemove={() => remove(agent)}
+                onRemove={() => void remove(agent)}
               />
             </ProviderRow>
           ))}
-          {open === NEW ? (
-            <li className="px-4 py-3">
-              <CustomAgentForm onSave={save} onCancel={() => setOpen(null)} />
-            </li>
-          ) : agents.length === 0 ? (
+          {agents?.length === 0 ? (
             <li>
-              <EmptyState density="list" title={words.none} />
+              <EmptyState density="list" title={words.none} body={words.whatTheyAre} action={add} />
             </li>
           ) : null}
         </SettingCard>
@@ -289,11 +282,11 @@ function UpdateButton({
   return (
     <OutlineButton
       size="xs"
+      busy={installing === source.agentId}
       disabled={installing !== null}
       onClick={() => void onUpdate({ id: source.agentId, name, version: update })}
     >
-      {installing === source.agentId ? <Spinner className="icon-sm" /> : null}
-      {words.registry.update}
+      {installing === source.agentId ? words.registry.updating : words.registry.update}
     </OutlineButton>
   )
 }
@@ -328,7 +321,7 @@ function CustomAgentForm({
   agent?: CustomAgentListing
   onSave: (input: CustomAgentInput) => Promise<Failure | null>
   onCancel: () => void
-  onRemove?: () => Promise<Failure | null>
+  onRemove?: () => void
 }): React.JSX.Element {
   const id = useId()
   const [name, setName] = useState(agent?.name ?? '')
@@ -441,21 +434,15 @@ function CustomAgentForm({
         </InlineNotice>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <PrimaryButton size="sm" type="submit" disabled={saving || !name.trim() || !command.trim()}>
+        <PrimaryButton size="sm" type="submit" busy={saving} disabled={saving || !name.trim() || !command.trim()}>
           {agent ? words.save : words.add}
         </PrimaryButton>
         <GhostButton size="sm" onClick={onCancel}>
           {words.cancel}
         </GhostButton>
-        {saving ? <WorkingMark label={words.trying} /> : null}
+        {saving ? <WaitingLine label={words.trying} /> : null}
         {onRemove ? (
-          <GhostButton
-            size="sm"
-            tone="danger"
-            className="ml-auto"
-            disabled={saving}
-            onClick={() => void onRemove().then(setFailure)}
-          >
+          <GhostButton size="sm" tone="danger" className="ml-auto" disabled={saving} onClick={onRemove}>
             {words.remove}
           </GhostButton>
         ) : null}
