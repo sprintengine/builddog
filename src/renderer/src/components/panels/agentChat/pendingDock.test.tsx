@@ -11,6 +11,7 @@ import {
   ConversationQuestionCard,
   askedInTranscript,
   orderedPendingRequests,
+  settledRequestParts,
 } from './pendingDock'
 import { ResolvedDecisionRow } from './timelineRows'
 import { summarizeToolInput } from '../../../../../shared/conversation/approvalSummary'
@@ -71,10 +72,10 @@ test('a card and its settled record show what was asked for as it was written', 
   })
   // Once, as the command: the same words without their marks are not a reason.
   expect(pending(shell).split('whoami')).toHaveLength(2)
-  expect(settled(shell)).toContain('Bash: echo `whoami` > __x__')
+  expect(settled(shell)).toContain('Bash echo `whoami` > __x__')
   // Codex's summary is its reason: the record names the tool and what it did.
   const codex = request('codex', { input: { command: 'npm install' }, summary: 'Needs the network' })
-  expect(settled(codex)).toContain('Bash: npm install')
+  expect(settled(codex)).toContain('Bash npm install')
   const app = request('app', {
     action: 'Use Linear',
     toolKind: 'mcp',
@@ -787,4 +788,18 @@ test('a plan waiting for a decision can be opened in the pane from the dock', ()
   )
   expect(inside).toContain('Open plan')
   expect(inside.indexOf('Open plan')).toBeLessThan(inside.indexOf('Approve plan'))
+})
+
+test('a settled request draws its command as code, the command itself unchanged', () => {
+  // The agent's own backticks around the command go; the ones in it stay.
+  const command = 'echo `whoami` > __x__'
+  const titled = request('titled', { action: `Run \`${command}\``, summary: `Run \`${command}\``, input: { command } })
+  expect(settledRequestParts(titled)).toEqual({ before: 'Run', command, after: '' })
+  const drawn = JSDOM.fragment(renderToStaticMarkup(<ResolvedDecisionRow entry={{ ...titled, status: 'denied' }} />))
+  expect(drawn.querySelector('code')?.textContent).toBe(command)
+  expect(drawn.textContent).toContain(`Run ${command}`)
+  // The letters of a short command inside another word are not the command.
+  const short = request('short', { action: 'Use tools', summary: 'Use tools', input: { command: 'ls' } })
+  expect(settledRequestParts(short)).toEqual({ before: 'Use tools', command: 'ls', after: '' })
+  expect(settledRequestParts(request('read', { action: 'Read', input: { file_path: '/a' } }))).toBeNull()
 })

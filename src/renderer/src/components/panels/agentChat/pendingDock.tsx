@@ -347,6 +347,36 @@ export function settledRequestText(entry: Pick<ApprovalEntry, 'action' | 'input'
   return said.includes(action) ? said : `${action}: ${said}`
 }
 
+/**
+ * A settled request's record with the command it asked to run held apart, so
+ * that it can be drawn as code. The command is the one in the request itself,
+ * never a copy out of the agent's words. Null where the request runs none.
+ */
+export function settledRequestParts(
+  entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary' | 'requestKind'>,
+): { before: string; command: string; after: string } | null {
+  if (entry.requestKind === 'question') return null
+  const input = asRecord(entry.input)
+  const command = typeof input?.command === 'string' ? input.command.trim() : ''
+  if (!command) return null
+  const said = settledRequestText(entry)
+  // The agent's own backticks only said "this is code", which the type now says.
+  for (const quoted of [`\`${command}\``, command]) {
+    const at = said.indexOf(quoted)
+    // A short command can also be part of a word: the "ls" in "tools" is not it.
+    if (at < 0 || (quoted === command && !standsAlone(said, at, command.length))) continue
+    return {
+      before: said.slice(0, at).trim().replace(/:$/u, ''),
+      command,
+      after: said.slice(at + quoted.length).trim(),
+    }
+  }
+  return { before: entry.action ?? '', command, after: '' }
+}
+
+const standsAlone = (text: string, at: number, length: number): boolean =>
+  !/\w/u.test(text[at - 1] ?? '') && !/\w/u.test(text[at + length] ?? '')
+
 /** Why the agent asks, in its own words, where it said so beside what it asks for. */
 export function permissionReason(
   entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary'>,
