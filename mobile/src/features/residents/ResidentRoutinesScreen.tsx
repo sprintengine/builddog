@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 
 import { createResidentsApi } from "../../api/residents";
 import type { ApiResult, MobileSession } from "../../api/types";
@@ -8,15 +8,14 @@ import { nextRunWords } from "../../api/scheduledAgents";
 import { BottomSheet } from "../../components/BottomSheet";
 import { Card, CardRow } from "../../components/Card";
 import { CircleButton } from "../../components/CircleButton";
-import { iconSize, PlusIcon } from "../../components/glyphs";
-import { PrimaryButton } from "../../components/PrimaryButton";
+import { ConfirmSheet } from "../../components/ConfirmSheet";
+import { CloseIcon, iconSize, PencilIcon, PlayIcon, PlusIcon, ScheduleIcon } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
+import { StateBlock } from "../../components/StateBlock";
 import { useToast } from "../../components/Toast";
 import { useNow } from "../../components/useNow";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
-import { useThemedStyles } from "../../theme/ThemeProvider";
-import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { routineLine } from "./routineLines";
 
@@ -37,7 +36,6 @@ export function ResidentRoutinesScreen({
   /** The form: for the routine that is named, or for a new one. */
   onEdit: (routineId?: string) => void;
 }) {
-  const styles = useThemedStyles(createStyles);
   const content = useListContentStyle();
   const toast = useToast();
   const now = useNow(false);
@@ -45,14 +43,27 @@ export function ResidentRoutinesScreen({
   const api = useMemo(() => (session ? createResidentsApi(session) : null), [session]);
   const [picked, setPicked] = useState<ResidentRoutine | null>(null);
   const [deleting, setDeleting] = useState<ResidentRoutine | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const act = (work: Promise<ApiResult<unknown>> | undefined, done?: string) => {
     setPicked(null);
-    setDeleting(null);
     void work?.then((result) => {
       if (!result.ok) toast.show({ title: words.notDone, message: result.message, tone: "error" });
       else if (done) toast.show(done, "success");
     });
+  };
+
+  const remove = async (routine: ResidentRoutine) => {
+    if (!api || removing) return;
+    setRemoving(true);
+    setProblem(null);
+    const result = await api.deleteRoutine(routine.id);
+    setRemoving(false);
+    if (!result.ok) return setProblem(result.message ?? words.notDone);
+    setAsking(false);
+    toast.show(words.deleted, "success");
   };
 
   return (
@@ -83,10 +94,12 @@ export function ResidentRoutinesScreen({
             ))}
           </Card>
         ) : resident ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>{words.none(resident.name)}</Text>
-            <PrimaryButton label={words.add} onPress={() => onEdit()} />
-          </View>
+          <StateBlock
+            action={{ label: words.add, onPress: () => onEdit() }}
+            body={words.none(resident.name)}
+            icon={<ScheduleIcon size={iconSize.md} tone="textMuted" />}
+            title={words.noneTitle}
+          />
         ) : null}
       </ScrollView>
       <BottomSheet
@@ -97,12 +110,19 @@ export function ResidentRoutinesScreen({
       >
         {picked ? (
           <>
-            <SheetOption label={words.runNow} onPress={() => act(api?.runRoutine(picked.id), words.started)} />
+            <SheetOption icon={<PlayIcon size={iconSize.sm} />} label={words.runNow} onPress={() => act(api?.runRoutine(picked.id), words.started)} />
             <SheetOption
+              icon={<ScheduleIcon size={iconSize.sm} />}
               label={picked.pausedAt === null ? words.pause : words.resume}
-              onPress={() => act(api?.pauseRoutine(picked.id, picked.pausedAt === null))}
+              onPress={() =>
+                act(
+                  api?.pauseRoutine(picked.id, picked.pausedAt === null),
+                  picked.pausedAt === null ? words.pausedNow : words.resumedNow,
+                )
+              }
             />
             <SheetOption
+              icon={<PencilIcon size={iconSize.sm} />}
               label={words.edit}
               onPress={() => {
                 setPicked(null);
@@ -111,30 +131,29 @@ export function ResidentRoutinesScreen({
             />
             <SheetOption
               danger
+              icon={<CloseIcon size={iconSize.sm} />}
               label={words.delete}
               onPress={() => {
                 setPicked(null);
-                handoff.after(() => setDeleting(picked));
+                setDeleting(picked);
+                setProblem(null);
+                handoff.after(() => setAsking(true));
               }}
             />
           </>
         ) : null}
       </BottomSheet>
-      <BottomSheet onClose={() => setDeleting(null)} title={words.deleteSure} visible={deleting !== null}>
-        <Text style={styles.emptyText}>{deleting?.title}</Text>
-        <PrimaryButton
-          label={words.delete}
-          onPress={() => deleting && act(api?.deleteRoutine(deleting.id))}
-          variant="danger"
-        />
-        <PrimaryButton label={copy.phone.residents.list.cancel} onPress={() => setDeleting(null)} variant="ghost" />
-      </BottomSheet>
+      <ConfirmSheet
+        body={deleting?.title ?? ""}
+        busy={removing}
+        busyLabel={words.deleting}
+        confirm={words.delete}
+        error={problem}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => deleting && void remove(deleting)}
+        title={words.deleteSure}
+        visible={asking}
+      />
     </ScreenFrame>
   );
 }
-
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
-    empty: { gap: space.xl, paddingTop: space.lg },
-    emptyText: { ...typography.body, color: colors.textDefault },
-  });
