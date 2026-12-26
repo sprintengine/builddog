@@ -265,6 +265,8 @@ export function usePhoneConversation(
   // after the first message, so the title the chat opened with is often
   // its first words, or "Chat N" for one started with pictures.
   const [listedTitle, setListedTitle] = useState<string | null>(null);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const loadingEarlierNow = useRef<object | null>(null);
   const stream = useRef<ConversationStream | null>(null);
   const eventsRef = useRef<ConversationEvent[]>([]);
   const pendingRef = useRef<CachedConversation["pending"]>([]);
@@ -359,6 +361,8 @@ export function usePhoneConversation(
     setStoppingAgentIds(new Set());
     setEffectiveThread(thread);
     setListedTitle(null);
+    setLoadingEarlier(false);
+    loadingEarlierNow.current = null;
     folding.current = null;
     shown.current = { rows: [], lanes: [], changedTurns: [] };
   }
@@ -1644,8 +1648,11 @@ export function usePhoneConversation(
     stream.current?.retry();
   }, []);
   const loadEarlier = useCallback(async () => {
-    if (page.beforeCursor === null) return;
+    if (page.beforeCursor === null || loadingEarlierNow.current) return;
     const owner = lifecycle.current;
+    // The chat's own, so that one still answering a chat left meanwhile holds nothing up here.
+    const reading = (loadingEarlierNow.current = {});
+    setLoadingEarlier(true);
     try {
       const result = recordValue(
         await request({
@@ -1675,6 +1682,11 @@ export function usePhoneConversation(
     } catch (error) {
       if (owner === lifecycle.current)
         setNotice(errorMessage(error, appCopy.phone.conversations.usePhoneConversation.couldNotLoadOlderMessages));
+    } finally {
+      if (loadingEarlierNow.current === reading) {
+        loadingEarlierNow.current = null;
+        setLoadingEarlier(false);
+      }
     }
   }, [page.beforeCursor, request, persistLatest, held]);
   // Events the desktop sent cut to fit one frame (`wireClipped`): the screen
@@ -1726,6 +1738,8 @@ export function usePhoneConversation(
     retry,
     page,
     loadEarlier,
+    /** A page of older messages is on its way. */
+    loadingEarlier,
     clippedCount,
     restoreClipped,
     request,

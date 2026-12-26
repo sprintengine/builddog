@@ -1341,3 +1341,25 @@ test("an older page from the desktop is held to what a frame's events are before
   assert.equal(h.render().notice, "");
   h.unmount();
 });
+
+test("a second tap on Load earlier messages asks once, and the button is busy until the page is there", async () => {
+  const h = fixture();
+  h.render();
+  await settle();
+  h.connections[0].handlers.onFrame({ type: "snapshot", page: { events: [event(5, "user_message", { text: "hi" })], hasMore: true, beforeCursor: 5 } });
+  const asked = [];
+  let answer;
+  h.connections[0].reads = (input) => {
+    asked.push(input);
+    return new Promise((resolve) => (answer = resolve));
+  };
+  const view = h.render();
+  const first = view.loadEarlier();
+  await view.loadEarlier();
+  assert.equal(asked.length, 1);
+  assert.equal(h.render().loadingEarlier, true);
+  answer({ ok: true, page: { events: [event(1, "user_message", { text: "older" })], hasMore: false, beforeCursor: null } });
+  await first;
+  assert.equal(h.render().loadingEarlier, false);
+  h.unmount();
+});

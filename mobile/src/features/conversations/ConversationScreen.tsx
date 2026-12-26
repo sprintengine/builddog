@@ -2079,7 +2079,12 @@ export function ConversationScreen({
           ListHeaderComponent={
             chat.page.hasMore ? (
               <PrimaryButton
-                label={appCopy.phone.conversations.conversationScreen.loadEarlierMessages}
+                label={
+                  chat.loadingEarlier
+                    ? appCopy.phone.conversations.conversationScreen.loadingEarlierMessages
+                    : appCopy.phone.conversations.conversationScreen.loadEarlierMessages
+                }
+                disabled={chat.loadingEarlier || !live}
                 variant="ghost"
                 onPress={() => {
                   follow(false);

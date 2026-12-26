@@ -798,6 +798,8 @@ when the writes keep failing (several in a row, over some seconds), once,
 under the composer, and the first write that lands takes it away. An event
 the cache cannot keep costs the cached transcript and its cursor, never the
 queue of unsent messages and never the write.
+"Load earlier messages" asks for one page at a time and says that it is
+loading.
 Reconnects back off exponentially with jitter and never sooner than the
 desktop asks. Back from ten seconds or more in the background, the app wakes
 every desktop's connection, whichever screen is in front (`wakeDesktopStudios`):
