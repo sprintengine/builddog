@@ -179,6 +179,13 @@ function ArrivalAnnouncement({ text }: { text: string }) {
 function cardKeys(busy: boolean, accept: () => void, refuse: () => void, others: Record<string, () => void> = {}) {
   return (event: React.KeyboardEvent): void => {
     if (busy || event.defaultPrevented || isImeKey(event)) return
+    // A held key answers once: a repeat would press a button again, or answer
+    // the card that comes after this one. The arrows may be held to keep moving.
+    const answers = event.key === 'Enter' || event.key === 'Escape' || (event.key in others && /^\d$/.test(event.key))
+    if (event.repeat && answers) {
+      event.preventDefault()
+      return
+    }
     // Buttons own Enter themselves; the card shortcut is only for its empty
     // focus target, so Deny or a menu trigger can never bubble into approval.
     if (event.key === 'Enter' && event.target !== event.currentTarget) return

@@ -441,6 +441,8 @@ export class RendererCommandDispatcher {
     }
 
     const chordPending = this.pending !== null && now - this.pending.startedAt <= this.chordTimeoutMs
+    // The first stroke of a chord, held a moment: it is not the second stroke.
+    if (chordPending && event.repeat === true) return { kind: 'pending', preventDefault: true }
     // The fast path for ordinary typing. When no chord is waiting for its
     // second stroke and no binding starts with this key, nothing can match, so
     // the key falls through before the target is inspected or any command's

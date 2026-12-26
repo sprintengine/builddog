@@ -208,3 +208,27 @@ test('the Enter that confirms a composed word in Safari does not send the answer
   await press('Enter')
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which scale?': '大きい' })
 })
+
+test('a held Enter or digit answers once and never the question after it', async () => {
+  const onAnswer = vi.fn()
+  await act(async () =>
+    root!.render(
+      <ConversationQuestionCard
+        requestId="q"
+        questions={[scale, { ...scale, question: 'Which theme?' }]}
+        onAnswer={onAnswer}
+        busy={false}
+      />,
+    ),
+  )
+  await press('1')
+  await press('1', { repeat: true })
+  expect(document.querySelector('[aria-checked="true"]')?.textContent).toContain('Compact')
+  await press('Enter')
+  await press('1')
+  await press('Enter', { repeat: true })
+  await press('Escape', { repeat: true })
+  expect(onAnswer).not.toHaveBeenCalled()
+  await press('Enter')
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which scale?': 'Compact', 'Which theme?': 'Compact' })
+})

@@ -407,7 +407,7 @@ import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/termina
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
 import { drawnSidebarChatKeys, numberedChats } from './manager/numberedChats'
 import { NO_CHATS_WANTING, railChats, type RailChat } from './sidebar/railChats'
-import { shellTakesChordFrom } from '../../commands/keyTargetGate'
+import { shellAnswerTo } from '../../commands/keyTargetGate'
 import { listenForSwipes, type SwipeDirection } from '../../utils/swipeNavigation'
 import {
   closeActiveLayoutTab,
@@ -4204,7 +4204,13 @@ export default function WorkspaceManager() {
         return
       }
       // A chord an editor or a terminal owns goes on to it (keyTargetGate.ts).
-      if (!shellTakesChordFrom(result.commandId, event.target, context.platform, event)) return
+      const answer = shellAnswerTo(result.commandId, event, context.platform)
+      if (answer === 'leave') return
+      if (answer === 'swallow') {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
       // Ctrl+Tab inside a marked group of tabs (Settings' sections, the
       // conversations tree) steps through that group, as it always did. The
       // chat step's other keys, and every key inside the pane, step the chats.

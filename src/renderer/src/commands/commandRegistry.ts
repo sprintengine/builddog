@@ -344,6 +344,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handledBy: 'panel',
+    allowRepeat: true,
   }),
   command({
     id: 'chat.effort.lower',
@@ -354,6 +355,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handledBy: 'panel',
+    allowRepeat: true,
   }),
   // The permission mode menu, which sits on the model picker's trailing row:
   // ⌘⇧A opens the picker when it is closed and then the menu. A for "access".
@@ -450,6 +452,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+ArrowUp'],
     availability: ['activeWorkspace'],
     handledBy: 'panel',
+    allowRepeat: true,
   }),
   command({
     id: 'chat.turn.next',
@@ -459,6 +462,7 @@ export const COMMAND_REGISTRY = [
     defaultKeybindings: ['Primary+Shift+ArrowDown'],
     availability: ['activeWorkspace'],
     handledBy: 'panel',
+    allowRepeat: true,
   }),
   // Play the focused chat back from its first message, a reply at a time, for
   // reading a finished conversation to a room. No chord: it is started rarely,
@@ -601,6 +605,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    allowRepeat: true,
   }),
   command({
     id: 'workspace.switch.previous',
@@ -611,6 +616,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    allowRepeat: true,
   }),
   // Back and forward through the places this window has shown. ⌘[ and ⌘] are
   // the back and forward keys people already know. They reach into a text
@@ -627,6 +633,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    allowRepeat: true,
   }),
   command({
     id: 'workspace.history.forward',
@@ -637,6 +644,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
+    allowRepeat: true,
   }),
   ...Array.from({ length: 9 }, (_, index) => {
     const workspaceNumber = index + 1
@@ -663,6 +671,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['F6', 'Primary+F6'],
     allowInEditableTarget: true,
+    allowRepeat: true,
   }),
   command({
     id: 'focus.area.previous',
@@ -671,6 +680,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Shift+F6', 'Primary+Shift+F6'],
     allowInEditableTarget: true,
+    allowRepeat: true,
   }),
   command({
     id: 'workspace.sidebar.toggle',
@@ -690,6 +700,7 @@ export const COMMAND_REGISTRY = [
     // Mac, ⌘⇧] and ⌘⇧[ do the same (`terminal.tab.next`).
     defaultKeybindings: ['Primary+Alt+]'],
     allowInEditableTarget: true,
+    allowRepeat: true,
   }),
   command({
     id: 'layout.tab.previous',
@@ -698,6 +709,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Primary+Alt+['],
     allowInEditableTarget: true,
+    allowRepeat: true,
   }),
   // ⌘W closes the tab in front. It reaches a terminal on macOS, where a ⌘W
   // that nothing took would close the whole window, and nowhere else that
@@ -1012,6 +1024,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handledBy: 'panel',
+    allowRepeat: true,
   }),
   command({
     id: 'terminal.promptNext',
@@ -1022,6 +1035,7 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     allowInEditableTarget: true,
     handledBy: 'panel',
+    allowRepeat: true,
   }),
   // Step through the pane's tabs from inside a terminal, which is how a person
   // steps through their terminals. On a Mac that is ⌘⇧] and ⌘⇧[, the keys a
@@ -1037,6 +1051,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['terminal'],
     defaultKeybindings: ['Meta+Shift+]'],
     allowInEditableTarget: true,
+    allowRepeat: true,
   }),
   command({
     id: 'terminal.tab.previous',
@@ -1045,6 +1060,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['terminal'],
     defaultKeybindings: ['Meta+Shift+['],
     allowInEditableTarget: true,
+    allowRepeat: true,
   }),
   // Stop acts on the active workspace's live terminal, so it needs one to
   // exist. It kills a session, so it ships without a default key.

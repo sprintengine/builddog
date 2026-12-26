@@ -801,3 +801,17 @@ test('a key typed with AltGr off macOS is a character, not Primary+Alt', () => {
   const pressed = dispatcher.resolve({ key: 'e', code: 'KeyE', ctrlKey: true, altKey: true }, { ...context, now: 20 })
   assert.equal(pressed.kind === 'matched' ? pressed.commandId : null, 'pane.maximise', 'Ctrl+Alt+E still maximises')
 })
+
+test('the first key of a chord held down waits for the second, rather than being it', () => {
+  const dispatcher = new RendererCommandDispatcher()
+  const context = {
+    activeScopes: ['global'] as const,
+    platform: 'linux' as const,
+    commands: [
+      { id: 'demo.open', title: 'Open', category: 'Demo', scopes: ['global'], defaultKeybindings: ['G then O'] },
+    ] satisfies CommandContribution[],
+  }
+  assert.equal(dispatcher.resolve({ key: 'g', code: 'KeyG' }, { ...context, now: 0 }).kind, 'pending')
+  assert.equal(dispatcher.resolve({ key: 'g', code: 'KeyG', repeat: true }, { ...context, now: 300 }).kind, 'pending')
+  assert.equal(dispatcher.resolve({ key: 'o', code: 'KeyO' }, { ...context, now: 500 }).kind, 'matched')
+})

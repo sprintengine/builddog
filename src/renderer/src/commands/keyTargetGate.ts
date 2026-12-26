@@ -1,4 +1,5 @@
 import { isEditableTarget, isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../utils/keyboard'
+import { getCommandDefinition } from './commandRegistry'
 import type { KeybindingPlatform } from './keybindings'
 
 // Duck-typed, like `isTerminalKeyTarget`, so it reads a bare target.
@@ -174,4 +175,25 @@ export function shellTakesChordFrom(
     return platform === 'darwin' || !isGlobalShortcutSuppressedTarget(target)
   }
   return true
+}
+
+/**
+ * What the shell does with a press that matched a command: runs it, leaves the
+ * key to the surface it was pressed in, or swallows it.
+ *
+ * A held key repeats, and a repeat is not another ask: holding ⌘⇧S a moment
+ * too long would settle a chat and bring it back, and ⌘W would close the next
+ * tab too. A repeat is swallowed, so that nothing else takes it either, unless
+ * the command is one that steps. A key that a composer resolves itself goes on
+ * to it, repeats and all.
+ */
+export function shellAnswerTo(
+  commandId: string,
+  event: GatedPress & { target?: EventTarget | null; repeat?: boolean },
+  platform: KeybindingPlatform,
+): 'run' | 'leave' | 'swallow' {
+  if (!shellTakesChordFrom(commandId, event.target, platform, event)) return 'leave'
+  const command = getCommandDefinition(commandId)
+  if (event.repeat && !command?.allowRepeat && command?.handledBy !== 'composer') return 'swallow'
+  return 'run'
 }

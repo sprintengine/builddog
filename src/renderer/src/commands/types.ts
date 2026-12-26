@@ -92,4 +92,9 @@ export type CommandDefinition = Omit<CommandContribution, 'scopes'> & {
    * and the window runs nothing.
    */
   handledBy?: 'panel' | 'composer'
+  /**
+   * Holding the key runs the command again and again: for one that takes a
+   * step, such as the next chat. Every other command runs once for each press.
+   */
+  allowRepeat?: boolean
 }
