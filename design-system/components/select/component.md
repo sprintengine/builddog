@@ -75,8 +75,10 @@ state indicator — the visible popup is the state.
 | Option selected | Trailing check in `accent.primary` (accent as ink — inside the budget)          |
 | Option disabled | 45% opacity, `not-allowed`; skipped by every keyboard path                      |
 
-Active follows the keyboard _and_ the pointer — `mouseenter` moves it, so there
-is never one row highlighted by hover and a different one by arrow keys.
+Active follows the keyboard _and_ the pointer — a pointer that moves over a row
+moves it, so there is never one row highlighted by hover and a different one by
+arrow keys. Not `mouseenter`: a list that scrolls under a still pointer would
+take the active row away from the keyboard.
 
 ## Keyboard
 
