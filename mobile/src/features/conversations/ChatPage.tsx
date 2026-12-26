@@ -132,7 +132,9 @@ export function ChatPage({
           meta: diff
             ? diff.added !== null && diff.removed !== null
               ? `+${diff.added} −${diff.removed}`
-              : plural(diff.files, "file")
+              : diff.files > 0
+                ? plural(diff.files, "file")
+                : null
             : null,
           live: activity.editing,
           ...(onOpenChanges ? { onPress: leaveFor(onOpenChanges) } : {}),
