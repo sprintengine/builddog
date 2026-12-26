@@ -450,7 +450,12 @@ function LaneConversation({
             onRefusal={setSendRefusal}
           />
         ) : (
-          <SubagentBlockedBar why={delivery.why} parentName={parentName} onGoToParent={onBack} />
+          <SubagentBlockedBar
+            why={delivery.why}
+            readOnly={delivery.readOnly}
+            parentName={parentName}
+            onGoToParent={onBack}
+          />
         )}
       </div>
     </>

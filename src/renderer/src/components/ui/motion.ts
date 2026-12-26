@@ -183,6 +183,23 @@ export function rowKeys(children: ReactNode): string[] {
 
 type RowPlace = { top: number; left: number; width: number; height: number }
 
+function rowPlaces(list: HTMLElement, foot: boolean): Map<HTMLElement, RowPlace> {
+  // Offsets, not window positions: a list that was scrolled has not moved.
+  const origin = foot ? list.offsetHeight : 0
+  const rows = new Map<HTMLElement, RowPlace>()
+  for (const row of Array.from(list.children)) {
+    if (!(row instanceof HTMLElement) || row.hasAttribute(LEAVING_ATTR)) continue
+    const own = row.offsetParent === list
+    rows.set(row, {
+      top: row.offsetTop - (own ? 0 : list.offsetTop) - origin,
+      left: row.offsetLeft - (own ? 0 : list.offsetLeft),
+      width: row.offsetWidth,
+      height: row.offsetHeight,
+    })
+  }
+  return rows
+}
+
 /**
  * Rows of a list arriving, leaving and making room. The rows are the direct
  * children of `ref`, and `keys` names them in order: a new row fades in, a row
@@ -197,41 +214,38 @@ export function useListMotion(
   { foot = false, still = false }: { foot?: boolean; still?: boolean } = {},
 ): void {
   const signature = keys.join('\n')
-  const seen = useRef<{ signature: string; rows: Map<HTMLElement, RowPlace> } | null>(null)
-  // After every commit, not only when the keys change: what moves next moves
-  // from where the rows stand by then.
+  const count = keys.length
+  const seen = useRef<Map<HTMLElement, RowPlace> | null>(null)
+  // Measured as the rows change and as the list is resized, not after every
+  // render: a list beside a reply that streams is rendered with each token, and
+  // reading a place there lays the whole pane out again.
   useLayoutEffect(() => {
     const list = ref.current
     const before = seen.current
-    if (!list || still || keys.length > MAX_MOVING_ROWS || !motionAllowed()) {
-      seen.current = null
-      return
-    }
-    // Offsets, not window positions: a list that was scrolled has not moved.
-    const origin = foot ? list.offsetHeight : 0
-    const rows = new Map<HTMLElement, RowPlace>()
-    for (const row of Array.from(list.children)) {
-      if (!(row instanceof HTMLElement) || row.hasAttribute(LEAVING_ATTR)) continue
-      const own = row.offsetParent === list
-      rows.set(row, {
-        top: row.offsetTop - (own ? 0 : list.offsetTop) - origin,
-        left: row.offsetLeft - (own ? 0 : list.offsetLeft),
-        width: row.offsetWidth,
-        height: row.offsetHeight,
-      })
-    }
-    seen.current = { signature, rows }
-    if (!before || before.signature === signature) return
+    seen.current = null
+    if (!list || still || count > MAX_MOVING_ROWS) return
+    const rows = rowPlaces(list, foot)
+    seen.current = rows
+    // What moves next moves from where the rows stand by then.
+    const resized =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            seen.current = rowPlaces(list, foot)
+          })
+    resized?.observe(list)
+    const stop = () => resized?.disconnect()
+    if (!before || !motionAllowed()) return stop
     const timing = { duration: MOTION_NORMAL_MS, easing: MOTION_EASE }
     for (const [row, place] of rows) {
-      const was = before.rows.get(row)
+      const was = before.get(row)
       if (!was) row.animate([{ opacity: 0 }, { opacity: 1 }], timing)
       else if (was.top !== place.top) {
         row.animate([{ transform: `translateY(${was.top - place.top}px)` }, { transform: 'none' }], timing)
       }
     }
     const box = list.getBoundingClientRect()
-    for (const [row, place] of before.rows) {
+    for (const [row, place] of before) {
       if (row.isConnected) continue
       const pinned = new DOMRect(
         box.left + place.left,
@@ -241,5 +255,6 @@ export function useListMotion(
       )
       playExit(row, { parent: list, opacity: '1', scrolled: [], pinned }, 'fade')
     }
-  })
+    return stop
+  }, [ref, signature, count, foot, still])
 }

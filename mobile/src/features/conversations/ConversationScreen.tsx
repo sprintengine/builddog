@@ -137,7 +137,7 @@ import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
 import { failedMessageAgain, latestFailedRow, ownMessageWaits } from "./failedTurn";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
-import { LOST_REQUEST_SENTENCE, requestIsGone } from "./sendRules";
+import { goneRequests, LOST_REQUEST_SENTENCE } from "./sendRules";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
 import { SendTimeSheet, SendTimeTag } from "../scheduled/ScheduleSheet";
 import { scheduledMessageStatus } from "../scheduled/scheduledMessages";
@@ -892,11 +892,9 @@ export function ConversationScreen({
   const pending = docked[requestIndex];
   // The desktop lost the chat's session, and every request in it went too. The
   // turn went with them, so nothing here works or waits for an answer: words
-  // sent now are a new message. The next turn clears them. A question that no
-  // turn waits on would outlast it, so that one speaks only for itself.
-  const requestsGone = chat.pending.some(
-    (item) => item.entry.blocking !== false && requestIsGone(chat.actionErrors[item.id]),
-  );
+  // sent now are a new message. The next turn clears them.
+  const gone = goneRequests(chat.pending, chat.actionErrors);
+  const requestsGone = gone.size > 0;
   // What words sent now answer: the request on show, else the question that
   // the agent waits on.
   const wordsAnswer = requestsGone ? undefined : (pending ?? questions.find(declinedWithWords));
@@ -2320,11 +2318,11 @@ export function ConversationScreen({
                   key={item.id}
                   pending={item}
                   command={command}
-                  enabled={canAct && !requestsGone && !chat.pendingActionIds.has(item.id)}
+                  enabled={canAct && !gone.has(item.id) && !chat.pendingActionIds.has(item.id)}
                   agentName={agentName}
                   // Said once: on the request over the composer, where there is one.
-                  error={requestsGone ? (pending ? undefined : LOST_REQUEST_SENTENCE) : chat.actionErrors[item.id]}
-                  gone={requestsGone}
+                  error={gone.has(item.id) ? (pending ? undefined : LOST_REQUEST_SENTENCE) : chat.actionErrors[item.id]}
+                  gone={gone.has(item.id)}
                   onWriteMessage={pending ? undefined : writeMessage}
                   plans={chat.offers.plans}
                   chat={stepChat}

@@ -580,9 +580,15 @@ export function useComposerContextPicker({
   useEffect(() => {
     if (browsedAt !== null && detected === null) setBrowsedAt(null)
   }, [browsedAt, detected])
-  const [commandIndex, setCommandIndex] = useState(0)
-  useEffect(() => setCommandIndex(0), [commandQuery])
-  const activeCommand = Math.min(commandIndex, Math.max(0, commandRows.length - 1))
+  // The row moved to, by its key: the skills can land in the list after it has
+  // opened, and the highlight stays on its row. Null, or gone, is the first row.
+  const [commandKey, setCommandKey] = useState<string | null>(null)
+  useEffect(() => setCommandKey(null), [commandQuery])
+  const activeCommand = Math.max(
+    0,
+    commandRows.findIndex((row) => row.key === commandKey),
+  )
+  const highlightCommand = useCallback((index: number) => setCommandKey(commandRows[index]?.key ?? null), [commandRows])
   const commandOpen = trigger?.kind === 'slash'
   const onOpenCommands = commandMenu?.onOpen
   const commandTokenStart = commandOpen ? trigger.range.start : null
@@ -624,7 +630,7 @@ export function useComposerContextPicker({
         const delta = event.key === 'ArrowUp' ? -1 : 1
         // The command list wraps, as a short menu does; the skill and file
         // lists stop at their ends.
-        if (commands) setCommandIndex((activeCommand + delta + count) % count)
+        if (commands) highlightCommand((activeCommand + delta + count) % count)
         else picker?.moveSelection(delta)
       } else if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && highlighted) {
         if (commands) pickCommand(commandRows[activeCommand])
@@ -644,7 +650,7 @@ export function useComposerContextPicker({
       event.stopPropagation()
       return true
     },
-    [activeCommand, commandRows, dismiss, pickCommand, trigger],
+    [activeCommand, commandRows, dismiss, highlightCommand, pickCommand, trigger],
   )
   const picker =
     trigger?.kind === 'mention' || trigger?.kind === 'pull-request' ? (
@@ -695,7 +701,7 @@ export function useComposerContextPicker({
         query={trigger.query}
         status={commandMenu.status}
         skills={slashSkills}
-        onActiveIndexChange={setCommandIndex}
+        onActiveIndexChange={highlightCommand}
         onPick={pickCommand}
         onDismiss={dismiss}
       />

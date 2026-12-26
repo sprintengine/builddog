@@ -90,6 +90,9 @@ export type TerminalSession = {
   // exit path stamp `stalled`/`exited`/`failed`. Never derived from output
   // timing. Absent for plain terminals. See agent-state.ts.
   agentState?: AgentState
+  // The launch carried a first message, on the command line or to be typed in,
+  // and no hook has reported a turn yet. See the snapshot field.
+  firstMessagePending?: boolean
   // The last prompt the person submitted to this session, from the reporter's
   // `UserPromptSubmit` frame. Drives the terminal tab's hover preview ("what was
   // I working on here?") and names a new chat after its first real prompt.
@@ -1085,6 +1088,7 @@ export function getTerminalSnapshotBase(session: TerminalSession): TerminalSessi
     // watchdog and pty lifecycle). Nothing is guessed from output timing, and
     // plain terminals carry none.
     agentState: session.agentState,
+    ...(session.firstMessagePending ? { firstMessagePending: true as const } : {}),
     lastPrompt: session.lastPrompt,
     activeSubagents: session.backgroundWork ?? 0,
     // The status-line forwarder's reading, or null for a session whose CLI has

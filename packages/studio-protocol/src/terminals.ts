@@ -263,6 +263,9 @@ export type TerminalSessionSnapshot = {
   // sessions whose CLI emits no hooks (the legacy idle-timer `activity` above
   // remains the floor). `source` distinguishes hook truth from inference.
   agentState?: TerminalAgentState
+  // Launched with a first message that its agent has not been heard to start on
+  // yet. Its `activity` is idle until then, but ending it would lose the message.
+  firstMessagePending?: true
   // The last prompt submitted to this session. Absent for plain terminals and
   // for CLIs whose reporter does not forward one.
   lastPrompt?: SessionPrompt

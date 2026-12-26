@@ -77,11 +77,11 @@ test('a turn is in progress while a chat starts, runs or waits on the person', (
   assert.equal(conversationTurnOpen(summary('ready')), false)
 })
 
-test('an agent terminal is held from being ended mid-turn and while it starts', () => {
+test('an agent terminal is held from being ended mid-turn and while its first message is on its way', () => {
   const idle = { kind: 'idle' }
   assert.equal(terminalAgentWorking({ processAlive: true, activity: { kind: 'working' } }), true)
-  // At rest by its activity, but its first message may be on its way to it.
-  assert.equal(terminalAgentWorking({ processAlive: true, activity: idle, agentState: { phase: 'starting' } }), true)
-  assert.equal(terminalAgentWorking({ processAlive: true, activity: idle, agentState: { phase: 'stalled' } }), false)
-  assert.equal(terminalAgentWorking({ processAlive: false, agentState: { phase: 'starting' } }), false)
+  assert.equal(terminalAgentWorking({ processAlive: true, activity: idle, firstMessagePending: true }), true)
+  // At an empty prompt, asked nothing.
+  assert.equal(terminalAgentWorking({ processAlive: true, activity: idle }), false)
+  assert.equal(terminalAgentWorking({ processAlive: false, firstMessagePending: true }), false)
 })

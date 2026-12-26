@@ -6616,6 +6616,7 @@ function ConversationChatBodyAt({
               {binding.subagent?.blocked ? (
                 <SubagentBlockedBar
                   why={binding.subagent.blocked}
+                  readOnly
                   parentName={binding.subagent.parentName}
                   onGoToParent={binding.subagent.onGoToParent}
                 />

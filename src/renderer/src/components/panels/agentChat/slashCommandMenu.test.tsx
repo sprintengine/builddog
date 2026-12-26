@@ -272,6 +272,12 @@ test('a skill the CLI lists itself is listed once, and a skill is offered anywhe
   const keys = (query: string, opens = true) => slashMenuRows(commands, skills, query, opens).map((row) => row.key)
   expect(keys('')).toEqual(['cli:compact', 'skill:design-review', 'attach:notes'])
   expect(keys('', false)).toEqual(['skill:design-review', 'attach:notes'])
+  // Later in a message a path is not a search: only the start of a word finds one.
+  const mid = (query: string) =>
+    slashMenuRows([command('templates', 'skill')], [skill('Template'), skill('Page Template')], query, false)
+  expect(mid('tmp')).toEqual([])
+  expect(mid('plate')).toEqual([])
+  expect(mid('temp').map((row) => row.key)).toEqual(['attach:template', 'skill:templates', 'attach:page-template'])
   // The group with the closest name leads, so Enter picks it.
   expect(slashMenuRows([command('list-notes')], skills, 'notes', true).map((row) => row.key)).toEqual([
     'attach:notes',

@@ -61,6 +61,8 @@ export function usePickerView(providers: readonly PickerProvider[], selection: P
     rows,
     searching,
     railed: providers.find((provider) => provider.cli === filter) ?? providers[0] ?? null,
+    /** Has a provider's page under the search, for when it is cleared. */
+    turnTo: setFilter,
     /** Goes to a provider, and leaves a search. */
     show: (cli: string | null) => {
       setFilter(cli);

@@ -773,13 +773,13 @@ read-only, under the desktop's note ("Claude Code · model is set once the
 chat starts").
 
 The permission chip names the chat's preset: Manual, Auto, Bypass or Own
-settings, which is the desktop's No flag in words that say what it does. A desktop that advertises
+settings, in the desktop's own words. A desktop that advertises
 `conversation-permission-modes` runs all four, and the sheet offers the ones
 the chat's provider lists (New offers the ones the chosen CLI lists). Where
 nothing is listed, a preset the CLI's chat cannot run is left out: Manual for
-Cursor, which edits without asking. One that
-does not runs only Bypass and No flag and reads Manual or Auto as No flag, so
-only those two are offered there. A desktop that advertises
+Cursor, which edits without asking. One that does not runs only Bypass and Own
+settings, and reads Manual or Auto as Own settings, so only those two are
+offered there. A desktop that advertises
 `conversation-plans` takes a plan's answer as `resolvePlan`; one that does not takes
 it as an approval.
 

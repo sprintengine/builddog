@@ -2207,6 +2207,7 @@ function runAgentStallCheck(session: TerminalSession): void {
   if (decision.action !== 'stalled') return
 
   session.agentState = { phase: 'stalled', since: Date.now(), source: 'lifecycle' }
+  session.firstMessagePending = false
   // A live background agent keeps the parent's pane spinning, so a quiet pane
   // means nothing is outstanding: whatever the count says, it has drifted (a
   // lost SubagentStop), and left alone it would hold every future Stop.
@@ -2621,6 +2622,10 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
 
   const previousPhase = session.agentState?.phase
   session.agentState = { phase: resolution.phase, since: frame.ts, source: 'hook' }
+  // Any word past its start says that the agent has read its first message, or
+  // that something other than that message holds it.
+  const firstMessageArrived = session.firstMessagePending === true && resolution.phase !== 'starting'
+  if (firstMessageArrived) session.firstMessagePending = false
   // The CLI's own hook says it is up; a first message waiting on it can go
   // once the screen is quiet.
   session.deferredPrompt?.observeHookFrame()
@@ -2667,10 +2672,11 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   // A session start in the middle of a turn, from the same conversation, is the
   // CLI compacting its context: the turn goes on, and no prompt will say so. A
   // CLI started again after it died mid-turn is a turn that is over; it says so
-  // with a new session id, or the stall watch does.
+  // with a new session id, or the stall watch does. Read off the activity, since
+  // a first compaction has already left the phase at `starting`.
   const turnGoesOn =
     resolution.phase === 'starting' &&
-    (previousPhase === 'thinking' || previousPhase === 'tool_use') &&
+    session.activity.kind === 'working' &&
     !!frame.sessionId &&
     frame.sessionId === session.cliSessionId
   // Capture the agent's own session id within its CLI/harness (Claude's equals
@@ -2719,6 +2725,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   if (
     (activityChanged ||
       attentionChanged ||
+      firstMessageArrived ||
       cliSessionIdChanged ||
       promptChanged ||
       fileChange ||
@@ -2840,8 +2847,11 @@ function armDeferredPrompt(session: TerminalSession, text: string, personText: s
       // The hand-back is what the person wrote, not what the launch would have
       // typed: for a CLI whose host context rides the prompt, that also carries
       // the whole host-context document.
-      if (outcome.kind === 'abandoned')
+      if (outcome.kind === 'abandoned') {
         reportUndeliveredPrompt(session, personText?.trim() ? personText : text, outcome.reason)
+        session.firstMessagePending = false
+        if (terminals.get(session.sessionId) === session) broadcastTerminalSessionsChanged(session)
+      }
     },
   })
 }
@@ -3647,6 +3657,10 @@ async function spawnTerminalNow(
       hostContextPath,
       ...(launchPromptPath ? { launchPromptPath } : {}),
       ...(channelToken ? { channelToken } : {}),
+    }
+    // A resume never sends the first message a second time.
+    if (sessionKind === 'agent' && !shellOnly && !resume && initialPrompt?.trim()) {
+      terminalSession.firstMessagePending = true
     }
     if (deferredPrompt) armDeferredPrompt(terminalSession, deferredPrompt, initialPrompt)
     unowned = undefined

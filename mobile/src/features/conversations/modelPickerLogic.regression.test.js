@@ -22,6 +22,7 @@ const {
   effortLabel,
   effortStops,
   initialPickerFilter,
+  pickControlsShown,
   keptEffort,
   meaningfulModelId,
   modelFamilies,
@@ -448,4 +449,15 @@ test("a stored file that is not picks reads as none", () => {
   assert.deepEqual(normalizeModelPicks({ a: { cli: "" }, b: "x", c: { cli: "codex", model: 3 } }), {
     c: { cli: "codex", model: null, effort: null },
   });
+});
+
+test("effort, speed and access are drawn beside the pick, not on a page they are not about", () => {
+  const at = (over) =>
+    pickControlsShown({ onLead: false, searching: false, page: "claude-code", selection: { cli: null, model: null }, ...over });
+  assert.equal(at({}), false, "the desktop's default is not Claude Code");
+  assert.equal(at({ onLead: true }), true);
+  assert.equal(at({ searching: true }), true);
+  assert.equal(at({ selection: { cli: "claude-code", model: null } }), true);
+  assert.equal(at({ selection: { cli: "codex", model: null } }), false);
+  assert.equal(at({ page: null }), false);
 });

@@ -57,6 +57,7 @@ export type SettlementTerminal = {
   processAlive: boolean
   activity?: { kind: string }
   agentState?: { phase?: string }
+  firstMessagePending?: boolean
   lastTurnEndedAt?: number | null
 }
 
@@ -67,6 +68,7 @@ function terminalReading(session: SettlementTerminal): string {
     session.processAlive ? 1 : 0,
     session.activity?.kind ?? '',
     session.agentState?.phase ?? '',
+    session.firstMessagePending ? 1 : 0,
     session.lastTurnEndedAt ?? '',
   ].join('|')
 }

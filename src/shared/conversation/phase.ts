@@ -90,14 +90,15 @@ export function conversationSessionWorking(summary: ConversationSessionSummary):
  * a stamp of `working` outlives a pty that was suspended or killed mid-turn,
  * so it counts only while the process is alive.
  *
- * What asks is about to end the chat's processes, so an agent that is still
- * starting counts too, though no list calls it working: its first message may
- * be on its way to it.
+ * One launched with a message that it has not started on yet counts too, since
+ * ending it would lose the message. One that has been asked nothing sits idle at
+ * an empty prompt and does not. The window's Settle and Snooze and the server's
+ * both ask this, so a button is never offered that the server then refuses.
  */
 export function terminalAgentWorking(session: {
   processAlive: boolean
   activity?: { kind: string }
-  agentState?: { phase?: string }
+  firstMessagePending?: boolean
 }): boolean {
-  return session.processAlive && (session.activity?.kind === 'working' || session.agentState?.phase === 'starting')
+  return session.processAlive && (session.activity?.kind === 'working' || session.firstMessagePending === true)
 }

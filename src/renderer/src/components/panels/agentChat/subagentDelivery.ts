@@ -17,7 +17,8 @@ import { copy } from '../../../../../shared/copy'
 // not: the CLI refuses it as cancelled. Nothing proved a failed agent, or one
 // whose end was never recorded, so those get the bar too.
 
-export type SubagentDelivery = { kind: 'box' } | { kind: 'bar'; why: string }
+/** `readOnly`: nothing here can be messaged, so the parent is not the way round it either. */
+export type SubagentDelivery = { kind: 'box' } | { kind: 'bar'; why: string; readOnly?: true }
 
 export type LaneDeliveryFacts = {
   /** This view may drive the chat: false for a pairing that may only follow it. */
@@ -37,7 +38,8 @@ export type LaneDeliveryFacts = {
 }
 
 export function laneDelivery(lane: TranscriptToolEntry, facts: LaneDeliveryFacts): SubagentDelivery {
-  if (!facts.operate) return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.thisPairingLetsYouRead }
+  if (!facts.operate)
+    return { kind: 'bar', why: copy.panels.agentChat.subagentDelivery.thisPairingLetsYouRead, readOnly: true }
   if (!facts.transportRelays)
     return {
       kind: 'bar',

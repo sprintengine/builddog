@@ -219,7 +219,7 @@ const COMMANDS: CommandMenuInput['commands'] = [
   { name: 'deploy', description: 'Ship the current branch', source: 'skill' },
 ]
 
-async function mountCommandPicker(skills: WorkspaceSkill[] = []) {
+async function mountCommandPicker(skills: WorkspaceSkill[] | Promise<WorkspaceSkill[]> = []) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const globals = {
@@ -236,7 +236,7 @@ async function mountCommandPicker(skills: WorkspaceSkill[] = []) {
     IS_REACT_ACT_ENVIRONMENT: true,
   }
   Object.assign(globalThis, globals)
-  Object.assign(dom.window, { api: { workspaceSkillsList: async () => ({ ok: true, skills }) } })
+  Object.assign(dom.window, { api: { workspaceSkillsList: async () => ({ ok: true, skills: await skills }) } })
   dom.window.HTMLElement.prototype.scrollIntoView = () => undefined
   installStudioLoopback(dom.window as unknown as { api: Record<string, unknown> })
   const { act, createElement } = await import('react')
@@ -375,6 +375,25 @@ test('/ lists the skills after the commands: one is attached, and Browse opens t
       start: 4,
       end: 11,
     })
+  } finally {
+    await menu.unmount()
+  }
+})
+
+test('skills that land in the open menu leave the highlight on its row', async () => {
+  let answer = (_skills: WorkspaceSkill[]): void => {}
+  const menu = await mountCommandPicker(new Promise((resolve) => (answer = resolve)))
+  try {
+    await menu.render('/de')
+    const { act } = await import('react')
+    // "Choose the model" and /deploy: the second one is highlighted.
+    await menu.key('ArrowDown')
+    const chosen = menu.highlighted()!.textContent
+    await act(async () =>
+      answer([{ id: 'de', name: 'De', source: 'custom', harnesses: [], installState: 'installed' }]),
+    )
+    await vi.waitFor(() => expect(menu.options()[0]!.textContent).toBe('De'))
+    expect(menu.highlighted()?.textContent).toBe(chosen)
   } finally {
     await menu.unmount()
   }

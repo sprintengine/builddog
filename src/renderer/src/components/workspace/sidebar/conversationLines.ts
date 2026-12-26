@@ -1,7 +1,11 @@
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { replyPreviewText } from '../../../../../shared/conversation/replyPreview'
-import { conversationSummaryPhase, type ConversationPhase } from '../../../../../shared/conversation/phase'
+import {
+  conversationSummaryPhase,
+  terminalAgentWorking,
+  type ConversationPhase,
+} from '../../../../../shared/conversation/phase'
 import { layoutHasAgentTab } from '../../../utils/launchedAgentProjection'
 import { labelForCliRuntime } from '../newWorkspace/cliRuntimeOptions'
 import type { Activity } from './rowStyle'
@@ -146,7 +150,7 @@ export function workspaceIsWorking(
 ): boolean {
   const shellPrinting = terminals.some((session) => session.kind !== 'agent' && isSessionWorking(session))
   if (activity === 'working' && !shellPrinting) return true
-  if (terminals.some((session) => session.kind === 'agent' && isSessionWorking(session))) return true
+  if (terminals.some((session) => session.kind === 'agent' && terminalAgentWorking(session))) return true
   return conversations.some(
     (summary) =>
       (summary.backgroundAgents ?? 0) > 0 || conversationPhaseActivity(conversationSummaryPhase(summary)) === 'working',
