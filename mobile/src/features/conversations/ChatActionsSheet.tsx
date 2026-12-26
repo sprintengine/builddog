@@ -3,6 +3,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { SearchField } from "../../components/SearchField";
 
+import { iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
@@ -28,6 +29,8 @@ import { ActionsGlyph, CompactGlyph, ForkChatGlyph, HandOffGlyph, RewindChatGlyp
 // box; on the phone it is a page of the same pop-out (`ComposerOptionsPopout`).
 
 const words = copy.panels.agentChat.chatActions;
+// Shorter where the phone's pop-out is narrower than the desktop's card.
+const phoneWords = copy.phone.conversations.chatActions;
 
 /** What the "+"'s This chat group reads and does. */
 export type PhoneThisChat = {
@@ -61,15 +64,15 @@ export function chatActionsPageTitle(page: ChatActionsPage): string {
 function ActionGlyph({ id, color }: { id: ChatActionId; color: string }) {
   switch (id) {
     case "compact":
-      return <CompactGlyph color={color} />;
+      return <CompactGlyph color={color} size={iconSize.sm} />;
     case "handoff":
-      return <HandOffGlyph color={color} />;
+      return <HandOffGlyph color={color} size={iconSize.sm} />;
     case "fork":
-      return <ForkChatGlyph color={color} />;
+      return <ForkChatGlyph color={color} size={iconSize.sm} />;
     case "rewind":
-      return <RewindChatGlyph color={color} />;
+      return <RewindChatGlyph color={color} size={iconSize.sm} />;
     default:
-      return <ActionsGlyph color={color} />;
+      return <ActionsGlyph color={color} size={iconSize.sm} />;
   }
 }
 
@@ -116,8 +119,9 @@ export function ThisChatGroup({
         />
       ))}
       <SheetOption
-        icon={<ActionsGlyph color={colors.textMuted} />}
-        label={words.allActions}
+        icon={<ActionsGlyph color={colors.textMuted} size={iconSize.sm} />}
+        label={phoneWords.allActions}
+        readAs={words.allActions}
         onPress={() => {
           model.onOpenActions();
           onPage("actions");
@@ -149,7 +153,7 @@ export function ChatActionsPageView({
       <View>
         {/* A few actions need no search; an agent's commands run to dozens. */}
         {model.commands.length > 0 ? (
-          <SearchField onChangeText={setQuery} placeholder={words.search} value={query} />
+          <SearchField onChangeText={setQuery} placeholder={phoneWords.search} value={query} />
         ) : null}
         {rows.actions.map((id) => {
           const waits = (id === "fork" || id === "rewind") && model.running;
@@ -172,6 +176,8 @@ export function ChatActionsPageView({
         {rows.commands.length > 0 && rows.actions.length > 0 ? <View style={styles.gap} /> : null}
         {rows.commands.map((command) => (
           <SheetOption
+            // A command has no mark of its own; its name lines up with the actions'.
+            icon={<View style={styles.noMark} />}
             key={command.name}
             label={`/${command.name}`}
             onPress={() => {
@@ -191,7 +197,6 @@ export function ChatActionsPageView({
     return <Text style={styles.lead}>{words.noMessagesYet}</Text>;
   // Read as the page opens: a page open across midnight keeps its words.
   const now = Date.now();
-  const phoneWords = copy.phone.conversations.chatActions;
   return (
     <View>
       {model.messages.map((message) => {
@@ -232,6 +237,7 @@ const createStyles = ({ colors }: Theme) =>
     gap: {
       height: space.sm,
     },
+    noMark: { width: iconSize.sm },
     lead: {
       ...typography.meta,
       color: colors.textMuted,

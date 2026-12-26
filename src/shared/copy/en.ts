@@ -9403,6 +9403,8 @@ export const en = {
       },
       // mobile/src/features/conversations/ChatActionsSheet.tsx (the action names are the desktop's)
       chatActions: {
+        allActions: 'All actions',
+        search: 'Search actions',
         disconnectedBeforeAnswering:
           'The desktop disconnected before answering. It may have worked, so check the chat before trying again.',
         refused: 'The desktop couldn’t do that.',
