@@ -815,12 +815,15 @@ messages can be removed before transmission. A message queued behind a running
 turn still goes when the person leaves the chat: the screen hands what it has
 unsent to a stream with no screen (`queuedSendCourier.ts`), which offers it as
 the turn ends and closes once each message is taken or refused. Opening the
-chat again takes them back first. A refused one stays queued, and the chat's
-screen shows the desktop's reason when it is next opened. The app being
+chat again takes them back first. A refused one is kept with the desktop's
+reason, which the chat's screen shows when it is next opened. The app being
 closed altogether still holds them until the chat is opened, and then offers
 only what the rule below allows. A message over the desktop's size
 limit is refused before it is queued, and a send the desktop refuses is shown
-as not sent, with the reason, until it is removed. The cache is bounded and
+as not sent, with the reason, and kept across leaving the chat and closing the
+app. It is never offered again by itself: **Send again** sends it as a new
+message, **Edit** puts its words, photos and files back in the box, and
+**Remove** lets it go. The cache is bounded and
 does not store credentials or image bytes.
 
 ### What an agent showed you

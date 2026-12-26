@@ -9688,6 +9688,7 @@ export const en = {
         showInFull: 'Show in full',
         remove: 'Remove',
         sendNow: 'Send now',
+        sendAgain: 'Send again',
         discard: 'Discard',
         working: 'Working',
         seeSubagents: 'See subagents',

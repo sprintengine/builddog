@@ -978,22 +978,24 @@ export function ConversationScreen({
     void queue("/compact", []).catch((error: Error) => chat.setNotice(error.message));
   // A message's words, back in the box after what is typed there.
   const returnToBox = (words: string) => setText((typed) => (typed.trim() ? `${typed}\n${words}` : words));
+  const messageToBox = (item: { text: string; uploads?: string[] }) => {
+    returnToBox(item.text);
+    setUploads((previous) => [
+      ...previous,
+      ...(item.uploads ?? [])
+        .filter((id) => !previous.some((upload) => upload.id === id))
+        .map((id, index) => {
+          const name = sentFileName(id);
+          return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
+        }),
+    ]);
+  };
   // Edit takes a queued message back into the composer, images included, and
   // withdraws it: it is sent again only when sent again.
   const editQueued = (item: { commandId: string; text: string; uploads: string[] }) => {
     void Promise.resolve(chat.cancelQueued(item.commandId))
       .then(() => {
-        if (!mounted.current) return;
-        returnToBox(item.text);
-        setUploads((previous) => [
-          ...previous,
-          ...item.uploads
-            .filter((id) => !previous.some((upload) => upload.id === id))
-            .map((id, index) => {
-              const name = sentFileName(id);
-              return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
-            }),
-        ]);
+        if (mounted.current) messageToBox(item);
       })
       .catch((error: Error) => chat.setNotice(error.message));
   };
@@ -2101,11 +2103,33 @@ export function ConversationScreen({
                           : pendingLine(item, Date.now())}
                       </Text>
                       {item.failed !== undefined ? (
-                        <PrimaryButton
-                          label={appCopy.phone.conversations.conversationScreen.remove}
-                          variant="ghost"
-                          onPress={() => chat.dismissFailed(item.commandId)}
-                        />
+                        <View style={styles.metaLine}>
+                          {canOperate ? (
+                            <>
+                              <PrimaryButton
+                                label={appCopy.phone.conversations.conversationScreen.sendAgain}
+                                variant="ghost"
+                                onPress={() =>
+                                  void chat.sendAgain(item.commandId).catch((error: Error) => chat.setNotice(error.message))
+                                }
+                              />
+                              <PrimaryButton
+                                label={appCopy.phone.conversations.conversationScreen.edit}
+                                variant="ghost"
+                                onPress={() => {
+                                  chat.dismissFailed(item.commandId);
+                                  messageToBox(item);
+                                  messageBox.current?.focus();
+                                }}
+                              />
+                            </>
+                          ) : null}
+                          <PrimaryButton
+                            label={appCopy.phone.conversations.conversationScreen.remove}
+                            variant="ghost"
+                            onPress={() => chat.dismissFailed(item.commandId)}
+                          />
+                        </View>
                       ) : item.stale ? (
                         // It waited while the phone was away and was not sent
                         // without asking (`queuedSends.ts`): the person says.
@@ -3139,7 +3163,7 @@ const createStyles = (theme: Theme) => {
     // A scheduled message in the tray: when it goes, then its words.
     scheduledRow: { ...typography.meta, color: colors.textDefault },
     scheduledWhen: { color: colors.textMuted, fontWeight: fontWeight.medium },
-    metaLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    metaLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs },
     // The divider and the row it stands above, a transcript's gap apart.
     unreadCell: { gap: space.lg },
     working: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },

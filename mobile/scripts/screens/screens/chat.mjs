@@ -39,6 +39,18 @@ export default [
     shows: /Ran npm run test:mobile/,
   },
   { name: 'chat-queued-failed', group, path, env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'queued-failed' }, shows: /Not sent/ },
+  {
+    name: 'chat-refused',
+    group,
+    path,
+    env: settled,
+    opens: 'View changed files',
+    run: async (phone) => {
+      await phone.type('Message', 'Try the pairing tests once more')
+      await phone.tap('Send')
+    },
+    shows: 'Send again',
+  },
   { name: 'chat-settled', group, path, env: settled, shows: 'View changed files' },
   { name: 'chat-asking', group, path, env: asking, shows: 'Permission needed' },
   { name: 'chat-asking-next', group, path, env: asking, opens: 'Permission needed', run: (phone) => phone.tap('Next request'), shows: '2 / 2' },

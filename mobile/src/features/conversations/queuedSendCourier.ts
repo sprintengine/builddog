@@ -20,9 +20,10 @@ import { queuedSendStale } from "./queuedSends";
 // offered, and which the stream does not offer again once the chat shows the
 // desktop sent it (`heldSendLanded`).
 //
-// A delivered message leaves the cache. A refused one stays there: the chat's
-// screen offers it again when next opened, under the same id, and shows the
-// desktop's reason beside it, as it does for a refusal it saw itself.
+// A delivered message leaves the cache. A refused one stays there with the
+// desktop's reason, which the chat's screen shows beside it when next opened,
+// as it does for a refusal it saw itself. Neither offers it again: the person
+// edits it, sends it again or removes it.
 //
 // Every message it carries waited while no screen showed it, so it keeps the
 // rule a reopened chat keeps (`queuedSends.ts`): one that waited too long, or
@@ -99,6 +100,7 @@ export function createQueuedSendCourier(deps: QueuedSendCourierDeps): QueuedSend
         const at = (deps.now ?? Date.now)();
         const pending: CachedConversation["pending"] = [];
         for (const item of cached?.pending ?? []) {
+          if (item.failed !== undefined) continue;
           if (!queuedSendStale(item, at)) pending.push(item);
           else if (item.stale !== true) keep(item.commandId, (entry) => ({ ...entry, stale: true }));
         }
@@ -138,7 +140,11 @@ export function createQueuedSendCourier(deps: QueuedSendCourierDeps): QueuedSend
               else if (frame.type === "event" && frame.event.type === "user_message") {
                 const commandId = frame.event.payload?.commandId;
                 if (typeof commandId === "string") settle([commandId], true);
-              } else if (frame.type === "commandResult") settle([frame.commandId], frame.ok);
+              } else if (frame.type === "commandResult") {
+                if (!frame.ok && unsettled.has(frame.commandId))
+                  keep(frame.commandId, (item) => ({ ...item, failed: frame.message }));
+                settle([frame.commandId], frame.ok);
+              }
             },
             onSendHeld(commandId, command, heldAfter) {
               keep(commandId, (item) => ({ ...item, command, heldAfter }));
