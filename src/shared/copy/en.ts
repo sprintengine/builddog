@@ -7293,6 +7293,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
       pictureViewer: {
+        savePicture: 'Save picture…',
         previous: 'Previous picture',
         next: 'Next picture',
         place: (at: number, of: number) => `${at} of ${of}`,
@@ -7677,10 +7678,11 @@ export const en = {
         askASideQuestion: 'Ask a side question',
         ask: 'Ask',
         sideQuestionsArenTAvailable: "Side questions aren't available here right now.",
+        askWithoutStoppingTheAgent: 'Ask a quick question about this chat',
         askAboutThisChat:
-          'Ask a quick question about this chat. The agent keeps working, and your question isn’t added to the chat.',
+          'It knows this whole chat. The agent keeps working, and your question isn’t added to the chat.',
         askAboutThisChatNotKept:
-          'Ask a quick question about this chat. The agent keeps working. Your question and its answer are gone once you close this.',
+          'It knows this whole chat. The agent keeps working. Your question and its answer are gone once you close this.',
         sideQuestion2: (question: unknown) => `Side question: ${question}`,
         calledOffBeforeItWas: 'Canceled before it was answered.',
         theSideQuestionWasNot: 'Your side question didn’t get an answer.',
@@ -8017,7 +8019,9 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/usageLimits.tsx
       usageLimits: {
         aheadOfPaceAtThis: 'At this rate, you’ll run out before it resets',
-        noUsageLimitsYetThey: 'No usage limits yet. They appear after you use a Claude or Codex subscription.',
+        noUsageLimitsYet: 'No usage limits yet',
+        theyAppearAfterYouUse:
+          'Sign in to Claude Code or Codex with a subscription and send a message. How much you have used shows here.',
         usageLimits: 'Usage limits',
         reset: 'Reset',
         limitReached: 'Limit reached',
@@ -19744,7 +19748,7 @@ export const en = {
           skillReader: {
             thisSkillListsNoFiles: 'This skill lists no files.',
             filesInThisSkill: 'Files in this skill',
-            entry: 'Entry',
+            startsHere: 'Starts here',
             couldNotBeRead: (path: unknown) => `Couldn’t read ${path}.`,
             tryAgain: 'Try again',
             fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,

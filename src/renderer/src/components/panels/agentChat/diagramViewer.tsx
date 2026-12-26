@@ -11,8 +11,8 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { scopeDiagramIds } from '../../../lib/diagram/mermaidDiagram'
-import { GhostButton, IconButton, Tooltip } from '../../ui'
-import { Modal, ModalHeader } from '../../ui/Modal'
+import { CloseIconButton, GhostButton, IconButton, Tooltip, TruncatedText } from '../../ui'
+import { Modal } from '../../ui/Modal'
 import { EnlargeGlyph, ZoomInGlyph, ZoomOutGlyph } from '../../ui/CodeBlockGlyphs'
 import {
   DIAGRAM_ZOOM_STEPS,
@@ -225,14 +225,19 @@ export function DrawingViewer({
     <div className="contents" {...SEALED}>
       <Modal open onClose={onClose} labelledBy={titleId} size="workbench" layout="panel">
         <div className="flex min-h-0 flex-1 flex-col">
-          <ModalHeader titleId={titleId} title={title} onClose={onClose} />
+          {/* One row: the title, what the viewer offers, and its ✕. */}
           <div
-            className="flex items-center gap-1 px-6 pb-2 pt-3"
+            className="flex items-center gap-1 px-6 pb-3 pt-4"
             role="toolbar"
             aria-label={appCopy.panels.agentChat.diagramViewer.zoom}
           >
+            <TruncatedText
+              as="h2"
+              id={titleId}
+              text={title}
+              className="min-w-0 flex-1 text-title font-semibold tracking-tight text-[color:var(--text-strong)]"
+            />
             {actions}
-            <span className="flex-1" />
             <Tooltip content={appCopy.panels.agentChat.diagramViewer.zoomOut}>
               <IconButton
                 size="sm"
@@ -268,6 +273,7 @@ export function DrawingViewer({
                 <ZoomInGlyph className="size-icon-sm" />
               </IconButton>
             </Tooltip>
+            <CloseIconButton size="md" aria-label={appCopy.ui.modal.close} onClick={onClose} className="ml-2" />
           </div>
           <div
             ref={scrollerRef}

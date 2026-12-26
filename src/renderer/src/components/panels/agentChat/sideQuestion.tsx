@@ -18,7 +18,7 @@ import type {
   ConversationSideQuestionExchange,
   ConversationSideQuestionResult,
 } from '../../../../../shared/conversation-runtime'
-import { GhostButton, InlineNotice, PrimaryButton, Textarea, Tooltip, WorkingMark } from '../../ui'
+import { EmptyState, GhostButton, InlineNotice, PrimaryButton, Textarea, Tooltip, WorkingMark } from '../../ui'
 import { ConversationGlyph } from '../../ui/ComposerGlyphs'
 import { Drawer } from '../../ui/Drawer'
 import { ConversationMarkdown } from './conversationLinks'
@@ -256,11 +256,14 @@ export function SideQuestionDrawer({
     >
       <Drawer.Body className="flex flex-col gap-4">
         {entries.length === 0 ? (
-          <p className="text-body leading-5 text-[color:var(--text-muted)]">
-            {kept
-              ? copy.panels.agentChat.sideQuestion.askAboutThisChat
-              : copy.panels.agentChat.sideQuestion.askAboutThisChatNotKept}
-          </p>
+          <EmptyState
+            title={copy.panels.agentChat.sideQuestion.askWithoutStoppingTheAgent}
+            body={
+              kept
+                ? copy.panels.agentChat.sideQuestion.askAboutThisChat
+                : copy.panels.agentChat.sideQuestion.askAboutThisChatNotKept
+            }
+          />
         ) : null}
         {entries.map((entry) => (
           <section key={entry.id} className="flex flex-col gap-2" data-side-question-entry={entry.id}>

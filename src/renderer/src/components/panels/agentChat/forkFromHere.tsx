@@ -151,7 +151,7 @@ function ForkFromHereButton({
   }
   return (
     <Tooltip content={running ? copy.panels.agentChat.forkFromHere.stopTheRunningTurnTo : tooltip}>
-      <span className={className}>
+      <span className={className} data-message-action="">
         <GhostButton size="inline" disabled={running || pending} onClick={() => void fork()}>
           {pending ? copy.panels.agentChat.forkFromHere.forking : copy.panels.agentChat.forkFromHere.forkFromHere}
         </GhostButton>
