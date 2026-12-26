@@ -41,6 +41,7 @@ export default [
   },
   { name: 'new-chat-starting', group, path: '/starting/dev_verify/command/MBP-M3/Fix%20the%20build%20on%20main', covers: ['StartingChat'], shows: 'Fix the build on main' },
   { name: 'choose-project', group, path: '/new', covers: ['ChooseProject'], shows: 'multicode' },
+  { name: 'choose-project-add', group, path: '/new', opens: 'multicode', run: (phone) => phone.tap('Add a project on MBP-M3'), shows: 'Import from Git' },
   { name: 'choose-folder', group, path: '/folder/dev_verify/MBP-M3/start/~', covers: ['ChooseFolder'], shows: 'Documents' },
   { name: 'choose-folder-empty', group, path: `/folder/dev_verify/MBP-M3/start/${encodeURIComponent('/Users/dev/notes')}`, shows: 'Start a chat here' },
   { name: 'choose-folder-refused', group, path: `/folder/dev_verify/MBP-M3/start/${encodeURIComponent('/Users/dev/private')}`, shows: 'That folder cannot be read.' },

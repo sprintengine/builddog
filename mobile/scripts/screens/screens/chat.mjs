@@ -26,7 +26,7 @@ const LONG_MESSAGE = Array.from({ length: 30 }, (_, line) => `${line + 1}. Pairi
 
 export default [
   { name: 'chat-running', group, path, env: running, covers: ['Conversation'], shows: 'See subagents' },
-  { name: 'chat-running-top', group, path, env: running, opens: 'See subagents', run: (phone) => phone.scrollTo('top'), shows: /Context compacted/ },
+  { name: 'chat-running-top', group, path, env: running, opens: 'See subagents', run: (phone) => phone.dragTo('top'), shows: /Context compacted/ },
   {
     name: 'chat-steps-open',
     group,
@@ -34,10 +34,8 @@ export default [
     env: running,
     opens: 'See subagents',
     run: async (phone) => {
-      await phone.scrollTo('top')
+      await phone.dragTo('top')
       await phone.tap('Edited 2 files')
-      // A page's scrolling is no drag to the app, so it still follows the chat's end.
-      await phone.scrollTo('top')
     },
     shows: /Ran npm run test:mobile/,
   },

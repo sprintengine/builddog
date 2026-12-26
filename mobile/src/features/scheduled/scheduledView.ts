@@ -21,3 +21,16 @@ export function scheduledView({ loading, desktops }: { loading: boolean; desktop
   const said = desktops.length === 0 || (unreachable.length === 0 && desktops.some((desktop) => desktop.agents === 0));
   return { show: said ? "none" : "nothing", unreachable };
 }
+
+/** What is being done to each schedule, by its row: one at a time for a schedule, and any number of schedules at once. */
+export type ActingRows<Action> = Readonly<Record<string, Action>>;
+
+/** With this row busy too, or null while it is busy already. */
+export function rowActing<Action>(acting: ActingRows<Action>, key: string, action: Action): ActingRows<Action> | null {
+  return key in acting ? null : { ...acting, [key]: action };
+}
+
+export function rowDone<Action>(acting: ActingRows<Action>, key: string): ActingRows<Action> {
+  const { [key]: _done, ...rest } = acting;
+  return rest;
+}

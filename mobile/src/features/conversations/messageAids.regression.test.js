@@ -10,7 +10,7 @@ const { test } = require("node:test");
 const built = (file) => require(path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features/conversations", file));
 const { webLinkParts, withoutSentWords } = built("webLinks.js");
 const { MAX_ZOOM, TAP_ZOOM, WHOLE, doubleTapped, drawnSize, fingers, moved } = built("pictureZoom.js");
-const { closeRequestDrafts, keepRequestDraft, requestDraft, requestDraftSent } = built("requestDrafts.js");
+const { closeRequestDrafts, keepRequestDraft, requestDraft, requestDraftRefused, requestDraftSent } = built("requestDrafts.js");
 
 test("a web address in a sent message is a link, without the sentence's own punctuation", () => {
   assert.deepEqual(webLinkParts("See https://example.com/a?b=1. Then (https://example.com/c_(d)) and README.md"), [
@@ -48,6 +48,12 @@ test("an answer that went to the desktop is not given back, unless it was change
   requestDraftSent("chat", "r2");
   keepRequestDraft("chat", "r2", draft("changed"));
   assert.deepEqual(closeRequestDrafts("chat", new Set()), ["changed"]);
+});
+test("an answer the desktop refused is given back when its question closes elsewhere", () => {
+  keepRequestDraft("chat", "r1", draft("mine"));
+  requestDraftSent("chat", "r1");
+  requestDraftRefused("chat", "r1");
+  assert.deepEqual(closeRequestDrafts("chat", new Set()), ["mine"]);
 });
 test("an answer cleared by hand is forgotten", () => {
   keepRequestDraft("chat", "r1", draft("a"));

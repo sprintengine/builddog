@@ -132,6 +132,7 @@ function harness({ deviceId = "device" } = {}) {
   };
   const cache = {
     MAX_PENDING_SENDS: 20,
+    MAX_FAILED_SENDS: 20,
     loadConversationCache: (_device, key) => store.load(key.agentId),
     updateConversationCache: (_device, key, updater) => store.update(key.agentId, updater),
   };

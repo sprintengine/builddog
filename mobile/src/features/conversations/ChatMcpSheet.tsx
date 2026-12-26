@@ -6,7 +6,6 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { SearchField } from "../../components/SearchField";
 import { ChevronIcon, iconSize } from "../../components/glyphs";
 import { StateBlock } from "../../components/StateBlock";
-import { useToast } from "../../components/Toast";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { hitTargetMin, radius, space, typography, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
@@ -119,6 +118,8 @@ export function ChatMcpSheet({
   const { colors } = useTheme();
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  // Said on the server's own row: a toast would show behind this sheet.
+  const [signedInTo, setSignedInTo] = useState<string | null>(null);
   const servers = useMemo(() => (read.state === "ready" ? (mcpPillOf(read.servers)?.servers ?? []) : []), [read]);
   const matches = useMemo(
     () => mcpBrokenFirst(mcpServersMatching(servers, query, (server) => shownName(server.id))),
@@ -129,6 +130,7 @@ export function ChatMcpSheet({
   const reset = () => {
     setQuery("");
     setOpenId(null);
+    setSignedInTo(null);
   };
   const close = () => {
     reset();
@@ -192,7 +194,19 @@ export function ChatMcpSheet({
             </Pressable>
             {/* On the row itself, opened or not: it is what the server is waiting for. */}
             {signIn && phoneOffersMcpSignIn(server, actions) ? (
-              <SignInToServer serverId={server.id} signIn={signIn} onSignedIn={onSignedIn} />
+              <SignInToServer
+                serverId={server.id}
+                signIn={signIn}
+                onSignedIn={() => {
+                  setSignedInTo(server.id);
+                  onSignedIn();
+                }}
+              />
+            ) : null}
+            {signedInTo === server.id ? (
+              <Text accessibilityLiveRegion="polite" style={styles.signedIn}>
+                {words.signedIn(shownName(server.id))}
+              </Text>
             ) : null}
             {open ? (
               <ServerDetail
@@ -230,11 +244,6 @@ function SignInToServer({
   const [endsElsewhere, setEndsElsewhere] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const toast = useToast();
-  const signedIn = () => {
-    toast.show(words.signedIn(shownName(serverId)), "success");
-    onSignedIn();
-  };
   const start = async () => {
     setBusy(true);
     setError(null);
@@ -248,7 +257,7 @@ function SignInToServer({
     setAsksAddress(answer.takesAddress);
     setEndsElsewhere(answer.page !== null && !answer.takesAddress);
     if (answer.page) void Linking.openURL(answer.page).catch(() => setError(words.couldNotOpen));
-    else signedIn();
+    else onSignedIn();
   };
   const finish = async () => {
     const pasted = address.trim();
@@ -262,7 +271,7 @@ function SignInToServer({
       return;
     }
     setAsksAddress(false);
-    signedIn();
+    onSignedIn();
   };
   return (
     <View style={styles.signIn}>
@@ -401,6 +410,7 @@ function createStyles(theme: Theme) {
     meta: { ...typography.meta, color: colors.textSubtle },
     detail: { paddingLeft: 28 + space.md, gap: space.xs, paddingBottom: space.sm },
     signIn: { paddingLeft: 28 + space.md, gap: space.sm, paddingBottom: space.sm },
+    signedIn: { ...typography.meta, color: colors.toneGood, paddingLeft: 28 + space.md, paddingBottom: space.sm },
     signInError: { ...typography.meta, color: colors.toneError },
     address: {
       ...typography.body,

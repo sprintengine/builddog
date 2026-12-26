@@ -45,6 +45,15 @@ export function failedMessageAgain(
   return null;
 }
 
+/**
+ * Whether a message of the person's own is still on its way, or waits on their
+ * word: it answers the failed turn, so the card offers nothing more to send. A
+ * refused one is not on its way, and has ways on of its own.
+ */
+export function ownMessageWaits(sends: readonly { failed?: string }[]): boolean {
+  return sends.some((send) => send.failed === undefined);
+}
+
 /** The longest reason that stands as the card's sentence; a longer one is behind Details. */
 const REASON_MAX = 180;
 

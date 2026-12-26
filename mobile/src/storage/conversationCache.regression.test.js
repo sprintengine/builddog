@@ -216,7 +216,7 @@ test("oversized active turns refetch without dropping pending sends; invalid que
     () =>
       boundedConversationCache({
         ...value(),
-        pending: Array.from({ length: 21 }, (_, i) => pending(String(i))),
+        pending: Array.from({ length: 61 }, (_, i) => pending(String(i))),
       }),
     /Invalid/,
   );

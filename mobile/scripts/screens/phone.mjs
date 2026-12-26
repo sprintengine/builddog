@@ -89,6 +89,33 @@ export function makePhone(page) {
     },
 
     /**
+     * The same under a finger. A page's own scrolling is no drag to the app,
+     * which tells the two apart, so the list is told of the finger as well.
+     */
+    async dragTo(end) {
+      const finger = (event) =>
+        page.evaluate((name) => {
+          let each = document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+          while (each && !(each.scrollHeight > each.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(each).overflowY)))
+            each = each.parentElement
+          let part = each && each[Object.keys(each).find((key) => key.startsWith('__reactFiber$'))]
+          while (part && !part.memoizedProps?.[name]) part = part.return
+          if (!part) throw new Error(`no list takes ${name}`)
+          part.memoizedProps[name]({
+            nativeEvent: {
+              contentOffset: { x: 0, y: each.scrollTop },
+              contentSize: { width: each.scrollWidth, height: each.scrollHeight },
+              layoutMeasurement: { width: each.clientWidth, height: each.clientHeight },
+            },
+          })
+        }, event)
+      await finger('onScrollBeginDrag')
+      await this.scrollTo(end)
+      await finger('onScrollEndDrag')
+      await page.waitForTimeout(300)
+    },
+
+    /**
      * Lets the page draw what it has. Its clock is stopped by now, and goes on a
      * second here; then only as far as a drawing that is still being made needs.
      */

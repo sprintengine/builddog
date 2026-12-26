@@ -1,9 +1,9 @@
 // Where on this phone each photo and file came from that it uploaded for a
 // message, by upload id. A desktop keeps an upload that no message has carried
-// for ten minutes, and for one minute once the connection that brought it is
-// gone: a phone that sleeps in a pocket before Send is pressed outlives both.
-// With this the send uploads it again by itself (`desktopConversations.ts`)
-// rather than being refused for a photo the person can still see in the box.
+// for an hour, whether or not this phone stays connected, and loses it when it
+// restarts: a message can be written over a longer time than that. With this
+// the send uploads it again by itself (`desktopConversations.ts`) rather than
+// being refused for a photo the person can still see in the box.
 //
 // Bounded, and kept across restarts beside the sent photos' own copies
 // (storage/sentPhotoCopies.ts), since a send can wait that long too. No
@@ -25,8 +25,8 @@ export type UploadSource = {
   spent?: true;
 };
 
-/** A little less than the ten minutes a desktop keeps an upload, for the time that the send itself takes. */
-export const UPLOAD_KEPT_MS = 9 * 60_000;
+/** A little less than the hour a desktop keeps an upload (`FINISHED_TTL_MS`), for the time that the send itself takes. */
+export const UPLOAD_KEPT_MS = 55 * 60_000;
 
 const MAX_REMEMBERED = 64;
 const sources = new Map<string, UploadSource>();
@@ -70,12 +70,17 @@ export function markUploadsSpent(uploadIds: readonly string[]): void {
   if (moved) changed();
 }
 
-/** Whether a message naming these would be refused for one that the desktop has let go of by now. */
+/** Whether a message naming these would be refused for one that the desktop has probably let go of by now. */
 export function uploadsNeedAnother(uploadIds: readonly string[], now: number): boolean {
   return uploadIds.some((id) => {
     const source = sources.get(id);
     return source !== undefined && (source.spent === true || now - source.at > UPLOAD_KEPT_MS);
   });
+}
+
+/** Whether a refused message already carried one of these, so that naming it again cannot work. */
+export function uploadsSpent(uploadIds: readonly string[]): boolean {
+  return uploadIds.some((id) => sources.get(id)?.spent === true);
 }
 
 /** An upload made again under a new id: its message goes on showing the phone's own copy under it. */

@@ -521,11 +521,46 @@ test("a photo older than the desktop keeps one is uploaded again before the mess
   const stream = f.open();
   await live(f);
   const id = await f.api.uploadImage({ uri: "file:///old.jpg", name: "old.jpg", mediaType: "image/jpeg" });
-  at += 10 * MINUTE;
+  at += 30 * MINUTE;
+  stream.command({ kind: "send", message: "soon", uploadIds: [id] }, "s-0");
+  await until(() => f.answers().length === 1, "the first send");
+  assert.deepEqual(f.sent("conversation.send")[0].params.uploadIds, ["u-1"], "the desktop has it for an hour");
+  at += 30 * MINUTE;
   stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-1");
-  await until(() => f.sent("conversation.send").length === 1, "the send");
-  assert.deepEqual(f.sent("conversation.send")[0].params.uploadIds, ["u-2"]);
+  await until(() => f.sent("conversation.send").length === 2, "the send");
+  assert.deepEqual(f.sent("conversation.send")[1].params.uploadIds, ["u-2"]);
   done(stream);
+});
+
+test("an old photo that this phone no longer has goes as the desktop's own copy, and is asked for only once that is gone", async () => {
+  files.set("file:///kept.jpg", Buffer.alloc(10, 1).toString("base64"));
+  let at = T0;
+  const staged = new Set();
+  const f = fixture({ answer: uploadingDesktop(staged), now: () => at });
+  const stream = f.open();
+  await live(f);
+  const id = await f.api.uploadImage({ uri: "file:///kept.jpg", name: "kept.jpg", mediaType: "image/jpeg" });
+  files.delete("file:///kept.jpg");
+  at += 60 * MINUTE;
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-1");
+  await until(() => f.answers().length === 1, "the answer");
+  assert.equal(f.answers()[0].ok, true);
+  assert.deepEqual(f.sent("conversation.send").map((request) => request.params.uploadIds), [["u-1"]]);
+  staged.clear();
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-2");
+  await until(() => f.answers().length === 2, "the second answer");
+  assert.equal(f.answers()[1].ok, false);
+  assert.match(f.answers()[1].message, /Attach it again/u);
+  done(stream);
+});
+
+test("a photo taken out of the box is given back to the desktop", async () => {
+  const f = fixture({ answer: () => ({ discarded: 1 }) });
+  f.api.discardUploads([]);
+  f.api.discardUploads(["u-1"]);
+  await until(() => f.sent("uploads.discard").length === 1, "the discard");
+  assert.deepEqual(f.sent("uploads.discard")[0].params, { uploadIds: ["u-1"] });
+  closeDesktopStudios();
 });
 
 test("a photo gone from the phone too leaves the message not sent, saying to attach it again", async () => {

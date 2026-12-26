@@ -1487,6 +1487,7 @@ export const fakeConversationsApi: ConversationApi = {
   async uploadFile() {
     return "fixture-file-upload";
   },
+  discardUploads() {},
   async picture() {
     return { ok: true, uri: fixturePicture };
   },

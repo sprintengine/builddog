@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
-const { scheduledView } = require("../../../.mobile-test-build/mobile/src/features/scheduled/scheduledView");
+const { rowActing, rowDone, scheduledView } = require("../../../.mobile-test-build/mobile/src/features/scheduled/scheduledView");
 
 const mini = { name: "mac-mini", agents: null, failed: true };
 
@@ -31,4 +31,12 @@ test("a missed read keeps the rows of the last one", () => {
 test("none is said when every desktop said it, and nothing before the first read", () => {
   assert.equal(scheduledView({ loading: false, desktops: [{ name: "build-box", agents: 0, failed: false }] }).show, "none");
   assert.equal(scheduledView({ loading: true, desktops: [] }).show, "loading");
+});
+
+test("a schedule is busy by itself: another can be acted on meanwhile, and the same one not twice", () => {
+  const running = rowActing({}, "mac/a", "run");
+  assert.equal(rowActing(running, "mac/a", "pause"), null);
+  const both = rowActing(running, "box/b", "pause");
+  assert.deepEqual(both, { "mac/a": "run", "box/b": "pause" });
+  assert.deepEqual(rowDone(both, "mac/a"), { "box/b": "pause" });
 });

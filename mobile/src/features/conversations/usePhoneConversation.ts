@@ -55,6 +55,7 @@ import { CACHE_SAVE_NOTICE, createCacheSaveHealth } from "./cacheSaveHealth";
 import {
   loadConversationCache,
   updateConversationCache,
+  MAX_FAILED_SENDS,
   MAX_PENDING_SENDS,
   type CachedConversation,
 } from "../../storage/conversationCache";
@@ -1299,7 +1300,7 @@ export function usePhoneConversation(
   // only where the desktop takes one, with no pictures and a turn running, and
   // is otherwise an ordinary send (`followUp.ts`).
   const queueSend = useCallback(
-    (message: string, uploadIds: string[] = [], options: { steer?: boolean; declines?: string } = {}): Promise<string> => {
+    (message: string, uploadIds: string[] = [], options: { steer?: boolean; declines?: string; again?: boolean } = {}): Promise<string> => {
       const owner = lifecycle.current;
       const sendingStream = stream.current;
       const run = async () => {
@@ -1317,10 +1318,16 @@ export function usePhoneConversation(
         }
       };
       const write = async (sendingStream: ConversationStream) => {
-        if (pendingRef.current.length >= MAX_PENDING_SENDS)
+        // A refused message waits for the person and not for the desktop, so
+        // it takes no place from the ones on their way. One sent again takes
+        // the place of its refused self.
+        const refused = pendingRef.current.filter((item) => item.failed !== undefined).length;
+        if (pendingRef.current.length - refused >= MAX_PENDING_SENDS)
           throw new Error(
             appCopy.phone.conversations.usePhoneConversation.tooManyPendingMessagesReconnect,
           );
+        if (!options.again && refused >= MAX_FAILED_SENDS)
+          throw new Error(appCopy.phone.conversations.usePhoneConversation.tooManyRefusedMessages);
         const commandId = Crypto.randomUUID();
         // When the person pressed Send: kept with the queued entry, and told
         // to the desktop with the send (`composedAt`).
@@ -1598,7 +1605,7 @@ export function usePhoneConversation(
       if (!entry || sendingAgain.current.has(commandId)) return;
       sendingAgain.current.add(commandId);
       try {
-        await queueSend(entry.command.message, entry.command.uploadIds);
+        await queueSend(entry.command.message, entry.command.uploadIds, { again: true });
         dismissFailed(commandId);
       } finally {
         sendingAgain.current.delete(commandId);

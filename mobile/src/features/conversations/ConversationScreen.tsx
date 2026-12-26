@@ -134,7 +134,7 @@ import { type FailedTurnAgain, type PhoneChatSignIn, ChatSignIn, type StepDetail
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey } from "./conversationListLogic";
 import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
-import { failedMessageAgain, latestFailedRow } from "./failedTurn";
+import { failedMessageAgain, latestFailedRow, ownMessageWaits } from "./failedTurn";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
@@ -195,7 +195,7 @@ import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
-import { closeRequestDrafts } from "./requestDrafts";
+import { closeRequestDrafts, requestDraftRefused } from "./requestDrafts";
 import { withoutSentWords } from "./webLinks";
 import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
 import { sideQuestionOf } from "./sideQuestion";
@@ -1086,6 +1086,7 @@ export function ConversationScreen({
         return;
       }
       returnToBox(words);
+      apiNow.current?.discardUploads(uploads.map((upload) => upload.id));
       setUploads([]);
       setSendAt(at > Date.now() ? at : defaultSendAt(Date.now()));
     });
@@ -1132,7 +1133,7 @@ export function ConversationScreen({
         if (entry.file) rememberSentFile(id, entry.picked.name);
         else rememberSentPhoto(id, entry.picked.uri);
         // Taken out of the box while it went: the message does not carry it.
-        if (!mounted.current || !addingNow.current.some((each) => each.key === key)) return;
+        if (!mounted.current || !addingNow.current.some((each) => each.key === key)) return api.discardUploads([id]);
         changeAdding((held) => addingGone(held, key));
         setUploads((held) => [...held, { id, name: entry.picked.name, ...(entry.file ? { file: true as const } : {}) }]);
       } catch (error) {
@@ -1232,13 +1233,15 @@ export function ConversationScreen({
   );
   // A question that closes without the answer being written here gives the
   // words back: it was dismissed, or answered on another device.
+  const { actionErrors } = chat;
   useEffect(() => {
+    for (const requestId of Object.keys(actionErrors)) requestDraftRefused(stepChat, requestId);
     if (!live) return;
     const words = closeRequestDrafts(stepChat, new Set(chat.pending.map((item) => item.id)));
     if (!words.length) return;
     setText((typed) => [typed.trim() ? typed : "", ...words].filter(Boolean).join("\n"));
     setControlNote({ text: appCopy.phone.conversations.conversationScreen.answerKeptInTheBox, alert: false });
-  }, [live, stepChat, chat.pending]);
+  }, [live, stepChat, chat.pending, actionErrors]);
   const source = useMemo<StepDetailSource>(
     () => ({
       request: chat.request,
@@ -1863,16 +1866,26 @@ export function ConversationScreen({
     };
   }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, inSubagent, thread.workspaceId, thread.agentId]);
   // The chat's latest failed turn, while nothing has come after it: its card
-  // carries the ways on. The button goes as it is pressed, since the message
-  // then stands at the foot, on its way; it comes back if that was refused.
+  // carries the ways on. The buttons go as one is pressed, since the message
+  // then stands at the foot, on its way, and they stay away while it does,
+  // however the chat was opened; they come back if it could not be queued.
   const failedRow = useMemo(() => (chat.turnBusy ? null : latestFailedRow(chat.rows)), [chat.rows, chat.turnBusy]);
-  const [retriedRow, setRetriedRow] = useState<string | null>(null);
-  const failedId = failedRow && !chatSignIn && failedRow.id !== retriedRow ? failedRow.id : null;
+  const [answeredRow, setAnsweredRow] = useState<string | null>(null);
+  const failedId = failedRow && !chatSignIn && failedRow.id !== answeredRow && !ownMessageWaits(chat.optimistic) ? failedRow.id : null;
   const failedActions = failedRow?.failure.actions.join(" ") ?? "";
   const retryable = failedId !== null && failedMessageAgain(chat.rows, failedId, inSubagent) !== null;
   const againNow = useRef({ compact: () => {}, retry: () => {} });
+  const answerFailure = (message: string) => {
+    if (!failedId) return;
+    setAnsweredRow(failedId);
+    queue(message, []).catch((error: unknown) => {
+      if (!mounted.current) return;
+      setAnsweredRow(null);
+      chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
+    });
+  };
   againNow.current = {
-    compact,
+    compact: () => answerFailure("/compact"),
     retry: () => {
       const next = failedId ? failedMessageAgain(chat.rows, failedId, inSubagent) : null;
       if (!failedId || !next) return;
@@ -1882,12 +1895,7 @@ export function ConversationScreen({
         messageBox.current?.focus();
         return;
       }
-      setRetriedRow(failedId);
-      queue(next.send, []).catch((error: unknown) => {
-        if (!mounted.current) return;
-        setRetriedRow(null);
-        chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
-      });
+      answerFailure(next.send);
     },
   };
   const failedAgain = useMemo((): FailedTurnAgain | undefined => {
@@ -2698,7 +2706,10 @@ export function ConversationScreen({
                       key: upload.id,
                       name: upload.name,
                       ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
-                      onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
+                      onRemove: () => {
+                        setUploads((previous) => previous.filter((item) => item.id !== upload.id));
+                        apiNow.current?.discardUploads([upload.id]);
+                      },
                     })),
                     ...adding.map((each) => ({
                       key: each.key,
