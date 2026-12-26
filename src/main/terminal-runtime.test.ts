@@ -2979,6 +2979,8 @@ test('terminal-runtime', async () => {
       })
       assert.equal(spawn.ok, true, JSON.stringify(spawn))
 
+      assert.equal(snapshotFor('sess-background')?.activity.kind, 'idle', 'an agent just opened is not working')
+
       const base = Date.now()
       const frame = (event: string, ts: number): AgentStateFrame => ({
         type: 'agent_state',
@@ -2996,7 +2998,15 @@ test('terminal-runtime', async () => {
         await delay(5)
       }
 
+      await ingest('SessionStart', 50)
+      assert.equal(snapshotFor('sess-background')?.activity.kind, 'idle', 'nor is one at its empty prompt')
       await ingest('UserPromptSubmit', 100)
+      // A session start mid-turn, from the same conversation, is a compaction.
+      runtime.ingestAgentStateFrame({ ...frame('SessionStart', 120), sessionId: 'cli-1' })
+      assert.equal(snapshotFor('sess-background')?.activity.kind, 'idle', 'another conversation starts at rest')
+      await ingest('UserPromptSubmit', 130)
+      runtime.ingestAgentStateFrame({ ...frame('SessionStart', 140), sessionId: 'cli-1' })
+      assert.equal(snapshotFor('sess-background')?.activity.kind, 'working', 'a compaction does not end the turn')
       await ingest('SubagentStart', 200)
       await ingest('PostToolUse', 300)
       // The model parks on the background agent: Stop fires, work is not done.

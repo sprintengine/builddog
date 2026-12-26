@@ -405,7 +405,7 @@ test('workspaceManagerHelpers', async () => {
     )
     assert.notEqual(deadAwaiting.status, 'needs-input', 'dead awaiting_input does not surface as needs-input')
 
-    for (const phase of ['starting', 'thinking', 'tool_use'] as const) {
+    for (const phase of ['thinking', 'tool_use'] as const) {
       const working = deriveSessionStatus(
         snap({ activity: { kind: 'idle', since: 1 }, agentState: { phase, since: 42, source: 'hook' } }),
       )
@@ -413,8 +413,9 @@ test('workspaceManagerHelpers', async () => {
       assert.equal(working.activitySince, 42)
     }
 
-    // `idle` and `stalled` hook phases read as idle, not working.
-    for (const phase of ['idle', 'stalled'] as const) {
+    // `idle` and `stalled` hook phases read as idle, not working, and so does
+    // `starting`: a CLI that is open and has been asked for nothing.
+    for (const phase of ['starting', 'idle', 'stalled'] as const) {
       const idle = deriveSessionStatus(
         snap({ activity: { kind: 'working', since: 1 }, agentState: { phase, since: 99, source: 'hook' } }),
       )

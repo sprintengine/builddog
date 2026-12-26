@@ -1,7 +1,12 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import type { ConversationSessionSummary } from '../conversation-runtime'
-import { conversationSummaryPhase, conversationTurnInProgress, conversationTurnOpen } from './phase'
+import {
+  conversationSummaryPhase,
+  conversationTurnInProgress,
+  conversationTurnOpen,
+  terminalAgentWorking,
+} from './phase'
 
 test('the phase a session reports is read before its status', () => {
   assert.equal(
@@ -70,4 +75,13 @@ test('a turn is in progress while a chat starts, runs or waits on the person', (
   assert.equal(conversationTurnOpen(summary('ready', { backgroundAgents: 1 })), false)
   assert.equal(conversationTurnOpen(summary('ready', { backgroundTasks: [{ taskId: 'm-1', kind: 'monitor' }] })), false)
   assert.equal(conversationTurnOpen(summary('ready')), false)
+})
+
+test('an agent terminal is held from being ended mid-turn and while it starts', () => {
+  const idle = { kind: 'idle' }
+  assert.equal(terminalAgentWorking({ processAlive: true, activity: { kind: 'working' } }), true)
+  // At rest by its activity, but its first message may be on its way to it.
+  assert.equal(terminalAgentWorking({ processAlive: true, activity: idle, agentState: { phase: 'starting' } }), true)
+  assert.equal(terminalAgentWorking({ processAlive: true, activity: idle, agentState: { phase: 'stalled' } }), false)
+  assert.equal(terminalAgentWorking({ processAlive: false, agentState: { phase: 'starting' } }), false)
 })

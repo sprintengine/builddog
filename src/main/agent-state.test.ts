@@ -397,7 +397,7 @@ test('agent-state', async () => {
     // --- phase → activity bridge -------------------------------------------
     assert.deepEqual(deriveActivityFromPhase('thinking', 5), { kind: 'working', since: 5 })
     assert.deepEqual(deriveActivityFromPhase('tool_use', 5), { kind: 'working', since: 5 })
-    assert.deepEqual(deriveActivityFromPhase('starting', 5), { kind: 'working', since: 5 })
+    assert.deepEqual(deriveActivityFromPhase('starting', 5), { kind: 'idle', since: 5 })
     assert.deepEqual(deriveActivityFromPhase('awaiting_input', 7), { kind: 'idle', since: 7 })
     assert.deepEqual(deriveActivityFromPhase('idle', 7), { kind: 'idle', since: 7 })
     assert.deepEqual(deriveActivityFromPhase('stalled', 7), { kind: 'idle', since: 7 })

@@ -279,11 +279,11 @@ export function workspaceTerminalAwaitingInput(workspaceId: string, sessions: Te
 
 // A phase the CLI's own hooks have reported as a turn genuinely in flight.
 //
-// 'starting' is deliberately NOT one of them, even though it derives to
-// `working`: every agent session is BORN in it (`createInitialAgentState`), and
-// it is a lifecycle stamp rather than a hook's word — `source` says which. A
-// duration keyed off it starts counting the moment a suspended terminal is
-// resumed, before the person has asked for anything.
+// 'starting' is deliberately NOT one of them: every agent session is BORN in it
+// (`createInitialAgentState`), and it is a lifecycle stamp rather than a hook's
+// word — `source` says which. A duration keyed off it starts counting the
+// moment a suspended terminal is resumed, before the person has asked for
+// anything.
 function isHookReportedTurnInFlight(session: TerminalSessionSnapshot): boolean {
   const state = session.agentState
   if (!state || state.source !== 'hook') return false

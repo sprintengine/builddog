@@ -2664,6 +2664,15 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
     session.pendingWakeupAt = 'stop' in frame.wakeup ? null : frame.ts + frame.wakeup.delaySeconds * 1000
   }
 
+  // A session start in the middle of a turn, from the same conversation, is the
+  // CLI compacting its context: the turn goes on, and no prompt will say so. A
+  // CLI started again after it died mid-turn is a turn that is over; it says so
+  // with a new session id, or the stall watch does.
+  const turnGoesOn =
+    resolution.phase === 'starting' &&
+    (previousPhase === 'thinking' || previousPhase === 'tool_use') &&
+    !!frame.sessionId &&
+    frame.sessionId === session.cliSessionId
   // Capture the agent's own session id within its CLI/harness (Claude's equals
   // our terminal id since we mint and pass it; Codex/others mint their own and
   // we only learn it here). This is the id used to resume the conversation, so
@@ -2684,7 +2693,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   // reads "changed" and broadcasts per frame — a storm — and the displayed
   // "working since" never accumulates. Mirrors the output path, which likewise
   // never bumps `since` while already working.
-  const derived = deriveActivityFromPhase(resolution.phase, frame.ts)
+  const derived = deriveActivityFromPhase(turnGoesOn ? 'thinking' : resolution.phase, frame.ts)
   const bridged =
     derived && derived.kind === 'working' && session.activity.kind === 'working'
       ? { kind: 'working' as const, since: session.activity.since }
@@ -3615,7 +3624,7 @@ async function spawnTerminalNow(
       hasExited: false,
       exitedAt: null,
       isDisposed: false,
-      activity: createInitialTerminalActivity(startedAt),
+      activity: createInitialTerminalActivity(sessionKind, startedAt),
       agentState: createInitialAgentState(sessionKind, startedAt),
       lastTurnEndedAt: takeResumeTurnEnd(sessionId),
       observedCheckout: takeResumeObservedCheckout(sessionId),

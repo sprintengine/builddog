@@ -338,8 +338,10 @@ export function createInitialAgentState(kind: TerminalKind, startedAt: number): 
   return kind === 'agent' ? { phase: 'starting', since: startedAt, source: 'lifecycle' } : undefined
 }
 
-export function createInitialTerminalActivity(startedAt: number): SessionActivity {
-  return { kind: 'working', since: startedAt }
+// An agent is born at rest: only its hooks can say that a turn runs. A plain
+// shell is born printing its prompt, which is what `working` means for one.
+export function createInitialTerminalActivity(kind: TerminalKind, startedAt: number): SessionActivity {
+  return { kind: kind === 'agent' ? 'idle' : 'working', since: startedAt }
 }
 
 export function transitionTerminalActivity(session: TerminalSession, next: SessionActivity): boolean {
