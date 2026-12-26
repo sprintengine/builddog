@@ -14,6 +14,11 @@ let endPush: (result: unknown) => void = () => {}
 let pushId: string | undefined
 const stops: string[] = []
 let pulls = 0
+let fetches = 0
+const switches: string[] = []
+const CHAT = { workspaceId: 'w2', name: 'Fix the build' }
+let chatsWork = true
+let chatsAnswer = () => Promise.resolve()
 const STASH = { ref: 'stash@{0}', hash: 'abc', index: 0, branch: 'main', message: 'Half of the parser', createdAt: 1 }
 const droppedStashes: string[] = []
 const commits: string[] = []
@@ -58,7 +63,15 @@ const answers: Record<string, unknown> = {
     droppedStashes.push(hash)
     return { ok: true, stdout: '', stderr: '', message: null }
   },
-  getGitWorkingChats: async () => [{ workspaceId: 'w2', name: 'Fix the build' }],
+  switchGitBranch: async (_repoRoot: string, name: string) => {
+    switches.push(name)
+    return { ok: true, stdout: '', stderr: '', message: null }
+  },
+  fetchGitRemotes: async () => {
+    fetches += 1
+    return { ok: true, stdout: '', stderr: '', message: null }
+  },
+  getGitWorkingChats: () => chatsAnswer().then(() => (chatsWork ? [CHAT] : [])),
   pullGitBranchWithStash: async () => {
     pulls += 1
     return { ok: true, stdout: '', stderr: '', message: null }
@@ -260,5 +273,77 @@ test('Commit says what it waits for, and the keyboard commits once it waits for 
     assert.deepEqual(commits, ['Fix the parser'])
   } finally {
     files = {}
+  }
+})
+
+test('a second press while the first still waits for an answer starts nothing', async () => {
+  branches = {
+    ...synced,
+    behind: 2,
+    branches: [...synced.branches, { name: 'topic', current: false, upstream: null }],
+  }
+  chatsWork = false
+  let answer = () => {}
+  chatsAnswer = () => new Promise<void>((resolve) => (answer = resolve))
+  const { button, close } = await open()
+  const before = pulls
+  try {
+    // A slow machine: the pull waits to hear which chats work there.
+    const pull = button(words.syncStep('pull', 2))!
+    await act(async () => pull.click())
+    const first = answer
+    await act(async () => pull.click())
+    const branchField = async () => {
+      await act(async () => button(copy.panels.git.branchPicker.currentBranchIs('main'))!.click())
+      const topic = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (row) => row.textContent === 'topic',
+      )!
+      await act(async () => topic.click())
+    }
+    await branchField()
+    assert.equal(answer, first, 'only the first press asked')
+    await act(async () => first())
+    await settle()
+    assert.equal(pulls, before + 1)
+    assert.deepEqual(switches, [])
+
+    // And the pane is free again.
+    await branchField()
+    await act(async () => answer())
+    await settle()
+    assert.deepEqual(switches, ['topic'])
+  } finally {
+    chatsWork = true
+    chatsAnswer = () => Promise.resolve()
+    branches = synced
+    close()
+  }
+})
+
+test('nothing else starts while a question is open, so what is agreed to does run', async () => {
+  const { host, button, close } = await open()
+  const before = droppedStashes.length
+  try {
+    await act(async () => host.querySelector<HTMLElement>('[role="tab"][aria-label^="Stashes"]')!.click())
+    await act(async () => button(words.moreForStash('Half of the parser'))!.click())
+    const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === words.deleteStashMenu,
+    )!
+    await act(async () => remove.click())
+    const shortcut = () =>
+      act(
+        async () =>
+          void window.dispatchEvent(new CustomEvent('builddog:panel-command', { detail: { id: 'git.fetch' } })),
+      )
+    await shortcut()
+    assert.equal(fetches, 0)
+    await act(async () => button(words.deleteStash)!.click())
+    await settle()
+    assert.equal(droppedStashes.length, before + 1)
+    await shortcut()
+    await settle()
+    assert.equal(fetches, 1)
+  } finally {
+    close()
   }
 })
