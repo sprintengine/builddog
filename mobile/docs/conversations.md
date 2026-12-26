@@ -317,7 +317,12 @@ the paired desktop, not the hosted relay, and their references expire. A
 picture over 5 MB is refused before it is uploaded, since the desktop would
 refuse it. A picture goes up in pieces on the chat's own socket
 (`uploads.begin`, then `uploads.append`, each read from the file as it goes),
-and the send names the upload.
+and the send names the upload. A desktop keeps an upload that no message has
+carried only for minutes, and less once its connection is gone, so the phone
+remembers where each came from (`uploadSources.ts`): one that is too old, or
+that the desktop says it no longer has, is uploaded again from the phone and
+the message goes once more under the same command id. Only when the phone has
+lost the file too is the message not sent, and it says to attach it again.
 
 **Choose photos** opens the library for several at once, on New and in a chat:
 as many as the message still has room for (sixteen uploads a send, photos and
@@ -389,6 +394,11 @@ path. The phone reads the optional member defensively (`attachedFiles.ts`):
 an entry that is not an absolute path within bounds is skipped, each path
 shows once, and no more than the desktop's fifty are drawn. A message of
 files alone has no bubble, only its cards.
+
+A long message of yours folds to its first eleven lines, with "Show full
+message" under them, by the desktop's own rule
+(`src/shared/user-message-fold.ts`, `SentWordsFold.tsx`). One that you open
+stays open while the app runs.
 
 Pictures you sent with a message show in your bubble above your words, a
 64-point rounded square each, as the desktop's sent bubble draws them, and a
@@ -662,6 +672,13 @@ copied is decided in `copyText.ts`. It is a native module, so it needs a
 build of the app made after it was added: on an older build Copy says so
 rather than the chat failing to open.
 
+Beside Copy and Quote on a finished turn, Share hands the same words to
+another app through the system's share sheet (React Native's own `Share`).
+
+A web address in your own message opens on a tap, and a long press says where
+it goes, as in a reply (`webLinks.ts`: only an address with its `http://` or
+`https://`, without the punctuation of the sentence around it).
+
 What the model thought on its way to a reply (`reasoning_delta`) is out in
 the open while its turn works (owner ruling 2026-11-20): an agent's thinking
 often says what it is about to do, and its later words assume you read it.
@@ -708,6 +725,11 @@ the draft full screen: the same draft, collapse at the top left and the
 composer's send (queue, steer and the long press included) at the top right,
 clear of the keyboard. Sending collapses it, and so does the system back.
 New's box is the same one.
+
+The box stays open while a message is being saved, so the keyboard does too,
+and what you type meanwhile stays in it. Dragging the conversation back up puts
+the keyboard away and leaves you where you dragged to; a drag that starts in an
+answer's field does not.
 
 Tucked under the composer, the strip says, on one line that never wraps: the
 machine's mark when the chat runs somewhere other than the paired desktop (its
@@ -766,7 +788,9 @@ phone's cache and drawn from there, so scrolling back never reads it again and
 no picture is held in memory as text. A picture Codex generated shows under its step
 without opening it, captioned with its prompt; an image an agent read shows when
 its step is opened. Only finished steps are fetched. Tapping a picture opens it
-full screen. A picture the desktop no longer has, or one too large to send,
+full screen, where a pinch looks closer; on Android a double tap does too, and
+one finger moves the picture (`ZoomablePicture.tsx`, `pictureZoom.ts`; the
+iPhone's own scroll view does the zooming there). A picture the desktop no longer has, or one too large to send,
 leaves one quiet line saying so, and is not asked for again. A desktop that
 does not advertise the capability shows no pictures and no placeholders.
 
@@ -781,6 +805,8 @@ when the writes keep failing (several in a row, over some seconds), once,
 under the composer, and the first write that lands takes it away. An event
 the cache cannot keep costs the cached transcript and its cursor, never the
 queue of unsent messages and never the write.
+"Load earlier messages" asks for one page at a time and says that it is
+loading.
 Reconnects back off exponentially with jitter and never sooner than the
 desktop asks. Back from ten seconds or more in the background, the app wakes
 every desktop's connection, whichever screen is in front (`wakeDesktopStudios`):
@@ -810,12 +836,15 @@ messages can be removed before transmission. A message queued behind a running
 turn still goes when the person leaves the chat: the screen hands what it has
 unsent to a stream with no screen (`queuedSendCourier.ts`), which offers it as
 the turn ends and closes once each message is taken or refused. Opening the
-chat again takes them back first. A refused one stays queued, and the chat's
-screen shows the desktop's reason when it is next opened. The app being
+chat again takes them back first. A refused one is kept with the desktop's
+reason, which the chat's screen shows when it is next opened. The app being
 closed altogether still holds them until the chat is opened, and then offers
 only what the rule below allows. A message over the desktop's size
 limit is refused before it is queued, and a send the desktop refuses is shown
-as not sent, with the reason, until it is removed. The cache is bounded and
+as not sent, with the reason, and kept across leaving the chat and closing the
+app. It is never offered again by itself: **Send again** sends it as a new
+message, **Edit** puts its words, photos and files back in the box, and
+**Remove** lets it go. The cache is bounded and
 does not store credentials or image bytes.
 
 ### What an agent showed you
@@ -898,6 +927,10 @@ refused when its turn came stays in the list with its `failure`, which the
 bubble shows in the error ink as "Not sent: …". A send the desktop will not hold (its twenty are
 full, say) is shown as not sent, with the reason, as any refused send is.
 
+Scrolled back up the chat, the waiting messages fold into the control that goes
+to its end, which counts them ("2 messages waiting to send"), so that they do
+not cover what is being read. One that was not sent is always said there.
+
 Stop, on the phone or anywhere else, holds what waits on the desktop (`onHold` in
 the list). With the box empty, Resume takes the send's place and lets it go on
 (`resumeQueued`). Send now sends one and leaves the rest, and a new message goes
@@ -905,6 +938,12 @@ straight in, with the held ones after it.
 A question is asked at the end of the conversation, and the composer stays below
 it, with Resume in it when the queue is held. When the agent is waiting on the
 question, a message that you send skips it, and the agent reads your words.
+
+An answer you have started is kept in the app's memory for its chat and its
+question (`requestDrafts.ts`), so leaving the chat to look something up loses
+nothing. If the question closes without it, answered elsewhere or dismissed,
+the words you typed go into the box and a line says so. A file named in a
+question or in a plan opens as one in a reply does.
 
 Not every message goes to the desktop (`queuedSends.ts`):
 

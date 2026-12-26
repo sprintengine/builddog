@@ -86,6 +86,8 @@ type Section = {
   hue?: number | null;
   /** The "No project" group, which wears that mark. */
   projectless?: boolean;
+  /** The desktop that the group is on, said where chats come from more than one. */
+  on?: string | null;
   /** A group in the Connection view: the machine's mark, or null for a desktop, which wears the remote mark. */
   connection?: { mark: MachineMarkView | null };
   data: ChatListRow[];
@@ -259,10 +261,11 @@ export function ConversationsScreen({
   // The pull's own spinner, only for a pull: a read the list makes by itself
   // shows nothing over the chats, and the first one has the skeleton.
   const [pulled, setPulled] = useState(false);
-  const refreshControl = useRefreshControl(() => {
+  const pull = () => {
     setPulled(true);
     void refresh().finally(() => setPulled(false));
-  }, pulled);
+  };
+  const refreshControl = useRefreshControl(pull, pulled);
 
   // A desktop whose chats are last-known is not polled every few seconds for
   // them: its rows claim no live work, and its reads back off on the slow poll.
@@ -353,6 +356,7 @@ export function ConversationsScreen({
           title: group.projectName,
           hue: group.projectHue,
           projectless: group.projectless,
+          on: streamingDesktops > 1 ? group.desktopName : null,
           data: group.rows,
         })),
         ...shelf,
@@ -364,6 +368,7 @@ export function ConversationsScreen({
           key: `connection-${group.key}`,
           title: group.name,
           connection: { mark: chatHostMark(group.rows[0]?.thread.host) },
+          on: streamingDesktops > 1 ? group.desktopName : null,
           data: group.rows,
         })),
         ...shelf,
@@ -385,7 +390,7 @@ export function ConversationsScreen({
       ...(earlier.length ? [{ key: "earlier", title: appCopy.phone.conversations.conversationsScreen.earlier, data: earlier }] : []),
       ...shelf,
     ];
-  }, [now, deferredQuery, rows, saidLines, shelfOpen, view]);
+  }, [now, deferredQuery, rows, saidLines, shelfOpen, streamingDesktops, view]);
 
   const open = useCallback(
     (row: ChatListRow) => {
@@ -582,7 +587,22 @@ export function ConversationsScreen({
         ListEmptyComponent={
           streamingDesktops && !loaded ? (
             <ChatListSkeleton line={chatRowStyle === "line"} />
-          ) : said.searching && streamingDesktops ? null : (
+          ) : said.searching && streamingDesktops ? null
+          ) : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
+            // Nothing to list because no desktop answered: said here, in the
+            // empty list, never above chats.
+            <View style={styles.away}>
+              <Text accessibilityRole="alert" style={styles.awayText}>
+                {appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering(sessions.map((each) => each.desktopName))}
+              </Text>
+              <PrimaryButton
+                disabled={pulled}
+                label={pulled ? appCopy.phone.conversations.conversationsScreen.tryingAgain : appCopy.phone.conversations.conversationsScreen.tryAgain}
+                onPress={pull}
+                variant="secondary"
+              />
+            </View>
+          ) : (
             <Text style={styles.empty}>
               {!streamingDesktops
                 ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
@@ -592,11 +612,7 @@ export function ConversationsScreen({
                     : appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : stale.length
                     ? null
-                    : failures.length >= streamingDesktops
-                      ? // Nothing to list because no desktop answered: said
-                        // here, in the empty list, never above chats.
-                        appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering
-                      : canStart
+                    : canStart
                       ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
                       : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
             </Text>
@@ -679,12 +695,13 @@ export function ConversationsScreen({
               open={section.shelf.open}
             />
           ) : section.connection ? (
-            <ConnectionHeader count={section.data.length} mark={section.connection.mark} name={section.title ?? ""} />
+            <ConnectionHeader count={section.data.length} mark={section.connection.mark} name={section.title ?? ""} on={section.on} />
           ) : view === "project" ? (
             <ProjectHeader
               count={section.data.length}
               hue={section.hue ?? null}
               name={section.title ?? "Other"}
+              on={section.on}
               projectless={section.projectless === true}
             />
           ) : section.title ? (
@@ -957,14 +974,16 @@ function HighlightSwatches({
             accessibilityState={{ selected: chosen }}
             key={color ?? "none"}
             onPress={() => (chosen ? undefined : onPick(color))}
-            style={[styles.swatchHit, chosen ? styles.swatchChosen : null]}
+            style={styles.swatchHit}
           >
-            <View
-              style={[
-                styles.swatch,
-                color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
-              ]}
-            />
+            <View style={[styles.swatchRing, chosen ? styles.swatchChosen : null]}>
+              <View
+                style={[
+                  styles.swatch,
+                  color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
+                ]}
+              />
+            </View>
           </Pressable>
         );
       })}
@@ -1459,32 +1478,38 @@ function ShelfHeader({ count, open, onToggle }: { count: number; open: boolean; 
 }
 
 /** A connection's or a project's header: its mark, its name, and how many chats. */
-function GroupHeader({ name, mark, ink, count }: { name: string; mark: ReactNode; ink?: string; count: number }) {
+function GroupHeader({ name, on, mark, ink, count }: { name: string; on?: string | null; mark: ReactNode; ink?: string; count: number }) {
   const styles = useThemedStyles(createStyles);
   return (
-    <View accessibilityLabel={`${name}, ${count} ${count === 1 ? "chat" : "chats"}`} accessibilityRole="header" style={styles.projectHeader}>
+    <View accessibilityLabel={[name, on, `${count} ${count === 1 ? "chat" : "chats"}`].filter(Boolean).join(", ")} accessibilityRole="header" style={styles.projectHeader}>
       {mark}
       <Text numberOfLines={1} style={[styles.projectHeaderText, ink ? { color: ink } : styles.connectionHeaderText]}>
         {name}
       </Text>
+      {on ? (
+        <Text numberOfLines={1} style={[styles.projectCount, styles.groupOn]}>
+          {on}
+        </Text>
+      ) : null}
       <Text style={styles.projectCount}>{count}</Text>
     </View>
   );
 }
 
 /** A desktop or machine in the Connection view: its mark in its colour (a desktop wears the remote mark). */
-function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMarkView | null; count: number }) {
+function ConnectionHeader({ name, on, mark, count }: { name: string; on?: string | null; mark: MachineMarkView | null; count: number }) {
   return (
     <GroupHeader
       count={count}
       mark={mark ? <MachineGlyph colour={mark.colour} kind={mark.kind} size={iconSize.sm} /> : <RemoteMachineGlyph size={iconSize.sm} />}
       name={name}
+      on={on}
     />
   );
 }
 
 /** A project in the project view: its folder in its hue. */
-function ProjectHeader({ name, hue, count, projectless }: { name: string; hue: number | null; count: number; projectless: boolean }) {
+function ProjectHeader({ name, on, hue, count, projectless }: { name: string; on?: string | null; hue: number | null; count: number; projectless: boolean }) {
   const { colors, isDark } = useTheme();
   const ink = projectHueColor(hue, isDark ? "dark" : "light") ?? colors.textMuted;
   return (
@@ -1493,6 +1518,7 @@ function ProjectHeader({ name, hue, count, projectless }: { name: string; hue: n
       ink={ink}
       mark={projectless ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={ink} size={iconSize.sm} />}
       name={name}
+      on={on}
     />
   );
 }
@@ -1738,19 +1764,25 @@ const createStyles = (theme: Theme) => {
       paddingVertical: space.md,
       marginBottom: space.md,
     },
+    groupOn: { flexShrink: 1 },
     swatches: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      gap: space.sm,
-      paddingHorizontal: space.lg,
+      // The first ring starts a little left of the words above, so that its
+      // colour lines up with them.
+      marginLeft: -space.xs,
       paddingVertical: space.md,
     },
+    // All eight on one line on any phone: each takes an eighth of it.
     swatchHit: {
-      width: hitTargetMin,
+      flex: 1,
+      maxWidth: hitTargetMin,
       height: hitTargetMin,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: hitTargetMin / 2,
+    },
+    swatchRing: {
+      padding: space["3xs"],
+      borderRadius: 18,
       borderWidth: 2,
       borderColor: "transparent",
     },
@@ -1758,9 +1790,9 @@ const createStyles = (theme: Theme) => {
       borderColor: colors.textPrimary,
     },
     swatch: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 26,
+      height: 26,
+      borderRadius: 13,
     },
     swatchNone: {
       borderWidth: 1.5,
@@ -1795,6 +1827,8 @@ const createStyles = (theme: Theme) => {
     sheetLoading: {
       paddingHorizontal: space.lg,
     },
+    away: { alignItems: "flex-start", gap: space.lg, padding: space.lg },
+    awayText: { ...typography.body, color: colors.textPrimary },
     empty: {
       ...typography.meta,
       color: colors.textMuted,

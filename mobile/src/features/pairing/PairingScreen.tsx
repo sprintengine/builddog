@@ -11,7 +11,7 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { radius, raisedControl, space, type Theme, typography } from "../../theme/tokens";
 import { createMobileSessionFromTailnetPairing } from "./pairingSession";
-import { isPairingDeepLink, parsePairingPayload, type TailnetPairingPayload } from "./pairingPayload";
+import { pairingLinkProblem, parsePairingPayload, type TailnetPairingPayload } from "./pairingPayload";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 interface PairingScreenProps {
@@ -64,17 +64,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
   }, [deliveredSequence]);
 
   const parsed = parsePairingPayload(pairingInput);
-  /**
-   * Why a link in the field cannot be paired, said without waiting for a tap.
-   *
-   * `canConnect` is false for a link that does not parse, which disables the
-   * button — and the button is what would otherwise set this message. Without
-   * this a malformed link lands as a long unreadable string above a dead button
-   * and no reason. Scoped to input that is *recognisably* a pairing link so it
-   * does not nag while a link is still being pasted in.
-   */
-  const deliveredLinkError = !parsed.ok && isPairingDeepLink(pairingInput) ? parsed.message : null;
-  const visibleErrorMessage = errorMessage ?? deliveredLinkError;
+  const visibleErrorMessage = errorMessage ?? pairingLinkProblem(pairingInput);
   const canConnect = !isPairing && !pendingConfirmation && parsed.ok;
 
   // No account token here: tailnet pairing is possession-based (the code

@@ -265,6 +265,8 @@ export function usePhoneConversation(
   // after the first message, so the title the chat opened with is often
   // its first words, or "Chat N" for one started with pictures.
   const [listedTitle, setListedTitle] = useState<string | null>(null);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const loadingEarlierNow = useRef<object | null>(null);
   const stream = useRef<ConversationStream | null>(null);
   const eventsRef = useRef<ConversationEvent[]>([]);
   const pendingRef = useRef<CachedConversation["pending"]>([]);
@@ -279,6 +281,8 @@ export function usePhoneConversation(
   // once they keep failing (`cacheSaveHealth.ts`). One per chat opened.
   const cacheHealth = useRef(createCacheSaveHealth());
   const actionRequests = useRef(new Map<string, string>());
+  // Refused sends that are going again now, so that a second tap sends no second one.
+  const sendingAgain = useRef(new Set<string>());
   // Commands whose caller waits on the desktop's answer, by command id.
   const waitingCommands = useRef(new Map<string, WaitingCommand>());
   // The lanes whose Stop is on its way or taken, until the agent reports its
@@ -357,6 +361,8 @@ export function usePhoneConversation(
     setStoppingAgentIds(new Set());
     setEffectiveThread(thread);
     setListedTitle(null);
+    setLoadingEarlier(false);
+    loadingEarlierNow.current = null;
     folding.current = null;
     shown.current = { rows: [], lanes: [], changedTurns: [] };
   }
@@ -778,7 +784,7 @@ export function usePhoneConversation(
       const openedAt = Date.now();
       const staleAtOpen = new Set(
         pendingRef.current
-          .filter((item) => queuedSendStale(item, openedAt))
+          .filter((item) => item.failed === undefined && queuedSendStale(item, openedAt))
           .map((item) => item.commandId),
       );
       // An empty outbox adds nothing, and leaves what is shown as it is.
@@ -791,6 +797,7 @@ export function usePhoneConversation(
               text: item.command.message,
               ...(item.command.uploadIds?.length ? { uploads: item.command.uploadIds } : {}),
               ...(staleAtOpen.has(item.commandId) ? { stale: true } : {}),
+              ...(item.failed !== undefined ? { failed: item.failed } : {}),
               ...(queuedAt !== undefined ? { queuedAt } : {}),
             };
           }),
@@ -799,9 +806,11 @@ export function usePhoneConversation(
         // under its id (the desktop holds a repeat once). One the desktop can
         // no longer hold, the stream keeps here like any other.
         const handed = (item: CachedConversation["pending"][number]) => item.command.queue === true;
+        const goes = (item: CachedConversation["pending"][number]) =>
+          item.failed === undefined && !staleAtOpen.has(item.commandId);
         setQueued(
           pendingRef.current
-            .filter((item) => !handed(item) && !staleAtOpen.has(item.commandId))
+            .filter((item) => !handed(item) && goes(item))
             .map((item) => ({
               commandId: item.commandId,
               text: item.command.message,
@@ -810,7 +819,7 @@ export function usePhoneConversation(
         );
         setHanding(
           pendingRef.current
-            .filter((item) => handed(item) && !staleAtOpen.has(item.commandId))
+            .filter((item) => handed(item) && goes(item))
             .map((item) => handingSend(item.commandId, item.command)),
         );
       }
@@ -1077,9 +1086,11 @@ export function usePhoneConversation(
                     refusalText(frame.code, appCopy.phone.conversations.usePhoneConversation.desktopRefusedThisAction));
               if (!frame.ok && requestId)
                 setActionErrors((previous) => ({ ...previous, [requestId]: reason }));
-              else if (!frame.ok) setNotice(reason);
-              // A refused send leaves the durable queue for good and stays on
-              // screen, marked with why, until the person removes it.
+              // A message says why it was not sent under its own words.
+              else if (!frame.ok && !pendingRef.current.some((item) => item.commandId === frame.commandId)) setNotice(reason);
+              // A refused send is never offered again by itself. It stays on
+              // screen and in the cache, marked with why, until the person
+              // edits it, sends it again or removes it.
               setOptimistic((previous) =>
                 frame.ok
                   ? previous.filter(
@@ -1102,7 +1113,11 @@ export function usePhoneConversation(
                   : previous,
               );
               void serialize(async () => {
-                await mutatePending({ remove: frame.commandId });
+                await mutatePending(
+                  frame.ok
+                    ? { remove: frame.commandId }
+                    : { patch: { commandId: frame.commandId, update: (item) => ({ ...item, failed: reason }) } },
+                );
               }).catch(() => {});
               if (requestId) {
                 actionRequests.current.delete(frame.commandId);
@@ -1112,7 +1127,7 @@ export function usePhoneConversation(
           },
         },
         {
-          pendingSends: pendingRef.current,
+          pendingSends: pendingRef.current.filter((item) => item.failed === undefined),
           ...(cursorRef.current.generation === undefined
             ? {}
             : { generation: cursorRef.current.generation }),
@@ -1564,14 +1579,33 @@ export function usePhoneConversation(
     [mutatePending, serialize, holdsQueued],
   );
   // A refused hand-over is shown as not sent, with the desktop's reason, as
-  // any refused send is; nothing about it waits anywhere.
+  // any refused send is, and is let go of here once the person has decided.
   const dismissFailed = useCallback((commandId: string) => {
     setOptimistic((previous) =>
       previous.filter(
         (item) => !(item.commandId === commandId && item.failed !== undefined),
       ),
     );
-  }, []);
+    void serialize(async () => {
+      await mutatePending({ remove: commandId });
+    }).catch(() => {});
+  }, [mutatePending, serialize]);
+  // Sent again as a message of its own: the desktop answers a repeat of the
+  // refused id with the refusal that it already gave.
+  const sendAgain = useCallback(
+    async (commandId: string): Promise<void> => {
+      const entry = pendingRef.current.find((item) => item.commandId === commandId && item.failed !== undefined);
+      if (!entry || sendingAgain.current.has(commandId)) return;
+      sendingAgain.current.add(commandId);
+      try {
+        await queueSend(entry.command.message, entry.command.uploadIds);
+        dismissFailed(commandId);
+      } finally {
+        sendingAgain.current.delete(commandId);
+      }
+    },
+    [queueSend, dismissFailed],
+  );
   // One read of the chat beside its stream, by its own method; refused in
   // the desktop's own words, else in what its code means.
   const request = useCallback(async (input: ChatRead): Promise<unknown> => {
@@ -1614,8 +1648,11 @@ export function usePhoneConversation(
     stream.current?.retry();
   }, []);
   const loadEarlier = useCallback(async () => {
-    if (page.beforeCursor === null) return;
+    if (page.beforeCursor === null || loadingEarlierNow.current) return;
     const owner = lifecycle.current;
+    // The chat's own, so that one still answering a chat left meanwhile holds nothing up here.
+    const reading = (loadingEarlierNow.current = {});
+    setLoadingEarlier(true);
     try {
       const result = recordValue(
         await request({
@@ -1645,6 +1682,11 @@ export function usePhoneConversation(
     } catch (error) {
       if (owner === lifecycle.current)
         setNotice(errorMessage(error, appCopy.phone.conversations.usePhoneConversation.couldNotLoadOlderMessages));
+    } finally {
+      if (loadingEarlierNow.current === reading) {
+        loadingEarlierNow.current = null;
+        setLoadingEarlier(false);
+      }
     }
   }, [page.beforeCursor, request, persistLatest, held]);
   // Events the desktop sent cut to fit one frame (`wireClipped`): the screen
@@ -1699,6 +1741,8 @@ export function usePhoneConversation(
     retry,
     page,
     loadEarlier,
+    /** A page of older messages is on its way. */
+    loadingEarlier,
     clippedCount,
     restoreClipped,
     request,
@@ -1745,6 +1789,7 @@ export function usePhoneConversation(
     sendScheduledNow,
     cancelScheduled,
     dismissFailed,
+    sendAgain,
     pendingActionIds,
     actionErrors,
     effectiveThread,

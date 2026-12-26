@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 
-import { CliLogo, iconSize } from "../../components/glyphs";
+import { CliLogo, RemoteMachineGlyph, iconSize } from "../../components/glyphs";
 import { Popout, PopoutBack, PopoutDivider } from "../../components/Popout";
 import { SheetOption } from "../../components/SheetOption";
 import {
@@ -93,6 +93,7 @@ export function ModelPickerPopout({
   // at all, which leaves it to the desktop's last-used one.
   const desktopDefault = (
     <SheetOption
+      icon={<RemoteMachineGlyph size={iconSize.sm} />}
       label={DESKTOP_DEFAULT_LABEL}
       onPress={() => onSelect({ cli: null, model: null })}
       selected={selection.cli === null}

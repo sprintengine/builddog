@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
-import { ChevronIcon, QuoteIcon } from "../../components/glyphs";
+import { ChevronIcon, QuoteIcon, ShareIcon } from "../../components/glyphs";
+import { useToast } from "../../components/Toast";
 import { useReducedMotion } from "../../components/motion";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -25,6 +26,8 @@ import { quoteLabel, type ChatQuote, type ChatQuoteToken } from "../../../../src
 import { parseChatLink } from "../../../../packages/studio-protocol/src/chat-link";
 import { ChatLinkText } from "./ChatLinkText";
 import { messageParts } from "./quoteLogic";
+import { webLinkParts } from "./webLinks";
+import { sayWhereItGoes } from "../../components/document/SiteMark";
 import { copy } from "../../../../src/shared/copy";
 
 // A quote, drawn as the desktop draws it (`agentChat/chatQuotes.tsx`): a chip
@@ -106,12 +109,12 @@ export function QuotedWords({
 function WordsWithReferences({ text }: { text: string }) {
   const styles = useThemedStyles(createStyles);
   const references = sentReferences(text);
-  if (!references.length) return <>{text}</>;
+  if (!references.length) return <WordsWithLinks text={text} />;
   let at = 0;
   return (
     <>
       {references.map(({ from, to, label, href }) => {
-        const before = text.slice(at, from);
+        const before = <WordsWithLinks text={text.slice(at, from)} />;
         at = to;
         const chat = parseChatLink(href);
         return (
@@ -133,7 +136,25 @@ function WordsWithReferences({ text }: { text: string }) {
           </Fragment>
         );
       })}
-      {text.slice(at)}
+      <WordsWithLinks text={text.slice(at)} />
+    </>
+  );
+}
+
+/** Plain words with the web addresses in them opening on a tap; held, one says where it goes, as in a reply. */
+function WordsWithLinks({ text }: { text: string }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <>
+      {webLinkParts(text).map(({ text: words, href }, index) => {
+        if (!href) return words;
+        const open = () => void Linking.openURL(href).catch(() => undefined);
+        return (
+          <Text key={index} accessibilityRole="link" onLongPress={sayWhereItGoes(href, open)} onPress={open} style={styles.referenceLink}>
+            {words}
+          </Text>
+        );
+      })}
     </>
   );
 }
@@ -342,6 +363,26 @@ export function QuoteReplyButton({ onPress }: { onPress: () => void }) {
       style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
     >
       <QuoteIcon size={iconSize.xs} tone="textSubtle" />
+    </Pressable>
+  );
+}
+
+/** Between the two: hands the finished reply to another app, through the system's share sheet. */
+export function ShareReplyButton({ text }: { text: () => string }) {
+  const styles = useThemedStyles(createButtonStyles);
+  const toast = useToast();
+  return (
+    <Pressable
+      accessibilityLabel={copy.phone.conversations.quoteViews.shareThisReply}
+      accessibilityRole="button"
+      hitSlop={touchSlop(QUOTE_BOX, QUOTE_BOX)}
+      onPress={() =>
+        // Closing the sheet without sharing is not a failure, and resolves.
+        void Share.share({ message: text() }).catch(() => toast.show(copy.phone.conversations.quoteViews.couldNotShare, "error"))
+      }
+      style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
+    >
+      <ShareIcon size={iconSize.xs} tone="textSubtle" />
     </Pressable>
   );
 }

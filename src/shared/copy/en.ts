@@ -8984,7 +8984,7 @@ export const en = {
     knowledgeBase: {
       knowledgeBase: 'Knowledge base',
       kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
-      dontUse: "Don't use a knowledge base",
+      dontUse: 'Don’t use a knowledge base',
       recent: 'Recent',
       folderOnDesktop: 'A folder on the desktop',
       repositoryPlaceholder: 'owner/name or a GitHub link',
@@ -8993,13 +8993,13 @@ export const en = {
       installed: 'Installed',
       noServers: 'No MCP servers are installed on the desktop.',
       reading: 'Reading the knowledge base…',
-      desktopNeedsUpdate: "This desktop can't keep a knowledge base yet. Update BuildDog there.",
-      couldNotSet: (message: string) => `Couldn't set the knowledge base. ${message}`,
+      desktopNeedsUpdate: 'This desktop can’t keep a knowledge base yet. Update BuildDog there.',
+      couldNotSet: (message: string) => `Couldn’t set the knowledge base. ${message}`,
     },
     api: {
       // mobile/src/api/chatLifecycle.ts
       chatLifecycle: {
-        desktopCannotMove: "This desktop can't move chats yet. Update BuildDog there first.",
+        desktopCannotMove: 'This desktop can’t move chats yet. Update BuildDog there first.',
       },
       // mobile/src/api/conversationLaunch.ts
       conversationLaunch: {
@@ -9012,7 +9012,7 @@ export const en = {
         chat: 'Chat',
         tookTooLongToStart: (machine: unknown) => `${machine} took too long to start the chat.`,
         ifItStartedItIs: 'If it started, it is under Chats.',
-        didnTSayWhichChat: (machine: unknown) => `${machine} didn't say which chat it started.`,
+        didnTSayWhichChat: (machine: unknown) => `${machine} didn’t say which chat it started.`,
         findItUnderChats: 'Find it under Chats.',
         theDesktop: 'The desktop',
         thisPhoneMayNotStart: (machine: unknown) => `This phone isn’t allowed to start chats on ${machine}.`,
@@ -9033,10 +9033,11 @@ export const en = {
       },
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
-        theDesktopCouldNotAnswer: "Couldn't reach the desktop.",
-        thisDesktopDoesNotTake: "This version of the app can't do that yet.",
+        theDesktopCouldNotAnswer: 'Couldn’t reach the desktop.',
+        thisDesktopDoesNotTake: 'This version of the app can’t do that yet.',
         couldNotBeRead: (picture: boolean) => `Couldn’t read the ${picture ? 'picture' : 'file'}.`,
         pictureIsOverTheSizeLimit: 'The picture is too big for the desktop.',
+        attachItAgain: 'This phone no longer has the photo or file you attached. Attach it again, then send.',
         desktopRefusedTheUpload: (picture: boolean) => `The desktop didn’t accept the ${picture ? 'picture' : 'file'}.`,
         theDesktopClosedTheConnection: 'The desktop closed the connection.',
         theDesktopEndedTheConversations: 'The desktop stopped sending this chat.',
@@ -9047,8 +9048,8 @@ export const en = {
       },
       // mobile/src/api/pullRequests.ts
       pullRequests: {
-        couldnTReadThisPull: "Couldn't read this pull request from the desktop.",
-        couldnTReadThisFile: "Couldn't read this file from the desktop.",
+        couldnTReadThisPull: 'Couldn’t read this pull request from the desktop.',
+        couldnTReadThisFile: 'Couldn’t read this file from the desktop.',
       },
       // mobile/src/api/scheduledAgents.ts
       scheduledAgents: {
@@ -9082,13 +9083,13 @@ export const en = {
       // mobile/src/api/tailnetControlClient.ts
       tailnetControlClient: {
         canTReachTheDesktop:
-          "Can't reach the desktop. Check Tailscale on both devices and remote control on the desktop.",
+          'Can’t reach the desktop. Check Tailscale on both devices and remote control on the desktop.',
         theDesktopRefusedThePairing: (gatewayError: unknown) =>
           `The desktop didn’t accept the pairing: ${gatewayError}.`,
         codeRefusedCodesAreSingle:
           'That code didn’t work. Each code works once and expires. Make a new one on the desktop.',
         theDesktopReturnedAnInvalid: 'Pairing didn’t work. Try again from your desktop.',
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
+        theDesktopDidNotAnswer: 'The desktop didn’t respond.',
         theDesktopAnswered: (status: unknown) => `The desktop sent an unexpected response (HTTP ${status}).`,
         thisDeviceIsNoLonger: 'This device is no longer paired with the desktop.',
       },
@@ -9106,8 +9107,6 @@ export const en = {
       },
       // mobile/src/api/tailnetTransport.ts
       tailnetTransport: {
-        tailnetVersion: (version: number) => `tailnet v${version}`,
-        tailnetVersionNotDeclared: 'tailnet, version not declared',
         theDesktopCouldNotConfirm:
           'Your desktop couldn’t check that this is your phone. Make sure Tailscale is running on both. It will try again.',
         theDesktopPairedThisPhone: 'Your desktop doesn’t recognize this phone any more. Pair again to continue.',
@@ -9142,7 +9141,7 @@ export const en = {
             diagram: 'Diagram',
             showTheDiagram: 'Show the diagram',
             source: 'Source',
-            showTheDiagramSSource: "Show the diagram's source",
+            showTheDiagramSSource: 'Show the diagram’s source',
             diagram2: (value: unknown) => `Diagram: ${value}`,
             drawingTheDiagram: 'Drawing the diagram',
           },
@@ -9151,7 +9150,7 @@ export const en = {
             visual: 'Visual',
             showTheVisual: 'Show the visual',
             source: 'Source',
-            showTheVisualSSource: "Show the visual's source",
+            showTheVisualSSource: 'Show the visual’s source',
             cancel: 'Cancel',
             openHost: (host: string) => `Open ${host}?`,
             open: 'Open',
@@ -9269,10 +9268,10 @@ export const en = {
         thisChatIsOnSeveral: 'This chat is on several desktops. Open it on:',
         on: (title: unknown, desktopName: unknown) => `${title} on ${desktopName}`,
         tryAgain: 'Try again',
-        thatChatIsntOnA: "That chat isn't on a desktop you're paired with.",
+        thatChatIsntOnA: 'That chat isn’t on a desktop you’re paired with.',
         noPairedDesktopSharesIts:
           'None of your paired desktops share their chats with this phone. Update BuildDog there, or pair again with chat access.',
-        didntAnswerSoItMay: (desktops: string[]) => `${desktops.join(', ')} didn't answer, so it may be there.`,
+        didntAnswerSoItMay: (desktops: string[]) => `${desktops.join(', ')} didn’t answer, so it may be there.`,
         itMayHaveBeenSettled: 'It may have been settled, or it’s on a desktop that this phone isn’t paired with.',
       },
       // mobile/src/features/conversations/ChatPage.tsx
@@ -9285,9 +9284,9 @@ export const en = {
           'When the agent changes files, starts subagents or opens a page, they will be listed here.',
         fromYou: 'From you',
         fromTheAgent: 'From the agent',
-        thisDesktopDoesnTSend: "This desktop doesn't send pictures yet.",
+        thisDesktopDoesnTSend: 'This desktop doesn’t send pictures yet.',
         usage: 'Usage',
-        aPageInTheDesktop: "A page in the desktop's browser",
+        aPageInTheDesktop: 'A page in the desktop’s browser',
         backToTheChat: 'Back to the chat',
         back: 'Back',
         working: (count: number) => `${count} working`,
@@ -9298,17 +9297,17 @@ export const en = {
       chatsContext: {
         settled: (title: unknown) => `Settled “${title}”.`,
         undo: 'Undo',
-        couldnTBringBack: (title: unknown) => `Couldn't bring back “${title}”.`,
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
-        couldnTSettle: (title: unknown) => `Couldn't settle “${title}”.`,
+        couldnTBringBack: (title: unknown) => `Couldn’t bring back “${title}”.`,
+        theDesktopDidNotAnswer: 'The desktop didn’t respond.',
+        couldnTSettle: (title: unknown) => `Couldn’t settle “${title}”.`,
         snoozed: (title: unknown) => `Snoozed “${title}”.`,
         itWakes: (snoozeWakeWords: unknown) => `It wakes ${snoozeWakeWords}.`,
-        couldnTWake: (title: unknown) => `Couldn't wake “${title}”.`,
-        couldnTSnooze: (title: unknown) => `Couldn't snooze “${title}”.`,
-        couldnTMarkUnread: (title: unknown) => `Couldn't mark “${title}” unread.`,
-        couldnTMove: (title: unknown) => `Couldn't move “${title}”.`,
+        couldnTWake: (title: unknown) => `Couldn’t wake “${title}”.`,
+        couldnTSnooze: (title: unknown) => `Couldn’t snooze “${title}”.`,
+        couldnTMarkUnread: (title: unknown) => `Couldn’t mark “${title}” unread.`,
+        couldnTMove: (title: unknown) => `Couldn’t move “${title}”.`,
         movedTo: (title: unknown, project: unknown) => `Moved “${title}” to ${project}.`,
-        couldnTChange: (title: unknown) => `Couldn't change “${title}”.`,
+        couldnTChange: (title: unknown) => `Couldn’t change “${title}”.`,
       },
       // mobile/src/features/conversations/ChooseProjectScreen.tsx
       chooseProjectScreen: {
@@ -9426,7 +9425,7 @@ export const en = {
         showPills: 'See agent activity',
         mcpNeedsAttention: (count: number) =>
           count === 1 ? '1 MCP server needs attention' : `${count} MCP servers need attention`,
-        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        agentsWorking: (count: number) => (count === 1 ? '1 subagent working' : `${count} subagents working`),
         working: 'Working',
         waitingOnYou: 'Waiting on you',
         tasks: 'Tasks',
@@ -9465,6 +9464,8 @@ export const en = {
       },
       // mobile/src/features/conversations/ChatActionsSheet.tsx (the action names are the desktop's)
       chatActions: {
+        allActions: 'All actions',
+        search: 'Search actions',
         disconnectedBeforeAnswering:
           'The desktop disconnected before answering. It may have worked, so check the chat before trying again.',
         refused: 'The desktop couldn’t do that.',
@@ -9548,10 +9549,10 @@ export const en = {
         statusWord: { added: 'added', modified: 'modified', deleted: 'deleted' },
         openTheChatToSee: 'Open the chat to see what this turn changed.',
         thisChatIsntConnectedTo:
-          "This chat isn't connected to the desktop right now. Its changes load when it reconnects.",
-        thisTurnDidntChangeAny: "This turn didn't change any files.",
+          'This chat isn’t connected to the desktop right now. Its changes load when it reconnects.',
+        thisTurnDidntChangeAny: 'This turn didn’t change any files.',
         changesMadeByAgentsWorking:
-          "Changes made by agents working in their own branch or worktree aren't included here.",
+          'Changes made by agents working in their own branch or worktree aren’t included here.',
       },
       // mobile/src/features/conversations/ConversationFileDiffScreen.tsx
       conversationFileDiffScreen: {
@@ -9567,8 +9568,8 @@ export const en = {
         position: (position: number, count: number) => `${position} of ${count}`,
         openTheChatToSee: 'Open the chat to see what this turn changed.',
         thisChatIsntConnectedTo:
-          "This chat isn't connected to the desktop right now. The diff loads when it reconnects.",
-        binaryFileCantBeShown: "Binary file, can't be shown as text.",
+          'This chat isn’t connected to the desktop right now. The diff loads when it reconnects.',
+        binaryFileCantBeShown: 'Binary file, can’t be shown as text.',
         added: 'Added',
         removed: 'Removed',
         unchanged: 'Unchanged',
@@ -9618,7 +9619,7 @@ export const en = {
         askedAQuestion: 'Asked a question',
         failed: 'Failed',
         thisPhoneMayNotUse: (machine: string) =>
-          `This phone can't use chats on ${machine || 'this desktop'}. Pair again and allow chat control.`,
+          `This phone can’t use chats on ${machine || 'this desktop'}. Pair again and allow chat control.`,
         thisPhoneMayReadChats: (machine: string) =>
           `This phone can read chats on ${machine || 'this desktop'} but not start them. Pair again and allow chat control.`,
         default: 'Default',
@@ -9702,7 +9703,7 @@ export const en = {
         sideQuestion2: 'Side question',
         answerTooLongToKeep: 'This reply is too long to show in full. This is the beginning.',
         itsReply: (title: unknown) => `${title}. Its reply`,
-        itsStartWasCutTo: "The start of this reply was cut. Open the agent's chat to see all of it.",
+        itsStartWasCutTo: 'The start of this reply was cut. Open the agent’s chat to see all of it.',
         failureDetails: 'Details',
         failureDetailsOf: (title: unknown) => `${title}. Details`,
         signInTo: (name: string) => `Sign in to ${name}`,
@@ -9746,10 +9747,13 @@ export const en = {
         subagentOf: (name: unknown) => `Subagent of ${name}`,
         subagentOf2: <T>(parent: T) => ['Subagent of ', parent] as const,
         loadEarlierMessages: 'Load earlier messages',
-        partOfThisChatWas: "Part of this chat was too long to send, so it's cut short.",
+        loadingEarlierMessages: 'Loading earlier messages…',
+        answerKeptInTheBox: 'That question closed before you answered. What you typed is in the box.',
+        partOfThisChatWas: 'Part of this chat was too long to send, so it’s cut short.',
         showInFull: 'Show in full',
         remove: 'Remove',
         sendNow: 'Send now',
+        sendAgain: 'Send again',
         discard: 'Discard',
         working: 'Working',
         seeSubagents: 'See subagents',
@@ -9872,7 +9876,7 @@ export const en = {
         notAnswering: (desktop: unknown) => `${desktop} is offline.`,
         chatsFrom: (ago: unknown) => `Its chats here are from ${ago}.`,
         pairAgain: 'Pair again',
-        didNotAnswer: "The desktop didn't respond in time.",
+        didNotAnswer: 'The desktop didn’t respond in time.',
       },
       // mobile/src/features/conversations/ConversationsScreen.tsx
       conversationsScreen: {
@@ -9915,17 +9919,20 @@ export const en = {
         updateBuildDogOnTheDesktop:
           'To read chats here, update BuildDog on the desktop. Then pair again over Tailscale and allow chats.',
         loadingChats: 'Loading chats…',
-        noMachineIsAnswering: 'Can’t reach any of your machines. Pull down to try again.',
+        noMachineIsAnswering: (machines: readonly string[]) =>
+          `Can’t reach ${machines.length > 2 ? 'any of your machines' : machines.join(' or ')}. Check that ${machines.length === 1 ? 'it is' : 'they are'} awake and that Tailscale is on, here and there.`,
+        tryAgain: 'Try again',
+        tryingAgain: 'Trying again…',
         noChatsMatch: (query: string) => `No chats match “${query}”.`,
         noChatNamesMatch: (query: string) =>
-          `No chat names match “${query}”. Couldn't search the messages. Check that your desktop is on and connected.`,
+          `No chat names match “${query}”. Couldn’t search the messages. Check that your desktop is on and connected.`,
         searchingMessages: 'Searching messages',
-        noChatsYetStartOne: 'No chats yet. Start one with New.',
+        noChatsYetStartOne: 'No chats yet. Tap + to start one.',
         noChatsYetStartOne2: 'No chats yet. Start one in BuildDog on your desktop and it appears here.',
         inAWorktree2: 'in a worktree',
         waitingForYourAnswer: 'Waiting for your answer.',
         finishedWhileYouWereAway: 'Finished while you were away.',
-        thisChatsLastTurnFailed: "The agent's last turn failed.",
+        thisChatsLastTurnFailed: 'The agent’s last turn failed.',
         workingNow: 'Working now.',
         opensTheChat: 'Opens the chat.',
         snoozedWakes: (time: unknown) => `snoozed, wakes ${time}`,
@@ -9943,6 +9950,8 @@ export const en = {
       jumpToLatest: {
         jumpToLatest: 'Jump to latest',
         questionWaiting: 'Question waiting',
+        notSent: (count: number) => `${count} ${count === 1 ? 'message' : 'messages'} not sent`,
+        waitingToSend: (count: number) => `${count} ${count === 1 ? 'message' : 'messages'} waiting to send`,
         jumpToLatest2: (label: unknown) => `${label}, jump to latest`,
       },
       // mobile/src/features/conversations/launchLogic.ts
@@ -9955,7 +9964,7 @@ export const en = {
         bypassPermissions: 'Bypass permissions',
         skipsEveryPromptTrustedRepos: 'Never asks. Only use it in projects you trust.',
         noFlag: 'No flag',
-        noFlagTheCLIS: "Uses the CLI's own settings.",
+        noFlagTheCLIS: 'Uses the CLI’s own settings.',
         bypass: 'Bypass',
       },
       // mobile/src/features/conversations/recentSetupLogic.ts
@@ -9991,11 +10000,11 @@ export const en = {
       // mobile/src/features/conversations/NewChatScreen.tsx
       newChatScreen: {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
-        didNotScheduleIt: (desktopName: unknown) => `${desktopName} couldn't schedule it.`,
+        didNotScheduleIt: (desktopName: unknown) => `${desktopName} couldn’t schedule it.`,
         theChatDidNotStart: 'The chat didn’t start.',
         theFileCouldNotBe: 'Couldn’t add the file.',
         thePictureCouldNotBe: 'Couldn’t add the picture.',
-        didnTAnswerIsTailscale: (name: unknown) => `${name} didn't answer. Is Tailscale on for both devices?`,
+        didnTAnswerIsTailscale: (name: unknown) => `${name} didn’t answer. Is Tailscale on for both devices?`,
         project: (projectName: unknown) => `Project ${projectName}`,
         projectOn: (projectName: unknown, desktopName: unknown) => `Project ${projectName}, on ${desktopName}`,
         worktree: 'Worktree',
@@ -10036,7 +10045,7 @@ export const en = {
       // mobile/src/features/conversations/photoLaunch.ts
       photoLaunch: {
         chatStartedOnButDidn: (machine: unknown, name: unknown, reason: unknown) =>
-          `Chat started on ${machine}, but ${name} didn't upload: ${reason} Send again to retry in the same chat.`,
+          `Chat started on ${machine}, but ${name} didn’t upload: ${reason} Send again to retry in the same chat.`,
         theDesktop: 'The desktop',
         thePictureDidNotUpload: 'The picture didn’t upload.',
       },
@@ -10075,6 +10084,8 @@ export const en = {
         theReply: 'The reply',
         quoteSelection: 'Quote selection',
         quoteTheWholeReply: 'Quote the whole reply',
+        shareThisReply: 'Share this reply',
+        couldNotShare: 'Couldn’t open the share sheet. Copy the reply instead.',
         quoteWordsFromThisReply: 'Quote words from this reply in your next message',
       },
       // mobile/src/features/conversations/SentPhotoSquares.tsx
@@ -10179,7 +10190,7 @@ export const en = {
         theFileCouldNotBe: 'Couldn’t read the file.',
         showLess: 'Show less',
         showAllLines: (count: number) => `Show all ${count} lines`,
-        couldNotLoadTheFullOutput: (message: string) => `Couldn't load the full output: ${message}`,
+        couldNotLoadTheFullOutput: (message: string) => `Couldn’t load the full output: ${message}`,
         showingTheOutputAsIt: 'Showing the output as it arrives. The full output loads when the step finishes.',
         theFullOutputLoadsWhen: 'The full output loads when the desktop is connected.',
         theDesktopKeptTheStart: 'This output was too long to keep in full. The middle was cut.',
@@ -10188,9 +10199,9 @@ export const en = {
       },
       // mobile/src/features/conversations/usePhoneConversation.ts
       usePhoneConversation: {
-        theDesktopDisconnectedCheckThe: "The desktop disconnected. Check the queue once it's back.",
-        theDesktopDisconnectedCheckScheduled: "The desktop disconnected. Check scheduled messages once it's back.",
-        theChatSServerRestarted: "BuildDog restarted on the desktop, so this chat's agents stopped.",
+        theDesktopDisconnectedCheckThe: 'The desktop disconnected. Check the queue once it’s back.',
+        theDesktopDisconnectedCheckScheduled: 'The desktop disconnected. Check scheduled messages once it’s back.',
+        theChatSServerRestarted: 'BuildDog restarted on the desktop, so this chat’s agents stopped.',
         theChatSServerRestarted2: 'BuildDog restarted on the desktop before your change was saved. Try again.',
         conversationClosed: 'Chat closed.',
         conversationIsNotConnectedYet: 'This chat isn’t connected yet.',
@@ -10205,7 +10216,7 @@ export const en = {
         thisMessageIsTooLarge: 'This message is too large for the desktop.',
         theDesktopIsBusyTry: 'The desktop is busy. Try again in a moment.',
         thisPhoneCanReadThis: 'This phone can read this chat but not send to it.',
-        thatModelIsNotIn: "That model isn't available for this chat on the desktop.",
+        thatModelIsNotIn: 'That model isn’t available for this chat on the desktop.',
         thisDesktopDoesNotSupport: 'This desktop can’t do that yet. Update BuildDog there.',
         theDesktopDisconnectedBefore:
           'The desktop disconnected before answering. If the agent is still working, stop it again.',
@@ -10231,7 +10242,7 @@ export const en = {
         noRoomFor: (over: number, room: number) =>
           `${over === 1 ? 'One photo was' : `${over} photos were`} left out. The message only had room for ${room} more.`,
         noneOfThePhotosUploaded: (count: number, reasons: string) => `None of the ${count} photos uploaded: ${reasons}`,
-        didNotUpload: (names: string, reasons: string) => `${names} didn't upload: ${reasons}`,
+        didNotUpload: (names: string, reasons: string) => `${names} didn’t upload: ${reasons}`,
       },
       // mobile/src/features/conversations/pickChatFile.ts
       pickChatFile: {
@@ -10306,13 +10317,13 @@ export const en = {
       // mobile/src/features/conversations/queuedSends.ts
       queuedSends: {
         notSent: 'Not sent',
-        waitingForTheAgentsTurn: "Waiting for the agent's turn to end",
+        waitingForTheAgentsTurn: 'Waiting for the agent’s turn to end',
         pendingDelivery: 'Waiting to send…',
         queuingOnTheDesktop: 'Queuing on the desktop…',
         queuedGoesToTheDesktop: 'Queued · goes to the desktop when connected',
         queuedOnThisPhoneSends: 'Queued on this phone · sends when this turn ends',
         queuedOnThisPhoneSends2: 'Queued on this phone · sends when connected',
-        thatMessageIsAlreadyOn: "That message is already on its way into the chat, so it can't be taken back.",
+        thatMessageIsAlreadyOn: 'That message is already on its way into the chat, so it can’t be taken back.',
         notSentWritten: (written: string) => `Not sent · written ${written}`,
         notSentBecause: (failure: string) => `Not sent: ${failure}`,
       },
@@ -10377,7 +10388,7 @@ export const en = {
         installAProvider: (name: string) =>
           `Install a speech extension from Extensions on ${name}, or choose to dictate on this phone in Settings.`,
         chooseAProvider: (name: string) =>
-          `Choose which speech provider to use in BuildDog's settings on ${name}, or choose to dictate on this phone in Settings.`,
+          `Choose which speech provider to use in BuildDog’s settings on ${name}, or choose to dictate on this phone in Settings.`,
         notServed: (name: string) =>
           `You can’t dictate through ${name}. In Settings, choose to dictate on this phone instead.`,
         notWrittenOut: (name: string) => `${name} couldn’t turn your speech into text`,
@@ -10392,18 +10403,18 @@ export const en = {
       // mobile/src/features/dictation/DictationChoice.tsx
       dictationChoice: {
         onThisPhone: 'Dictate on this phone',
-        onTheChatsDesktop: "Dictate on the chat's desktop",
+        onTheChatsDesktop: 'Dictate on the chat’s desktop',
       },
     },
     diff: {
       // mobile/src/features/diff/useTurnDiff.ts
       useTurnDiff: {
-        theDesktopCouldNotRead: "The desktop couldn't load this turn's changes.",
-        thisFileIsntAmongThis: "This file wasn't changed in this turn.",
+        theDesktopCouldNotRead: 'The desktop couldn’t load this turn’s changes.',
+        thisFileIsntAmongThis: 'This file wasn’t changed in this turn.',
       },
       // mobile/src/features/diff/unifiedDiff.ts
       unifiedDiff: {
-        theDesktopCouldNotRead: "The desktop couldn't load this turn's changes.",
+        theDesktopCouldNotRead: 'The desktop couldn’t load this turn’s changes.',
       },
     },
     // The phone's screens for the long-lived agents (mobile/src/features/residents).
@@ -10431,10 +10442,10 @@ export const en = {
         // Why a new one can't be made on the home machine, which is where they are made.
         turnedOff: (computer: string) =>
           `Dog bots are turned off on ${computer}. You can turn them on in its settings.`,
-        notAllowed: (computer: string) => `Dog bots aren't allowed on ${computer}, where new ones are made.`,
-        homeAway: (computer: string) => `Can't reach ${computer}. New dog bots are made there.`,
+        notAllowed: (computer: string) => `Dog bots aren’t allowed on ${computer}, where new ones are made.`,
+        homeAway: (computer: string) => `Can’t reach ${computer}. New dog bots are made there.`,
         refused: (computer: string) =>
-          `This phone can't make dog bots on ${computer}. Update BuildDog there, or pair this phone again with full access.`,
+          `This phone can’t make dog bots on ${computer}. Update BuildDog there, or pair this phone again with full access.`,
       },
       maker: {
         back: 'Back',
@@ -10445,16 +10456,16 @@ export const en = {
         surprise: 'Surprise me',
         create: 'Create',
         done: 'Done',
-        notCreated: "Couldn't create your dog bot",
-        notSaved: "Couldn't save your changes",
+        notCreated: 'Couldn’t create your dog bot',
+        notSaved: 'Couldn’t save your changes',
       },
       chat: {
         makingComputer: 'Setting up a computer for your dog bots',
         wakingComputer: 'Waking up',
         opening: 'Opening the chat',
-        failed: (name: string) => `Couldn't open ${name}'s chat`,
+        failed: (name: string) => `Couldn’t open ${name}'s chat`,
         tryAgain: 'Try again',
-        notListedYet: "The chat isn't ready yet. Try again.",
+        notListedYet: 'The chat isn’t ready yet. Try again.',
         gone: 'This dog bot isn’t on your desktop any more.',
         routines: 'Routines',
         watchBrowser: (site: string | null) => (site ? `Watch the browser, on ${site}` : 'Watch the browser'),
@@ -10477,10 +10488,10 @@ export const en = {
         deleteSure: 'Delete this routine?',
         paused: (when: string) => `Paused · ${when}`,
         next: (when: string, next: string) => `${when} · next ${next}`,
-        lastFailed: (why: string) => `The last run didn't work: ${why}`,
-        lastFailedNoReason: "The last run didn't work",
+        lastFailed: (why: string) => `The last run didn’t work: ${why}`,
+        lastFailedNoReason: 'The last run didn’t work',
         started: 'Started',
-        notDone: "Couldn't change the routine",
+        notDone: 'Couldn’t change the routine',
         cannotRead: 'Choose another time',
         gone: 'This routine was deleted.',
       },
@@ -10500,9 +10511,9 @@ export const en = {
         nothingToPaste: 'There is no text to paste',
         goBack: 'Go back a page',
         reload: 'Reload the page',
-        notTaken: "Couldn't take control",
-        notHandedBack: "Couldn't hand back",
-        notSent: "That didn't reach the page",
+        notTaken: 'Couldn’t take control',
+        notHandedBack: 'Couldn’t hand back',
+        notSent: 'That didn’t reach the page',
         connecting: 'Connecting to the browser',
       },
       notice: {
@@ -10535,6 +10546,7 @@ export const en = {
         opensTheChatThatIs: 'Opens the chat that is waiting.',
         opensIt: 'Opens it.',
         noDesktopPaired: 'No desktop paired',
+        fromMachines: (count: number) => `From ${count} machines`,
         nothingIsWaitingOnYou: 'Nothing is waiting on you.',
         nothingNewSinceYouLast: 'Nothing new since you last looked.',
       },
@@ -10545,7 +10557,7 @@ export const en = {
         pasteThePairingLinkFrom: 'Paste the pairing link from BuildDog on your desktop.',
         thePairingLinkHasNo: 'This pairing link is incomplete. Copy it again from your desktop.',
         thePairingLinkHasNo2: 'This pairing link is incomplete. Copy it again from your desktop.',
-        thePairingLinkSEndpoint: "This pairing link doesn't work. Make a new one on your desktop.",
+        thePairingLinkSEndpoint: 'This pairing link doesn’t work. Make a new one on your desktop.',
         thatIsNotABuildDog:
           'That’s not a BuildDog pairing link. Scan the QR code in BuildDog → Settings → Remote access, or paste the link that starts with builddog-tailnet://.',
       },
@@ -10556,6 +10568,7 @@ export const en = {
         allowCamera: 'Allow camera',
         openSettings: 'Open Settings',
         enterTheLinkInstead: 'Enter the link instead',
+        notAPairingCode: 'That isn’t a BuildDog pairing code. Point at the one in BuildDog → Settings → Remote access.',
         pointAtTheSquareIn: 'Point at the QR code in BuildDog → Settings → Remote access',
       },
       // mobile/src/features/pairing/PairingScreen.tsx
@@ -10570,7 +10583,7 @@ export const en = {
         pairPhone: 'Pair phone',
         cancel: 'Cancel',
         pairOverYourTailnet: 'Pair over Tailscale?',
-        pairsDirectlyWithADesktop: "This connects to a desktop on your Tailscale network. Only confirm if it's yours.",
+        pairsDirectlyWithADesktop: 'This connects to a desktop on your Tailscale network. Only confirm if it’s yours.',
         tailnetEndpoint: 'Tailscale address',
         confirmDesktop: 'Confirm desktop',
         theDesktopRefusedTheTailnet: 'The desktop didn’t accept the pairing.',
@@ -10613,8 +10626,8 @@ export const en = {
       // mobile/src/features/doors/DoorScreen.tsx: a door of one of the desktop's WSL distributions or SSH machines, which names that machine.
       onMachine: {
         gone: (machine: unknown) => `This view is no longer on ${machine}.`,
-        away: (machine: unknown) => `Can't reach ${machine}. This view comes back when ${machine} does.`,
-        didNotAnswer: (machine: unknown) => `${machine} didn't answer in time.`,
+        away: (machine: unknown) => `Can’t reach ${machine}. This view comes back when ${machine} does.`,
+        didNotAnswer: (machine: unknown) => `${machine} didn’t answer in time.`,
       },
     },
     // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
@@ -10632,7 +10645,7 @@ export const en = {
       tryAgain: 'Try again',
       back: 'Back',
       close: 'Close',
-      notDrawn: (name: unknown) => `This phone can't show a ${name} yet.`,
+      notDrawn: (name: unknown) => `This phone can’t show a ${name} yet.`,
       choose: 'Choose',
       chooseDay: 'Choose a day',
       moveUp: 'Move up',
@@ -10660,7 +10673,7 @@ export const en = {
         thisDesktopIsNoLonger: 'This desktop is no longer paired with this phone.',
         theDesktop: 'the desktop',
         updateStudioOnToRead: (value: unknown) => `Update BuildDog on ${value} to read pull requests here.`,
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
+        theDesktopDidNotAnswer: 'The desktop didn’t respond.',
         pullRequest: 'Pull request',
         back: 'Back',
         loadingPullRequest: 'Loading pull request',
@@ -10670,7 +10683,7 @@ export const en = {
         checks2: (text: unknown) => `Checks: ${text}`,
         reviewsAndComments: 'Reviews and comments',
         filesChanged: 'Files changed',
-        theDesktopCouldnTRead: "The desktop couldn't load this pull request's files.",
+        theDesktopCouldnTRead: 'The desktop couldn’t load this pull request’s files.',
         thisPullRequestChangesNo: 'This pull request doesn’t change any files.',
         addedRemoved: (path: unknown, status: unknown, additions: unknown, deletions: unknown) =>
           `${path}, ${status}, ${additions} added, ${deletions} removed`,
@@ -10712,11 +10725,11 @@ export const en = {
         sendThisMessageLater: 'Send this message later',
         startThisChatLater: 'Start this chat later',
         custom: 'Custom…',
-        dontSchedule: "Don't schedule",
+        dontSchedule: 'Don’t schedule',
       },
       // mobile/src/features/scheduled/schedulePick.ts
       schedulePick: {
-        noSuchDateSoIt: "That date doesn't exist, so this won't run",
+        noSuchDateSoIt: 'That date doesn’t exist, so this won’t run',
         thatTimeHasPassed: 'That time has passed',
         once: (when: unknown) => `Once, ${when}`,
       },
@@ -10747,7 +10760,7 @@ export const en = {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         sendAt: 'Send at',
         sends: (words: unknown) => `Sends ${words}`,
-        donTScheduleSendAs: "Don't schedule, send as usual",
+        donTScheduleSendAs: 'Don’t schedule, send as usual',
         scheduleNext: (words: unknown, value: unknown) => `Schedule: ${words}, next ${value}`,
         schedule2: (message: unknown) => `Schedule: ${message}`,
         stopScheduling: 'Stop scheduling',
@@ -10825,7 +10838,7 @@ export const en = {
       scheduledMessages: {
         sending: 'Sending…',
         sendsWhenThisTurnEnds: 'Sends when this turn ends',
-        couldntSend: (reason: string) => `Couldn't send: ${reason || 'the chat didn’t accept it'}.`,
+        couldntSend: (reason: string) => `Couldn’t send: ${reason || 'the chat didn’t accept it'}.`,
         sends: (when: string) => `Sends ${when}`,
       },
     },
@@ -10853,7 +10866,7 @@ export const en = {
         useAppearance: (value: unknown) => `Use ${value} appearance`,
         agents: 'Agents',
         agentCharacters: 'Agent characters',
-        couldnTSaveThisChoice: "Couldn't save this choice. It lasts until you close the app.",
+        couldnTSaveThisChoice: 'Couldn’t save this choice. It lasts until you close the app.',
       },
       // mobile/src/features/settings/ChatGroupingScreen.tsx
       chatGroupingScreen: {
@@ -10922,15 +10935,13 @@ export const en = {
         backToDesktops: 'Back to desktops',
         desktop: 'Desktop',
         thisDesktopIsNoLonger: 'This desktop is no longer paired with the phone.',
-        tailnet: ' · tailnet',
+        tailnet: ' · Tailscale',
         name: 'Name',
         yourDevicesShowThisName: 'Your other desktops and phones show this name too.',
         desktopName: 'Desktop name',
         endpoint: 'Address',
-        thisPhone: 'This phone',
         lastSeen: 'Last seen',
         protocol: 'Protocol',
-        transport: 'Connection',
         storage: 'Storage',
         useThisDesktop: 'Use this desktop',
         pairAnotherDesktop: 'Pair another desktop',
@@ -10986,20 +10997,20 @@ export const en = {
     updates: {
       // mobile/src/features/updates/apkUpdateLogic.ts
       apkUpdateLogic: {
-        couldnTDownloadTheUpdate: "Couldn't download the update",
+        couldnTDownloadTheUpdate: 'Couldn’t download the update',
         thePhoneLooksOfflineTry: 'The phone looks offline. Try again once connected.',
         theDownloadStoppedEarlyTry: 'The download stopped early. Try again.',
         theUpdateDidnTMatch: 'The update failed a safety check',
         theDownloadWasDamagedOr: 'The download was damaged or altered, so it was deleted. Try again.',
-        theUpdateWasnTThe: "This wasn't the right update",
+        theUpdateWasnTThe: 'This wasn’t the right update',
         deletedWithoutOpeningItTry: 'It was deleted without being opened. Try again later.',
-        theUpdateIsnTSigned: "The update isn't signed by BuildDog",
+        theUpdateIsnTSigned: 'The update isn’t signed by BuildDog',
         itWasDeletedWithoutBeing: 'It was deleted without being opened.',
         notEnoughSpaceToInstall: 'Not enough space to install',
         freeSomeStorageOnThe: 'Free some storage on the phone, then try again.',
         thisPhoneAlreadyHasA: 'This phone already has a newer version',
         nothingWasInstalled: 'Nothing was installed.',
-        androidDidnTInstallThe: "Android didn't install the update",
+        androidDidnTInstallThe: 'Android didn’t install the update',
         tryAgainFromTheUpdate: 'Try again from the update button.',
         download: (name: unknown) => `Download ${name}`,
         downloadingTheUpdate: (percent: unknown) => `Downloading the update (${percent}%)`,
@@ -11015,7 +11026,7 @@ export const en = {
           commit: string,
           sha256: string,
         ) =>
-          `This copy of ${appName} was signed with a different key from the published build, so Android won't install over it. Uninstall ${appName} once, then install the update from the browser. You'll need to pair with your desktop again.\n\nThe app can't check a download you install yourself: get it only from the ${tag} release on github.com/${repository}, and check it is commit ${commit} with a SHA-256 starting ${sha256}.`,
+          `This copy of ${appName} was signed with a different key from the published build, so Android won’t install over it. Uninstall ${appName} once, then install the update from the browser. You’ll need to pair with your desktop again.\n\nThe app can’t check a download you install yourself: get it only from the ${tag} release on github.com/${repository}, and check it is commit ${commit} with a SHA-256 starting ${sha256}.`,
         toInstallUpdatesTurnOn: (appName: string) =>
           `To install updates, turn on "Allow from this source" for ${appName}.`,
       },
@@ -11038,7 +11049,7 @@ export const en = {
         backToSettings: 'Back to settings',
         web: 'Web',
         noWebPagesSharedYet:
-          "No web pages shared yet. Share a dev server from a desktop's browser tab and it shows here.",
+          'No web pages shared yet. Share a dev server from a desktop’s browser tab and it shows here.',
         openOnInYourBrowser: (label: unknown, shortMachineName: unknown) =>
           `Open ${label} on ${shortMachineName} in your browser`,
       },

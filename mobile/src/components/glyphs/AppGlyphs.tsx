@@ -214,6 +214,22 @@ export function DownloadIcon({ tone, size = iconSize.md, label }: AppGlyphProps)
   );
 }
 
+/** An arrow leaving a tray: hand something to another app. The download glyph turned the other way. */
+export function ShareIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
+      <Path d="M8 10V2M4.67 5.33 8 2l3.33 3.33" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" />
+      <Path
+        d="M14 9.33v3.34A1.33 1.33 0 0112.67 14H3.33A1.33 1.33 0 012 12.67V9.33"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </GlyphFrame>
+  );
+}
+
 /**
  * A clockwise arrow coming round — a downloaded update, ready to install over
  * this one. The desktop rail's restart glyph (lucide "rotate-cw"), on the 16 grid.

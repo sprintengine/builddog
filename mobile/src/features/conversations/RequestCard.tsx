@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { ConversationCommand, ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import { CircleButton } from "../../components/CircleButton";
@@ -9,7 +9,9 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { hitTargetMin, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import type { ReplyFiles } from "../../components/document/replyFiles";
 import { questionAnswers, questionStep } from "./questionStepLogic";
+import { keepRequestDraft, requestDraft, requestDraftSent } from "./requestDrafts";
 import { recordValue, stringValue } from "./conversationLogic";
 import type { PendingRequest } from "../../../../packages/conversation-timeline/src/public";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -62,7 +64,18 @@ export function PendingCard({
   onOpenPlan,
   onBypass,
   pager,
+  chat,
+  files,
+  onLinkBlocked,
+  onFieldTouch,
 }: {
+  /** The chat it is in, which its half-written answer is kept under. */
+  chat: string;
+  /** Opens the files that the question or the plan links to. */
+  files?: ReplyFiles | null;
+  onLinkBlocked: () => void;
+  /** A finger went down in an answer's field. */
+  onFieldTouch?: () => void;
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
   enabled: boolean;
@@ -81,11 +94,16 @@ export function PendingCard({
   const { colors } = useTheme();
   // The request as the shared projection read it off its event.
   const p = pending.entry;
-  const [picks, setPicks] = useState<Record<string, string[]>>({});
-  const [freeText, setFreeText] = useState<Record<string, string>>({});
+  const [kept] = useState(() => requestDraft(chat, pending.id));
+  const [picks, setPicks] = useState<Record<string, string[]>>(kept?.picks ?? {});
+  const [freeText, setFreeText] = useState<Record<string, string>>(kept?.freeText ?? {});
   // The part of a several-part question on show. The card is keyed by the
   // request, so a new question starts again at its first part.
-  const [questionIndex, setQuestionIndex] = useState(0);
+  const [questionIndex, setQuestionIndex] = useState(kept?.part ?? 0);
+  const question = p.requestKind === "question";
+  useEffect(() => {
+    if (question) keepRequestDraft(chat, pending.id, { picks, freeText, part: questionIndex });
+  }, [question, chat, pending.id, picks, freeText, questionIndex]);
   const scroll = useRef<ScrollView>(null);
   const questions = Array.isArray(p.questions)
     ? p.questions.map(recordValue)
@@ -123,7 +141,7 @@ export function PendingCard({
         {onOpenPlan ? null : (
           <View style={styles.planInline}>
             <ScrollView>
-              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={() => {}} />
+              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={pending.id} />
             </ScrollView>
           </View>
         )}
@@ -194,7 +212,7 @@ export function PendingCard({
             return (
               <View key={`${step.index}:${label}`} style={styles.message}>
                 {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
-                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
+                <MarkdownDocument body={label} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={pending.id} />
                 {options.map((option) => {
                   const answer = stringValue(option.label);
                   const selected = (picks[label] ?? []).includes(answer);
@@ -239,6 +257,10 @@ export function PendingCard({
                   <TextInput
                     accessibilityLabel={appCopy.phone.conversations.conversationScreen.answer(label)}
                     editable={enabled}
+                    multiline
+                    onTouchStart={onFieldTouch}
+                    // The conversation scrolls, and the field grows in it.
+                    scrollEnabled={false}
                     value={freeText[label] ?? ""}
                     onChangeText={(value) =>
                       setFreeText((previous) => ({
@@ -277,15 +299,10 @@ export function PendingCard({
               <PrimaryButton
                 label={step.label}
                 disabled={!enabled || !step.primaryEnabled}
-                onPress={() =>
-                  step.primary === "next"
-                    ? goToPart(step.index + 1)
-                    : command({
-                        kind: "answerQuestion",
-                        requestId: pending.id,
-                        answers,
-                      })
-                }
+                onPress={() => {
+                  if (step.primary === "next") goToPart(step.index + 1);
+                  else if (command({ kind: "answerQuestion", requestId: pending.id, answers })) requestDraftSent(chat, pending.id);
+                }}
               />
             </View>
           </View>
@@ -391,6 +408,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.control,
       padding: space.md,
       minHeight: hitTargetMin,
+      textAlignVertical: "top",
     },
   });
 };

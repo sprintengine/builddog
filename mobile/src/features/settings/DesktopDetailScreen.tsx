@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { describePairingGrant } from "../../api/pairingGrant";
-import { describeTransport } from "../../api/tailnetTransport";
 import type { MobileSession } from "../../api/types";
 import { Card, StatusDot } from "../../components/Card";
 import { formatTimestamp } from "../../components/formatTimestamp";
-import { iconSize, RemoteMachineGlyph } from "../../components/glyphs";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { STUDIO_PROTOCOL_VERSION } from "../../../../packages/studio-protocol/src/public";
@@ -80,16 +78,13 @@ export function DesktopDetailScreen({
         </View>
       }
       title={session.desktopName}
-      trailing={<RemoteMachineGlyph size={iconSize.md} tone="textPrimary" />}
     >
       <ScrollView contentContainerStyle={contentStyle}>
         <Card variant="list">
           <NameField name={session.desktopName} onRename={onRename} />
           <Field label={copy.phone.settings.desktopDetailScreen.endpoint} mono value={session.baseUrl} />
-          <Field label={copy.phone.settings.desktopDetailScreen.thisPhone} mono value={session.deviceId} />
           <Field label={copy.phone.settings.desktopDetailScreen.lastSeen} value={formatTimestamp(session.lastSeenAt ?? session.pairedAt)} />
           <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={copy.phone.settings.desktopDetailScreen.protocolVersionAndScopes(STUDIO_PROTOCOL_VERSION, describePairingGrant(session))} />
-          <Field label={copy.phone.settings.desktopDetailScreen.transport} value={describeTransport(session)} />
           <Field label={copy.phone.settings.desktopDetailScreen.storage} value={copy.phone.settings.desktopDetailScreen.encryptedOnThisDevice} />
         </Card>
 

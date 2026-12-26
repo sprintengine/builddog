@@ -12,6 +12,7 @@ import {
 } from "../../../../packages/conversation-protocol/src/public";
 import { formatStepDuration, type AgentLane, type ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import { customAgentNameFromId, isCustomAgentCli } from "../../../../packages/studio-protocol/src/custom-agents";
+import { clockTime } from "../../components/formatTimestamp";
 import { formatTokenCount } from "./promptCache";
 import { copy } from "../../../../src/shared/copy";
 import { isRecord } from "../../../../src/shared/records";
@@ -100,7 +101,7 @@ const NO_PLACES: ReadonlyMap<string, ConversationSubagent> = new Map();
 /** When a resume goes out: the time today, else the day and the time. */
 function resumeClock(at: number, now: number): string {
   const date = new Date(at);
-  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const time = clockTime(at);
   if (date.toDateString() === new Date(now).toDateString()) return time;
   return `${date.toLocaleDateString([], { weekday: "short" })} ${time}`;
 }

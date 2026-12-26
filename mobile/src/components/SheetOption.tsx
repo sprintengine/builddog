@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CheckIcon, ChevronIcon, iconSize } from "./glyphs";
+import { SHEET_ROW_REACH, useInSheet } from "./BottomSheet";
 import { useInPopout } from "./Popout";
 import { Toggle } from "./Toggle";
 import { useThemedStyles } from "../theme/ThemeProvider";
@@ -71,6 +72,7 @@ export function SheetOption({
   const isSwitch = switchedOn !== undefined;
   const styles = useThemedStyles(createStyles);
   const inPopout = useInPopout();
+  const inSheet = useInSheet() && !inPopout;
   const filled = selected || current;
   const off = disabled || muted;
   return (
@@ -83,6 +85,7 @@ export function SheetOption({
       style={({ pressed }) => [
         styles.option,
         inPopout ? styles.optionInPopout : null,
+        inSheet ? styles.optionInSheet : null,
         filled ? styles.optionOn : null,
         pressed && !filled && !disabled ? styles.optionPressed : null,
       ]}
@@ -134,6 +137,10 @@ const createStyles = (theme: Theme) => {
       gap: space.lg,
       minHeight: 46,
       paddingVertical: space.sm,
+    },
+    // Its words under the sheet's title, its fill out past them.
+    optionInSheet: {
+      marginHorizontal: -SHEET_ROW_REACH,
     },
     // The chosen one is a soft neutral fill with a check, as on the desktop.
     optionOn: {

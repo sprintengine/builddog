@@ -53,6 +53,7 @@ export {
   DownloadIcon,
   InstallUpdateIcon,
   QuoteIcon,
+  ShareIcon,
 } from './AppGlyphs'
 
 export { AlertGlyph, BoltIcon, ChevronIcon, CloseIcon, CollapseIcon, ExpandIcon, GearIcon, PlayIcon, SearchIcon } from './ChromeIcons'

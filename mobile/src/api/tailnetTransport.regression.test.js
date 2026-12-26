@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
-const { describeTransport, readTransportDeclaration, withTransportDeclaration, withEnvironmentId, withDesktopName, withoutPendingName } = require(
+const { readTransportDeclaration, withTransportDeclaration, withEnvironmentId, withDesktopName, withoutPendingName } = require(
   path.join(buildRoot, "src/api/tailnetTransport.js"),
 );
 
@@ -18,11 +18,6 @@ test("the version is read out of any gateway answer, and a missing or odd one is
   assert.deepEqual(readTransportDeclaration({ transportVersion: 1.5 }), { transportVersion: null });
   assert.deepEqual(readTransportDeclaration(null), { transportVersion: null });
   assert.deepEqual(readTransportDeclaration([]), { transportVersion: null });
-});
-
-test("the transport line says the version, or that none was declared", () => {
-  assert.equal(describeTransport({}), "tailnet, version not declared");
-  assert.equal(describeTransport({ tailnetTransportVersion: 3 }), "tailnet v3");
 });
 
 test("folding a fresh version in returns null when nothing moved, so a foreground re-read writes nothing", () => {

@@ -24,11 +24,6 @@ export function readTransportDeclaration(body: unknown): TailnetTransportDeclara
   };
 }
 
-/** The transport line on the desktop's detail screen. */
-export function describeTransport(session: { tailnetTransportVersion?: number }): string {
-  return typeof session.tailnetTransportVersion === "number" ? copy.phone.api.tailnetTransport.tailnetVersion(session.tailnetTransportVersion) : copy.phone.api.tailnetTransport.tailnetVersionNotDeclared;
-}
-
 /**
  * The session with a fresh declaration folded in, or null when nothing moved —
  * so a foreground re-read that finds the same Studio writes nothing to storage.

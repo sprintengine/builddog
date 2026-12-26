@@ -72,6 +72,8 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 // as the desktop does. Opened and left, the green row's chat can be marked
 // unread from its row's long press or its More menu, and opened again on the
 // "New" divider above its second turn.
+/** The one message that the fixture desktop refuses, for the screen that shows one not sent. */
+const REFUSED_WORDS = "Try the pairing tests once more";
 const scenario = process.env.EXPO_PUBLIC_VERIFY_CONVERSATION;
 const launchedAt = Date.now();
 const at = (agoMs: number) => launchedAt - agoMs;
@@ -1417,6 +1419,9 @@ export const fakeConversationsApi: ConversationApi = {
             tellHeld();
             if (sent)
               publish(event("user_message", { turnId: "turn-one", text: sent.text, commandId }, 0, owner));
+          } else if (command.kind === "send" && command.message === REFUSED_WORDS) {
+            handlers.onFrame({ type: "commandResult", commandId, ok: false, message: "The chat’s agent didn’t start. Try again in a moment." });
+            return;
           } else if (command.kind === "send" && command.steer && chat.turnOpen) {
             publish(event("user_message", { turnId: "turn-one", text: command.message, commandId }, 0, owner));
           } else if (command.kind === "send" && command.queue) {

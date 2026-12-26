@@ -55,6 +55,7 @@ import {
   subagentStartFacts,
   type SubagentTone,
 } from "./subagentLogic";
+import { messageTimeLabel } from "./chatActionsLogic";
 import { cliForChatProvider } from "./launchLogic";
 import type { ChatSecretAsks } from "./SecretAskCard";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
@@ -342,10 +343,11 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
             <Text numberOfLines={1} style={styles.groupHead}>
               {group.head}
               {group.rest.length ? <Text style={styles.groupRest}> · {group.rest.join(" · ")}</Text> : null}
-              {group.failed ? (
-                <Text style={styles.errorInk}> · {copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
-              ) : null}
             </Text>
+            {/* Its own words, so that a long line is cut before them and never in them. */}
+            {group.failed ? (
+              <Text style={[styles.groupHead, styles.groupFailed]}>{copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
+            ) : null}
             {group.lines ? <LineCountPill counts={group.lines} label={lines} /> : null}
           </DisclosureLine>
           {open ? (
@@ -610,7 +612,7 @@ export function AgentNoticeRow({
   const onLinkBlocked = useLinkBlocked(onNotice);
   const title = agentNoticeTitle(notice);
   const reply = notice.reply?.trim() ?? "";
-  const time = at ? new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const time = messageTimeLabel(at || undefined, Date.now());
   const glyph = notice.cli ? (
     <CliLogo cli={notice.cli} size={iconSize.sm} />
   ) : (
@@ -928,6 +930,7 @@ const createStyles = (theme: Theme) => {
       color: colors.textPrimary,
     },
     signInShownCode: { ...typography.body, fontFamily: monoFontFamily, color: colors.textPrimary },
+    groupFailed: { flexShrink: 0, color: colors.toneError },
     groupRest: { color: colors.textSubtle },
     sideQuestionLabel: { color: colors.textDefault, fontWeight: fontWeight.medium },
     sideQuestion: { ...typography.body, fontSize: 14, color: colors.textPrimary, paddingTop: space.xs },

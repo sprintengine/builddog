@@ -123,6 +123,10 @@ test("the control is offered only while away from the end of a transcript long e
     accessibilityLabel: "1 new reply, jump to latest",
   });
   assert.equal(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 2, questionWaiting: false }).label, "2 new replies");
+  const up = { away: true, landed: true, scrollable: true, newReplies: 0, questionWaiting: false };
+  assert.equal(jumpToLatest({ ...up, waiting: 2 }).label, "2 messages waiting to send");
+  assert.equal(jumpToLatest({ ...up, newReplies: 1, waiting: 2 }).label, "1 new reply");
+  assert.equal(jumpToLatest({ ...up, newReplies: 1, waiting: 2, notSent: 1 }).label, "1 message not sent", "a failure is never folded away unsaid");
   assert.equal(jumpToLatest({ away: true, landed: true, scrollable: true, newReplies: 2, questionWaiting: true }).label, "Question waiting");
 });
 

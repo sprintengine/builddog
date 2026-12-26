@@ -9,7 +9,9 @@ import {
   BoltIcon,
   FolderGlyph,
   iconSize,
+  BrowserGlyph,
   RemoteMachineGlyph,
+  ScheduleIcon,
 } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
 import { SettingsCard, SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/SettingsRow";
@@ -110,7 +112,7 @@ export function SettingsScreen({
             <SettingsRow
               accessibilityHint={appCopy.phone.settings.settingsScreen.devServersADesktopPublishes}
               chevron
-              icon={<RemoteMachineGlyph size={iconSize.md} />}
+              icon={<BrowserGlyph size={iconSize.md} />}
               onPress={onOpenWeb}
               title={appCopy.phone.settings.settingsScreen.web}
               value={String(webTargetCount ?? 0)}
@@ -120,7 +122,7 @@ export function SettingsScreen({
             <SettingsRow
               accessibilityHint={appCopy.phone.settings.settingsScreen.agentsDesktopsRunOnA}
               chevron
-              icon={<RemoteMachineGlyph size={iconSize.md} />}
+              icon={<ScheduleIcon size={iconSize.md} />}
               onPress={onOpenScheduled}
               title={appCopy.phone.settings.settingsScreen.scheduledAgents}
             />

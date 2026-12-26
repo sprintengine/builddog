@@ -173,6 +173,8 @@ test("the connection view groups by desktop or machine, the one last written in 
     groups.map((group) => group.name),
     ["Ubuntu", "build-box", "mac-mini"],
   );
+  // Two desktops can each have an "Ubuntu": its group says whose it is.
+  assert.deepEqual(groups.map((group) => group.desktopName), ["mac-mini", null, null]);
   // A chat on the desktop itself, said or not, is the desktop's.
   assert.deepEqual(groups[2].rows.map((r) => r.thread.agentId), ["c", "a"]);
   // Inside a group, the project view's order: recent and live first, then what is earlier.
@@ -425,7 +427,7 @@ test("New offers a chat only where the desktop's Studio lets this pairing drive 
   );
   assert.match(
     chatLaunchAvailability({ ...offers, follow: false, operate: false }, { machineName: "mac-mini" }).reason,
-    /^This phone can't use chats on mac-mini/,
+    /^This phone can’t use chats on mac-mini/,
   );
   // Before the desktop has said anything, nothing is refused: the create itself says what went wrong.
   assert.deepEqual(chatLaunchAvailability({ said: false, follow: false, operate: false }, { machineName: "" }), { available: true });

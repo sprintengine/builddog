@@ -3,6 +3,7 @@ import {
   Alert,
   AppState,
   FlatList,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +24,7 @@ import { PEER_MISMATCH_SENTENCE } from "../../api/tailnetTransport";
 import { holdCarriedWhileInFront } from "../../api/desktopStudio";
 import { chatSessionOf, desktopIdOf } from "./containerChats";
 import type { ConversationApi, ConversationConnectionState } from "../../api/desktopConversations";
+import { clockTime } from "../../components/formatTimestamp";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
 import { ChevronIcon, ScheduleIcon, iconSize } from "../../components/glyphs";
@@ -180,6 +182,8 @@ import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
+import { closeRequestDrafts } from "./requestDrafts";
+import { withoutSentWords } from "./webLinks";
 import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
 import { sideQuestionOf } from "./sideQuestion";
 import { toolDetailChat } from "./toolOutput";
@@ -197,7 +201,7 @@ import { errorMessage } from "../../../../src/shared/errors";
 import { leadingSlashCommand } from "../../../../src/shared/conversation/commands";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
-import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
+import { forkAgentId, messageTimeLabel, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
 import { draftAfterEdit, draftWithReferenceNames } from "../../../../src/shared/chat-reference";
 import { ComposerReferenceList, useComposerReferences } from "./ComposerReferences";
 import { longPasteIn } from "../../../../src/shared/long-paste";
@@ -518,6 +522,7 @@ export function ConversationScreen({
   // How tall the queued bubble floating over the transcript is, so the last
   // reply can scroll clear of it.
   const [floatHeight, setFloatHeight] = useState(0);
+  const [footRoom, setFootRoom] = useState(0);
   const list = useRef<FlatList<ConversationRow>>(null);
   const following = useRef(true);
   // Opening a chat lands on its last message, not at the top with a visible
@@ -549,6 +554,11 @@ export function ConversationScreen({
     setJumpFrom((mark) => (value ? null : (mark ?? jumpMark(chat.rows, liveTurn, chat.turnBusy))));
   };
   const dragging = useRef(false);
+  // Where the finger took hold of the list, until its drag has put the keyboard
+  // away; null for a drag that began in an answer's field, which selects words
+  // there and keeps the keyboard.
+  const dragFrom = useRef<number | null>(null);
+  const fieldTouched = useRef(false);
   // A finger lifted without a fling sends no momentum events, so nothing
   // ended the drag: rows streaming in long after could then read as the
   // reader leaving the end. The release ends it unless momentum announces
@@ -584,7 +594,7 @@ export function ConversationScreen({
     unreadLanding.current = "spent";
     follow(false);
     scrollRetries.current = 0;
-    list.current?.scrollToIndex({ index, viewPosition: 0, animated: false });
+    list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: UNDER_TITLE, animated: false });
     return true;
   };
   const contentHeight = useRef(0);
@@ -935,7 +945,7 @@ export function ConversationScreen({
           chat.setNotice(result.message);
           return;
         }
-        setText("");
+        setText((box) => withoutSentWords(box, message));
         setSendAt(null);
         return;
       }
@@ -960,8 +970,8 @@ export function ConversationScreen({
         declines,
       );
       if (mounted.current) {
-        setText("");
-        setUploads([]);
+        setText((box) => withoutSentWords(box, message));
+        setUploads((held) => held.filter((upload) => !uploads.includes(upload)));
       }
     } catch (error) {
       if (mounted.current)
@@ -980,22 +990,24 @@ export function ConversationScreen({
     void queue("/compact", []).catch((error: Error) => chat.setNotice(error.message));
   // A message's words, back in the box after what is typed there.
   const returnToBox = (words: string) => setText((typed) => (typed.trim() ? `${typed}\n${words}` : words));
+  const messageToBox = (item: { text: string; uploads?: string[] }) => {
+    returnToBox(item.text);
+    setUploads((previous) => [
+      ...previous,
+      ...(item.uploads ?? [])
+        .filter((id) => !previous.some((upload) => upload.id === id))
+        .map((id, index) => {
+          const name = sentFileName(id);
+          return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
+        }),
+    ]);
+  };
   // Edit takes a queued message back into the composer, images included, and
   // withdraws it: it is sent again only when sent again.
   const editQueued = (item: { commandId: string; text: string; uploads: string[] }) => {
     void Promise.resolve(chat.cancelQueued(item.commandId))
       .then(() => {
-        if (!mounted.current) return;
-        returnToBox(item.text);
-        setUploads((previous) => [
-          ...previous,
-          ...item.uploads
-            .filter((id) => !previous.some((upload) => upload.id === id))
-            .map((id, index) => {
-              const name = sentFileName(id);
-              return name ? { id, name, file: true as const } : { id, name: appCopy.phone.conversations.conversationScreen.image(previous.length + index + 1) };
-            }),
-        ]);
+        if (mounted.current) messageToBox(item);
       })
       .catch((error: Error) => chat.setNotice(error.message));
   };
@@ -1170,6 +1182,20 @@ export function ConversationScreen({
   // when its own content moves (see ConversationItem).
   const live = chat.state === "live";
   const stepChat = toolDetailChat(deviceId, thread.workspaceId, thread.agentId);
+  const { setNotice } = chat;
+  const onLinkBlocked = useCallback(
+    () => setNotice(appCopy.phone.conversations.conversationScreen.thisLinkCannotBeOpened),
+    [setNotice],
+  );
+  // A question that closes without the answer being written here gives the
+  // words back: it was dismissed, or answered on another device.
+  useEffect(() => {
+    if (!live) return;
+    const words = closeRequestDrafts(stepChat, new Set(chat.pending.map((item) => item.id)));
+    if (!words.length) return;
+    setText((typed) => [typed.trim() ? typed : "", ...words].filter(Boolean).join("\n"));
+    setControlNote({ text: appCopy.phone.conversations.conversationScreen.answerKeptInTheBox, alert: false });
+  }, [live, stepChat, chat.pending]);
   const source = useMemo<StepDetailSource>(
     () => ({
       request: chat.request,
@@ -1369,7 +1395,7 @@ export function ConversationScreen({
       openable.map((turn) => ({
         turn,
         label: turn.changes ? turnChangesLabel(turn.changes) : appCopy.phone.conversations.conversationScreen.viewChangedFiles,
-        time: new Date(turn.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        time: messageTimeLabel(turn.at, Date.now()),
       })),
     [openable],
   );
@@ -1568,12 +1594,9 @@ export function ConversationScreen({
   const servers = serverWords(activeThread.localServers ?? listedThread.localServers);
   // A reset later today reads as its time; one further off names its day too.
   const clock = (at: number) =>
-    new Date(at).toLocaleString(
-      [],
-      at - Date.now() > 20 * 3_600_000
-        ? { weekday: "short", hour: "2-digit", minute: "2-digit" }
-        : { hour: "2-digit", minute: "2-digit" },
-    );
+    at - Date.now() > 20 * 3_600_000
+      ? `${new Date(at).toLocaleDateString([], { weekday: "short" })} ${clockTime(at)}`
+      : clockTime(at);
   const pageRows: ChatPageRow[] = [
     ...(branch
       ? [
@@ -1673,7 +1696,21 @@ export function ConversationScreen({
     () => (jumpFrom ? newRepliesSince(chat.rows, jumpFrom, liveTurn, chat.turnBusy) : 0),
     [jumpFrom, chat.rows, liveTurn, chat.turnBusy],
   );
-  const jump = jumpToLatest({ away, landed, scrollable, newReplies, questionWaiting: questions.length > 0 });
+  const jump = jumpToLatest({
+    away,
+    landed,
+    scrollable,
+    newReplies,
+    questionWaiting: questions.length > 0,
+    waiting: queuedShown ? bubbles.length : 0,
+    notSent: queuedShown ? bubbles.filter((bubble) => bubble.where === "desktop" && bubble.failure !== undefined).length : 0,
+  });
+  // Read back up, the messages that wait would cover what is being read, so
+  // the control at the end counts them instead. The room under the last
+  // message stays as it was: less of it would bring the end up to the reader.
+  const queueFolded = queuedShown && jump !== null;
+  const queueFoldedNow = useRef(queueFolded);
+  queueFoldedNow.current = queueFolded;
   // A turn's footer copies its reply from the rows as they are when pressed:
   // read through a ref, the footer's handler never changes, and a delta to
   // the reply above it does not draw the footer again.
@@ -1896,7 +1933,14 @@ export function ConversationScreen({
 
   const screen = (
     <ScreenFrame backdrop={resident?.backdrop} ground="agent">
-      <View style={styles.stage}>
+      <View
+        // Asked as each finger goes down, before the field under it hears of it.
+        onStartShouldSetResponderCapture={() => {
+          fieldTouched.current = false;
+          return false;
+        }}
+        style={styles.stage}
+      >
         {/* No header bar: a back button and the chat's title float over the
             transcript, and the title opens the chat's page (ChatPage) — who
             and where the chat is, what its agent touched, and what the More
@@ -1962,7 +2006,7 @@ export function ConversationScreen({
             styles.transcript,
             styles.underFloat,
             parent ? styles.underParentLink : null,
-            { paddingBottom: space.lg + floatHeight },
+            { paddingBottom: space.lg + footRoom },
           ]}
           initialNumToRender={12}
           maxToRenderPerBatch={8}
@@ -1975,13 +2019,16 @@ export function ConversationScreen({
             measureScrollable();
             // The keyboard opened or closed under a reader who is at the end:
             // they stay there. A frame later, as below.
-            if (changed && landed && following.current) {
+            // Not under a finger, which is on its way up from the end and put
+            // the keyboard away itself.
+            if (changed && landed && following.current && !dragging.current) {
               requestAnimationFrame(() => list.current?.scrollToOffset({ offset: contentHeight.current, animated: false }));
             }
           }}
-          onScrollBeginDrag={() => {
+          onScrollBeginDrag={(event) => {
             clearRelease();
             dragging.current = true;
+            dragFrom.current = fieldTouched.current ? null : event.nativeEvent.contentOffset.y;
           }}
           onScrollEndDrag={(event) => {
             // Where the finger let go decides, not where streamed rows have
@@ -2005,6 +2052,11 @@ export function ConversationScreen({
             if (!dragging.current) return;
             const { layoutMeasurement, contentOffset, contentSize } =
               event.nativeEvent;
+            // Reading back up puts the keyboard away, as messaging apps do.
+            if (dragFrom.current !== null && dragFrom.current - contentOffset.y > space.md) {
+              dragFrom.current = null;
+              Keyboard.dismiss();
+            }
             const atEnd = contentSize.height - contentOffset.y - layoutMeasurement.height < 64;
             if (atEnd !== following.current) follow(atEnd);
           }}
@@ -2038,13 +2090,18 @@ export function ConversationScreen({
           onScrollToIndexFailed={({ index, averageItemLength }) => {
             list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
             if (scrollRetries.current++ >= 3) return;
-            requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0, animated: false }));
+            requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: UNDER_TITLE, animated: false }));
           }}
           style={landed || !chat.rows.length ? null : styles.landing}
           ListHeaderComponent={
             chat.page.hasMore ? (
               <PrimaryButton
-                label={appCopy.phone.conversations.conversationScreen.loadEarlierMessages}
+                label={
+                  chat.loadingEarlier
+                    ? appCopy.phone.conversations.conversationScreen.loadingEarlierMessages
+                    : appCopy.phone.conversations.conversationScreen.loadEarlierMessages
+                }
+                disabled={chat.loadingEarlier || !live}
                 variant="ghost"
                 onPress={() => {
                   follow(false);
@@ -2103,11 +2160,33 @@ export function ConversationScreen({
                           : pendingLine(item, Date.now())}
                       </Text>
                       {item.failed !== undefined ? (
-                        <PrimaryButton
-                          label={appCopy.phone.conversations.conversationScreen.remove}
-                          variant="ghost"
-                          onPress={() => chat.dismissFailed(item.commandId)}
-                        />
+                        <View style={styles.metaLine}>
+                          {canOperate ? (
+                            <>
+                              <PrimaryButton
+                                label={appCopy.phone.conversations.conversationScreen.sendAgain}
+                                variant="ghost"
+                                onPress={() =>
+                                  void chat.sendAgain(item.commandId).catch((error: Error) => chat.setNotice(error.message))
+                                }
+                              />
+                              <PrimaryButton
+                                label={appCopy.phone.conversations.conversationScreen.edit}
+                                variant="ghost"
+                                onPress={() => {
+                                  chat.dismissFailed(item.commandId);
+                                  messageToBox(item);
+                                  messageBox.current?.focus();
+                                }}
+                              />
+                            </>
+                          ) : null}
+                          <PrimaryButton
+                            label={appCopy.phone.conversations.conversationScreen.remove}
+                            variant="ghost"
+                            onPress={() => chat.dismissFailed(item.commandId)}
+                          />
+                        </View>
                       ) : item.stale ? (
                         // It waited while the phone was away and was not sent
                         // without asking (`queuedSends.ts`): the person says.
@@ -2141,6 +2220,12 @@ export function ConversationScreen({
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   plans={chat.offers.plans}
+                  chat={stepChat}
+                  files={files}
+                  onLinkBlocked={onLinkBlocked}
+                  onFieldTouch={() => {
+                    fieldTouched.current = true;
+                  }}
                 />
               ))}
               {resident?.foot}
@@ -2212,9 +2297,13 @@ export function ConversationScreen({
         <View
           pointerEvents="box-none"
           style={styles.floatFoot}
-          onLayout={(event) => setFloatHeight(event.nativeEvent.layout.height)}
+          onLayout={(event) => {
+            const { height } = event.nativeEvent.layout;
+            setFloatHeight(height);
+            if (!queueFoldedNow.current) setFootRoom(height);
+          }}
         >
-          {queuedShown ? (
+          {queuedShown && !queueFolded ? (
             <QueuedList scrolls={bubbles.length > 3}>
               {bubbles.map((bubble) => (
                 <QueuedEntry
@@ -2379,6 +2468,9 @@ export function ConversationScreen({
                   enabled={canAct && !chat.pendingActionIds.has(item.id)}
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
+                  chat={stepChat}
+                  files={files}
+                  onLinkBlocked={onLinkBlocked}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
                   pager={
                     docked.length > 1
@@ -2519,7 +2611,9 @@ export function ConversationScreen({
                     // desktop types nothing until the text comes back, so the
                     // box stays the person's.
                     accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
-                    editable: !sending && dictation.typing,
+                    // A send being saved does not hold it still: that would put
+                    // the keyboard away between two messages.
+                    editable: dictation.typing,
                     // The box holds the words; the quotes ride in front of them
                     // as chips, and a chat, pull request or model named in
                     // the words shows as its name.
@@ -3052,6 +3146,9 @@ const JumpToLatest = memo(function JumpToLatest({
   );
 });
 
+/** What the floating back button and title take of the transcript's top. */
+const UNDER_TITLE = 40 + space.xs + space.lg;
+
 const createStyles = (theme: Theme) => {
   const { colors, depth } = theme;
   return StyleSheet.create({
@@ -3104,9 +3201,9 @@ const createStyles = (theme: Theme) => {
     },
     blockedText: { ...typography.meta, fontSize: 13.5, color: colors.textDefault },
     // Room at the top for the floating back button and title.
-    underFloat: { paddingTop: 40 + space.xs + space.lg },
+    underFloat: { paddingTop: UNDER_TITLE },
     // A subagent's link to its parent stands under its title, so its first row starts lower.
-    underParentLink: { paddingTop: 40 + space.xs + space.lg + space.xl },
+    underParentLink: { paddingTop: UNDER_TITLE + space.xl },
     landing: { opacity: 0 },
     edgeFade: { position: "absolute", left: 0, right: 0 },
     // Down to just under the title's pill.
@@ -3142,7 +3239,7 @@ const createStyles = (theme: Theme) => {
     // A scheduled message in the tray: when it goes, then its words.
     scheduledRow: { ...typography.meta, color: colors.textDefault },
     scheduledWhen: { color: colors.textMuted, fontWeight: fontWeight.medium },
-    metaLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
+    metaLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs },
     // The divider and the row it stands above, a transcript's gap apart.
     unreadCell: { gap: space.lg },
     working: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },

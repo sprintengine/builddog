@@ -21,6 +21,9 @@ const listed = (name, workspaceId, shows, more = {}) => ({
   },
 })
 
+// Longer than a sent message shows before it folds.
+const LONG_MESSAGE = Array.from({ length: 30 }, (_, line) => `${line + 1}. Pairing step ${line + 1}, see https://example.com/steps/${line + 1}`).join('\n')
+
 export default [
   { name: 'chat-running', group, path, env: running, covers: ['Conversation'], shows: 'See subagents' },
   { name: 'chat-running-top', group, path, env: running, opens: 'See subagents', run: (phone) => phone.scrollTo('top'), shows: /Context compacted/ },
@@ -39,6 +42,30 @@ export default [
     shows: /Ran npm run test:mobile/,
   },
   { name: 'chat-queued-failed', group, path, env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'queued-failed' }, shows: /Not sent/ },
+  {
+    name: 'chat-refused',
+    group,
+    path,
+    env: settled,
+    opens: 'View changed files',
+    run: async (phone) => {
+      await phone.type('Message', 'Try the pairing tests once more')
+      await phone.tap('Send')
+    },
+    shows: 'Send again',
+  },
+  {
+    name: 'chat-long-message',
+    group,
+    path,
+    env: settled,
+    opens: 'View changed files',
+    run: async (phone) => {
+      await phone.type('Message', LONG_MESSAGE)
+      await phone.tap('Send')
+    },
+    shows: 'Show full message',
+  },
   { name: 'chat-settled', group, path, env: settled, shows: 'View changed files' },
   { name: 'chat-asking', group, path, env: asking, shows: 'Permission needed' },
   { name: 'chat-asking-next', group, path, env: asking, opens: 'Permission needed', run: (phone) => phone.tap('Next request'), shows: '2 / 2' },
@@ -63,7 +90,7 @@ export default [
   listed('chat-notices', 'ws-notices', 'Audit the pairing flow'),
   listed('chat-files', 'ws-files', 'Compare the quarter against the plan'),
   { name: 'chat-link-two-desktops', group, path: '/chat-twins/ws-docs', covers: ['ChatLink'], shows: /several desktops/ },
-  { name: 'chat-link-nowhere', group, path: '/chat/ws-nowhere', shows: /isn't on a desktop/ },
+  { name: 'chat-link-nowhere', group, path: '/chat/ws-nowhere', shows: /isn’t on a desktop/ },
   { name: 'subagents', group, path: '/agents', env: running, covers: ['ConversationAgents'], shows: 'Finished' },
   { name: 'subagent-steps', group, path: '/agent/agent-gateway', env: running, covers: ['ConversationAgent'], shows: 'Stop this subagent' },
   { name: 'subagent-failed', group, path: '/agent/agent-tests', env: running, shows: /Failed/ },

@@ -22,6 +22,7 @@ const STAND_INS = {
   "react-native-web/dist/exports/Appearance": standIn("appearance"),
   "react-native-web/dist/exports/Image": standIn("image"),
   "react-native-web/dist/exports/TextInput": standIn("textInput"),
+  "react-native-web/dist/exports/View": standIn("view"),
 };
 // How a stand-in names a file of the app that is being drawn.
 const APP_FILES = "phone-app/";

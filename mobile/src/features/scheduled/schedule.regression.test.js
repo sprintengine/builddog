@@ -109,8 +109,8 @@ test("a scheduled message's row says when it goes, as the desktop's does", () =>
   assert.equal(scheduledMessageStatus({ sendAt: at }, now), "Sends Today 3:00 PM");
   assert.equal(scheduledMessageStatus({ sendAt: at, sending: true }, now), "Sending…");
   assert.equal(scheduledMessageStatus({ sendAt: at, waitingSince: now }, now), "Sends when this turn ends");
-  assert.equal(scheduledMessageStatus({ sendAt: at, failure: "The chat is archived." }, now), "Couldn't send: the chat is archived.");
-  assert.equal(scheduledMessageStatus({ sendAt: at, failure: " " }, now), "Couldn't send: the chat didn’t accept it.");
+  assert.equal(scheduledMessageStatus({ sendAt: at, failure: "The chat is archived." }, now), "Couldn’t send: the chat is archived.");
+  assert.equal(scheduledMessageStatus({ sendAt: at, failure: " " }, now), "Couldn’t send: the chat didn’t accept it.");
 });
 
 test("the + sheet's Schedule page offers the desktop menu's quick times, then Custom…", () => {
@@ -144,7 +144,7 @@ test("the + sheet's Schedule page offers the desktop menu's quick times, then Cu
   const evening = new Date(2026, 9, 30, 18, 0).getTime();
   const on = schedulePageRows({ currentAt: evening, on: true, onClear: () => {} }, now);
   assert.equal(on.find((row) => row.kind === "later" && row.selected)?.label, "This evening");
-  assert.equal(on.at(-1).label, "Don't schedule");
+  assert.equal(on.at(-1).label, "Don’t schedule");
   // A press reads the clock again: a page left open 40 minutes still lands ahead.
   const { laterTimeAtPress } = require(path.join(buildRoot, "src/features/scheduled/schedulePage.js"));
   const drawn = off[0].at;

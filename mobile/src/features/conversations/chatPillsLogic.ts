@@ -28,6 +28,7 @@ import type {
   ConversationWireLocalServer,
   ConversationWorkflow,
 } from "../../../../packages/conversation-protocol/src/public";
+import { clockTime } from "../../components/formatTimestamp";
 import { copy } from "../../../../src/shared/copy";
 
 const words = copy.panels.agentChat.chatPills;
@@ -42,7 +43,7 @@ export function runningPillWords({ servers, tasks }: { servers: readonly unknown
 /** The word beside a piece of background work: what it is, or when it runs. */
 export function backgroundTaskWord(task: ConversationBackgroundTask): string {
   if (task.nextRunAt === undefined) return phoneWords.taskKind[task.kind];
-  return phoneWords.runsAt(new Date(task.nextRunAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  return phoneWords.runsAt(clockTime(task.nextRunAt));
 }
 
 /** A pull request as the listed chat carries it: the fields the pill reads. */

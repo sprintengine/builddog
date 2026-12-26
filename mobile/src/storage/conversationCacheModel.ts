@@ -40,6 +40,11 @@ export interface CachedConversation {
      * Discard, across a restart, and no stream sends it until then.
      */
     stale?: true;
+    /**
+     * Why the desktop refused it. It is kept, and never offered again by
+     * itself, until the person edits it, sends it again or removes it.
+     */
+    failed?: string;
   }[];
 }
 export const MAX_PENDING_SENDS = 20;
@@ -84,7 +89,8 @@ function validCache(value: unknown): value is CachedConversation {
       (item.heldAfter !== undefined &&
         !(Number.isSafeInteger(item.heldAfter) && Number(item.heldAfter) >= 0)) ||
       (item.queuedAt !== undefined && !integer(item.queuedAt)) ||
-      (item.stale !== undefined && item.stale !== true)
+      (item.stale !== undefined && item.stale !== true) ||
+      (item.failed !== undefined && typeof item.failed !== "string")
     )
       return false;
     ids.add(frame.commandId);
