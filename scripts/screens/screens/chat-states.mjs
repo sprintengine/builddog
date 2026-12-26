@@ -509,6 +509,24 @@ export default [
     },
     after: (ui) => drag(ui, ['dragleave', 'dragend']),
   },
+  ownChat({
+    // Restarting the server while a chat works asks first, and names the chat.
+    name: 'settings-restart-server',
+    group: 'Settings',
+    message: '!working',
+    until: 'how the parser reads its tokens',
+    show: async (ui) => {
+      await ui.settings('advanced')
+      await ui.click('Restart server')
+      await ui.waitFor(ui.page.getByRole('dialog').getByText('is still working'))
+      await ui.moveMouseAway()
+    },
+    // Out of Settings too, whose sidebar has no chats in it.
+    leave: async (ui) => {
+      await ui.page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+      await ui.openChat('reply')
+    },
+  }),
   {
     // A chat that failed out of sight says so in a toast.
     name: 'toast-error',

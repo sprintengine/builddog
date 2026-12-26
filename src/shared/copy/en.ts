@@ -12470,6 +12470,16 @@ export const en = {
       studioServer: 'BuildDog server',
       openLog: 'Open log',
       restartServer: 'Restart server',
+      restartTitle: 'Restart the server?',
+      unnamedChat: 'An unnamed chat',
+      chatsStopAndCarryOn: (count: number, list: string) =>
+        count === 1
+          ? `${list} is still working. It stops now and carries on after the restart.`
+          : `${list} are still working. They stop now and carry on after the restart.`,
+      terminalsStop: (count: number, list: string) =>
+        count === 1
+          ? `${list} is working in a terminal. It stops, and won’t carry on by itself.`
+          : `${list} are working in terminals. They stop, and won’t carry on by themselves.`,
       retry: 'Retry',
       starting: 'Starting',
       running: 'Running',
