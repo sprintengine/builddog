@@ -84,6 +84,19 @@ function RevertTurnButton({
       for (;;) {
         if (!preview.ok) throw new Error(preview.message)
         const shown = preview.files
+        // A question over an empty list asks about nothing: say why there is none.
+        if (shown.length === 0) {
+          showToast({
+            tone: 'neutral',
+            title: reverted
+              ? copy.panels.agentChat.changedFilesCard.nothingToPutBack
+              : copy.panels.agentChat.changedFilesCard.nothingToRevert,
+            description: reverted
+              ? copy.panels.agentChat.changedFilesCard.filesAreAlreadyAsBeforeTheRevert
+              : copy.panels.agentChat.changedFilesCard.filesAreAlreadyAsBefore,
+          })
+          return
+        }
         const replacesLaterWork = reverted && overwritesLaterWork
         const accepted = await dialog.confirm({
           title: replacesLaterWork
