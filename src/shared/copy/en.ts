@@ -7435,6 +7435,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {
+        nothingToShowYet: 'No steps to show yet. What it finds will appear here.',
         readingTheChat: 'Loading the chat…',
         couldnTReadThisChat: "Couldn't read this chat.",
         conversation: (name: unknown) => `${name} conversation`,
@@ -7849,7 +7850,7 @@ export const en = {
         askParentToResume: (parent: unknown) => `Ask ${parent} to resume it, or start it again from there.`,
         resumeFromParent: 'Ask the chat that started it to resume it, or start it again from there.',
         openParent: (parent: unknown) => `Open ${parent}`,
-        toReachThisSubagentSpeak: 'To message this subagent, use ',
+        messageWhoStartedIt: 'Message the chat that started it instead.',
         goBack: 'Go back',
         goTo: (parentName: unknown) => `Go to ${parentName}`,
         subagent: 'Subagent',

@@ -236,8 +236,9 @@ export function SubagentEndNotice({
 
 /**
  * Where a subagent cannot take a message there is no box at all, only this, in
- * the box's place (owner ruling 2026-11-07): that it has to go through the
- * parent, why, and the way there.
+ * the box's place (owner ruling 2026-11-07): why, that it has to go through the
+ * parent, and the way there. Only the button names the parent: a chat's title
+ * can be a sentence, and twice in one bar it was most of what the bar said.
  */
 export function SubagentBlockedBar({
   why,
@@ -254,11 +255,8 @@ export function SubagentBlockedBar({
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-lg)] border border-dashed border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-5 py-3"
     >
       <p className="min-w-0 flex-1 basis-60 text-meta text-[color:var(--text-muted)]">
-        <span className="font-medium text-[color:var(--text-default)]">
-          {copy.panels.agentChat.subagentChatHost.toReachThisSubagentSpeak}
-          {parentName}.
-        </span>{' '}
-        {why}
+        <span className="font-medium text-[color:var(--text-default)]">{why}</span>{' '}
+        {copy.panels.agentChat.subagentChatHost.messageWhoStartedIt}
       </p>
       <OutlineButton size="xs" onClick={onGoToParent} className="max-w-full shrink-0">
         <TruncatedText as="span" text={copy.panels.agentChat.subagentChatHost.goTo(parentName)} className="min-w-0" />
