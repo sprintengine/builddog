@@ -181,6 +181,16 @@ async function upstreamWasFetched(repoRoot: string): Promise<boolean> {
 }
 
 /**
+ * Whether the person set git to keep submodules in step. `git pull` then moves
+ * them to the commits that it took in, and `git merge` leaves them behind,
+ * where committing everything would move them back for everyone.
+ */
+async function wantsSubmodules(repoRoot: string): Promise<boolean> {
+  const set = await runGitCommand(repoRoot, ['config', '--type=bool', '--get', 'submodule.recurse'])
+  return set.ok && set.stdout.trim() === 'true'
+}
+
+/**
  * What `git pull` does, in its two halves. The fetch, which can fail or hang,
  * comes first and touches no file, so it can be stopped, and the person's
  * uncommitted changes are only put aside once there is something to take in.
@@ -226,7 +236,11 @@ export async function pullGitBranchWithStash(
     stashCreated = !/No local changes to save/i.test(`${stashResult.stdout}\n${stashResult.stderr}`)
   }
 
-  const pullResult = await explainConflictStop(repoRoot, 'merge', await runGitCommand(repoRoot, mergeArgs))
+  const mergeResult = await explainConflictStop(repoRoot, 'merge', await runGitCommand(repoRoot, mergeArgs))
+  const pullResult =
+    mergeResult.ok && mergeArgs[0] === 'merge' && (await wantsSubmodules(repoRoot))
+      ? await runGitCommand(repoRoot, ['submodule', 'update', '--recursive', '--checkout'])
+      : mergeResult
   appendGitCommandOutput(outputs, 'pull', pullResult)
   if (pullResult.stoppedOnConflicts) {
     return {

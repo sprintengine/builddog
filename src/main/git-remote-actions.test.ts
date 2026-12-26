@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 
 import {
   commitGitChanges,
@@ -25,6 +25,8 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   })
+
+afterEach(() => vi.unstubAllEnvs())
 
 function clones() {
   const root = mkdtempSync(join(tmpdir(), 'builddog-git-remote-'))
@@ -175,6 +177,37 @@ test('a pull takes in its own branch, whatever another fetch in the repository w
   assert.ok(existsSync(join(ours, 'more.txt')))
   assert.ok(!existsSync(join(ours, 'main.txt')), 'main was not merged into topic')
   assert.equal(readFileSync(join(ours, 'file.txt'), 'utf8'), 'unsaved work\n')
+})
+
+test('a pull moves submodules along for a person who set git to do that, and only for them', async () => {
+  // Git refuses a submodule on this disk unless it is told to allow it.
+  vi.stubEnv('GIT_ALLOW_PROTOCOL', 'file')
+  const { ours, theirs } = clones()
+  const library = clones().theirs
+  git(theirs, 'submodule', '--quiet', 'add', library, 'library')
+  git(theirs, 'commit', '-q', '-m', 'add the library')
+  git(theirs, 'push', '-q')
+  git(ours, 'pull', '-q')
+  git(ours, 'submodule', '--quiet', 'update', '--init')
+
+  const moveLibrary = (content: string) => {
+    commit(library, 'file.txt', content)
+    git(join(theirs, 'library'), 'pull', '-q')
+    git(theirs, 'commit', '-qam', 'move the library')
+    git(theirs, 'push', '-q')
+  }
+  const libraryFile = () => readFileSync(join(ours, 'library', 'file.txt'), 'utf8')
+  git(ours, 'config', 'submodule.recurse', 'true')
+  moveLibrary('second\n')
+  const pulled = await pullGitBranchWithStash(ours)
+  assert.equal(pulled.ok, true, pulled.message ?? '')
+  assert.equal(libraryFile(), 'second\n')
+  assert.equal(git(ours, 'status', '--porcelain'), '')
+
+  git(ours, 'config', '--unset', 'submodule.recurse')
+  moveLibrary('third\n')
+  assert.equal((await pullGitBranchWithStash(ours)).ok, true)
+  assert.equal(libraryFile(), 'second\n')
 })
 
 test('a push that the remote or a check refuses says why and what to do', async () => {
