@@ -1265,8 +1265,15 @@ export default function WorkspaceManager() {
   // Deliberately NOT gated on having a workspace: a user who closes New chat
   // on an empty profile still deserves the answer. New chat does not race it
   // on a fresh profile — the auto-open below waits on the same probe.
+  // An install that was started from the card holds it past the moment that
+  // the agent is found: it still has to say that the install worked, and to
+  // offer the sign-in, before New chat takes the window.
+  const [firstRunCliCardHeld, setFirstRunCliCardHeld] = useState(false)
+  const holdFirstRunCliCard = useCallback(() => setFirstRunCliCardHeld(true), [])
+  const firstRunCliCardUnfinished = firstRunCliCardHeld && !firstRunCliCardDismissed
   const showFirstRunCliCard =
-    shouldShowFirstRunCliCard({ cliAvailabilityStatus, cliAvailability, firstRunCliCardDismissed }) &&
+    (firstRunCliCardUnfinished ||
+      shouldShowFirstRunCliCard({ cliAvailabilityStatus, cliAvailability, firstRunCliCardDismissed })) &&
     !activeGlobalSurfaceEntry &&
     !newChatPanelOpen
 
@@ -1286,11 +1293,9 @@ export default function WorkspaceManager() {
     (conversationImportCardHeld ||
       shouldShowConversationImportCard({
         ...conversationImportOffer,
-        firstRunCliCardPending: isFirstRunCliCardPending({
-          cliAvailabilityStatus,
-          cliAvailability,
-          firstRunCliCardDismissed,
-        }),
+        firstRunCliCardPending:
+          firstRunCliCardUnfinished ||
+          isFirstRunCliCardPending({ cliAvailabilityStatus, cliAvailability, firstRunCliCardDismissed }),
       })) &&
     !conversationImportOffered &&
     !activeGlobalSurfaceEntry &&
@@ -2258,14 +2263,16 @@ export default function WorkspaceManager() {
   // has not opened yet. A scalar boolean, not the availability map, is what the
   // effect depends on — a background re-probe hands back a fresh map object
   // every time, and depending on that would re-open a panel the user closed.
-  const autoOpenNewChat = shouldAutoOpenNewChat({
-    // Another machine's chat this window holds by its address counts as a chat here.
-    workspaceCount: windowChatCount,
-    cliAvailabilityStatus,
-    cliAvailability,
-    firstRunCliCardDismissed,
-    conversationImport: conversationImportOffer,
-  })
+  const autoOpenNewChat =
+    !firstRunCliCardUnfinished &&
+    shouldAutoOpenNewChat({
+      // Another machine's chat this window holds by its address counts as a chat here.
+      workspaceCount: windowChatCount,
+      cliAvailabilityStatus,
+      cliAvailability,
+      firstRunCliCardDismissed,
+      conversationImport: conversationImportOffer,
+    })
   // Read through a ref: the presenter's identity follows the active folder,
   // and the effect must fire on the boolean's transition alone. Present, not
   // open: the auto-open never closes a door or modal the person is in.
@@ -5306,7 +5313,7 @@ export default function WorkspaceManager() {
             question to be answered or dismissed first. */}
                   {showFirstRunCliCard ? (
                     <React.Suspense fallback={null}>
-                      <FirstRunCliCard onDismiss={dismissFirstRunCliCard} />
+                      <FirstRunCliCard onHold={holdFirstRunCliCard} onDismiss={dismissFirstRunCliCard} />
                     </React.Suspense>
                   ) : null}
                   {showConversationImportCard && conversationImportScan.status === 'ready' ? (

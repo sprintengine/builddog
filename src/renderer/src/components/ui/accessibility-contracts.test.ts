@@ -377,7 +377,7 @@ test('accessibility-contracts', async () => {
   expectIncludes(firstRunCliCard, '<FirstRunCard', 'FirstRunCliCard is drawn by the shared first-run card')
   expectIncludes(firstRunCard, 'pointer-events-none', 'FirstRunCard lets clicks through its centring region')
   expectIncludes(firstRunCard, 'pointer-events-auto', 'FirstRunCard itself is interactive')
-  expectIncludes(firstRunCliCard, 'Not now', 'FirstRunCliCard offers an explicit dismiss')
+  expectIncludes(firstRunCliCard, 'words.notNow', 'FirstRunCliCard offers an explicit dismiss')
 
   // Toast — tone-driven live region. Polite/assertive split keys off StatusDot tones.
   expectMatches(toast, /neutral:\s*'status'/, 'Toast routes neutral tone to role="status"')

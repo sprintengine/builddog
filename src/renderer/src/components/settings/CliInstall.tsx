@@ -4,6 +4,7 @@ import { agentSignInName } from '../../../../../packages/client-runtime/src/publ
 import type { CliInstallMethodInfo } from '../../../../shared/electron-api'
 import { LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { copy } from '../../../../shared/copy'
+import { plainError } from '../../utils/plainError'
 import { plainReason } from '../../utils/reportFailure'
 import { tellingFailureLine } from '../../../../shared/cli-update-failure'
 import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
@@ -57,7 +58,16 @@ export function cliInstallLine(run: CliInstallRun | undefined): string | null {
 }
 
 /** The row's button: Install, or Cancel while an install runs. Nothing once a failure offers its own. */
-export function CliInstallButton({ cli, name, hostId = LOCAL_HOST_ID }: ForCli & { name: string }) {
+export function CliInstallButton({
+  cli,
+  name,
+  hostId = LOCAL_HOST_ID,
+  lead = false,
+}: ForCli & {
+  name: string
+  /** Drawn filled, for the one agent that a list recommends. */
+  lead?: boolean
+}) {
   const installs = useCliInstalls()
   const run = installs.get(cli, hostId)
   if (run?.status === 'installing') {
@@ -73,14 +83,11 @@ export function CliInstallButton({ cli, name, hostId = LOCAL_HOST_ID }: ForCli &
     )
   }
   if (run?.status === 'failed') return null
+  const Button = lead ? PrimaryButton : OutlineButton
   return (
-    <OutlineButton
-      size="xs"
-      aria-label={words.installName(name)}
-      onClick={() => void installs.install(cli, { hostId })}
-    >
+    <Button size="xs" aria-label={words.installName(name)} onClick={() => void installs.install(cli, { hostId })}>
       {words.install}
-    </OutlineButton>
+    </Button>
   )
 }
 
@@ -239,7 +246,7 @@ function Ready({ cli, name, version, here }: { cli: string; name: string; versio
         {signedIn ? words.signedIn(name) : words.ready(name, version && shortVersion(version))}
         {canSignIn && !flow ? ` ${words.signInNext}` : null}
         {flow?.kind === 'starting' ? ` ${signInWords.startingSignIn}` : null}
-        {flow?.kind === 'failed' ? ` ${signInWords.signInFailed(flow.message)}` : null}
+        {flow?.kind === 'failed' ? ` ${signInWords.signInFailed(plainError(flow.message).text)}` : null}
         {flow?.kind === 'waiting' && flow.paste
           ? ` ${flow.pasted ? signInWords.checkingCode : signInWords.pasteCode}`
           : null}

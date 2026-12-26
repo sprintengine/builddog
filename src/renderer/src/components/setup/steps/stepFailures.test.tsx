@@ -7,6 +7,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { useFirstRunSetup } from '../firstRunSetup'
 import { SetupFrameContext, type SetupContinueHandler, type SetupStep } from '../setupStep'
 
 const tailnet = vi.hoisted(() => ({
@@ -22,7 +23,7 @@ vi.mock('../../workspace/topbar/useTailnetPresence', () => ({
   useTailnetPresence: () => ({ mesh: [], meshRequests: [], meshReachability: new Map() }),
 }))
 
-const stores = vi.hoisted(() => ({ scanImportableConversations: vi.fn() }))
+const stores = vi.hoisted(() => ({ scanImportableConversations: vi.fn(), importConversations: vi.fn() }))
 vi.mock('../../../studio/chatStores', async (original) => ({
   ...(await original<typeof import('../../../studio/chatStores')>()),
   windowChatStores: () => stores,
@@ -52,6 +53,8 @@ let draw: () => void
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   vi.resetAllMocks()
+  // Each test is a setup of its own, so none reads the scan of another.
+  useFirstRunSetup.setState((state) => ({ handBacks: state.handBacks + 1 }))
   held = new Map()
   onContinue = null
   host = document.createElement('div')
@@ -99,6 +102,48 @@ const OFFLINE_STATUS = {
   devices: [],
   pairing: null,
 }
+
+test('machines: a reason written for a programmer is put in plain words', async () => {
+  tailnet.tailnetGetStatus.mockResolvedValue({ ...OFFLINE_STATUS, tailnetAddress: '100.64.0.1' })
+  tailnet.tailnetListPeers.mockRejectedValue(new Error('spawn tailscale ENOENT'))
+  await show((await import('./machines')).step)
+  expect(host.textContent).toContain('BuildDog can’t find tailscale.')
+  expect(host.textContent).not.toContain('ENOENT')
+})
+
+const session = (updatedAt: number) => ({
+  source: 'claude-code',
+  sessionId: 'one',
+  title: 'Fix the parser',
+  updatedAt,
+  imported: false,
+})
+const folderOf = (sessions: unknown[]) => ({
+  ok: true,
+  folders: [{ folderPath: '/Users/dev/parser', name: 'parser', lastActiveAt: Date.now(), sessions }],
+})
+
+test('chats: the step is passed over when there is nothing to bring along', async () => {
+  const { step } = await import('./chats')
+  stores.scanImportableConversations.mockResolvedValue(folderOf([{ ...session(Date.now()), imported: true }]))
+  expect(await step.shows!()).toBe(false)
+  useFirstRunSetup.setState((state) => ({ handBacks: state.handBacks + 1 }))
+  stores.scanImportableConversations.mockResolvedValue(folderOf([session(Date.now())]))
+  expect(await step.shows!()).toBe(true)
+})
+
+test('chats: Continue while the scan is reading waits for it, then brings in the usual chats', async () => {
+  let answer = (_: unknown) => {}
+  stores.scanImportableConversations.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+  stores.importConversations.mockResolvedValue({ ok: true, imported: [{}], failed: [] })
+  await show((await import('./chats')).step)
+  let ended: unknown = 'waiting'
+  await act(async () => void Promise.resolve(onContinue!()).then((result) => (ended = result)))
+  expect(ended).toBe('waiting')
+  await act(async () => answer(folderOf([session(Date.now())])))
+  expect(stores.importConversations).toHaveBeenCalledWith({ sessions: [{ source: 'claude-code', sessionId: 'one' }] })
+  expect(ended).toBeUndefined()
+})
 
 test('projects: a scan of the agents’ folders that failed says why and can be run again', async () => {
   stores.scanImportableConversations.mockResolvedValue({ ok: false, message: 'Permission denied.' })

@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainError } from '../../../utils/plainError'
+import { plainReason } from '../../../utils/reportFailure'
+import { LoadingLine } from '../../ui'
 import { refreshThirdPartyRendererModules } from '../../../modules'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { extensionCatalogueApi } from '../../../studio/extensionCatalogue'
@@ -66,8 +68,8 @@ function ExtensionsBody() {
     setFailures([])
     for (const choice of wanted) {
       setInstalling(choice.id)
-      const problem = await installChoice(choice).catch((cause: unknown) => errorMessage(cause))
-      if (problem !== null) failed.push(words.couldNotInstall(choice.name, problem))
+      const problem = await installChoice(choice).catch((cause: unknown) => cause ?? '')
+      if (problem !== null) failed.push(words.couldNotInstall(choice.name, plainReason(choice.name, problem)))
     }
     setInstalling(null)
     await refreshThirdPartyRendererModules().catch(() => undefined)
@@ -87,14 +89,14 @@ function ExtensionsBody() {
     catalogues.catalogues.every((catalogue) => catalogue.unread)
   if (choices.length === 0 && catalogues.error && !catalogues.loading)
     return <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(catalogues.error.text)}</SetupProblem>
-  if (choices.length === 0 && reading) return <SetupNote>{words.reading}</SetupNote>
+  if (choices.length === 0 && reading) return <LoadingLine label={words.reading} />
 
   if (choices.length === 0) {
     const failure = catalogues.catalogues.find(
       (catalogue) => catalogue.kind === 'official' && catalogue.error && !catalogue.unread,
     )?.error
     return failure ? (
-      <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(failure)}</SetupProblem>
+      <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(plainError(failure).text)}</SetupProblem>
     ) : (
       <SetupNote>{words.nothingYet}</SetupNote>
     )

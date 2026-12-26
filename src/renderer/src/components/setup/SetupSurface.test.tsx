@@ -37,7 +37,7 @@ vi.mock('./steps', async () => {
   return {
     SETUP_STEPS: Object.fromEntries(Object.entries(steps).map(([id, step]) => [id, { ...step, id }])),
     SETUP_ORDER: order,
-    SETUP_CORE_STEPS: ['agentSetup', 'agents', 'look'],
+    SETUP_MARKED_STEPS: ['agentSetup', 'agents', 'look'],
   }
 })
 

@@ -61,7 +61,7 @@ export const SETUP_ORDER: readonly SetupStepId[] = (Object.keys(PLACED) as Setup
   (id) => PLACED[id][1].kind !== 'sub',
 )
 
-/** The short steps that the progress marks count, the ones that do not show now aside. */
-export const SETUP_CORE_STEPS: readonly SetupStepId[] = SETUP_ORDER.filter(
-  (id) => SETUP_STEPS[id].place.kind === 'core',
+/** The steps that have a progress mark: the short ones, and the pack as the last. One that does not show now has none. */
+export const SETUP_MARKED_STEPS: readonly SetupStepId[] = SETUP_ORDER.filter(
+  (id) => SETUP_STEPS[id].place.kind === 'core' || SETUP_STEPS[id].place.kind === 'hub',
 )

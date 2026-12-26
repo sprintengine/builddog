@@ -142,7 +142,7 @@ export default [
     run: async (ui) => {
       plantSavedSessions(ui.world)
       await ui.settings('agents')
-      await ui.click('Choose conversations…')
+      await ui.click('Choose chats…')
       await ui.click('Choose them yourself')
       await ui.click('Choose sessions in parser-kit')
       await ui.waitFor(ui.button('Import 2 conversations'))

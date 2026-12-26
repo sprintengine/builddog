@@ -2154,7 +2154,7 @@ export const en = {
           `${name} has an MCP server that runs from the plugin's own folder, and BuildDog couldn't read that folder from ${origin}.`,
         noSkillCouldBeCopied: 'Couldn’t copy any of the skills.',
         runsWhichIsNotOn: (name: unknown, command: unknown) =>
-          `${name} needs \`${command}\`, which isn't on this machine's PATH. It won't start until you install that.`,
+          `${name} needs \`${command}\`, which isn't installed on this machine. It won't start until you install that.`,
         itsRepository: 'its repository',
         theBuildDogMarketplaceWhichShips: 'the BuildDog marketplace, which doesn’t include plugin folders',
         itsSource: 'its source',
@@ -5924,14 +5924,14 @@ export const en = {
     cliRuntimeInstall: {
       noPluginManifestFoundFor: (cli: unknown) => `No plugin manifest found for "${cli}".`,
       noAnswer: 'No answer.',
-      noLoginShellAnsweredWith: 'Couldn’t read your shell’s PATH to look for the CLI.',
+      noLoginShellAnsweredWith: 'Couldn’t ask your terminal’s shell where your programs are.',
       noInstallMethodForOn: (methodId: unknown, cli: unknown, target: unknown) =>
         `No install method "${methodId}" for ${cli} on ${target}.`,
       installTookTooLong: 'The installer took more than 15 minutes, so BuildDog stopped it.',
       installedButDoesNotStart: 'The installer finished, but the program doesn’t start.',
       tryingOwnNpm: 'Your npm can’t install this here, so BuildDog is trying again with its own copy of npm.',
-      cLINotFoundOnPATH: 'The install finished, but the CLI isn’t on your PATH.',
-      cLINotFoundOnPATH2: 'The update finished, but the CLI isn’t on your PATH.',
+      cLINotFoundOnPATH: 'The install finished, but BuildDog can’t find the program that it installed.',
+      cLINotFoundOnPATH2: 'The update finished, but BuildDog can’t find the program that it updated.',
       isNotInstalledHereSo: (displayName: unknown) =>
         `${displayName} is not installed here, so there is nothing to update.`,
       isStillAtAfterThe: (displayName: unknown, at: string | null | undefined, latest: unknown) =>
@@ -5949,7 +5949,7 @@ export const en = {
       updateCommandExitedWithCode: (code: unknown, said: string) =>
         said ? `Update command exited with code ${code}: ${said}` : `Update command exited with code ${code}.`,
       couldNotFindOnYour: (product: string, tool: string) =>
-        `${product} could not find ${tool} on your PATH to run the update.`,
+        `${product} needs ${tool} to update, and couldn’t find it on this computer.`,
     },
     // src/main/agent-config-import.ts
     agentConfigImport: {
@@ -6575,12 +6575,12 @@ export const en = {
     // src/renderer/src/components/onboarding/conversationImport.ts
     conversationImport: {
       couldnTImport: (message: unknown) => `Couldn't import: ${message}`,
-      thoseConversationsAreAlreadyChats: 'Those conversations are already chats here.',
-      failed: (count: number) => `${count} conversation${count === 1 ? '' : 's'} failed. `,
-      importedConversations: (count: number) => `Imported ${count} conversation${count === 1 ? '' : 's'}.`,
-      couldNotImportConversations: (count: number) => `Couldn't import ${count} conversation${count === 1 ? '' : 's'}.`,
-      conversations: (count: number) => (count === 1 ? 'One conversation' : `${count} conversations`),
-      noConversations: 'No conversations',
+      thoseConversationsAreAlreadyChats: 'Those chats are already here.',
+      failed: (count: number) => `${count} chat${count === 1 ? '' : 's'} failed. `,
+      importedConversations: (count: number) => `Imported ${count} chat${count === 1 ? '' : 's'}.`,
+      couldNotImportConversations: (count: number) => `Couldn't import ${count} chat${count === 1 ? '' : 's'}.`,
+      conversations: (count: number) => (count === 1 ? 'One chat' : `${count} chats`),
+      noConversations: 'No chats',
       countAndSize: (count: string, size: string) => `${count}, ${size}`,
       kilobytes: (amount: string) => `${amount} KB`,
       megabytes: (amount: string) => `${amount} MB`,
@@ -6588,40 +6588,44 @@ export const en = {
     },
     // src/renderer/src/components/onboarding/ConversationImportCard.tsx
     conversationImportCard: {
-      importYourConversations: 'Import your conversations into BuildDog.',
+      importYourConversations: 'Bring your chats along',
+      originalsStay: 'Pick up what you were doing with your agents. The originals stay where they are.',
       notNow: 'Not now',
-      importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
+      importSessions: (count: number) => (count === 1 ? 'Import one chat' : `Import ${count} chats`),
     },
     // src/renderer/src/components/onboarding/ConversationImportPicker.tsx
     conversationImportPicker: {
       couldnTImport: (value: unknown) => `Couldn’t import: ${value}`,
-      lookingForSavedSessions: 'Looking for your conversations…',
-      couldnTReadSavedSessions: 'Couldn’t read your conversations: ',
-      noConversationsToImport: 'There are no conversations on this computer to import.',
-      allConversationsImported: 'Every conversation on this computer is already here.',
-      howFarBack: 'Which conversations to import',
+      lookingForSavedSessions: 'Looking for your chats…',
+      couldnTReadSavedSessions: 'Couldn’t read your chats: ',
+      noConversationsToImport: 'There are no chats on this computer to import.',
+      allConversationsImported: 'Every chat on this computer is already here.',
+      howFarBack: 'Which chats to import',
       theLastDay: 'The last day',
       theLastWeek: 'The last week',
       theLastThirtyDays: 'The last 30 days',
       chooseThemYourself: 'Choose them yourself',
       sourceAndWhen: (source: string, when: string) => `${source}, ${when}`,
-      foldersWithSavedSessions: 'Folders with saved sessions',
-      hideSessions: 'Hide sessions',
-      chooseSessions: 'Choose sessions',
+      foldersWithSavedSessions: 'Folders with saved chats',
+      hideSessions: 'Hide chats',
+      chooseSessions: 'Choose chats',
       hide: 'Hide',
       choose: 'Choose',
-      sessionsIn: (value: unknown, name: unknown) => `${value} sessions in ${name}`,
-      sessionsIn2: (name: unknown) => `Sessions in ${name}`,
+      sessionsIn: (value: unknown, name: unknown) => `${value} chats in ${name}`,
+      sessionsIn2: (name: unknown) => `Chats in ${name}`,
       thisWindowCantReachBuildDog: "This window can't reach BuildDog.",
       allImported: 'All imported',
       imported: 'Imported',
     },
     // src/renderer/src/components/onboarding/FirstRunCliCard.tsx
     firstRunCliCard: {
-      setUpAnAgentCLI: 'Set up an agent CLI',
-      noAgentCLIIsInstalled: 'No agent CLI is installed. Install one to start.',
-      noAgentCLIsAreAvailable: 'There are no agent CLIs to install here.',
+      notInstalled: 'Not installed',
+      setUpAnAgent: 'Install an agent to start',
+      noAgentIsInstalled:
+        'Agents do the work in your chats, and this computer has none yet. Not sure? Take the first one.',
+      noAgentsAreAvailable: 'There are no agents to install here.',
+      showMore: (count: number) => (count === 1 ? 'Show one more agent' : `Show ${count} more agents`),
+      startAChat: 'Start a chat',
       notNow: 'Not now',
     },
     // src/renderer/src/components/onboarding/useConversationImportScan.ts
@@ -12118,12 +12122,12 @@ export const en = {
     },
     // src/renderer/src/components/settings/ConversationImportSettings.tsx
     conversationImportSettings: {
-      importConversations: 'Import conversations',
-      chooseSessions: 'Choose conversations…',
+      importConversations: 'Import chats',
+      chooseSessions: 'Choose chats…',
       close: 'Close',
       cancel: 'Cancel',
       importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
+      importSessions: (count: number) => (count === 1 ? 'Import one chat' : `Import ${count} chats`),
     },
     // src/renderer/src/components/settings/extensionContributions.ts
     extensionContributions: {
@@ -13563,6 +13567,10 @@ export const en = {
       couldNotApply: (why: string) => `BuildDog couldn’t set up your agents. ${why}`,
       couldNotRead: (why: string) => `BuildDog couldn’t read your agents’ setup. ${why}`,
       reading: 'Reading your agents’ setup…',
+      ownLine:
+        'BuildDog keeps its own copy, and your files stay as they are. You sign in to each agent once more. It can sync across your machines.',
+      existingLine:
+        'Uses the same files and sign-ins as your terminal, so a change in one shows in the other. It doesn’t sync.',
     },
 
     // src/renderer/src/components/setup/steps/agents.tsx
@@ -13597,8 +13605,8 @@ export const en = {
 
     // src/renderer/src/components/setup/steps/signIn.tsx
     signIn: {
-      headline: ['Sign in to', 'your agents'],
-      sentence: '',
+      headline: ['Sign in to', 'your agents.'],
+      sentence: 'An agent answers once you’re signed in to its account. Your browser opens for each one.',
       signIn: 'Sign in',
       signInName: (name: string) => `Sign in to ${name}`,
       signedIn: 'You’re signed in',
@@ -13713,6 +13721,7 @@ export const en = {
       updatedIn: (when: string) => `Updated in ${when}`,
       cloneInto: 'We clone them into',
       chooseFolder: 'Choose the folder that repositories are cloned into',
+      cloneFailedTitle: (repository: string) => `Couldn’t clone ${repository}`,
       cloned: 'Cloned',
       alreadyHere: 'Already here, so we didn’t clone it again',
       waiting: 'Waiting for its turn',
@@ -13741,7 +13750,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/chats.tsx
     chats: {
       headline: ['Bring your', 'chats along.'],
-      sentence: 'Import your conversations into BuildDog.',
+      sentence: 'Bring in the chats you’ve had with your agents. The originals stay where they are.',
     },
 
     // src/renderer/src/components/setup/steps/pack.tsx
@@ -13850,7 +13859,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/done.tsx
     done: {
       headline: ['Setup', 'complete.'],
-      sentence: '',
+      sentence: 'Next, tell an agent what to build.',
     },
   },
   shared: {
@@ -15714,7 +15723,8 @@ export const en = {
       nameIsTaken: (name: string) => `There is already an agent called ${name}. Choose another name.`,
       commandIsNeeded: 'Enter the command that starts the agent.',
       commandIsTooLong: 'The command is too long.',
-      commandIsNotAFullPath: 'Enter the program’s full path, or its name alone when it is on your PATH.',
+      commandIsNotAFullPath:
+        'Enter the program’s full path, or its name alone if you can start it from a terminal by that name.',
       hasACharacterThatCannotBeUsed: 'The command, an argument or a variable has a character that can’t be used.',
       variableIsNotAllowed: (name: string) =>
         `${name} can’t be set for an agent. Use letters, digits and underscores, and none of the names that decide which programs run.`,

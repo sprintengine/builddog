@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainReason } from '../../../utils/reportFailure'
 import type { MachineRef } from '../../../../../shared/machine-identity'
 import type { SshEnvironmentSummary } from '../../../../../shared/ssh-environments'
 import type { MeshPairRequestView } from '../../../../../shared/tailnet-mesh'
@@ -114,7 +114,7 @@ function MachinesBody() {
 
   const lookAgain = useCallback(async () => {
     setProblem(null)
-    await look().catch((error: unknown) => setProblem(errorMessage(error, words.didNotWork)))
+    await look().catch((error: unknown) => setProblem(plainReason(words.couldNotLook, error)))
   }, [look])
 
   useEffect(() => {
@@ -158,7 +158,7 @@ function MachinesBody() {
       setScan(await tailnetApi.tailnetListPeers())
       setNow(Date.now())
     } catch (error) {
-      setProblem(errorMessage(error, words.didNotWork))
+      setProblem(plainReason(words.didNotStart, error))
     } finally {
       setTurningOn(false)
     }
@@ -240,9 +240,9 @@ function MachinesBody() {
       .meshRequestPairing(target.endpoint, { scopes, reverseScopes: scopes })
       .then((result) => {
         if (result.ok) setAsked((current) => ({ ...current, [key]: result.request }))
-        else setRowError(key, result.message)
+        else setRowError(key, plainReason(words.didNotWork, result.message))
       })
-      .catch((error: unknown) => setRowError(key, errorMessage(error, words.didNotWork)))
+      .catch((error: unknown) => setRowError(key, plainReason(words.didNotWork, error)))
       .finally(() => markBusy(key, false))
   }
 
@@ -263,7 +263,7 @@ function MachinesBody() {
       if (!id) {
         const added = await sshApi.sshEnvironmentAdd({ destination, label })
         if (!added.ok || !added.id) {
-          setRowError(key, added.ok ? words.didNotWork : added.message)
+          setRowError(key, added.ok ? words.didNotWork : plainReason(words.didNotWork, added.message))
           return false
         }
         id = added.id
@@ -275,10 +275,10 @@ function MachinesBody() {
         return true
       }
       const connected = await sshApi.sshEnvironmentConnect(id)
-      if (!connected.ok) setRowError(key, connected.message)
+      if (!connected.ok) setRowError(key, plainReason(words.didNotWork, connected.message))
       return true
     } catch (error) {
-      setRowError(key, errorMessage(error, words.didNotWork))
+      setRowError(key, plainReason(words.didNotWork, error))
       return false
     } finally {
       markBusy(key, false)

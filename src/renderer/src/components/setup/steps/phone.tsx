@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainReason } from '../../../utils/reportFailure'
+import { LoadingLine } from '../../ui'
 import { encodeQrCode } from '../../../../../shared/qr-code'
 import type { TailnetPairingOfferView, TailnetRemoteStatus } from '../../../../../shared/tailnet'
 import { tailnetApi } from '../../../studio/tailnet'
@@ -44,7 +45,7 @@ function PhoneBody() {
   /** Read where remote access stands, or clear a code that could not be made, which makes one again. */
   const tryAgain = useCallback(() => {
     setError(null)
-    void read().catch((cause: unknown) => setError(errorMessage(cause, words.couldNotMakeCode)))
+    void read().catch((cause: unknown) => setError(plainReason(words.couldNotMakeCode, cause)))
   }, [read])
 
   useEffect(() => {
@@ -74,7 +75,7 @@ function PhoneBody() {
         // The status names the new offer, which is what makes it live here.
         setStatus(await tailnetApi.tailnetGetStatus())
       } catch (cause) {
-        setError(errorMessage(cause, words.couldNotMakeCode))
+        setError(plainReason(words.couldNotMakeCode, cause))
       } finally {
         setBusy(false)
       }
@@ -90,7 +91,7 @@ function PhoneBody() {
     tailnetApi
       .tailnetSetEnabled(true)
       .then(setStatus)
-      .catch((cause: unknown) => setError(errorMessage(cause, words.notListening)))
+      .catch((cause: unknown) => setError(plainReason(words.notListening, cause)))
       .finally(() => setBusy(false))
   }
 
@@ -108,7 +109,7 @@ function PhoneBody() {
 
   switch (readiness.state) {
     case 'loading':
-      return error ? <SetupProblem onRetry={tryAgain}>{error}</SetupProblem> : <SetupNote>{words.looking}</SetupNote>
+      return error ? <SetupProblem onRetry={tryAgain}>{error}</SetupProblem> : <LoadingLine label={words.looking} />
     case 'no-tailnet':
       return (
         <SetupCard>
@@ -129,7 +130,7 @@ function PhoneBody() {
       return (
         <SetupCard>
           <SetupRow
-            title={error ?? (readiness.state === 'off' ? words.off : (status?.lastError ?? words.notListening))}
+            title={error ?? (readiness.state === 'off' ? words.off : words.notListening)}
             trailing={
               <SetupSmallButton busy={busy} onClick={turnOn}>
                 {readiness.state === 'off' ? words.turnOn : words.tryAgain}
@@ -143,7 +144,7 @@ function PhoneBody() {
   }
 
   if (error) return <SetupProblem onRetry={tryAgain}>{error}</SetupProblem>
-  if (!url || !matrix) return <SetupNote>{words.makingCode}</SetupNote>
+  if (!url || !matrix) return <LoadingLine label={words.makingCode} />
 
   return (
     <>

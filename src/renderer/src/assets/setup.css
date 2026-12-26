@@ -426,10 +426,6 @@ body:has(> .setup-surface) {
   border-radius: var(--sem-radius-shell-lg);
 }
 
-.setup-hub-tile:first-child {
-  grid-column: span 2;
-}
-
 .setup-hub-summary {
   font-size: var(--sem-font-size-meta);
   color: var(--text-muted);

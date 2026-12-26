@@ -4,7 +4,8 @@ import { agentSignInName } from '../../../../../../packages/client-runtime/src/p
 import type { AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
 import { agentConfigRuntimeOfCli } from '../../../../../shared/agent-config-runtimes'
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainError } from '../../../utils/plainError'
+import { plainReason } from '../../../utils/reportFailure'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
 import { readWindowAgentSetup, readWindowAgentSignIns } from '../../../studio/agentSetupImport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -125,7 +126,7 @@ function SignInBody() {
         if (alive) setKnown(read)
       },
       (error: unknown) => {
-        if (alive) setReadFailed(errorMessage(error))
+        if (alive) setReadFailed(plainReason(words.reading, error))
       },
     )
     return () => {
@@ -190,7 +191,7 @@ function signInRow(
   const flow = signIns.flows[cli]
   if (!flow || flow.kind === 'failed')
     return {
-      description: flow ? words.signInFailed(flow.message) : null,
+      description: flow ? words.signInFailed(plainError(flow.message).text) : null,
       trailing: (
         <SetupSmallButton onClick={() => void signIns.signIn(cli)} aria-label={words.signInName(name)}>
           {flow ? words.tryAgain : words.signIn}

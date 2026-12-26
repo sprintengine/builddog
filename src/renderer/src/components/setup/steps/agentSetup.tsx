@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { AgentSetupImportRuntime, AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
 import { agentSetupImportCli, agentSyncHoldsWords, agentSyncRuntimeName } from '../../../../../shared/agent-sync-words'
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainReason } from '../../../utils/reportFailure'
 import {
   answerAgentSetupImport,
   chooseWindowAgentSetup,
@@ -59,7 +59,7 @@ function AgentSetupBody() {
         if (alive) setRead({ setup, runtimes: offer?.runtimes ?? [] })
       },
       (error: unknown) => {
-        if (alive) setReadFailed(words.couldNotRead(errorMessage(error)))
+        if (alive) setReadFailed(words.couldNotRead(plainReason(words.reading, error)))
       },
     )
     return () => {
@@ -80,7 +80,7 @@ function AgentSetupBody() {
       await chooseWindowAgentSetup(choice)
       if (choice === 'builddog') await answerAgentSetupImport(ticked)
     } catch (error) {
-      setProblem(words.couldNotApply(errorMessage(error)))
+      setProblem(words.couldNotApply(plainReason(choiceWords.couldNotChoose, error)))
       return false
     }
     return true
@@ -109,8 +109,8 @@ function AgentSetupBody() {
         value={choice}
         onChange={setChoice}
         options={[
-          { value: 'builddog', title: choiceWords.own, description: choiceWords.ownLine },
-          { value: 'global', title: choiceWords.existing, description: choiceWords.existingLine },
+          { value: 'builddog', title: choiceWords.own, description: words.ownLine },
+          { value: 'global', title: choiceWords.existing, description: words.existingLine },
         ]}
       />
       {choice === 'builddog' && runtimes.length > 0 ? (

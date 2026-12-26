@@ -151,7 +151,7 @@ export default [
           rmSync(join(bin, 'opencode'))
           plantCurl(bin, 'offline')
         },
-        heading: 'Set up an agent CLI',
+        heading: 'Install an agent to start',
       })
       await installAndWait(page, 'offline')
       return page

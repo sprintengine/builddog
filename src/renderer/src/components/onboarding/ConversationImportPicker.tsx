@@ -25,7 +25,7 @@ import {
   type ImportRange,
 } from './conversationImport'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainError } from '../../utils/plainError'
 
 // The conversations that a person had with their agents outside BuildDog, to
 // bring in as chats. It offers the last day, the last week and the last 30
@@ -58,7 +58,7 @@ export function useConversationImportSelection(folders: readonly ConversationImp
     } catch (error) {
       showToast({
         tone: 'error',
-        title: words.couldnTImport(errorMessage(error)),
+        title: words.couldnTImport(plainError(error).text),
       })
       return false
     } finally {
@@ -101,7 +101,7 @@ export function ConversationImportPicker({
     return (
       <p className="py-6 text-meta text-[color:var(--text-muted)]">
         {words.couldnTReadSavedSessions}
-        {scan.message}
+        {plainError(scan.message).text}
       </p>
     )
   if (scan.folders.every((folder) => importableSessions(folder).length === 0))

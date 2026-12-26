@@ -212,7 +212,7 @@ export default [
       openFreshApp(ui, {
         name: 'no-agent',
         plant: ({ bin }) => rmSync(join(bin, 'opencode')),
-        heading: 'Set up an agent CLI',
+        heading: 'Install an agent to start',
       }),
     after: closeFreshApps,
   },
@@ -221,7 +221,7 @@ export default [
     name: 'first-run-import',
     group: 'First run',
     covers: ['component:ConversationImportCard'],
-    run: (ui) => openFreshApp(ui, { name: 'import', plant: plantSessions, heading: 'Import your conversations' }),
+    run: (ui) => openFreshApp(ui, { name: 'import', plant: plantSessions, heading: 'Bring your chats along' }),
     after: closeFreshApps,
   },
   {

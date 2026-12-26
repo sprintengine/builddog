@@ -11,6 +11,9 @@ import { listForgeRepositories } from '../../../studio/forgeSetup'
 import { cloneProgressShare, describeCloneProgress } from '../../workspace/newWorkspace/githubClone'
 import { useForgeTools } from '../../settings/useForgeTools'
 import { versionControlProviderSpec } from '../../settings/versionControlProviders'
+import { errorMessage } from '../../../../../shared/errors'
+import { plainError } from '../../../utils/plainError'
+import { plainReason } from '../../../utils/reportFailure'
 import { Input } from '../../ui/Input'
 import { LinkButton } from '../../ui/LinkButton'
 import {
@@ -104,14 +107,14 @@ function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onChec
       break
     }
     case 'install-failed':
-      description = words.couldNotInstall(row.message)
+      description = words.couldNotInstall(plainError(row.message).text)
       trailing = <SetupSmallButton onClick={onInstall}>{words.tryAgain}</SetupSmallButton>
       break
     case 'signed-out':
     case 'sign-in-failed':
       description =
         row.kind === 'sign-in-failed'
-          ? words.signInFailed(row.message)
+          ? words.signInFailed(plainError(row.message).text)
           : forge === 'tea'
             ? words.signInToServer
             : words.signInToFinish
@@ -204,10 +207,10 @@ function useRepositories(signedIn: readonly VersionControlForgeId[]) {
     set({ repositories, loading: true, error: null })
     for (let page = 1; page <= MAX_PAGES && alive.current; page += 1) {
       const answer = await listForgeRepositories(forge, page).catch(
-        (error: unknown) => ({ ok: false, message: (error as Error).message }) as const,
+        (error: unknown) => ({ ok: false, message: errorMessage(error) }) as const,
       )
       if (!answer.ok) {
-        set({ repositories, loading: false, error: answer.message })
+        set({ repositories, loading: false, error: plainReason(words.loading, answer.message) })
         return
       }
       if (alive.current) setCloneFolder((folder) => folder ?? answer.cloneFolder)
@@ -298,7 +301,7 @@ function CloneBody() {
       setClones((all) => ({ ...all, [entry.key]: { kind: 'cloning', progress: null } }))
       const result = await gitApi
         .cloneRepository({ url: entry.cloneUrl, parentDir: folder, folderName: entry.name, cloneId })
-        .catch((error: unknown) => ({ ok: false as const, message: (error as Error).message }))
+        .catch((error: unknown) => ({ ok: false as const, message: errorMessage(error) }))
       cloneRows.current.delete(cloneId)
       // A clone of this repository that is already there is used as it is. A
       // different folder in its place fails the row, in the result's words.
@@ -308,7 +311,7 @@ function CloneBody() {
         setClones((all) => ({ ...all, [entry.key]: { kind: result.ok ? 'cloned' : 'here' } }))
       } else if (!result.ok) {
         failed = true
-        const message = result.message
+        const message = plainReason(words.cloneFailedTitle(entry.fullName), result.message)
         setClones((all) => ({ ...all, [entry.key]: { kind: 'failed', message } }))
       }
     }

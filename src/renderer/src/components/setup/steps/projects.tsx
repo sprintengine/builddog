@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainError } from '../../../utils/plainError'
+import { plainReason } from '../../../utils/reportFailure'
 import { normalizeFolderKey } from '../../../../../shared/project-hue'
 import { normalizeRecentWorkspaceFolders } from '../../../store/slices/settingsSlice'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -72,7 +73,7 @@ function ProjectsBody() {
     try {
       path = await window.api.openDir()
     } catch (error) {
-      setAddError(words.addFolderFailed(errorMessage(error)))
+      setAddError(words.addFolderFailed(plainReason(words.addFolder, error)))
       return
     }
     if (!path) return
@@ -145,7 +146,9 @@ function ProjectsBody() {
         </SetupCard>
       ) : null}
 
-      {scan.status === 'error' ? <SetupProblem onRetry={retry}>{words.foundFailed(scan.message)}</SetupProblem> : null}
+      {scan.status === 'error' ? (
+        <SetupProblem onRetry={retry}>{words.foundFailed(plainError(scan.message).text)}</SetupProblem>
+      ) : null}
 
       {scan.status === 'loading' || found.length > 0 ? (
         <SetupCard>

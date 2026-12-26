@@ -64,10 +64,10 @@ test('each range holds the sessions last active within it, with their count and 
   const week = rangeSelection(folders, 'week', NOW)
   const month = rangeSelection(folders, 'month', NOW)
   assert.deepEqual([day.size, week.size, month.size], [1, 2, 3])
-  assert.equal(describeTotals(selectionTotals(all, day)), 'One conversation, 2 MB')
-  assert.equal(describeTotals(selectionTotals(all, week)), '2 conversations, 7 MB')
-  assert.equal(describeTotals(selectionTotals(all, month)), '3 conversations, 907 MB')
-  assert.equal(describeTotals(selectionTotals(all, new Set())), 'No conversations')
+  assert.equal(describeTotals(selectionTotals(all, day)), 'One chat, 2 MB')
+  assert.equal(describeTotals(selectionTotals(all, week)), '2 chats, 7 MB')
+  assert.equal(describeTotals(selectionTotals(all, month)), '3 chats, 907 MB')
+  assert.equal(describeTotals(selectionTotals(all, new Set())), 'No chats')
   assert.ok(sameSelection(week, defaultImportSelection(folders, NOW)))
   assert.ok(!sameSelection(week, month))
 })
@@ -78,7 +78,7 @@ test('a size is said in the unit that keeps it short, and left out when a sessio
   assert.equal(formatImportSize(1_234_567_890), '1.2 GB')
   const unsized = [session('a', { size: 10 }), session('b')]
   assert.deepEqual(selectionTotals(unsized), { count: 2, size: null })
-  assert.equal(describeTotals(selectionTotals(unsized)), '2 conversations')
+  assert.equal(describeTotals(selectionTotals(unsized)), '2 chats')
 })
 
 test('a folder’s box is ticked, mixed or clear by the sessions it offers', () => {
@@ -95,22 +95,22 @@ test('the toast an import ends with says what it made and what it could not', ()
   const made = { source: 'codex' as const, sessionId: 'a', workspaceId: 'w', agentId: 'g' }
   assert.deepEqual(describeImportResult({ ok: true, imported: [made, made], skipped: 0, failed: [] }), {
     tone: 'neutral',
-    title: 'Imported 2 conversations.',
+    title: 'Imported 2 chats.',
   })
   const failure = { source: 'codex' as const, sessionId: 'b', title: 'Add caching', message: 'Disk full.' }
   assert.deepEqual(describeImportResult({ ok: true, imported: [made], skipped: 0, failed: [failure] }), {
     tone: 'neutral',
-    title: 'Imported 1 conversation.',
-    description: '1 conversation failed. Add caching: Disk full.',
+    title: 'Imported 1 chat.',
+    description: '1 chat failed. Add caching: Disk full.',
   })
   assert.deepEqual(describeImportResult({ ok: true, imported: [], skipped: 0, failed: [failure] }), {
     tone: 'error',
-    title: "Couldn't import 1 conversation.",
+    title: "Couldn't import 1 chat.",
     description: 'Add caching: Disk full.',
   })
   assert.equal(
     describeImportResult({ ok: true, imported: [], skipped: 3, failed: [] }).title,
-    'Those conversations are already chats here.',
+    'Those chats are already here.',
   )
   assert.equal(describeImportResult({ ok: false, message: 'No home.' }).tone, 'error')
 })
