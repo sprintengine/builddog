@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { flushSync } from 'react-dom'
 import { MOTION_EASE, MOTION_NORMAL_MS, motionAllowed, usePresence } from './motion'
 import { FOCUS_RING_CLASS } from './tokens'
 
@@ -53,8 +54,10 @@ export function Disclosure({
       { duration: MOTION_NORMAL_MS, easing: MOTION_EASE, fill: open ? 'none' : 'forwards' },
     )
     const finish = () => {
+      // The panel goes before its animation does: let go first, and it is
+      // painted once more at its full height.
+      if (!open) flushSync(left)
       stop()
-      if (!open) left()
     }
     // A window hidden mid-way may never report the finish.
     const fallback = window.setTimeout(finish, MOTION_NORMAL_MS * 2)
