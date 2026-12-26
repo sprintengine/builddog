@@ -40,6 +40,7 @@ import { readResidentRoutineMessage } from "../../../../src/shared/residents";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
+import { ChatDesktopClock, useDesktopClock } from "./desktopClock";
 import { flushComposerDrafts, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
 import { draftKey } from "./composerDrafts";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -1892,7 +1893,7 @@ export function ConversationScreen({
     </View>
   ) : null;
 
-  return (
+  const screen = (
     <ScreenFrame backdrop={resident?.backdrop} ground="agent">
       <View style={styles.stage}>
         {/* No header bar: a back button and the chat's title float over the
@@ -2818,6 +2819,7 @@ export function ConversationScreen({
       />
     </ScreenFrame>
   );
+  return <ChatDesktopClock chat={chat}>{screen}</ChatDesktopClock>;
 }
 
 /**
@@ -3233,7 +3235,8 @@ const createStyles = (theme: Theme) => {
 
 /** "· 4m 12s" beside the working line, ticking on its own. */
 function WorkingElapsed({ since, style }: { since: number; style: object }) {
-  const now = useSecondsClock(true);
+  const ahead = useDesktopClock();
+  const now = useSecondsClock(true) + ahead();
   return <Text style={style}>· {formatElapsed(Math.max(0, now - since))}</Text>;
 }
 

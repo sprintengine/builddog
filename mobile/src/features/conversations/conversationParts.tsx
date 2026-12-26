@@ -5,6 +5,7 @@ import { CliLogo } from "../../components/glyphs/CliLogo";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import type { StudioSignInDone, StudioSignInStarted } from "../../../../packages/studio-protocol/src/public";
 import { useSecondsClock } from "../../components/useNow";
+import { useDesktopClock } from "./desktopClock";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import type { ReplyFiles } from "../../components/document/replyFiles";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -663,8 +664,9 @@ function StatusText({ status }: { status: { text: string; tone: SubagentTone } }
 }
 
 function LaneStatus({ lane, now }: { lane: AgentLane; now: number }) {
+  const ahead = useDesktopClock();
   const tick = useSecondsClock(lane.status === "running");
-  return <StatusText status={laneStatus(lane, Math.max(now, tick))} />;
+  return <StatusText status={laneStatus(lane, Math.max(now, tick) + ahead())} />;
 }
 
 /** A spoken agent: who it is, how it is doing, and its task where it has one. */
@@ -742,11 +744,12 @@ export function AgentLaneCard({
   cli: string | null;
 }) {
   const styles = useThemedStyles(createStyles);
+  const ahead = useDesktopClock();
   const detail = laneDetail(lane);
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : undefined}
-      accessibilityLabel={spokenLane(lane, now)}
+      accessibilityLabel={spokenLane(lane, now + ahead())}
       disabled={!onOpen}
       onPress={onOpen}
       style={({ pressed }) => [styles.lane, pressed ? styles.pressed : null]}
@@ -788,9 +791,10 @@ export function AgentListRow({
   first: boolean;
   cli: string | null;
 }) {
+  const ahead = useDesktopClock();
   return (
     <AgentRow
-      label={spokenLane(lane, now)}
+      label={spokenLane(lane, now + ahead())}
       cli={cli}
       name={laneLabel(lane)}
       status={<LaneStatus lane={lane} now={now} />}
@@ -823,8 +827,9 @@ export function SubagentStartRow({
 }) {
   const styles = useThemedStyles(createStyles);
   const { cli, words } = subagentStartFacts(tool, chatCli);
+  const ahead = useDesktopClock();
   const tick = useSecondsClock(!!subagent && !subagentEnded(subagent.status) && subagent.endedAt === undefined);
-  const status = subagent ? chatSubagentStatus(subagent, Math.max(now, tick)) : null;
+  const status = subagent ? chatSubagentStatus(subagent, Math.max(now, tick) + ahead()) : null;
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : "text"}
@@ -858,8 +863,9 @@ export function SubagentChatRow({
   onOpen: () => void;
   first: boolean;
 }) {
+  const ahead = useDesktopClock();
   const tick = useSecondsClock(!subagentEnded(subagent.status) && subagent.endedAt === undefined);
-  const status = chatSubagentStatus(subagent, Math.max(now, tick));
+  const status = chatSubagentStatus(subagent, Math.max(now, tick) + ahead());
   const name = chatSubagentName(subagent);
   const task = subagent.task.trim() === name ? "" : subagent.task.trim();
   const readOnly = subagent.readOnly ? copy.phone.conversations.conversationParts.readOnly : null;

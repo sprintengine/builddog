@@ -1679,8 +1679,11 @@ export function usePhoneConversation(
   // alone may not show (a monitor that will wake the agent): working, never a
   // turn, so a send goes straight to the desktop.
   const listedBackground = !projection.turnBusy && chatWorksInBackground(effectiveThread);
+  const clockOffset = useCallback(() => stream.current?.clockOffset?.() ?? 0, []);
   return {
     api,
+    /** How far the desktop's clock is ahead of the phone's, in ms: the times it stamps are counted with it. */
+    clockOffset,
     /** What this desktop's chats offer here, from its Studio's welcome and this pairing's grant. */
     offers,
     ...projection,

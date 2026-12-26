@@ -164,6 +164,7 @@ import { ConnectionFold, ShelfFold, type FlatProjectLine } from './sidebar/rowPa
 import { sectionChatsByConnection } from './sidebar/connectionSections'
 import { resolveChatRowLayout } from './sidebar/chatRowLayout'
 import { RemoteConversationRow } from './sidebar/RemoteConversationRow'
+import { RouteClock } from '../../studio/serverClock'
 import { DropLine } from './sidebar/rowParts'
 import { chatMenuTooltips } from './sidebar/chatMenuTooltips'
 import {
@@ -2708,19 +2709,20 @@ function WorkspaceSidebar({
   const renderRemoteConversationRow = (conversation: RemoteConversation, options: ChatRowOptions) => {
     const rowKey = `${options.keyPrefix ?? ''}remote-session-${conversation.key}`
     return (
-      <RemoteConversationRow
-        key={rowKey}
-        conversation={conversation}
-        options={stableRowOptions(rowKey, options)}
-        active={!globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId}
-        finishUnseen={remoteRowFinishUnseen(conversation, now)}
-        shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}
-        bulkSelected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
-        renameValue={renaming?.key === conversation.key ? renaming.value : null}
-        renameInputRef={renameInputRef}
-        pieceLayout={resolvedRowLayout}
-        handlers={rowHandlers}
-      />
+      <RouteClock key={rowKey} route={conversation.route}>
+        <RemoteConversationRow
+          conversation={conversation}
+          options={stableRowOptions(rowKey, options)}
+          active={!globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId}
+          finishUnseen={remoteRowFinishUnseen(conversation, now)}
+          shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}
+          bulkSelected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
+          renameValue={renaming?.key === conversation.key ? renaming.value : null}
+          renameInputRef={renameInputRef}
+          pieceLayout={resolvedRowLayout}
+          handlers={rowHandlers}
+        />
+      </RouteClock>
     )
   }
 

@@ -127,6 +127,8 @@ const ASK_TIMEOUT_MS = 15_000
 
 type Held = {
   opening: Promise<StudioClient>
+  /** The client that `opening` brought, once it has. */
+  client: StudioClient | null
   idle: ReturnType<typeof setTimeout> | null
   asking: number
   /** Holds on the connection (an open board, a chat on screen): it is not closed for idling while any lasts. */
@@ -306,6 +308,20 @@ function watchRoutes(api: EnvironmentApi, registry: Registry): void {
   })
 }
 
+/** Each route's clock as its connection last said it, for a time still on screen once the connection is gone. */
+const clockOffsets = new Map<string, number>()
+
+/**
+ * How far the clock of the machine that a route reaches is ahead of this
+ * computer's, in ms: a time that its Studio stamped is counted from
+ * `Date.now()` plus this. 0 where it is not known.
+ */
+export function environmentClockOffset(route: string, api: EnvironmentApi = window.api): number {
+  const client = registries.get(api)?.held.get(route)?.client
+  if (client) clockOffsets.set(route, client.clockOffset())
+  return clockOffsets.get(route) ?? 0
+}
+
 /** When each route's connection last dropped, while it is being made again. */
 const droppedAt = new Map<string, number>()
 
@@ -375,6 +391,7 @@ function connection(
     // distribution, a container and an SSH machine's tunnel all answer on this computer.
     parkWhenOffline: reachedOverTailnet(route) || parseEnvironmentRoute(route)?.kind === 'relay',
     heartbeat: OTHER_MACHINE_HEARTBEAT,
+    measureClock: true,
     onStateChange: onState,
   })
 }
@@ -430,12 +447,15 @@ function open(api: EnvironmentApi, route: string): Held {
       () => undefined,
     )
   }
-  const entry: Held = { opening, idle: null, asking: 0, holds: 0, states, end }
+  const entry: Held = { opening, client: null, idle: null, asking: 0, holds: 0, states, end }
   registry.held.set(route, entry)
   const forget = () => {
     if (registry.held.get(route) === entry) close(api, route)
   }
-  opening.then((client) => client.closed.then(forget, forget), forget)
+  opening.then((client) => {
+    entry.client = client
+    client.closed.then(forget, forget)
+  }, forget)
   noteWhatItRuns()
   return entry
 }

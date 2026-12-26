@@ -309,6 +309,7 @@ export function fakePairedStudios(
         close: () => undefined,
         closed: new Promise<void>(() => undefined),
         wake: () => undefined,
+        clockOffset: () => 0,
       }
       return client as unknown as StudioClient
     },

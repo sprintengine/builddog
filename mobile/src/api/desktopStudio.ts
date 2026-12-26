@@ -328,6 +328,7 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
     },
     // A connection that stalls while someone waits is replaced early, as a window's to another machine is.
     heartbeat: { wakeTimeoutMs: RETURN_PING_MS, whileWaiting: true },
+    measureClock: true,
     transport: webSocketTransport({
       ticket: () => mintTicket(target, fetchImpl),
       WebSocket: options.WebSocket ?? noOriginWebSocket,

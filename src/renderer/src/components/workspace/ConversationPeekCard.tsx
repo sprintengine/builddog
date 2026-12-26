@@ -15,6 +15,7 @@ import { labelForCliRuntime } from './newWorkspace/cliRuntimeOptions'
 import { formatTokenCount } from '../../utils/tokenFormat'
 import { copy as appCopy } from '../../../../shared/copy'
 import type { TerminalDiffScope } from './terminalLines'
+import { useServerClock } from '../../studio/serverClock'
 
 // The conversation peek — one hover surface for "what is this chat", opened
 // from a sidebar row and from an agent tab.
@@ -229,7 +230,8 @@ function LiveCorner({ status, activeSubagents }: { status: ConversationPeekStatu
  * its own. An age with no label of its own (a chat's) is the time alone: "2m".
  */
 function LabelWithAge({ label, aged }: { label: string; aged: { label: string; since: number } }) {
-  const now = useRelativeNow()
+  const ahead = useServerClock()
+  const now = useRelativeNow() + ahead()
   const age = formatRelativeMs(aged.since, now)
   return <>{age ? (aged.label ? `${aged.label} · ${age}` : age) : label}</>
 }

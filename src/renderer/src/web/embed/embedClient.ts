@@ -80,6 +80,7 @@ export async function connectEmbed(
       return socketTransport(url.toString())
     },
     reconnect: { initialDelayMs: 500, maxDelayMs: 15_000 },
+    measureClock: true,
   })
   return { client, conversation: first.conversation }
 }

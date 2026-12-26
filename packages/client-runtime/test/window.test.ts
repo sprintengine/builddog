@@ -793,3 +793,55 @@ test('a chat command, whose receipt is in the chat’s log, is sent again after 
     'carried out once: the second is answered from its receipt',
   )
 })
+
+test('a clock that is ahead or behind there is measured on connecting, and each ping after keeps it right', async () => {
+  let ahead = 5 * 60_000
+  let slow = 0
+  vi.useFakeTimers({ toFake: ['Date'] })
+  cleanups.push(() => void vi.useRealTimers())
+  const target = window({
+    rewrite: (frame) => {
+      if (frame.t !== 'res' || !String(frame.id).startsWith('ping')) return frame
+      const at = (frame.result as { at: number }).at
+      // The answer spent `slow` ms on its way back.
+      vi.setSystemTime(Date.now() + slow)
+      return { ...frame, result: { at: at + ahead } }
+    },
+  })
+  const pings = () => target.sent.filter((frame) => frame.t === 'req' && frame.method === 'server.ping').length
+  const client = await connected(target, { measureClock: true })
+  const pinged = async () => {
+    const before = pings()
+    client.wake()
+    await until(() => pings() === before + 1)
+    // Any answer after the ping's comes behind it.
+    await client.request('server.info', {})
+  }
+  await client.request('server.info', {})
+  assert.equal(pings(), 1)
+  assert.equal(client.clockOffset(), 5 * 60_000)
+
+  // An answer that took long says little, so what a quick one said stands.
+  slow = 20 * 60_000
+  await pinged()
+  assert.equal(client.clockOffset(), 5 * 60_000)
+
+  slow = 0
+  ahead = -90_000
+  await pinged()
+  assert.equal(client.clockOffset(), -90_000)
+
+  // Set right there: a difference that the ping's own way explains is none.
+  slow = 200
+  ahead = 80
+  await pinged()
+  assert.equal(client.clockOffset(), 0)
+})
+
+test('a client that did not ask for the clock sends no ping of its own on connecting', async () => {
+  const target = window()
+  const client = await connected(target)
+  await client.request('server.info', {})
+  assert.equal(target.sent.filter((frame) => frame.method === 'server.ping').length, 0)
+  assert.equal(client.clockOffset(), 0)
+})

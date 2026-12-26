@@ -54,7 +54,8 @@ export function ConversationWorkflowScreen({
   const { colors } = useTheme();
   const live = useLiveConversation(conversation);
   const workflow = live?.pills.workflows?.find((candidate) => candidate.taskId === taskId);
-  const now = useNow(workflow?.status === "running");
+  // The desktop stamped when each agent started, by its own clock.
+  const now = useNow(workflow?.status === "running") + (live?.clockOffset() ?? 0);
   const [selected, setSelected] = useState<number | null>(null);
   const [stopping, setStopping] = useState(false);
   const back = live?.effectiveThread.title;

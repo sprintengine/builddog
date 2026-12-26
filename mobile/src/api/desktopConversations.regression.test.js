@@ -309,6 +309,25 @@ test("a carried send whose turn ended while the phone was away is not offered ei
   done(stream);
 });
 
+test("a desktop whose clock is ahead does not make a turn that ended before the send look like the one it waited on", async () => {
+  const ahead = 5 * MINUTE;
+  const f = fixture({
+    now: () => T0 + MINUTE,
+    clockAhead: ahead,
+    // Ended a minute before the send was written, by the phone's clock.
+    follow: () => [{ type: "event", event: event(5, "turn_completed", {}, T0 - MINUTE + ahead) }, fence(5)],
+  });
+  const stream = f.open(
+    { generation: "g1", pendingSends: [{ commandId: "c", command: { kind: "send", message: "next" }, queuedAt: T0 }] },
+    3,
+  );
+  await live(f);
+  await until(() => f.sent("conversation.send").length === 1, "the send");
+  assert.deepEqual(f.stale, []);
+  assert.ok(Math.abs(stream.clockOffset() - ahead) < 1_000, "and the chat's times are counted on that clock");
+  done(stream);
+});
+
 test("a carried hand-over the chat shows the desktop already sent is settled, and never offered again", async () => {
   const f = fixture({
     now: () => T0 + MINUTE,

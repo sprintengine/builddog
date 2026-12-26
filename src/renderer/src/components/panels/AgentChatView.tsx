@@ -174,6 +174,7 @@ import { useChatViewActive } from './agentChat/chatViewActivity'
 import { prefersReducedMotion } from './agentChat/reducedMotion'
 import {
   ConversationTransportProvider,
+  SameMachineTransportProvider,
   readOnlyConversationTransport,
   useConversationTransport,
 } from './agentChat/conversationTransport'
@@ -460,6 +461,7 @@ import { buildModelGroups } from './agentChat/modelGroups'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 import { customAgentCli } from '../../../../shared/custom-agents'
+import { useServerClock } from '../../studio/serverClock'
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -978,7 +980,9 @@ function ConversationChatBodyAt({
   const [pending, setPending] = useState<PendingAction>(null)
   // When the turn the person is waiting on was asked for: from then until it
   // ends, the transcript's working line counts from here, and stands under
-  // the message before the agent has said anything (`withRequestedTurn`).
+  // the message before the agent has said anything (`withRequestedTurn`). On
+  // the clock of the chat's machine, as the turn's own start is.
+  const ahead = useServerClock()
   const [turnRequestedAt, setTurnRequestedAt] = useState<number | null>(null)
   const sending = pending === 'starting' || pending === 'sending'
   // New chat's first message, still waiting to go, and when this view opened
@@ -1392,8 +1396,8 @@ function ConversationChatBodyAt({
   useEffect(() => {
     const wasAway = wasAwayRef.current
     wasAwayRef.current = environmentAway
-    if (wasAway && !environmentAway && turnRequestedAt !== null) setTurnRequestedAt(Date.now())
-  }, [environmentAway, turnRequestedAt])
+    if (wasAway && !environmentAway && turnRequestedAt !== null) setTurnRequestedAt(Date.now() + ahead())
+  }, [environmentAway, turnRequestedAt, ahead])
   // The send has settled and no turn runs: the turn asked for has ended (or
   // never began), and its working line with it.
   useEffect(() => {
@@ -2109,7 +2113,7 @@ function ConversationChatBodyAt({
       setPending('starting')
       // The first message waited out the chat's setup under a working line
       // that began when the chat opened; the turn's carries on from there.
-      setTurnRequestedAt(inPlace ? startupSince : Date.now())
+      setTurnRequestedAt((inPlace ? startupSince : Date.now()) + ahead())
       const localTurnId = `user-${userTurns.length}-${Date.now()}`
       // An optimistic bubble, which the `user_message` echoing its id
       // replaces. It goes up before the session is made sure of: a chat's
@@ -2250,6 +2254,7 @@ function ConversationChatBodyAt({
       pending,
       recordUserMessage,
       startupSince,
+      ahead,
       userTurns.length,
       transport,
       conversationMode,
@@ -5888,7 +5893,7 @@ function ConversationChatBodyAt({
   const view = (
     // Everything in the view reads the chat through the transport it holds:
     // read only while a last-known conversation is drawn.
-    <ConversationTransportProvider value={transport}>
+    <SameMachineTransportProvider value={transport}>
       <ConversationLinkProvider
         workspaceId={workspaceId}
         agentId={agentId}
@@ -6922,7 +6927,7 @@ function ConversationChatBodyAt({
         </SubagentTypesProvider>
         {skillReader.reader}
       </ConversationLinkProvider>
-    </ConversationTransportProvider>
+    </SameMachineTransportProvider>
   )
   return <ChatSubagentsProvider value={turnSubagents}>{view}</ChatSubagentsProvider>
 }

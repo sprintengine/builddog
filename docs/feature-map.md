@@ -761,7 +761,10 @@ The window's connection to each machine is `src/renderer/src/studio/environmentS
 replaced, and `wakeEnvironmentStudio`, by which a connection tries again at once when the window is seen again, the
 computer wakes (`sendComputerWoke` in `src/main/ipc/window-ipc.ts`), the machine is found answering, or the person
 presses Reconnect or Retry (`retryEnvironmentRoute` in `src/renderer/src/hooks/useEnvironments.ts`). Tests:
-`src/renderer/src/studio/environmentStudio.stall.test.ts`.
+`src/renderer/src/studio/environmentStudio.stall.test.ts`. How long something has run is counted on the clock of the
+machine that it runs on (`StudioClient.clockOffset`, measured by `server.ping`): `src/renderer/src/studio/serverClock.ts`
+for a chat view and a sidebar row, and `mobile/src/features/conversations/desktopClock.ts` on the phone. Tests:
+`src/renderer/src/studio/serverClock.test.tsx`.
 
 **The places that the owner's machines share** (every SSH machine, WSL distribution, container made by hand and
 paired machine that a desktop knows, learned by the owner's other devices): the wire in

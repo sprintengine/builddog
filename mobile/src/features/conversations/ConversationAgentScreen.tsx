@@ -30,6 +30,7 @@ import { PlaceLightProvider, usePlaceLight } from "./placeLight";
 import { ParentLink } from "./ParentLink";
 import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli } from "./launchLogic";
+import { ChatDesktopClock, useDesktopClock } from "./desktopClock";
 import { useLiveConversation, type LiveConversationKey } from "./liveConversation";
 import { copy } from "../../../../src/shared/copy";
 
@@ -102,7 +103,7 @@ export function ConversationAgentScreen({
         </Text>
       </Screen>
     );
-  const status = laneStatus(lane, now);
+  const status = laneStatus(lane, now + live.clockOffset());
   const description = agentTypeDescription(lane.subagentType, live.agentTypes);
   const current = laneNow(lane);
   const steps = laneStepCount(lane);
@@ -145,7 +146,7 @@ export function ConversationAgentScreen({
       <MarkdownDocument body={text} variant="chat" reply streaming={running} onLinkBlocked={onLinkBlocked} files={live.files} message={`${lane.id}\n${text}`} />
     </View>
   );
-  return (
+  const screen = (
     <PlaceLightProvider value={lit}>
     <Screen
       title={laneLabel(lane)}
@@ -305,6 +306,7 @@ export function ConversationAgentScreen({
     </Screen>
     </PlaceLightProvider>
   );
+  return <ChatDesktopClock chat={live}>{screen}</ChatDesktopClock>;
 }
 
 /** The box under an agent: words only, since they go through the chat's model. */
@@ -339,7 +341,8 @@ function AgentMessageBox({ live, onSend }: { live: boolean; onSend: (message: st
 /** "1m 4s so far" while the agent runs, ticking on its own. */
 function RunningFor({ since }: { since: number }) {
   const styles = useThemedStyles(createStyles);
-  const now = useSecondsClock(true);
+  const ahead = useDesktopClock();
+  const now = useSecondsClock(true) + ahead();
   return (
     <Text style={styles.fact}>
       {copy.phone.conversations.conversationAgentScreen.soFar(

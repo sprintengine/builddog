@@ -46,6 +46,11 @@ export type WindowStudioSetup = {
 
 const setups = new WeakMap<object, WindowStudioSetup>()
 
+/** How far the clock of the Studio of this page is ahead of this computer's (`StudioClient.clockOffset`). */
+export function windowClockOffset(api: object = window.api): number {
+  return settled.get(api)?.clockOffset() ?? 0
+}
+
 /** Whether this page reaches a Studio at all: a desktop window or a web tab does. */
 export function windowHasStudio(): boolean {
   return typeof window !== 'undefined' && typeof window.api?.studioWindowTicket === 'function'
@@ -174,7 +179,7 @@ export function windowStudioClient(api: TicketApi = window.api): Promise<StudioC
     // A desktop window's Studio is on this machine: an offline laptop still
     // reaches it. A web tab's is not, and waits for the network.
     parkWhenOffline: setup.anotherMachine === true,
-    ...(setup.anotherMachine ? { heartbeat: OTHER_MACHINE_HEARTBEAT } : {}),
+    ...(setup.anotherMachine ? { heartbeat: OTHER_MACHINE_HEARTBEAT, measureClock: true } : {}),
     ...(bound === undefined ? {} : { environmentId: bound }),
     onStateChange: (state) => {
       if (clients.get(api) !== connecting) return

@@ -61,7 +61,7 @@ export function queuedSendStale(item: WaitingSend, now: number): boolean {
 }
 
 /**
- * Whether a turn's end, by the desktop's clock, is one the send waited on: it
+ * Whether a turn's end, by the phone's clock, is one the send waited on: it
  * ended after the send was written. A send with no time waited on any.
  */
 export function turnEndedSince(item: { queuedAt?: number }, endedAt: number): boolean {

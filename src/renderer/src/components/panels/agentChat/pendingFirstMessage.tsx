@@ -16,6 +16,7 @@ import { Spinner } from '../../ui'
 import { UserTimelineRow, WorkingTimelineRow } from './timelineRows'
 import { useWorktreeInstallOnBranch } from './worktreeInstallRow'
 import { FLOAT_CLEAR_BOTTOM_CLASS, TranscriptDogRow } from './transcriptEnds'
+import { ThisComputersClock } from '../../../studio/serverClock'
 import { copy } from '../../../../../shared/copy'
 
 /** The label every turn's working line opens on, so the line reads the same before and after the agent starts. */
@@ -108,16 +109,18 @@ export function PendingFirstMessage({
     agentName,
   })
   const working = (
-    <WorkingTimelineRow
-      row={{
-        kind: 'working',
-        id: 'pending-first-message-working',
-        stage: 'thinking',
-        label: STARTING_WORKING_LABEL,
-        startedAt: since,
-      }}
-      details={<ChatSetupStepList steps={steps} />}
-    />
+    <ThisComputersClock>
+      <WorkingTimelineRow
+        row={{
+          kind: 'working',
+          id: 'pending-first-message-working',
+          stage: 'thinking',
+          label: STARTING_WORKING_LABEL,
+          startedAt: since,
+        }}
+        details={<ChatSetupStepList steps={steps} />}
+      />
+    </ThisComputersClock>
   )
   return (
     // Its bottom clears the pills floating over the transcript's foot.
@@ -176,15 +179,17 @@ export function StartingElsewhere({
           ...(files.length ? { files: files.map((path) => ({ path })) } : {}),
         }}
       />
-      <WorkingTimelineRow
-        row={{
-          kind: 'working',
-          id: 'starting-elsewhere-working',
-          stage: 'thinking',
-          label: copy.panels.agentChat.pendingFirstMessage.startingOn(machineName),
-          startedAt: since,
-        }}
-      />
+      <ThisComputersClock>
+        <WorkingTimelineRow
+          row={{
+            kind: 'working',
+            id: 'starting-elsewhere-working',
+            stage: 'thinking',
+            label: copy.panels.agentChat.pendingFirstMessage.startingOn(machineName),
+            startedAt: since,
+          }}
+        />
+      </ThisComputersClock>
     </div>
   )
 }

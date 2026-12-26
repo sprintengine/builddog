@@ -159,6 +159,8 @@ export interface ConversationStream {
   read(input: ChatRead): Promise<Record<string, unknown>>;
   /** The app came back to the front after `backgroundMs` away. */
   foreground(backgroundMs: number): void;
+  /** How far the desktop's clock is ahead of the phone's, in ms (`StudioClient.clockOffset`); 0 while it is not known. */
+  clockOffset?(): number;
   /** Follow again now, after the desktop refused the subscription outright. */
   retry(): void;
   close(): void;
@@ -608,6 +610,9 @@ function openStream(input: {
   let sendRetryTimer: ReturnType<typeof setTimeout> | null = null;
   let heldRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // Kept from the last client, so a time on screen does not jump when it goes.
+  let clockOffset = 0;
+  const desktopAhead = () => (clockOffset = client?.clockOffset() ?? clockOffset);
   // What this stream may hand the desktop to hold, read from its welcome.
   const serves = (capability: string) => client?.welcome.conversation.capabilities.includes(capability) === true;
   const holdable = (command: Send) =>
@@ -691,7 +696,7 @@ function openStream(input: {
     const command = outbox.get(commandId) ?? held.get(commandId)?.command ?? steering.get(commandId)?.command;
     if (!command || command.confirmedStale === true) return false;
     const queuedAt = written.get(commandId);
-    return queuedSendStale({ queuedAt, command }, now()) || (endedAt !== undefined && turnEndedSince({ queuedAt }, endedAt));
+    return queuedSendStale({ queuedAt, command }, now()) || (endedAt !== undefined && turnEndedSince({ queuedAt }, endedAt - desktopAhead()));
   };
   // Events before the fence are what happened while this phone was not
   // listening: a turn that ended among them was one a carried send waited on.
@@ -1151,6 +1156,7 @@ function openStream(input: {
       attachTimer = null;
       void attach();
     },
+    clockOffset: desktopAhead,
     retry() {
       if (closed) return;
       detach();
