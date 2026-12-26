@@ -431,3 +431,32 @@ test('an arrow key draws only the two chats the highlight moves between', async 
   expect(options()[1]!.getAttribute('aria-selected')).toBe('true')
   expect(drawn.chats).toHaveLength(2)
 })
+
+test('at rest it lists the chats last written to on every machine, the snoozed ones left out', async () => {
+  const [first, second, third] = localRows() as Record<string, unknown>[]
+  fixtures.environmentRows = [
+    { ...first, recencyAt: 1, snoozedUntil: null },
+    { ...second, recencyAt: 9, snoozedUntil: Date.now() + 60_000 },
+    { ...third, recencyAt: 5, snoozedUntil: Date.now() - 60_000 },
+    {
+      ...first,
+      key: 'env-mini:far',
+      address: 'env-mini:far',
+      route: 'paired-mini',
+      environmentId: 'env-mini',
+      machineName: 'mac-mini',
+      title: 'Chat on the mini',
+      workspaceId: 'far',
+      recencyAt: 7,
+      snoozedUntil: null,
+    },
+  ]
+  await render('all')
+  const recent = host.querySelector('[role="group"][aria-label="Recent conversations"]')!
+  const titles = Array.from(recent.querySelectorAll('[role="option"]')).map((option) =>
+    ['Chat on the mini', 'Forecast page', 'Pull requests to land', 'Fix open issues'].find((title) =>
+      option.textContent?.includes(title),
+    ),
+  )
+  expect(titles).toEqual(['Chat on the mini', 'Forecast page', 'Pull requests to land'])
+})

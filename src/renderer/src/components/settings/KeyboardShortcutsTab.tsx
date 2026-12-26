@@ -24,6 +24,7 @@ import {
   type KeybindingPlatform,
 } from '../../commands'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
+import { foldForSearch, readSearch } from '../../../../shared/text-search'
 import type { KeybindingSettings } from '../../../../shared/workspace'
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle } from './SettingsAtoms'
 import { GhostButton, IconButton, InboxSearchInput, KbdChord, StatusDot, Tooltip } from '../ui'
@@ -126,13 +127,16 @@ export function conflictTone(conflicts: readonly KeybindingConflict[]): 'error' 
 }
 
 export function rowMatchesQuery(row: ShortcutRow, query: string, platform: KeybindingPlatform): boolean {
-  const trimmed = query.trim().toLowerCase()
-  if (!trimmed) return true
   const rendered = [...row.effective, ...row.defaults].map((chord) => keybindingSearchText(chord, platform))
-  const haystack = [row.title, categoryLabel(row.category), ...row.effective, ...row.defaults, ...rendered]
-    .join(' ')
-    .toLowerCase()
-  return haystack.includes(trimmed)
+  const text = foldForSearch(
+    [row.title, categoryLabel(row.category), ...row.effective, ...row.defaults, ...rendered].join(' '),
+  )
+  const { phrase, words } = readSearch(query)
+  if (text.includes(phrase)) return true
+  // A lone letter beside another word is a key: "cmd k" asks for the shortcuts
+  // on K, not for every Command shortcut with a k somewhere in its name.
+  const keys = new Set(text.split(/[^\p{L}\p{N}]+/u))
+  return words.every((word) => (/^[\p{L}\p{N}]$/u.test(word) ? keys.has(word) : text.includes(word)))
 }
 
 export type ShortcutGroup = { category: string; label: string; rows: ShortcutRow[] }

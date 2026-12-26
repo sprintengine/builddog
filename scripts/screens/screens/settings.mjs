@@ -232,7 +232,7 @@ export default [
     run: async (ui) => {
       await ui.settings('general')
       await ui.page.getByPlaceholder('Search').filter({ visible: true }).first().fill('zzzz')
-      await ui.waitFor(ui.page.getByText('No settings found'))
+      await ui.waitFor(ui.page.getByText('No settings match “zzzz”'))
     },
   },
   {

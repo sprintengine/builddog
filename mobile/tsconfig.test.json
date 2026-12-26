@@ -112,6 +112,7 @@
     "src/features/conversations/ReplyFiles.tsx",
     "src/features/conversations/ConversationEditorFilesScreen.tsx",
     "src/features/conversations/conversationListLogic.ts",
+    "src/features/conversations/chatSaidSearch.ts",
     "src/features/conversations/launchLogic.ts",
     "src/features/conversations/modelPickerLogic.ts",
     "src/features/conversations/newChatPlaceLogic.ts",

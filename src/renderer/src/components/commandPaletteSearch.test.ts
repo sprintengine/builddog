@@ -15,6 +15,7 @@ import {
   scoreCommandMatch,
   stepPaletteSelection,
   workspaceKeywordsFromDefinition,
+  type CommandSearchFields,
   type PaletteCommandGroup,
   type PaletteRankable,
 } from './commandPaletteSearch'
@@ -200,11 +201,10 @@ test('commandPaletteSearch', async () => {
   // chats in the order the sidebar keeps them — most recently spoken in first —
   // and only a screen's worth of them.
   run('the resting page is the actions, then the chats most recently spoken in, capped', () => {
-    const workspace = (id: string, lastUserMessageAt: number) =>
-      ({ id, lastUserMessageAt, createdAt: 0 }) as unknown as Parameters<typeof composeRestingPage>[1][number]
-    const workspaces = Array.from({ length: RESTING_RECENT_CONVERSATIONS + 3 }, (_, index) =>
-      workspace(`ws-${index}`, index),
-    )
+    const workspaces = Array.from({ length: RESTING_RECENT_CONVERSATIONS + 3 }, (_, index) => ({
+      id: `ws-${index}`,
+      recencyAt: index,
+    }))
     const rows = [
       { id: 'toggle-git', group: 'commands' as const },
       { id: 'new-chat', group: 'actions' as const },
@@ -225,9 +225,9 @@ test('commandPaletteSearch', async () => {
 
   run('a workspace with no switch row is skipped, not blanked', () => {
     const workspaces = [
-      { id: 'hidden', lastUserMessageAt: 9, createdAt: 0 },
-      { id: 'shown', lastUserMessageAt: 1, createdAt: 0 },
-    ] as unknown as Parameters<typeof composeRestingPage>[1]
+      { id: 'hidden', recencyAt: 9 },
+      { id: 'shown', recencyAt: 1 },
+    ]
     const page = composeRestingPage([{ id: workspaceSwitchRowId('shown'), group: 'agents' as const }], workspaces)
     assert.deepEqual(
       page.recent.map((row) => row.id),
@@ -461,4 +461,18 @@ test('the other palette commands keep the scope they open on', () => {
   assert.equal(paletteScopeForCommand('search.everywhere'), 'all')
   assert.equal(paletteScopeForCommand('search.files.open'), 'text')
   assert.equal(paletteScopeForCommand('chat.new'), null)
+})
+
+test('every word has to match, in any order and any field, and the phrase as typed comes first', () => {
+  const row = (label: string, more: Partial<CommandSearchFields> = {}) => ({ label, group: 'agents' as const, ...more })
+  const phrase = row('A login fix')
+  const apart = row('Fix the login page')
+  const said = row('Old work', { keywords: 'the login fix we made' })
+  const scattered = row('Fix the page', { keywords: '/work/login' })
+  const query = 'login fix'
+  assert.deepEqual(orderPaletteCommands([scattered, said, apart, phrase], query), [phrase, apart, said, scattered])
+  assert.equal(commandMatchesQuery(scattered, query), true)
+  assert.equal(commandMatchesQuery(row('Fix the page'), query), false)
+  assert.equal(commandMatchesQuery(apart, '"login fix"'), false)
+  assert.equal(commandMatchesQuery(row('Café menus'), 'menu cafe'), true)
 })

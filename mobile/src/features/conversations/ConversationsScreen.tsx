@@ -68,6 +68,8 @@ import {
   type ChatRowState,
   type PickableProject,
 } from "./conversationListLogic";
+import { saidLineOf, useSaidSearch, type SaidLine } from "./chatSaidSearch";
+import { matchSegments } from "../../../../src/shared/conversation-snippet";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import type { ConversationTarget } from "./conversationLogic";
 import { SnoozeTimePicker } from "../scheduled/ScheduleSheet";
@@ -90,6 +92,9 @@ type Section = {
   /** The Snoozed shelf: how many chats sleep on it, whether or not it is open. */
   shelf?: { count: number; open: boolean };
 };
+/** A row's own name in the list: one agent of one chat on one machine. */
+const rowKey = (row: ChatListRow) => JSON.stringify([row.deviceId, row.thread.workspaceId, row.thread.agentId]);
+
 // How long the list in front goes without reading its chats while an agent
 // works. It is a safety net: each desktop says when its list changes, and
 // the list reads then.
@@ -171,6 +176,7 @@ export function ConversationsScreen({
     transferChat,
     transferMachines,
     changeChat,
+    saidPlaces,
     recentWorkspaces,
     streamingDesktops,
     canStart,
@@ -187,6 +193,8 @@ export function ConversationsScreen({
   // The list filters on a deferred copy, so a keystroke paints in the field
   // before the list redraws for it.
   const deferredQuery = useDeferredValue(query);
+  // What was said in the chats, searched beside their names once the typing pauses.
+  const said = useSaidSearch(saidPlaces, deferredQuery);
   const search = useExpandingSearch(() => setQuery(""));
   // The chat a long press asked about: its sheet offers what the desktop's
   // row menu does for a paired machine's chat, as far as the desktop takes it.
@@ -317,8 +325,19 @@ export function ConversationsScreen({
   // The Connection view's headers name the desktop or machine, so its rows do not.
   const showDesktop = streamingDesktops > 1 && view !== "connection";
   const lineDetail = chatRowStyle === "line" ? chatLineDetail : null;
+  // The line each chat found only by what was said in it shows, by row.
+  const saidLines = useMemo(
+    () =>
+      new Map(
+        rows.flatMap((row) => {
+          const line = saidLineOf(row, said, deferredQuery);
+          return line ? [[rowKey(row), line] as const] : [];
+        }),
+      ),
+    [deferredQuery, rows, said],
+  );
   const sections = useMemo<Section[]>(() => {
-    const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery));
+    const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery) || saidLines.has(rowKey(row)));
     // Sleeping chats leave the list for a Snoozed shelf at its foot, soonest
     // to wake first, as they leave the desktop sidebar's for each project's.
     // A search opens it: a chat looked for by name is shown where it sleeps.
@@ -366,7 +385,7 @@ export function ConversationsScreen({
       ...(earlier.length ? [{ key: "earlier", title: appCopy.phone.conversations.conversationsScreen.earlier, data: earlier }] : []),
       ...shelf,
     ];
-  }, [now, deferredQuery, rows, shelfOpen, view]);
+  }, [now, deferredQuery, rows, saidLines, shelfOpen, view]);
 
   const open = useCallback(
     (row: ChatListRow) => {
@@ -559,16 +578,18 @@ export function ConversationsScreen({
         keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={shutSwipe}
         scrollEnabled={!swiping}
-        keyExtractor={(item) => JSON.stringify([item.deviceId, item.thread.workspaceId, item.thread.agentId])}
+        keyExtractor={rowKey}
         ListEmptyComponent={
           streamingDesktops && !loaded ? (
             <ChatListSkeleton line={chatRowStyle === "line"} />
-          ) : (
+          ) : said.searching && streamingDesktops ? null : (
             <Text style={styles.empty}>
               {!streamingDesktops
                 ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
                 : trimmed
-                  ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
+                  ? said.failed
+                    ? appCopy.phone.conversations.conversationsScreen.noChatNamesMatch(trimmed)
+                    : appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : stale.length
                     ? null
                     : failures.length >= streamingDesktops
@@ -602,6 +623,15 @@ export function ConversationsScreen({
             </View>
           ) : null
         }
+        // Below what is found already, so nothing moves while the rest is looked for.
+        ListFooterComponent={
+          said.searching && loaded ? (
+            <View accessibilityLiveRegion="polite" style={styles.searching}>
+              <Text style={styles.searchingText}>{appCopy.phone.conversations.conversationsScreen.searchingMessages}</Text>
+              <WorkingMark size={12} />
+            </View>
+          ) : null
+        }
         refreshControl={refreshControl}
         // The clock reaches a row only as the words it draws from it, so a
         // tick that moves no row's time or surface leaves every row as drawn.
@@ -622,7 +652,9 @@ export function ConversationsScreen({
               onSwiping={setSwiping}
               onWake={asleep && item.snoozable ? wake : undefined}
               lineDetail={lineDetail}
+              query={saidLines.has(rowKey(item)) ? trimmed : undefined}
               row={item}
+              said={saidLines.get(rowKey(item))}
               settled={section.key === "earlier"}
               showConnection={view !== "connection" || asleep}
               showDesktop={showDesktop}
@@ -1042,6 +1074,8 @@ function useExpandingSearch(onClosed: () => void) {
  */
 const ChatRow = memo(function ChatRow({
   row,
+  said,
+  query,
   state,
   time,
   settled,
@@ -1061,6 +1095,9 @@ const ChatRow = memo(function ChatRow({
   onOpenPullRequest,
 }: {
   row: ChatListRow;
+  /** The message that a search found the chat by, and what was searched for; absent on any other row. */
+  said?: SaidLine;
+  query?: string;
   /** `chatRowState` for this chat now. */
   state: ChatRowState;
   /** When it last moved, as the seat says it (`formatChatSettledAt`). */
@@ -1167,6 +1204,7 @@ const ChatRow = memo(function ChatRow({
         accessibilityHint={ACCESSIBILITY_HINT[state]}
         accessibilityLabel={[
           title,
+          said ? [said.speaker, said.text].filter(Boolean).join(": ") : null,
           `${mark.label} chat`,
           chatModelName(thread),
           activity.text,
@@ -1333,6 +1371,16 @@ const ChatRow = memo(function ChatRow({
             </View>
           </>
         )}
+        {said ? (
+          <Text numberOfLines={1} style={styles.said}>
+            {said.speaker ? `${said.speaker}: ` : null}
+            {matchSegments(said.text, query ?? "").map((part, index) => (
+              <Text key={index} style={part.match ? styles.saidMatch : null}>
+                {part.text}
+              </Text>
+            ))}
+          </Text>
+        ) : null}
       </Pressable>
     </SwipeRow>
   );
@@ -1551,6 +1599,26 @@ const createStyles = (theme: Theme) => {
     },
     modelPillText: {
       ...typography.micro,
+      color: colors.textMuted,
+    },
+    // The message a search found the chat by, its words picked out by ink alone.
+    said: {
+      ...typography.meta,
+      color: colors.textMuted,
+    },
+    saidMatch: {
+      color: colors.textPrimary,
+      fontWeight: fontWeight.emphasis,
+    },
+    searching: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.lg,
+    },
+    searchingText: {
+      ...typography.meta,
       color: colors.textMuted,
     },
     activity: {

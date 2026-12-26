@@ -1,4 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { FileSearchEntry } from '../../../../../shared/ipc/filesystem'
 import {
@@ -249,9 +250,9 @@ const InlineMentionPicker = forwardRef<
   const listId = useId()
   const active = Math.min(activeIndex, Math.max(0, rows.length - 1))
   useEffect(() => setActiveIndex(0), [query])
-  useEffect(() => {
-    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [active])
+  const pointedAt = useActiveRowInView(active, () =>
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }),
+  )
   useImperativeHandle(
     ref,
     () => ({
@@ -303,7 +304,10 @@ const InlineMentionPicker = forwardRef<
                 selected={index === active}
                 tabIndex={-1}
                 onPointerDown={(event) => event.preventDefault()}
-                onMouseMove={() => setActiveIndex(index)}
+                onMouseMove={() => {
+                  pointedAt(index)
+                  setActiveIndex(index)
+                }}
                 onClick={() => onPick(row)}
                 icon={reference ? <ReferenceMark mark={reference.mark} /> : undefined}
                 trailing={trailing}

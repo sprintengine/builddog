@@ -5,7 +5,7 @@ import {
   shapeSnippet,
   snippetSpeaker,
   SNIPPET_LEAD_CHARS,
-} from './conversationSnippet'
+} from './conversation-snippet'
 
 test('a snippet starts near its match, on a word, and says where it was cut', () => {
   const before = 'So we have a bunch of pull requests open and I think we should look at them first before'
@@ -34,22 +34,29 @@ test('every occurrence of the query is marked, whatever its case', () => {
   expect(matchSegments('text', '')).toEqual([{ text: 'text', match: false }])
 })
 
+test('each word is marked where the phrase is not there whole, and the line starts at the first', () => {
+  expect(matchSegments('Fix the login page', 'login fix').filter((part) => part.match)).toEqual([
+    { text: 'Fix', match: true },
+    { text: 'login', match: true },
+  ])
+  const shaped = shapeSnippet(`${'padding '.repeat(20)}the Café by the parser`, 'parser cafe')!
+  expect(shaped.indexOf('Café')).toBeLessThanOrEqual(SNIPPET_LEAD_CHARS + 2)
+  expect(shapeSnippet('the login page', 'login fix')).toBeNull()
+})
+
 test('the message a chat shows is the person’s own, then the newest', () => {
-  const hits = [
-    { seq: 3, from: 'agent' as const },
-    { seq: 9, from: 'person' as const },
-    { seq: 2, from: 'person' as const },
-    { seq: 40, from: 'studio' as const },
-  ]
-  expect(bestConversationHit(hits)).toEqual({ seq: 9, from: 'person' })
-  expect(
-    bestConversationHit([
-      { seq: 3, from: 'agent' as const },
-      { seq: 7, from: 'agent' as const },
-    ])?.seq,
-  ).toBe(7)
+  const said = (seq: number, from?: 'person' | 'agent' | 'studio', snippet = 'wave model') => ({
+    seq,
+    snippet,
+    ...(from ? { from } : {}),
+  })
+  const hits = [said(3, 'agent'), said(9, 'person'), said(2, 'person'), said(40, 'studio')]
+  expect(bestConversationHit(hits, 'wave')?.seq).toBe(9)
+  expect(bestConversationHit([said(3, 'agent'), said(7, 'agent')], 'wave')?.seq).toBe(7)
+  // The words side by side, as typed, beat the same words apart, whoever wrote them.
+  expect(bestConversationHit([said(3, 'agent'), said(9, 'person', 'model a wave')], 'wave model')?.seq).toBe(3)
   // A host that predates `from` still gets a row.
-  expect(bestConversationHit([{ seq: 1 }])).toEqual({ seq: 1 })
-  expect(bestConversationHit([])).toBeNull()
+  expect(bestConversationHit([said(1)], 'wave')?.seq).toBe(1)
+  expect(bestConversationHit([], 'wave')).toBeNull()
   expect([snippetSpeaker('person'), snippetSpeaker('agent'), snippetSpeaker(undefined)]).toEqual(['You', 'Agent', null])
 })

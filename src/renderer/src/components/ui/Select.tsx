@@ -12,6 +12,7 @@
 // All chrome is token-only; no inline hex literals.
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Popover } from './Popover'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { MENU_LIST_CLASS, MENU_ROW_CLASS } from './menuClasses'
 import { FOCUS_RING_CLASS, TONE_COLOR_VAR, TONE_SOFT_VAR, type Tone } from './tokens'
 import { copy } from '../../../../shared/copy'
@@ -223,6 +224,15 @@ export function Select<V extends string = string>({
   )
 
   const activeOptionId = open ? `${listboxId}-option-${activeIndex}` : undefined
+  // The same function on every render: it shows the active option once the list
+  // is placed, and after that only an arrow key does.
+  const activeOptionRef = useRef(activeOptionId)
+  activeOptionRef.current = activeOptionId
+  const revealActive = useCallback(() => {
+    const option = activeOptionRef.current ? document.getElementById(activeOptionRef.current) : null
+    option?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
+  const pointedAt = useActiveRowInView(activeOptionId ?? null, revealActive)
 
   return (
     <Popover
@@ -234,10 +244,7 @@ export function Select<V extends string = string>({
       surfaceAs="ul"
       surfaceClassName={`max-h-[240px] min-w-[var(--popover-trigger-width)] ${MENU_LIST_CLASS}`}
       // Focus stays on the trigger; what opening does is show the active option.
-      // The inline callback is new on every render, so it follows the arrow keys too.
-      onOpenAutoFocus={(surface) => {
-        surface.querySelector(`[data-option-index="${activeIndex}"]`)?.scrollIntoView?.({ block: 'nearest' })
-      }}
+      onOpenAutoFocus={revealActive}
       renderTrigger={({ ref, triggerProps }) => (
         <button
           ref={(node) => {
@@ -309,8 +316,10 @@ export function Select<V extends string = string>({
             aria-selected={selected}
             aria-disabled={item.disabled || undefined}
             data-option-index={index}
-            onMouseEnter={() => {
-              if (!item.disabled) setActiveIndex(index)
+            onMouseMove={() => {
+              if (item.disabled || active) return
+              pointedAt(`${listboxId}-option-${index}`)
+              setActiveIndex(index)
             }}
             onMouseDown={(event) => {
               event.preventDefault()

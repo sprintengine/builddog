@@ -1117,6 +1117,19 @@ the server tree that WSL, SSH machines and containers run carries no ripgrep (`s
 `src/renderer/src/studio/paneStudio.test.ts`, `src/renderer/src/studio/files.test.ts`,
 `src/shared/machine-spelling.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 
+**Search** (⌘K, what was said in chats, Settings, the model pickers and the phone's chat list): one matcher reads what a
+person types, `src/shared/text-search.ts`: every word in any order, a phrase in double quotes, accents and apostrophes
+folded, and the runs to mark. The palette ranks with it in `src/renderer/src/components/commandPaletteSearch.ts`. What
+was said is found by each machine's own server (`conversation.searchChats`: `src/main/automation/conversation-search.ts`
+over `src/main/conversation-index.ts`, whose index folds the same way since the `chat-search-folded` migration), asked
+of every connected machine by `src/renderer/src/components/palette/conversationHistoryProvider.ts` and drawn by
+`src/shared/conversation-snippet.ts`. The phone's list asks the same of every desktop and machine it reaches
+(`mobile/src/features/conversations/chatSaidSearch.ts`) and shows the line under the chats found that way. Tests:
+`src/shared/text-search.test.ts`, `src/shared/conversation-snippet.test.ts`,
+`mobile/src/features/conversations/chatSaidSearch.regression.test.js`,
+`src/main/conversation-index.test.ts`, `src/renderer/src/components/commandPaletteSearch.test.ts`,
+`src/renderer/src/components/palette/conversationHistoryProvider.test.ts`.
+
 **Git and pull requests**: `src/server/git/studio-git.ts`, `src/server/pull-requests/`, the panel
 `src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
 another machine is followed on its own server). What tells an open view to read a checkout again is
@@ -2098,7 +2111,8 @@ is always shown there, even when the person has hidden it, which `WorkspaceManag
 `src/renderer/src/store/slices/settingsSlice.ts`), which is the page's history view, read through
 `src/renderer/src/components/settings/settingsSections.ts`. The search at the head of the sections shows what it found by
 contrast: the sections that hold nothing found drop back, the page moves to the section of the best match, and
-everything on it but the found settings is dimmed (no colour is added). The list of settings, the
+everything on it but the found settings is dimmed (no colour is added). A search that finds nothing says so in place of
+the page, which stays mounted behind it. The list of settings, the
 match and the layer that lights the rows are in `src/renderer/src/components/settings/settingsSearch.ts` (a new
 row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own

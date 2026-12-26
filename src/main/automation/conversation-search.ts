@@ -1,5 +1,6 @@
 import type { StudioChatSearchAnswer } from '../../../packages/studio-protocol/src/public'
 import type { ConversationSearchResult } from '../../shared/conversation-index'
+import { holdsPhrase } from '../../shared/text-search'
 
 // What a phone's or a paired desktop's palette finds in this machine's
 // chats (`conversation.searchChats`): what was said, chat by chat, as this
@@ -47,7 +48,11 @@ export async function searchChatsHere(
     answer.chats.push({
       workspaceId: chat.workspaceId,
       chatTitle: chat.chatTitle,
-      hits: found.hits.slice(0, CHAT_SEARCH_HIT_LIMIT),
+      // Those that hold the words as they were typed first, so that a cut never costs the best one.
+      hits: [
+        ...found.hits.filter((hit) => holdsPhrase(hit.snippet, query)),
+        ...found.hits.filter((hit) => !holdsPhrase(hit.snippet, query)),
+      ].slice(0, CHAT_SEARCH_HIT_LIMIT),
       count: found.hits.length,
     })
   }

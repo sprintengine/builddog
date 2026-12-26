@@ -316,6 +316,38 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
         CREATE INDEX chat_transfers_chat ON chat_transfers (workspace_id, agent_id);
       `),
   },
+  {
+    id: 14,
+    name: 'chat-search-folded',
+    // The search index again, made from the same messages, folding what the
+    // search folds (`shared/text-search.ts`): accents by its tokenizer, and
+    // apostrophes by leaving them out of what it is given. The view is what
+    // the index reads its text through.
+    up: (db) => {
+      const said = (body: string) => `replace(replace(replace(replace(${body}, '''', ''), '’', ''), '‘', ''), 'ʼ', '')`
+      db.exec(`
+        DROP TRIGGER chat_search_docs_added;
+        DROP TRIGGER chat_search_docs_removed;
+        DROP TRIGGER chat_search_docs_changed;
+        DROP TABLE chat_search;
+        CREATE VIEW chat_search_said AS SELECT id, ${said('body')} AS body FROM chat_search_docs;
+        CREATE VIRTUAL TABLE chat_search USING fts5(
+          body, content = 'chat_search_said', content_rowid = 'id', tokenize = 'trigram remove_diacritics 1'
+        );
+        CREATE TRIGGER chat_search_docs_added AFTER INSERT ON chat_search_docs BEGIN
+          INSERT INTO chat_search (rowid, body) VALUES (new.id, ${said('new.body')});
+        END;
+        CREATE TRIGGER chat_search_docs_removed AFTER DELETE ON chat_search_docs BEGIN
+          INSERT INTO chat_search (chat_search, rowid, body) VALUES ('delete', old.id, ${said('old.body')});
+        END;
+        CREATE TRIGGER chat_search_docs_changed AFTER UPDATE ON chat_search_docs BEGIN
+          INSERT INTO chat_search (chat_search, rowid, body) VALUES ('delete', old.id, ${said('old.body')});
+          INSERT INTO chat_search (rowid, body) VALUES (new.id, ${said('new.body')});
+        END;
+        INSERT INTO chat_search (chat_search) VALUES ('rebuild');
+      `)
+    },
+  },
 ]
 
 /** Run the migrations `connection` has not had, in order; returns the ids it ran. */

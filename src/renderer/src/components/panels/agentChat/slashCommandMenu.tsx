@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useRef } from 'react'
+import { memo, useCallback, useRef } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import type { ConversationCommand } from '../../../../../shared/conversation/commands'
 import { MenuOption, Popover, ScrollArea, Spinner, TruncatedText } from '../../ui'
 import { renderChatSkillMention } from '../../../utils/skillInvocation'
@@ -188,14 +189,22 @@ export function SlashCommandMenu({
   onDismiss: () => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [activeIndex, rows])
+  const pointedAt = useActiveRowInView(
+    activeIndex,
+    () => listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }),
+    rows,
+  )
   // The chat hands over new callbacks each time it renders. The rows take these
   // instead, which never change and reach the latest ones.
   const latest = useRef({ onActiveIndexChange, onPick })
   latest.current = { onActiveIndexChange, onPick }
-  const highlight = useCallback((index: number) => latest.current.onActiveIndexChange(index), [])
+  const highlight = useCallback(
+    (index: number) => {
+      pointedAt(index)
+      latest.current.onActiveIndexChange(index)
+    },
+    [pointedAt],
+  )
   const pick = useCallback((command: ConversationCommand) => latest.current.onPick(command), [])
   const trimmed = query.trim()
   const notice = status.error ? (

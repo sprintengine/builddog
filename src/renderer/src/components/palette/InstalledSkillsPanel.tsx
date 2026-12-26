@@ -4,6 +4,7 @@ import type { InstalledSkill, InstalledSkillsInput, InstalledSkillsResult } from
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { PaletteAgentTarget } from './paletteOpenRequest'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { bracketedPaste } from '../../utils/terminalDrop'
 import { GhostButton, OutlineButton } from '../ui/Buttons'
@@ -15,6 +16,7 @@ import { listTerminals, writeTerminal } from '../../studio/terminals'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { everyWordIn } from '../../../../shared/text-search'
 
 // A skill row's mark: the glyph its name picks, the one it wears on every surface.
 const SKILL_ROW_MARK_SIZE = 28
@@ -195,12 +197,9 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
   }, [contextKey, refresh])
 
   const skills = useMemo(() => {
-    const needle = query.trim().toLowerCase()
     return result?.ok
       ? result.skills
-          .filter((skill) =>
-            `${skill.name} ${skill.description} ${skill.path} ${skill.origin}`.toLowerCase().includes(needle),
-          )
+          .filter((skill) => everyWordIn([skill.name, skill.description, skill.path, skill.origin], query))
           .sort((a, b) => Number(a.scope === 'global') - Number(b.scope === 'global') || a.name.localeCompare(b.name))
       : []
   }, [result, query])
@@ -234,9 +233,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
     onActiveOptionChange?.(activeId)
   }, [activeId, onActiveOptionChange])
   useEffect(() => () => onActiveOptionChange?.(undefined), [onActiveOptionChange])
-  useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [activeIndex, query])
+  const pointedAt = useActiveRowInView(
+    activeIndex,
+    () => selectedRef.current?.scrollIntoView({ block: 'nearest' }),
+    query,
+  )
   useEffect(() => {
     if (detail) detailRef.current?.focus()
     else fieldRef.current?.focus()
@@ -468,7 +469,12 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                           density="bleed"
                           selected={isActive}
                           tabIndex={-1}
-                          onMouseEnter={() => setSelected(entries.indexOf(entry))}
+                          onMouseMove={() => {
+                            if (isActive) return
+                            const index = entries.indexOf(entry)
+                            pointedAt(index)
+                            setSelected(index)
+                          }}
                           onClick={() => activate(entry)}
                         >
                           {entry.kind === 'skill' ? (

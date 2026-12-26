@@ -81,6 +81,8 @@ test('KeyboardShortcutsTab', async () => {
   assert.equal(rowMatchesQuery(paletteDefault, 'cmd', 'darwin'), true, 'matches rendered key (Cmd on darwin)')
   assert.equal(rowMatchesQuery(paletteDefault, 'ctrl', 'windows'), true, 'matches rendered key (Ctrl on windows)')
   assert.equal(rowMatchesQuery(paletteDefault, 'primary+k', 'darwin'), true, 'matches canonical key')
+  assert.equal(rowMatchesQuery(paletteDefault, 'k palette', 'darwin'), true, 'words in any order')
+  assert.equal(rowMatchesQuery(rowFor('app.settings.open'), 'cmd k', 'darwin'), false, 'a lone letter is a key')
   assert.equal(rowMatchesQuery(paletteDefault, 'nope-zzz', 'darwin'), false, 'rejects non-matches')
   assert.equal(rowMatchesQuery(paletteDefault, '   ', 'darwin'), true, 'blank query matches everything')
 

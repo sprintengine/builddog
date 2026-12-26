@@ -74,8 +74,8 @@ Each agent of a chat has one log in the database, named by its chat's path in
 the project's store (`<store>/<chat>/<agent>`): its events by sequence number,
 a merged run of streamed text as one row, and its commands' receipts, each
 command one transaction. The chat list's row for each log and the search index
-(full text, by trigram, over what people said and agents replied, whole chats
-included) are folded from its events and kept beside them. A chat moved to
+(full text, by trigram, without accents or apostrophes, over what people said and
+agents replied, whole chats included) are folded from its events and kept beside them. A chat moved to
 another project has its rows renamed with its folder. Pictures, plans and
 handoff notes stay files in the chat's folder.
 
