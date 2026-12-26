@@ -42,8 +42,6 @@ import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 const copy = appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal
 
-/** The newest read that was started for each repository, by what was typed. */
-const latestRead = new Map<string, number>()
 let reads = 0
 
 type AddPhase =
@@ -118,9 +116,8 @@ export function AddSkillSourceModal({
     [open],
   )
 
-  /** A cancelled read cannot be stopped, so what it added is taken out again. A source that was there before stays. */
-  const undoCancelled = async (source: SkillSource, value: string, read: number): Promise<void> => {
-    if (latestRead.get(value) !== read || added.has(source.repo.trim().toLowerCase())) return
+  /** A cancelled read cannot be stopped, so the source that it created is taken out again. */
+  const undoCancelled = async (source: SkillSource): Promise<void> => {
     try {
       orThrow(await agentSkillsApi.skillsRemoveSource({ sourceId: source.id }))
       onRemoved()
@@ -133,7 +130,6 @@ export function AddSkillSourceModal({
     const value = repo.trim()
     if (value.length === 0) return
     const read = ++reads
-    latestRead.set(value, read)
     waiting.current = read
     setPhase({ kind: 'scanning' })
     try {
@@ -141,7 +137,8 @@ export function AddSkillSourceModal({
       // refusing it, which is what a user who pastes it twice means.
       const result = await agentSkillsApi.skillsAddSource({ repo: value, replace: true })
       if (waiting.current !== read) {
-        if (result.ok && result.mergedIntoBuiltin !== true) await undoCancelled(result.source, value, read)
+        // One that was there by then, from before or added some other way since, stays.
+        if (result.ok && result.created) await undoCancelled(result.source)
         return
       }
       if (!result.ok) {

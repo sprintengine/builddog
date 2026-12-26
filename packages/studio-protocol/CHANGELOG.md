@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (whether an add created the skill source)
+
+- `skillSources.add` and `skillSources.addLocal` answer `created`: whether the
+  source was put in the list by this call, or was there and was read again.
+
 ### Added (looking for an agent CLI as an install does)
 
 - `cliRuntimes.detect` takes `afterInstall`: it also looks in the folders that
