@@ -18274,6 +18274,7 @@ export const en = {
       usageAppearsOnceClaudeCode:
         'When Claude Code, Codex, OpenCode, Gemini or Grok Build runs on this machine, its usage will show here.',
       overview: 'Overview',
+      show90Days: 'Show 90 days',
       byAgent: 'By agent',
       aPIEstimate: 'API estimate',
       machines: 'Machines',

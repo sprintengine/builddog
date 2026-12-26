@@ -31,6 +31,7 @@ import { Meter } from '../ui/Meter'
 import { Table } from '../ui/Table'
 import { formatTimeOfDay } from '../../utils/clockFormat'
 import { UsageChart } from './UsageChart'
+import { UsageGlyph } from '../AppIcons'
 import { UsageAgentKey } from './usageAgents'
 import {
   USAGE_RANGES,
@@ -154,56 +155,62 @@ export default function UsageDashboard(): JSX.Element {
           setView(next)
         }}
       />
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        {/* Only with another machine to count; Limits are this machine's. */}
-        {report && usageHasPeers(report) ? (
-          <Select
-            ariaLabel={copy.usage.usageDashboard.machine}
-            size="md"
-            items={[
-              { value: ALL_MACHINES, label: copy.usage.usageDashboard.allMachines },
-              ...report.machines.map((entry) => ({
-                value: entry.id,
-                label: entry.status === 'local' ? copy.usage.usageDashboard.thisMachine(entry.label) : entry.label,
-              })),
-            ]}
-            disabled={view === 'limits'}
-            value={machine ?? ALL_MACHINES}
+      {/* Limits are now, on this machine: nothing here narrows them. The filters
+          fade and keep their place, so switching views never moves the row. */}
+      <div className="ml-auto flex min-w-0 items-center gap-2">
+        <div
+          inert={view === 'limits'}
+          className={`flex flex-wrap items-center gap-2 transition-opacity duration-150 motion-reduce:transition-none ${
+            view === 'limits' ? 'opacity-0' : ''
+          }`}
+        >
+          {/* Only with another machine to count. */}
+          {report && usageHasPeers(report) ? (
+            <Select
+              ariaLabel={copy.usage.usageDashboard.machine}
+              size="md"
+              items={[
+                { value: ALL_MACHINES, label: copy.usage.usageDashboard.allMachines },
+                ...report.machines.map((entry) => ({
+                  value: entry.id,
+                  label: entry.status === 'local' ? copy.usage.usageDashboard.thisMachine(entry.label) : entry.label,
+                })),
+              ]}
+              value={machine ?? ALL_MACHINES}
+              onChange={(next) => {
+                const chosen = next === ALL_MACHINES ? null : next
+                lastMachine = chosen
+                setMachine(chosen)
+              }}
+            />
+          ) : null}
+          {/* Only with more than one agent to tell apart. */}
+          {agents.length > 1 ? (
+            <Select
+              ariaLabel={copy.usage.usageDashboard.agent}
+              size="md"
+              items={[
+                { value: ALL_AGENTS, label: copy.usage.usageDashboard.allAgents },
+                ...agents.map((id) => ({ value: id, label: usageAgentLabel(id) })),
+              ]}
+              value={agent ?? ALL_AGENTS}
+              onChange={(next) => {
+                const chosen = next === ALL_AGENTS ? null : next
+                lastAgent = chosen
+                setAgent(chosen)
+              }}
+            />
+          ) : null}
+          <SegmentedControl
+            ariaLabel={copy.usage.usageDashboard.period}
+            items={[...USAGE_RANGES]}
+            value={range}
             onChange={(next) => {
-              const chosen = next === ALL_MACHINES ? null : next
-              lastMachine = chosen
-              setMachine(chosen)
+              lastRange = next
+              setRange(next)
             }}
           />
-        ) : null}
-        {/* Only with more than one agent to tell apart. */}
-        {agents.length > 1 ? (
-          <Select
-            ariaLabel={copy.usage.usageDashboard.agent}
-            size="md"
-            items={[
-              { value: ALL_AGENTS, label: copy.usage.usageDashboard.allAgents },
-              ...agents.map((id) => ({ value: id, label: usageAgentLabel(id) })),
-            ]}
-            disabled={view === 'limits'}
-            value={agent ?? ALL_AGENTS}
-            onChange={(next) => {
-              const chosen = next === ALL_AGENTS ? null : next
-              lastAgent = chosen
-              setAgent(chosen)
-            }}
-          />
-        ) : null}
-        {/* Kept in place on Limits, so switching views never moves the row. */}
-        <SegmentedControl
-          ariaLabel={copy.usage.usageDashboard.period}
-          items={USAGE_RANGES.map((item) => ({ ...item, disabled: view === 'limits' }))}
-          value={range}
-          onChange={(next) => {
-            lastRange = next
-            setRange(next)
-          }}
-        />
+        </div>
         <Tooltip content={copy.usage.usageDashboard.refreshUsage} placement="bottom">
           <IconButton
             size="md"
@@ -232,6 +239,14 @@ export default function UsageDashboard(): JSX.Element {
               loading={state.loading}
               asking={state.asking}
               filtered={machine !== null || agent !== null}
+              onShowLongest={
+                range === '90d'
+                  ? null
+                  : () => {
+                      lastRange = '90d'
+                      setRange('90d')
+                    }
+              }
               error={state.error}
               onRetry={state.refresh}
             />
@@ -248,6 +263,7 @@ function UsageSpend({
   loading,
   asking,
   filtered,
+  onShowLongest,
   error,
   onRetry,
 }: {
@@ -256,6 +272,8 @@ function UsageSpend({
   loading: boolean
   asking: boolean
   filtered: boolean
+  /** Shows the longest period, or null when it is the one shown. */
+  onShowLongest: (() => void) | null
   error: string | null
   onRetry: () => void
 }): JSX.Element {
@@ -283,13 +301,21 @@ function UsageSpend({
       <>
         {notice}
         <EmptyState
+          glyph={<UsageGlyph className="icon-lg" />}
           title={
             anyLogs ? copy.usage.usageDashboard.noUsageInThisPeriod : copy.usage.usageDashboard.noAgentSessionsOnThis
           }
           body={
             anyLogs
-              ? copy.usage.usageDashboard.pickALongerPeriodTo
+              ? onShowLongest
+                ? copy.usage.usageDashboard.pickALongerPeriodTo
+                : undefined
               : copy.usage.usageDashboard.usageAppearsOnceClaudeCode
+          }
+          action={
+            anyLogs && onShowLongest ? (
+              <OutlineButton onClick={onShowLongest}>{copy.usage.usageDashboard.show90Days}</OutlineButton>
+            ) : undefined
           }
         />
         {machines}
