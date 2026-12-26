@@ -161,23 +161,6 @@ const HALF =
   // on the joined edge between the halves.
   FOCUS_RING_INSET_CLASS
 
-// Trailing check on the row the primary half runs. Trailing, not leading: the
-// leading slot carries the target's own glyph, which is what makes the row
-// identifiable at a glance.
-function CheckGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-icon-xs shrink-0">
-      <path
-        d="M3.5 8.5L6.5 11.5L12.5 5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 export function SplitButton({
   label,
   primaryAriaLabel,
@@ -325,13 +308,6 @@ export function SplitButton({
             // Only where there IS a check: a menu that passes no `checked` is a
             // list of actions and its rows stay plain menu items.
             selection="one-of"
-            trailing={
-              item.checked ? (
-                <span className="text-[color:var(--accent-primary)]">
-                  <CheckGlyph />
-                </span>
-              ) : null
-            }
             onClick={() => {
               item.onSelect()
               setOpen(false)

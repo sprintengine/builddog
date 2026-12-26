@@ -880,6 +880,7 @@ export function ConversationQuestionCard({
               role={question.multiSelect ? 'menuitemcheckbox' : 'radio'}
               stacked
               selected={checked}
+              ownMark
               disabled={busy}
               onClick={() => toggleOption(option.label)}
               onKeyDown={onRowEnter(checked, advance)}
@@ -914,6 +915,7 @@ export function ConversationQuestionCard({
             role={question.multiSelect ? 'menuitemcheckbox' : 'radio'}
             stacked
             selected={otherOpen}
+            ownMark
             disabled={busy}
             onClick={toggleOther}
             onKeyDown={onRowEnter(otherOpen, () =>

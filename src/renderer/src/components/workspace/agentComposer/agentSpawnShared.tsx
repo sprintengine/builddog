@@ -2,7 +2,7 @@
 // this hookless module free of the barrel's whole component graph.
 import type React from 'react'
 import { MenuOption } from '../../ui/MenuOption'
-import { CheckIcon, LockGlyph, PresetDialGlyph, RuleShieldGlyph, SparkGlyph, UnlockedGlyph } from '../../AppIcons'
+import { LockGlyph, PresetDialGlyph, RuleShieldGlyph, SparkGlyph, UnlockedGlyph } from '../../AppIcons'
 import { EditChangelistGlyph } from '../../ui/GitActionGlyphs'
 import type { CliPermissionPreset } from '../../../../../shared/workspace'
 import type { CliPermissionModeSpec } from '../../../../../shared/cli-permission-mode'
@@ -282,9 +282,6 @@ export function PermissionPresetMenuRows({
               <span className="mt-0.5 inline-flex shrink-0">
                 <PresetGlyph preset={option.value} mode={option.mode} />
               </span>
-            }
-            trailing={
-              active ? <CheckIcon className="mt-0.5 icon-xs shrink-0 text-[color:var(--accent-primary)]" /> : null
             }
           >
             <span

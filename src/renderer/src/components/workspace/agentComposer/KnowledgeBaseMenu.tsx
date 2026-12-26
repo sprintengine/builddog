@@ -2,7 +2,7 @@ import React from 'react'
 
 import { CloseGlyph } from '../../ui/CommonGlyphs'
 import { FolderGlyph } from '../../ui/FileTypeGlyph'
-import { CheckIcon, MachineServerGlyph } from '../../AppIcons'
+import { MachineServerGlyph } from '../../AppIcons'
 import {
   ComposerPlusGlyph,
   Input,
@@ -414,7 +414,6 @@ function ChoiceRow({
       checked={checked}
       selection="one-of"
       className="font-mono text-meta"
-      trailing={checked ? <CheckIcon className="icon-xs shrink-0 text-[color:var(--accent-primary)]" /> : undefined}
       onClick={onPick}
     >
       {label}

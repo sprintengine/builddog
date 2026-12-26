@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState, type JSX } from 'react'
 
+import { MenuTick } from './MenuTick'
 import { FilterGlyph } from './CommonGlyphs'
 import { MenuFlyoutItem, MenuItem, menuItemsOf, roveMenuFocus } from './ContextMenu'
 import { Popover } from './Popover'
@@ -206,7 +207,7 @@ function FilterGroup({
               <MenuFlyoutItem
                 label={item.label}
                 ariaLabel={item.ariaLabel}
-                icon={<OptionTick ticked={holds} />}
+                icon={<MenuTick on={holds} />}
                 onItemKeyDown={onOptionKey}
                 surfaceClassName="min-w-[14rem]"
               >
@@ -215,7 +216,6 @@ function FilterGroup({
                     key={option.value}
                     checked={option.value === current}
                     selection="one-of"
-                    icon={<OptionTick ticked={option.value === current} />}
                     hint={option.hint}
                     disabled={option.disabled}
                     onClick={() => onSelect(option.value)}
@@ -234,7 +234,6 @@ function FilterGroup({
             checked={selected}
             selection="one-of"
             data-selected={selected || undefined}
-            icon={<OptionTick ticked={selected} />}
             hint={item.hint}
             onKeyDown={onOptionKey}
             onClick={() => onSelect(item.value)}
@@ -264,7 +263,6 @@ function FilterChecks({
         <MenuItem
           key={item.value}
           checked={item.checked}
-          icon={<OptionTick ticked={item.checked} />}
           onKeyDown={onOptionKey}
           onClick={() => group.onToggle(item.value)}
         >
@@ -272,22 +270,5 @@ function FilterChecks({
         </MenuItem>
       ))}
     </div>
-  )
-}
-
-/** The tick beside a chosen option, and the same space beside one that is not. */
-function OptionTick({ ticked }: { ticked: boolean }): JSX.Element {
-  return (
-    <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[color:var(--accent-primary)]">
-      {ticked ? <CheckGlyph /> : null}
-    </span>
-  )
-}
-
-function CheckGlyph(): JSX.Element {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
-      <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   )
 }
