@@ -6,6 +6,7 @@ export default [
   {
     name: 'new-chat-project-menu',
     group: 'New chat',
+    covers: ['menu:ProjectScopePicker', 'menu:ProjectSourceMenu'],
     run: async (ui) => {
       await ui.newChat()
       // The chip is named after the project that the chat will run in.
@@ -16,6 +17,7 @@ export default [
   {
     name: 'new-chat-engine-picker',
     group: 'New chat',
+    covers: ['menu:enginePicker'],
     run: async (ui) => {
       await ui.newChat()
       await ui.button(/^Engine: /, { exact: false }).click()

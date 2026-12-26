@@ -4,6 +4,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { plantUsage } from '../plant.mjs'
 import { startStranger } from '../ssh-stranger.mjs'
 import { closeFreshApps, installExtension, openFreshApp, uninstallExtension } from '../ui.mjs'
 
@@ -20,6 +21,21 @@ async function turnOffDogBots(ui) {
   const on = ui.page.getByRole('switch', { name: 'Dog bots' })
   if ((await on.getAttribute('aria-checked')) === 'true') await on.click()
   await ui.wait(300)
+}
+
+async function makeDogBot(ui) {
+  await openDogBots(ui)
+  await ui.page.getByRole('textbox', { name: 'Name', exact: true }).fill('Biscuit')
+  await ui.click('Create')
+  await ui.waitFor(ui.page.getByText("Couldn't open Biscuit"))
+}
+
+async function deleteDogBot(ui) {
+  await ui.button(/^Biscuit /).click({ button: 'right' })
+  await ui.page.getByRole('menuitem', { name: 'Delete' }).click()
+  await ui.page.getByRole('dialog', { name: 'Delete Biscuit?' }).getByRole('button', { name: 'Delete' }).click()
+  await ui.button(/^Biscuit /).waitFor({ state: 'hidden' })
+  await turnOffDogBots(ui)
 }
 
 /** Two sessions that Claude Code saved in the project before BuildDog was installed. */
@@ -49,6 +65,20 @@ const STRANGER_PORT = 42022
 const STRANGER = `dev@127.0.0.1:${STRANGER_PORT}`
 let stopStranger = () => {}
 
+async function openUsage(ui, view) {
+  await ui.home()
+  await ui.command('usage.show')
+  await ui.page.getByRole('radiogroup', { name: 'Usage view' }).getByRole('radio', { name: view }).click()
+  await ui.wait(1000)
+}
+
+async function openDiagnostics(ui, tab) {
+  await ui.openChat('reply')
+  await ui.command('diagnostics.open')
+  await ui.page.getByRole('dialog', { name: 'Performance diagnostics' }).getByRole('tab', { name: tab }).click()
+  await ui.wait(800)
+}
+
 export default [
   {
     name: 'extensions',
@@ -73,7 +103,7 @@ export default [
   {
     name: 'usage',
     group: 'Pages',
-    covers: ['component:UsageDashboard'],
+    covers: ['component:UsageDashboard', 'tab:usage/cost'],
     run: async (ui) => {
       await ui.home()
       await ui.command('usage.show')
@@ -81,9 +111,44 @@ export default [
     },
   },
   {
+    name: 'usage-spent',
+    group: 'Pages',
+    run: async (ui) => {
+      plantUsage(ui.world)
+      await openUsage(ui, 'Cost')
+      await ui.page.getByRole('radio', { name: '90 days' }).click()
+      await ui.click('Refresh usage')
+      await ui.waitFor(ui.page.getByRole('region', { name: 'Breakdown' }))
+      await ui.moveMouseAway()
+    },
+    after: (ui) => ui.page.getByRole('radio', { name: '30 days' }).click(),
+  },
+  {
+    name: 'usage-tokens',
+    group: 'Pages',
+    covers: ['tab:usage/tokens'],
+    run: (ui) => openUsage(ui, 'Tokens'),
+    after: (ui) => openUsage(ui, 'Cost'),
+  },
+  {
+    name: 'usage-limits',
+    group: 'Pages',
+    covers: ['tab:usage/limits'],
+    run: (ui) => openUsage(ui, 'Limits'),
+    after: (ui) => openUsage(ui, 'Cost'),
+  },
+  ...['Memory', 'Rendering', 'Terminals', 'Workspaces', 'Subsystems'].map((tab) => ({
+    name: `diagnostics-${tab.toLowerCase()}`,
+    group: 'Pages',
+    covers: [`tab:diagnostics/${tab.toLowerCase()}`],
+    run: (ui) => openDiagnostics(ui, tab),
+    // It opens on the tab that it was last left on.
+    after: (ui) => openDiagnostics(ui, 'Dashboard'),
+  })),
+  {
     name: 'diagnostics',
     group: 'Pages',
-    covers: ['component:DiagnosticsOverlay'],
+    covers: ['component:DiagnosticsOverlay', 'tab:diagnostics/dashboard'],
     run: async (ui) => {
       await ui.openChat('reply')
       await ui.command('diagnostics.open')
@@ -119,18 +184,23 @@ export default [
     name: 'dog-bots-made',
     group: 'Pages',
     run: async (ui) => {
-      await openDogBots(ui)
-      await ui.page.getByRole('textbox', { name: 'Name', exact: true }).fill('Biscuit')
-      await ui.click('Create')
-      await ui.waitFor(ui.page.getByText("Couldn't open Biscuit"))
+      await makeDogBot(ui)
       await ui.moveMouseAway()
     },
-    after: async (ui) => {
+    after: deleteDogBot,
+  },
+  {
+    name: 'dog-bots-menu',
+    group: 'Pages',
+    covers: ['menu:ResidentsList'],
+    run: async (ui) => {
+      await makeDogBot(ui)
       await ui.button(/^Biscuit /).click({ button: 'right' })
-      await ui.page.getByRole('menuitem', { name: 'Delete' }).click()
-      await ui.page.getByRole('dialog', { name: 'Delete Biscuit?' }).getByRole('button', { name: 'Delete' }).click()
-      await ui.button(/^Biscuit /).waitFor({ state: 'hidden' })
-      await turnOffDogBots(ui)
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Delete' }))
+    },
+    after: async (ui) => {
+      await ui.page.keyboard.press('Escape')
+      await deleteDogBot(ui)
     },
   },
   {

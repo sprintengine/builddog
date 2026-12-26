@@ -2,7 +2,7 @@
 // Every part of the app is on a screen that the nightly screen walk pictures,
 // or is excused in scripts/screens/not-pictured.mjs with a reason. Run by
 // `npm run lint`, and it starts nothing: it reads the source and the list of
-// screens. So a Settings section, a page, a window or a dialog that is added
+// screens. So a Settings section, a page, a window, a dialog or a menu that is added
 // comes with a screen in the same change.
 
 import { resolve } from 'node:path'
@@ -19,7 +19,7 @@ const problems = []
 
 // The source is read with patterns, and one that stops matching would find
 // nothing missing for ever after.
-for (const kind of ['settings:', 'pane:', 'component:']) {
+for (const kind of ['settings:', 'pane:', 'component:', 'menu:', 'tab:', 'pill:']) {
   if (![...known.keys()].some((tag) => tag.startsWith(kind)))
     problems.push(`no ${kind} part was found in the source: scripts/screens/coverage.mjs no longer reads it`)
 }

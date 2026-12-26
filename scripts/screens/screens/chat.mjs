@@ -10,14 +10,14 @@ import { deleteChat, startChat } from '../seed.mjs'
 
 // Not among the stand-ins in tests/docker/bin: those are on the PATH of the test
 // containers, where Claude Code is not installed.
-const STAND_IN_CLAUDE = resolve(fileURLToPath(import.meta.url), '../../bin/claude')
+export const STAND_IN_CLAUDE = resolve(fileURLToPath(import.meta.url), '../../bin/claude')
 
 /**
  * A screen of a chat that no other screen has. The chat is made from
  * `message` in `run` and deleted in `after`, so that the sidebar of the next
  * screen lists only the chats that seed.mjs made.
  */
-function ownChat({ message, until, engine, before, show, leave, after, ...screen }) {
+export function ownChat({ message, until, engine, before, show, leave, after, ...screen }) {
   return {
     group: 'Chat',
     ...screen,
@@ -37,14 +37,14 @@ function ownChat({ message, until, engine, before, show, leave, after, ...screen
   }
 }
 
-const showsText = (text) => (ui) => ui.waitFor(ui.page.getByText(text))
+export const showsText = (text) => (ui) => ui.waitFor(ui.page.getByText(text))
 
 /**
  * Which program BuildDog runs for Claude Code, set in Settings as a person
- * would. Only the side question needs the stand-in for it, so it is not on the
- * PATH, where it would show in every list of agents.
+ * would. Only the few screens that OpenCode cannot make need the stand-in for
+ * it, so it is not on the PATH, where it would show in every list of agents.
  */
-async function useClaudeCommand(ui, command, readyText) {
+export async function useClaudeCommand(ui, command, readyText) {
   const { page } = ui
   await ui.settings('agents')
   await ui.click('Claude Code details')
@@ -192,6 +192,7 @@ export default [
   {
     name: 'chat-options-menu',
     group: 'Chat',
+    covers: ['menu:ComposerPlusMenu'],
     run: async (ui) => {
       await ui.openChat('reply')
       await ui.click('Options')
@@ -212,6 +213,7 @@ export default [
   {
     name: 'chat-mention-file',
     group: 'Chat',
+    covers: ['menu:composerContextPicker'],
     run: async (ui) => {
       await ui.openChat('reply')
       await ui.typeInComposer('@')
@@ -242,7 +244,7 @@ export default [
   {
     name: 'chat-usage-limits',
     group: 'Chat',
-    covers: ['component:usageLimits'],
+    covers: ['menu:usageLimits', 'component:usageLimits'],
     run: async (ui) => {
       await ui.openChat('reply')
       await ui.command('usage.limits.show')

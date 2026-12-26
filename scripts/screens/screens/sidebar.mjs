@@ -29,6 +29,7 @@ export default [
   {
     name: 'sidebar-chat-menu',
     group: 'Sidebar',
+    covers: ['menu:contextMenus'],
     run: async (ui) => {
       await ui.home()
       await ui.chatRow('reply').click({ button: 'right' })
@@ -38,6 +39,7 @@ export default [
   {
     name: 'sidebar-group-chats',
     group: 'Sidebar',
+    covers: ['menu:ChatListGroupingMenu'],
     run: async (ui) => {
       await ui.home()
       await ui.click('Group chats')
@@ -46,6 +48,7 @@ export default [
   {
     name: 'sidebar-account-menu',
     group: 'Sidebar',
+    covers: ['menu:SidebarAccountBar'],
     run: async (ui) => {
       await ui.home()
       await ui.click(/^Account/, { exact: false })

@@ -30,6 +30,20 @@ const diffDrawn = (page) =>
     .first()
     .waitFor()
 
+/** The diff window of a changed file, with one of its menus open. */
+async function openDiffMenu(ui, button, item) {
+  await ui.openChat('reply')
+  await openPane(ui, 'Git')
+  await ui.page.getByRole('tab', { name: 'Changes' }).first().click()
+  const diff = await ui.openWindow(() => ui.page.getByRole('option', { name: /^lexer\.ts/ }).dblclick())
+  await diffDrawn(diff)
+  await diff.getByRole('button', { name: button }).click()
+  await diff.getByRole('menu').getByText(item).first().waitFor()
+  return diff
+}
+
+const openTabMenu = (ui) => ui.page.getByRole('tab', { name: 'Library' }).first().click({ button: 'right' })
+
 export default [
   {
     name: 'window-editor',
@@ -104,5 +118,59 @@ export default [
       return window
     },
     after: closeOtherWindows,
+  },
+  {
+    name: 'window-diff-settings',
+    group: 'Windows',
+    covers: ['menu:DiffViewer'],
+    run: (ui) => openDiffMenu(ui, 'Diff settings', 'Word wrap'),
+    after: closeBoth,
+  },
+  {
+    name: 'window-diff-scope',
+    group: 'Windows',
+    covers: ['menu:DiffScopeFilter'],
+    run: (ui) => openDiffMenu(ui, 'What to compare', /./),
+    after: closeBoth,
+  },
+  {
+    name: 'window-editor-file-menu',
+    group: 'Windows',
+    covers: ['menu:EditorFileTree'],
+    run: async (ui) => {
+      const editor = await openEditorWindow(ui)
+      await filesTree(editor).getByRole('treeitem', { name: 'README.md' }).click({ button: 'right' })
+      await editor.getByRole('menuitem').first().waitFor()
+      return editor
+    },
+    after: closeBoth,
+  },
+  {
+    name: 'window-editor-code-menu',
+    group: 'Windows',
+    covers: ['menu:EditorPanel'],
+    run: async (ui) => {
+      const editor = await openEditorWindow(ui)
+      await editor.getByRole('button', { name: 'Edit Markdown source' }).click()
+      await editor.getByText('A small parser').last().click({ button: 'right' })
+      await editor.getByRole('menuitem').first().waitFor()
+      return editor
+    },
+    after: closeBoth,
+  },
+  {
+    name: 'window-pane-tab-menu',
+    group: 'Windows',
+    covers: ['menu:PanePopOutWindow'],
+    run: async (ui) => {
+      await ui.openChat('reply')
+      await openPane(ui, 'Library')
+      await openTabMenu(ui)
+      const window = await ui.openWindow(() => ui.page.getByRole('menuitem', { name: 'Pop out' }).click())
+      await window.getByRole('tab').first().click({ button: 'right' })
+      await window.getByRole('menuitem').first().waitFor()
+      return window
+    },
+    after: closeBoth,
   },
 ]

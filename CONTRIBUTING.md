@@ -192,7 +192,9 @@ and dark, at a small and a large window: its picture, its accessibility tree
 and the errors it put in the console. It also walks first-run setup on a fresh
 profile. The results go to `../.builddog-screens/<time>/` beside the checkout,
 never into it. Container screens use the machine's Docker and are skipped
-without it.
+without it. The screens of the web client, most of them at the width of a
+phone, need `npm run build:server` and `npm run build:web` too, and are skipped
+without them. `--only chat-,web-` walks the screens whose names start that way.
 
 To see what a change does to the screens, walk both builds and compare them:
 
@@ -212,8 +214,10 @@ request. It fails for a screen that can no longer be reached or that puts a new
 error in the console, and reports a changed one without failing.
 
 **A new screen needs a screen here.** `npm run lint` reads the app's Settings
-sections, pane kinds, pages, windows and dialogs from the source,
-and fails for one that no screen covers. Add it to the file for its part of the
+sections, pane kinds, pages, windows, dialogs, menus and popovers, the tabs
+inside pages and the pills above the message box from the source, and fails for
+one that no screen covers. A state that it cannot read, such as an empty or a
+failed one, is yours to add. Add it to the file for its part of the
 app in `scripts/screens/screens/`, and name what it shows in `covers`;
 `scripts/screens/screens.mjs` says how. A part that a throwaway profile cannot
 reach goes in `scripts/screens/not-pictured.mjs` with the reason. The phone app

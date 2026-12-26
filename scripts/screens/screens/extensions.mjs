@@ -25,6 +25,10 @@ async function addRepository(ui) {
 async function removeRepository(ui) {
   // Not Escape, which also leaves the catalogue once the dialog is closed.
   await ui.page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  await removeSource(ui)
+}
+
+async function removeSource(ui) {
   await ui.click('More actions for git.example.com/acme/team-plugins')
   await ui.page.getByRole('menuitem', { name: 'Remove source' }).click()
   await ui.button('More actions for git.example.com/acme/team-plugins').waitFor({ state: 'hidden' })
@@ -63,5 +67,20 @@ export default [
       await ui.waitFor(dialog(ui, 'changelog').getByRole('heading', { name: 'Changelog', level: 1 }))
     },
     after: removeRepository,
+  },
+  {
+    name: 'extensions-source-menu',
+    group: 'Extensions',
+    covers: ['menu:SourceTabActions'],
+    run: async (ui) => {
+      await addRepository(ui)
+      await ui.click('Done')
+      await ui.click('More actions for git.example.com/acme/team-plugins')
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Remove source' }))
+    },
+    after: async (ui) => {
+      await ui.page.keyboard.press('Escape')
+      await removeSource(ui)
+    },
   },
 ]

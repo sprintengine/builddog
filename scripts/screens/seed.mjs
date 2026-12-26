@@ -57,7 +57,7 @@ async function leaveWorktree(ui) {
 /** Opens New chat set up for the stand-in agent in the demo project. */
 export async function newStandInChat(ui, { mainCheckout = false, engine = 'OpenCode' } = {}) {
   await ui.newChat()
-  const toConversation = ui.page.locator('[aria-label="Start as a conversation instead of terminal"]')
+  const toConversation = ui.page.locator('[aria-label^="Start as a conversation instead of"]')
   if (await toConversation.count()) await toConversation.first().evaluate((button) => button.click())
   await pickEngine(ui, engine)
   await pickProject(ui)

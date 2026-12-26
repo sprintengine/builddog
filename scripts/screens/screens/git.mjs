@@ -9,6 +9,31 @@ async function openChanges(ui) {
   await ui.page.getByRole('tab', { name: 'Changes' }).first().click()
 }
 
+async function openTab(ui, tab) {
+  await ui.openChat('reply')
+  await openPane(ui, 'Git')
+  await ui.page.getByRole('tab', { name: tab }).first().click()
+  await ui.wait(800)
+}
+
+/** A screen of one of the Git pane's tabs, with something open over it. */
+const onTab = ({ tab, show, leave, ...screen }) => ({
+  group: 'Git',
+  ...screen,
+  run: async (ui) => {
+    await openTab(ui, tab)
+    await show(ui)
+  },
+  after: async (ui) => {
+    await ui.dismiss()
+    await leave?.(ui)
+    await closeTool(ui)
+  },
+})
+
+const menuItem = (ui, name) => ui.page.getByRole('menuitem', { name })
+const dialog = (ui, name) => ui.page.getByRole('dialog', { name })
+
 const changedFile = (ui) => ui.page.getByRole('region', { name: /pane$/ }).getByText('lexer.ts').first()
 
 export default [
@@ -39,4 +64,102 @@ export default [
       await closeTool(ui)
     },
   },
+  onTab({
+    name: 'git-changelist-menu',
+    tab: 'Changes',
+    covers: ['menu:GitChangesList'],
+    show: async (ui) => {
+      await ui.click('Actions for Changes')
+      await ui.waitFor(menuItem(ui, 'Unstage all in Changes'))
+    },
+  }),
+  onTab({
+    name: 'git-discard',
+    tab: 'Changes',
+    show: async (ui) => {
+      await ui.click('Actions for Changes')
+      await menuItem(ui, 'Discard all in Changes…').click()
+      await ui.waitFor(dialog(ui, /^Discard/))
+    },
+  }),
+  onTab({
+    name: 'git-commit-message',
+    tab: 'Changes',
+    show: async (ui) => {
+      await ui.page.getByRole('checkbox', { name: 'Stage every file in Changes' }).click()
+      await ui.page.getByRole('textbox', { name: 'Commit message' }).fill('Keep the start offset of each token')
+      await ui.waitFor(ui.page.getByRole('button', { name: 'Commit', exact: true, disabled: false }))
+    },
+    leave: async (ui) => {
+      await ui.page.getByRole('textbox', { name: 'Commit message' }).fill('')
+      await ui.page.getByRole('checkbox', { name: 'Stage every file in Changes' }).click()
+      await ui.waitFor(ui.page.getByText('0 of 2 files'))
+    },
+  }),
+  onTab({
+    name: 'git-group-menu',
+    tab: 'Changes',
+    covers: ['menu:GitChangesToolbar'],
+    show: async (ui) => {
+      await ui.click('Group by changelist')
+      await ui.waitFor(ui.page.getByRole('menuitemradio', { name: 'Directory' }))
+    },
+  }),
+  onTab({
+    name: 'git-branches',
+    tab: 'Changes',
+    show: async (ui) => {
+      await ui.page.getByRole('combobox', { name: 'Current branch' }).click()
+      await ui.waitFor(ui.page.getByRole('option', { name: 'spans' }))
+    },
+  }),
+  onTab({
+    name: 'git-stash',
+    tab: 'Changes',
+    show: async (ui) => {
+      await ui.click('Stash all changes')
+      await ui.waitFor(dialog(ui, 'Stash changes'))
+    },
+  }),
+  onTab({
+    name: 'git-commit-menu',
+    tab: 'Log',
+    covers: ['menu:GitGraphView'],
+    show: async (ui) => {
+      await ui.button(/^Commit \w+ actions$/).click()
+      await ui.waitFor(menuItem(ui, 'New branch from here…'))
+    },
+  }),
+  onTab({
+    name: 'git-worktree-menu',
+    tab: 'Worktrees',
+    covers: ['menu:WorktreeManager'],
+    show: async (ui) => {
+      await ui.click('Actions for worktree main')
+      await ui.waitFor(menuItem(ui, 'Open terminal here'))
+    },
+  }),
+  onTab({
+    name: 'git-new-worktree',
+    tab: 'Worktrees',
+    show: async (ui) => {
+      await ui.click('+ New worktree')
+      await ui.waitFor(ui.button('Create worktree'))
+    },
+    leave: (ui) => ui.click('Cancel'),
+  }),
+  onTab({
+    name: 'git-drop-stash',
+    tab: 'Stashes',
+    show: async (ui) => {
+      await ui.click('Drop stash@{0}')
+      await ui.waitFor(dialog(ui, 'Drop stash@{0}?'))
+    },
+  }),
+  onTab({
+    name: 'git-terminal',
+    tab: 'Terminal',
+    covers: ['tab:git/terminal'],
+    show: (ui) => ui.waitFor(ui.page.getByRole('textbox', { name: 'Terminal input' })),
+  }),
 ]

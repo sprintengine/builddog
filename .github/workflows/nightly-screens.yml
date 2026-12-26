@@ -118,7 +118,7 @@ jobs:
     needs: resolve
     if: ${{ needs.resolve.outputs.run == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -153,9 +153,10 @@ jobs:
         working-directory: harness
         run: npm ci --ignore-scripts
 
+      # The server and the web build are for the screens of the web client.
       - name: Install and build the app
         working-directory: app
-        run: npm ci && npm run build
+        run: npm ci && npm run build && npm run build:server && npm run build:web
 
       # Ubuntu 24.04 refuses the sandbox that Chromium makes for itself.
       - name: Let Electron start

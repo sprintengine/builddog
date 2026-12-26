@@ -39,6 +39,7 @@ export default [
   {
     name: 'pane-add-menu',
     group: 'Pane',
+    covers: ['menu:WorkspacePaneAddMenu'],
     run: async (ui) => {
       await ui.openChat('reply')
       await ui.command('pane.add')
@@ -47,7 +48,7 @@ export default [
   ...['Browser', 'Terminal', 'Files', 'Diff', 'Git', 'Library'].map((label) => ({
     name: `pane-${label.toLowerCase()}`,
     group: 'Pane',
-    covers: [`pane:${label.toLowerCase()}`],
+    covers: [`pane:${label.toLowerCase()}`, ...(label === 'Git' ? ['tab:git/changes'] : [])],
     run: async (ui) => {
       await ui.openChat('reply')
       await openPane(ui, label)
@@ -63,6 +64,7 @@ export default [
   ...['Worktrees', 'Log', 'Stashes'].map((tab) => ({
     name: `pane-git-${tab.toLowerCase()}`,
     group: 'Pane',
+    covers: [`tab:git/${tab.toLowerCase()}`],
     run: async (ui) => {
       await ui.openChat('reply')
       await openPane(ui, 'Git')
