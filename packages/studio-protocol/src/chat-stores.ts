@@ -9,7 +9,7 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import type { MachineColour, MachineKind } from './agent-settings.js'
-import { trimMessageText } from '../../conversation-protocol/src/public.js'
+import { trimMessageText } from './conversation.js'
 import { STUDIO_CHAT_STORES_CAPABILITY } from './handshake.js'
 
 // What a Studio keeps beside its chats, for every chat at once: the usage
