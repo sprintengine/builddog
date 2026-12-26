@@ -181,6 +181,8 @@ import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
+import { closeRequestDrafts } from "./requestDrafts";
+import { withoutSentWords } from "./webLinks";
 import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
 import { sideQuestionOf } from "./sideQuestion";
 import { toolDetailChat } from "./toolOutput";
@@ -1177,6 +1179,20 @@ export function ConversationScreen({
   // when its own content moves (see ConversationItem).
   const live = chat.state === "live";
   const stepChat = toolDetailChat(deviceId, thread.workspaceId, thread.agentId);
+  const { setNotice } = chat;
+  const onLinkBlocked = useCallback(
+    () => setNotice(appCopy.phone.conversations.conversationScreen.thisLinkCannotBeOpened),
+    [setNotice],
+  );
+  // A question that closes without the answer being written here gives the
+  // words back: it was dismissed, or answered on another device.
+  useEffect(() => {
+    if (!live) return;
+    const words = closeRequestDrafts(stepChat, new Set(chat.pending.map((item) => item.id)));
+    if (!words.length) return;
+    setText((typed) => [typed.trim() ? typed : "", ...words].filter(Boolean).join("\n"));
+    setControlNote({ text: appCopy.phone.conversations.conversationScreen.answerKeptInTheBox, alert: false });
+  }, [live, stepChat, chat.pending]);
   const source = useMemo<StepDetailSource>(
     () => ({
       request: chat.request,
@@ -2182,6 +2198,12 @@ export function ConversationScreen({
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
                   plans={chat.offers.plans}
+                  chat={stepChat}
+                  files={files}
+                  onLinkBlocked={onLinkBlocked}
+                  onFieldTouch={() => {
+                    fieldTouched.current = true;
+                  }}
                 />
               ))}
               {resident?.foot}
@@ -2420,6 +2442,9 @@ export function ConversationScreen({
                   enabled={canAct && !chat.pendingActionIds.has(item.id)}
                   agentName={agentName}
                   error={chat.actionErrors[item.id]}
+                  chat={stepChat}
+                  files={files}
+                  onLinkBlocked={onLinkBlocked}
                   onOpenPlan={onOpenPlan ? () => onOpenPlan(item.id) : undefined}
                   pager={
                     docked.length > 1

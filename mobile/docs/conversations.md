@@ -914,6 +914,12 @@ A question is asked at the end of the conversation, and the composer stays below
 it, with Resume in it when the queue is held. When the agent is waiting on the
 question, a message that you send skips it, and the agent reads your words.
 
+An answer you have started is kept in the app's memory for its chat and its
+question (`requestDrafts.ts`), so leaving the chat to look something up loses
+nothing. If the question closes without it, answered elsewhere or dismissed,
+the words you typed go into the box and a line says so. A file named in a
+question or in a plan opens as one in a reply does.
+
 Not every message goes to the desktop (`queuedSends.ts`):
 
 - With no turn running, and none that the desktop will still send by itself, a message goes

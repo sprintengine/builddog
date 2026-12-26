@@ -9684,6 +9684,8 @@ export const en = {
         subagentOf: (name: unknown) => `Subagent of ${name}`,
         subagentOf2: <T>(parent: T) => ['Subagent of ', parent] as const,
         loadEarlierMessages: 'Load earlier messages',
+        loadingEarlierMessages: 'Loading earlier messages…',
+        answerKeptInTheBox: 'That question closed before you answered. What you typed is in the box.',
         partOfThisChatWas: "Part of this chat was too long to send, so it's cut short.",
         showInFull: 'Show in full',
         remove: 'Remove',
