@@ -15,7 +15,7 @@ import {
 } from '../../ui'
 import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
-import { showToast } from '../../../store/toastStore'
+import { reportFailure } from '../../../utils/reportFailure'
 import {
   listKnowledgeRepositories,
   readKnowledgeBase,
@@ -83,8 +83,8 @@ export type KnowledgeBaseModel = {
   /** Read it (again): when a menu that shows it opens. */
   load: () => void
   loadRepositories: () => void
-  /** Set it, or remove it with null; a refusal is a toast. */
-  set: (choice: KnowledgeBaseChoice | null) => Promise<void>
+  /** Set it, or remove it with null. Answers whether it was; a refusal is a toast. */
+  set: (choice: KnowledgeBaseChoice | null) => Promise<boolean>
   /**
    * A folder dialog for the machine the chat runs on: this window's own where
    * the machine is this one, and otherwise a dialog that walks that machine's
@@ -201,15 +201,15 @@ export function useKnowledgeBase(
 
   const set = React.useCallback(
     async (choice: KnowledgeBaseChoice | null) => {
-      if (route === null || folder === null) return
+      if (route === null || folder === null) return false
       const at = place.current
       const answer = await setKnowledgeBase({ route, name }, folder, choice)
       if (!answer.ok) {
-        showToast({ tone: 'error', title: words.couldNotSet, description: answer.message })
-        return
+        reportFailure(words.couldNotSet, new Error(answer.message))
+        return false
       }
       for (const listener of [...knowledgeBaseChanges]) listener({ route, from: self })
-      if (at !== place.current) return
+      if (at !== place.current) return true
       remember(answer.value)
       setLoaded((current) => ({
         state: 'ready',
@@ -220,6 +220,7 @@ export function useKnowledgeBase(
       }))
       // The choices (a folder now used) are read again for the next open.
       load()
+      return true
     },
     [route, name, folder, load, self, remember],
   )

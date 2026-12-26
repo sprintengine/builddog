@@ -64,7 +64,7 @@ async function check(): Promise<void> {
   // A check that failed is asked again from the start, and its rows say so.
   useStore.setState((state) => ({ checking: true, status: state.status === 'error' ? 'loading' : state.status }))
   try {
-    const probes = await gitApi.probeVersionControlProviders()
+    const probes = [...(await gitApi.probeVersionControlProviders())]
     useStore.setState({ probes, status: 'ready', error: null, checking: false })
   } catch (error) {
     useStore.setState({ status: 'error', error: plainError(error), checking: false })

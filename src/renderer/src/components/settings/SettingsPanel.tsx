@@ -1161,7 +1161,9 @@ export default function SettingsPanel({
         <ResidentsSettingsTab onOpenMachines={() => showSettingsTab('machines')} />
       ) : null}
 
-      {activeSettingsTab === 'dictation' ? <DictationSettingsTab /> : null}
+      {activeSettingsTab === 'dictation' ? (
+        <DictationSettingsTab onOpenExtensions={() => setActiveSettingsTab('modules')} />
+      ) : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 
