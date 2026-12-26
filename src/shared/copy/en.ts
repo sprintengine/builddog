@@ -11409,6 +11409,8 @@ export const en = {
       banner: 'Banner',
       bannerAndSound: 'Banner and sound',
       notifyWhenAChatFinishes: 'Notify when a chat finishes or needs you',
+      finishedTurns: 'Notify about finished turns',
+      finishedTurnsHelp: 'Off: you hear from a chat only when it needs you or stops with an error.',
     },
     // src/renderer/src/components/settings/AppThemePicker.tsx
     appThemePicker: {

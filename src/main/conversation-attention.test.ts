@@ -47,6 +47,7 @@ function harness(platform = 'darwin', focused = false) {
   const notifier = createAgentNotifier({
     environmentId: 'env-here',
     mode: () => 'banner',
+    finishedTurns: () => true,
     isAnyWindowFocused: () => focused,
     chatLabel: () => ({ title: 'Chat' }),
     show: (notice) => notices.push(notice),

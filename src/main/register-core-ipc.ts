@@ -167,7 +167,7 @@ export function registerCoreIpc(
   registerBackgroundModeIpc(ipcMain, services.backgroundModeStore)
   registerWorkingChatsIpc(ipcMain, services.workingChats)
   registerQuitConfirmationIpc(ipcMain, services.quitConfirmationStore)
-  registerAgentNotificationsIpc(ipcMain, services.agentNotificationsStore)
+  registerAgentNotificationsIpc(ipcMain, services.agentNotificationsStore, services.finishedTurnNotificationsStore)
   registerAgentBrowserToolsIpc(ipcMain, services.agentBrowserToolsStore, () => {
     void services.desktopShell?.refreshToolsets()
   })
