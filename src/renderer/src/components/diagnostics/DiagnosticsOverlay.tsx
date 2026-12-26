@@ -1,6 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, useId } from 'react'
 import DiagnosticsContent from './DiagnosticsContent'
-import { GhostButton } from '../ui'
+import { CloseIconButton, IconButton, OpenInWindowGlyph, Tooltip } from '../ui'
+import { reportFailure } from '../../utils/reportFailure'
 import { Modal } from '../ui/Modal'
 import { copy } from '../../../../shared/copy'
 
@@ -20,42 +21,36 @@ type Props = {
 // `max-w-[1100px]` geometry — a fifth answer to a question the kit already
 // answers.
 export default function DiagnosticsOverlay({ onClose }: Props) {
+  const titleId = useId()
   const handlePopOut = useCallback(() => {
     window.api
       .diagnosticsOpenWindow()
       .then(() => onClose())
       .catch((error) => {
-        console.error('[Diagnostics] Failed to open the diagnostics window:', error)
+        reportFailure(copy.diagnostics.diagnosticsOverlay.couldNotOpenAWindow, error)
       })
   }, [onClose])
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      label={copy.diagnostics.diagnosticsOverlay.performanceDiagnostics}
-      size="workbench"
-      layout="panel"
-    >
+    <Modal open onClose={onClose} labelledBy={titleId} size="workbench" layout="panel">
       <DiagnosticsContent
+        titleId={titleId}
         headerActions={
           <>
-            <GhostButton
-              size="xs"
-              onClick={handlePopOut}
-              className="font-mono"
-              aria-label={copy.diagnostics.diagnosticsOverlay.openDiagnosticsInASeparate}
-            >
-              {copy.diagnostics.diagnosticsOverlay.popOut}
-            </GhostButton>
-            <GhostButton
-              size="xs"
-              onClick={onClose}
-              className="font-mono"
+            <Tooltip content={copy.diagnostics.diagnosticsOverlay.openDiagnosticsInASeparate} placement="bottom">
+              <IconButton
+                size="md"
+                onClick={handlePopOut}
+                aria-label={copy.diagnostics.diagnosticsOverlay.openDiagnosticsInASeparate}
+              >
+                <OpenInWindowGlyph className="icon-sm" />
+              </IconButton>
+            </Tooltip>
+            <CloseIconButton
+              size="md"
               aria-label={copy.diagnostics.diagnosticsOverlay.closeDiagnostics}
-            >
-              {copy.diagnostics.diagnosticsOverlay.close}
-            </GhostButton>
+              onClick={onClose}
+            />
           </>
         }
       />

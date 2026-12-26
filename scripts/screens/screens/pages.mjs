@@ -137,18 +137,24 @@ export default [
     run: (ui) => openUsage(ui, 'Limits'),
     after: (ui) => openUsage(ui, 'Cost'),
   },
-  ...['Memory', 'Rendering', 'Terminals', 'Workspaces', 'Subsystems'].map((tab) => ({
-    name: `diagnostics-${tab.toLowerCase()}`,
+  ...[
+    ['memory', 'Memory'],
+    ['rendering', 'Speed'],
+    ['terminals', 'Terminals'],
+    ['workspaces', 'Chats'],
+    ['subsystems', 'Internals'],
+  ].map(([id, tab]) => ({
+    name: `diagnostics-${id}`,
     group: 'Pages',
-    covers: [`tab:diagnostics/${tab.toLowerCase()}`],
+    covers: [`tab:diagnostics/${id}`],
     run: (ui) => openDiagnostics(ui, tab),
     // It opens on the tab that it was last left on.
-    after: (ui) => openDiagnostics(ui, 'Dashboard'),
+    after: (ui) => openDiagnostics(ui, 'Overview'),
   })),
   {
     name: 'diagnostics',
     group: 'Pages',
-    covers: ['component:DiagnosticsOverlay', 'tab:diagnostics/dashboard'],
+    covers: ['component:DiagnosticsOverlay', 'tab:diagnostics/overview'],
     run: async (ui) => {
       await ui.openChat('reply')
       await ui.command('diagnostics.open')
