@@ -34,6 +34,7 @@ import type { AgentCli } from '../../../../shared/workspace'
 import { isImeKey } from '../../utils/imeKey'
 import { ScrollArea } from './ScrollArea'
 import { copy } from '../../../../shared/copy'
+import { everyWordIn } from '../../../../shared/text-search'
 import { isCustomAgentCli } from '../../../../shared/custom-agents'
 import { customAgentName } from '../../utils/customAgentNames'
 
@@ -184,13 +185,7 @@ function recentEntry(recent: RecentSetupRow): VisibleEntry {
 }
 
 function rowMatchesQuery(row: ModelRow, query: string): boolean {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return true
-  return (
-    row.name.toLowerCase().includes(needle) ||
-    row.provider.toLowerCase().includes(needle) ||
-    (row.model ?? '').toLowerCase().includes(needle)
-  )
+  return everyWordIn([row.name, row.provider, row.model], query)
 }
 
 export function CliModelPopoverSurface({

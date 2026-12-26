@@ -175,3 +175,9 @@ test('the found rows are lit once they are drawn, and the page is put back after
   stop()
   expect(layer.childElementCount).toBe(0)
 })
+
+test('a quoted phrase is kept whole', () => {
+  expect(labels('material window')).toContain(words.settingsPanel.windowMaterial)
+  expect(labels('"window material"')).toContain(words.settingsPanel.windowMaterial)
+  expect(labels('"material window"')).toEqual([])
+})

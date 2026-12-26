@@ -70,7 +70,7 @@ export function createConversationHistoryProvider(options: {
         }
         answered = true
         for (const chat of found.chats) {
-          const best = bestConversationHit(chat.hits)
+          const best = bestConversationHit(chat.hits, query)
           const row = best ? place.rowOf(chat) : null
           if (!best || !row) continue
           rows.push({

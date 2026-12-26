@@ -1092,6 +1092,16 @@ the server tree that WSL, SSH machines and containers run carries no ripgrep (`s
 `src/renderer/src/studio/paneStudio.test.ts`, `src/renderer/src/studio/files.test.ts`,
 `src/shared/machine-spelling.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 
+**Search** (⌘K, what was said in chats, Settings, the model pickers and the phone's chat list): one matcher reads what a
+person types, `src/shared/text-search.ts`: every word in any order, a phrase in double quotes, accents and apostrophes
+folded, and the runs to mark. The palette ranks with it in `src/renderer/src/components/commandPaletteSearch.ts`. What
+was said is found by each machine's own server (`conversation.searchChats`: `src/main/automation/conversation-search.ts`
+over `src/main/conversation-index.ts`, whose index folds the same way since the `chat-search-folded` migration), asked
+of every connected machine by `src/renderer/src/components/palette/conversationHistoryProvider.ts` and drawn by
+`src/renderer/src/components/palette/conversationSnippet.ts`. Tests: `src/shared/text-search.test.ts`,
+`src/main/conversation-index.test.ts`, `src/renderer/src/components/commandPaletteSearch.test.ts`,
+`src/renderer/src/components/palette/conversationHistoryProvider.test.ts`.
+
 **Git and pull requests**: `src/server/git/studio-git.ts`, `src/server/pull-requests/`, the panel
 `src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
 another machine is followed on its own server). What tells an open view to read a checkout again is

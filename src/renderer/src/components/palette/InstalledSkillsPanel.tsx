@@ -15,6 +15,7 @@ import { listTerminals, writeTerminal } from '../../studio/terminals'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { everyWordIn } from '../../../../shared/text-search'
 
 // A skill row's mark: the glyph its name picks, the one it wears on every surface.
 const SKILL_ROW_MARK_SIZE = 28
@@ -195,12 +196,9 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
   }, [contextKey, refresh])
 
   const skills = useMemo(() => {
-    const needle = query.trim().toLowerCase()
     return result?.ok
       ? result.skills
-          .filter((skill) =>
-            `${skill.name} ${skill.description} ${skill.path} ${skill.origin}`.toLowerCase().includes(needle),
-          )
+          .filter((skill) => everyWordIn([skill.name, skill.description, skill.path, skill.origin], query))
           .sort((a, b) => Number(a.scope === 'global') - Number(b.scope === 'global') || a.name.localeCompare(b.name))
       : []
   }, [result, query])

@@ -18,6 +18,7 @@ import type {
 } from '../shared/conversation-index'
 import { firstMessageWords } from '../shared/agent-state'
 import { quotesToInlineText } from '../shared/chat-quotes'
+import { holdsEveryWord, readSearch, searchSnippet } from '../shared/text-search'
 import { copy } from '../shared/copy'
 
 // A chat's list of agents, their rows for the chat list, and search over what
@@ -58,8 +59,8 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const FOLD_ROWS = 512
 const MAX_HITS = 200
-// Search rows a query too short for the trigram index reads at a time.
-const SHORT_QUERY_PAGE = 256
+// Messages a search reads at a time.
+const SEARCH_PAGE = 256
 
 export class ConversationIndex {
   private queues = new Map<string, Promise<unknown>>()
@@ -112,54 +113,49 @@ export class ConversationIndex {
     input: ConversationSearchInput,
     options: { signal?: AbortSignal; onBatch?: (hits: ConversationSearchHit[]) => void } = {},
   ): Promise<ConversationSearchHit[]> {
-    const query = input.query.trim().toLowerCase().slice(0, 500)
+    const query = input.query.slice(0, 500)
+    const { words } = readSearch(query)
     requireWorkspace(input)
-    if (!query) return []
+    if (words.length === 0) return []
     // What came since the last listing is indexed first.
     await this.serialized(input, async () => {
       for (const log of await this.logsOf(input)) await this.catchUp(input, log)
     })
     options.signal?.throwIfAborted()
     const chat = chatOf(input)
-    // A trigram index finds three characters or more. A shorter query reads
-    // the chat's rows a page at a time, in the order hits are given, matched
-    // below with the same case folding as every hit is, until the hits are
-    // enough.
-    const pages =
-      [...query].length >= 3
-        ? (async function* (database: StudioDatabase) {
-            yield await database.all<Doc>(
-              `SELECT d.agent_id, d.turn_id, d.kind, d.seq, d.origin, d.body FROM chat_search
-               JOIN chat_search_docs d ON d.id = chat_search.rowid
-               WHERE chat_search MATCH ? AND d.chat_key = ? ORDER BY d.agent_id, d.seq, d.kind DESC LIMIT ?`,
-              [`"${query.replace(/"/g, '""')}"`, chat, MAX_HITS],
-            )
-          })(this.database)
-        : (async function* (database: StudioDatabase) {
-            const ids = await database.all<{ id: number }>(
-              'SELECT id FROM chat_search_docs WHERE chat_key = ? ORDER BY agent_id, seq, kind DESC',
-              [chat],
-            )
-            for (let at = 0; at < ids.length; at += SHORT_QUERY_PAGE) {
-              const page = ids.slice(at, at + SHORT_QUERY_PAGE).map((row) => row.id)
-              const rows = await database.all<Doc & { id: number }>(
-                `SELECT id, agent_id, turn_id, kind, seq, origin, body FROM chat_search_docs
-                 WHERE id IN (${page.map(() => '?').join(', ')})`,
-                page,
-              )
-              const byId = new Map(rows.map((row) => [row.id, row]))
-              yield page.flatMap((id) => byId.get(id) ?? [])
-            }
-          })(this.database)
+    // The index names the messages that hold every word of three characters or
+    // more, the shortest a trigram finds; with none that long, every message
+    // is named. The named are read a page at a time, in the order hits are
+    // given, and matched below in full, short words and phrases included,
+    // until the hits are enough.
+    const indexed = [...new Set(words.flatMap((word) => word.split(' ')))].filter((word) => [...word].length >= 3)
+    const ids = indexed.length
+      ? await this.database.all<{ id: number }>(
+          `SELECT d.id FROM chat_search JOIN chat_search_docs d ON d.id = chat_search.rowid
+           WHERE chat_search MATCH ? AND d.chat_key = ? ORDER BY d.agent_id, d.seq, d.kind DESC`,
+          [indexed.map((word) => `"${word.replace(/"/g, '""')}"`).join(' AND '), chat],
+        )
+      : await this.database.all<{ id: number }>(
+          'SELECT id FROM chat_search_docs WHERE chat_key = ? ORDER BY agent_id, seq, kind DESC',
+          [chat],
+        )
     const hits: ConversationSearchHit[] = []
     const pending: ConversationSearchHit[] = []
-    for await (const rows of pages) {
+    for (let at = 0; at < ids.length && hits.length < MAX_HITS; at += SEARCH_PAGE) {
+      const page = ids.slice(at, at + SEARCH_PAGE).map((row) => row.id)
+      const rows = await this.database.all<Doc & { id: number }>(
+        `SELECT id, agent_id, turn_id, kind, seq, origin, body FROM chat_search_docs
+         WHERE id IN (${page.map(() => '?').join(', ')})`,
+        page,
+      )
       options.signal?.throwIfAborted()
-      for (const row of rows) {
+      const byId = new Map(rows.map((row) => [row.id, row]))
+      for (const id of page) {
         if (hits.length >= MAX_HITS) break
-        const offset = row.body.toLowerCase().indexOf(query)
-        if (offset < 0) continue
-        const snippet = `${offset > 80 ? '…' : ''}${row.body.slice(Math.max(0, offset - 80), offset + query.length + 100)}${row.body.length > offset + query.length + 100 ? '…' : ''}`
+        const row = byId.get(id)
+        if (!row || !holdsEveryWord(row.body, query)) continue
+        const snippet = searchSnippet(row.body, query)
+        if (snippet === null) continue
         const hit: ConversationSearchHit = {
           agentId: row.agent_id,
           seq: row.seq,
@@ -174,7 +170,6 @@ export class ConversationIndex {
           options.signal?.throwIfAborted()
         }
       }
-      if (hits.length >= MAX_HITS) break
     }
     if (pending.length) options.onBatch?.(pending)
     return hits

@@ -23,6 +23,7 @@ import { chatReasoningEfforts } from "../../../../src/shared/chat-reasoning-effo
 import type { CliCatalogModel, CliReasoningLevel, CliRuntime } from "./launchLogic";
 import { copy } from "../../../../src/shared/copy";
 import { isRecord } from "../../../../src/shared/records";
+import { everyWordIn } from "../../../../src/shared/text-search";
 
 /** One catalog id as the picker reads it; the catalog's grouping fields where the desktop sent them. */
 export type PickerModel = {
@@ -392,16 +393,10 @@ export function visiblePickerRows(
   providers: readonly PickerProvider[],
   input: { filter: string | null; query: string },
 ): { rows: PickerRow[]; searching: boolean } {
-  const needle = input.query.trim().toLowerCase();
-  if (needle) {
+  if (input.query.trim()) {
     const rows = providers
       .flatMap((provider) => provider.rows)
-      .filter(
-        (row) =>
-          row.name.toLowerCase().includes(needle) ||
-          row.provider.toLowerCase().includes(needle) ||
-          (row.model ?? "").toLowerCase().includes(needle),
-      );
+      .filter((row) => everyWordIn([row.name, row.provider, row.model], input.query));
     return { rows, searching: true };
   }
   const provider = providers.find((entry) => entry.cli === input.filter) ?? providers[0];

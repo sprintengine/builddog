@@ -1,5 +1,6 @@
 import type { ConversationSearchHit } from '../../../../shared/conversation-index'
 import { copy } from '../../../../shared/copy'
+import { firstMatches, holdsPhrase, searchRanges } from '../../../../shared/text-search'
 
 // The line under a conversation the palette found by what was said in it: the
 // sentence that matched, cut so the match is on screen, and the parts of it
@@ -15,8 +16,8 @@ export const SNIPPET_LEAD_CHARS = 40
 
 /**
  * The snippet as one line with the match near its start, or null when the
- * text does not contain the query — the palette only ever shows a line that
- * says why the row is there.
+ * text does not hold every word of the query — the palette only ever shows a
+ * line that says why the row is there.
  *
  * Whitespace runs (a reply's paragraphs, a message's line breaks) read as one
  * space, the way a truncated line draws them anyway. An ellipsis says the
@@ -24,15 +25,13 @@ export const SNIPPET_LEAD_CHARS = 40
  * window the main process sent stopped before the message did.
  */
 export function shapeSnippet(raw: string, query: string): string | null {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return null
   let text = raw.replace(/\s+/gu, ' ').trim()
   const cutBefore = text.startsWith('…')
   const cutAfter = text.endsWith('…')
   if (cutBefore) text = text.slice(1).trimStart()
   if (cutAfter) text = text.slice(0, -1).trimEnd()
-  const at = text.toLowerCase().indexOf(needle)
-  if (at === -1) return null
+  const at = firstMatches(text, query)?.[0]?.start
+  if (at === undefined) return null
   let start = at > SNIPPET_LEAD_CHARS ? at - SNIPPET_LEAD_CHARS : 0
   if (start > 0) {
     // Start on a word, not inside one, when there is a break to start at.
@@ -45,20 +44,18 @@ export function shapeSnippet(raw: string, query: string): string | null {
 export type MatchSegment = { text: string; match: boolean }
 
 /**
- * The text split into the runs that are the query and the runs that are not,
- * case-insensitively, every occurrence. A text without the query is one plain
- * run, so a caller can always render the segments.
+ * The text split into the runs that are the query and the runs that are not:
+ * the phrase as typed where the text holds it, else each of its words, every
+ * occurrence. A text with none of them is one plain run, so a caller can
+ * always render the segments.
  */
 export function matchSegments(text: string, query: string): MatchSegment[] {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return [{ text, match: false }]
-  const haystack = text.toLowerCase()
   const segments: MatchSegment[] = []
   let from = 0
-  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + needle.length)) {
-    if (at > from) segments.push({ text: text.slice(from, at), match: false })
-    segments.push({ text: text.slice(at, at + needle.length), match: true })
-    from = at + needle.length
+  for (const { start, end } of searchRanges(text, query)) {
+    if (start > from) segments.push({ text: text.slice(from, start), match: false })
+    segments.push({ text: text.slice(start, end), match: true })
+    from = end
   }
   if (from < text.length || segments.length === 0) segments.push({ text: text.slice(from), match: false })
   return segments
@@ -67,21 +64,25 @@ export function matchSegments(text: string, query: string): MatchSegment[] {
 const FROM_RANK: Record<NonNullable<ConversationSearchHit['from']>, number> = { person: 0, agent: 1, studio: 2 }
 
 /**
- * The one message a conversation's row shows when several matched: what the
+ * The one message a conversation's row shows when several matched: one that
+ * holds the words side by side, as typed, then what the
  * person wrote before what the agent did — someone searching for a chat
  * remembers what they said in it — then the most recent. A hit from a host
  * that does not say who wrote it ranks with Studio's.
  */
-export function bestConversationHit<T extends Pick<ConversationSearchHit, 'seq' | 'from'>>(
+export function bestConversationHit<T extends Pick<ConversationSearchHit, 'seq' | 'from' | 'snippet'>>(
   hits: readonly T[],
+  query: string,
 ): T | null {
+  const rankOf = (hit: T): number =>
+    (holdsPhrase(hit.snippet, query) ? 0 : Object.keys(FROM_RANK).length) + FROM_RANK[hit.from ?? 'studio']
   let best: T | null = null
   for (const hit of hits) {
     if (!best) {
       best = hit
       continue
     }
-    const rank = FROM_RANK[hit.from ?? 'studio'] - FROM_RANK[best.from ?? 'studio']
+    const rank = rankOf(hit) - rankOf(best)
     if (rank < 0 || (rank === 0 && hit.seq > best.seq)) best = hit
   }
   return best

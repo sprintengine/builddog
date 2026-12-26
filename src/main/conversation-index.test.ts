@@ -389,3 +389,34 @@ test('search says who wrote each match, and reads past tool output it never pars
       [4, 'studio'],
     ])
   }))
+
+test('search finds every word in any order, short ones and accents included, and shows each', async () =>
+  fixture(async (key, path) => {
+    const said = async (query: string) => (await makeIndex().search({ ...key, query })).map((hit) => hit.seq)
+    await seedChatLog(
+      path,
+      key.workspaceRoot,
+      lines([
+        event(1, 'user_message', {
+          turnId: 'one',
+          text: `Fix it on the login page. ${'More. '.repeat(100)}The Café too.`,
+        }),
+        event(2, 'user_message', { turnId: 'two', text: 'The login works, I don’t know why' }),
+        event(3, 'user_message', { turnId: 'three', text: 'A login\nfix' }),
+      ]),
+    )
+    expect(await said('login fix')).toEqual([1, 3])
+    expect(await said('"login fix"')).toEqual([3])
+    expect(await said('it login')).toEqual([1])
+    expect(await said('dont')).toEqual([2])
+    expect(await said("don't login")).toEqual([2])
+    expect(await said('login "')).toEqual([1, 2, 3])
+    const [hit] = await makeIndex().search({ ...key, query: 'cafe login' })
+    expect(hit?.snippet).toMatch(/^Fix it on the login page\..* … .*Café too\.$/u)
+    // The index keeps up with a message that changes and one that goes.
+    await makeIndex().delete(key)
+    expect(await said('dont')).toEqual([])
+    await expect(
+      testChatDatabase().run("INSERT INTO chat_search (chat_search, rank) VALUES ('integrity-check', 1)"),
+    ).resolves.toBeDefined()
+  }))

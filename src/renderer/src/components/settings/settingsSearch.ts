@@ -14,6 +14,7 @@
 // not drawn on this machine (a macOS-only choice, a list still loading) is
 // simply not lit.
 import { copy } from '../../../../shared/copy'
+import { foldForSearch, readSearch } from '../../../../shared/text-search'
 
 const words = copy.settings
 
@@ -218,12 +219,9 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'advanced', label: words.logSettingsTab.log, terms: 'errors warnings diagnostics' },
 ]
 
-/** Lower case, without accents, with every run of other characters as one space. */
+/** As every search folds a text, with every run of other characters as one space. */
 function fold(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return foldForSearch(text)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 }
@@ -284,9 +282,11 @@ function rank(item: Prepared, query: string, tokens: ReadonlyArray<string>): num
  * and then lists what is inside it.
  */
 export function searchSettings(index: ReadonlyArray<Prepared>, query: string): SettingsSearchMatch[] {
-  const folded = fold(query)
+  const { phrase, words: typed } = readSearch(query)
+  const folded = fold(phrase)
   if (folded === '') return []
-  const tokens = folded.split(' ')
+  // A quoted phrase stays whole; a word such as "add-on" is found as its parts.
+  const tokens = typed.flatMap((word) => (word.includes(' ') ? [fold(word)] : fold(word).split(' ')))
   const found: Array<{ entry: SettingsSearchMatch; score: number; order: number }> = []
   index.forEach((item, order) => {
     if (!tokens.every((token) => item.label.includes(token) || item.rest.includes(token))) return

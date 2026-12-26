@@ -56,3 +56,13 @@ test('the answer stops at its limit, and at its time, and says so', async () => 
   assert.equal(slow.chats.length, 2)
   assert.equal(slow.truncated, true)
 })
+
+test('matches that hold the words as typed come first, before the rest are cut off', async () => {
+  const apart = Array.from({ length: CHAT_SEARCH_HIT_LIMIT }, (_, seq) => ({ ...hit(seq), snippet: 'fix the login' }))
+  const answer = await searchChatsHere('login fix', {
+    chats: () => [chat('a')],
+    search: async () => ({ ok: true, hits: [...apart, { ...hit(99), snippet: 'a login fix' }] }),
+  })
+  assert.equal(answer.chats[0]?.hits[0]?.seq, 99)
+  assert.equal(answer.chats[0]?.hits.length, CHAT_SEARCH_HIT_LIMIT)
+})

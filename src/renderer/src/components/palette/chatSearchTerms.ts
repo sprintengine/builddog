@@ -1,3 +1,4 @@
+import { everyWordIn, foldForSearch, readSearch } from '../../../../shared/text-search'
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import { remoteProjectName } from '../workspace/sidebar/folderGroups'
@@ -82,11 +83,8 @@ export function chatPullRequestShown(
   query: string,
 ): BranchPullRequest | null {
   if (pullRequests.length === 0) return null
-  const normalized = query.trim().toLowerCase()
-  const named = normalized
-    ? pullRequests.find((pullRequest) =>
-        pullRequestSearchTerms(pullRequest).some((term) => term.toLowerCase().includes(normalized)),
-      )
+  const named = query.trim()
+    ? pullRequests.find((pullRequest) => everyWordIn(pullRequestSearchTerms(pullRequest), query))
     : undefined
   return named ?? primaryPullRequest(pullRequests.filter((pullRequest) => pullRequest.state !== 'closed'))
 }
@@ -94,7 +92,8 @@ export function chatPullRequestShown(
 /**
  * Why a chat row is in the results when its title does not say: the pull
  * request whose title or number matched, the branch, or the folder — the
- * fields the row is searched by and never prints. Null when the title matched,
+ * fields the row is searched by and never prints. Of a query with some of its
+ * words in the title, it is where the others are. Null when the title matched,
  * or nothing the row could show did (a workspace type's search terms).
  *
  * A search for "wave" listed two chats whose titles had no "wave" in them and
@@ -105,19 +104,22 @@ export function chatMatchReason(
   chat: { name: string; folderPath: string | null; pullRequests: readonly BranchPullRequest[]; branch: string | null },
   query: string,
 ): { kind: 'pull-request' | 'branch' | 'folder'; text: string } | null {
-  const needle = query.trim().toLowerCase()
-  if (!needle || chat.name.toLowerCase().includes(needle)) return null
-  const pullRequest = chat.pullRequests.find((candidate) =>
-    pullRequestSearchTerms(candidate).some((term) => term.toLowerCase().includes(needle)),
-  )
+  const name = foldForSearch(chat.name)
+  const missing = readSearch(query).words.filter((word) => !name.includes(word))
+  if (missing.length === 0) return null
+  const holdsMissing = (fields: readonly string[]): boolean => {
+    const folded = fields.map(foldForSearch)
+    return missing.every((word) => folded.some((field) => field.includes(word)))
+  }
+  const pullRequest = chat.pullRequests.find((candidate) => holdsMissing(pullRequestSearchTerms(candidate)))
   if (pullRequest) {
     // The title is what was matched when it holds the word; otherwise the
     // number or the URL did, and the number is the short way to say so.
     const title = pullRequest.title?.trim()
     return { kind: 'pull-request', text: title ? `#${pullRequest.number} ${title}` : `#${pullRequest.number}` }
   }
-  if (chat.branch?.toLowerCase().includes(needle)) return { kind: 'branch', text: chat.branch }
-  if (chat.folderPath?.toLowerCase().includes(needle)) return { kind: 'folder', text: chat.folderPath }
+  if (chat.branch && holdsMissing([chat.branch])) return { kind: 'branch', text: chat.branch }
+  if (chat.folderPath && holdsMissing([chat.folderPath])) return { kind: 'folder', text: chat.folderPath }
   return null
 }
 
