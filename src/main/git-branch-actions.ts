@@ -451,7 +451,12 @@ export async function continueGitOperation(repoRoot: string, operation: GitRepoO
   if (!GIT_OPERATIONS.includes(operation)) {
     return gitRefusal(copy.main.gitBranchActions.noContinuableOperation)
   }
-  return runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV)
+  // A rebase of several commits stops again at the next one that conflicts.
+  return explainConflictStop(
+    repoRoot,
+    operation,
+    await runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV),
+  )
 }
 
 export async function abortGitOperation(repoRoot: string, operation: GitRepoOperation): Promise<GitCommandResult> {

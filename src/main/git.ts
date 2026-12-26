@@ -964,31 +964,38 @@ export async function getGitConflictFile(repoRoot: string, filePath: string): Pr
     getGitConflictStage(repoRoot, 3, file.relativePath),
   ])
 
-  let result = ''
-  try {
-    result = await readFile(toFilesystemPath(file.absolutePath), 'utf8')
-  } catch {
-    result = ''
-  }
-
   return {
     path: file.absolutePath,
     relativePath: file.relativePath,
     base,
     ours,
     theirs,
-    result,
+    result: await readWorkingText(file.absolutePath),
   }
 }
 
+/** A file's text in the working tree; empty when it is not there, as on the side of a conflict that deleted it. */
+const readWorkingText = (absolutePath: string): Promise<string> =>
+  readFile(toFilesystemPath(absolutePath), 'utf8').catch(() => '')
+
+/**
+ * Writes the answer to a conflict and stages it. `replaces` is what the person
+ * was looking at: a rebase that went on to its next commit, an agent or an
+ * editor can have put something else in the file since, and writing over that
+ * would drop it and mark it resolved in one step.
+ */
 export async function resolveGitConflict(
   repoRoot: string,
   filePath: string,
   content: string,
+  replaces?: string,
 ): Promise<GitCommandResult> {
   const file = repoFile(repoRoot, filePath)
   if (!file) {
     return gitRefusal(copy.main.git.fileIsOutsideTheGit)
+  }
+  if (replaces !== undefined && (await readWorkingText(file.absolutePath)) !== replaces) {
+    return { ...gitRefusal(copy.main.git.conflictedFileChanged), failureStep: 'reload' }
   }
 
   await writeFile(toFilesystemPath(file.absolutePath), content, 'utf8')
