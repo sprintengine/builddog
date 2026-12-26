@@ -6,7 +6,11 @@ import { schedulesApi } from '../../../studio/schedules'
 import { orThrow, reportDone, reportFailure } from '../../../utils/reportFailure'
 import { setScheduledAgentPaused } from '../../../utils/scheduledAgentsPause'
 import { confirmAction } from '../../actions/confirmAction'
-import { remoteScheduleActionWords, type RemoteScheduledMachine } from '../sidebar/useRemoteScheduledAgents'
+import {
+  refreshRemoteScheduledMachine,
+  remoteScheduleActionWords,
+  type RemoteScheduledMachine,
+} from '../sidebar/useRemoteScheduledAgents'
 
 // What a person can do to a scheduled agent, from its sidebar row and from the
 // Scheduled agents page: the same calls and the same words, on this computer or
@@ -17,14 +21,21 @@ const words = copy.workspace.scheduled.acts
 /** Where a scheduled agent runs: null for this computer. */
 export type ScheduledOn = RemoteScheduledMachine | null
 
-const askMachine = (machine: RemoteScheduledMachine, id: string, action: 'run' | 'pause' | 'resume' | 'delete') =>
-  pairedScheduledAgentAction(
+const askMachine = async (
+  machine: RemoteScheduledMachine,
+  id: string,
+  action: 'run' | 'pause' | 'resume' | 'delete',
+) => {
+  const answer = await pairedScheduledAgentAction(
     machine.connectionId
       ? { id: machine.connectionId, machineName: machine.machineName }
       : { route: machine.route, name: machine.machineName },
     id,
     action,
   )
+  if (answer.ok) refreshRemoteScheduledMachine(machine.route)
+  return answer
+}
 
 /** Starts a run now, paused or not. Its chat starts in the background, as every run's does. */
 export async function runScheduledAgentNow(on: ScheduledOn, agent: ScheduledAgentView): Promise<boolean> {

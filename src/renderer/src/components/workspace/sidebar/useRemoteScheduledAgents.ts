@@ -75,6 +75,18 @@ function publishRemoteScheduledMachines(machines: readonly RemoteScheduledMachin
   for (const listener of publishedListeners) listener()
 }
 
+// How the Scheduled section reads one machine's list again.
+let readMachineAgain: ((route: string) => void) | null = null
+
+/**
+ * Read one machine's schedules again now, by its route: after something was
+ * done to one there. The machine's own push says it too; this read is for a
+ * push that is missed, which would leave the row as it was until the next slow read.
+ */
+export function refreshRemoteScheduledMachine(route: string): void {
+  readMachineAgain?.(route)
+}
+
 function subscribePublishedMachines(listener: () => void): () => void {
   publishedListeners.add(listener)
   return () => {
@@ -135,11 +147,7 @@ export function useRemoteScheduledAgents({
   enabled: boolean
   /** The machines to list (`useEnvironments`, less any whose route is switched off here). */
   environments: readonly EnvironmentEntry[]
-}): {
-  machines: RemoteScheduledMachine[]
-  /** Read one machine's list again now, by its route. */
-  refresh: (route: string) => void
-} {
+}): { machines: RemoteScheduledMachine[] } {
   const [lists, setLists] = useState<
     ReadonlyMap<string, { agents: ScheduledAgentView[]; pausedAll: ScheduledAgentsPause | null; operate: boolean }>
   >(() => new Map())
@@ -254,5 +262,11 @@ export function useRemoteScheduledAgents({
     [lists, readable],
   )
   useEffect(() => publishRemoteScheduledMachines(machines), [machines])
-  return { machines, refresh: read }
+  useEffect(() => {
+    readMachineAgain = read
+    return () => {
+      if (readMachineAgain === read) readMachineAgain = null
+    }
+  }, [read])
+  return { machines }
 }
