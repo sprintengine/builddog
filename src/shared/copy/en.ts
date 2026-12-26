@@ -10498,6 +10498,7 @@ export const en = {
         allowCamera: 'Allow camera',
         openSettings: 'Open Settings',
         enterTheLinkInstead: 'Enter the link instead',
+        notAPairingCode: 'That isn’t a BuildDog pairing code. Point at the one in BuildDog → Settings → Remote access.',
         pointAtTheSquareIn: 'Point at the QR code in BuildDog → Settings → Remote access',
       },
       // mobile/src/features/pairing/PairingScreen.tsx
