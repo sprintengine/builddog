@@ -365,15 +365,14 @@ export function ConversationsScreen({
   // One line has no room for its machine, so it is named only where two machines
   // list a chat under one title, which would else be two rows alike.
   const twins = useMemo(() => {
-    // Under a project's header the machine is named already.
-    if (!lineDetail || !severalDesktops || view === "project" || lineDetail === "connection" || lineDetail === "both") return NO_TWINS;
+    if (!lineDetail || !severalDesktops || lineDetail === "connection" || lineDetail === "both") return NO_TWINS;
     const homes = new Map<string, Set<string>>();
     for (const row of rows) {
       const { title } = chatRowTitle(row);
       homes.set(title, (homes.get(title) ?? new Set()).add(row.deviceId));
     }
     return new Set([...homes].flatMap(([title, on]) => (on.size > 1 ? [title] : [])));
-  }, [lineDetail, rows, severalDesktops, view]);
+  }, [lineDetail, rows, severalDesktops]);
   const sections = useMemo<Section[]>(() => {
     const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery) || saidLines.has(rowKey(row)));
     // Sleeping chats leave the list for a Snoozed shelf at its foot, soonest
@@ -691,6 +690,8 @@ export function ConversationsScreen({
           const unreadable = offersMarkUnread(item);
           const asleep = section.key === "snoozed";
           const snoozable = !asleep && snoozeOffered(item);
+          // A project's header names its machine; the Snoozed shelf has no such header.
+          const machineUnsaid = view !== "project" || asleep;
           return (
             <ChatRow
               asleep={asleep}
@@ -704,14 +705,13 @@ export function ConversationsScreen({
               onSwiping={setSwiping}
               onWake={asleep && item.snoozable ? wake : undefined}
               lineDetail={lineDetail}
-              nameMachine={twins.has(chatRowTitle(item).title)}
+              nameMachine={machineUnsaid && twins.has(chatRowTitle(item).title)}
               query={saidLines.has(rowKey(item)) ? trimmed : undefined}
               row={item}
               said={saidLines.get(rowKey(item))}
               settled={section.key === "earlier"}
               showConnection={view !== "connection" || asleep}
-              // A project's header names its machine; the Snoozed shelf has no such header.
-              showDesktop={severalDesktops && (view !== "project" || asleep)}
+              showDesktop={severalDesktops && machineUnsaid}
               showProject={view !== "project" || asleep}
               state={chatRowState(item.thread, {
                 now,
