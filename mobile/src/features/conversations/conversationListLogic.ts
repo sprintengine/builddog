@@ -146,6 +146,8 @@ export interface ChatProjectGroup {
   projectHue: number | null;
   /** The "No project" group, which wears that mark rather than a folder. */
   projectless?: boolean;
+  /** The desktop it is on. */
+  desktopName: string;
   rows: ChatListRow[];
 }
 
@@ -167,6 +169,7 @@ export function groupChatsByProject(rows: readonly ChatListRow[], now: number): 
         key,
         projectName: row.projectName ?? copy.phone.conversations.conversationListLogic.other,
         projectHue: row.projectHue ?? null,
+        desktopName: row.desktopName,
         ...(row.projectless ? { projectless: true } : {}),
         rows: [],
       };
@@ -208,6 +211,8 @@ export function chatConnection(row: Pick<ChatListRow, "deviceId" | "desktopName"
 export interface ChatConnectionGroup {
   key: string;
   name: string;
+  /** The desktop that the machine belongs to, where it is not the desktop itself. */
+  desktopName: string | null;
   rows: ChatListRow[];
 }
 
@@ -222,7 +227,7 @@ export function groupChatsByConnection(rows: readonly ChatListRow[], now: number
     const { key, name } = chatConnection(row);
     const group = groups.get(key);
     if (group) group.rows.push(row);
-    else groups.set(key, { key, name, rows: [row] });
+    else groups.set(key, { key, name, desktopName: key === row.deviceId ? null : row.desktopName, rows: [row] });
   }
   return groupsInOrder(groups, now);
 }

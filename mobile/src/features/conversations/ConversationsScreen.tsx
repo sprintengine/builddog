@@ -84,6 +84,8 @@ type Section = {
   hue?: number | null;
   /** The "No project" group, which wears that mark. */
   projectless?: boolean;
+  /** The desktop that the group is on, said where chats come from more than one. */
+  on?: string | null;
   /** A group in the Connection view: the machine's mark, or null for a desktop, which wears the remote mark. */
   connection?: { mark: MachineMarkView | null };
   data: ChatListRow[];
@@ -334,6 +336,7 @@ export function ConversationsScreen({
           title: group.projectName,
           hue: group.projectHue,
           projectless: group.projectless,
+          on: streamingDesktops > 1 ? group.desktopName : null,
           data: group.rows,
         })),
         ...shelf,
@@ -345,6 +348,7 @@ export function ConversationsScreen({
           key: `connection-${group.key}`,
           title: group.name,
           connection: { mark: chatHostMark(group.rows[0]?.thread.host) },
+          on: streamingDesktops > 1 ? group.desktopName : null,
           data: group.rows,
         })),
         ...shelf,
@@ -366,7 +370,7 @@ export function ConversationsScreen({
       ...(earlier.length ? [{ key: "earlier", title: appCopy.phone.conversations.conversationsScreen.earlier, data: earlier }] : []),
       ...shelf,
     ];
-  }, [now, deferredQuery, rows, shelfOpen, view]);
+  }, [now, deferredQuery, rows, shelfOpen, streamingDesktops, view]);
 
   const open = useCallback(
     (row: ChatListRow) => {
@@ -647,12 +651,13 @@ export function ConversationsScreen({
               open={section.shelf.open}
             />
           ) : section.connection ? (
-            <ConnectionHeader count={section.data.length} mark={section.connection.mark} name={section.title ?? ""} />
+            <ConnectionHeader count={section.data.length} mark={section.connection.mark} name={section.title ?? ""} on={section.on} />
           ) : view === "project" ? (
             <ProjectHeader
               count={section.data.length}
               hue={section.hue ?? null}
               name={section.title ?? "Other"}
+              on={section.on}
               projectless={section.projectless === true}
             />
           ) : section.title ? (
@@ -1411,32 +1416,38 @@ function ShelfHeader({ count, open, onToggle }: { count: number; open: boolean; 
 }
 
 /** A connection's or a project's header: its mark, its name, and how many chats. */
-function GroupHeader({ name, mark, ink, count }: { name: string; mark: ReactNode; ink?: string; count: number }) {
+function GroupHeader({ name, on, mark, ink, count }: { name: string; on?: string | null; mark: ReactNode; ink?: string; count: number }) {
   const styles = useThemedStyles(createStyles);
   return (
-    <View accessibilityLabel={`${name}, ${count} ${count === 1 ? "chat" : "chats"}`} accessibilityRole="header" style={styles.projectHeader}>
+    <View accessibilityLabel={[name, on, `${count} ${count === 1 ? "chat" : "chats"}`].filter(Boolean).join(", ")} accessibilityRole="header" style={styles.projectHeader}>
       {mark}
       <Text numberOfLines={1} style={[styles.projectHeaderText, ink ? { color: ink } : styles.connectionHeaderText]}>
         {name}
       </Text>
+      {on ? (
+        <Text numberOfLines={1} style={[styles.projectCount, styles.groupOn]}>
+          {on}
+        </Text>
+      ) : null}
       <Text style={styles.projectCount}>{count}</Text>
     </View>
   );
 }
 
 /** A desktop or machine in the Connection view: its mark in its colour (a desktop wears the remote mark). */
-function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMarkView | null; count: number }) {
+function ConnectionHeader({ name, on, mark, count }: { name: string; on?: string | null; mark: MachineMarkView | null; count: number }) {
   return (
     <GroupHeader
       count={count}
       mark={mark ? <MachineGlyph colour={mark.colour} kind={mark.kind} size={iconSize.sm} /> : <RemoteMachineGlyph size={iconSize.sm} />}
       name={name}
+      on={on}
     />
   );
 }
 
 /** A project in the project view: its folder in its hue. */
-function ProjectHeader({ name, hue, count, projectless }: { name: string; hue: number | null; count: number; projectless: boolean }) {
+function ProjectHeader({ name, on, hue, count, projectless }: { name: string; on?: string | null; hue: number | null; count: number; projectless: boolean }) {
   const { colors, isDark } = useTheme();
   const ink = projectHueColor(hue, isDark ? "dark" : "light") ?? colors.textMuted;
   return (
@@ -1445,6 +1456,7 @@ function ProjectHeader({ name, hue, count, projectless }: { name: string; hue: n
       ink={ink}
       mark={projectless ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={ink} size={iconSize.sm} />}
       name={name}
+      on={on}
     />
   );
 }
@@ -1670,6 +1682,7 @@ const createStyles = (theme: Theme) => {
       paddingVertical: space.md,
       marginBottom: space.md,
     },
+    groupOn: { flexShrink: 1 },
     swatches: {
       flexDirection: "row",
       flexWrap: "wrap",
