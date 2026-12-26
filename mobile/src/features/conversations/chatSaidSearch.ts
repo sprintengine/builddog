@@ -26,7 +26,7 @@ export interface SaidSearch {
   found: ReadonlyMap<string, readonly Hit[]>;
   /** A machine has yet to answer. */
   searching: boolean;
-  /** Machines were asked, and none could say. */
+  /** No machine could say: none answered, or none was there to ask. */
   failed: boolean;
 }
 
@@ -41,35 +41,46 @@ const SAID_SEARCH_MAX_CHARS = 200;
 const NOTHING_ASKED: SaidSearch = { query: "", found: new Map(), searching: false, failed: false };
 
 /**
- * Ask every place at once, saying what is known after each answer. A place
- * that cannot answer costs its own chats only. Nothing is said once the
- * returned stop is called.
+ * One search, saying what is known after each answer. `ask` puts it to every
+ * place at once, and again to the ones that have joined since: a desktop that
+ * connects while the words stand in the box is searched too. A place that
+ * cannot answer costs its own chats only. Nothing is said once stopped.
  */
-export function searchSaid(places: readonly SaidPlace[], query: string, onAnswer: (search: SaidSearch) => void): () => void {
+export function searchSaid(query: string, onAnswer: (search: SaidSearch) => void): { ask(places: readonly SaidPlace[]): void; stop(): void } {
   let live = true;
-  let waiting = places.length;
+  let waiting = 0;
   let answered = 0;
+  let begun = false;
+  const asked = new Set<string>();
   const found = new Map<string, readonly Hit[]>();
-  const say = () =>
-    onAnswer({ query, found: new Map(found), searching: waiting > 0, failed: waiting === 0 && places.length > 0 && answered === 0 });
-  if (places.length === 0) say();
-  for (const place of places) {
-    void place
-      .search(query)
-      .catch(() => null)
-      .then((answer) => {
-        if (!live) return;
-        waiting -= 1;
-        if (answer?.ok) {
-          answered += 1;
-          for (const chat of answer.data?.chats ?? [])
-            found.set(chatWorkspaceKey({ deviceId: place.deviceId, thread: { workspaceId: chat.workspaceId } }), chat.hits);
-        }
-        say();
-      });
-  }
-  return () => {
-    live = false;
+  const say = () => onAnswer({ query, found: new Map(found), searching: waiting > 0, failed: waiting === 0 && answered === 0 });
+  return {
+    ask(places) {
+      const joined = places.filter((place) => !asked.has(place.deviceId));
+      waiting += joined.length;
+      // A search just begun leaves what an earlier keystroke found on show.
+      if (begun ? joined.length : !joined.length) say();
+      begun = true;
+      for (const place of joined) {
+        asked.add(place.deviceId);
+        void place
+          .search(query)
+          .catch(() => null)
+          .then((answer) => {
+            if (!live) return;
+            waiting -= 1;
+            if (answer?.ok) {
+              answered += 1;
+              for (const chat of answer.data?.chats ?? [])
+                found.set(chatWorkspaceKey({ deviceId: place.deviceId, thread: { workspaceId: chat.workspaceId } }), chat.hits);
+            }
+            say();
+          });
+      }
+    },
+    stop() {
+      live = false;
+    },
   };
 }
 
@@ -98,9 +109,10 @@ export function saidLineOf(row: ChatListRow, search: SaidSearch, query: string):
 export function useSaidSearch(places: readonly SaidPlace[], query: string): SaidSearch {
   const [search, setSearch] = useState<SaidSearch>(NOTHING_ASKED);
   // Read when a search starts: a desktop coming back makes a new list, which
-  // does not ask everything again.
+  // asks only the ones that were not there before.
   const latest = useRef(places);
   latest.current = places;
+  const running = useRef<ReturnType<typeof searchSaid> | null>(null);
   const asked = query.trim().slice(0, SAID_SEARCH_MAX_CHARS);
   const asks = asked.length >= SAID_SEARCH_MIN_CHARS;
   useEffect(() => {
@@ -108,16 +120,21 @@ export function useSaidSearch(places: readonly SaidPlace[], query: string): Said
       setSearch(NOTHING_ASKED);
       return;
     }
-    let stop: (() => void) | null = null;
     // What an earlier keystroke found stays up until this one's first answer.
     setSearch((current) => ({ ...current, searching: true, failed: false }));
     const timer = setTimeout(() => {
-      stop = searchSaid(latest.current, asked, setSearch);
+      running.current = searchSaid(asked, setSearch);
+      running.current.ask(latest.current);
     }, SAID_SEARCH_PAUSE_MS);
     return () => {
       clearTimeout(timer);
-      stop?.();
+      running.current?.stop();
+      running.current = null;
     };
   }, [asked, asks]);
+  const placeIds = places.map((place) => place.deviceId).join("\n");
+  useEffect(() => {
+    running.current?.ask(latest.current);
+  }, [placeIds]);
   return search;
 }
