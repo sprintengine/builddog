@@ -2943,6 +2943,8 @@ export const en = {
         codexStoppedAtTheGoals: 'Codex stopped because the goal used up its token budget.',
         use: (app: unknown) => `Use ${app}`,
         codexHitAnErrorAnd: (message: unknown) => `Codex hit an error and is retrying: ${message}`,
+        mcpServerLeftOut: (name: string) =>
+          `Your Codex settings already have an MCP server named “${name}”, of another kind. Codex uses that one, and the one you added in BuildDog is left out. Rename one of them to use both.`,
         codexsMCPServerDidNot: (name: unknown, error: string) =>
           `Codex's MCP server “${name}” did not start${error ? `: ${error}` : '.'}`,
       },
