@@ -1,7 +1,13 @@
 import { EventEmitter } from 'node:events'
 import { expect, test } from 'vitest'
 
-import { guardUnsavedFiles, registerUnsavedFilesIpc, unsavedFiles, type LosesUnsavedFiles } from './unsaved-files'
+import {
+  guardUnsavedFiles,
+  mayCloseWindow,
+  registerUnsavedFilesIpc,
+  unsavedFiles,
+  type LosesUnsavedFiles,
+} from './unsaved-files'
 
 let nextId = 1
 
@@ -49,6 +55,7 @@ function openWindow(options: { quitting?: boolean } = {}) {
     },
   })
   return {
+    win: win as never,
     leave,
     done,
     asked,
@@ -86,6 +93,22 @@ test('a reload after a close that something else held back is asked about as a r
   await settle()
   expect(win.asked).toEqual([{ files: ['a.ts'], loses: 'reload' }])
   await win.answer(true)
+})
+
+test('a window asked about before its close begins is not asked about again as it closes', async () => {
+  const win = openWindow()
+  expect(await mayCloseWindow(win.win)).toBe(true)
+  win.report(['a.ts'])
+  const kept = mayCloseWindow(win.win)
+  await win.answer(false)
+  expect(await kept).toBe(false)
+  const closes = mayCloseWindow(win.win)
+  expect(await mayCloseWindow(win.win)).toBe(false)
+  await win.answer(true)
+  expect(await closes).toBe(true)
+  win.leave('close')
+  await settle()
+  expect([win.asked.length, win.done]).toEqual([2, ['close']])
 })
 
 test('nothing is asked once the files are saved, or while the app quits', async () => {
