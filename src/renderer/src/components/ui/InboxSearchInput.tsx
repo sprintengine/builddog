@@ -2,6 +2,7 @@ import React from 'react'
 
 import { CloseGlyph, SearchGlyph } from './CommonGlyphs'
 import { FOCUS_RING_CLASS, FOCUS_RING_WITHIN_INPUT_CLASS } from './tokens'
+import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
 
 // InboxSearchInput — the 28 px search input used at the top of inbox-style
@@ -82,7 +83,7 @@ export function InboxSearchInput({
         // the same press. Chromium's native search-clear does the clearing but
         // leaves the event unconsumed — this makes both halves deterministic.
         onKeyDown={(event) => {
-          if (event.key !== 'Escape' || value === '') return
+          if (event.key !== 'Escape' || value === '' || isImeKey(event)) return
           event.preventDefault()
           onChange('')
         }}

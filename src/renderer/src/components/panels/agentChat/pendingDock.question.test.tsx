@@ -197,3 +197,14 @@ test('a half-answered question keeps its answers while its chat is away, and onl
   await act(async () => root!.render(card('w1:a1')))
   expect(checked()).toBeUndefined()
 })
+
+test('the Enter that confirms a composed word in Safari does not send the answer', async () => {
+  const onAnswer = vi.fn()
+  await mount(scale, onAnswer)
+  await press('3')
+  await type(field('Which scale?')!, '大きい')
+  await press('Enter', { keyCode: 229 } as KeyboardEventInit)
+  expect(onAnswer).not.toHaveBeenCalled()
+  await press('Enter')
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which scale?': '大きい' })
+})

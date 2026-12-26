@@ -178,7 +178,7 @@ function ArrivalAnnouncement({ text }: { text: string }) {
 // A card's keys: Enter answers yes, Escape no, and `others` are the card's own.
 function cardKeys(busy: boolean, accept: () => void, refuse: () => void, others: Record<string, () => void> = {}) {
   return (event: React.KeyboardEvent): void => {
-    if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (busy || event.defaultPrevented || isImeKey(event)) return
     // Buttons own Enter themselves; the card shortcut is only for its empty
     // focus target, so Deny or a menu trigger can never bubble into approval.
     if (event.key === 'Enter' && event.target !== event.currentTarget) return

@@ -77,3 +77,13 @@ test('with nothing to step to, the step buttons are disabled', async () => {
   expect(host!.querySelector<HTMLButtonElement>('button[aria-label="Next match"]')!.disabled).toBe(true)
   expect(host!.querySelector<HTMLButtonElement>('button[aria-label="Close find"]')!.disabled).toBe(false)
 })
+
+test('the Enter and Escape of an input method neither step nor close', async () => {
+  const { props, press } = await mount()
+  // Safari's: no longer composing, but still the input method's key.
+  await press('Enter', { keyCode: 229 } as KeyboardEventInit)
+  await press('Enter', { isComposing: true })
+  await press('Escape', { keyCode: 229 } as KeyboardEventInit)
+  expect(props.onNext).not.toHaveBeenCalled()
+  expect(props.onClose).not.toHaveBeenCalled()
+})

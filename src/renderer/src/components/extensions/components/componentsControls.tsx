@@ -55,6 +55,7 @@ import {
   withoutContextMenu,
   type MenuTrigger,
 } from './componentsMenu'
+import { isImeKey } from '../../../utils/imeKey'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -323,7 +324,7 @@ export function InputView({ node }: Props): JSX.Element {
         type={node.props.type === 'password' ? 'password' : node.props.type === 'search' ? 'search' : 'text'}
         {...field}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit(event)
+          if (event.key === 'Enter' && !isImeKey(event)) submit(event)
         }}
       />
     </Labelled>

@@ -32,6 +32,7 @@ import { OverlaySurfaceContext } from './overlaySurface'
 import { TruncatedText } from './TruncatedText'
 import { FOCUS_RING_INSET_CLASS, OVERLAY_SHELL_CLASS, overlayWidthStyle, type OverlayWidth } from './tokens'
 import { copy } from '../../../../shared/copy'
+import { isImeKey } from '../../utils/imeKey'
 
 type ModalProps = {
   open: boolean
@@ -215,7 +216,7 @@ export function Modal({
       // stacked over this one (a confirm) takes it before this one does.
       // Marking it handled here keeps the dialog below from taking the same
       // press once this one has gone.
-      if (event.key === 'Escape' && !event.defaultPrevented && !modalSurfaceAbove(ref.current)) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !isImeKey(event) && !modalSurfaceAbove(ref.current)) {
         event.preventDefault()
         onClose()
       }

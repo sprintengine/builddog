@@ -461,6 +461,7 @@ import { buildModelGroups } from './agentChat/modelGroups'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 import { customAgentCli } from '../../../../shared/custom-agents'
+import { isImeKey } from '../../utils/imeKey'
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -6576,7 +6577,7 @@ function ConversationChatBodyAt({
                     onSelectionChange={moveComposerCaret}
                     onContextMenu={(event, field) => void openComposerMenu(event, field)}
                     onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing) return
+                      if (isImeKey(event)) return
                       if (contextPicker.handleKeyDown(event)) return
                       // Paste with Shift keeps a long paste as words. Read here,
                       // since a Mac hands the page no paste for this chord.
