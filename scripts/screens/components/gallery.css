@@ -1,0 +1,34 @@
+/* The sheet that the specimens lie on, and nothing about the specimens. The
+   app's own sheet stops the page from scrolling, which would cut a long one. */
+html:has(.gallery-sheet),
+html:has(.gallery-sheet) body,
+html:has(.gallery-sheet) #root {
+  height: auto;
+  overflow: visible;
+}
+/* The size that most of the app's text has. A component that sets none takes it
+   from where it is, and the browser's own size is nowhere in the app. */
+body {
+  background: var(--bg-surface);
+  font-size: var(--text-body);
+}
+.gallery-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px 32px;
+  padding: 24px;
+}
+.gallery-sheet figure {
+  max-width: 100%;
+  margin: 0;
+}
+.gallery-sheet figcaption {
+  margin-bottom: 8px;
+  color: var(--text-subtle);
+  font: 11px/1.3 var(--sem-font-family-mono);
+}
+.gallery-cell {
+  position: relative;
+  max-width: 100%;
+}

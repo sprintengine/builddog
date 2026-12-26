@@ -2267,6 +2267,10 @@ their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/wo
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in
 `src/renderer/src/components/ui/`. Lints: `scripts/lint-design-tokens.mjs` and the others `npm run lint` runs.
+Pictures of every primitive in its variants and states, light and dark: `scripts/screens/components.mjs`, with what
+each is shown as in `scripts/screens/components/specimens/`, the check that none is left out in
+`scripts/check-components.mjs`, and the nightly comparison in `.github/workflows/nightly-screens.yml`. Tests:
+`scripts/screens/component-coverage.test.mjs`.
 
 **Scroll bars** (every scrolling area in a window, the web client and the embed): a bar is drawn only while its area
 scrolls, and under the pointer or while it is dragged. `src/renderer/src/utils/scrollbarReveal.ts` stamps

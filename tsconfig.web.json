@@ -13,6 +13,8 @@
     "packages/agent-sdk/src/protocol.ts",
     "packages/agent-sdk/src/runtime.ts",
     "src/renderer/src/**/*",
+    // The shared components as the nightly pictures them (scripts/screens/components.mjs).
+    "scripts/screens/components/**/*",
     // The web client's window.api is built from the preload's own api modules
     // (src/renderer/src/web/createWebApi.ts), with the IPC router swapped for
     // the browser's at build time.
