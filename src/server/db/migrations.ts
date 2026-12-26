@@ -319,34 +319,24 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
   {
     id: 14,
     name: 'chat-search-folded',
-    // The search index again, made from the same messages, folding what the
-    // search folds (`shared/text-search.ts`): accents by its tokenizer, and
-    // apostrophes by leaving them out of what it is given. The view is what
-    // the index reads its text through.
-    up: (db) => {
-      const said = (body: string) => `replace(replace(replace(replace(${body}, '''', ''), '’', ''), '‘', ''), 'ʼ', '')`
+    // The search index again, empty, for messages folded as searches are. It
+    // is filled once the server is up (`chat-search.ts`), never here, because a
+    // long history takes minutes. It keeps no copy of what it is given.
+    up: (db) =>
       db.exec(`
         DROP TRIGGER chat_search_docs_added;
         DROP TRIGGER chat_search_docs_removed;
         DROP TRIGGER chat_search_docs_changed;
         DROP TABLE chat_search;
-        CREATE VIEW chat_search_said AS SELECT id, ${said('body')} AS body FROM chat_search_docs;
         CREATE VIRTUAL TABLE chat_search USING fts5(
-          body, content = 'chat_search_said', content_rowid = 'id', tokenize = 'trigram remove_diacritics 1'
+          body, content = '', contentless_delete = 1, tokenize = 'trigram case_sensitive 1'
         );
-        CREATE TRIGGER chat_search_docs_added AFTER INSERT ON chat_search_docs BEGIN
-          INSERT INTO chat_search (rowid, body) VALUES (new.id, ${said('new.body')});
-        END;
         CREATE TRIGGER chat_search_docs_removed AFTER DELETE ON chat_search_docs BEGIN
-          INSERT INTO chat_search (chat_search, rowid, body) VALUES ('delete', old.id, ${said('old.body')});
+          DELETE FROM chat_search WHERE rowid = old.id;
         END;
-        CREATE TRIGGER chat_search_docs_changed AFTER UPDATE ON chat_search_docs BEGIN
-          INSERT INTO chat_search (chat_search, rowid, body) VALUES ('delete', old.id, ${said('old.body')});
-          INSERT INTO chat_search (rowid, body) VALUES (new.id, ${said('new.body')});
-        END;
-        INSERT INTO chat_search (chat_search) VALUES ('rebuild');
-      `)
-    },
+        CREATE TABLE chat_search_fill (next INTEGER NOT NULL);
+        INSERT INTO chat_search_fill SELECT id FROM chat_search_docs ORDER BY id DESC LIMIT 1;
+      `),
   },
 ]
 

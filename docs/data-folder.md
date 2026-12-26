@@ -75,7 +75,10 @@ the project's store (`<store>/<chat>/<agent>`): its events by sequence number,
 a merged run of streamed text as one row, and its commands' receipts, each
 command one transaction. The chat list's row for each log and the search index
 (full text, by trigram, without accents or apostrophes, over what people said and
-agents replied, whole chats included) are folded from its events and kept beside them. A chat moved to
+agents replied, whole chats included) are folded from its events and kept beside them. The index holds
+each message folded as a search is. When an update makes the index again, the server fills it in the
+background after it has started, the newest messages first, and a search reads the ones still missing
+themselves (`src/server/db/chat-search.ts`). A chat moved to
 another project has its rows renamed with its folder. Pictures, plans and
 handoff notes stay files in the chat's folder.
 

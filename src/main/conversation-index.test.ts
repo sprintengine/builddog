@@ -420,3 +420,33 @@ test('search finds every word in any order, short ones and accents included, and
       testChatDatabase().run("INSERT INTO chat_search (chat_search, rank) VALUES ('integrity-check', 1)"),
     ).resolves.toBeDefined()
   }))
+
+test('search finds words whose letters carry marks, in Russian, Ukrainian and Greek', async () =>
+  fixture(async (key, path) => {
+    const messages = ['Это мой чай, пойдём ещё раз', 'Їжак і ґанок, йод', 'Καλημέρα, ο κόσμος ΟΔΟΣ']
+    await seedChatLog(
+      path,
+      key.workspaceRoot,
+      lines(messages.map((text, index) => event(index + 1, 'user_message', { turnId: `t${index}`, text }))),
+    )
+    const said = async (query: string) => (await makeIndex().search({ ...key, query })).map((hit) => hit.seq)
+    for (const word of ['мой', 'МОЙ', 'чай', 'ещё', 'еще', 'пойдём']) expect(await said(word), word).toEqual([1])
+    for (const word of ['їжак', 'Їжак', 'ґанок', 'йод']) expect(await said(word), word).toEqual([2])
+    for (const word of ['καλημέρα', 'καλημερα', 'κόσμος', 'κοσμοσ', 'οδός']) expect(await said(word), word).toEqual([3])
+  }))
+
+test('a reply that grows is found by its new words and its old ones', async () =>
+  fixture(async (key, path) => {
+    const said = async (query: string) => (await makeIndex().search({ ...key, query })).map((hit) => hit.snippet)
+    await seedChatLog(
+      path,
+      key.workspaceRoot,
+      lines([
+        event(1, 'user_message', { turnId: 'one', text: 'Go' }),
+        event(2, 'content_delta', { turnId: 'one', text: 'First half' }),
+      ]),
+    )
+    expect(await said('first')).toEqual(['First half'])
+    await appendEvents(key, path, [event(3, 'content_delta', { turnId: 'one', text: ' and second' })])
+    expect(await said('second first')).toEqual(['First half and second'])
+  }))
