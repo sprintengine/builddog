@@ -5,7 +5,7 @@ import {
   shapeSnippet,
   snippetSpeaker,
   SNIPPET_LEAD_CHARS,
-} from './conversationSnippet'
+} from './conversation-snippet'
 
 test('a snippet starts near its match, on a word, and says where it was cut', () => {
   const before = 'So we have a bunch of pull requests open and I think we should look at them first before'

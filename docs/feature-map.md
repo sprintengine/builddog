@@ -1098,7 +1098,10 @@ folded, and the runs to mark. The palette ranks with it in `src/renderer/src/com
 was said is found by each machine's own server (`conversation.searchChats`: `src/main/automation/conversation-search.ts`
 over `src/main/conversation-index.ts`, whose index folds the same way since the `chat-search-folded` migration), asked
 of every connected machine by `src/renderer/src/components/palette/conversationHistoryProvider.ts` and drawn by
-`src/renderer/src/components/palette/conversationSnippet.ts`. Tests: `src/shared/text-search.test.ts`,
+`src/shared/conversation-snippet.ts`. The phone's list asks the same of every desktop and machine it reaches
+(`mobile/src/features/conversations/chatSaidSearch.ts`) and shows the line under the chats found that way. Tests:
+`src/shared/text-search.test.ts`, `src/shared/conversation-snippet.test.ts`,
+`mobile/src/features/conversations/chatSaidSearch.regression.test.js`,
 `src/main/conversation-index.test.ts`, `src/renderer/src/components/commandPaletteSearch.test.ts`,
 `src/renderer/src/components/palette/conversationHistoryProvider.test.ts`.
 

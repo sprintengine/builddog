@@ -6619,7 +6619,7 @@ export const en = {
     layoutTemplateCommands: {
       applyLayout: (name: string) => `Apply layout: ${name}`,
     },
-    // src/renderer/src/components/palette/conversationSnippet.ts
+    // src/shared/conversation-snippet.ts
     conversationSnippet: {
       you: 'You',
       agent: 'Agent',
@@ -9816,7 +9816,7 @@ export const en = {
         snoozed: 'Snoozed',
         earlier: 'Earlier',
         needsYou: 'Needs you',
-        searchChatsByTitleProject: 'Search chats by title, project or machine',
+        searchChatsByTitleProject: 'Search chats by title, project, machine or what was said',
         searchChats: 'Search chats',
         scheduledAgents: 'Scheduled agents',
         noticesOpen: (noticeCount: unknown) => `Notices, ${noticeCount} open`,
@@ -9854,6 +9854,9 @@ export const en = {
         loadingChats: 'Loading chats…',
         noMachineIsAnswering: 'Can’t reach any of your machines. Pull down to try again.',
         noChatsMatch: (query: string) => `No chats match “${query}”.`,
+        noChatNamesMatch: (query: string) =>
+          `No chat names match “${query}”. Couldn't search the messages. Check that your desktop is on and connected.`,
+        searchingMessages: 'Searching messages',
         noChatsYetStartOne: 'No chats yet. Start one with New.',
         noChatsYetStartOne2: 'No chats yet. Start one in BuildDog on your desktop and it appears here.',
         inAWorktree2: 'in a worktree',

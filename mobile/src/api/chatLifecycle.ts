@@ -4,6 +4,7 @@ import {
   STUDIO_CHAT_MOVE_ANSWER_MS,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_CHAT_REST_SEEN_CAPABILITY,
+  type StudioChatSearchAnswer,
   type StudioChatSeen,
 } from "../../../packages/studio-protocol/src/public";
 import { copy } from "../../../src/shared/copy";
@@ -33,6 +34,8 @@ import type { ApiResult } from "./types";
 /** A settle waits on the desktop writing the chat's state; a visit is a stamp and no more. */
 export const CONVERSATION_SETTLE_TIMEOUT_MS = 10_000;
 export const CONVERSATION_VISIT_TIMEOUT_MS = 5_000;
+/** A search of what was said: the desktop reads for up to eight seconds, then answers with what it has. */
+export const CONVERSATION_SEARCH_TIMEOUT_MS = 12_000;
 
 export interface SettledConversation {
   workspaceId: string;
@@ -92,6 +95,8 @@ export interface ChatLifecycleApi {
    * `.setAutoCompact`, `.rename`). Answers whether the desktop took it.
    */
   change(workspaceId: string, change: ChatChange): Promise<ApiResult<{ workspaceId: string }>>;
+  /** What was said in the chats that the desktop lists (`conversation.searchChats`), as its own palette finds it. */
+  searchChats(query: string): Promise<ApiResult<StudioChatSearchAnswer>>;
 }
 
 /** One change to a chat's marks, switches or name, from its row's sheet. */
@@ -190,5 +195,6 @@ export function createChatLifecycleApi(
       }, CONVERSATION_SETTLE_TIMEOUT_MS);
       return about(workspaceId, done, () => ({}));
     },
+    searchChats: (query) => ask((client) => client.rpc["conversation.searchChats"]({ query }), CONVERSATION_SEARCH_TIMEOUT_MS),
   };
 }

@@ -11,7 +11,7 @@ import { SkillMark } from '../ui/SkillMark'
 import { TruncatedText } from '../ui/TruncatedText'
 import { chatMatchReason, chatPullRequestShown, type EnvironmentChatFacts } from './chatSearchTerms'
 import { ConversationResultRow } from './ConversationResultRow'
-import { shapeSnippet, snippetSpeaker } from './conversationSnippet'
+import { shapeSnippet, snippetSpeaker } from '../../../../shared/conversation-snippet'
 import { PALETTE_ROW_ICON_SIZE } from './extensionsProvider'
 import type { PaletteCommand, PaletteRowMark } from './paletteProvider'
 

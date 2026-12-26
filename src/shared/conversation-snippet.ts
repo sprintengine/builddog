@@ -1,6 +1,6 @@
-import type { ConversationSearchHit } from '../../../../shared/conversation-index'
-import { copy } from '../../../../shared/copy'
-import { firstMatches, holdsPhrase, searchRanges } from '../../../../shared/text-search'
+import type { ConversationSearchHit } from './conversation-index'
+import { copy } from './copy'
+import { firstMatches, holdsPhrase, searchRanges } from './text-search'
 
 // The line under a conversation the palette found by what was said in it: the
 // sentence that matched, cut so the match is on screen, and the parts of it
@@ -22,9 +22,10 @@ export const SNIPPET_LEAD_CHARS = 40
  * Whitespace runs (a reply's paragraphs, a message's line breaks) read as one
  * space, the way a truncated line draws them anyway. An ellipsis says the
  * text was cut: in front when it starts mid-message, at the end when the
- * window the main process sent stopped before the message did.
+ * window the main process sent stopped before the message did. `lead` is for
+ * a line narrower than the palette's, the phone's.
  */
-export function shapeSnippet(raw: string, query: string): string | null {
+export function shapeSnippet(raw: string, query: string, lead = SNIPPET_LEAD_CHARS): string | null {
   let text = raw.replace(/\s+/gu, ' ').trim()
   const cutBefore = text.startsWith('…')
   const cutAfter = text.endsWith('…')
@@ -32,7 +33,7 @@ export function shapeSnippet(raw: string, query: string): string | null {
   if (cutAfter) text = text.slice(0, -1).trimEnd()
   const at = firstMatches(text, query)?.[0]?.start
   if (at === undefined) return null
-  let start = at > SNIPPET_LEAD_CHARS ? at - SNIPPET_LEAD_CHARS : 0
+  let start = at > lead ? at - lead : 0
   if (start > 0) {
     // Start on a word, not inside one, when there is a break to start at.
     const space = text.indexOf(' ', start)

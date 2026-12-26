@@ -9,6 +9,7 @@ import {
   type ConversationUsageLimitSnapshot,
 } from "../../../packages/conversation-protocol/src/public";
 import { quoteToken } from "../../../src/shared/chat-quotes";
+import { holdsEveryWord } from "../../../src/shared/text-search";
 import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 
 // The conversation the screenshot harness opens. EXPO_PUBLIC_VERIFY_CONVERSATION
@@ -354,6 +355,12 @@ export const fakeLifecycleApi: ChatLifecycleApi = {
     if (until === null) snoozedUntil.delete(workspaceId);
     else snoozedUntil.set(workspaceId, until);
     return { ok: true, data: { workspaceId, snoozedUntil: until } };
+  },
+  async searchChats(query) {
+    const text = "Swap the mark on the pinned row: I think the giraffe icon reads better than the arrow.";
+    const hits = holdsEveryWord(text, query) ? [{ agentId: "agent-docs", seq: 3, snippet: text, from: "person" as const }] : [];
+    const chats = hits.length ? [{ workspaceId: "ws-docs", chatTitle: "Docs", hits, count: hits.length }] : [];
+    return { ok: true, data: { chats, truncated: false } };
   },
   async move(workspaceId, folder) {
     return { ok: true, data: { workspaceId, folderPath: folder, project: folder } };

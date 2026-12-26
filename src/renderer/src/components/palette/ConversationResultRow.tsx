@@ -3,7 +3,7 @@ import React, { type JSX } from 'react'
 import type { PullRequestState } from '../../../../shared/git/pull-request'
 import { FolderTypeIcon } from '../AppIcons'
 import { PullRequestGlyph } from '../ui/PullRequestGlyph'
-import { matchSegments } from './conversationSnippet'
+import { matchSegments } from '../../../../shared/conversation-snippet'
 import { copy } from '../../../../shared/copy'
 
 /**

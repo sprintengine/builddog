@@ -25,6 +25,15 @@ export default [
     shows: 'Fix the flaky pairing test',
   },
   {
+    name: 'home-search-said',
+    ...from,
+    run: async (phone) => {
+      await phone.tap('Search chats')
+      await phone.type('Search chats by title', 'icon giraffe')
+    },
+    shows: 'giraffe',
+  },
+  {
     name: 'home-search-nothing',
     ...from,
     run: async (phone) => {

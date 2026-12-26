@@ -1,5 +1,5 @@
 import type { MeshConversationSearchResult } from '../../../../shared/tailnet-mesh'
-import { bestConversationHit } from './conversationSnippet'
+import { bestConversationHit } from '../../../../shared/conversation-snippet'
 import type { PaletteCommand, PaletteResultProvider, PaletteRowMark } from './paletteProvider'
 
 export const CONVERSATION_SEARCH_MIN_QUERY = 2
