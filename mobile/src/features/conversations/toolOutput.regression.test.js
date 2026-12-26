@@ -185,7 +185,7 @@ test("each kind of step reads as itself", () => {
   assert.equal(toolOutputView(tool("Read", { file_path: "/r/a.ts" }), null).view.kind, "read");
   assert.equal(toolOutputView(tool("Edit", { file_path: "/r/a.ts", old_string: "a", new_string: "b" }), null).view.edits.length, 1);
   const search = toolOutputView(tool("Grep", { pattern: "queue", path: "src" }, { output: "src/a.ts\nsrc/b.ts" }), null).view;
-  assert.deepEqual(JSON.parse(JSON.stringify(search)), { kind: "matches", heading: "queue in src", output: "src/a.ts\nsrc/b.ts", empty: "No matches" });
+  assert.deepEqual(JSON.parse(JSON.stringify(search)), { kind: "matches", heading: "queue in src", output: "src/a.ts\nsrc/b.ts", empty: "Nothing matches" });
   assert.equal(toolOutputView(tool("Glob", { pattern: "**/*.ts" }), null).view.heading, "**/*.ts");
   assert.equal(toolOutputView(tool("WebFetch", { url: "https://example.test/a" }), null).view.heading, "https://example.test/a");
   const todo = toolOutputView(tool("TodoWrite", { todos: [{ content: "one", status: "completed" }, { content: "two", status: "in_progress" }, { content: "" }] }), null).view;
