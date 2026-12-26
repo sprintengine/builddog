@@ -67,6 +67,8 @@ state indicator — the visible popup is the state.
 | Hover | Border lifts to `border.strong`, value to `text.primary` — no background change |
 | Open | Popup visible; the trigger does not restyle — the popup is the signal |
 | Focus | `focus.ring` outline at `focus.ring-offset`, on `:focus-visible` only |
+| Invalid | `status.danger` border, hover included, from `aria-invalid` — as the input's |
+| Long value | Cut in the control, whole on hover. The control never grows past its place |
 | Disabled | 45% opacity, `not-allowed` cursor |
 | Placeholder | No selection yet: value in `text.muted` |
 | Option active | `bg.hover`, label lifts to `text.primary` — pointer and keyboard share it |

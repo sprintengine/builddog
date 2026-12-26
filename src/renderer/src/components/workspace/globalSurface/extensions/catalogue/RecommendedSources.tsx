@@ -147,6 +147,7 @@ export function RecommendedSources({
       />
       {failure ? (
         <InlineNotice
+          noAction="control-beside"
           tone="error"
           title={appCopy.workspace.globalSurface.extensions.catalogue.recommendedSources.thatSourceWasNotAdded}
           hint={failure.message}

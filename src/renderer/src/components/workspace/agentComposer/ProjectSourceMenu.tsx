@@ -16,6 +16,8 @@ import {
   SlidingMenuRow,
   Tooltip,
   type SlidingMenuPage,
+  EmptyState,
+  LoadingLine,
 } from '../../ui'
 import { FolderTypeIcon, NoProjectGlyph } from '../../AppIcons'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../shared/projectless-chats'
@@ -637,9 +639,11 @@ export function CloneStep({
             )
           })}
           {matches.length === 0 ? (
-            <p className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
-              {github.loading ? words.loadingYourRepositories : words.noneOfYoursMatch}
-            </p>
+            github.loading ? (
+              <LoadingLine place="menu" label={words.loadingYourRepositories} />
+            ) : (
+              <EmptyState density="menu" title={words.noneOfYoursMatch} />
+            )
           ) : null}
         </div>
       ) : null}

@@ -43,7 +43,7 @@ export const MENU_LIST_CLASS = 'py-1 text-meta text-[color:var(--text-default)]'
  * A standalone menu surface: overlay chrome plus the list. For a menu that is
  * not hosted in a `Popover` — today only the pointer-positioned `ContextMenu`.
  */
-export const MENU_SURFACE_CLASS = `${OVERLAY_SURFACE_CLASS} ${MENU_LIST_CLASS}`
+export const MENU_SURFACE_CLASS = `menu-enter ${OVERLAY_SURFACE_CLASS} ${MENU_LIST_CLASS}`
 
 /**
  * Everything a row is made of EXCEPT its cross-axis alignment: the inset, the

@@ -215,6 +215,7 @@ export function SubagentEndNotice({
       : presented.sentence
   return (
     <InlineNotice
+      noAction="control-beside"
       tone="error"
       title={title}
       hint={sentence}

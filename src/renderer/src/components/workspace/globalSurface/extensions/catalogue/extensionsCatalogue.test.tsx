@@ -739,13 +739,13 @@ test('extensionsCatalogue', async () => {
       const toggle = container.querySelector('p[role="status"] button[aria-expanded]') as HTMLButtonElement | null
       assert.ok(toggle, 'the causes sit behind a disclosure')
       assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'closed until asked')
-      const details = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
-      assert.ok(details?.hasAttribute('hidden'), 'and the details are hidden with it')
+      const details = () => document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+      assert.equal(details(), null, 'and the details are not drawn until then')
       await act(async () => {
         toggle.click()
       })
       assert.equal(toggle.getAttribute('aria-expanded'), 'true')
-      assert.equal(details?.hasAttribute('hidden'), false)
+      assert.ok(details())
       assert.ok(
         text().includes('1 is left for later syncs. Without a GitHub token, each sync reads about 20 repositories.'),
         'the one a later scan will read says what holds it back',
@@ -802,6 +802,9 @@ test('extensionsCatalogue', async () => {
         tabNamed('acme/hub')?.click()
       })
       await settle()
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('p[role="status"] button[aria-expanded]')?.click()
+      })
       assert.ok(
         text().includes('Without a GitHub token, each sync reads about 20 repositories.'),
         'the advice survives a status call that threw',
@@ -1321,7 +1324,10 @@ test('extensionsCatalogue', async () => {
       })
       await settle()
       assert.ok(scanCalls.includes(LATE_SOURCE.id), 'selecting the tab is what starts the read')
-      assert.ok(lateText().includes('Reading late/plugins…'), 'the tab says it is reading')
+      assert.ok(
+        lateContainer.querySelector('[role="status"][aria-label="Reading late/plugins…"]') !== null,
+        'the tab says it is reading',
+      )
       assert.equal(dialog(), null, 'nothing has opened yet')
       assert.equal(lateText().includes('can’t be opened'), false, 'and nothing has been declared missing')
     })

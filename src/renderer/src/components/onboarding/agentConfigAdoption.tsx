@@ -1,5 +1,5 @@
 import type { AgentConfigAdoptionResult } from '../../../../shared/workspace'
-import { LifecycleGlyph, Spinner } from '../ui'
+import { LifecycleGlyph, LoadingLine } from '../ui'
 import { copy } from '../../../../shared/copy'
 
 // Shared, store-free helpers for the first-run config adoption so the rule and
@@ -57,12 +57,7 @@ export function AgentConfigAdoptionStatus({ adoption }: { adoption: AgentConfigA
   if (!adoption) return null
 
   if (adoption.status === 'adopting') {
-    return (
-      <div className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
-        <Spinner className="icon-sm shrink-0" />
-        {copy.onboarding.agentConfigAdoption.bringingOverYourExistingSetup}
-      </div>
-    )
+    return <LoadingLine place="bare" label={copy.onboarding.agentConfigAdoption.bringingOverYourExistingSetup} />
   }
 
   if (adoption.status === 'failed') {

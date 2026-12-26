@@ -7,7 +7,7 @@ import { useWorkspaceStore, workspaceRegistryReady } from '../../../../store/wor
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../../shared/workspace'
 import { useWindowPageVisible } from '../../../../utils/windowActivity'
-import { ContextMenu, EmptyState, MenuDivider, MenuItem, Spinner, Tabs, TabsScroller } from '../../../ui'
+import { ContextMenu, EmptyState, MenuDivider, MenuItem, Tabs, TabsScroller, LoadingOverlay } from '../../../ui'
 import { ToastRegion } from '../../../ui/ToastRegion'
 import { TITLE_BAR_HEIGHT, TRAFFIC_LIGHT_INSET } from '../../AppTitleBar'
 import { WindowControls } from '../../WindowControls'
@@ -401,10 +401,7 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
             />
           </PaneHostContext.Provider>
         ) : (
-          <div className="flex h-full items-center justify-center gap-2 text-body text-[color:var(--text-muted)]">
-            <Spinner />
-            {appCopy.workspace.pane.popout.panePopOutWindow.loading}
-          </div>
+          <LoadingOverlay label={appCopy.workspace.pane.popout.panePopOutWindow.loading} />
         )}
       </div>
       {tabMenu ? (

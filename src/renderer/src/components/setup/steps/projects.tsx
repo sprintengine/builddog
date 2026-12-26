@@ -6,8 +6,9 @@ import { normalizeFolderKey } from '../../../../../shared/project-hue'
 import { normalizeRecentWorkspaceFolders } from '../../../store/slices/settingsSlice'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { basename } from '../../../utils/paths'
-import { ChevronDownIcon, FolderPlusIcon, GitBranchGlyph } from '../../AppIcons'
+import { FolderPlusIcon, GitBranchGlyph } from '../../AppIcons'
 import { CardButton } from '../../ui/CardButton'
+import { Chevron } from '../../ui/Disclosure'
 import { LinkButton } from '../../ui/LinkButton'
 import { RowButton } from '../../ui/RowButton'
 import { SetupCard, SetupGlyphTile, SetupProblem, SetupRow, SetupTick } from '../parts'
@@ -160,11 +161,7 @@ function ProjectsBody() {
                 {scan.status === 'loading' ? words.foundLooking : words.foundCount(found.length)}
               </span>
             </span>
-            <ChevronDownIcon
-              className={`size-icon-sm shrink-0 transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none ${
-                showFound ? 'rotate-180' : ''
-              }`}
-            />
+            <Chevron open={showFound} rest="down" className="size-icon-sm" />
           </RowButton>
           {showFound
             ? found.map((folder) => {

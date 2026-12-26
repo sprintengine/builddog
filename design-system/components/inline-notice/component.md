@@ -78,7 +78,14 @@ reporting the same condition say it with the same shape.
   workspace", not the writer's internal state. The hint carries the one fact
   the screen cannot show.
 - Danger notices end in a recovery action. If no recovery exists, the honest
-  action is navigation — "Open settings", "View log" — not nothing.
+  action is navigation — "Open settings", "View log" — not nothing. The types
+  hold this: an error takes an `action`, or says in `noAction` why it has none
+  (`control-beside`, `retries-itself`, `words-say`, `nothing-helps`).
+- "Try again" is the kit's `RetryButton`, so it has one size and one wording.
+- In a menu or a picker, a failure is a **menu notice** (`ui/MenuNotice`): the
+  same glyph, one line, and Try again as a link beside it. A box there would be
+  a card in a card.
+- Long words and paths wrap inside the notice.
 - Scope it where the state lives: beside the failed form, at the top of the
   degraded section — not hoisted to the panel edge (that is the banner's job)
   and not floated over content (that is a toast's).

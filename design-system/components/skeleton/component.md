@@ -20,6 +20,11 @@ blocks that imply data is coming.
 |---|---|---|
 | Block | `.ds-skeleton` | yes — one ghost block; size comes from the consumer |
 
+**Skeleton rows** (`SkeletonRows`) are the kit's ready-made list: one or two
+lines a row, with or without a square before them. Use them for the first read of
+a list whose rows have a known shape; on a refresh, keep the rows that are there.
+They wait 160ms before they show and say in `label` what is being read.
+
 That is the whole component. Rows, cards, and columns of blocks are the
 consumer's composition, sized to the real content's dimensions — a skeleton
 that does not match what replaces it causes the reflow it exists to prevent.

@@ -284,9 +284,12 @@ would have chosen. A second consumer, or a second field, is a modal.
 | Entering    | An 8px rise-and-fade at `motion.duration.normal` / `motion.ease.standard` — a _just-changed_ motion composing the sanctioned pair, removed under reduced motion |
 | Resting     | Static; no pulse, no progress ring counting down the dismissal                                                                                                  |
 | Busy action | The app-update toast: the pressed button disabled with a spinner while the work it started runs (above)                                                         |
-| Dismissed   | Removed. No exit animation: leaving quietly is the whole job                                                                                                    |
+| Dismissed | Fades out over `motion.duration.fast`, and the toasts that stay slide to their new places; both removed under reduced motion |
 
 ## Usage
+
+**Clear of the message box.** In a chat the region stands above the message box
+and its Send button, never over them.
 
 **One region, one corner.** All toasts stack in a single `.ds-toast-region`
 — bottom-trailing, newest at the bottom, `space.sm` apart. Two corners
@@ -340,7 +343,7 @@ staying the toast's alone.
 - The dismiss button carries `aria-label="Dismiss"` and pads its 10px glyph
   out to `size.hit-target-min` with a transparent hit area — the glyph
   shrinks, the target does not.
-- The entrance animation honours `prefers-reduced-motion: reduce`.
+- Entering, leaving and re-stacking all honour `prefers-reduced-motion: reduce`.
 - Every toast holds its clock while hovered or focused, so an assistive-tech user navigating into
   one is never raced by a timer.
 

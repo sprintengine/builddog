@@ -91,7 +91,7 @@ export function InlineDiff({ edit, onOpen }: { edit: ConversationEdit; onOpen?: 
               return (
                 <div
                   key={index}
-                  className={`ds-inline-diff__line${added ? ' ds-inline-diff__line--added' : removed ? ' ds-inline-diff__line--removed' : ''}`}
+                  className={`ds-inline-diff__line${added ? ' ds-inline-diff__line--added' : removed ? ' ds-inline-diff__line--removed' : line.startsWith('\\') ? ' text-[color:var(--text-subtle)]' : ''}`}
                 >
                   {line[0]}
                   {renderDiffTokens(highlighted.get(`${hunkIndex}:${index}`) ?? [{ content: line.slice(1) }], parts)}

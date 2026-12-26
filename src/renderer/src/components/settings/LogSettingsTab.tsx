@@ -29,6 +29,7 @@ import {
   SegmentedControl,
   type OverflowMenuItem,
 } from '../ui'
+import { Disclosure } from '../ui/Disclosure'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 import { settingsPagePartId } from './settingsSections'
 import { copy } from '../../../../shared/copy'
@@ -264,23 +265,23 @@ function LogRow({
           </span>
         </span>
       </RowButton>
-      {open ? <LogRowDetails id={detailsId} entry={entry} actions={resolveActions(entry)} /> : null}
+      <Disclosure open={open} id={detailsId}>
+        <LogRowDetails entry={entry} actions={resolveActions(entry)} />
+      </Disclosure>
     </li>
   )
 }
 
 function LogRowDetails({
-  id,
   entry,
   actions,
 }: {
-  id: string
   entry: AppNotification
   actions: ResolvedNotificationAction[]
 }): JSX.Element {
   return (
     // Indented to the message column, so what opens reads as part of the row.
-    <div id={id} className="pb-3 pl-[calc(16rem+2.25rem+1rem)] pr-4">
+    <div className="pb-3 pl-[calc(16rem+2.25rem+1rem)] pr-4">
       {entry.details ? (
         <pre className="mb-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-well)] px-2.5 py-2 font-mono text-micro leading-snug text-[color:var(--text-default)]">
           {entry.details}

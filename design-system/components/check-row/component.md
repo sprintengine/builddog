@@ -222,6 +222,10 @@ elements, and the row would move under the pointer.
 
 ## Accessibility
 
+- `resting` decides how a selected row is drawn, so a row given both is the
+  quieter one and is still announced as selected.
+- One ring on a described row: the row's, following the list's corners.
+
 - The row is a `<div role="option">`, never a `<button>` — so the box may sit inside it, and so the list
   can be one tab stop.
 - **The list is one tab stop** — in a grouped list, the `role="group"` that

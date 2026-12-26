@@ -17,6 +17,7 @@ import {
   Switch,
   type AccessItem,
   type OverflowMenuItem,
+  Heading,
 } from '../ui'
 import { extensionHookApprovalLines } from '../../../../../packages/extension-sdk/src/hooks'
 import { agentContributionLines, type ExtensionContribution } from './extensionContributions'
@@ -89,7 +90,13 @@ export type ExtensionDetailsProps = {
 }
 
 function DetailsHeading({ children }: { children: React.ReactNode }): JSX.Element {
-  return <h4 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{children}</h4>
+  return (
+    <div className="mb-1.5">
+      <Heading step="group" level={4}>
+        {children}
+      </Heading>
+    </div>
+  )
 }
 
 /**
@@ -353,7 +360,12 @@ export function ExtensionRow({
         />
       </div>
       {notice ? (
-        <InlineNotice tone={notice.tone ?? 'error'} action={notice.action} className="col-span-2 col-start-2 mt-2.5">
+        <InlineNotice
+          noAction="control-beside"
+          tone={notice.tone ?? 'error'}
+          action={notice.action}
+          className="col-span-2 col-start-2 mt-2.5"
+        >
           {notice.text}
         </InlineNotice>
       ) : null}

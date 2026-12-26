@@ -157,7 +157,10 @@ function ConfirmDialog({
         <ModalBody>
           <div className="text-body leading-5 text-[color:var(--text-default)]">{body}</div>
         </ModalBody>
-      ) : null}
+      ) : (
+        // No body: the question still needs its space above the answers.
+        <div className="h-3" />
+      )}
       <ModalFooter>
         <ModalButton type="button" onClick={onCancel} disabled={pending}>
           {cancelLabel}

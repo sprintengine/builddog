@@ -240,7 +240,9 @@ export function Select<V extends string = string>({
       onOpenChange={setOpen}
       ariaLabel={ariaLabel}
       popupRole="listbox"
-      className={className}
+      // The trigger's wrapper gives way inside its row, so a long value cuts off
+      // in the control rather than pushing the control out of its card.
+      className={['min-w-0 max-w-full', className ?? ''].join(' ')}
       surfaceAs="ul"
       surfaceClassName={`max-h-[240px] min-w-[var(--popover-trigger-width)] ${MENU_LIST_CLASS}`}
       // Focus stays on the trigger; what opening does is show the active option.
@@ -267,18 +269,21 @@ export function Select<V extends string = string>({
           onKeyDown={onKey}
           style={selectedTone ? { backgroundColor: TONE_SOFT_VAR[selectedTone] } : undefined}
           className={[
-            'interactive inline-flex w-full items-center justify-between gap-2',
+            'interactive inline-flex w-full max-w-full items-center justify-between gap-2',
             SIZE[size],
             triggerMinWidthClassName,
             'rounded-sm border text-left',
             selectedTone
               ? 'border-transparent'
               : 'control-lift border-[color:var(--border-default)] bg-[color:var(--composer-surface)] text-[color:var(--text-default)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-strong)]',
+            // The invalid edge, as `Input` draws it, hover included.
+            'aria-invalid:border-[color:var(--tone-error)] aria-invalid:hover:border-[color:var(--tone-error)]',
             'disabled:cursor-not-allowed disabled:opacity-45',
             FOCUS_RING_CLASS,
           ].join(' ')}
         >
           <span
+            title={selectedItem?.label}
             className={['min-w-0 flex-1 truncate', !selectedItem ? 'text-[color:var(--text-muted)]' : ''].join(' ')}
             style={selectedTone ? { color: TONE_COLOR_VAR[selectedTone] } : undefined}
           >

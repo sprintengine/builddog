@@ -24,6 +24,9 @@ import { Spinner } from './Spinner'
 import { SkillMark } from './SkillMark'
 import { TruncatedText } from './TruncatedText'
 import { ScrollArea } from './ScrollArea'
+import { EmptyState } from './EmptyState'
+import { LoadingLine } from './LoadingLine'
+import { MenuNotice } from './MenuNotice'
 import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy } from '../../../../shared/copy'
@@ -52,6 +55,8 @@ export type SkillInventoryState = {
   skills: WorkspaceSkill[]
   loading: boolean
   error: string | null
+  /** Asks again after `error`. */
+  retry?: () => void
 }
 
 type LoadedInventory = { skills: WorkspaceSkill[]; error: string | null }
@@ -213,6 +218,8 @@ export function useWorkspaceSkills(
   // answer is not "nothing matches", and a type-ahead mounted on a token
   // already typed (`/back` pasted) would read it so and close.
   const [state, setState] = useState<SkillInventoryState>({ skills: [], loading: active, error: null })
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((count) => count + 1), [])
   useEffect(() => {
     if (!active) return
     let cancelled = false
@@ -233,8 +240,8 @@ export function useWorkspaceSkills(
     return () => {
       cancelled = true
     }
-  }, [active, pluginId, workspaceRoot])
-  return state
+  }, [active, pluginId, workspaceRoot, attempt])
+  return useMemo(() => ({ ...state, retry }), [state, retry])
 }
 
 function matchesQuery(skill: WorkspaceSkill, normalized: string): boolean {
@@ -338,11 +345,13 @@ function SkillList({
   activeIndex,
   installingId,
   onPick,
+  onRetry,
   onActiveIndexChange,
 }: {
   groups: SkillGroups
   loading: boolean
   error: string | null
+  onRetry?: () => void
   query: string
   activeIndex: number
   installingId: string | null
@@ -363,25 +372,19 @@ function SkillList({
   )
 
   if (loading && groups.flat.length === 0) {
-    return (
-      <div className="flex items-center gap-2 px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
-        <Spinner />
-        {copy.ui.skillPickerPopover.loadingSkills}
-      </div>
-    )
+    return <LoadingLine place="menu" label={copy.ui.skillPickerPopover.loadingSkills} />
   }
   if (error) {
-    return (
-      <div className="px-2.5 py-3 text-meta text-[color:var(--tone-error)]" role="status">
-        {error}
-      </div>
-    )
+    return <MenuNotice onRetry={onRetry}>{error}</MenuNotice>
   }
   if (groups.flat.length === 0) {
     return (
-      <div className="px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
-        {query.trim() ? copy.ui.skillPickerPopover.noSkillsMatch(query.trim()) : copy.ui.skillPickerPopover.noSkillsYet}
-      </div>
+      <EmptyState
+        density="menu"
+        title={
+          query.trim() ? copy.ui.skillPickerPopover.noSkillsMatch(query.trim()) : copy.ui.skillPickerPopover.noSkillsYet
+        }
+      />
     )
   }
 
@@ -641,6 +644,8 @@ export const InlineSkillPicker = forwardRef<
             activeIndex={clampedActive}
             installingId={installingId}
             onPick={(skill) => void pick(skill)}
+            // An install that failed is retried from its own row.
+            onRetry={actionError ? undefined : inventory.retry}
             onActiveIndexChange={setActiveIndex}
           />
         </div>

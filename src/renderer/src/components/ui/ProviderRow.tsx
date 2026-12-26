@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { ChevronDownGlyph } from './CommonGlyphs'
+import { Chevron, Disclosure } from './Disclosure'
 import { StatusDot } from './StatusDot'
 import { Switch } from './Switch'
 import { FOCUS_RING_CLASS, type StatusTone } from './tokens'
@@ -180,7 +180,7 @@ export function ProviderRow({
             aria-hidden="true"
             data-health={health}
             className={[
-              'absolute -left-1 -top-1 flex size-2.5 items-center justify-center rounded-full',
+              'absolute -left-1 -top-1 flex size-3 items-center justify-center rounded-full',
               // Tracks the fill the face will actually take. A face that no
               // longer paints a hover fill must not ring its dot in the hover
               // colour either, or the keyline halos on a surface-coloured row.
@@ -189,7 +189,7 @@ export function ProviderRow({
               inCard ? DOT_GROUND_RESTING_CARD : DOT_GROUND_RESTING,
             ].join(' ')}
           >
-            <StatusDot tone={health} size={10} />
+            <StatusDot tone={health} size={12} />
           </span>
         ) : null}
       </span>
@@ -224,7 +224,7 @@ export function ProviderRow({
             </span>
           ) : null}
         </span>
-        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)]">
+        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
           {stateLine}
         </span>
       </span>
@@ -301,9 +301,7 @@ export function ProviderRow({
                 className={`interactive grid size-[var(--hit-target-min)] place-items-center rounded-[var(--radius-xs)] text-[color:var(--text-subtle)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
               >
                 {/* One mark turning, not two glyphs, so the eye tracks one object. */}
-                <ChevronDownGlyph
-                  className={`size-icon-xs transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-                />
+                <Chevron open={open} rest="down" />
               </button>
             ) : null}
             {switchable ? (
@@ -330,11 +328,9 @@ export function ProviderRow({
           the detail starts on the same left edge as the name above it. In a
           card the inset is 16px, so the same sum is 50px.
           design-tokens-allow: alignment — the detail's left edge is the name's (inset + 22px mark + 12px gap), structure not rhythm */}
-      {open ? (
-        <div id={detailId} className={inCard ? 'pb-3 pl-[50px] pr-4' : 'pb-3 pl-11 pr-2.5'}>
-          {children}
-        </div>
-      ) : null}
+      <Disclosure open={open} id={detailId} className={inCard ? 'pb-3 pl-[50px] pr-4' : 'pb-3 pl-11 pr-2.5'}>
+        {children}
+      </Disclosure>
     </Host>
   )
 }

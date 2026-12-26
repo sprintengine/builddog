@@ -210,7 +210,7 @@ function RoutineEditor({
         onChange={(picked) => setCron(picked.cron)}
       />
       {problem ? (
-        <InlineNotice tone="error">
+        <InlineNotice noAction="control-beside" tone="error">
           {words.routineNotSaved}. {problem}
         </InlineNotice>
       ) : null}

@@ -2,7 +2,7 @@ import { useChatAddress } from './chatMemory'
 import { chatMemoryKey } from './chatMemoryKeys'
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { GhostButton, InlineNotice, SendButton, SendGlyph, Spinner } from '../../ui'
+import { GhostButton, InlineNotice, SendButton, SendGlyph, LoadingLine } from '../../ui'
 import { COMPOSER_SURFACE_CLASS, FOCUS_RING_INSET_CLASS, FOCUS_RING_WITHIN_EDITOR_CLASS } from '../../ui/tokens'
 import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -234,15 +234,14 @@ function LaneBody({
             ) : (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-meta text-[color:var(--text-muted)]">
                 {!session.hydrated && !session.error ? (
-                  <span className="flex items-center gap-2" role="status">
-                    <Spinner />
-                    {copy.panels.agentChat.laneChatView.readingTheChat}
-                  </span>
+                  <LoadingLine place="bare" label={copy.panels.agentChat.laneChatView.readingTheChat} />
                 ) : session.error ? (
                   <InlineNotice
                     tone="error"
                     title={copy.panels.agentChat.laneChatView.couldnTReadThisChat}
+                    hint={copy.ui.retryButton.triesItself}
                     detail={session.error}
+                    noAction="retries-itself"
                   />
                 ) : session.hasMore ? (
                   <GhostButton
@@ -470,6 +469,7 @@ function SentNote({
   if (outcome?.state === 'refused')
     return (
       <InlineNotice
+        noAction="control-beside"
         tone="error"
         title={copy.panels.agentChat.laneChatView.itDidNotReachThe}
         detail={outcome.why}

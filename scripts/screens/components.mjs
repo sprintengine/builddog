@@ -40,6 +40,7 @@ import react from '@vitejs/plugin-react'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
 
+import { escapesOf } from './components/escapes.mjs'
 import { writeReport } from './report.mjs'
 import { stopMotion } from './ui.mjs'
 
@@ -219,6 +220,21 @@ async function take(page, step) {
   await page.waitForTimeout(300)
 }
 
+/** Each child that passes the edge of what holds it, by the cell that it is in. */
+async function escapes(page, specimen) {
+  return page.evaluate(
+    ({ source, sheet }) => {
+      const escapesOf = new Function(`return ${source}`)()
+      const roots = sheet ? [...document.querySelectorAll('.gallery-cell')] : [document.body]
+      return roots.flatMap((root) => {
+        const label = root.previousElementSibling?.textContent
+        return escapesOf(root).map((line) => (label ? `${label}: ${line}` : line))
+      })
+    },
+    { source: escapesOf.toString(), sheet: !specimen.steps },
+  )
+}
+
 /** The picture, once two in a row are the same: a highlighter or a menu can still be on its way. */
 async function settledPicture(shown) {
   let last = await shown.screenshot()
@@ -260,6 +276,7 @@ async function picture(browser, dir, specimen, pass, themes) {
     const cdp = await page.context().newCDPSession(page)
     if (!specimen.steps) await forceStates(page, cdp)
     await evenHeight(page)
+    result.failures.push(...(await escapes(page, specimen)))
     const tree = join(pass.outDir, 'trees', `${name}--${size}.yml`)
     writeFileSync(tree, `${await page.locator('body').ariaSnapshot()}\n`)
     result.trees.push({ size, file: relative(pass.outDir, tree) })

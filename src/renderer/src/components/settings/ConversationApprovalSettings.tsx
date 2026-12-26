@@ -162,7 +162,11 @@ function MachineApprovalRules() {
   if (shown.length === 0) return null
   return (
     <div className="space-y-3 pt-2">
-      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
+      {error ? (
+        <InlineNotice noAction="control-beside" tone="error">
+          {error}
+        </InlineNotice>
+      ) : null}
       {shown.map((machine) => {
         const answer = machine.answer
         const rules = answer.ok ? answer.rules : null

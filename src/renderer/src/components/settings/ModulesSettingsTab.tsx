@@ -23,7 +23,9 @@ import {
   roveMenuFocus,
   type FilterMenuGroup,
   type OverflowMenuItem,
+  EmptyState,
 } from '../ui'
+import { Chevron, Disclosure } from '../ui/Disclosure'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 import {
   CatalogueListingRows,
@@ -716,14 +718,12 @@ export function ModulesSettingsTab(): JSX.Element {
         ) : (
           <>
             {emptyList === 'nothing-matches' ? (
-              <p className="text-body leading-5 text-[color:var(--text-muted)]">
-                {appCopy.settings.modulesSettingsTab.nothingMatches}
-                {query.trim()}&rdquo;.
-              </p>
+              <EmptyState
+                density="list"
+                title={`${appCopy.settings.modulesSettingsTab.nothingMatches}${query.trim()}”.`}
+              />
             ) : emptyList === 'nothing-here' ? (
-              <p className="text-body leading-5 text-[color:var(--text-muted)]">
-                {appCopy.settings.modulesSettingsTab.nothingHere}
-              </p>
+              <EmptyState density="list" title={appCopy.settings.modulesSettingsTab.nothingHere} />
             ) : emptyList === 'nothing-installed' ? (
               <NoExtensionsInstalled />
             ) : null}
@@ -732,7 +732,14 @@ export function ModulesSettingsTab(): JSX.Element {
               <SettingCard as="ul" ariaLabel={appCopy.settings.modulesSettingsTab.extensions}>
                 {visibleReview.map(row)}
                 {visibleInstalled.map(row)}
-                {readError ? <CatalogueNoticeRow tone="error">{readError}</CatalogueNoticeRow> : null}
+                {readError ? (
+                  <CatalogueNoticeRow
+                    tone="error"
+                    onRetry={catalogueState.readFailed ? catalogueState.refresh : undefined}
+                  >
+                    {readError}
+                  </CatalogueNoticeRow>
+                ) : null}
                 {troubles.map((trouble) => (
                   <CatalogueNoticeRow key={trouble.id} tone="warn">
                     {trouble.text}
@@ -766,13 +773,14 @@ export function ModulesSettingsTab(): JSX.Element {
                     aria-controls={ids.builtInList}
                     onClick={() => setBuiltInExpanded(!builtInOpen)}
                   >
-                    <ChevronDownIcon
-                      className={`icon-sm mr-1 inline-block align-middle text-[color:var(--text-subtle)] ${builtInOpen ? '' : '-rotate-90'}`}
+                    <Chevron
+                      open={builtInOpen}
+                      className="mr-1 inline-block icon-sm align-middle text-[color:var(--text-subtle)]"
                     />
                     {appCopy.settings.modulesSettingsTab.builtIn}
                   </LinkButton>
                 </SettingsSectionTitle>
-                <div id={ids.builtInList} hidden={!builtInOpen}>
+                <Disclosure open={builtInOpen} id={ids.builtInList}>
                   <SettingCard as="ul" ariaLabel={appCopy.settings.modulesSettingsTab.builtIn}>
                     {builtInVisible.map((manifest) => (
                       <BuiltInRow
@@ -786,7 +794,7 @@ export function ModulesSettingsTab(): JSX.Element {
                       />
                     ))}
                   </SettingCard>
-                </div>
+                </Disclosure>
               </section>
             ) : null}
           </>

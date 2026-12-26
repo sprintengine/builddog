@@ -267,11 +267,9 @@ test('the detail: Keep the server running in view, the rest under Advanced, and 
   expect(text).not.toContain('Reached as')
   const advanced = document.querySelector<HTMLButtonElement>('button[aria-expanded][aria-label$="Advanced"]')!
   expect(advanced.getAttribute('aria-expanded')).toBe('false')
-  const region = document.getElementById(advanced.getAttribute('aria-controls')!)!
-  expect(region.hidden).toBe(true)
-  expect(region.textContent).toContain('Install directory')
+  expect(host.textContent).not.toContain('Install directory')
   await act(async () => advanced.click())
-  expect(region.hidden).toBe(false)
+  expect(document.getElementById(advanced.getAttribute('aria-controls')!)!.textContent).toContain('Install directory')
   // A setting written says what went wrong, when it did.
   api.sshEnvironmentUpdate = async () =>
     ({ ok: false as const, message: 'The install directory must be a path.' }) as never

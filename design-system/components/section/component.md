@@ -29,7 +29,7 @@ padding contract.
 | Part | Class | Required |
 |---|---|---|
 | Region | `.ds-section` | yes — a real `<section>` |
-| Header row | `.ds-section-header` | when titled — baseline-aligned, `space.sm` gap |
+| Header row | `.ds-section-header` | when titled — centred, so the action sits on the title's line, `space.sm` gap |
 | Heading cluster | `.ds-section-heading` | with the header — title + count, `space.xs` gap, shrinks first |
 | Title | `.ds-section-title` | with the header — an `<h2>`–`<h4>`, truncates |
 | Count | `.ds-section-count` | no — `tabular-nums`, `text.muted` |
@@ -99,6 +99,18 @@ no disabled. Interactive states belong to the things inside it.
   level (`h3` → `h4`), never the type.
 - Sections stack with space between them, not rules. A divider between every
   section restates what the headings already say.
+
+## Headings outside a section
+
+`Heading` (`ui/Section.tsx`) is the only other way to write one, in three steps:
+
+| Step | Use | Type |
+| --------- | --------------------------------- | ------------------------------------------- |
+| `page` | names the page or the detail pane | `font.size.title`, semibold, `text.primary` |
+| `section` | names one part of it | `font.size.body`, semibold, `text.primary` |
+| `group` | names a run of rows in a part | `font.size.meta`, semibold, `text.muted` |
+
+The step is how it looks. `level` is where it sits in the outline.
 
 ## Accessibility
 

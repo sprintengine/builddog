@@ -13,7 +13,7 @@
 import React, { useId, useState, type JSX } from 'react'
 
 import { copy } from '../../../../../../../shared/copy'
-import { ChevronDownIcon } from '../../../../AppIcons'
+import { Chevron, Disclosure } from '../../../../ui/Disclosure'
 import { GhostButton, LifecycleGlyph, LinkButton } from '../../../../ui'
 import type { SourceStatus } from './sourceStatus'
 
@@ -42,7 +42,7 @@ export function SourceStatusLine({
         {words.addAGitHubToken}
       </GhostButton>
     ) : shortfall?.action === 'retry' ? (
-      <GhostButton size="xs" busy={syncing} disabled={syncing} onClick={onRetry}>
+      <GhostButton size="xs" busy={syncing} onClick={onRetry}>
         {words.tryAgain}
       </GhostButton>
     ) : null
@@ -74,9 +74,7 @@ export function SourceStatusLine({
                 onClick={() => setOpen((value) => !value)}
               >
                 {words.details}
-                <ChevronDownIcon
-                  className={`icon-xs ml-0.5 inline-block align-middle transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`}
-                />
+                <Chevron open={open} className="ml-0.5 inline-block icon-xs align-middle" />
               </LinkButton>
             </>
           ) : null}
@@ -84,11 +82,13 @@ export function SourceStatusLine({
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       {shortfall ? (
-        <ul id={detailsId} hidden={!open} className="mt-1.5 space-y-1 text-meta leading-5">
-          {shortfall.details.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <Disclosure open={open} id={detailsId}>
+          <ul className="mt-1.5 space-y-1 text-meta leading-5">
+            {shortfall.details.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </Disclosure>
       ) : null}
     </div>
   )

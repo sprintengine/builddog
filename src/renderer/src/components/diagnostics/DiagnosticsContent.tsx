@@ -6,7 +6,7 @@ import type {
   TerminalReapEvent,
   WorkspaceMemorySample,
 } from '../../../../shared/electron-api'
-import { Badge, GhostButton, StatusDot } from '../ui'
+import { Badge, GhostButton, StatusDot, Heading } from '../ui'
 import { Select } from '../ui/Select'
 import { Table } from '../ui/Table'
 import { Tabs, TabPanel, type TabItem } from '../ui/Tabs'
@@ -155,7 +155,7 @@ function Th({ children, numeric }: { children: React.ReactNode; numeric?: boolea
 
 function Td({ children, numeric, title }: { children: React.ReactNode; numeric?: boolean; title?: string }) {
   return (
-    <Table.Cell numeric={numeric} title={title} className="whitespace-nowrap">
+    <Table.Cell numeric={numeric} title={title} nowrap>
       {children}
     </Table.Cell>
   )
@@ -190,7 +190,11 @@ function WarnMetric({
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="mb-1 text-micro font-semibold text-[color:var(--text-muted)]">{title}</h2>
+      <div className="mb-1">
+        <Heading step="group" level={2}>
+          {title}
+        </Heading>
+      </div>
       {children}
     </section>
   )
@@ -977,9 +981,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           {/* Terminal table */}
           <section>
             <div className="mb-1 flex items-center justify-between">
-              <h2 className="text-micro font-semibold text-[color:var(--text-muted)]">
+              <Heading step="group" level={2}>
                 {appCopy.diagnostics.diagnosticsContent.terminals2(aggregation.rows.length)}
-              </h2>
+              </Heading>
               <div className="flex items-center gap-1.5 text-micro text-[color:var(--text-muted)]">
                 <span>{appCopy.diagnostics.diagnosticsContent.sort}</span>
                 <Select<TerminalDiagnosticsSortKey>

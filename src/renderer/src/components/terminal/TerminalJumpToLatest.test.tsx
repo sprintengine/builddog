@@ -16,5 +16,5 @@ test('the control is a labelled button inside the pane chrome', () => {
   // Marked as chrome, so the pane's native pointer and clipboard listeners
   // step aside instead of reading a press here as a press on the terminal.
   assert.match(html, new RegExp(`^<div[^>]*${TERMINAL_CHROME_ATTRIBUTE}=""`))
-  assert.match(html, /<button type="button"[^>]*>.*Jump to latest<\/button>/)
+  assert.match(html, /<button type="button"[^>]*>.*Jump to latest(<\/span>)?<\/button>/)
 })

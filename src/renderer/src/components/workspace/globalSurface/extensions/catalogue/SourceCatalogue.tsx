@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'reac
 import type { ScanResult, SkillSource } from '../../../../../../../shared/skills'
 import { errorMessage } from '../../../../../../../shared/errors'
 import { copy } from '../../../../../../../shared/copy'
-import { GhostButton, InlineNotice, Spinner } from '../../../../ui'
+import { GhostButton, InlineNotice, SkeletonRows } from '../../../../ui'
 import { sourceDisplayName, summarizeSyncRun, type SkillScanLoad } from '../skills/skillsSurfaceModel'
 import type { SkillSourcesState } from '../skills/useSkillSources'
 import { CatalogueHead, CatalogueSurface, type CatalogueAddMenu, type CatalogueSection } from './CatalogueSurface'
@@ -397,7 +397,7 @@ export function SourceCatalogueView<T>({
             </InlineNotice>
           ) : null}
           {shown?.tone === 'error' ? (
-            <InlineNotice tone="error" title={words.thatDidNotComplete} hint={shown.text} />
+            <InlineNotice noAction="control-beside" tone="error" title={words.thatDidNotComplete} hint={shown.text} />
           ) : null}
           {/* What the last action on this source did, and whether its listing
               is short of the repository: one line under the head. */}
@@ -443,10 +443,5 @@ export function SourceCatalogueView<T>({
 }
 
 export function CatalogueLoadingLine({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="flex items-center gap-2 py-8 text-body text-[color:var(--text-muted)]">
-      <Spinner size={14} />
-      {label}
-    </div>
-  )
+  return <SkeletonRows label={label} count={6} twoLine leading className="-mx-4" />
 }

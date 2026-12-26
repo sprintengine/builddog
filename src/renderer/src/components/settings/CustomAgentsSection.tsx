@@ -25,7 +25,6 @@ import {
   PrimaryButton,
   ProviderRow,
   ProviderStateId,
-  Spinner,
   Textarea,
   useConfirmDialog,
   WorkingMark,
@@ -203,6 +202,7 @@ export function CustomAgentsSection({
       {signIn ? <InlineNotice tone="warn">{signIn}</InlineNotice> : null}
       {notInstalled ? (
         <InlineNotice
+          noAction="control-beside"
           tone="error"
           title={words.registry.couldNotInstall(notInstalled.name)}
           hint={notInstalled.message}
@@ -289,10 +289,10 @@ function UpdateButton({
   return (
     <OutlineButton
       size="xs"
-      disabled={installing !== null}
+      busy={installing === source.agentId}
+      disabled={installing !== null && installing !== source.agentId}
       onClick={() => void onUpdate({ id: source.agentId, name, version: update })}
     >
-      {installing === source.agentId ? <Spinner className="icon-sm" /> : null}
       {words.registry.update}
     </OutlineButton>
   )
@@ -436,7 +436,7 @@ function CustomAgentForm({
         </div>
       </Field>
       {failure ? (
-        <InlineNotice tone="error" title={failure.message}>
+        <InlineNotice noAction="control-beside" tone="error" title={failure.message}>
           <Printed output={failure.output} />
         </InlineNotice>
       ) : null}

@@ -12,16 +12,22 @@ component to consume it.
 
 ## As shipped
 
-Two densities, because the five hand-rolls were doing two different jobs:
+Three densities:
 
 | Density | Where | Shape |
 |---|---|---|
 | `pane` (default) | a region with nothing in it — no workspace open, nothing selected | fills the height, centred |
 | `list` | a list that came back empty | top-aligned and compact |
+| `menu` | a menu or a picker with no rows to show | one quiet line, the title alone |
 
-Title in `text.muted`, optional body in `text.subtle`, optional glyph in the
-`icon.size.lg` slot the token's own comment reserves for exactly this, and at
-most one action.
+The title is `text.primary` at `font.weight.emphasis`, so that an empty page has
+somewhere to look first; then the body in `text.muted` and at most one action. A
+list's title that stands alone ("This folder is empty") is a remark, not a
+heading, and stays `text.muted` at normal weight. The optional glyph stands on a
+36px tile with a `border.subtle` hairline.
+
+A wait is never an empty state: that is a loading line or overlay (see
+`spinner`), or skeleton rows.
 
 **Ruling — copy is readable ink, never `text.disabled`.** One hand-roll rendered
 its sentence in `text.disabled`: copy meant to be read, greyed out as though it

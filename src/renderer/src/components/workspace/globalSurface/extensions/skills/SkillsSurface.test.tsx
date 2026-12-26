@@ -217,7 +217,7 @@ test('SkillsSurface', async () => {
     const installed = page(true, true)
     assert.ok(installed.includes('>Use in agent<'), 'an installed skill offers itself to a running agent')
     assert.ok(
-      /<button[^>]*aria-haspopup="menu"[^>]*>Use in agent<\/button>/.test(installed),
+      /<button[^>]*aria-haspopup="menu"[^>]*><span[^>]*>Use in agent<\/span><\/button>/.test(installed),
       'it is a menu button: several agents is a question, answered by a menu',
     )
     assert.ok(installed.includes('>Reinstall<'), 'and Install becomes a refresh')
@@ -306,7 +306,7 @@ test('SkillsSurface', async () => {
     )
     assert.ok(markup.includes('must match its folder name'), 'the mismatch is stated')
     assert.ok(
-      /<button(?:(?!<\/button>)[\s\S])*?>Install skill<\/button>/.test(markup),
+      /<button(?:(?!<\/button>)[\s\S])*?>Install skill<\/span><\/button>/.test(markup),
       'and it is a warning, never a refusal — Install is still a live control',
     )
     // `disabled=""` is the attribute; `disabled:` in the class list is the kit's

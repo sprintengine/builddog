@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { MENU_OPTION_CLASS, MENU_OPTION_STACKED_CLASS, MENU_ROW_HOVER_CLASS } from './menuClasses'
+import { MenuTick } from './MenuTick'
 
 // The menu row's OTHER species: the one that shows a CHOICE rather than an
 // action (design-system/components/menu-option).
@@ -77,8 +78,9 @@ export type MenuOptionProps = Omit<
   /** Leading glyph. Size and colour stay with the caller's node. */
   icon?: React.ReactNode
   /**
-   * Trailing node — the check mark, a value, a chevron. Render it `invisible`
-   * rather than omitting it when the rows must not reflow as the choice moves.
+   * Trailing node: a value, a chevron. Not a tick: a row in a checkable role
+   * draws its own after this. An `option` does not, because there `selected` is
+   * as often where the arrow keys are as what was chosen.
    */
   trailing?: React.ReactNode
   /**
@@ -87,10 +89,12 @@ export type MenuOptionProps = Omit<
    * door rather than a choice.
    */
   expanded?: boolean
+  /** `icon` already draws the state (a radio, a checkbox), so there is no tick. */
+  ownMark?: boolean
 }
 
 export const MenuOption = React.forwardRef<HTMLButtonElement, MenuOptionProps>(function MenuOption(
-  { className, role, selected, stacked, icon, trailing, expanded, children, type, ...rest },
+  { className, role, selected, stacked, icon, trailing, expanded, ownMark, children, type, ...rest },
   ref,
 ) {
   const checkable = CHECKED_ROLES.has(role)
@@ -129,6 +133,7 @@ export const MenuOption = React.forwardRef<HTMLButtonElement, MenuOptionProps>(f
         <span className="min-w-0 flex-1 truncate">{children}</span>
       )}
       {trailing}
+      {checkable && !ownMark ? <MenuTick on={selected === true} className={stacked === true ? 'mt-0.5' : ''} /> : null}
     </button>
   )
 })

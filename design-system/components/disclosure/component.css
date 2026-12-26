@@ -1,0 +1,35 @@
+/* Disclosure — what opens in place (src/renderer/src/components/ui/Disclosure.tsx):
+ * a panel that takes its height over the ramp's middle step, and one chevron. */
+
+.ds-disclosure {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--sem-motion-duration-normal) var(--sem-motion-ease-standard);
+}
+
+.ds-disclosure[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.ds-disclosure > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ds-disclosure-chevron {
+  width: var(--sem-icon-size-xs);
+  height: var(--sem-icon-size-xs);
+  color: var(--sem-color-text-subtle);
+  transition: transform var(--sem-motion-duration-normal) var(--sem-motion-ease-standard);
+}
+
+.ds-disclosure-chevron[data-open='true'] {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-disclosure,
+  .ds-disclosure-chevron {
+    transition: none;
+  }
+}

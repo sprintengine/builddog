@@ -272,7 +272,7 @@ export function SideQuestionDrawer({
                 <AnswerText text={entry.answer} truncated={entry.truncated} />
               </div>
             ) : entry.error !== undefined ? (
-              <InlineNotice tone="error" title={entry.error} />
+              <InlineNotice noAction="control-beside" tone="error" title={entry.error} />
             ) : (
               <p role="status" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
                 <WorkingMark label={copy.panels.agentChat.sideQuestion.answering} />
@@ -309,7 +309,7 @@ export function SideQuestionDrawer({
               }
             }}
           />
-          {continueError ? <InlineNotice tone="error" title={continueError} /> : null}
+          {continueError ? <InlineNotice noAction="control-beside" tone="error" title={continueError} /> : null}
           <div className="flex items-center gap-2">
             {continueAction}
             <span className="flex-1" />

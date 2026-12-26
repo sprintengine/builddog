@@ -5,7 +5,7 @@ import { useAppTheme } from '../../hooks/useAppTheme'
 import { followServedSyntaxes } from '../../lib/highlight/contributedSyntaxes'
 import { followStoredSettings } from './auxSettingsWrite'
 import { writeAuxWindowBounds } from './auxWindowPlacement'
-import { InlineNotice, Spinner } from '../ui'
+import { InlineNotice, LoadingOverlay } from '../ui'
 import { ToastRegion } from '../ui/ToastRegion'
 import { copy as appCopy } from '../../../../shared/copy'
 import { TabDropOutline } from '../workspace/TabDropOutline'
@@ -23,9 +23,8 @@ const PanePopOutWindow = lazy(() => import('../workspace/pane/popout/PanePopOutW
 
 function AuxLoading() {
   return (
-    <div className="flex h-screen w-screen items-center justify-center gap-2 bg-[color:var(--bg-app)] text-body text-[color:var(--text-muted)]">
-      <Spinner />
-      {appCopy.auxWindows.auxWindowApp.loading}
+    <div className="flex h-screen w-screen bg-[color:var(--bg-app)]">
+      <LoadingOverlay label={appCopy.auxWindows.auxWindowApp.loading} />
     </div>
   )
 }
@@ -35,7 +34,7 @@ function AuxLoading() {
 function AuxFailure({ message }: { message: string }) {
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-[color:var(--bg-app)] px-6">
-      <InlineNotice tone="error" className="max-w-md">
+      <InlineNotice noAction="nothing-helps" tone="error" className="max-w-md">
         {message}
       </InlineNotice>
     </div>

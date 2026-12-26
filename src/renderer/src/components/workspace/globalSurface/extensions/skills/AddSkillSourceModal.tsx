@@ -30,7 +30,7 @@ import {
   type ScanResult,
   type SkillSource,
 } from '../../../../../../../shared/skills'
-import { GhostButton, InlineNotice, Input, LinkButton, PrimaryButton, Spinner } from '../../../../ui'
+import { GhostButton, InlineNotice, Input, LinkButton, PrimaryButton, LoadingLine } from '../../../../ui'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../../../ui/Modal'
 import { addedRepoKeys } from './discoverModel'
 import { SkillsDiscover } from './SkillsDiscover'
@@ -163,14 +163,15 @@ export function AddSkillSourceModal({
         />
 
         {phase.kind === 'scanning' ? (
-          <div className="flex items-center gap-2 text-body text-[color:var(--text-muted)]">
-            <Spinner size={14} />
-            {appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.walking(repo.trim())}
-          </div>
+          <LoadingLine
+            place="bare"
+            label={appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.walking(repo.trim())}
+          />
         ) : null}
 
         {phase.kind === 'failed' ? (
           <InlineNotice
+            noAction="control-beside"
             tone="error"
             title={appCopy.workspace.globalSurface.extensions.skills.addSkillSourceModal.thatRepositoryWasNotAdded}
             hint={phase.message}

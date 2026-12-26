@@ -128,8 +128,8 @@ answer to "where am I" in a list that already has two.
   hiding.
 - **One chip, and only for a fact that was true before the person arrived**
   ("active"). Not a status, not a tone — `micro-chip`'s own argument.
-- The title truncates; the count, the chip and the trailing slot do not. What
-  is cut is the part with the most redundancy in it.
+- The count gives way first, then the title truncates; the chip and the
+  trailing slot do not. In a narrow band the name is what a person looks for.
 
 ## Accessibility
 

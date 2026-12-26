@@ -1,0 +1,118 @@
+import React, { act, useRef } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { JSDOM } from 'jsdom'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { ContextMenu, MenuItem } from './ContextMenu'
+import { LEAVING_ATTR, useListMotion } from './motion'
+import { Modal } from './Modal'
+
+// A test's DOM cannot animate, so surfaces are simply gone there. These give it
+// an `animate` of its own to see what a window does as one closes.
+
+let dom: JSDOM
+let root: Root
+let reduced = false
+const finishers: Array<() => void> = []
+const animate = vi.fn(function (this: Element) {
+  const animation = { onfinish: null as null | (() => void), cancel() {} }
+  finishers.push(() => animation.onfinish?.())
+  return animation
+})
+
+beforeEach(() => {
+  dom = new JSDOM('<!doctype html><body><button id="opener">Open</button><div id="host"></div></body>', {
+    pretendToBeVisual: true,
+  })
+  const anyGlobal = globalThis as unknown as Record<string, unknown>
+  for (const name of ['window', 'document', 'HTMLElement', 'Element', 'Node', 'DOMRect']) {
+    anyGlobal[name] = name === 'window' ? dom.window : (dom.window as unknown as Record<string, unknown>)[name]
+  }
+  anyGlobal.IS_REACT_ACT_ENVIRONMENT = true
+  reduced = false
+  finishers.length = 0
+  animate.mockClear()
+  dom.window.matchMedia = (() => ({ matches: reduced })) as never
+  dom.window.Element.prototype.animate = animate as never
+  root = createRoot(dom.window.document.getElementById('host')!)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  dom.window.close()
+})
+
+const leaving = (): HTMLElement | null => dom.window.document.querySelector(`[${LEAVING_ATTR}]`)
+const settle = (): Promise<void> => act(async () => {})
+
+function openMenu(): void {
+  dom.window.document.getElementById('opener')!.focus()
+  act(() =>
+    root.render(
+      <ContextMenu x={10} y={10} ariaLabel="Row" onClose={() => {}}>
+        <MenuItem onClick={() => {}}>Rename</MenuItem>
+      </ContextMenu>,
+    ),
+  )
+}
+
+test('a menu its host stops drawing is gone at once, and leaves a picture that cannot be found or pressed', async () => {
+  openMenu()
+  act(() => root.render(null))
+  expect(dom.window.document.querySelector('[role="menu"]')).toBeNull()
+  expect(dom.window.document.activeElement?.id).toBe('opener')
+  await settle()
+  const picture = leaving()!
+  expect(picture.textContent).toBe('Rename')
+  expect(picture.hasAttribute('inert')).toBe(true)
+  expect(picture.getAttribute('aria-hidden')).toBe('true')
+  expect(dom.window.document.querySelector('[role^="menu"]')).toBeNull()
+  finishers.forEach((finish) => finish())
+  expect(leaving()).toBeNull()
+})
+
+test('nothing lingers for a person who asked for less motion', async () => {
+  reduced = true
+  openMenu()
+  act(() => root.render(null))
+  await settle()
+  expect(leaving()).toBeNull()
+  expect(animate).not.toHaveBeenCalled()
+})
+
+test('a dialog that is told to close leaves the same way, and no longer counts as a question', async () => {
+  const dialog = (open: boolean): React.JSX.Element => (
+    <Modal open={open} asks label="Delete it?" onClose={() => {}}>
+      Delete it?
+    </Modal>
+  )
+  act(() => root.render(dialog(true)))
+  act(() => root.render(dialog(false)))
+  await settle()
+  expect(leaving()?.textContent).toContain('Delete it?')
+  expect(dom.window.document.querySelector('[role="dialog"], [data-question-dialog]')).toBeNull()
+})
+
+function List({ ids }: { ids: string[] }): React.JSX.Element {
+  const ref = useRef<HTMLUListElement>(null)
+  useListMotion(ref, ids)
+  return (
+    <ul ref={ref}>
+      {ids.map((id) => (
+        <li key={id}>{id}</li>
+      ))}
+    </ul>
+  )
+}
+
+test('a list fades the row that left and does nothing on a render that changes no row', () => {
+  act(() => root.render(<List ids={['a', 'b']} />))
+  act(() => root.render(<List ids={['a', 'b']} />))
+  expect(animate).not.toHaveBeenCalled()
+  act(() => root.render(<List ids={['b']} />))
+  expect(leaving()?.textContent).toBe('a')
+  finishers.forEach((finish) => finish())
+  act(() => root.render(<List ids={['b', 'c']} />))
+  expect(leaving()).toBeNull()
+  expect(animate.mock.contexts.at(-1)).toHaveProperty('textContent', 'c')
+})

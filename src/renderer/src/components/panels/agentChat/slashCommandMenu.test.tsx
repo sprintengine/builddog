@@ -207,7 +207,7 @@ test('a failed listing shows the error', async () => {
     status: { cliLabel: 'Cursor', loading: false, answered: true, reportedCount: 1, error: 'cursor-agent exited' },
   })
   try {
-    expect(menu.body.querySelector('[role="status"]')?.textContent).toBe(
+    expect(menu.body.querySelector('[role="alert"]')?.textContent).toContain(
       'Couldn’t list Cursor commands: cursor-agent exited',
     )
   } finally {

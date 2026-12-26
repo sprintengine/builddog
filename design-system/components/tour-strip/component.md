@@ -87,6 +87,10 @@ pointer chip exists only while the agent is pointing somewhere else.
 
 ## Accessibility
 
+- In a narrow place the words "Follow agent" leave the screen and stay the
+  switch's name; the title keeps room for a word, and the close button never
+  leaves the strip.
+
 - The pager's sentence ("Step 3 of 7") is its polite live name, so each step is
   announced once — the callout does not announce itself as well.
 - Play is a toggle and says so (`aria-pressed`); its name changes with it

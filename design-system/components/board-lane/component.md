@@ -51,7 +51,7 @@ Four drag states, and the lane is always in exactly one:
 |---|---|
 | Default | No special chrome |
 | `--dimmed` | `opacity: 0.4` — not a legal target for the dragged card |
-| `--drop-target` | 1px accent ring — this lane will accept the card |
+| `--drop-target` | 1px accent ring with the lane's own corners — this lane will accept the card |
 | `--source` | Neutral, same as default — the lane the card left |
 
 The accent ring and the 2px drop indicator are the accent as ink marking a

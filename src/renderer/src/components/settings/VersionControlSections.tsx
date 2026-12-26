@@ -5,7 +5,7 @@ import { errorMessage } from '../../../../shared/errors'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { hostPlatform } from '../../clientCapabilities'
 import { gitApi } from '../../studio/git'
-import { IconButton, InlineNotice, ProviderRow, ProviderStateId, RefreshIcon, Spinner, Tooltip } from '../ui'
+import { IconButton, InlineNotice, ProviderRow, ProviderStateId, RefreshIcon, Tooltip } from '../ui'
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle } from './SettingsAtoms'
 import {
   resolveVersionControlRow,
@@ -148,10 +148,10 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
                   <Tooltip content={copy.settings.settingsPanel.reCheckNow}>
                     <IconButton
                       aria-label={copy.settings.settingsPanel.reCheckNow}
-                      disabled={checking}
+                      busy={checking}
                       onClick={() => void runProbe()}
                     >
-                      {checking ? <Spinner className="icon-sm" /> : <RefreshIcon />}
+                      <RefreshIcon />
                     </IconButton>
                   </Tooltip>
                 ) : undefined

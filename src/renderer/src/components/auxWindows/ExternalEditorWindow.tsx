@@ -26,12 +26,13 @@ import {
   GhostButton,
   IconButton,
   InlineNotice,
-  Spinner,
   Tabs,
   TabsScroller,
   Tooltip,
   useConfirmDialog,
   type TabItem,
+  LoadingOverlay,
+  RetryButton,
 } from '../ui'
 import {
   createExternalFileLoadingBuffer,
@@ -822,6 +823,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
             previewParts,
             monacoTheme,
             codeFontFamily,
+            loadBuffer,
             (editor) => {
               editorRef.current = editor
               editor.onDidDispose(() => {
@@ -855,15 +857,6 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   )
 }
 
-function AuxLoadingState({ label }: { label: string }) {
-  return (
-    <div className="flex h-full items-center justify-center gap-2 text-body text-[color:var(--text-muted)]">
-      <Spinner />
-      {label}
-    </div>
-  )
-}
-
 function renderBody(
   activeTab: FileTab | null,
   buffer: FileBuffer | undefined,
@@ -872,6 +865,7 @@ function renderBody(
   previewParts: MarkdownPreviewPart[] | null,
   monacoTheme: 'vs' | 'vs-dark',
   codeFontFamily: string,
+  onReload: (tab: FileTab) => void,
   onEditorMount?: (editor: Monaco.editor.IStandaloneCodeEditor) => void,
   onContextMenu?: (event: React.MouseEvent) => void,
 ): React.ReactNode {
@@ -882,12 +876,12 @@ function renderBody(
     return <EmptyState title={appCopy.auxWindows.externalEditorWindow.noFileOpen} />
   }
   if (!buffer || buffer.loading) {
-    return <AuxLoadingState label={appCopy.auxWindows.externalEditorWindow.loading} />
+    return <LoadingOverlay label={appCopy.auxWindows.externalEditorWindow.loading} />
   }
   if (buffer.error) {
     return (
       <div className="flex h-full items-center justify-center px-6">
-        <InlineNotice tone="error" className="max-w-md">
+        <InlineNotice tone="error" className="max-w-md" action={<RetryButton onClick={() => onReload(activeTab)} />}>
           {buffer.error}
         </InlineNotice>
       </div>
@@ -895,7 +889,7 @@ function renderBody(
   }
   if (buffer.kind === 'image') {
     if (!buffer.dataUrl) {
-      return <AuxLoadingState label={appCopy.auxWindows.externalEditorWindow.loadingImage} />
+      return <LoadingOverlay label={appCopy.auxWindows.externalEditorWindow.loadingImage} />
     }
     return (
       <div className="flex h-full flex-col bg-[color:var(--bg-app)]">

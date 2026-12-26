@@ -66,6 +66,31 @@ export type BadgeProps = {
   className?: string
 }
 
+/** The words of a badge, each run in one box that can be cut: `v{version}` is two
+ *  children and one word. A glyph beside them keeps its size. */
+function inRuns(children: React.ReactNode): React.ReactNode[] {
+  const out: React.ReactNode[] = []
+  let words = ''
+  const end = (): void => {
+    if (words)
+      out.push(
+        <span key={`words-${out.length}`} className="min-w-0 truncate">
+          {words}
+        </span>,
+      )
+    words = ''
+  }
+  for (const child of React.Children.toArray(children)) {
+    if (typeof child === 'string' || typeof child === 'number') words += child
+    else {
+      end()
+      out.push(child)
+    }
+  }
+  end()
+  return out
+}
+
 export function Badge({
   tone = 'neutral',
   children,
@@ -126,14 +151,20 @@ export function Badge({
   return (
     <span
       {...labelA11y}
-      style={{ backgroundColor: TONE_SOFT_VAR[tone], borderColor: TONE_COLOR_VAR[tone] }}
+      style={{
+        backgroundColor: TONE_SOFT_VAR[tone],
+        // not-copy: a colour.
+        borderColor: `color-mix(in srgb, ${TONE_COLOR_VAR[tone]} 45%, transparent)`,
+      }}
       className={[
-        'inline-flex min-w-0 items-center gap-1 rounded-full border px-1.5',
+        // One line always: a pill whose words wrap is a blob. It gives way in its
+        // row and cuts the words off instead.
+        'inline-flex min-w-0 max-w-full whitespace-nowrap items-center gap-1 rounded-full border px-1.5',
         'text-micro font-medium leading-4 text-[color:var(--text-muted)]',
         className ?? '',
       ].join(' ')}
     >
-      {children}
+      {inRuns(children)}
     </span>
   )
 }

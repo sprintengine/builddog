@@ -292,7 +292,6 @@ export function GitChangesToolbar({
           {(['changelist', 'directory', 'none'] as const).map((option) => (
             <MenuItem
               key={option}
-              icon={menuIconSlot()}
               checked={grouping === option}
               selection="one-of"
               onClick={() => {

@@ -65,7 +65,6 @@ export function CliInstallButton({ cli, name, hostId = LOCAL_HOST_ID }: ForCli &
       <GhostButton
         size="xs"
         busy={run.stopping}
-        disabled={run.stopping}
         aria-label={words.cancelName(name)}
         onClick={() => void installs.cancel(cli, hostId)}
       >
@@ -209,8 +208,8 @@ function Failed({
               </Button>
             )
           })}
-          <GhostButton size="xs" busy={checking} disabled={checking} onClick={() => void check()}>
-            {checking ? words.checking : words.checkAgain}
+          <GhostButton size="xs" busy={checking} onClick={() => void check()}>
+            {words.checkAgain}
           </GhostButton>
         </>
       }

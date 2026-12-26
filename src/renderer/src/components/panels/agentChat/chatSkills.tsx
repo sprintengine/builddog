@@ -50,8 +50,10 @@ import {
   LinkButton,
   RowButton,
   SkillMark,
-  Spinner,
   Tooltip,
+  EmptyState,
+  LoadingLine,
+  MenuNotice,
 } from '../../ui'
 import { isImeKey } from '../../../utils/imeKey'
 
@@ -270,6 +272,8 @@ export type ChatSkillsCardProps = {
   loading: boolean
   /** Why the CLI's list could not be read, when it could not. */
   error?: string | null
+  /** Asks for the list again after `error`. */
+  onRetry?: () => void
   onPick: (skill: ChatSkillEntry) => void
   /** Closes the card; `focusBack` hands focus to what opened it. */
   onClose: (focusBack: boolean) => void
@@ -290,6 +294,7 @@ export function ChatSkillsCard({
   skills,
   loading,
   error,
+  onRetry,
   onPick,
   onClose,
   onAddSkills,
@@ -410,21 +415,10 @@ export function ChatSkillsCard({
               </div>
             </section>
           ) : null}
-          {loading && empty ? (
-            <p role="status" className="flex items-center gap-2 px-2 py-2 text-meta text-[color:var(--text-muted)]">
-              <Spinner />
-              {words.reading}
-            </p>
-          ) : null}
-          {error && empty ? (
-            <p role="status" className="px-2 py-2 text-meta text-[color:var(--tone-error)]">
-              {words.couldNotRead(error)}
-            </p>
-          ) : null}
+          {loading && empty ? <LoadingLine place="menu" label={words.reading} /> : null}
+          {error && empty ? <MenuNotice onRetry={onRetry}>{words.couldNotRead(error)}</MenuNotice> : null}
           {!loading && !error && empty ? (
-            <p role="status" className="px-2 py-2 text-meta text-[color:var(--text-muted)]">
-              {query.trim() ? words.noMatch(query.trim()) : words.none}
-            </p>
+            <EmptyState density="menu" title={query.trim() ? words.noMatch(query.trim()) : words.none} />
           ) : null}
           <div id={listId} role="listbox" aria-label={words.cardLabel} className="flex flex-col">
             {card.groups.map((group) => {

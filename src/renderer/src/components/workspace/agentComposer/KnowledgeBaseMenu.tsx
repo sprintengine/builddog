@@ -2,7 +2,7 @@ import React from 'react'
 
 import { CloseGlyph } from '../../ui/CommonGlyphs'
 import { FolderGlyph } from '../../ui/FileTypeGlyph'
-import { CheckIcon, MachineServerGlyph } from '../../AppIcons'
+import { MachineServerGlyph } from '../../AppIcons'
 import {
   ComposerPlusGlyph,
   Input,
@@ -12,6 +12,7 @@ import {
   RepositoryGlyph,
   SlidingMenuRow,
   type SlidingMenuPage,
+  LoadingLine,
 } from '../../ui'
 import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
@@ -414,7 +415,6 @@ function ChoiceRow({
       checked={checked}
       selection="one-of"
       className="font-mono text-meta"
-      trailing={checked ? <CheckIcon className="icon-xs shrink-0 text-[color:var(--accent-primary)]" /> : undefined}
       onClick={onPick}
     >
       {label}
@@ -503,9 +503,7 @@ function RepositoryPage({ model, close }: { model: KnowledgeBaseModel; close: ()
           {model.repositories.state === 'refused' ? model.repositories.message : model.repositories.note}
         </p>
       ) : null}
-      {model.repositories.state === 'loading' ? (
-        <p className="px-2.5 pb-1.5 text-meta text-[color:var(--text-subtle)]">{words.readingRepositories}</p>
-      ) : null}
+      {model.repositories.state === 'loading' ? <LoadingLine place="menu" label={words.readingRepositories} /> : null}
       {shown.length > 0 ? (
         <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-0.5`}>{words.yourRepositories}</div>
       ) : null}

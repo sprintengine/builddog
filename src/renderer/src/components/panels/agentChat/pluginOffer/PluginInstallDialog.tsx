@@ -2,7 +2,15 @@ import { useEffect, useId, useState, type JSX } from 'react'
 
 import { describeUnreadPlugin, type ScannedPlugin, type SkillSource } from '../../../../../../shared/skills'
 import { showToast } from '../../../../store/toastStore'
-import { DescribedCheckRow, DescribedCheckRowList, GhostButton, InlineNotice, Spinner } from '../../../ui'
+import {
+  DescribedCheckRow,
+  DescribedCheckRowList,
+  GhostButton,
+  InlineNotice,
+  Heading,
+  LoadingLine,
+  RetryButton,
+} from '../../../ui'
 import { ExtensionIcon } from '../../../ui/ExtensionIcon'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../../ui/Modal'
 import { extensionIconProps, pluginArtwork } from '../../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
@@ -50,6 +58,7 @@ export function PluginInstallDialog({
   // shown: what is ticked here has to be what is installed.
   const [plugin, setPlugin] = useState<ScannedPlugin | null>(pluginReadWhole(offered) ? offered : null)
   const [readError, setReadError] = useState<string | null>(null)
+  const [readAttempt, setReadAttempt] = useState(0)
   const [selection, setSelection] = useState(() => (plugin ? initialSelection(plugin) : null))
   const [allSkills, setAllSkills] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -81,7 +90,7 @@ export function PluginInstallDialog({
     return () => {
       cancelled = true
     }
-  }, [offered.id, plugin, source.id])
+  }, [offered.id, plugin, source.id, readAttempt])
 
   const install = async (): Promise<void> => {
     if (!plugin || !selection || busy) return
@@ -141,20 +150,25 @@ export function PluginInstallDialog({
             tone="error"
             title={appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.couldNotBeRead(offered.name)}
             detail={readError}
+            action={
+              <RetryButton
+                onClick={() => {
+                  setReadError(null)
+                  setReadAttempt((count) => count + 1)
+                }}
+              />
+            }
           />
         ) : !plugin || !selection ? (
-          <div className="flex items-center gap-2 text-body text-[color:var(--text-muted)]">
-            <Spinner size={14} />
-            {appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.reading}
-            {offered.name}…
-          </div>
+          <LoadingLine
+            place="bare"
+            label={`${appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.reading}${offered.name}…`}
+          />
         ) : (
           <>
             {servers.length > 0 ? (
               <section className="flex flex-col gap-1.5">
-                <h3 className="text-meta font-semibold text-[color:var(--text-muted)]">
-                  {appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.connectsTo}
-                </h3>
+                <Heading step="group">{appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.connectsTo}</Heading>
                 <DescribedCheckRowList ariaLabel={appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.servers}>
                   {servers.map((server) => {
                     const shown = describeServer(server)
@@ -179,14 +193,14 @@ export function PluginInstallDialog({
             {skills.length > 0 ? (
               <section className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-meta font-semibold text-[color:var(--text-muted)]">
+                  <Heading step="group">
                     {skills.length === 1
                       ? appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.skill
                       : appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.skillsOf(
                           selection.skillIds.size,
                           skills.length,
                         )}
-                  </h3>
+                  </Heading>
                   {skills.length > 1 ? (
                     <GhostButton
                       size="inline"
@@ -239,6 +253,7 @@ export function PluginInstallDialog({
         )}
         {error ? (
           <InlineNotice
+            noAction="control-beside"
             tone="error"
             title={appCopy.panels.agentChat.pluginOffer.pluginInstallDialog.itWasNotInstalled}
             detail={error}

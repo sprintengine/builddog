@@ -342,9 +342,13 @@ export function LocalAppsSettings() {
         </OutlineButton>
       )}
 
-      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
+      {error ? (
+        <InlineNotice noAction="control-beside" tone="error">
+          {error}
+        </InlineNotice>
+      ) : null}
       {status.lastError ? (
-        <InlineNotice tone="error">
+        <InlineNotice noAction="control-beside" tone="error">
           {elsewhere ? copy.settings.localAppsSettings.pairAndRevokeAppsFrom(status.lastError) : status.lastError}
         </InlineNotice>
       ) : null}

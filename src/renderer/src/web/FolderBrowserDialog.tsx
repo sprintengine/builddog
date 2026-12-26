@@ -78,7 +78,7 @@ export function FolderBrowserDialog({
             onChange={(event) => setTyped(event.target.value)}
           />
         </form>
-        {error ? <InlineNotice tone="error" title={error} /> : null}
+        {error ? <InlineNotice noAction="control-beside" tone="error" title={error} /> : null}
         <div
           role="list"
           aria-label={copy.web.folderBrowserDialog.folders}

@@ -1,6 +1,6 @@
 import React, { type JSX } from 'react'
+import { Details } from './Disclosure'
 import { LifecycleGlyph } from './LifecycleGlyph'
-import { FOCUS_RING_CLASS } from './tokens'
 import { copy as appCopy } from '../../../../shared/copy'
 
 export type InlineNoticeTone = 'error' | 'warn'
@@ -28,8 +28,7 @@ export type InlineNoticeTone = 'error' | 'warn'
  * (ring + !) for a degraded state — so a notice and a row say the same thing with
  * the same shape.
  */
-export type InlineNoticeProps = {
-  tone: InlineNoticeTone
+type InlineNoticeContent = {
   /**
    * Structured "error card" content (preferred for failures). Feed it from
    * a domain adapter like `presentTrackerError()`: a plain
@@ -60,6 +59,30 @@ export type InlineNoticeProps = {
 }
 
 /**
+ * Why a failure offers no control of its own. Naming one is how a dead end is
+ * told from a notice whose way out is elsewhere:
+ *
+ *  - `control-beside`  the control that failed is still there to press again: a
+ *                      form's own button, a row's own switch.
+ *  - `retries-itself`  it is tried again without being asked; the words say so.
+ *  - `words-say`       what to do is outside the app, and the words say what.
+ *  - `nothing-helps`   nothing the person does changes it.
+ */
+export type NoActionReason = 'control-beside' | 'retries-itself' | 'words-say' | 'nothing-helps'
+
+/**
+ * A failure takes an `action`, or says in `noAction` why it has none; the types
+ * refuse one with neither. An `action` that is there only sometimes is passed as
+ * it is, with `noAction` for the other times.
+ */
+export type InlineNoticeProps = InlineNoticeContent &
+  (
+    | { tone: 'warn'; noAction?: NoActionReason }
+    | { tone: InlineNoticeTone; action: NonNullable<React.ReactNode>; noAction?: NoActionReason }
+    | { tone: InlineNoticeTone; noAction: NoActionReason }
+  )
+
+/**
  * Scoped error / warn advisory rendered inside a section, drawer, or detail
  * pane — the app's single "error card". For panel-spanning chrome with a
  * leading status dot and a Retry, use `Banner` instead.
@@ -74,16 +97,11 @@ export function InlineNotice({ tone, title, hint, detail, children, action, clas
   )
 
   const details = detail ? (
-    <details className="mt-1.5">
-      <summary
-        className={`cursor-pointer select-none text-meta text-[color:var(--text-muted)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
-      >
-        {appCopy.ui.inlineNotice.showDetails}
-      </summary>
+    <Details className="mt-1.5" summary={appCopy.ui.inlineNotice.showDetails}>
       <pre className="font-mono mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-xs border border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-2 py-1.5 text-micro leading-[1.5] text-[color:var(--text-muted)]">
         {detail}
       </pre>
-    </details>
+    </Details>
   ) : null
 
   // Structured card: plain sentence → what it means → raw detail → action row.
@@ -98,7 +116,7 @@ export function InlineNotice({ tone, title, hint, detail, children, action, clas
         style={{ backgroundColor: softVar }}
       >
         {glyph}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <div className="text-body leading-6 text-[color:var(--text-strong)]">{title}</div>
           {hint ? <div className="mt-0.5 text-meta leading-5 text-[color:var(--text-muted)]">{hint}</div> : null}
           {children ? <div className="mt-1.5">{children}</div> : null}
@@ -120,7 +138,7 @@ export function InlineNotice({ tone, title, hint, detail, children, action, clas
       style={{ backgroundColor: softVar }}
     >
       {glyph}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {children}
         {details}
       </div>
@@ -157,7 +175,8 @@ export function ActionResultMessage({
   className,
 }: {
   message: ActionResult | null | undefined
-  /** Recovery action, offered on the failure/degraded tones only. */
+  /** Recovery action, offered on the failure/degraded tones only. Left out, the
+   *  control whose outcome this is stands beside it, to press again. */
   action?: React.ReactNode
   className?: string
 }): JSX.Element | null {
@@ -170,7 +189,7 @@ export function ActionResultMessage({
     )
   }
   return (
-    <InlineNotice tone={message.tone} action={action} className={className}>
+    <InlineNotice tone={message.tone} action={action} noAction="control-beside" className={className}>
       {message.text}
     </InlineNotice>
   )

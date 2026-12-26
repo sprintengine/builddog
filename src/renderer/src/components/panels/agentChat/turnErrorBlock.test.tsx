@@ -67,24 +67,24 @@ const flow = {
 
 test('a chat whose agent is not signed in shows one sign-in button in place of the failure', () => {
   const html = render(failedTurn(EXPIRED), chrome({ signInFlow: flow }))
-  expect(html).toContain('Sign in to Claude Code</button>')
+  expect(html).toContain('Sign in to Claude Code</span></button>')
   // No heading, no sentence and no Retry: the message goes again once the sign-in finishes.
   expect(html).not.toContain('needs you to sign in')
   expect(html).not.toContain('then retry')
-  expect(html).not.toContain('Retry</button>')
+  expect(html).not.toContain('Retry</span></button>')
   expect(html).toContain('Show details')
 })
 
 test('an older failure in the history is drawn as before, with no sign-in button', () => {
   const html = render(failedTurn(EXPIRED), chrome({ signInFlow: flow, latestTurnId: 'turn-2', retryTurnId: undefined }))
-  expect(html).not.toContain('Sign in to Claude Code</button>')
+  expect(html).not.toContain('Sign in to Claude Code</span></button>')
   expect(html).toContain('needs you to sign in')
 })
 
 test('a sign-in that runs some other way names the agent, with Retry beside it', () => {
   const html = render(failedTurn(EXPIRED), chrome({ onSignIn: async () => undefined, signInName: 'Antigravity' }))
-  expect(html).toContain('Sign in to Antigravity</button>')
-  expect(html).toContain('Retry</button>')
+  expect(html).toContain('Sign in to Antigravity</span></button>')
+  expect(html).toContain('Retry</span></button>')
   expect(html).not.toContain('then retry')
 })
 
@@ -114,7 +114,7 @@ test('an agent that the person added is shown by its own words, and by a button 
   const words = render(failed({}), chat)
   expect(words).toContain(own)
   expect(words).not.toContain('Sign in to Tiny')
-  expect(render(failed({ terminalSignIn: true }), chat)).toContain('Sign in to Tiny</button>')
+  expect(render(failed({ terminalSignIn: true }), chat)).toContain('Sign in to Tiny</span></button>')
 })
 
 test('a failure that is not about signing in offers no sign-in', () => {
@@ -138,7 +138,7 @@ test('a refusal of access says the provider’s reason and offers Retry, not Sig
   expect(html).not.toContain('claude auth login')
   expect(html).not.toContain('sign-in expired')
   expect(html).toContain('Claude Code was refused access: Your organization does not have access to this model.')
-  expect(html).toContain('Retry</button>')
+  expect(html).toContain('Retry</span></button>')
   expect(html).toContain('Show details')
 
   const json = render(
@@ -154,7 +154,7 @@ test('a 401 and a lapsed login stay sign-in failures; a 403 needs the API error 
   expect(isAuthShapedFailure(unauthorized)).toBe(true)
   expect(permissionDeniedReason(unauthorized)).toBeUndefined()
   expect(render(failedTurn(unauthorized), chrome({ onSignIn: async () => undefined }))).toContain(
-    'Sign in to Claude Code</button>',
+    'Sign in to Claude Code</span></button>',
   )
   expect(isAuthShapedFailure(EXPIRED)).toBe(true)
   expect(permissionDeniedReason(EXPIRED)).toBeUndefined()
@@ -174,8 +174,8 @@ const PRIVACY =
 test('a start macOS kept out of its folder leads with where to allow it, and offers the setting', () => {
   const html = render(failedTurn(PRIVACY), chrome({ onOpenPrivacySettings: () => undefined, platform: 'darwin' }))
   expect(html).toContain('macOS may be blocking access to this folder.')
-  expect(html).toContain('Open Privacy settings</button>')
-  expect(html).toContain('Retry</button>')
+  expect(html).toContain('Open Privacy settings</span></button>')
+  expect(html).toContain('Retry</span></button>')
   expect(html).not.toContain('Something went wrong while responding.')
 })
 
@@ -221,7 +221,7 @@ test('a kind the provider gave is said as it is, whatever the words', () => {
     chrome({ onSignIn: async () => undefined, onCompact: () => undefined }),
   )
   expect(html).toContain('The conversation is too long')
-  expect(html).toContain('Compact</button>')
+  expect(html).toContain('Compact</span></button>')
   expect(html).not.toContain('Sign in to')
 })
 
@@ -231,14 +231,16 @@ test('a CLI to install or update opens Settings ▸ Agents where this window can
     chrome({ assistantName: 'Codex', onOpenAgentSettings: () => undefined }),
   )
   expect(missing).toContain('Codex is not installed')
-  expect(missing).toContain('Install</button>')
+  expect(missing).toContain('Install</span></button>')
   const outdated = render(
     failedWith({ kind: 'cli_outdated', retryable: false }),
     chrome({ assistantName: 'Codex', onOpenAgentSettings: () => undefined }),
   )
-  expect(outdated).toContain('Update</button>')
+  expect(outdated).toContain('Update</span></button>')
   // Another machine's chat has no Settings here to open; the words still say where.
-  expect(render(failedWith({ kind: 'cli_outdated', retryable: false }), chrome())).not.toContain('Update</button>')
+  expect(render(failedWith({ kind: 'cli_outdated', retryable: false }), chrome())).not.toContain(
+    'Update</span></button>',
+  )
 })
 
 test('a usage limit names when it lifts', () => {
@@ -259,7 +261,7 @@ test('a config file the CLI could not read is named, and opens where the chat ca
   )
   expect(html).toContain('Codex could not read its config')
   expect(html).toContain('/Users/dev/app/.codex/config.toml')
-  expect(html).toContain('Open the file</button>')
+  expect(html).toContain('Open the file</span></button>')
   // With nowhere to open it, the words still name it.
   expect(render(failedWith(failure), chrome())).not.toContain('Open the file')
 })

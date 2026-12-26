@@ -29,7 +29,7 @@ the other.
   sizes the slot and never picks the mark: a provider whose identity is a logo
   and one whose identity is a glyph must read at one weight.
 - `ds-provider-row__health` — the tone's status mark (`status-dot`: a
-  shape-coded glyph, never a dot) at 10px, docked on the mark's TOP-LEFT corner
+  shape-coded glyph, never a dot) at 12px, docked on the mark's TOP-LEFT corner
   on a small disc of the fill behind it, inside a 2px keyline in the same fill.
   The disc and keyline are structural, not decoration: without them the logo
   shows through the glyph's ring and the mark reads as a stain on it.
@@ -117,6 +117,7 @@ the other.
 
 ## Usage
 
+- **A long state line wraps** under the name, and never runs out of the row.
 - **The state line is mandatory, and it is state.** "Authenticated as `<id>` ·
   Max subscription", "Not installed — no `grok` on PATH", "Unavailable — startup
   timed out after 15s". Never what the provider is or why you might want it —
@@ -140,6 +141,7 @@ the other.
   button, in the row's actions, rather than on the mark: it is still the row's
   one status idiom, placed next to the control that clears it (the badge entry,
   "In Settings").
+
 - **A count says which, not how many.** On a rail square it is a quantity; on a
   row it is a pointer. Give it the row's own name in its accessible label
   ("Codex — update available: 0.153.4") — a bare "1" docked on a logo is not a

@@ -12,6 +12,7 @@ import {
 import { EditChangelistGlyph, GearGlyph } from '@renderer/components/ui/GitActionGlyphs'
 import { FilterMenu } from '@renderer/components/ui/FilterMenu'
 import { MenuOption } from '@renderer/components/ui/MenuOption'
+import { MenuTick } from '@renderer/components/ui/MenuTick'
 import { OutlineButton } from '@renderer/components/ui/Buttons'
 import { OverflowMenu } from '@renderer/components/ui/OverflowMenu'
 import { PointerPopover } from '@renderer/components/ui/PointerPopover'
@@ -119,11 +120,12 @@ export const specimens: Specimen[] = [
   },
   {
     name: 'MenuOption',
-    covers: ['MenuOption'],
+    covers: ['MenuOption', 'MenuTick'],
     cells: {
       default: within(220, option({})),
       selected: within(220, option({ selected: true })),
       'with more': within(220, option({ icon: <GearGlyph className="icon-xs" />, trailing: 'on' })),
+      'a mark of its own': within(220, option({ ownMark: true, trailing: <MenuTick on /> })),
       disabled: within(220, option({ disabled: true })),
       hover: { ...hover(option({}), 'button'), width: 220 },
       focus: { ...focus(option({}), 'button'), width: 220 },

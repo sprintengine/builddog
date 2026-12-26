@@ -8,7 +8,6 @@ import { hunkOwnerId, normalizeChangelistPath, type Changelist } from '../../../
 import { basename } from '../../../../shared/paths'
 import {
   CenteredError,
-  CenteredMessage,
   contentAcrossTargetChange,
   DiffBody,
   loadDiffContent,
@@ -61,6 +60,7 @@ import {
   Tooltip,
   UnifiedGlyph,
   roveMenuFocus,
+  LoadingOverlay,
 } from '../ui'
 import { MENU_LIST_CLASS } from '../ui/menuClasses'
 import { FOCUS_RING_INSET_CLASS } from '../ui/tokens'
@@ -466,6 +466,8 @@ export function DiffSourceViewer({
   const currentItem = currentIndex >= 0 ? (items[currentIndex] ?? null) : null
 
   const [content, setContent] = useState<DiffContent>({ state: 'loading' })
+  // Counts the presses of Try again on a file that could not be read.
+  const [readAttempt, setReadAttempt] = useState(0)
   // Viewed marks (diffViewedMarks.ts): working-tree and commit-step files can
   // be ticked off as read; a tour's stops are the agent's, not a review list.
   const viewedEnabled = Boolean(source.viewed) && !tourState.items
@@ -648,6 +650,7 @@ export function DiffSourceViewer({
     (currentItem as BranchDiffItem | null)?.originalRev,
     (currentItem as BranchDiffItem | null)?.modifiedRev,
     currentTurnSpan,
+    readAttempt,
   ])
 
   // Live content. The file LIST re-read when the working tree moved; the open
@@ -1767,7 +1770,7 @@ export function DiffSourceViewer({
             window took. Whichever failed last is what is shown, and changing
             file clears it. */}
         {bandError ? (
-          <InlineNotice tone="error" className="mx-3 mb-2 shrink-0">
+          <InlineNotice noAction="control-beside" tone="error" className="mx-3 mb-2 shrink-0">
             {bandError}
           </InlineNotice>
         ) : null}
@@ -1798,7 +1801,7 @@ export function DiffSourceViewer({
               <CenteredError message={source.failure} />
             ) : !tour.active && changelists?.pending ? (
               // The lists are one IPC read behind the status snapshot.
-              <CenteredMessage>{appCopy.auxWindows.diffViewer.loadingChangesU2026}</CenteredMessage>
+              <LoadingOverlay label={appCopy.auxWindows.diffViewer.loadingChangesU2026} />
             ) : !tour.active && filteredEmpty ? (
               <EmptyState
                 title={appCopy.auxWindows.diffViewer.noChangesIn(
@@ -1822,6 +1825,7 @@ export function DiffSourceViewer({
                 monacoTheme={monacoTheme}
                 options={editorOptions}
                 stepLoading={Boolean(scopes?.loading)}
+                onRetry={() => setReadAttempt((count) => count + 1)}
               />
             )}
             {/* Renders nothing of its own — only portals into the widget nodes

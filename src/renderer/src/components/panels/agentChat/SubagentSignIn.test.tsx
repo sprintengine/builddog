@@ -111,12 +111,12 @@ const turn = (tools: TranscriptToolEntry[]) => (
     chrome={{ assistantName: 'Claude Code', onRetry: () => undefined, retryDisabled: false } as TimelineChrome}
   />
 )
-const buttons = (html: string) => html.match(/Sign in to [^<]+<\/button>/gu) ?? []
+const buttons = (html: string) => html.match(/Sign in to [^<]+<\/span><\/button>/gu) ?? []
 
 test('two sub-agents that wait for one CLI show one button, though their steps are folded', () => {
   asked.ways = { flow }
   const html = chat([waiting('a'), waiting('b')], [started('b'), started('a')])
-  expect(buttons(html)).toEqual(['Sign in to Codex</button>'])
+  expect(buttons(html)).toEqual(['Sign in to Codex</span></button>'])
   expect(placed(html)).toEqual(['call-a'])
   expect(asked.of.map((input) => [input.agentId, input.providerId])).toEqual([['a', 'codex-app-server']])
 })
@@ -149,7 +149,7 @@ test('a sub-agent that failed for another reason, or works again, shows no butto
 
 test('a CLI with no sign-in of its own keeps its terminal, or its command in words', () => {
   asked.ways = { open: async () => ({ ok: true, finished: false }), name: 'Codex' }
-  expect(buttons(chat([waiting('a')], [started('a')]))).toEqual(['Sign in to Codex</button>'])
+  expect(buttons(chat([waiting('a')], [started('a')]))).toEqual(['Sign in to Codex</span></button>'])
   asked.ways = {}
   const html = chat([waiting('a')], [started('a')])
   expect(buttons(html)).toEqual([])

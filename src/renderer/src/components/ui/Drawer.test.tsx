@@ -66,3 +66,27 @@ test('opened again before the exit lands, the drawer shows what it is given now'
   await render(false, '')
   expect(panel()?.textContent).toContain('Second question, answered')
 })
+
+// Drawn inside its pane, a window-wide drawer stood under the window's band and
+// its close button under the window's own.
+test('a window-wide drawer stands outside the pane that opened it, a contained one inside', async () => {
+  await render(true, 'Answer')
+  expect(host!.contains(panel())).toBe(false)
+
+  // Put away with its pane, and back with it.
+  host!.setAttribute('inert', '')
+  await act(async () => vi.advanceTimersByTimeAsync(50))
+  expect(panel()?.parentElement?.style.display).toBe('none')
+  host!.removeAttribute('inert')
+  await act(async () => vi.advanceTimersByTimeAsync(50))
+  expect(panel()?.parentElement?.style.display).toBe('')
+
+  await act(async () => {
+    root!.render(
+      <Drawer open contained onClose={() => {}} title="Filters" ariaLabel="Filters">
+        <Drawer.Body>Body</Drawer.Body>
+      </Drawer>,
+    )
+  })
+  expect(host!.contains(panel())).toBe(true)
+})

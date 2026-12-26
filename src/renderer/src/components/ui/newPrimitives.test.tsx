@@ -229,7 +229,7 @@ test('newPrimitives', async () => {
       const view = mount(<EmptyState title="No workspace open" />)
       const line = view.container.querySelector('p')
       const classes = line?.getAttribute('class') ?? ''
-      assert.match(classes, /text-\[color:var\(--text-muted\)\]/)
+      assert.match(classes, /text-\[color:var\(--text-strong\)\]/)
       assert.ok(!/text-disabled/.test(classes))
       view.unmount()
     })

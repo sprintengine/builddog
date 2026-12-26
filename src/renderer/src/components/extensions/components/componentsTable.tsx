@@ -26,6 +26,7 @@ import { Table } from '../../ui/Table'
 import { useHostValue } from './componentValue'
 import { RelativeTimeText } from './componentsContent'
 import { callbackOf, MAX_HEIGHT_PX, useComponents } from './componentsContext'
+import { LoadingLine } from '../../ui'
 
 type Column = {
   key: string
@@ -326,10 +327,7 @@ export function TableView({ node }: { node: ComponentNode; path: string }): JSX.
           {loading && rows.length > 0 ? (
             <tr data-table-loading="" style={{ height: TABLE_ROW_HEIGHT }}>
               <td colSpan={shown.length} className="px-2 text-meta text-[color:var(--text-muted)]">
-                <span className="inline-flex items-center gap-2">
-                  <Spinner />
-                  {t.loadingMore}
-                </span>
+                <LoadingLine place="bare" label={t.loadingMore} />
               </td>
             </tr>
           ) : null}

@@ -18,7 +18,10 @@ import {
   InlineNotice,
   OutlineButton,
   PrimaryButton,
-  Spinner,
+  Heading,
+  MenuNotice,
+  LoadingLine,
+  RetryButton,
 } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 import { ConnectorRow } from '../panels/ConnectorsPanel/ConnectorRow'
@@ -165,14 +168,20 @@ function ListingRow({
 }
 
 /** One line in the list about the catalogues: one that could not be read, or a release that could not be fetched. */
-export function CatalogueNoticeRow({ tone, children }: { tone: 'warn' | 'error'; children: React.ReactNode }) {
+export function CatalogueNoticeRow({
+  tone,
+  onRetry,
+  children,
+}: {
+  tone: 'warn' | 'error'
+  onRetry?: () => void
+  children: React.ReactNode
+}) {
   return (
-    <li
-      className={`px-4 py-2.5 text-meta leading-4 ${
-        tone === 'error' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--tone-warn)]'
-      }`}
-    >
-      {children}
+    <li>
+      <MenuNotice tone={tone} onRetry={onRetry} className="px-4 py-2.5">
+        {children}
+      </MenuNotice>
     </li>
   )
 }
@@ -291,16 +300,26 @@ export function ExtensionCataloguePage({
     return (
       <div className="space-y-3">
         {back}
-        <InlineNotice tone="error">{failure}</InlineNotice>
+        <InlineNotice
+          tone="error"
+          action={
+            <RetryButton
+              onClick={() => {
+                setFailure(null)
+                void load()
+              }}
+            />
+          }
+        >
+          {failure}
+        </InlineNotice>
       </div>
     )
   if (!entry)
     return (
       <div className="space-y-3">
         {back}
-        <div className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
-          <Spinner /> {copy.settings.extensionCatalogueBrowse.readingItsPage}
-        </div>
+        <LoadingLine place="bare" label={copy.settings.extensionCatalogueBrowse.readingItsPage} />
       </div>
     )
 
@@ -322,7 +341,7 @@ export function ExtensionCataloguePage({
           <ListingMark catalogue={catalogue} listing={entry} size={40} />
         </span>
         <div className="min-w-0">
-          <h3 className="text-title font-semibold text-[color:var(--text-strong)]">{entry.name}</h3>
+          <Heading step="page">{entry.name}</Heading>
           <div className="flex flex-wrap items-center gap-1.5 text-meta text-[color:var(--text-muted)]">
             <Badge tone={entry.catalogue === 'official' ? 'accent' : 'neutral'}>{entry.label}</Badge>
             <span>
@@ -351,7 +370,11 @@ export function ExtensionCataloguePage({
       </header>
 
       {entry.killed ? (
-        <InlineNotice tone="error" title={copy.settings.extensionCatalogueBrowse.blockedVersion}>
+        <InlineNotice
+          noAction="nothing-helps"
+          tone="error"
+          title={copy.settings.extensionCatalogueBrowse.blockedVersion}
+        >
           {entry.killed.reason}
           {entry.killed.advisoryUrl ? ` (${entry.killed.advisoryUrl})` : ''}
         </InlineNotice>
@@ -387,9 +410,9 @@ export function ExtensionCataloguePage({
       ) : null}
 
       <section className="space-y-2" aria-label={copy.settings.extensionCatalogueBrowse.whatItAsksFor}>
-        <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+        <Heading step="section" level={4}>
           {copy.settings.extensionCatalogueBrowse.whatItAsksFor}
-        </h4>
+        </Heading>
         <p className="text-meta text-[color:var(--text-muted)]">{tierWords(entry.tier)}</p>
         {access.care.length > 0 ? (
           <AccessCareList items={access.care} ariaLabel={copy.settings.extensionCatalogueBrowse.permissionsToReview} />
@@ -405,9 +428,9 @@ export function ExtensionCataloguePage({
       </section>
 
       <section className="space-y-2" aria-label={copy.settings.extensionCatalogueBrowse.whatItAdds}>
-        <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+        <Heading step="section" level={4}>
           {copy.settings.extensionCatalogueBrowse.whatItAdds}
-        </h4>
+        </Heading>
         {entry.contributes.length === 0 ? (
           <p className="text-meta text-[color:var(--text-muted)]">
             {copy.settings.extensionCatalogueBrowse.addsNothing}
@@ -424,9 +447,9 @@ export function ExtensionCataloguePage({
       </section>
 
       <section className="space-y-1" aria-label={copy.settings.extensionCatalogueBrowse.source}>
-        <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+        <Heading step="section" level={4}>
           {copy.settings.extensionCatalogueBrowse.source}
-        </h4>
+        </Heading>
         <p className="break-all font-mono text-meta text-[color:var(--text-muted)]">{source}</p>
         {entry.repository ? (
           <p className="break-all text-meta text-[color:var(--text-muted)]">{entry.repository}</p>
@@ -436,9 +459,9 @@ export function ExtensionCataloguePage({
 
       {entry.changelog ? (
         <section className="space-y-1" aria-label={copy.settings.extensionCatalogueBrowse.whatChanged}>
-          <h4 className="text-body font-medium text-[color:var(--text-strong)]">
+          <Heading step="section" level={4}>
             {copy.settings.extensionCatalogueBrowse.whatChangedIn(entry.version)}
-          </h4>
+          </Heading>
           <p className="whitespace-pre-line text-meta text-[color:var(--text-default)]">{entry.changelog}</p>
         </section>
       ) : null}

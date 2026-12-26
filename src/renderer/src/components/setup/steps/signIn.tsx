@@ -16,7 +16,6 @@ import { CliInstallButton, cliInstallLine, CliInstallStatus, shownInstall } from
 import {
   SetupCard,
   SetupGlyphTile,
-  SetupNote,
   SetupOk,
   SetupProblem,
   SetupProgressBar,
@@ -26,6 +25,7 @@ import {
 import { setupAgentInstall, splitAgentRows, useSetupAgentInstalls, type AgentInstall } from '../setupAgents'
 import { PasteCode, useAgentSignIns } from '../../settings/agentSignIns'
 import { openLink, useSetupState, type SetupStep } from '../setupStep'
+import { LoadingLine } from '../../ui'
 
 // The sign-in step: one row for each agent on this computer that is not
 // signed in, in the setup that the setup step chose, each with Sign in. The
@@ -137,7 +137,7 @@ function SignInBody() {
   if (installing.some((id) => !watched.has(id))) setWatched(new Set([...watched, ...installing]))
 
   if (!known) {
-    if (!readFailed) return <SetupNote>{words.reading}</SetupNote>
+    if (!readFailed) return <LoadingLine label={words.reading} />
     return (
       <SetupProblem onRetry={() => setAttempt((count) => count + 1)}>{words.couldNotRead(readFailed)}</SetupProblem>
     )

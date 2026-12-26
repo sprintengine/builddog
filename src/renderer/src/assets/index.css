@@ -379,6 +379,9 @@
   --tone-good: var(--sem-color-status-good);
   --tone-warn: var(--sem-color-status-warn);
   --tone-error: var(--sem-color-status-danger);
+  /* The destructive button under the pointer: one step toward the theme's own
+     strongest ink, so every theme's red gets its hover without a second red. */
+  --tone-error-hover: color-mix(in oklab, var(--tone-error) 86%, var(--text-strong));
   /* Merged-branch purple, borrowed from GitHub's merged-PR semantic so a
      completed-and-merged run reads distinctly from a plain green "done". A
      single base value (no per-theme override): this mid purple clears the 3:1
@@ -1295,11 +1298,11 @@ samp,
 }
 
 .card-just-moved {
-  animation: card-just-moved-pulse 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: card-just-moved-pulse var(--motion-pulse) var(--motion-ease);
 }
 
 .card-just-moved-gold {
-  animation: card-just-moved-pulse-gold 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: card-just-moved-pulse-gold var(--motion-pulse) var(--motion-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1692,8 +1695,9 @@ samp,
   transition: width var(--motion-normal) var(--motion-ease);
 }
 
+/* Held in by the groove's round ends: at 0 and 100% half the tick lay outside. */
 .slider-tick {
-  left: calc(var(--slider-tick) * 100%);
+  left: clamp(4px, calc(var(--slider-tick) * 100%), calc(100% - 4px));
   width: 3px;
   height: 3px;
   translate: -50% -50%;
@@ -1718,10 +1722,10 @@ samp,
   background: var(--text-muted);
 }
 
-/* Suspense fallback: hold invisible briefly, then fade in. A code-split chunk
- * that resolves under the delay unmounts the fallback before it ever paints, so
- * fast lazy loads don't flash a spinner. */
-@keyframes suspense-fallback-in {
+/* "Loading…" (ui/LoadingLine): hold invisible briefly, then fade in. A read or a
+ * code-split chunk that answers under the delay unmounts the line before it ever
+ * paints, so a fast one doesn't flash a spinner. */
+@keyframes loading-in {
   from {
     opacity: 0;
   }
@@ -1730,13 +1734,14 @@ samp,
   }
 }
 
-.suspense-fallback {
-  animation: suspense-fallback-in var(--motion-normal) var(--motion-ease) 160ms both;
+.loading-delay {
+  animation: loading-in var(--motion-normal) var(--motion-ease) 160ms both;
 }
 
+/* The wait stays, the fade goes. */
 @media (prefers-reduced-motion: reduce) {
-  .suspense-fallback {
-    animation: none;
+  .loading-delay {
+    animation-duration: 1ms;
   }
 }
 
@@ -1806,7 +1811,7 @@ samp,
 }
 
 .toast-enter {
-  animation: toast-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: toast-enter var(--motion-normal) var(--motion-ease);
 }
 
 /* Pointer-anchored error box (CursorErrorPopover). A calm member of the
@@ -1833,7 +1838,7 @@ samp,
   /* Shared by the surface, the caret, and the seam-cover so they can never
    * drift apart across themes. */
   --cursor-error-fill: color-mix(in oklab, var(--bg-surface-raised) 88%, var(--tone-error));
-  animation: cursor-error-enter 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: cursor-error-enter var(--motion-normal) var(--motion-ease);
 }
 
 /* The inner surface holds the tinted fill, the hairline, and the max-height
@@ -1841,7 +1846,7 @@ samp,
 .cursor-error-surface {
   background-color: var(--cursor-error-fill);
   border-color: var(--tone-error);
-  transition: max-height 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: max-height var(--motion-normal) var(--motion-ease);
 }
 
 /* A 1px-calibrated triangle built from a rotated square so both the fill and
@@ -1898,14 +1903,74 @@ samp,
   }
 }
 
+/* A surface arrives from its trigger: down out of a button above it, up out of
+ * one below it (`data-side`, set by ui/Popover once it is placed). */
 @keyframes popover-enter {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(var(--popover-enter-from, -4px));
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* A menu or a card that opens at the pointer. The same short drop as a popover,
+ * by margin rather than transform: these hold `fixed` flyouts, and any
+ * transform on the surface would place a flyout against it, not the window. */
+@keyframes menu-enter {
+  from {
+    opacity: 0;
+    margin-top: -4px;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+
+/* The picture of a surface that is leaving (components/ui/motion.ts). It is
+ * still, nothing in it can be pressed, and the page under it already has the
+ * pointer. A `truncate` keeps its edge fade, which is a scroll-driven animation. */
+[data-leaving],
+[data-leaving] * {
+  pointer-events: none !important;
+  transition: none !important;
+}
+[data-leaving],
+[data-leaving] *:not(.truncate) {
+  animation: none !important;
+}
+
+/* A native fold (ui/Disclosure, `Details`): its chevron turns and its height
+ * moves as every other fold's does. */
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold[open] > summary .fold-chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fold {
+    interpolate-size: allow-keywords;
+  }
+  .fold::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--motion-normal) var(--motion-ease),
+      content-visibility var(--motion-normal) allow-discrete;
+  }
+  .fold[open]::details-content {
+    height: auto;
+  }
+}
+
+/* A mark that turns or slides holds still for a person who asked for less. */
+@media (prefers-reduced-motion: reduce) {
+  .transition-transform {
+    transition: none;
   }
 }
 
@@ -1955,6 +2020,10 @@ samp,
 @media (prefers-reduced-motion: no-preference) {
   .overlay-shell-enter {
     animation: overlay-shell-enter var(--motion-deliberate) var(--motion-ease);
+  }
+  /* The command palette is typed into at once, so it settles sooner. */
+  .overlay-shell-enter-fast {
+    animation-duration: var(--motion-fast);
   }
   .overlay-scrim-enter {
     animation: overlay-scrim-enter var(--motion-normal) var(--motion-ease);
@@ -2015,8 +2084,16 @@ samp,
   }
 }
 
-.popover-enter {
-  animation: popover-enter var(--motion-normal) var(--motion-ease);
+.popover-enter[data-side='top'] {
+  --popover-enter-from: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .popover-enter {
+    animation: popover-enter var(--motion-normal) var(--motion-ease);
+  }
+  .menu-enter {
+    animation: menu-enter var(--motion-fast) var(--motion-ease);
+  }
 }
 
 .settings-overlay-panel {
@@ -2028,7 +2105,7 @@ samp,
 }
 @media (prefers-reduced-motion: no-preference) {
   .settings-overlay-panel {
-    transition: transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: transform var(--motion-deliberate) var(--motion-ease);
   }
 }
 
@@ -2104,6 +2181,12 @@ samp,
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
+}
+
+/* The block itself, at no specificity so that a caller's own ground wins: the
+ * shimmer alone drew nothing at all under reduced motion. */
+:where(.skeleton-shimmer) {
+  background-color: var(--skeleton-shimmer-high);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -4156,7 +4239,7 @@ body[data-selection-pane-focused]
  * flips from none each time it goes from empty to not, which replays this. */
 @media (prefers-reduced-motion: no-preference) {
   .composer-tray {
-    animation: composer-tray-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: composer-tray-in var(--motion-normal) var(--motion-ease);
   }
 }
 

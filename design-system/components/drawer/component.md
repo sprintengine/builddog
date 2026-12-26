@@ -102,6 +102,10 @@ rather than playing it fast.
 
 ## Accessibility
 
+- A drawer opened from a pane stands over the whole window, above the window's
+  own controls, unless it is `contained`. It is hidden while its pane is not
+  shown.
+
 - `role="dialog"`, `aria-modal="true"`, named by its title via
   `aria-labelledby` — the scrim, scroll lock, and focus trap make it modal in
   behaviour, and the ARIA must say what the behaviour does.

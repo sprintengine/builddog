@@ -7,7 +7,6 @@ import { InlineNotice } from '../../ui/InlineNotice'
 import { KbdChord } from '../../ui/KbdChord'
 import { Pager } from '../../ui/Pager'
 import { SegmentedControl } from '../../ui/SegmentedControl'
-import { Spinner } from '../../ui/Spinner'
 import { Switch } from '../../ui/Switch'
 import { Tooltip } from '../../ui/Tooltip'
 import { FOCUS_RING_INSET_CLASS } from '../../ui/tokens'
@@ -33,6 +32,7 @@ import { SubagentTypesProvider } from './subagentStatus'
 import { TimelineRow, type TimelineChrome } from './timelineRows'
 import { hostPlatform } from '../../../clientCapabilities'
 import { copy } from '../../../../../shared/copy'
+import { GhostButton, LoadingLine, RetryButton } from '../../ui'
 
 // The replay, drawn over the chat it replays. The live chat stays mounted and
 // running beneath it (inert while the replay is up), so leaving puts the person
@@ -50,12 +50,15 @@ export function ConversationReplayView({
   assistantName,
   cli,
   onLeave,
+  onRetry,
 }: {
   source: ConversationReplaySource
   title: string
   assistantName: string
   cli: string | null
   onLeave: () => void
+  /** Reads the conversation again after a failure. */
+  onRetry: () => void
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   // The replay takes focus so its keys work at once, and gives it back where
@@ -93,21 +96,25 @@ export function ConversationReplayView({
           <ReplayBand title={title} onLeave={onLeave} />
           <div className="flex min-h-0 flex-1 items-center justify-center p-6">
             {source.status === 'loading' ? (
-              <span className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
-                <Spinner size={14} />
-                {copy.panels.agentChat.conversationReplayView.readingTheWholeConversation}
-              </span>
+              <LoadingLine
+                place="bare"
+                label={copy.panels.agentChat.conversationReplayView.readingTheWholeConversation}
+              />
             ) : (
-              <div className="flex max-w-[420px] flex-col items-center gap-3">
-                <InlineNotice
-                  tone="error"
-                  title={copy.panels.agentChat.conversationReplayView.theConversationCouldNotBe}
-                  detail={source.message}
-                />
-                <OutlineButton size="xs" onClick={onLeave}>
-                  {copy.panels.agentChat.conversationReplayView.leaveReplay}
-                </OutlineButton>
-              </div>
+              <InlineNotice
+                tone="error"
+                className="max-w-[420px]"
+                title={copy.panels.agentChat.conversationReplayView.theConversationCouldNotBe}
+                detail={source.message}
+                action={
+                  <>
+                    <RetryButton onClick={onRetry} />
+                    <GhostButton size="sm" onClick={onLeave}>
+                      {copy.panels.agentChat.conversationReplayView.leaveReplay}
+                    </GhostButton>
+                  </>
+                }
+              />
             )}
           </div>
         </>

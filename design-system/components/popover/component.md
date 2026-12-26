@@ -177,7 +177,8 @@ this rule was written against.
 | State | Treatment |
 |---|---|
 | Closed | Not in the document (or `hidden`) — out of view and out of the accessibility tree |
-| Open | Entrance: a 4px drop-and-fade at `motion.duration.normal` / `motion.ease.standard` — the one sanctioned popover entrance; removed under reduced motion |
+| Open | Entrance: a 4px drop-and-fade at `motion.duration.normal` / `motion.ease.standard`; one that opens above its trigger rises instead. Removed under reduced motion |
+| Closing | Fades out over `motion.duration.fast`; the surface itself is gone at once |
 | Open, trigger scrolled | The surface **repositions** to track its trigger (scroll in the capture phase, and resize) — unlike a tooltip, which dismisses, because a popover holds state a scroll must not throw away |
 | Stacked | A popover opened from inside another stacks above it; each keeps its own surface |
 

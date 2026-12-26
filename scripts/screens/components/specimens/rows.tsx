@@ -3,6 +3,7 @@ import { AttachmentChip, AttachmentFileCard } from '@renderer/components/ui/Atta
 import { BoardLane, BoardLaneDropIndicator } from '@renderer/components/ui/BoardLane'
 import { ChatPill, ChatPillCard, ChatPillRow, ChatToolButton, MinimiseButton } from '@renderer/components/ui/ChatPill'
 import { Badge } from '@renderer/components/ui/Badge'
+import { Chevron, Details, Disclosure } from '@renderer/components/ui/Disclosure'
 import { FileTypeGlyph } from '@renderer/components/ui/FileTypeGlyph'
 import { FilterGlyph, SearchGlyph } from '@renderer/components/ui/CommonGlyphs'
 import { GroupHeader, GroupHeaderAction } from '@renderer/components/ui/GroupHeader'
@@ -58,7 +59,41 @@ const inbox =
   (props: object, title = 'Retry failed payments') =>
   () => <InboxRow title={title} supporting="acme/billing" trailing="3 files" onSelect={noop} {...props} />
 
+function Fold({ start = false }: { start?: boolean }) {
+  const [open, setOpen] = useState(start)
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+      >
+        <Chevron open={open} /> Advanced
+      </button>
+      <Disclosure open={open}>What the fold holds.</Disclosure>
+    </div>
+  )
+}
+
 export const specimens: Specimen[] = [
+  {
+    name: 'Disclosure',
+    covers: ['Disclosure', 'Chevron', 'Details'],
+    cells: {
+      closed: within(280, () => <Fold />),
+      open: within(280, () => <Fold start />),
+      chevrons: () => (
+        <div style={{ display: 'flex', gap: 12 }}>
+          <Chevron open={false} />
+          <Chevron open />
+          <Chevron open={false} rest="down" />
+          <Chevron open rest="down" />
+        </div>
+      ),
+      details: within(280, () => <Details summary="Show details">connect ECONNREFUSED</Details>),
+    },
+  },
   {
     name: 'InboxRow',
     covers: ['InboxRow'],

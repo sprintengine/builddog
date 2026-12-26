@@ -6,7 +6,7 @@ import type {
 } from '../../../../../shared/conversation-runtime'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
-import { Input, OutlineButton, Spinner } from '../../ui'
+import { Input, OutlineButton } from '../../ui'
 import { useConversationTransport } from './conversationTransport'
 import { useShellReach } from './shellReach'
 
@@ -104,8 +104,8 @@ export function McpSignInFinish({
           disabled={busy}
           onChange={(event) => setAddress(event.target.value)}
         />
-        <OutlineButton size="sm" type="submit" disabled={busy || !address.trim()}>
-          {busy ? <Spinner size={12} label={words.finish} /> : words.finish}
+        <OutlineButton size="sm" type="submit" busy={busy} disabled={!address.trim()}>
+          {words.finish}
         </OutlineButton>
       </div>
       {error ? (

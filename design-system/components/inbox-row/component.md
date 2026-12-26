@@ -52,7 +52,7 @@ One `--selected` row per screen, as everywhere — see `patterns/selection`.
 |---|---|
 | Rest | Transparent, title at `text.default` — one real step below the selected title's lift |
 | Hover | `bg.hover`, interactive rows only — and not on the selected row, whose fill already outranks it |
-| Focus-visible | `focus.ring` |
+| Focus-visible | `focus.ring`, drawn inward on `radius.control`, as the row's fill |
 | Selected / resting | As the variants above |
 | Disabled | `opacity: 0.5`, `cursor: not-allowed`, stays in layout |
 | Unread | `bg.unread` under the row and the title at `text.primary`; read rows step their ink down. For a catch-up list in an overlay (the notification popover). A tint of the ink, not a solid: in light mode a raised popover is the same white as a surface, and a solid step there did not show |

@@ -11,8 +11,9 @@ import {
   readWindowAgentSetup,
 } from '../../../studio/agentSetupImport'
 import CliIcon from '../../CliIcon'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupPick, SetupProblem, SetupRow, SetupTick } from '../parts'
+import { SetupCard, SetupGlyphTile, SetupPick, SetupProblem, SetupRow, SetupTick } from '../parts'
 import { useSetupContinue, useSetupSkip, useSetupState, type SetupStep } from '../setupStep'
+import { LoadingLine } from '../../ui'
 
 // The setup step: which setup this computer's agents read, and, with
 // BuildDog's own, what to bring over into it from each agent's global folder.
@@ -98,7 +99,7 @@ function AgentSetupBody() {
     return readFailed ? (
       <SetupProblem onRetry={() => setAttempt((n) => n + 1)}>{readFailed}</SetupProblem>
     ) : (
-      <SetupNote>{words.reading}</SetupNote>
+      <LoadingLine label={words.reading} />
     )
 
   return (

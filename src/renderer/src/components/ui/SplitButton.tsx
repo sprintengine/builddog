@@ -161,23 +161,6 @@ const HALF =
   // on the joined edge between the halves.
   FOCUS_RING_INSET_CLASS
 
-// Trailing check on the row the primary half runs. Trailing, not leading: the
-// leading slot carries the target's own glyph, which is what makes the row
-// identifiable at a glance.
-function CheckGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-icon-xs shrink-0">
-      <path
-        d="M3.5 8.5L6.5 11.5L12.5 5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 export function SplitButton({
   label,
   primaryAriaLabel,
@@ -231,6 +214,11 @@ export function SplitButton({
       : 'control-lift h-control-sm rounded-sm border border-[color:var(--border-default)] bg-[color:var(--composer-surface)]',
   ].join(' ')
 
+  // One TARGET: the group is its primary half and nothing else, see below.
+  const alone = items.length === 0 || (items.length < 2 && menuKind === 'targets')
+  const round = quiet ? 'rounded-xs' : 'rounded-sm'
+  const roundLeft = quiet ? 'rounded-l-xs' : 'rounded-l-sm'
+
   const primaryButton = (
     <button
       type="button"
@@ -238,7 +226,9 @@ export function SplitButton({
       disabled={disabled}
       aria-label={primaryAriaLabel}
       {...(primaryData ? { [primaryData.name]: primaryData.value } : {})}
-      className={`${HALF} gap-1.5 ${quiet ? 'px-1.5' : 'px-2.5'}`}
+      // Each half carries the corners the group clips it to, so that its inset
+      // focus ring follows them.
+      className={`${HALF} gap-1.5 ${alone ? round : roundLeft} ${quiet ? 'px-1.5' : 'px-2.5'}`}
     >
       {glyph}
       {label}
@@ -258,7 +248,7 @@ export function SplitButton({
   // its single row is a route, not a target, and dropping it drops the route.
   // An EMPTY menu has no exemption either way — a chevron over nothing is a
   // control that opens to say nothing, which is the defect the floor exists for.
-  if (items.length === 0 || (items.length < 2 && menuKind === 'targets')) {
+  if (alone) {
     return <span className={groupClass}>{primaryHalf}</span>
   }
 
@@ -289,6 +279,7 @@ export function SplitButton({
             aria-controls={triggerProps['aria-controls']}
             className={[
               HALF,
+              quiet ? 'rounded-r-xs' : 'rounded-r-sm',
               // Quiet: the hairline shows while the pair is in use — under the
               // pointer, in focus, or open — so a resting meta line reads as
               // text with a control in it, not as a boxed pair (2026-11-04).
@@ -325,13 +316,6 @@ export function SplitButton({
             // Only where there IS a check: a menu that passes no `checked` is a
             // list of actions and its rows stay plain menu items.
             selection="one-of"
-            trailing={
-              item.checked ? (
-                <span className="text-[color:var(--accent-primary)]">
-                  <CheckGlyph />
-                </span>
-              ) : null
-            }
             onClick={() => {
               item.onSelect()
               setOpen(false)

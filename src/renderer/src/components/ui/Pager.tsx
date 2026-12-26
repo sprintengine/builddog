@@ -22,6 +22,7 @@ import { FOCUS_RING_CLASS } from './tokens'
 import { toolbarItemProps, useInToolbarBand } from './Toolbar'
 import { Tooltip } from './Tooltip'
 import { copy } from '../../../../shared/copy'
+import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 
 /** A gap in the number strip, standing for the pages it hides. */
 export type PagerStep = number | 'gap'
@@ -76,6 +77,9 @@ function withStepHint(
   )
 }
 
+/** What decides the narrow form is the list it is the foot of, not the window. */
+const PAGER_SIZES: SizeAttributes = { 'data-narrow': ({ width }) => width < 448 }
+
 export function Pager({
   page,
   pageCount,
@@ -126,6 +130,7 @@ export function Pager({
   stepHint?: string
   className?: string
 }): JSX.Element {
+  const sizeRef = useSizeAttributes<HTMLElement>(PAGER_SIZES)
   // The inline stepper lives in a Toolbar band, and the band is one tab stop:
   // its two chevrons join the band's roving walk rather than adding two stops
   // of their own between the tabs and the diff. They own no arrow keys, so the
@@ -183,15 +188,22 @@ export function Pager({
   return (
     <nav
       aria-label={ariaLabel}
-      className={['flex items-center justify-between gap-3 pt-3', className ?? ''].filter(Boolean).join(' ')}
+      ref={sizeRef}
+      className={['group/pager flex items-center justify-between gap-3 pt-3', className ?? '']
+        .filter(Boolean)
+        .join(' ')}
     >
       {/* The range is a live region: paging replaces the rows without moving
           focus, so the sentence is the only thing that says the page changed. */}
-      <span role="status" aria-live="polite" className="text-meta tabular-nums text-[color:var(--text-muted)]">
+      <span
+        role="status"
+        aria-live="polite"
+        className="min-w-0 truncate text-meta tabular-nums text-[color:var(--text-muted)]"
+      >
         {rangeLabel}
       </span>
       {pageCount > 1 ? (
-        <span className="flex items-center gap-0.5">
+        <span className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             aria-label={copy.ui.pager.previousPage}
@@ -201,28 +213,41 @@ export function Pager({
           >
             <ChevronLeft />
           </button>
-          {steps.map((step, index) =>
-            step === 'gap' ? (
-              <span key={`gap-${index}`} aria-hidden="true" className="px-1 text-meta text-[color:var(--text-subtle)]">
-                …
-              </span>
-            ) : (
-              <button
-                key={step}
-                type="button"
-                aria-current={step === page ? 'page' : undefined}
-                aria-label={copy.ui.pager.page(step)}
-                onClick={() => onPageChange(step)}
-                className={`${STEP_CLASS} ${FOCUS_RING_CLASS} ${
-                  step === page
-                    ? 'bg-[color:var(--bg-selected)] font-medium text-[color:var(--text-strong)]'
-                    : 'text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]'
-                }`}
-              >
-                {step}
-              </button>
-            ),
-          )}
+          {/* No width for the strip: the position alone, between the chevrons. */}
+          <span
+            aria-hidden="true"
+            className="hidden whitespace-nowrap px-1 text-meta tabular-nums text-[color:var(--text-muted)] group-data-[narrow]/pager:inline"
+          >
+            {page}/{pageCount}
+          </span>
+          <span className="flex items-center gap-0.5 group-data-[narrow]/pager:hidden">
+            {steps.map((step, index) =>
+              step === 'gap' ? (
+                <span
+                  key={`gap-${index}`}
+                  aria-hidden="true"
+                  className="px-1 text-meta text-[color:var(--text-subtle)]"
+                >
+                  …
+                </span>
+              ) : (
+                <button
+                  key={step}
+                  type="button"
+                  aria-current={step === page ? 'page' : undefined}
+                  aria-label={copy.ui.pager.page(step)}
+                  onClick={() => onPageChange(step)}
+                  className={`${STEP_CLASS} ${FOCUS_RING_CLASS} ${
+                    step === page
+                      ? 'bg-[color:var(--bg-selected)] font-medium text-[color:var(--text-strong)]'
+                      : 'text-[color:var(--text-muted)] hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-strong)]'
+                  }`}
+                >
+                  {step}
+                </button>
+              ),
+            )}
+          </span>
           <button
             type="button"
             aria-label={copy.ui.pager.nextPage}

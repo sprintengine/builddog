@@ -19,7 +19,6 @@ import {
   type WorktreePoolSettings,
 } from '../../../../shared/ipc/worktree-pool'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { ChevronDownIcon } from '../AppIcons'
 import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { clipboardPath, samePath } from '../../utils/paths'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
@@ -45,8 +44,11 @@ import {
   type ActionResult,
   type DefinitionItem,
   type OverflowMenuItem,
+  LoadingLine,
+  RetryButton,
 } from '../ui'
 import { DangerButton, GhostButton, OutlineButton, PrimaryButton } from '../ui/Buttons'
+import { Chevron, Disclosure } from '../ui/Disclosure'
 import { Table } from '../ui/Table'
 import { SettingToggle, SettingsPageHeader, SettingsSectionTitle } from './SettingsAtoms'
 import { FreeSpaceDialog } from './WorktreesFreeSpaceDialog'
@@ -639,6 +641,7 @@ export function WorktreesSettingsTab({
           tone="error"
           title={appCopy.settings.worktreesSettingsTab.couldNotReadTheWorktrees}
           detail={loadError}
+          action={<RetryButton onClick={() => void read(false)} />}
           className="mb-4"
         />
       ) : null}
@@ -866,10 +869,7 @@ export function WorktreesSettingsTab({
       </div>
 
       {!inventory && !loadError ? (
-        <div className="flex items-center gap-2 py-6 text-meta text-[color:var(--text-muted)]">
-          <Spinner className="icon-sm" />
-          {appCopy.settings.worktreesSettingsTab.readingEveryWorktree}
-        </div>
+        <LoadingLine label={appCopy.settings.worktreesSettingsTab.readingEveryWorktree} />
       ) : visibleProjects.length === 0 ? (
         <EmptyState
           density="list"
@@ -1044,9 +1044,7 @@ function ProjectCard({
             onClick={() => setChosen(!open)}
             className="min-w-0 whitespace-nowrap"
           >
-            <ChevronDownIcon
-              className={`size-icon-xs shrink-0 text-[color:var(--text-subtle)] transition-transform ${open ? '' : '-rotate-90'}`}
-            />
+            <Chevron open={open} className="size-icon-xs text-[color:var(--text-subtle)]" />
             <span className="truncate font-semibold text-[color:var(--text-strong)]">{project.name}</span>
           </GhostButton>
           <span className="shrink-0 whitespace-nowrap text-meta tabular-nums text-[color:var(--text-muted)]">
@@ -1085,16 +1083,14 @@ function ProjectCard({
           hint={appCopy.settings.worktreesSettingsTab.changeItsWorktreesFromThat}
         />
       ) : null}
-      {project.error ? <InlineNotice tone="error" className="m-3" title={project.error} /> : null}
-      {open ? (
+      {project.error ? <InlineNotice noAction="words-say" tone="error" className="m-3" title={project.error} /> : null}
+      <Disclosure open={open}>
         <DependencyInstallSettings
           projectName={project.name}
           install={install}
           disabled={!poolEnabled || project.heldByOtherInstance}
           onChange={onInstallChange}
         />
-      ) : null}
-      {open ? (
         <Table
           fixed
           ariaLabel={appCopy.settings.worktreesSettingsTab.worktreesOf(project.name)}
@@ -1151,7 +1147,7 @@ function ProjectCard({
             ))}
           </tbody>
         </Table>
-      ) : null}
+      </Disclosure>
     </SettingCard>
   )
 }

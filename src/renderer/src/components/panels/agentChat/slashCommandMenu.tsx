@@ -1,7 +1,7 @@
 import { memo, useCallback, useRef } from 'react'
 import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import type { ConversationCommand } from '../../../../../shared/conversation/commands'
-import { MenuOption, Popover, ScrollArea, Spinner, TruncatedText } from '../../ui'
+import { MenuOption, Popover, ScrollArea, TruncatedText, MenuNotice, LoadingLine } from '../../ui'
 import { renderChatSkillMention } from '../../../utils/skillInvocation'
 import { copy } from '../../../../../shared/copy'
 
@@ -100,6 +100,8 @@ export type SlashCommandMenuStatus = {
   cliLabel: string
   loading: boolean
   error?: string
+  /** Asks for the list again after `error`. */
+  retry?: () => void
   /** The CLI has answered for this folder, so an empty list is its answer rather than a gap. */
   answered: boolean
   /** How many of the commands came from the CLI rather than from Studio. */
@@ -208,14 +210,11 @@ export function SlashCommandMenu({
   const pick = useCallback((command: ConversationCommand) => latest.current.onPick(command), [])
   const trimmed = query.trim()
   const notice = status.error ? (
-    <p role="status" className="px-2.5 py-2 text-meta text-[color:var(--tone-error)]">
+    <MenuNotice onRetry={status.retry}>
       {copy.panels.agentChat.slashCommandMenu.couldnTList(status.cliLabel, status.error)}
-    </p>
+    </MenuNotice>
   ) : status.loading ? (
-    <p role="status" className="flex items-center gap-2 px-2.5 py-2 text-meta text-[color:var(--text-muted)]">
-      <Spinner />
-      {copy.panels.agentChat.slashCommandMenu.loadingCommands}
-    </p>
+    <LoadingLine place="menu" label={copy.panels.agentChat.slashCommandMenu.loadingCommands} />
   ) : rows.length === 0 && trimmed ? (
     <p role="status" className="px-2.5 py-2 text-meta text-[color:var(--text-muted)]">
       {copy.panels.agentChat.slashCommandMenu.noCommandMatches}

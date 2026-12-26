@@ -646,16 +646,16 @@ test('the More menu removes the community catalogue after asking', async () => {
   removeCatalogueAnswer = { ok: false, message: 'An administrator chose the catalogues.' }
   await click(button('Remove', modal()!))
   expect(rowNames()).toContain('An administrator chose the catalogues.')
+  expect(button('Try again', panel()), 'reading the list again would not undo a refusal').toBeFalsy()
 })
 
 test('built-in modules are folded away until asked for', async () => {
   await mount()
   const toggle = button('Built in', panel())!
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
-  expect(list('Built in')!.closest('[hidden]')).toBeTruthy()
+  expect(list('Built in')).toBeFalsy()
   await click(toggle)
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
-  expect(list('Built in')!.closest('[hidden]')).toBeNull()
   expect(list('Built in')!.textContent).toContain('Always on')
 })
 

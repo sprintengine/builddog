@@ -115,8 +115,8 @@ test('downloaded: Restart to update', async () => {
 test('installing: the restart stays pressed, busy, until the app hands over', async () => {
   await render(state({ status: 'installing', downloaded: true, updateVersion: '0.7.0' }))
   expect(host.textContent).toContain('installing 0.7.0…')
-  const restarting = buttonNamed('Restarting…')!
-  expect(restarting.disabled).toBe(true)
+  const restarting = host.querySelector<HTMLButtonElement>('button[aria-label="Restarting…"]')!
+  expect(restarting.getAttribute('aria-disabled')).toBe('true')
   expect(restarting.getAttribute('aria-busy')).toBe('true')
 })
 

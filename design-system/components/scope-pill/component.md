@@ -88,7 +88,8 @@ that does not exist.
 
 ## Usage
 
-- **One scope per pill, and the pill never truncates.** A set that does not fit
+- **One scope per pill, and the pill never truncates.** One that is longer than
+  its place breaks onto a second line. A set that does not fit
   wraps to another line. If the surface cannot afford the wrap, it is showing
   too many scopes and wants the popover's mono list instead.
 - **Use a set, not a sentence.** Comma-joining scopes into prose is what this

@@ -24,6 +24,8 @@ import {
   Select,
   Spinner,
   Tooltip,
+  Heading,
+  LoadingOverlay,
 } from '../ui'
 import { Meter } from '../ui/Meter'
 import { Table } from '../ui/Table'
@@ -266,7 +268,7 @@ function UsageSpend({
     />
   ) : null
   if (!answer) {
-    return notice ?? <EmptyState title={copy.usage.usageDashboard.readingYourAgentsSessionLogs} />
+    return notice ?? <LoadingOverlay label={copy.usage.usageDashboard.readingYourAgentsSessionLogs} />
   }
   const { report, window } = answer
   const machines = usageHasPeers(report) ? (
@@ -274,7 +276,8 @@ function UsageSpend({
   ) : null
   if (usageTokenTotal(report.totals.tokens) === 0 && report.totals.costUsd === 0) {
     // Nothing counted yet, and the logs are being read for the first time.
-    if (report.scanning && !notice) return <EmptyState title={copy.usage.usageDashboard.readingYourAgentsSessionLogs} />
+    if (report.scanning && !notice)
+      return <LoadingOverlay label={copy.usage.usageDashboard.readingYourAgentsSessionLogs} />
     const anyLogs = filtered || machines !== null || report.sources.some((source) => source.found > 0)
     return (
       <>
@@ -439,9 +442,9 @@ function UsageMachines({
   return (
     <section aria-labelledby={headingId} className={`flex flex-col gap-3 ${muted ? 'opacity-50' : ''}`}>
       <div className="flex items-center gap-2">
-        <h3 id={headingId} className="m-0 text-heading font-medium text-[color:var(--text-strong)]">
+        <Heading step="section" id={headingId}>
           {copy.usage.usageDashboard.machines}
-        </h3>
+        </Heading>
         {asking ? <Spinner size={14} label={copy.usage.usageDashboard.askingYourOtherMachines} /> : null}
       </div>
       <Table ariaLabel={copy.usage.usageDashboard.usageByMachine}>
@@ -521,9 +524,9 @@ function UsageTotals({ report }: { report: UsageReport }): JSX.Element {
   ]
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h3 id={headingId} className="m-0 text-heading font-medium text-[color:var(--text-strong)]">
+      <Heading step="section" id={headingId}>
         {copy.usage.usageDashboard.totals}
-      </h3>
+      </Heading>
       <dl className="m-0 grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3 xl:grid-cols-6">
         {items.map((item) => (
           <div key={item.label} className="flex min-w-0 flex-col gap-1">
@@ -553,9 +556,9 @@ function CostParts({ title, parts }: { title: string; parts: UsageCostPart[] }):
   const whole = parts.reduce((sum, part) => sum + part.costUsd, 0)
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-4">
-      <h3 id={headingId} className="m-0 text-heading font-medium text-[color:var(--text-strong)]">
+      <Heading step="section" id={headingId}>
         {title}
-      </h3>
+      </Heading>
       <ul className="m-0 grid list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-3 p-0 text-body">
         {parts.map((part) => (
           <CostPartRow key={part.label} part={part} whole={whole} />
@@ -603,9 +606,9 @@ function UsageBreakdown({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
-        <h3 id={headingId} className="m-0 text-heading font-medium text-[color:var(--text-strong)]">
+        <Heading step="section" id={headingId}>
           {copy.usage.usageDashboard.breakdown}
-        </h3>
+        </Heading>
         <SegmentedControl
           ariaLabel={copy.usage.usageDashboard.breakDownBy}
           size="sm"
@@ -708,7 +711,7 @@ function PeriodTable({
       <tbody>
         {rows.map((row) => (
           <Table.Row key={row.start}>
-            <Table.Cell>
+            <Table.Cell nowrap>
               <span className="text-[color:var(--text-strong)]">
                 {window.unit === 'hour' ? formatTimeOfDay(row.start) : WEEKDAY_MONTH_DAY.format(row.start)}
               </span>

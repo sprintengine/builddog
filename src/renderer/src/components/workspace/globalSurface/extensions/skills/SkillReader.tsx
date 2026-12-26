@@ -20,7 +20,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import type { ScannedSkill, SkillFileRef, SkillSource } from '../../../../../../../shared/skills'
-import { GhostButton, InlineNotice, RowButton, ScrollArea, Spinner, Tooltip } from '../../../../ui'
+import { GhostButton, InlineNotice, RowButton, ScrollArea, Tooltip, LoadingLine } from '../../../../ui'
 import { renderMarkdown, type MarkdownLinkResolver } from '../../../../../utils/markdown'
 import {
   defaultSkillFilePath,
@@ -186,12 +186,7 @@ export function SkillDocument({
   )
 
   if (read.status === 'loading') {
-    return (
-      <div className="flex items-center gap-2 py-6 text-body text-[color:var(--text-muted)]">
-        <Spinner size={14} />
-        {copy.workspace.globalSurface.extensions.skills.skillReader.reading(file.path)}
-      </div>
-    )
+    return <LoadingLine label={copy.workspace.globalSurface.extensions.skills.skillReader.reading(file.path)} />
   }
 
   if (read.status === 'error') {

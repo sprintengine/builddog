@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import CliIcon from '../CliIcon'
 import { GhostButton, PrimaryButton } from './Buttons'
 import { CloseGlyph } from './CommonGlyphs'
-import { Spinner } from './Spinner'
+import { Details } from './Disclosure'
 import { StatusDot } from './StatusDot'
 import type { Tone } from './tokens'
 import { copy } from '../../../../shared/copy'
@@ -160,14 +160,11 @@ export function Toast({
         ) : null}
         {content}
         {detail ? (
-          <details className="mt-1">
-            <summary className="cursor-pointer select-none text-micro text-[color:var(--text-muted)] hover:text-[color:var(--text-default)] focus-visible:focus-ring">
-              {copy.ui.toast.details}
-            </summary>
+          <Details className="mt-1" summaryClassName="text-micro" summary={copy.ui.toast.details}>
             <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-micro leading-snug text-[color:var(--text-muted)]">
               {detail}
             </pre>
-          </details>
+          </Details>
         ) : null}
         {showRow ? (
           // Answers that do not fit on one line go onto the next, rather than squeezing their labels onto two
@@ -182,15 +179,13 @@ export function Toast({
               action.primary ? (
                 // `busy`: the press went through and the work it started is
                 // running (the app-update toast's Restart, owner ruling
-                // 2026-09-24). Disabled, with the spinner beside the label.
-                <PrimaryButton key={action.id} size="xs" onClick={action.run} busy={action.busy} disabled={action.busy}>
-                  {action.busy ? <Spinner className="icon-sm" /> : null}
+                // 2026-09-24). The button shows it and takes no second press.
+                <PrimaryButton key={action.id} size="xs" onClick={action.run} busy={action.busy}>
                   {action.label}
                 </PrimaryButton>
               ) : (
                 // A ghost answer that was pressed is busy the same way.
-                <GhostButton key={action.id} size="xs" onClick={action.run} busy={action.busy} disabled={action.busy}>
-                  {action.busy ? <Spinner className="icon-sm" /> : null}
+                <GhostButton key={action.id} size="xs" onClick={action.run} busy={action.busy}>
                   {action.label}
                 </GhostButton>
               ),

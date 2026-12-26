@@ -5,6 +5,7 @@ import { LinkButton } from './LinkButton'
 import { CopyGlyphButton } from './CopyGlyphButton'
 import { FileTypeGlyph } from './FileTypeGlyph'
 import { Tooltip } from './Tooltip'
+import { LoadingLine } from './LoadingLine'
 import { Skeleton } from './Skeleton'
 import { TruncatedText } from './TruncatedText'
 import { TerminalPromptGlyph, ViewSourceGlyph, WrapLinesGlyph } from './CodeBlockGlyphs'
@@ -352,7 +353,10 @@ export function CodeBlock(props: CodeBlockProps) {
           reply moves as little as it can when the drawing arrives. */}
       {waiting ? (
         <div className="ds-code-block__drawing" data-copy-exclude="" aria-busy="true" data-drawing-pending="">
-          <Skeleton className="h-40 w-full rounded-md bg-[color:var(--skeleton-shimmer-high)]" />
+          <div className="relative flex h-40 items-center justify-center">
+            <Skeleton className="!absolute inset-0 rounded-md" />
+            <LoadingLine label={appCopy.ui.codeBlock.drawing} place="bare" className="relative" />
+          </div>
         </div>
       ) : null}
       <div

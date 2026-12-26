@@ -7,12 +7,15 @@ import React, { type JSX } from 'react'
 // hand-rolled `rounded bg-…` rather than the kit's, and one that hardcoded
 // `--text-disabled` for a sentence a person is meant to read.
 //
-// Two densities, because the audit found two genuinely different jobs:
+// Three densities, because there are three genuinely different jobs:
 //
 //   pane  fills the space where content would be — a workspace with nothing
 //         open, a detail pane with nothing selected. Centred, with room.
 //   list  sits inside a list that came back empty. Top-aligned and compact, so
 //         it reads as "this list is empty" rather than as a page of its own.
+//   menu  one line where a menu's rows would be.
+//
+// Nothing here is for a wait: that is `LoadingLine` or `LoadingOverlay`.
 //
 // The glyph slot is `icon-lg` (22px), which is what that token's own comment in
 // assets/index.css says it is for ("prominent affordances and empty-state
@@ -28,36 +31,59 @@ export type EmptyStateProps = {
   glyph?: React.ReactNode
   /** The one call to action, when there is something to do about it. */
   action?: React.ReactNode
-  /** `pane` (default) fills a region; `list` sits inside an empty list. */
-  density?: 'pane' | 'list'
+  /** `pane` (default) fills a region; `list` sits inside an empty list; `menu`
+   *  is one quiet line in a menu or a picker, and draws the title alone. */
+  density?: 'pane' | 'list' | 'menu'
   className?: string
 }
 
 export function EmptyState({ title, body, glyph, action, density = 'pane', className }: EmptyStateProps): JSX.Element {
+  if (density === 'menu') {
+    return (
+      <p
+        role="status"
+        className={`[:where(&)]:px-2.5 [:where(&)]:py-1.5 text-meta text-[color:var(--text-muted)] [overflow-wrap:anywhere] ${className ?? ''}`}
+      >
+        {title}
+      </p>
+    )
+  }
   const pane = density === 'pane'
+  // One line alone in a list ("This folder is empty") is a remark. As soon as
+  // something hangs under it, it is a heading and takes a heading's weight.
+  const heading = pane || Boolean(body) || Boolean(action)
   return (
     <div
       className={[
         'flex flex-col items-center text-center',
         // `space.4xl` (32px) is the scale's top step; the 40px this carried was
         // on no step.
-        pane ? 'h-full justify-center gap-2 px-6 py-8' : 'gap-1 px-3 py-8',
+        pane ? 'h-full justify-center gap-1 px-6 py-8' : 'gap-1 px-3 py-8',
         className ?? '',
       ].join(' ')}
     >
       {glyph ? (
-        // `icon-lg` is the slot's SIZE, not its ceiling: a 22px glyph lands
-        // exactly on the ramp, and an illustration that is deliberately larger
-        // (the gallery's card skeleton) sets its own box rather than overflowing
-        // a fixed one into the title. Still the ramp — `--spacing-lg`
-        // reaches `min-*` as well as `size-*`, verified in the built CSS.
-        <span className="mb-1 flex min-h-icon-lg min-w-icon-lg items-center justify-center text-[color:var(--text-subtle)]">
+        // The tile gives an empty page somewhere to look first. `min-*`, not
+        // `size-*`: a drawing that is deliberately larger than a glyph grows
+        // the tile rather than running out of it.
+        <span className="mb-2 flex min-h-9 min-w-9 items-center justify-center rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] text-[color:var(--text-muted)]">
           {glyph}
         </span>
       ) : null}
-      <p className={['text-body text-[color:var(--text-muted)]', pane ? 'max-w-[46ch]' : ''].join(' ')}>{title}</p>
-      {body ? <p className="max-w-[46ch] text-meta leading-5 text-[color:var(--text-subtle)]">{body}</p> : null}
-      {action ? <div className="mt-2 flex items-center gap-2">{action}</div> : null}
+      <p
+        className={[
+          'max-w-[46ch] text-body [overflow-wrap:anywhere]',
+          heading ? 'font-medium text-[color:var(--text-strong)]' : 'text-[color:var(--text-muted)]',
+        ].join(' ')}
+      >
+        {title}
+      </p>
+      {body ? (
+        <div className="max-w-[46ch] text-meta leading-5 text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
+          {body}
+        </div>
+      ) : null}
+      {action ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
     </div>
   )
 }

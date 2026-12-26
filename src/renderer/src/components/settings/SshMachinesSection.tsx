@@ -14,6 +14,7 @@ import {
   useConfirmDialog,
   type OverflowMenuItem,
 } from '../ui'
+import { Disclosure } from '../ui/Disclosure'
 import { Modal, ModalBody, ModalHeader } from '../ui/Modal'
 import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { MachineGhRow } from './MachineGhRow'
@@ -286,7 +287,7 @@ function SshDiagnosticsDialog({
             </span>
           </div>
         ) : (
-          <InlineNotice tone="error" title={result.message} />
+          <InlineNotice noAction="control-beside" tone="error" title={result.message} />
         )}
       </ModalBody>
     </Modal>
@@ -332,7 +333,7 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
       {/* The settings few people change, folded away until asked for. */}
       <div>
         <GroupHeader title={words.advanced} expanded={advanced} onExpandedChange={setAdvanced} controls={advancedId} />
-        <div id={advancedId} hidden={!advanced} className="divide-y divide-[color:var(--border-subtle)]">
+        <Disclosure open={advanced} id={advancedId} className="divide-y divide-[color:var(--border-subtle)]">
           <SettingsRow label={words.browserTabsNetwork}>
             <Select
               ariaLabel={words.browserTabTrafficThrough(machine.label)}
@@ -358,7 +359,7 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
               className={ROW_FIELD}
             />
           </SettingsRow>
-        </div>
+        </Disclosure>
       </div>
     </div>
   )
@@ -607,8 +608,8 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
           }}
         />
       </div>
-      {error ? <InlineNotice tone="error" title={error} /> : null}
-      <PrimaryButton type="submit" size="md" className="w-full" disabled={busy || !host.trim()} busy={busy}>
+      {error ? <InlineNotice noAction="control-beside" tone="error" title={error} /> : null}
+      <PrimaryButton type="submit" size="md" className="w-full" disabled={!host.trim()} busy={busy}>
         {busy ? words.adding : words.addMachine}
       </PrimaryButton>
     </form>

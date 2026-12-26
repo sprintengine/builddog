@@ -99,7 +99,8 @@ export const CheckRow = React.forwardRef<HTMLDivElement, CheckRowProps>(function
         'relative flex w-full min-h-[var(--hit-target-min)] items-center gap-1.5',
         'cursor-default overflow-hidden px-2 py-0.5 text-meta leading-tight transition-colors',
         FOCUS_RING_INSET_CLASS,
-        selected
+        // A resting pane's selection is still the selection, so `resting` says how it is drawn.
+        selected && !resting
           ? // Neutral fill plus the 2px inset accent EDGE, read through
             // `--selection-edge` so a theme that neutralises the edge moves this
             // row with every other one (InboxRow's ruling, 2026-09-05).
@@ -210,6 +211,9 @@ export function DescribedCheckRowList({
         'bg-[color:var(--bg-surface-raised)] p-0',
         // The divider goes BETWEEN rows and never around them, so the
         // surface's own border is never doubled.
+        // The first and last row follow the surface's corners, so that the row's
+        // inset focus ring is not cut by them.
+        '[&>li:first-child>label]:rounded-t-lg [&>li:last-child>label]:rounded-b-lg',
         '[&>li+li]:border-t [&>li+li]:border-[color:var(--border-subtle)]',
         className ?? '',
       ].join(' ')}
@@ -265,7 +269,7 @@ export function DescribedCheckRow({
             onChange={(event) => onChange(event.target.checked)}
             className="peer absolute inset-0 h-full w-full cursor-[inherit] opacity-0 disabled:cursor-not-allowed"
           />
-          <CheckboxBox checked={checked} disabled={disabled} peerFocus />
+          <CheckboxBox checked={checked} disabled={disabled} />
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
           {/* `items-baseline`: the mono name sits on the words' line even

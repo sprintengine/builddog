@@ -5,7 +5,7 @@ import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { isPathOrChild } from '../../utils/paths'
 import { changedFileEntries, splitTreePath, type FileTreeEntry } from '../../utils/fileTreeEntries'
 import { FileTreeFolderIcon, FileTreePinnedRow } from '../ui/FileTree'
-import { CollapseAllGlyph, FilterMenu, IconButton, OverflowMenu, Spinner, Tooltip } from '../ui'
+import { CollapseAllGlyph, FilterMenu, IconButton, OverflowMenu, Tooltip, LoadingLine } from '../ui'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { revealLabel } from '../../utils/revealLabel'
 import { hostPlatform } from '../../clientCapabilities'
@@ -195,10 +195,7 @@ export function EditorFileTree({
             onPathMoved={onPathMoved}
           />
         ) : (
-          <div className="flex items-center gap-2 px-3 py-2 text-micro text-[color:var(--text-muted)]">
-            <Spinner size={12} />
-            <span role="status">{appCopy.auxWindows.editorFileTree.findingTheFolder}</span>
-          </div>
+          <LoadingLine label={appCopy.auxWindows.editorFileTree.findingTheFolder} className="px-3 py-2" />
         )}
       </div>
       {pinnedMenu && outside ? (

@@ -19,9 +19,9 @@ test('an error toast offers Copy error beside its one fix, and folds the raw wor
       onDismiss={() => undefined}
     />,
   )
-  expect(html).toContain('Copy error</button>')
-  expect(html).toContain('Settings</button>')
-  expect(html).toMatch(/<details[^>]*><summary[^>]*>Details<\/summary>/)
+  expect(html).toContain('Copy error</span></button>')
+  expect(html).toContain('Settings</span></button>')
+  expect(html).toMatch(/<details[^>]*><summary[^>]*>.*Details<\/summary>/)
   expect(html).toContain('npm ERR! code EACCES')
 })
 

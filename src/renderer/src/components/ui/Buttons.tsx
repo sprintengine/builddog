@@ -1,5 +1,6 @@
 import React from 'react'
 import { CloseGlyph } from './CommonGlyphs'
+import { Spinner } from './Spinner'
 import { FOCUS_RING_CLASS, FOCUS_RING_INSET_CLASS } from './tokens'
 
 type ButtonBase = React.ButtonHTMLAttributes<HTMLButtonElement>
@@ -15,8 +16,9 @@ type ButtonBase = React.ButtonHTMLAttributes<HTMLButtonElement>
 // the chip radius cannot add one — it has to be the only one written.
 // `justify-*` left for the same reason (see ALIGN below), and the cursor with
 // it (see CURSOR).
-const SHARED_LAYOUT = 'interactive inline-flex items-center gap-1.5 font-medium'
-const SHARED = `${SHARED_LAYOUT} disabled:opacity-45 aria-disabled:opacity-45`
+const SHARED_LAYOUT = 'interactive inline-flex [:where(&)]:max-w-full items-center gap-1.5 font-medium'
+/** Unavailable, not working: a busy control keeps its full ink, so its spinner can be seen. */
+const DIMMED = 'disabled:opacity-45 aria-disabled:opacity-45'
 
 /**
  * The disabled treatment for a control that must STAY FOCUSABLE — the
@@ -45,9 +47,96 @@ function cursorClass(busy: boolean | undefined): string {
     : 'disabled:cursor-not-allowed aria-disabled:cursor-not-allowed'
 }
 
+/** What a busy control hides under its spinner: everything it holds but the spinner. */
+const BUSY_HIDE = '[&>:not([data-busy-mark])]:opacity-0'
+
+/**
+ * What `busy` does to every kind. The spinner stands over the label, which
+ * keeps its place, so the control neither changes width nor loses its name, and
+ * the press is swallowed (a submit included, which a second Enter would send
+ * again). `aria-disabled` and not `disabled`: a person who pressed it with the
+ * keyboard keeps their place while they wait.
+ */
+function busyProps(
+  busy: boolean | undefined,
+  rest: ButtonBase,
+): Pick<ButtonBase, 'aria-busy' | 'aria-disabled' | 'onClick'> {
+  if (!busy) return {}
+  return {
+    'aria-busy': rest['aria-busy'] ?? true,
+    'aria-disabled': true,
+    onClick: (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+    },
+  }
+}
+
+/** `relative` for the spinner, unless the caller has already placed the control. */
+function busyClass(busy: boolean | undefined, className: string | undefined): string {
+  if (!busy) return ''
+  return /(?:^|\s)(?:absolute|fixed|sticky|relative)(?:\s|$)/.test(className ?? '')
+    ? BUSY_HIDE
+    : `relative ${BUSY_HIDE}`
+}
+
+function BusyMark({ small }: { small: boolean }): React.JSX.Element {
+  return (
+    <span data-busy-mark="" aria-hidden="true" className="absolute inset-0 grid place-items-center">
+      <Spinner ink="inherit" className={small ? 'icon-xs' : 'icon-sm'} />
+    </span>
+  )
+}
+
+/** Says the whole label where it was cut, and nothing where it was not. */
+function nameWhenCut(event: React.PointerEvent<HTMLElement>): void {
+  const label = event.currentTarget
+  if (label.scrollWidth > label.clientWidth) label.title = label.textContent ?? ''
+  else label.removeAttribute('title')
+}
+
+/**
+ * The words of a label in a box that can shrink. Text put straight into a flex
+ * box cannot, so a long name ran over the control's own edge. Neighbouring
+ * pieces of text are one label (`{count} left`), and what is not text, such as a
+ * glyph, is left as it is.
+ */
+function labelParts(children: React.ReactNode): React.ReactNode {
+  const parts: React.ReactNode[] = []
+  let words: Array<string | number> = []
+  const flush = (): void => {
+    if (words.length === 0) return
+    parts.push(
+      <span key={`label-${parts.length}`} className="min-w-0 truncate" onPointerEnter={nameWhenCut}>
+        {words.join('')}
+      </span>,
+    )
+    words = []
+  }
+  for (const child of React.Children.toArray(children)) {
+    if (typeof child === 'string' || typeof child === 'number') words.push(child)
+    else {
+      flush()
+      parts.push(child)
+    }
+  }
+  flush()
+  return parts
+}
+
+function buttonContent(children: React.ReactNode, busy: boolean | undefined, size: ButtonSize): React.ReactNode {
+  return (
+    <>
+      {/* A control in running text wraps with it, so its words are left alone. */}
+      {size === 'inline' && !busy ? children : labelParts(children)}
+      {busy ? <BusyMark small={size === 'inline' || size === 'xs'} /> : null}
+    </>
+  )
+}
+
 /**
  * Cross-axis placement of the label inside the control. A prop for the same
- * reason `tone` and `size` are: `justify-center` written into SHARED and a
+ * reason `tone` and `size` are: `justify-center` written into the shared layout and a
  * caller's `justify-end` are two utilities of equal specificity, so a shortcut
  * recorder that wants its chord right-aligned under a settings column got
  * whichever one the build happened to emit last.
@@ -89,16 +178,18 @@ export type ButtonSize = 'inline' | 'xs' | 'sm' | 'md'
 // governs a standalone glyph, which has no line to belong to.
 const SIZE: Record<ButtonSize, string> = {
   inline: 'rounded-xs px-1 text-meta',
-  xs: 'rounded-sm h-control-xs px-2 text-meta',
-  sm: 'rounded-sm h-control-sm px-3 text-body',
-  md: 'rounded-sm h-control-md px-3 text-body',
+  xs: 'rounded-sm h-control-xs whitespace-nowrap px-2 text-meta',
+  sm: 'rounded-sm h-control-sm whitespace-nowrap px-3 text-body',
+  md: 'rounded-sm h-control-md whitespace-nowrap px-3 text-body',
 }
 
 type SizedButtonProps = ButtonBase & {
   size?: ButtonSize
   align?: ButtonAlign
-  /** Disabled because the control is WORKING, not because it is unavailable.
-   *  Swaps the cursor to `wait` and announces `aria-busy`. */
+  /** The control is WORKING, which is not the same as unavailable. A spinner
+   *  stands over the label without moving it, a second press does nothing, the
+   *  cursor says `wait` and `aria-busy` is announced. Nothing else is needed: no
+   *  `disabled`, no spinner of the caller's own, no changed label. */
   busy?: boolean
 }
 
@@ -197,23 +288,37 @@ const ACCENT = [
   'bg-[color:var(--accent-primary)] text-[color:var(--text-on-accent)]',
   'hover:bg-[color:var(--accent-primary-hover)]',
   FOCUS_RING_CLASS,
+].join(' ')
+
+/** An unavailable solid button: the neutral well, the same for the primary and the destructive one. */
+const SOLID_OFF = [
   'disabled:bg-[color:var(--bg-active)] disabled:text-[color:var(--text-subtle)]',
   'aria-disabled:bg-[color:var(--bg-active)] aria-disabled:text-[color:var(--text-subtle)]',
-  'disabled:hover:bg-[color:var(--bg-active)]',
+  'disabled:hover:bg-[color:var(--bg-active)] aria-disabled:hover:bg-[color:var(--bg-active)]',
 ].join(' ')
 
 export const PrimaryButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(function PrimaryButton(
-  { className, size = 'sm', align = 'center', busy, type, ...rest },
+  { className, size = 'sm', align = 'center', busy, children, type, ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type={type ?? 'button'}
-      aria-busy={busy || undefined}
       {...rest}
-      className={[ACCENT, SIZE[size], ALIGN[align], cursorClass(busy), className ?? ''].join(' ')}
-    />
+      {...busyProps(busy, rest)}
+      className={[
+        ACCENT,
+        busy ? '' : SOLID_OFF,
+        SIZE[size],
+        ALIGN[align],
+        cursorClass(busy),
+        busyClass(busy, className),
+        className ?? '',
+      ].join(' ')}
+    >
+      {buttonContent(children, busy, size)}
+    </button>
   )
 })
 
@@ -227,23 +332,33 @@ export const PrimaryButton = React.forwardRef<HTMLButtonElement, SizedButtonProp
 // the composer's alone.
 const ROUND_SIZE: Record<ButtonSize, string> = {
   inline: 'rounded-[var(--sem-radius-pill)] px-1 text-meta',
-  xs: 'rounded-[var(--sem-radius-pill)] h-control-xs px-2 text-meta',
-  sm: 'rounded-[var(--sem-radius-pill)] h-control-sm px-2 text-body',
-  md: 'rounded-[var(--sem-radius-pill)] h-control-md px-3 text-body',
+  xs: 'rounded-[var(--sem-radius-pill)] h-control-xs whitespace-nowrap px-2 text-meta',
+  sm: 'rounded-[var(--sem-radius-pill)] h-control-sm whitespace-nowrap px-2 text-body',
+  md: 'rounded-[var(--sem-radius-pill)] h-control-md whitespace-nowrap px-3 text-body',
 }
 
 export const SendButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(function SendButton(
-  { className, size = 'sm', align = 'center', busy, type, ...rest },
+  { className, size = 'sm', align = 'center', busy, children, type, ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type={type ?? 'button'}
-      aria-busy={busy || undefined}
       {...rest}
-      className={[ACCENT, ROUND_SIZE[size], ALIGN[align], cursorClass(busy), className ?? ''].join(' ')}
-    />
+      {...busyProps(busy, rest)}
+      className={[
+        ACCENT,
+        busy ? '' : SOLID_OFF,
+        ROUND_SIZE[size],
+        ALIGN[align],
+        cursorClass(busy),
+        busyClass(busy, className),
+        className ?? '',
+      ].join(' ')}
+    >
+      {buttonContent(children, busy, size)}
+    </button>
   )
 })
 
@@ -253,34 +368,34 @@ export const SendButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(
 // not the only place a destructive confirm appears, and a variant declared
 // inside one host is how the product grew five primaries.
 export const DangerButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(function DangerButton(
-  { className, size = 'sm', align = 'center', busy, type, ...rest },
+  { className, size = 'sm', align = 'center', busy, children, type, ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type={type ?? 'button'}
-      aria-busy={busy || undefined}
       {...rest}
+      {...busyProps(busy, rest)}
       className={[
-        SHARED,
+        SHARED_LAYOUT,
+        busy ? '' : SOLID_OFF,
         SIZE[size],
         ALIGN[align],
         cursorClass(busy),
-        // No hover step: the system ships no `--tone-error-hover`, and a
-        // hand-tuned one here would be the nineteen-theme drift this kit
-        // exists to stop. Carrying the same rest state the retired
-        // `ModalButton` danger variant had is a faithful move, not a
-        // regression — a token is the fix, not a literal.
+        busyClass(busy, className),
         // Tier 1 for the same reason primary is: it stands in for the view's
         // primary action, and a destructive confirm without the highlight
         // beside a primary that has one would read as the weaker of the two.
         'control-raised',
         'bg-[color:var(--tone-error)] text-[color:var(--tone-error-ink)]',
+        'hover:bg-[color:var(--tone-error-hover)]',
         FOCUS_RING_CLASS,
         className ?? '',
       ].join(' ')}
-    />
+    >
+      {buttonContent(children, busy, size)}
+    </button>
   )
 })
 
@@ -338,7 +453,7 @@ type GhostButtonProps = SizedButtonProps & {
 }
 
 export const GhostButton = React.forwardRef<HTMLButtonElement, GhostButtonProps>(function GhostButton(
-  { className, size = 'sm', align = 'center', tone = 'neutral', pressed, armed, busy, type, ...rest },
+  { className, size = 'sm', align = 'center', tone = 'neutral', pressed, armed, busy, children, type, ...rest },
   ref,
 ) {
   return (
@@ -346,13 +461,15 @@ export const GhostButton = React.forwardRef<HTMLButtonElement, GhostButtonProps>
       ref={ref}
       type={type ?? 'button'}
       aria-pressed={pressed}
-      aria-busy={busy || undefined}
       {...rest}
+      {...busyProps(busy, rest)}
       className={[
-        SHARED,
+        SHARED_LAYOUT,
+        busy ? '' : DIMMED,
         SIZE[size],
         ALIGN[align],
         cursorClass(busy),
+        busyClass(busy, className),
         // The ground arrives with the state, never as a default plus a
         // repaint: `bg-transparent` beside a state's own `bg-…` is two
         // declarations of one property at equal specificity.
@@ -360,7 +477,9 @@ export const GhostButton = React.forwardRef<HTMLButtonElement, GhostButtonProps>
         FOCUS_RING_CLASS,
         className ?? '',
       ].join(' ')}
-    />
+    >
+      {buttonContent(children, busy, size)}
+    </button>
   )
 })
 
@@ -429,7 +548,7 @@ export const OutlineButton = React.forwardRef<
     pressed?: boolean
   }
 >(function OutlineButton(
-  { className, size = 'sm', align = 'center', tone = 'neutral', pressed, busy, type, ...rest },
+  { className, size = 'sm', align = 'center', tone = 'neutral', pressed, busy, children, type, ...rest },
   ref,
 ) {
   return (
@@ -437,13 +556,15 @@ export const OutlineButton = React.forwardRef<
       ref={ref}
       type={type ?? 'button'}
       aria-pressed={pressed}
-      aria-busy={busy || undefined}
       {...rest}
+      {...busyProps(busy, rest)}
       className={[
-        SHARED,
+        SHARED_LAYOUT,
+        busy ? '' : DIMMED,
         SIZE[size],
         ALIGN[align],
         cursorClass(busy),
+        busyClass(busy, className),
         // The hairline is the whole edge, and it holds through every state:
         // only the ground and the ink move, so nothing appears under the
         // pointer and nothing reflows.
@@ -463,7 +584,9 @@ export const OutlineButton = React.forwardRef<
         FOCUS_RING_CLASS,
         className ?? '',
       ].join(' ')}
-    />
+    >
+      {buttonContent(children, busy, size)}
+    </button>
   )
 })
 
@@ -484,20 +607,22 @@ export const OutlineButton = React.forwardRef<
 // props are the module SDK's contract, which is why the round send is its own
 // primitive too.
 export const FloatingButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(function FloatingButton(
-  { className, size = 'sm', align = 'center', busy, type, ...rest },
+  { className, size = 'sm', align = 'center', busy, children, type, ...rest },
   ref,
 ) {
   return (
     <button
       ref={ref}
       type={type ?? 'button'}
-      aria-busy={busy || undefined}
       {...rest}
+      {...busyProps(busy, rest)}
       className={[
-        SHARED,
+        SHARED_LAYOUT,
+        busy ? '' : DIMMED,
         SIZE[size],
         ALIGN[align],
         cursorClass(busy),
+        busyClass(busy, className),
         'border border-[color:var(--border-strong)] shadow-[var(--shadow-control-raised)]',
         'bg-[color:var(--composer-surface)] hover:bg-[color:var(--composer-surface-hover)] ' +
           'disabled:hover:bg-[color:var(--composer-surface)]',
@@ -505,7 +630,9 @@ export const FloatingButton = React.forwardRef<HTMLButtonElement, SizedButtonPro
         FOCUS_RING_CLASS,
         className ?? '',
       ].join(' ')}
-    />
+    >
+      {buttonContent(children, busy, size)}
+    </button>
   )
 })
 
@@ -568,7 +695,7 @@ type IconButtonProps = ButtonBase & {
    * `rounded-*` utilities on one element are resolved by stylesheet order.
    */
   shape?: 'square' | 'circle'
-  /** Disabled because the control is WORKING. See `SizedButtonProps.busy`. */
+  /** The control is WORKING. See `SizedButtonProps.busy`. */
   busy?: boolean
   /**
    * The button is a toggle and is currently ON — a locked terminal, a pinned
@@ -640,8 +767,8 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
       // Passed through as-is so `false` reaches the DOM as "false" rather than
       // being folded into "no attribute" — see the prop's docs.
       aria-pressed={pressed}
-      aria-busy={busy || undefined}
       {...rest}
+      {...busyProps(busy, rest)}
       className={[
         // Tier 3, ghost: no `control-raised`. A borderless square has no
         // edge to light, and a toolbar of lifted icon buttons reads as a row
@@ -653,12 +780,14 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
         ICON_BOX[size],
         pressed === true ? pressedFill(tone) : GHOST_TONE[tone],
         cursorClass(busy),
-        'disabled:opacity-45 aria-disabled:opacity-45',
+        // The small steps are `relative` already, for their hit area.
+        busy ? (ICON_BOX[size].includes('relative') ? BUSY_HIDE : busyClass(busy, className)) : DIMMED,
         FOCUS_RING_CLASS,
         className ?? '',
       ].join(' ')}
     >
       {children}
+      {busy ? <BusyMark small={size !== 'md' && size !== 'lg' && size !== 'sm'} /> : null}
     </button>
   )
 })

@@ -11,13 +11,13 @@ import { bracketedPaste } from '../../utils/terminalDrop'
 import { GhostButton, OutlineButton } from '../ui/Buttons'
 import { RowButton } from '../ui/RowButton'
 import { SkillMark } from '../ui/SkillMark'
-import { WorkingMark } from '../ui/WorkingMark'
 import { hostPlatform } from '../../clientCapabilities'
 import { listTerminals, writeTerminal } from '../../studio/terminals'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { everyWordIn } from '../../../../shared/text-search'
+import { EmptyState, LoadingLine, MenuNotice } from '../ui'
 
 // A skill row's mark: the glyph its name picks, the one it wears on every surface.
 const SKILL_ROW_MARK_SIZE = 28
@@ -415,24 +415,23 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
             className="max-h-[360px] overflow-y-auto py-1"
           >
             {!pluginId ? (
-              <p className="px-4 py-3 text-meta text-[color:var(--text-muted)]">
-                {appCopy.palette.installedSkillsPanel.focusAnAgentToSee}
-              </p>
+              <EmptyState
+                density="menu"
+                className="px-4 py-3"
+                title={appCopy.palette.installedSkillsPanel.focusAnAgentToSee}
+              />
             ) : !result ? (
-              <p role="status" className="flex items-center gap-2 px-4 py-3 text-meta text-[color:var(--text-muted)]">
-                {appCopy.palette.installedSkillsPanel.readingInstalledSkills}
-                <WorkingMark label={appCopy.palette.installedSkillsPanel.readingInstalledSkills2} />
-              </p>
+              <LoadingLine label={appCopy.palette.installedSkillsPanel.readingInstalledSkills} className="px-4" />
             ) : !result.ok ? (
-              <p role="alert" className="px-4 py-3 text-meta text-[color:var(--tone-error)]">
+              <MenuNotice className="px-4 py-3" onRetry={() => setRefresh((count) => count + 1)}>
                 {result.message}
-              </p>
+              </MenuNotice>
             ) : (
               <>
                 {result.diagnostics.map((diagnostic) => (
-                  <p key={diagnostic} role="alert" className="px-4 py-2 text-meta text-[color:var(--tone-error)]">
+                  <MenuNotice key={diagnostic} className="px-4">
                     {diagnostic}
-                  </p>
+                  </MenuNotice>
                 ))}
                 {groups.map(({ scope, total, entries: rows }) => (
                   <div
