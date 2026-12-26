@@ -26,6 +26,15 @@ async function pngBase64(image: ClipboardImage): Promise<string> {
   return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/u, '')
 }
 
+// On the HTML of a message copied with its picture, so that a paste into a
+// composer knows the picture is part of the message, not a drawing of the words.
+const COPIED_MESSAGE_ATTRIBUTE = 'data-builddog-message'
+
+/** Whether this clipboard HTML is a message copied from a chat with its picture. */
+export function isCopiedMessageHtml(html: string): boolean {
+  return html.includes(COPIED_MESSAGE_ATTRIBUTE)
+}
+
 export function bytesOfBase64(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
@@ -45,7 +54,7 @@ export async function writeClipboardImage(
   try {
     const png = await pngBase64(image)
     const text = words.text || undefined
-    const html = text ? words.html || undefined : undefined
+    const html = text && words.html ? `<div ${COPIED_MESSAGE_ATTRIBUTE}="">${words.html}</div>` : undefined
     const bridge = typeof window === 'undefined' ? undefined : window.api?.clipboardWriteImage
     if (typeof bridge === 'function') {
       await bridge({ pngBase64: png, ...(text ? { text } : {}), ...(html ? { html } : {}) })

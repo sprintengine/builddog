@@ -58,14 +58,13 @@ import { publishDiagnosticSync } from '../../utils/diagnostics'
 import { ensureChatWorktree } from '../../utils/chatWorktreeRestore'
 import {
   dataTransferHasDroppableFiles,
-  filesFromDataTransfer,
   pastedImagePaths,
   pathsForPathlessFiles,
   quotePromptPath,
   readPastedImagePaths,
   sortDroppedFiles,
-  pasteCarriesWordsWithPictures,
   sortFiles,
+  sortPaste,
   type DroppedFiles,
 } from '../../utils/imageFileTransfer'
 import { attachedFileName, attachedFilesOf, chatRunsHere } from '../../utils/attachedFiles'
@@ -6532,15 +6531,11 @@ function ConversationChatBodyAt({
                       // always was; once one is taken, everything that came with
                       // it is taken as a drop of it would be — a path typed, a
                       // file with no path uploaded or said — and none dropped.
-                      const pasted =
-                        imagesEnabled || filesEnabled
-                          ? sortFiles(filesFromDataTransfer(event.clipboardData), fileSorting)
-                          : null
+                      const pasted = imagesEnabled || filesEnabled ? sortPaste(event.clipboardData, fileSorting) : null
                       if (pasted && (pasted.images.length > 0 || pasted.files.length > 0)) {
                         // A message copied from a chat brings its words with
                         // its picture: the field's own paste types them.
-                        const words = event.clipboardData?.getData('text/plain') ?? ''
-                        if (!pasteCarriesWordsWithPictures(pasted, words)) event.preventDefault()
+                        if (!pasted.words) event.preventDefault()
                         takeFiles(pasted)
                         return
                       }

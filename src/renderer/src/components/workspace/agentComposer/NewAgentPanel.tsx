@@ -58,15 +58,14 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { ContainerHost } from '../../../../../shared/containers'
 import {
   dataTransferHasDroppableFiles,
-  filesFromDataTransfer,
   pastedImagePaths,
   pathsForPathlessFiles,
   quotePromptPath as quotePath,
   readFileAsBase64,
   readPastedImagePaths,
   sortDroppedFiles,
-  pasteCarriesWordsWithPictures,
   sortFiles,
+  sortPaste,
   type DroppedFiles,
 } from '../../../utils/imageFileTransfer'
 import { chatRunsHere } from '../../../utils/attachedFiles'
@@ -3779,12 +3778,11 @@ export default function NewAgentPanel({
                   // attaches is left to the default, as it always was; once one
                   // is taken, everything that came with it is taken as a drop's
                   // is — a path typed, a file with no path uploaded or said.
-                  const pasted = sortFiles(filesFromDataTransfer(event.clipboardData), fileSorting)
+                  const pasted = sortPaste(event.clipboardData, fileSorting)
                   if (pasted.images.length > 0 || pasted.files.length > 0) {
                     // A message copied from a chat brings its words with its
                     // picture: the field's own paste types them.
-                    const words = event.clipboardData?.getData('text/plain') ?? ''
-                    if (!pasteCarriesWordsWithPictures(pasted, words)) event.preventDefault()
+                    if (!pasted.words) event.preventDefault()
                     takeFiles(pasted)
                     return
                   }
