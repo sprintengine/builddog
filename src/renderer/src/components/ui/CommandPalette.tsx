@@ -689,13 +689,14 @@ export default function CommandPalette({
     }).filter((command) => panelCommandEnabled(command.id))
 
     const registryCommands: Command[] = [
-      ...chatCommands,
       ...panelToggleCommands,
       ...gitCommands,
       ...usageCommands,
       ...moduleCommands,
       ...scheduledAgentCommands,
       ...layoutTemplateCommands,
+      // Last: six rows for the one chat would push the everyday ones out of sight.
+      ...chatCommands,
     ].map((command) => ({
       ...command,
       group: 'commands' as const,

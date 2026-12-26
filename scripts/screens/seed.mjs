@@ -98,7 +98,7 @@ export async function deleteChat(ui, text) {
   if (await stop.count()) await stop.click()
   await ui.wait(600)
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Settle', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Settle\b/ }).click()
   await ui.wait(600)
   // Settling the chat that shows moves on to another. Back shows it again, and
   // its row with it, which is where a settled chat can be deleted from.
