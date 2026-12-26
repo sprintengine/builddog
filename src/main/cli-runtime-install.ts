@@ -20,6 +20,7 @@ import {
 import { currentRuntimeEnv, ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-runtime'
 import { runSpawnDescriptor, type RunOutcome, type SpawnDescriptor } from './process-run'
 import { knownDefaultWslDistro, resolveDefaultWslDistro, wslLoginScript, wslScriptDescriptor } from './hosts/wsl-distro'
+import { runInWslGroup, type WslGroupOutcome } from './hosts/wsl-group-run'
 import { hostRegistry } from './hosts/host-registry'
 import {
   LOCAL_HOST_ID,
@@ -833,8 +834,13 @@ async function runAndDetect(input: {
 // installer that never ends would keep its row installing until the app quit.
 const INSTALL_TIMEOUT_MS = 15 * 60_000
 
-/** How one install command is run: its descriptor and its environment. */
-type InstallRun = { descriptor: SpawnDescriptor; env: Record<string, string> | undefined; directories: string[] | null }
+/** How one install command is run: its script, its descriptor and its environment. */
+type InstallRun = {
+  script: string
+  descriptor: SpawnDescriptor
+  env: Record<string, string> | undefined
+  directories: string[] | null
+}
 
 /**
  * On macOS and Linux an install runs with what the person's own terminal has:
@@ -854,12 +860,13 @@ async function installRun(
   const script = isPosixTarget(target) ? `(set -o pipefail) 2>/dev/null && set -o pipefail\n${shell}` : shell
   const descriptor = buildInstallDescriptor({ shell: script, target, distro })
   if (target === 'win32' || target === 'wsl') {
-    return { descriptor, env: managedInstallEnv() ?? undefined, directories: null }
+    return { script, descriptor, env: managedInstallEnv() ?? undefined, directories: null }
   }
   const { env, directories } = await updateEnvironment()
   const shims = ownNpm ? ensureManagedRuntimeShims(currentRuntimeEnv()) : null
   const path = shims ? [shims.shimDir, shims.prefixBinDir, ...directories] : directories
   return {
+    script,
     // Not a login shell: its profiles would put their own folders in front again.
     descriptor: { ...descriptor, args: ['-c', script] },
     env: { ...env, PATH: path.join(':') },
@@ -918,8 +925,15 @@ export async function installCli(
     log += chunk
     onData?.(chunk)
   }
-  const execute = (run: InstallRun): Promise<RunOutcome> => {
+  const execute = (run: InstallRun): Promise<WslGroupOutcome> => {
     capture(`$ ${method.shell}\n`)
+    if (target === 'wsl')
+      return runInWslGroup(distro ?? knownDefaultWslDistro(), run.script, {
+        onData: capture,
+        timeoutMs,
+        ...(run.env ? { env: run.env } : {}),
+        ...(signal ? { signal } : {}),
+      })
     return runSpawnDescriptor(run.descriptor, {
       onData: capture,
       env: run.env,
@@ -949,6 +963,12 @@ export async function installCli(
     run = await installRun(method.shell, target, distro, true)
     outcome = await execute(run)
   }
+  if (outcome.leftRunning)
+    return {
+      ...notRun(input.cli, copy.main.cliRuntimeInstall.installerLeftRunning),
+      log,
+      problem: 'left_running',
+    }
   if (outcome.aborted) return stopped()
   // The command that could not even start printed nothing itself.
   if (outcome.spawnFailed) capture(`${outcome.stderr}\n`)

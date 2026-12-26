@@ -5982,6 +5982,7 @@ export const en = {
       noInstallMethodForOn: (methodId: unknown, cli: unknown, target: unknown) =>
         `No install method "${methodId}" for ${cli} on ${target}.`,
       installTookTooLong: 'The installer took more than 15 minutes, so BuildDog stopped it.',
+      installerLeftRunning: 'BuildDog couldn’t stop the installer, so it may still be running in WSL.',
       installedButDoesNotStart: 'The installer finished, but the program doesn’t start.',
       tryingOwnNpm: 'Your npm can’t install this here, so BuildDog is trying again with its own copy of npm.',
       cLINotFoundOnPATH: 'The install finished, but BuildDog can’t find the program that it installed.',
@@ -12085,6 +12086,8 @@ export const en = {
         missing_tool: 'The installer needs a tool that isn’t on this computer.',
         timed_out:
           'The installer took more than 15 minutes, so BuildDog stopped it. Check your internet connection, then try again.',
+        left_running:
+          'BuildDog couldn’t stop the installer, so it may still be running in WSL. Wait a few minutes, then check again.',
         not_found_after: 'The installer finished, but BuildDog can’t find what it installed.',
         does_not_start: 'The installer finished, but the program it installed doesn’t start.',
         failed: 'The installer stopped with an error.',

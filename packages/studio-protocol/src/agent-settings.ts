@@ -127,6 +127,7 @@ export const CLI_INSTALL_PROBLEMS = [
   'unsupported',
   'missing_tool',
   'timed_out',
+  'left_running',
   'not_found_after',
   'does_not_start',
   'failed',
