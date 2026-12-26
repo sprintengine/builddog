@@ -587,8 +587,7 @@ export function ConversationsScreen({
         ListEmptyComponent={
           streamingDesktops && !loaded ? (
             <ChatListSkeleton line={chatRowStyle === "line"} />
-          ) : said.searching && streamingDesktops ? null
-          ) : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
+          ) : said.searching && streamingDesktops ? null : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
             // Nothing to list because no desktop answered: said here, in the
             // empty list, never above chats.
             <View style={styles.away}>
