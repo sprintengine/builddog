@@ -4,6 +4,7 @@ import {
   deriveWorkspaceTitle,
   isDefaultWorkspaceName,
   stripInjectedFragments,
+  terminalAgentChatName,
 } from './workspace-title'
 import { test } from 'vitest'
 
@@ -184,4 +185,14 @@ test('a pasted image placeholder is never the title', () => {
   assert.equal(deriveWorkspaceTitle('[Image #1] [Image #2]'), null)
   assert.equal(deriveWorkspaceTitle('[Image: source: /Users/dev/Desktop/shot.png]'), null)
   assert.equal(deriveWorkspaceTitle('[Image #1] fix the header spacing'), 'Fix the header spacing')
+})
+
+test('a terminal agent’s chat is named by its first words, else by its agent and folder', () => {
+  const named = (prompt: string | null, folderPath: string | null, namesInFolder: string[] = []) =>
+    terminalAgentChatName({ prompt, agent: 'OpenCode', folderPath, namesInFolder })
+  assert.equal(named('please fix the lexer', '/Users/dev/parser-kit'), 'Fix the lexer')
+  assert.equal(named(null, '/Users/dev/parser-kit'), 'OpenCode in parser-kit')
+  assert.equal(named('/changelog', '/Users/dev/parser-kit'), 'OpenCode in parser-kit', 'a skill alone is no topic')
+  assert.equal(named(null, '/Users/dev/parser-kit', ['OpenCode in parser-kit']), 'OpenCode in parser-kit 2')
+  assert.equal(named(null, null), 'OpenCode')
 })

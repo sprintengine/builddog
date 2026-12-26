@@ -14145,6 +14145,10 @@ export const en = {
       untitledChat: 'Untitled chat',
       newAgent: 'New agent',
     },
+    // src/shared/workspace-title.ts
+    workspaceTitle: {
+      agentInFolder: (agent: string, folder: string) => `${agent} in ${folder}`,
+    },
     // src/shared/app-theme.ts
     appTheme: {
       matchSystem: 'Match system',
