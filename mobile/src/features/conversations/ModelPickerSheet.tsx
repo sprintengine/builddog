@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { BottomSheet } from "../../components/BottomSheet";
-import { pickerSearchOffered, initialPickerFilter, type PickerProvider, type PickerSelection } from "./modelPickerLogic";
+import { pickControlsShown, pickerSearchOffered, initialPickerFilter, type PickerProvider, type PickerSelection } from "./modelPickerLogic";
 import {
   AccessRow,
   EffortRamp,
@@ -72,10 +72,19 @@ export function ModelPickerSheet({
   }, [visible]);
 
   const onLead = leading && !!lead && !view.searching;
-  const aboutPick = onLead || view.searching || !selection.cli || view.railed?.cli === selection.cli;
+  const aboutPick = pickControlsShown({ onLead, searching: view.searching, page: view.railed?.cli ?? null, selection });
   const showProvider = (cli: string) => {
     setLeading(false);
     show(cli);
+  };
+  // A search reaches every provider, so clearing it goes to the page of what was
+  // picked in it, not back to a page that shows no pick.
+  const pick = (next: PickerSelection) => {
+    if (view.searching && next.cli) {
+      setLeading(false);
+      view.turnTo(next.cli);
+    }
+    onSelect(next);
   };
 
   return (
@@ -107,7 +116,7 @@ export function ModelPickerSheet({
       {onLead ? (
         lead.rows
       ) : (
-        <PickerRows locked={locked} onSelect={onSelect} rows={view.rows} searching={view.searching} selection={selection} />
+        <PickerRows locked={locked} onSelect={pick} rows={view.rows} searching={view.searching} selection={selection} />
       )}
       {aboutPick && effort?.levels.length ? <EffortRamp {...effort} /> : null}
       {aboutPick && fast ? <FastRow {...fast} /> : null}

@@ -395,6 +395,20 @@ export function visiblePickerRows(
   return { rows: provider ? [...provider.rows] : [], searching: false };
 }
 
+/**
+ * Whether the effort, the speed and the access are drawn. They are about what is
+ * picked, so not on another provider's page: with the desktop's default in use
+ * that is every provider's, and only the host's own page has them.
+ */
+export function pickControlsShown(input: {
+  onLead: boolean;
+  searching: boolean;
+  page: string | null;
+  selection: PickerSelection;
+}): boolean {
+  return input.onLead || input.searching || (input.page !== null && input.page === input.selection.cli);
+}
+
 /** Where the rail opens: on the picked CLI, else on the first. */
 export function initialPickerFilter(providers: readonly PickerProvider[], selection: PickerSelection): string | null {
   return providers.find((provider) => provider.cli === selection.cli)?.cli ?? providers[0]?.cli ?? null;
