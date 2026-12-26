@@ -47,6 +47,7 @@ import { join } from 'node:path'
 import type { CliAvailability } from '../../shared/electron-api'
 import { compareSemver } from '../../shared/semver'
 import { readProjectInstructions } from './claude-project-instructions'
+import { claudeSlowMcpStart, createSlowMcpServers, mcpServerDigest, mcpServerTimedOut } from './claude-slow-mcp-servers'
 import { keptSchedules, readClaudeSchedules, type ClaudeSchedule } from './claude-schedules'
 import {
   projectCommandsFingerprint,
@@ -119,7 +120,7 @@ import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent
 import { contextBreakdownFromSdk } from './claude-context-usage'
 import { ensureResumableTranscript, transcriptCheckNote } from './claude-transcript-integrity'
 import { claudeTaskOutputRoot, createClaudeCommandOutput, type ClaudeCommandOutput } from './claude-command-output'
-import { isMcpServerStatus, publishMcpServerStatus } from '../mcp-server-status/registry'
+import { isMcpServerStatus, mcpServerStatusFor, publishMcpServerStatus } from '../mcp-server-status/registry'
 import type { AgentMcpServerStatus } from '../../shared/skills'
 
 import type {
@@ -407,6 +408,14 @@ type SessionState = {
   // which of them ride its command line (claudeMcpLaunch), which only a new
   // child can drop (followExtensionServers).
   extensionServers: { handed: HandedExtensionServers; commandLine: ReadonlySet<string> } | null
+  // What each server the live child was given is remembered by when it does
+  // not answer in time (claude-slow-mcp-servers.ts), null for the app's own
+  // gateway, which every chat waits for; the ones that were left connecting
+  // when it started; and the ones whose timeout is already noted, since the
+  // child goes on listing it.
+  mcpDigests?: ReadonlyMap<string, string | null>
+  mcpConnectingBeside?: ReadonlySet<string>
+  mcpTimeoutsNoted?: Set<string>
   inputQueue: PushStream<SDKUserMessage> | null
   abort: AbortController | null
   childPid: number | null
@@ -618,6 +627,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   const childAnswerTimeoutMs = options.childAnswerTimeoutMs ?? UNRESPONSIVE_CHILD_MS
   const mcpRegistrationTimeoutMs = options.mcpRegistrationTimeoutMs ?? MCP_REGISTRATION_TIMEOUT_MS
   const sessions = new Map<string, SessionState>()
+  const slowMcpServers = createSlowMcpServers(now)
   // Staged plugin folders still being removed, so shutdown can wait for them.
   const removals = new Set<Promise<void>>()
   // A quit that never finished removing (a crash, a force-quit) leaves plugin
@@ -1269,12 +1279,67 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     void refreshMcpServers(state)
   }
 
+  // What a server is remembered by when it does not answer in time.
+  function mcpDigestOf(state: SessionState, name: string): string | null {
+    const given = state.mcpDigests?.get(name)
+    return given === undefined ? mcpServerDigest(name, state.workspaceRoot) : given
+  }
+
+  // A server that timed out is not waited for at the next start; one that
+  // connected is again.
+  function noteMcpServerSpeed(state: SessionState, server: { name: string; status: string; error?: unknown }): void {
+    const digest = mcpDigestOf(state, server.name)
+    if (!digest) return
+    if (server.status === 'connected') slowMcpServers.forget(digest)
+    else if (server.status === 'failed' && mcpServerTimedOut(server.error) && !state.mcpTimeoutsNoted?.has(digest)) {
+      ;(state.mcpTimeoutsNoted ??= new Set()).add(digest)
+      slowMcpServers.timedOut(digest)
+    }
+  }
+
+  // The person asked for this server themselves (Retry, Sign in, on or off),
+  // so the next start waits for it like any other.
+  function forgetSlowMcpServer(state: SessionState, name: string): void {
+    const digest = mcpDigestOf(state, name)
+    if (!digest) return
+    slowMcpServers.forget(digest)
+    state.mcpTimeoutsNoted?.delete(digest)
+  }
+
+  // Waits for every server but the ones left connecting beside the chat: the
+  // child was told to wait for none of them, and the first message needs the
+  // rest. Then follows the slow ones until each has connected or failed, so
+  // that the chat's list of servers says so.
+  async function settleOtherMcpServers(
+    state: SessionState,
+    q: Query,
+    beside: (name: string) => boolean,
+  ): Promise<void> {
+    const until = now() + Math.min(mcpRegistrationTimeoutMs, MCP_FIRST_TURN_WAIT_MS)
+    const pending = (statuses: ReadonlyMap<string, AgentMcpServerStatus>, of: (name: string) => boolean): boolean =>
+      [...statuses].some(([name, status]) => status === 'pending' && of(name))
+    let statuses = await answerWithin(refreshMcpServers(state), until - now(), new Map())
+    while (state.query === q && pending(statuses, (name) => !beside(name)) && now() < until) {
+      await sleep(MCP_SETTLE_POLL_MS)
+      statuses = await refreshMcpServers(state)
+    }
+    const followUntil = now() + MCP_REGISTRATION_TIMEOUT_MS
+    const follow = async (): Promise<void> => {
+      while (state.query === q && pending(statuses, () => true) && now() < followUntil) {
+        await sleep(MCP_FOLLOW_POLL_MS)
+        if (state.query === q) statuses = await refreshMcpServers(state)
+      }
+    }
+    void follow()
+  }
+
   // The state of each server the child lists, by name, published for the picker.
   async function refreshMcpServers(state: SessionState): Promise<Map<string, AgentMcpServerStatus>> {
     const q = state.query
     if (!q || !state.workspaceRoot || typeof q.mcpServerStatus !== 'function') return new Map()
     const listed = await q.mcpServerStatus().catch(() => null)
     if (!listed || state.query !== q) return new Map()
+    for (const server of listed) noteMcpServerSpeed(state, server)
     publishMcpServerStatus({
       cli: CLAUDE_COMMANDS_CLI,
       cwd: state.workspaceRoot,
@@ -1358,7 +1423,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     state.instructionsLeftOut = leftOut
     const studioGateway = await options.resolveStudioMcpServer?.().catch(() => null)
     const extensions = options.extensionContributions?.() ?? { mcpServers: [], pluginDirs: [] }
-    const mcpServers = claudeMcpLaunch(
+    const launch = claudeMcpLaunch(
       studioGateway ? withAgentIdentity(studioGateway, env) : null,
       state.mcpServers ?? [],
       extensions.mcpServers,
@@ -1379,6 +1444,35 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       .filter(Boolean)
       .join('\n\n')
     const installed = await installedCli(state.cliRuntimes).catch(() => null)
+    const claudeVersion = installed?.resolvedPath === executablePath ? installed.version : null
+    // A server that did not answer last time is not waited for again.
+    const mcpDigests = new Map<string, string | null>([
+      ...(studioGateway ? [[studioGateway.id, null] as const] : []),
+      ...Object.entries(
+        claudeMcpServers([
+          ...(state.mcpServers ?? []),
+          ...handedToSession(state.mcpServers ?? [], extensions.mcpServers),
+        ]),
+      ).map(([name, server]) => [name, mcpServerDigest(name, server)] as const),
+    ])
+    const isSlow = (name: string): boolean => {
+      const digest = mcpDigests.get(name)
+      return digest === null
+        ? false
+        : slowMcpServers.has(digest === undefined ? mcpServerDigest(name, state.workspaceRoot) : digest)
+    }
+    const slowStart = claudeSlowMcpStart(
+      launch,
+      isSlow,
+      [...mcpServerStatusFor(CLAUDE_COMMANDS_CLI, state.workspaceRoot).keys()].some(isSlow),
+      claudeVersion,
+    )
+    const mcpServers = {
+      atStart: slowStart?.mcpServers ?? launch.commandLine,
+      control: slowStart?.control ?? launch.control,
+      // Under the person's own setting of the same variable.
+      env: { ...slowStart?.env },
+    }
     await swept
     assertSpawnWanted(state, generation)
     // A resume walks the session file back from its newest entry; a gap a
@@ -1478,9 +1572,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // over a person who turned it off in their settings. A Claude Code that
       // does not know the flag exits on it, so it has to be known to be new
       // enough, and to be the one that this chat runs.
-      ...(installed?.resolvedPath === executablePath && takesThinkingDisplay(installed.version)
-        ? { extraArgs: { 'thinking-display': 'summarized' } }
-        : {}),
+      ...(takesThinkingDisplay(claudeVersion) ? { extraArgs: { 'thinking-display': 'summarized' } } : {}),
       // A one-line "what it is doing now" for each running agent, forked from
       // the agent's own context about every 30s; shown on its lane and card.
       agentProgressSummaries: true,
@@ -1534,8 +1626,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // default: that starts Claude Code with a flag that versions before
       // 2.1.326 exit on, so every chat on one failed. `ps` learns nothing from
       // it, since claudeMcpLaunch leaves only references to values there.
-      ...(Object.keys(mcpServers.commandLine).length > 0
-        ? { mcpServers: mcpServers.commandLine, mcpServersDelivery: 'argv' as const }
+      // A server left to connect beside the chat carries its secrets, so then
+      // they all go in that request, on a version known to read it.
+      ...(Object.keys(mcpServers.atStart).length > 0
+        ? { mcpServers: mcpServers.atStart, mcpServersDelivery: slowStart?.delivery ?? ('argv' as const) }
         : {}),
       // Plain `--plugin-dir`, never `skipMcpDiscovery`: the SDK spells that
       // `--plugin-dir-no-mcp`, which a Claude Code older than the SDK does not
@@ -1545,7 +1639,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       ...(plugins.length ? { plugins: plugins.map((dir) => ({ type: 'local' as const, path: dir })) } : {}),
       ...(state.skillIds?.length ? { skills: state.skillIds.map(attachedSkillName) } : {}),
       // The values the command line's MCP servers name by reference (claudeMcpLaunch).
-      env: withClaudeTaskTools({ ...env, ...mcpServers.env }),
+      env: withClaudeTaskTools({ ...mcpServers.env, ...env, ...launch.env }),
       abortController: abort,
       canUseTool: (toolName, toolInput, callbackOptions) =>
         handleCanUseTool(state, toolName, toolInput, callbackOptions?.signal, callbackOptions),
@@ -1666,8 +1760,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const handedServers = handedToSession(state.mcpServers ?? [], extensions.mcpServers)
     state.extensionServers = {
       handed: handedExtensionServers(handedServers),
-      commandLine: new Set(handedServers.flatMap((server) => (server.id in mcpServers.commandLine ? [server.id] : []))),
+      commandLine: new Set(handedServers.flatMap((server) => (server.id in mcpServers.atStart ? [server.id] : []))),
     }
+    state.mcpDigests = mcpDigests
+    state.mcpConnectingBeside = new Set(Object.keys(mcpServers.atStart).filter((name) => !(name in launch.commandLine)))
+    state.mcpTimeoutsNoted = new Set()
     state.childPreset = state.permissionPreset
     state.childMode = ownSdkMode(state)
     state.requestedSpawnMode = permissionMode ?? null
@@ -1677,11 +1774,22 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     void pump(state, q)
     void reportSupportedAgents(state, q)
     void reportAccount(state, q)
-    if (Object.keys(mcpServers.control).length === 0) return
-    await registerMcpServers(q, mcpServers.control)
+    if (Object.keys(mcpServers.control).length === 0 && !slowStart) return
+    if (Object.keys(mcpServers.control).length > 0) await registerMcpServers(state, q, mcpServers.control)
+    if (slowStart) await settleOtherMcpServers(state, q, isSlow)
     // Stopped or replaced while the servers connected: the turn that asked
     // for this child has nothing to send its message to.
     if (state.query !== q) throw new Error(copy.main.providers.claudeAgentProvider.theConversationWasClosedBefore)
+  }
+
+  // The servers a live child takes over its control channel: all but the ones
+  // it was started with because they were slow, which it already has. Set
+  // again there, one would hold the child until it answered.
+  function overControlChannel(
+    state: SessionState,
+    servers: NonNullable<Options['mcpServers']>,
+  ): NonNullable<Options['mcpServers']> {
+    return Object.fromEntries(Object.entries(servers).filter(([id]) => !state.mcpConnectingBeside?.has(id)))
   }
 
   // What the installed extensions hand chats follows them into a live child
@@ -1709,7 +1817,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // started again: setting a server as it was leaves its old process.
       const answered = await answeredWithin(
         Promise.resolve()
-          .then(() => q.setMcpServers(change.control))
+          .then(() => q.setMcpServers(overControlChannel(state, change.control)))
           .then(async () => {
             for (const id of change.reconnect) await q.reconnectMcpServer(id)
           }),
@@ -1742,12 +1850,16 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const onCommandLine = state.extensionServers?.commandLine
     let taken =
       typeof q.applyFlagSettings === 'function' &&
-      (!changed.servers || Object.keys(launch.commandLine).every((id) => onCommandLine?.has(id) === true))
+      (!changed.servers ||
+        (Object.keys(launch.commandLine).every((id) => onCommandLine?.has(id) === true) &&
+          [...(state.mcpConnectingBeside ?? [])].every(
+            (id) => id in launch.control && mcpServerDigest(id, launch.control[id]) === state.mcpDigests?.get(id),
+          )))
     if (taken)
       taken = await answeredWithin(
         Promise.resolve()
           .then(() => q.applyFlagSettings({ permissions: { allow: readableDirectoryRules(state) } }))
-          .then(() => (changed.servers ? q.setMcpServers(launch.control) : undefined)),
+          .then(() => (changed.servers ? q.setMcpServers(overControlChannel(state, launch.control)) : undefined)),
         mcpRegistrationTimeoutMs,
         { rejectAsUnanswered: true },
       )
@@ -1764,7 +1876,11 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
   // from the first turn. One that fails is left out, as a failed connect was
   // under `--mcp-config`, and is named in the log by name alone: the CLI's
   // error text can repeat what the server was started with.
-  async function registerMcpServers(q: Query, servers: NonNullable<Options['mcpServers']>): Promise<void> {
+  async function registerMcpServers(
+    state: SessionState,
+    q: Query,
+    servers: NonNullable<Options['mcpServers']>,
+  ): Promise<void> {
     let failed = Object.keys(servers)
     const answered = await answeredWithin(
       Promise.resolve()
@@ -1774,6 +1890,13 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
         }),
       mcpRegistrationTimeoutMs,
     )
+    // One of them held it to the end, and nothing says which: none is waited
+    // for next time, until each has been seen to connect.
+    if (!answered && state.query === q)
+      for (const name of Object.keys(servers)) {
+        const digest = mcpDigestOf(state, name)
+        if (digest) slowMcpServers.timedOut(digest)
+      }
     if (!answered || failed.length > 0) console.warn('[claude-agent] mcp-servers-unavailable', { servers: failed })
   }
 
@@ -2657,6 +2780,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       }
       const q = state.query
       if (!q) return { ok: false, message: copy.main.providers.claudeAgentProvider.claudeCodeIsNotRunning }
+      forgetSlowMcpServer(state, input.serverId)
       try {
         if (input.action === 'reconnect') await q.reconnectMcpServer(input.serverId)
         else if (input.action === 'enable' || input.action === 'disable')
@@ -3109,6 +3233,15 @@ const UNRESPONSIVE_CHILD_MS = 5_000
 // (30 s a server unless MCP_TIMEOUT says otherwise); this only bounds a child
 // that never answers.
 const MCP_REGISTRATION_TIMEOUT_MS = 90_000
+// How long a first message waits for the servers that are not known to be
+// slow, when the child was told to wait for none: what Claude Code gives one.
+const MCP_FIRST_TURN_WAIT_MS = 30_000
+const MCP_SETTLE_POLL_MS = 100
+const MCP_FOLLOW_POLL_MS = 3_000
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => void setTimeout(resolve, ms).unref?.())
+}
 
 // The titles Claude Code gives an assistant message's tool calls
 // (`tool_use_meta`, beside the message, never in it: an MCP tool's

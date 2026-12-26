@@ -55,6 +55,8 @@ function harness(
   status?: { init: Array<{ name: string; status: string }>; listed: unknown[] },
   // Takes the settings a live child is sent; left out, the child takes none.
   flagSettings?: unknown[],
+  // The Claude Code that detection knows, and a clock.
+  known?: { version: string; now?: () => number },
 ) {
   const options: Record<string, unknown>[] = []
   const gatewayAskedFor: string[] = []
@@ -99,6 +101,12 @@ function harness(
   }
   const adapter = createClaudeAgentProvider({
     ...(extensions ? { extensionContributions: () => ({ mcpServers: extensions(), pluginDirs: [] }) } : {}),
+    ...(known
+      ? {
+          installedCli: async () => ({ resolvedPath: '/fake/bin/claude', version: known.version }),
+          ...(known.now ? { now: known.now } : {}),
+        }
+      : {}),
     mcpRegistrationTimeoutMs: 50,
     loadQuery: (async () => query) as never,
     resolveExecutable: async () => '/fake/bin/claude',
@@ -679,4 +687,112 @@ test('a child that cannot take a knowledge base is replaced by one that starts w
   await nextTurn()
   assert.equal(options.length, 2)
   assert.deepEqual(options[1]?.additionalDirectories, ['/Users/dev/notes'])
+})
+
+// A server that is down. Claude Code answers nothing on its control channel
+// while it waits for one, about 30 seconds, so the first start pays for it.
+const DOWN_STATUS = {
+  init: [{ name: 'stripe', status: 'failed' }],
+  listed: [
+    { name: 'stripe', status: 'failed', error: 'Request timed out' },
+    { name: 'sentry', status: 'connected' },
+  ] as unknown[],
+}
+
+test('a server that timed out is left to connect beside the chat at the next start', async () => {
+  let time = 1_000
+  const status = { ...DOWN_STATUS }
+  const { adapter, firstTurn, nextTurn, sent, options } = harness(GATEWAY, undefined, undefined, status, undefined, {
+    version: '2.1.358 (Claude Code)',
+    now: () => time,
+  })
+  await firstTurn({ mcpServers: [STRIPE, SENTRY] })
+  assert.deepEqual(Object.keys(options[0]!.mcpServers as object), ['builddog'])
+  await vi.waitFor(() =>
+    assert.equal(mcpServerStatusFor('claude-code', '/Users/dev/app').get('stripe')?.error, 'Request timed out'),
+  )
+
+  // The child rests; the next one is given the server at its start, off the
+  // command line, and waits for none, so only the other is set up first.
+  adapter.disposeChildProcess('conv_1')
+  sent.length = 0
+  status.listed = [
+    { name: 'stripe', status: 'pending' },
+    { name: 'sentry', status: 'connected' },
+  ]
+  await nextTurn()
+  const again = options[1]!
+  assert.deepEqual(Object.keys(again.mcpServers as object), ['builddog', 'stripe'])
+  assert.equal(again.mcpServersDelivery, 'initialize')
+  assert.equal((again.env as Record<string, string>).CLAUDE_CODE_MCP_STARTUP_WAIT_MS, '0')
+  assert.doesNotMatch(JSON.stringify(again.env), /sk_test_secret/u)
+  assert.deepEqual(
+    sent.map((entry) => ('registered' in entry ? Object.keys(entry.registered) : entry)),
+    [['sentry'], { message: 'hello' }],
+  )
+  // The chat's list says that it is still connecting.
+  assert.equal(mcpServerStatusFor('claude-code', '/Users/dev/app').get('stripe')?.status, 'pending')
+
+  // After a quarter of an hour it is waited for like any other.
+  adapter.disposeChildProcess('conv_1')
+  time += 15 * 60_000
+  await nextTurn()
+  assert.deepEqual(Object.keys(options[2]!.mcpServers as object), ['builddog'])
+  assert.equal(options[2]!.mcpServersDelivery, 'argv')
+  await adapter.disposeAll()
+})
+
+test('a slow server that connects, or that the person retries, is waited for again', async () => {
+  for (const recover of ['connected', 'retry'] as const) {
+    const status = { ...DOWN_STATUS }
+    const { adapter, firstTurn, nextTurn, options } = harness(GATEWAY, undefined, undefined, status, undefined, {
+      version: '2.1.358',
+    })
+    await firstTurn({ mcpServers: [STRIPE] })
+    await vi.waitFor(() =>
+      assert.equal(mcpServerStatusFor('claude-code', '/Users/dev/app').get('stripe')?.error, 'Request timed out'),
+    )
+    status.listed = [{ name: 'stripe', status: recover === 'connected' ? 'connected' : 'failed' }]
+    if (recover === 'connected') await nextTurn()
+    else
+      await adapter.mcpServerAction!({
+        sessionId: 'conv_1',
+        workspaceId: 'workspace',
+        agentId: 'agent',
+        providerId: 'claude-agent',
+        modelId: 'opus',
+        serverId: 'stripe',
+        action: 'reconnect',
+      })
+    await vi.waitFor(() =>
+      assert.equal(mcpServerStatusFor('claude-code', '/Users/dev/app').get('stripe')?.error, undefined),
+    )
+    adapter.disposeChildProcess('conv_1')
+    await nextTurn()
+    assert.equal(options[1]!.mcpServersDelivery, 'argv', recover)
+    await adapter.disposeAll()
+    clearMcpServerStatus()
+  }
+})
+
+test('a Claude Code too old to connect a server beside the chat is started as before', async () => {
+  const { adapter, firstTurn, nextTurn, options } = harness(
+    GATEWAY,
+    undefined,
+    undefined,
+    { ...DOWN_STATUS },
+    undefined,
+    {
+      version: '2.1.300',
+    },
+  )
+  await firstTurn({ mcpServers: [STRIPE] })
+  await vi.waitFor(() =>
+    assert.equal(mcpServerStatusFor('claude-code', '/Users/dev/app').get('stripe')?.error, 'Request timed out'),
+  )
+  adapter.disposeChildProcess('conv_1')
+  await nextTurn()
+  assert.deepEqual(Object.keys(options[1]!.mcpServers as object), ['builddog'])
+  assert.equal(options[1]!.mcpServersDelivery, 'argv')
+  await adapter.disposeAll()
 })
