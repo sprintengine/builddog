@@ -244,6 +244,14 @@ test('a connector’s secrets never reach the child’s command line, and its to
   await adapter.disposeAll()
 })
 
+test('the servers on the command line are put there, not in a request only a recent Claude Code reads', async () => {
+  // Left out, the SDK starts Claude Code with a flag that every version
+  // before 2.1.326 exits on, so no chat on one of those would start.
+  const { adapter, firstTurn } = harness(GATEWAY)
+  assert.equal((await firstTurn()).mcpServersDelivery, 'argv')
+  await adapter.disposeAll()
+})
+
 test('a chat without servers of its own registers none', async () => {
   const { adapter, firstTurn, sent } = harness(GATEWAY)
   await firstTurn()

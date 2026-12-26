@@ -1529,7 +1529,14 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // (a connector run's) are handed over once the child runs, most of them
       // (claudeMcpLaunch says which); the person's user-scoped servers still
       // load from their own configuration.
-      ...(Object.keys(mcpServers.commandLine).length > 0 ? { mcpServers: mcpServers.commandLine } : {}),
+      //
+      // On the command line, not in the SDK's first request, which is its
+      // default: that starts Claude Code with a flag that versions before
+      // 2.1.326 exit on, so every chat on one failed. `ps` learns nothing from
+      // it, since claudeMcpLaunch leaves only references to values there.
+      ...(Object.keys(mcpServers.commandLine).length > 0
+        ? { mcpServers: mcpServers.commandLine, mcpServersDelivery: 'argv' as const }
+        : {}),
       // Plain `--plugin-dir`, never `skipMcpDiscovery`: the SDK spells that
       // `--plugin-dir-no-mcp`, which a Claude Code older than the SDK does not
       // know, and the child exits on it. There is nothing to skip anyway: the
