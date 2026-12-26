@@ -646,6 +646,7 @@ test('the More menu removes the community catalogue after asking', async () => {
   removeCatalogueAnswer = { ok: false, message: 'An administrator chose the catalogues.' }
   await click(button('Remove', modal()!))
   expect(rowNames()).toContain('An administrator chose the catalogues.')
+  expect(button('Try again', panel()), 'reading the list again would not undo a refusal').toBeFalsy()
 })
 
 test('built-in modules are folded away until asked for', async () => {

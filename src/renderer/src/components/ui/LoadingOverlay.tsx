@@ -1,5 +1,5 @@
 import React from 'react'
-import { StatusDot } from './StatusDot'
+import { LoadingLine } from './LoadingLine'
 
 export type LoadingOverlayProps = {
   /** Sentence-case message describing the work in progress. */
@@ -9,21 +9,13 @@ export type LoadingOverlayProps = {
 }
 
 /**
- * Centered loading state, used when a panel has no content to skeleton-render
- * and instead needs to communicate "we're working on it." Pairs the working
- * mark (StatusDot's live good tone) with one short sentence of context.
+ * Centered loading state, for a pane or a window with nothing to draw yet: the
+ * kit's `LoadingLine` in the middle of the space. It fills its container.
  */
 export function LoadingOverlay({ label, className }: LoadingOverlayProps) {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`flex h-full w-full items-center justify-center ${className ?? ''}`}
-    >
-      <div className="flex items-center gap-3 text-meta text-[color:var(--text-muted)]">
-        <StatusDot tone="good" pulse />
-        <span>{label}</span>
-      </div>
+    <div className={`flex h-full w-full flex-1 items-center justify-center px-6 ${className ?? ''}`}>
+      <LoadingLine label={label} place="bare" />
     </div>
   )
 }

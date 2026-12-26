@@ -7,7 +7,7 @@ import {
 } from '../../../../../shared/git/pull-request-create'
 import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
 import type { PullRequestForge } from '../../../../../shared/git/pr-url'
-import { Field, GhostButton, PullRequestGlyph, Spinner } from '../../ui'
+import { Field, GhostButton, PullRequestGlyph, Spinner, LoadingLine } from '../../ui'
 import { Input, Textarea } from '../../ui/Input'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../ui/Modal'
 import { copyToClipboardWithToast } from '../../../utils/copyToClipboardWithToast'
@@ -497,10 +497,10 @@ function CreatePullRequestDialog({
         />
         <ModalBody className="flex flex-col gap-3">
           {drafting ? (
-            <p role="status" className="inline-flex items-center gap-2 text-body text-[color:var(--text-muted)]">
-              <Spinner size={14} />
-              {appCopy.panels.agentChat.createPullRequest.writingTitleAndDescriptionFrom}
-            </p>
+            <LoadingLine
+              place="bare"
+              label={appCopy.panels.agentChat.createPullRequest.writingTitleAndDescriptionFrom}
+            />
           ) : null}
           {draftError ? (
             <p role="alert" className="text-body text-[color:var(--tone-error)]">

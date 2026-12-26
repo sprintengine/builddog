@@ -20,6 +20,9 @@ import {
   PullRequestGlyph,
   ScrollArea,
   StarGlyph,
+  EmptyState,
+  LoadingLine,
+  MenuNotice,
 } from '../../ui'
 import { ChatGlyph } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
@@ -328,9 +331,13 @@ const InlineMentionPicker = forwardRef<
       >
         <ScrollArea ref={listRef} id={listId} className="max-h-64 py-1">
           {rows.length === 0 ? (
-            <p role="status" className="px-3 py-2 text-meta text-[color:var(--text-muted)]">
-              {error ?? (loading ? copy.panels.agentChat.composerContextPicker.searchingFiles : empty)}
-            </p>
+            error ? (
+              <MenuNotice>{error}</MenuNotice>
+            ) : loading ? (
+              <LoadingLine place="menu" label={copy.panels.agentChat.composerContextPicker.searchingFiles} />
+            ) : (
+              <EmptyState density="menu" title={empty} />
+            )
           ) : null}
           {rows.map((row, index) => {
             const reference = 'reference' in row ? row.reference : null

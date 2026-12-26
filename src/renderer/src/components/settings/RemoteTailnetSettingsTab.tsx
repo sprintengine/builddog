@@ -377,7 +377,9 @@ export function RemoteTailnetSettingsTab() {
       <SettingsPageHeader title={appCopy.settings.settingsPanel.remoteAccess} />
 
       {action.tone === 'error' ? (
-        <InlineNotice tone="error">{action.message}</InlineNotice>
+        <InlineNotice noAction="control-beside" tone="error">
+          {action.message}
+        </InlineNotice>
       ) : action.message ? (
         // Confirmations ("Pairing link copied.") need somewhere to land, or the
         // control that produced them looks like it did nothing.

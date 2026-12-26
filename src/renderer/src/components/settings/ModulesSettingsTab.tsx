@@ -23,6 +23,7 @@ import {
   roveMenuFocus,
   type FilterMenuGroup,
   type OverflowMenuItem,
+  EmptyState,
 } from '../ui'
 import { Chevron, Disclosure } from '../ui/Disclosure'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
@@ -717,14 +718,12 @@ export function ModulesSettingsTab(): JSX.Element {
         ) : (
           <>
             {emptyList === 'nothing-matches' ? (
-              <p className="text-body leading-5 text-[color:var(--text-muted)]">
-                {appCopy.settings.modulesSettingsTab.nothingMatches}
-                {query.trim()}&rdquo;.
-              </p>
+              <EmptyState
+                density="list"
+                title={`${appCopy.settings.modulesSettingsTab.nothingMatches}${query.trim()}”.`}
+              />
             ) : emptyList === 'nothing-here' ? (
-              <p className="text-body leading-5 text-[color:var(--text-muted)]">
-                {appCopy.settings.modulesSettingsTab.nothingHere}
-              </p>
+              <EmptyState density="list" title={appCopy.settings.modulesSettingsTab.nothingHere} />
             ) : emptyList === 'nothing-installed' ? (
               <NoExtensionsInstalled />
             ) : null}
@@ -733,7 +732,14 @@ export function ModulesSettingsTab(): JSX.Element {
               <SettingCard as="ul" ariaLabel={appCopy.settings.modulesSettingsTab.extensions}>
                 {visibleReview.map(row)}
                 {visibleInstalled.map(row)}
-                {readError ? <CatalogueNoticeRow tone="error">{readError}</CatalogueNoticeRow> : null}
+                {readError ? (
+                  <CatalogueNoticeRow
+                    tone="error"
+                    onRetry={catalogueState.readFailed ? catalogueState.refresh : undefined}
+                  >
+                    {readError}
+                  </CatalogueNoticeRow>
+                ) : null}
                 {troubles.map((trouble) => (
                   <CatalogueNoticeRow key={trouble.id} tone="warn">
                     {trouble.text}

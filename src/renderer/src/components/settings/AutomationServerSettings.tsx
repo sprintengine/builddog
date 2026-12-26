@@ -96,7 +96,11 @@ export function AutomationServerSettings() {
           </>
         }
       />
-      {status.lastError ? <InlineNotice tone="error">{status.lastError}</InlineNotice> : null}
+      {status.lastError ? (
+        <InlineNotice noAction="control-beside" tone="error">
+          {status.lastError}
+        </InlineNotice>
+      ) : null}
     </section>
   )
 }

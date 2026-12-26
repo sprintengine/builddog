@@ -21,7 +21,7 @@ test('an error toast offers Copy error beside its one fix, and folds the raw wor
   )
   expect(html).toContain('Copy error</span></button>')
   expect(html).toContain('Settings</span></button>')
-  expect(html).toMatch(/<details[^>]*><summary[^>]*>Details<\/summary>/)
+  expect(html).toMatch(/<details[^>]*><summary[^>]*>.*Details<\/summary>/)
   expect(html).toContain('npm ERR! code EACCES')
 })
 

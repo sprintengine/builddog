@@ -1,12 +1,12 @@
 import React, { useRef } from 'react'
 
-import { copy } from '../../../../shared/copy'
 import { CardButton } from '../ui/CardButton'
 import { CheckboxBox } from '../ui/Checkbox'
 import { OutlineButton, PrimaryButton } from '../ui/Buttons'
 import { InlineNotice } from '../ui/InlineNotice'
 import { Meter } from '../ui/Meter'
 import { RowButton } from '../ui/RowButton'
+import { RetryButton } from '../ui'
 
 // The pieces that setup's steps are drawn with. Each one is a kit primitive
 // (ui/) in setup's brand colours: the setup surface sets the app's colour
@@ -253,15 +253,8 @@ export function SetupProblem({ children, onRetry }: { children: React.ReactNode;
     <InlineNotice
       tone="error"
       className="install-status"
-      {...(onRetry
-        ? {
-            action: (
-              <OutlineButton size="xs" onClick={onRetry}>
-                {copy.setup.frame.tryAgain}
-              </OutlineButton>
-            ),
-          }
-        : {})}
+      noAction="control-beside"
+      action={onRetry ? <RetryButton onClick={onRetry} /> : null}
     >
       {children}
     </InlineNotice>

@@ -169,7 +169,11 @@ export function McpServerForm({
           variables={reached ? [] : secrets.map((row) => row.name.trim())}
         />
       ) : null}
-      {problem ? <InlineNotice tone="error">{problem}</InlineNotice> : null}
+      {problem ? (
+        <InlineNotice noAction="control-beside" tone="error">
+          {problem}
+        </InlineNotice>
+      ) : null}
       <div className="flex items-center gap-2">
         <PrimaryButton size="sm" type="submit" disabled={saving || !name.trim() || !target.trim()}>
           {server ? words.save : words.add}

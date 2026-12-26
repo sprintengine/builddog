@@ -67,6 +67,7 @@ function ChildRequests({
       />
       {refusal ? (
         <InlineNotice
+          noAction="control-beside"
           tone="error"
           title={copy.panels.agentChat.subagentRequests.theAnswerDidNotGo}
           detail={refusal}

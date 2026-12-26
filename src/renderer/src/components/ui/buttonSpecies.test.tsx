@@ -889,14 +889,14 @@ test('buttonSpecies', async () => {
       }
       assert.match(
         css,
-        /\.interactive:active:not\(:disabled\):not\(\[aria-disabled="true"\]\) \{\s*transform: scale\(0\.97\);/,
+        /\.interactive:active:not\(:disabled\):not\(\[aria-disabled=.true.\]\) \{\s*transform: scale\(0\.97\);/,
         'the press scale excludes nothing but a disabled control',
       )
       // The only rule that sets the press back to `none` lives in the
       // reduced-motion block; the test does not try to parse the nesting.
       assert.match(
         css,
-        /prefers-reduced-motion: reduce[\s\S]*\.interactive:active:not\(:disabled\):not\(\[aria-disabled="true"\]\) \{\s*transform: none;/,
+        /prefers-reduced-motion: reduce[\s\S]*\.interactive:active:not\(:disabled\):not\(\[aria-disabled=.true.\]\) \{\s*transform: none;/,
         'and stands still under reduced motion',
       )
       assert.equal(block('.control-raised').trim(), '.control-raised {\n  box-shadow: var(--shadow-control-primary);')

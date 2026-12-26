@@ -413,7 +413,7 @@ export function WorkflowBoardContent({
       </div>
       <WorkflowBar workflow={workflow} className="mx-6 mt-2" />
       {refusal ? (
-        <InlineNotice tone="error" className="mx-6 mt-2">
+        <InlineNotice noAction="control-beside" tone="error" className="mx-6 mt-2">
           {words.stopFailed(refusal)}
         </InlineNotice>
       ) : null}

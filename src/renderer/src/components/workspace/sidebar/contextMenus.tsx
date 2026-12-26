@@ -25,6 +25,7 @@ import {
   SlidingMenu,
   SlidingMenuRow,
   type SlidingMenuPage,
+  EmptyState,
 } from '../../ui'
 import { type ProjectColorSetting, type ProjectColor } from '../../../utils/projectColor'
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
@@ -220,9 +221,7 @@ function MoveToProjectPage({
             </ChatMenuItem>
           )
         })}
-        {shown.length === 0 ? (
-          <div className="px-2 py-1.5 text-meta text-[color:var(--text-subtle)]">{words.noProjectMatches}</div>
-        ) : null}
+        {shown.length === 0 ? <EmptyState density="menu" title={words.noProjectMatches} /> : null}
       </div>
     </>
   )

@@ -133,7 +133,11 @@ export function UpdateEverythingCard() {
             </SettingsRow>
           ))
         : null}
-      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
+      {error ? (
+        <InlineNotice noAction="control-beside" tone="error">
+          {error}
+        </InlineNotice>
+      ) : null}
     </>
   )
 }

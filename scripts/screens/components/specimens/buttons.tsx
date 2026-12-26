@@ -17,7 +17,6 @@ import { SendGlyph } from '@renderer/components/ui/ComposerGlyphs'
 import { CopyGlyphButton } from '@renderer/components/ui/CopyGlyphButton'
 import { LinkButton, QuoteLinkButton } from '@renderer/components/ui/LinkButton'
 import { RowButton } from '@renderer/components/ui/RowButton'
-import { Spinner } from '@renderer/components/ui/Spinner'
 import { SplitButton } from '@renderer/components/ui/SplitButton'
 import { TriggerButton } from '@renderer/components/ui/TriggerButton'
 import { LONG, focus, hover, noop, within, type Sheet, type Specimen } from '../specimen'
@@ -40,11 +39,7 @@ function sized(Button: typeof PrimaryButton | typeof OutlineButton): Sheet['cell
     hover: hover(() => <Button>Save</Button>),
     focus: focus(() => <Button>Save</Button>),
     disabled: () => <Button disabled>Save</Button>,
-    busy: () => (
-      <Button busy disabled>
-        <Spinner size={12} /> Saving
-      </Button>
-    ),
+    busy: () => <Button busy>Save changes</Button>,
     'long text in a narrow place': within(160, () => <Button>{LONG}</Button>),
   }
 }

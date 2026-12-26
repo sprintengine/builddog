@@ -1324,7 +1324,10 @@ test('extensionsCatalogue', async () => {
       })
       await settle()
       assert.ok(scanCalls.includes(LATE_SOURCE.id), 'selecting the tab is what starts the read')
-      assert.ok(lateText().includes('Reading late/plugins…'), 'the tab says it is reading')
+      assert.ok(
+        lateContainer.querySelector('[role="status"][aria-label="Reading late/plugins…"]') !== null,
+        'the tab says it is reading',
+      )
       assert.equal(dialog(), null, 'nothing has opened yet')
       assert.equal(lateText().includes('can’t be opened'), false, 'and nothing has been declared missing')
     })

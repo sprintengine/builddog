@@ -21,10 +21,10 @@ import {
   Pager,
   PrimaryButton,
   SettingCard,
-  Spinner,
   StatusDot,
   Tooltip,
   UseSkillInAgentMenu,
+  SkeletonRows,
 } from '../../ui'
 import {
   NO_WORKSPACE_FOLDER_MESSAGE,
@@ -218,7 +218,7 @@ function NoticeList({ notices }: { notices: SourceNotice[] }) {
   return (
     <div className="space-y-2">
       {notices.map((notice) => (
-        <InlineNotice key={`${notice.kind}:${notice.message}`} tone={notice.tone}>
+        <InlineNotice noAction="words-say" key={`${notice.kind}:${notice.message}`} tone={notice.tone}>
           {notice.message}
         </InlineNotice>
       ))}
@@ -245,10 +245,12 @@ function InstalledView({
   const [position, setPosition] = useState({ key: '', page: 1 })
   if (view.status === 'loading') {
     return (
-      <div className="flex items-center gap-2 py-6 text-body text-[color:var(--text-muted)]">
-        <Spinner size={14} />
-        {appCopy.panels.connectorsPanel.installedExtensionsInventory.loadingInstalledExtensions}
-      </div>
+      <SkeletonRows
+        label={appCopy.panels.connectorsPanel.installedExtensionsInventory.loadingInstalledExtensions}
+        twoLine
+        leading
+        className="-mx-4"
+      />
     )
   }
 

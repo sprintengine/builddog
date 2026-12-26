@@ -129,12 +129,12 @@ export const specimens: Specimen[] = [
             </thead>
             <tbody>
               <Table.Row>
-                <Table.Cell>mac-mini</Table.Cell>
+                <Table.Cell nowrap>mac-mini</Table.Cell>
                 <Table.Cell>{LONG}</Table.Cell>
                 <Table.Cell numeric>12</Table.Cell>
               </Table.Row>
               <Table.Row>
-                <Table.Cell>build-box</Table.Cell>
+                <Table.Cell nowrap>build-box</Table.Cell>
                 <Table.Cell>Nothing</Table.Cell>
                 <Table.Cell numeric>1,204</Table.Cell>
               </Table.Row>

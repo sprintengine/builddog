@@ -144,7 +144,7 @@ export function ResidentMaker({
             />
           )}
           {problem ? (
-            <InlineNotice tone="error">
+            <InlineNotice noAction="control-beside" tone="error">
               {words.couldNotSave}. {problem}
             </InlineNotice>
           ) : null}

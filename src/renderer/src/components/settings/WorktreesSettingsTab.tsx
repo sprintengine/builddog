@@ -44,6 +44,8 @@ import {
   type ActionResult,
   type DefinitionItem,
   type OverflowMenuItem,
+  LoadingLine,
+  RetryButton,
 } from '../ui'
 import { DangerButton, GhostButton, OutlineButton, PrimaryButton } from '../ui/Buttons'
 import { Chevron, Disclosure } from '../ui/Disclosure'
@@ -639,6 +641,7 @@ export function WorktreesSettingsTab({
           tone="error"
           title={appCopy.settings.worktreesSettingsTab.couldNotReadTheWorktrees}
           detail={loadError}
+          action={<RetryButton onClick={() => void read(false)} />}
           className="mb-4"
         />
       ) : null}
@@ -866,10 +869,7 @@ export function WorktreesSettingsTab({
       </div>
 
       {!inventory && !loadError ? (
-        <div className="flex items-center gap-2 py-6 text-meta text-[color:var(--text-muted)]">
-          <Spinner className="icon-sm" />
-          {appCopy.settings.worktreesSettingsTab.readingEveryWorktree}
-        </div>
+        <LoadingLine label={appCopy.settings.worktreesSettingsTab.readingEveryWorktree} />
       ) : visibleProjects.length === 0 ? (
         <EmptyState
           density="list"
@@ -1083,7 +1083,7 @@ function ProjectCard({
           hint={appCopy.settings.worktreesSettingsTab.changeItsWorktreesFromThat}
         />
       ) : null}
-      {project.error ? <InlineNotice tone="error" className="m-3" title={project.error} /> : null}
+      {project.error ? <InlineNotice noAction="words-say" tone="error" className="m-3" title={project.error} /> : null}
       <Disclosure open={open}>
         <DependencyInstallSettings
           projectName={project.name}

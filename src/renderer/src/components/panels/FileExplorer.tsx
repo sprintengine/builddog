@@ -72,7 +72,6 @@ import {
 import { useFileTreeModel } from '../../utils/fileTreeModel'
 import { EmptyState } from '../ui/EmptyState'
 import { InlineNotice } from '../ui/InlineNotice'
-import { Spinner } from '../ui/Spinner'
 import { InboxSearchInput } from '../ui/InboxSearchInput'
 import { Skeleton } from '../ui/Skeleton'
 import { Input } from '../ui/Input'
@@ -88,6 +87,7 @@ import { filesApi } from '../../studio/files'
 import { plainPathOf } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { RetryButton, LoadingLine } from '../ui'
 
 const EMPTY_EXPANDED_PATHS: string[] = []
 const EMPTY_TREE_ROWS: TreeRow[] = []
@@ -2036,7 +2036,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   if (!isPathsSource && tree.rootError && !tree.rootEntries) {
     return (
       <div className="px-2 py-2">
-        <InlineNotice tone="error">{appCopy.panels.fileExplorer.thisFolderCouldNotBe}</InlineNotice>
+        <InlineNotice tone="error" action={<RetryButton onClick={() => void refreshTree('manual')} />}>
+          {appCopy.panels.fileExplorer.thisFolderCouldNotBe}
+        </InlineNotice>
       </div>
     )
   }
@@ -2046,12 +2048,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   }
 
   if (isSearching && searching) {
-    return (
-      <div className="flex items-center gap-2 px-4 py-2 text-micro text-[color:var(--text-muted)]">
-        <Spinner size={12} />
-        <span role="status">{appCopy.panels.fileExplorer.searching}</span>
-      </div>
-    )
+    return <LoadingLine label={appCopy.panels.fileExplorer.searching} className="px-4 py-2" />
   }
 
   if (isSearching && activeRows.length === 0) {

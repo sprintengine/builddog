@@ -1,7 +1,7 @@
 // What the chat shows before there is a conversation: the readiness states.
 
 import { ChatGlyph } from '../../AppIcons'
-import { OutlineButton, PrimaryButton } from '../../ui'
+import { OutlineButton, PrimaryButton, Heading } from '../../ui'
 import { WorkingMark } from '../../ui/WorkingMark'
 import { copy } from '../../../../../shared/copy'
 import { customAgentCli, customAgentNameFromId } from '../../../../../shared/custom-agents'
@@ -94,9 +94,9 @@ export function ReadinessState({
         role="alert"
       >
         <ChatGlyph className="mb-4 h-[30px] w-[30px] text-[color:var(--text-subtle)]" />
-        <h2 className="mb-1 text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
+        <Heading step="page" level={2}>
           {copy.panels.agentChat.chatStates.theWorktreeCouldnTBe}
-        </h2>
+        </Heading>
         <p className="mb-5 max-w-[44ch] text-body leading-[1.55] text-[color:var(--text-muted)]">
           {readiness.message}
           {copy.panels.agentChat.chatStates.nothingWasSentYourMessage}
@@ -127,7 +127,9 @@ export function ReadinessState({
       className={`flex h-full flex-col items-center justify-center px-8 text-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
     >
       <ChatGlyph className="mb-4 h-[30px] w-[30px] text-[color:var(--text-subtle)]" />
-      <h2 className="mb-1 text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">{title}</h2>
+      <Heading step="page" level={2}>
+        {title}
+      </Heading>
       <p className="mb-5 max-w-[44ch] text-body leading-[1.55] text-[color:var(--text-muted)]">
         {readinessLabel(readiness)}
       </p>

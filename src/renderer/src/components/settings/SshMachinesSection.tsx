@@ -287,7 +287,7 @@ function SshDiagnosticsDialog({
             </span>
           </div>
         ) : (
-          <InlineNotice tone="error" title={result.message} />
+          <InlineNotice noAction="control-beside" tone="error" title={result.message} />
         )}
       </ModalBody>
     </Modal>
@@ -608,7 +608,7 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
           }}
         />
       </div>
-      {error ? <InlineNotice tone="error" title={error} /> : null}
+      {error ? <InlineNotice noAction="control-beside" tone="error" title={error} /> : null}
       <PrimaryButton type="submit" size="md" className="w-full" disabled={!host.trim()} busy={busy}>
         {busy ? words.adding : words.addMachine}
       </PrimaryButton>

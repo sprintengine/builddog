@@ -202,6 +202,7 @@ export function CustomAgentsSection({
       {signIn ? <InlineNotice tone="warn">{signIn}</InlineNotice> : null}
       {notInstalled ? (
         <InlineNotice
+          noAction="control-beside"
           tone="error"
           title={words.registry.couldNotInstall(notInstalled.name)}
           hint={notInstalled.message}
@@ -435,7 +436,7 @@ function CustomAgentForm({
         </div>
       </Field>
       {failure ? (
-        <InlineNotice tone="error" title={failure.message}>
+        <InlineNotice noAction="control-beside" tone="error" title={failure.message}>
           <Printed output={failure.output} />
         </InlineNotice>
       ) : null}

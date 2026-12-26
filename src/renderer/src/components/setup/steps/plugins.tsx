@@ -8,7 +8,7 @@ import { selectActiveWorkspace } from '../../../store/windowChatViews'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { installChosenPlugin } from '../../panels/agentChat/pluginOffer/installChosenPlugin'
 import { initialSelection, pluginReadWhole } from '../../panels/agentChat/pluginOffer/pluginOfferModel'
-import { Input } from '../../ui'
+import { Input, LoadingLine } from '../../ui'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { orderCatalogueSources } from '../../workspace/globalSurface/extensions/catalogue/catalogueTabs'
 import { extensionIconProps, pluginArtwork } from '../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
@@ -167,7 +167,7 @@ function PluginsBody() {
           {words.couldNotRead(failure)}
         </SetupProblem>
       ) : reading ? (
-        <SetupNote>{words.reading}</SetupNote>
+        <LoadingLine label={words.reading} />
       ) : searching ? (
         <SetupNote>{words.noMatch}</SetupNote>
       ) : null}

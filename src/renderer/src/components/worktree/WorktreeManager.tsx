@@ -32,9 +32,9 @@ import {
   OverflowMenu,
   PrimaryButton,
   Select,
-  Spinner,
   type LifecycleState,
   type SelectItem,
+  LoadingLine,
 } from '../ui'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { openTerminal } from '../../studio/terminals'
@@ -746,10 +746,7 @@ export default function WorktreeManager({
       ) : null}
 
       {loading ? (
-        <div className="flex items-center gap-2 px-1 py-3 text-micro text-[color:var(--text-subtle)]">
-          <Spinner size={14} label={appCopy.worktree.worktreeManager.loadingWorktrees} />
-          {appCopy.worktree.worktreeManager.loadingWorktrees2}
-        </div>
+        <LoadingLine label={appCopy.worktree.worktreeManager.loadingWorktrees2} />
       ) : rows.length === 0 ? (
         <EmptyState density="list" title={appCopy.worktree.worktreeManager.noWorktreesReportedByGit} />
       ) : (
@@ -888,7 +885,7 @@ export default function WorktreeManager({
 
       {message ? (
         message.tone === 'error' ? (
-          <InlineNotice tone="error" className="mt-2 [overflow-wrap:anywhere]">
+          <InlineNotice noAction="control-beside" tone="error" className="mt-2 [overflow-wrap:anywhere]">
             {message.text}
           </InlineNotice>
         ) : (

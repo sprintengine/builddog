@@ -141,7 +141,9 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
             {props.notice.tone === 'info' ? (
               <p className="text-body text-[color:var(--text-default)]">{props.notice.text}</p>
             ) : (
-              <InlineNotice tone={props.notice.tone}>{props.notice.text}</InlineNotice>
+              <InlineNotice noAction="control-beside" tone={props.notice.tone}>
+                {props.notice.text}
+              </InlineNotice>
             )}
           </div>
         ) : null}

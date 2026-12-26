@@ -4,7 +4,7 @@ import type { LocalServer } from '../../../../../../shared/browser'
 import { showToast } from '../../../../store/toastStore'
 import { copyToClipboardWithToast } from '../../../../utils/copyToClipboardWithToast'
 import { useWindowActive } from '../../../../utils/windowActivity'
-import { EmptyState, IconButton, RowButton } from '../../../ui'
+import { EmptyState, IconButton, RowButton, Heading } from '../../../ui'
 import { useTailnetShares } from './useTailnetShares'
 import { StrokeGlyph } from './StrokeGlyph'
 import { copy as appCopy } from '../../../../../../shared/copy'
@@ -97,9 +97,9 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
       {hasServers ? (
         <section aria-label={appCopy.workspace.pane.browser.browserStartPage.localServers} className="mb-2">
           {showHeadings ? (
-            <h3 className="px-3 pb-1 text-micro font-medium text-[color:var(--text-subtle)]">
-              {appCopy.workspace.pane.browser.browserStartPage.localServers}
-            </h3>
+            <div className="px-3 pb-1">
+              <Heading step="group">{appCopy.workspace.pane.browser.browserStartPage.localServers}</Heading>
+            </div>
           ) : null}
           {servers!.map((server) => {
             const sharedUrl = shares.urlFor(server.port)
@@ -202,9 +202,9 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
       {hasRecent ? (
         <section aria-label={appCopy.workspace.pane.browser.browserStartPage.recent}>
           {showHeadings ? (
-            <h3 className="px-3 pb-1 text-micro font-medium text-[color:var(--text-subtle)]">
-              {appCopy.workspace.pane.browser.browserStartPage.recent}
-            </h3>
+            <div className="px-3 pb-1">
+              <Heading step="group">{appCopy.workspace.pane.browser.browserStartPage.recent}</Heading>
+            </div>
           ) : null}
           {recentUrls.map((url) => (
             <RowButton key={url} density="nav" onClick={() => onOpen(url)}>

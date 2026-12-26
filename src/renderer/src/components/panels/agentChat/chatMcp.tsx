@@ -51,8 +51,10 @@ import {
   OutlineButton,
   RowButton,
   SkillMark,
-  Spinner,
   Tooltip,
+  EmptyState,
+  LoadingLine,
+  MenuNotice,
 } from '../../ui'
 import { McpGlyph } from '../../ui/CapabilityGlyphs'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
@@ -391,20 +393,13 @@ export function ChatMcpCard({
         className={`!max-h-[min(440px,60vh)] ${className ?? ''}`}
       >
         {empty ? (
-          <p role="status" className="flex items-center gap-2 px-3 py-2 text-meta text-[color:var(--text-muted)]">
-            {loading && servers.length === 0 ? (
-              <>
-                <Spinner />
-                {words.reading}
-              </>
-            ) : error && servers.length === 0 ? (
-              <span className="text-[color:var(--tone-error)]">{words.couldNotRead(error)}</span>
-            ) : trimmed ? (
-              words.noMatch(trimmed)
-            ) : (
-              words.none
-            )}
-          </p>
+          loading && servers.length === 0 ? (
+            <LoadingLine place="menu" label={words.reading} />
+          ) : error && servers.length === 0 ? (
+            <MenuNotice onRetry={onChanged}>{words.couldNotRead(error)}</MenuNotice>
+          ) : (
+            <EmptyState density="menu" title={trimmed ? words.noMatch(trimmed) : words.none} />
+          )
         ) : (
           <div
             className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:grid-cols-[minmax(160px,240px)_minmax(0,1fr)]"

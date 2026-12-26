@@ -161,8 +161,16 @@ export function McpHttpSettings({ rows }: { rows?: ReactNode }) {
           {copy.settings.mcpHttpSettings.copiedTheURLAndA(copied)}
         </p>
       ) : null}
-      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
-      {status.lastError ? <InlineNotice tone="error">{status.lastError}</InlineNotice> : null}
+      {error ? (
+        <InlineNotice noAction="control-beside" tone="error">
+          {error}
+        </InlineNotice>
+      ) : null}
+      {status.lastError ? (
+        <InlineNotice noAction="control-beside" tone="error">
+          {status.lastError}
+        </InlineNotice>
+      ) : null}
     </>
   )
 }

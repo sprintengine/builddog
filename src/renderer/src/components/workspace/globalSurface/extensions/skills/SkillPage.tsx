@@ -26,6 +26,7 @@ import {
   PrimaryButton,
   StatusDot,
   type DefinitionItem,
+  Heading,
 } from '../../../../ui'
 import { Modal, ModalFooter, ModalHeader } from '../../../../ui/Modal'
 import { SkillMark } from '../../../../ui/SkillMark'
@@ -113,6 +114,7 @@ export function SkillPage({
         {error ? (
           <div className="px-6 pt-3">
             <InlineNotice
+              noAction="control-beside"
               tone="error"
               title={appCopy.workspace.globalSurface.extensions.skills.skillPage.thatDidNotComplete}
               hint={error}
@@ -239,9 +241,9 @@ function SkillFacts({ skill }: { skill: ScannedSkill }): JSX.Element {
       {declared.length > 0 ? <DefinitionList items={declared} layout="stack" /> : null}
 
       <section>
-        <h4 className="text-meta font-medium text-[color:var(--text-muted)]">
+        <Heading step="group" level={4}>
           {appCopy.workspace.globalSurface.extensions.skills.skillPage.whatItMayRun}
-        </h4>
+        </Heading>
         {skill.allowedTools.length > 0 ? (
           <ul role="list" className="mt-1.5 flex flex-wrap gap-1">
             {skill.allowedTools.map((tool) => (

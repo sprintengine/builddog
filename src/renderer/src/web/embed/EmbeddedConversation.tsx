@@ -139,7 +139,8 @@ function EmbeddedTimeline({
   const turns = rows.filter((row) => row.kind === 'user').length
   useEffect(() => onState?.({ turns, working: projection.activeTurn }), [onState, turns, projection.activeTurn])
 
-  if (session.error) return <InlineNotice tone="error" title={session.error} className="m-4" />
+  if (session.error)
+    return <InlineNotice noAction="retries-itself" tone="error" title={session.error} className="m-4" />
   if (session.hydrated && rows.length === 0)
     return <EmptyState title={copy.web.embed.embeddedConversation.thisConversationHasNoMessages} />
   return (

@@ -13,7 +13,16 @@ import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
 import { detectLanguage } from '../../utils/files'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
-import { EmptyState, GhostButton, InlineNotice, PanelHeader, PrimaryButton, Section, Spinner } from '../ui'
+import {
+  EmptyState,
+  GhostButton,
+  InlineNotice,
+  PanelHeader,
+  PrimaryButton,
+  Section,
+  LoadingOverlay,
+  RetryButton,
+} from '../ui'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { gitApi } from '../../studio/git'
 import { copy } from '../../../../shared/copy'
@@ -33,6 +42,8 @@ type Props = {
 
 export default function GitConflictResolverPanel({ repoRoot, filePath, onFinished }: Props) {
   const [state, setState] = useState<ResolverState>({ status: 'loading' })
+  // Counts the presses of Try again.
+  const [attempt, setAttempt] = useState(0)
   const language = detectLanguage(filePath)
   const monacoTheme = useMonacoBaseTheme()
   const codeFontFamily = useCodeFontFamily()
@@ -81,7 +92,7 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
     return () => {
       cancelled = true
     }
-  }, [filePath, repoRoot])
+  }, [filePath, repoRoot, attempt])
 
   const updateContent = (content: string) => {
     setState((current) => (current.status === 'ready' ? { ...current, content } : current))
@@ -141,9 +152,10 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
 
   if (state.status === 'loading') {
     return (
-      <div className="flex h-full items-center justify-center bg-[color:var(--bg-app)]">
-        <Spinner label={copy.panels.gitConflictResolverPanel.loadingConflict} />
-      </div>
+      <LoadingOverlay
+        label={`${copy.panels.gitConflictResolverPanel.loadingConflict}…`}
+        className="bg-[color:var(--bg-app)]"
+      />
     )
   }
 
@@ -154,6 +166,14 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
           tone="error"
           title={copy.panels.gitConflictResolverPanel.couldNotLoadTheConflict}
           detail={state.message}
+          action={
+            <RetryButton
+              onClick={() => {
+                setState({ status: 'loading' })
+                setAttempt((count) => count + 1)
+              }}
+            />
+          }
         />
       </div>
     )

@@ -11,6 +11,7 @@ import {
 } from '@renderer/components/ui/CodeBlockGlyphs'
 import {
   SearchGlyph,
+  EditedGlyph,
   CloseGlyph,
   ChevronDownGlyph,
   InfoGlyph,
@@ -118,6 +119,7 @@ export const specimens: Specimen[] = [
     name: 'glyphs-everyday',
     covers: [
       'SearchGlyph',
+      'EditedGlyph',
       'CloseGlyph',
       'ChevronDownGlyph',
       'InfoGlyph',
@@ -138,6 +140,7 @@ export const specimens: Specimen[] = [
     cells: {
       glyphs: sheet({
         SearchGlyph,
+        EditedGlyph,
         CloseGlyph,
         ChevronDownGlyph,
         InfoGlyph,

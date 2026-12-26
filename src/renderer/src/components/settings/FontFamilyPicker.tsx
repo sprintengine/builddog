@@ -10,7 +10,7 @@ import {
   type InstalledFontFamilies,
 } from '../../utils/localFonts'
 import { CheckIcon, ChevronDownIcon } from '../AppIcons'
-import { Input, MenuOption, Popover, ScrollArea, TriggerButton } from '../ui'
+import { Input, MenuOption, Popover, ScrollArea, TriggerButton, LoadingLine } from '../ui'
 import { fontPickerOptions, selectedFontOptionKey, type FontPickerOption } from './fontPickerModel'
 import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
@@ -383,9 +383,7 @@ function FontOptionList({
         />
       ))}
       {loading ? (
-        <p className="m-0 px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]" role="status">
-          {copy.settings.fontFamilyPicker.readingInstalledFonts}
-        </p>
+        <LoadingLine place="menu" label={copy.settings.fontFamilyPicker.readingInstalledFonts} />
       ) : options.length === 0 ? (
         <p className="m-0 px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]" role="status">
           {copy.settings.fontFamilyPicker.noFontsMatch}

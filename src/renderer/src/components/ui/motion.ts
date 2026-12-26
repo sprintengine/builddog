@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 // The kit's leaving, folding and re-stacking motion, in one place. Entrances
-// stay in CSS (`popover-enter`, `menu-enter`, `overlay-shell-enter` in
+// stay in CSS (the popover's own, `menu-enter`, `overlay-shell-enter` in
 // assets/index.css), because CSS can play one the moment an element arrives.
 // It cannot play one for an element that is gone, which is what these are for.
 

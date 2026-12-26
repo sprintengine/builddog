@@ -17325,6 +17325,7 @@ export const en = {
       code: (languageName: unknown, filename: unknown) => `${languageName} code, ${filename}`,
       code2: (languageName: unknown) => `${languageName} code`,
       codeActions: 'Code actions',
+      drawing: 'Drawing the diagram…',
       pasteIntoTerminal: 'Paste into terminal',
       wrapLines: 'Wrap lines',
       showSource: 'Show source',
@@ -17463,6 +17464,11 @@ export const en = {
     // src/renderer/src/components/ui/InlineNotice.tsx
     inlineNotice: {
       showDetails: 'Show details',
+    },
+    // src/renderer/src/components/ui/RetryButton.tsx
+    retryButton: {
+      tryAgain: 'Try again',
+      triesItself: 'BuildDog keeps trying, and shows it here as soon as it can.',
     },
     // src/renderer/src/components/ui/Modal.tsx
     modal: {
@@ -17717,7 +17723,7 @@ export const en = {
     },
     // src/renderer/src/components/ui/SuspenseFallback.tsx
     suspenseFallback: {
-      loading: 'Loading',
+      loading: 'Loading…',
     },
     // src/renderer/src/components/ui/WorkspacePanel.tsx
     workspacePanel: {

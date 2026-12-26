@@ -16,6 +16,8 @@ import {
   SlidingMenu,
   focusSlidingMenu,
   type PopoverTriggerArgs,
+  LoadingLine,
+  MenuNotice,
 } from '../../ui'
 import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
 import { ChipCaretGlyph } from './agentSpawnShared'
@@ -334,15 +336,11 @@ export function MachineFolders({
           />
         </div>
       ) : null}
-      {problem ? (
-        <p role="alert" className="px-2.5 pb-1.5 text-meta leading-snug text-[color:var(--tone-error)]">
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <MenuNotice>{problem}</MenuNotice> : null}
       {listing === null ? (
-        <div className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">{words.loadingProjects}</div>
+        <LoadingLine place="menu" label={words.loadingProjects} />
       ) : listing.error !== null ? (
-        <div className="px-2.5 py-1.5 text-meta text-[color:var(--tone-error)]">{listing.error}</div>
+        <MenuNotice>{listing.error}</MenuNotice>
       ) : null}
       {walk && browse.fromHome && query.trim() === '' ? (
         // The way in: without it nothing says that a path typed here walks the machine's folders.
@@ -370,7 +368,7 @@ export function MachineFolders({
         <>
           {matches.map(folderRow)}
           {folders?.state === 'loading' ? (
-            <div className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">{words.loadingFolders}</div>
+            <LoadingLine place="menu" label={words.loadingFolders} />
           ) : folders?.state === 'failed' ? (
             // Said in the list, and the field goes on taking what is typed.
             <div data-folder-unreadable="true" className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">

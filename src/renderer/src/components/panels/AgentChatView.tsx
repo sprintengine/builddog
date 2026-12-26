@@ -592,7 +592,7 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
   if (!binding)
     return (
       <ChatShell>
-        <InlineNotice tone="error" className="mx-3 my-2">
+        <InlineNotice noAction="nothing-helps" tone="error" className="mx-3 my-2">
           {appCopy.panels.agentChatView.thisAgentHasNoConversation}
         </InlineNotice>
       </ChatShell>
@@ -4559,6 +4559,7 @@ function ConversationChatBodyAt({
             error: commandCatalog?.error,
             answered: Boolean(commandCatalog?.fetchedAt),
             reportedCount: commandCatalog?.commands.length ?? 0,
+            retry: conversationCommands.refresh,
           },
           onOpen: conversationCommands.refreshIfStale,
         }
@@ -6204,6 +6205,7 @@ function ConversationChatBodyAt({
                     skills={chatSkills}
                     loading={conversationCommands.loading || pairedSkillInventory.loading}
                     error={chatSkills.length === 0 ? (commandCatalog?.error ?? null) : null}
+                    onRetry={conversationCommands.refresh}
                     onPick={pickChatSkill}
                     onClose={closeSkillsCard}
                     // Adding installs on this machine, so a chat listed by
@@ -6996,6 +6998,7 @@ function ConversationChatBodyAt({
                 assistantName={assistantName}
                 cli={chatCli}
                 onLeave={leaveReplay}
+                onRetry={() => startReplayRef.current()}
               />
             ) : null}
           </ChatShell>

@@ -47,9 +47,10 @@ import {
   InlineNotice,
   MenuDivider,
   MenuItem,
-  Spinner,
   Tooltip,
   useConfirmDialog,
+  LoadingOverlay,
+  RetryButton,
 } from '../ui'
 import { EditorDiskNotice, overwriteOnDiskConfirmation, type EditorDiskNoticeState } from './editor/EditorDiskNotice'
 import { filesApi } from '../../studio/files'
@@ -81,12 +82,7 @@ import { useMachineContributions } from '../extensions/surfaces/machinePanelRows
 // 2026-09-02 audit). They used to be five identical sentences in disabled ink,
 // one of them red.
 function EditorLoading({ label }: { label: string }) {
-  return (
-    <div className="flex h-full items-center justify-center gap-2 bg-[color:var(--bg-app)] text-meta text-[color:var(--text-muted)]">
-      <Spinner />
-      <span role="status">{label}</span>
-    </div>
-  )
+  return <LoadingOverlay label={label} className="bg-[color:var(--bg-app)]" />
 }
 
 function EditorEmpty({ title }: { title: string }) {
@@ -207,6 +203,8 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   const monacoRef = useRef<MonacoApi | null>(null)
   const gitDecorationsRef = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null)
   const [gitBaseContent, setGitBaseContent] = useState<{ path: string; content: string } | null>(null)
+  // Counts the presses of Try again: each read of the file below runs again.
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [contentLoadError, setContentLoadError] = useState<{ path: string; message: string } | null>(null)
   const [imageDataUrl, setImageDataUrl] = useState<{ path: string; url: string } | null>(null)
   const [markdownMode, setMarkdownMode] = useState<'preview' | 'source'>('preview')
@@ -290,7 +288,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     return () => {
       cancelled = true
     }
-  }, [activeFile, filePath, folderPath, openFile, workspaceId])
+  }, [activeFile, filePath, folderPath, openFile, workspaceId, loadAttempt])
 
   useEffect(() => {
     if (activeFile?.language === 'markdown') {
@@ -440,7 +438,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     return () => {
       cancelled = true
     }
-  }, [activeFile, activeFileContentReady, activeFilePath, workspaceId])
+  }, [activeFile, activeFileContentReady, activeFilePath, workspaceId, loadAttempt])
 
   // Puts what is on disk into the tab: the model first, as an edit over just
   // the lines that changed (caret, scroll and undo survive it), then the
@@ -563,7 +561,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     return () => {
       cancelled = true
     }
-  }, [activeFilePath, isImage])
+  }, [activeFilePath, isImage, loadAttempt])
 
   useEffect(() => {
     if (showPreview) return
@@ -736,6 +734,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
           hint={<span className="break-all font-mono">{activeFilePath}</span>}
           detail={contentLoadError.message}
           className="w-full max-w-[46rem]"
+          action={<RetryButton onClick={() => setLoadAttempt((count) => count + 1)} />}
         />
       </div>
     )

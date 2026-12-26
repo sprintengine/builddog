@@ -4,7 +4,7 @@ import type { RegistryAgent, RegistryAgentsResult } from '../../../../../package
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { agentSettingsApi } from '../../studio/agentSettings'
-import { EmptyState, InboxSearchInput, InlineNotice, RowButton, Spinner } from '../ui'
+import { EmptyState, InboxSearchInput, InlineNotice, RowButton, Spinner, RetryButton, SkeletonRows } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 
 // The public registry of agents, where the person adds one: a search and the
@@ -69,13 +69,18 @@ export function AgentRegistryList({
       </div>
       {list?.message ? (
         <div className="px-4 pb-3">
-          <InlineNotice tone="error" title={words.couldNotBeRead} hint={list.message} />
+          <InlineNotice
+            tone="error"
+            title={words.couldNotBeRead}
+            hint={list.message}
+            action={<RetryButton onClick={() => void read()} />}
+          />
         </div>
       ) : null}
       <ul aria-label={words.agents} aria-busy={!list} className="max-h-96 overflow-y-auto px-2">
         {!list ? (
-          <li className="flex justify-center py-6">
-            <Spinner className="icon-sm" />
+          <li>
+            <SkeletonRows label={words.agents} twoLine />
           </li>
         ) : null}
         {shown.map((agent) => (

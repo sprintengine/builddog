@@ -75,7 +75,7 @@ export function BrowsersSettings() {
       <SettingsSectionTitle id="browsers-settings-title" count={status.devices.length}>
         {copy.settings.browsersSettings.browsers}
       </SettingsSectionTitle>
-      {error ? <InlineNotice tone="error" title={error} /> : null}
+      {error ? <InlineNotice noAction="control-beside" tone="error" title={error} /> : null}
 
       {status.requests.length > 0 ? (
         <SettingCard>

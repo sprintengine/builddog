@@ -5,7 +5,7 @@
 export { PanelHeader } from './PanelHeader'
 export { InboxRow } from './InboxRow'
 export { InboxSearchInput } from './InboxSearchInput'
-export { Section } from './Section'
+export { Heading, Section } from './Section'
 export { DefinitionList } from './DefinitionList'
 export type { DefinitionItem } from './DefinitionList'
 export { StatusDot } from './StatusDot'
@@ -84,7 +84,7 @@ export { PauseGlyph, PlayGlyph, TourGlyph } from './TourGlyphs'
 // "In a window of its own": the Diff tab's separate window, and the pane's pop-out.
 export { OpenInWindowGlyph } from './OpenInWindowGlyph'
 // Everyday marks: find, dismiss, info, error, download, filter, link, launch, data.
-export { CloseGlyph } from './CommonGlyphs'
+export { CloseGlyph, EditedGlyph } from './CommonGlyphs'
 
 // The diff tour's surfaces (design-system/components/tour-strip, tour-callout):
 // the band, the callout a step is said in, the step list and the Start card.
@@ -237,10 +237,13 @@ export { BoardLane } from './BoardLane'
 export { StackedProgress } from './StackedProgress'
 export { ActionResultMessage, InlineNotice } from './InlineNotice'
 export type { ActionResult } from './InlineNotice'
-export { Skeleton } from './Skeleton'
+export { Skeleton, SkeletonRows } from './Skeleton'
 
 export { Chevron, Details, Disclosure } from './Disclosure'
+export { LoadingLine } from './LoadingLine'
 export { LoadingOverlay } from './LoadingOverlay'
+export { MenuNotice } from './MenuNotice'
+export { RetryButton } from './RetryButton'
 
 export { KbdChord } from './KbdChord'
 export { SkillMark } from './SkillMark'

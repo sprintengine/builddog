@@ -11,6 +11,7 @@ import { EmbeddedConversation } from './EmbeddedConversation'
 import { postToHost, readHostMessage, type EmbedToHost } from './embedProtocol'
 import { copy } from '../../../../shared/copy'
 import { bindScrollbarReveal } from '../../utils/scrollbarReveal'
+import { LoadingOverlay } from '../../components/ui'
 
 // The embed page's boot (phase 9 spec, 5.4). It reads the embed from its
 // address, takes its token from the fragment (and removes it from the address
@@ -111,8 +112,8 @@ function EmbedApp(): React.JSX.Element {
   )
 
   if (error) return <EmptyState title={error} />
-  if (!token) return <EmptyState title={copy.web.embed.embedMain.waitingForThisConversationS} />
-  if (!connected) return <EmptyState title={copy.web.embed.embedMain.openingTheConversation} />
+  if (!token) return <LoadingOverlay label={copy.web.embed.embedMain.waitingForThisConversationS} />
+  if (!connected) return <LoadingOverlay label={copy.web.embed.embedMain.openingTheConversation} />
   return <EmbeddedConversation client={connected.client} conversation={connected.conversation} onState={onState} />
 }
 

@@ -49,6 +49,7 @@ import {
   TabPanel,
   Tooltip,
   Badge,
+  Heading,
 } from '../../../../ui'
 import { ConnectorRowGalleryContext, ConnectorSectionHeading } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { GlobalSurfaceShell } from '../../GlobalSurfaceShell'
@@ -358,9 +359,9 @@ export function CatalogueSurface<T>({
                     </svg>
                   </IconButton>
                 </Tooltip>
-                <h3 className="truncate text-title font-semibold tracking-tight text-[color:var(--text-strong)]">
+                <Heading step="page" className="truncate">
                   {openedSection.label}
-                </h3>
+                </Heading>
               </div>
             ) : tabs.length > 0 ? (
               <SourcePills
@@ -631,7 +632,9 @@ export function CatalogueHead({
     <div className="flex items-center gap-4">
       {monogram}
       <div className="min-w-0 flex-1">
-        <h3 className="truncate text-title font-semibold tracking-tight text-[color:var(--text-strong)]">{name}</h3>
+        <Heading step="page" className="truncate">
+          {name}
+        </Heading>
         {stateLine ? <p className="mt-0.5 truncate text-body text-[color:var(--text-muted)]">{stateLine}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}

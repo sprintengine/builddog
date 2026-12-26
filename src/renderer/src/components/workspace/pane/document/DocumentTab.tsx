@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
 import { MarkdownPreview, markdownPreviewParts } from '../../../panels/editor/MarkdownPreview'
 import { basename } from '../../../../utils/paths'
-import { CopyGlyphButton, InlineNotice, PanelHeader, Spinner } from '../../../ui'
+import { CopyGlyphButton, InlineNotice, PanelHeader, LoadingOverlay, RetryButton } from '../../../ui'
 import { filesApi } from '../../../../studio/files'
 import { errorMessage } from '../../../../../../shared/errors'
 import { copy } from '../../../../../../shared/copy'
@@ -26,6 +26,7 @@ type DocumentTabProps = {
 export function DocumentTab({ tab, active }: DocumentTabProps) {
   const path = tab.document?.path ?? ''
   const [read, setRead] = useState<DocumentRead | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!active || !path) return
@@ -41,7 +42,7 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
     return () => {
       cancelled = true
     }
-  }, [active, path])
+  }, [active, path, attempt])
 
   const title = tab.title?.trim() || basename(path)
   const current = read?.path === path ? read : null
@@ -60,10 +61,7 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
         }
       />
       {current === null ? (
-        <div className="flex flex-1 items-center justify-center gap-2 text-meta text-[color:var(--text-muted)]">
-          <Spinner />
-          <span role="status">{copy.workspace.pane.document.documentTab.loadingDocument}</span>
-        </div>
+        <LoadingOverlay label={copy.workspace.pane.document.documentTab.loadingDocument} />
       ) : 'error' in current ? (
         <div className="flex flex-1 items-center justify-center px-4">
           <InlineNotice
@@ -72,6 +70,14 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
             hint={<span className="break-all font-mono">{path}</span>}
             detail={current.error}
             className="w-full max-w-[46rem]"
+            action={
+              <RetryButton
+                onClick={() => {
+                  setRead(null)
+                  setAttempt((count) => count + 1)
+                }}
+              />
+            }
           />
         </div>
       ) : (

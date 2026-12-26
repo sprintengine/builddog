@@ -5,7 +5,7 @@ import type { ConversationImportScan } from './useConversationImportScan'
 import { showToast } from '../../store/toastStore'
 import { windowChatStores } from '../../studio/chatStores'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
-import { CardButton, Checkbox, IconButton, RowButton, Spinner, Tooltip } from '../ui'
+import { CardButton, Checkbox, IconButton, RowButton, Tooltip, LoadingLine } from '../ui'
 import { Chevron, Disclosure } from '../ui/Disclosure'
 import {
   DEFAULT_IMPORT_RANGE,
@@ -96,13 +96,7 @@ export function ConversationImportPicker({
 }) {
   const [picked, setPicked] = useState<ImportRange | null>(null)
   const [byHand, setByHand] = useState(false)
-  if (scan.status === 'loading')
-    return (
-      <div className="flex items-center gap-2 py-6 text-meta text-[color:var(--text-muted)]">
-        <Spinner className="icon-sm shrink-0" />
-        {words.lookingForSavedSessions}
-      </div>
-    )
+  if (scan.status === 'loading') return <LoadingLine label={words.lookingForSavedSessions} />
   if (scan.status === 'error')
     return (
       <p className="py-6 text-meta text-[color:var(--text-muted)]">

@@ -12,6 +12,7 @@ import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { setupExtensionChoices, type SetupExtensionChoice } from '../packSetupModel'
 import { SetupNote, SetupOk, SetupProblem, SetupProgressBar, SetupTick } from '../parts'
 import { useSetupContinue, useSetupState, type SetupStep } from '../setupStep'
+import { LoadingLine } from '../../ui'
 
 // The extensions sub-step of the pack: the extensions that the official
 // extension catalogue lists, as Settings ▸ Extensions ▸ Browse reads it, one
@@ -87,7 +88,7 @@ function ExtensionsBody() {
     catalogues.catalogues.every((catalogue) => catalogue.unread)
   if (choices.length === 0 && catalogues.error && !catalogues.loading)
     return <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(catalogues.error)}</SetupProblem>
-  if (choices.length === 0 && reading) return <SetupNote>{words.reading}</SetupNote>
+  if (choices.length === 0 && reading) return <LoadingLine label={words.reading} />
 
   if (choices.length === 0) {
     const failure = catalogues.catalogues.find(

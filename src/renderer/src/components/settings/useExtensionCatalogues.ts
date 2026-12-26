@@ -18,6 +18,8 @@ export function useExtensionCatalogues(
   const [catalogues, setCatalogues] = useState<StudioCatalogueView[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Reading again helps a read that failed, and does nothing for a refused removal.
+  const [readFailed, setReadFailed] = useState(false)
   const [ownLifecycle] = useState(() => windowCatalogueLifecycle())
   const lifecycle = far ? far.lifecycle : ownLifecycle
   const api = far ? far.api : extensionCatalogueApi
@@ -32,8 +34,12 @@ export function useExtensionCatalogues(
         if (fetchedFor.current !== api) return
         setCatalogues(listed)
         setError(null)
+        setReadFailed(false)
       } catch (caught) {
-        if (fetchedFor.current === api) setError(errorMessage(caught))
+        if (fetchedFor.current === api) {
+          setError(errorMessage(caught))
+          setReadFailed(true)
+        }
       } finally {
         setLoading(false)
       }
@@ -64,8 +70,10 @@ export function useExtensionCatalogues(
       if (!lifecycle) return
       const answer = await lifecycle.removeCatalogue(url)
       // Refused, nothing changed, and reading the list again would clear why.
-      if (!answer.ok) setError(answer.message)
-      else await load(false)
+      if (!answer.ok) {
+        setError(answer.message)
+        setReadFailed(false)
+      } else await load(false)
     },
     [lifecycle, load],
   )
@@ -74,6 +82,7 @@ export function useExtensionCatalogues(
     catalogues,
     loading,
     error,
+    readFailed,
     refresh: () => void load(true),
     add: lifecycle ? add : null,
     remove: lifecycle ? remove : null,

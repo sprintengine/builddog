@@ -271,7 +271,7 @@ test("a session on a named WSL machine asks for that distribution's skills", asy
 test('read failures stay visible instead of claiming no skills are installed', async () => {
   list.mockResolvedValue({ ok: false, message: 'Permission denied' })
   await render()
-  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Permission denied')
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Permission deniedTry again')
   expect(host.textContent).not.toContain('No skills installed here.')
 })
 

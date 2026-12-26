@@ -2,7 +2,7 @@ import React, { useId, type JSX } from 'react'
 
 import type { ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import { extensionApprovalCopy, grantsFullAccess } from '../../../../shared/modules/permissions'
-import { AccessCareList, AccessChips, InlineNotice, type AccessItem } from '../ui'
+import { AccessCareList, AccessChips, InlineNotice, type AccessItem, Heading } from '../ui'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { copy } from '../../../../shared/copy'
 import { extensionHookApprovalLines } from '../../../../../packages/extension-sdk/src/hooks'
@@ -28,7 +28,9 @@ import { extensionReplacementLines } from '../../modules/extension-replacements'
 function ReviewSection({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
   return (
     <section aria-label={title}>
-      <h3 className="mb-1.5 text-meta font-semibold text-[color:var(--text-muted)]">{title}</h3>
+      <div className="mb-1.5">
+        <Heading step="group">{title}</Heading>
+      </div>
       {children}
     </section>
   )
@@ -153,7 +155,9 @@ export function ApprovalReviewDialog({
             aria-label={t.needsCare}
             className="rounded-md border border-[color:var(--border-default)] px-3 pb-3 pt-2.5"
           >
-            <h3 className="mb-2 text-meta font-semibold text-[color:var(--text-muted)]">{t.needsCare}</h3>
+            <div className="mb-2">
+              <Heading step="group">{t.needsCare}</Heading>
+            </div>
             <AccessCareList items={care} ariaLabel={t.needsCare} />
           </section>
         ) : null}

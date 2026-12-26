@@ -34,6 +34,7 @@ import {
   Section,
   SegmentedControl,
   StarGlyph,
+  Heading,
 } from '../../../../ui'
 
 import {
@@ -146,9 +147,7 @@ export function SkillsDiscover({
 
   return (
     <div className="min-w-0">
-      <h3 className="text-title font-semibold text-[color:var(--text-strong)]">
-        {copy.workspace.globalSurface.extensions.skills.skillsDiscover.discoverSkills}
-      </h3>
+      <Heading step="page">{copy.workspace.globalSurface.extensions.skills.skillsDiscover.discoverSkills}</Heading>
 
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <SegmentedControl<DiscoverTab>
