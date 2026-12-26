@@ -502,7 +502,7 @@ type Props = {
 // field's wrapper, so the field draws none. One row to start — a running chat's
 // box should not take the transcript's room for an empty prompt — growing with
 // its content to a ceiling, then scrolling.
-const COMPOSER_CLASS = 'max-h-[280px] min-h-[40px] w-full'
+const COMPOSER_CLASS = 'max-h-[280px] min-h-[40px] w-full text-body'
 
 // Below this width the composer's row of controls would wrap the send button
 // onto a line of its own, so MCP and Skills drop their words and keep their
@@ -4311,6 +4311,12 @@ function ConversationChatBodyAt({
   const skillInventory = useWorkspaceSkills(workspaceRoot, null, supportsSkills && !pairedSkills)
   // Held from render to render, as the "+" menu that takes them is memoized:
   // a list rebuilt each render redrew the menu on every keystroke and token.
+  // A browser has no path to give: it sends a file up to the server that the
+  // page came from, which answers where it saved it. The agent of a chat that
+  // runs there reads that path, so any file can be attached, whether or not
+  // the agent reads images.
+  const uploadsEnabled = ready && !filesEnabled && clientSupports('file-uploads') && chatRunsHere(environment)
+  const attachEnabled = imagesEnabled || filesEnabled || uploadsEnabled
   const attachedSkills = useMemo(
     () =>
       draftMetadata.skillIds.map(
@@ -5042,7 +5048,7 @@ function ConversationChatBodyAt({
   // A pick from the system's file dialog, sorted as a drop is where files
   // attach by path; where only images do, the dialog offered images alone.
   takePickedFilesRef.current = (files) =>
-    filesEnabled ? takeFiles(sortFiles(files, fileSorting)) : void attachFiles(files)
+    filesEnabled || uploadsEnabled ? takeFiles(sortFiles(files, fileSorting)) : void attachFiles(files)
 
   // A file dropped anywhere on the chat lands in the composer — over the
   // transcript as much as on the composer. Aiming a drag at a field a few lines
@@ -6531,8 +6537,14 @@ function ConversationChatBodyAt({
                       // always was; once one is taken, everything that came with
                       // it is taken as a drop of it would be — a path typed, a
                       // file with no path uploaded or said — and none dropped.
-                      const pasted = imagesEnabled || filesEnabled ? sortPaste(event.clipboardData, fileSorting) : null
-                      if (pasted && (pasted.images.length > 0 || pasted.files.length > 0)) {
+                      const pasted = attachEnabled ? sortPaste(event.clipboardData, fileSorting) : null
+                      // A screenshot, where the agent reads no images: a browser
+                      // sends it up, and the app says why it can't be added,
+                      // where the paste used to do nothing.
+                      const alone = Boolean(
+                        pasted?.pathless.length && !event.clipboardData?.getData('text/plain').trim(),
+                      )
+                      if (pasted && (pasted.images.length > 0 || pasted.files.length > 0 || alone)) {
                         // A message copied from a chat brings its words with
                         // its picture: the field's own paste types them.
                         if (!pasted.words) event.preventDefault()
@@ -6679,15 +6691,14 @@ function ConversationChatBodyAt({
                     the "+" menu, and the file arrives after that menu has gone.
                     Any file where files attach by path, images alone where
                     only images do. */}
-                  {imagesEnabled || filesEnabled ? (
+                  {attachEnabled ? (
                     <HiddenFileInput
                       ref={fileInputRef}
-                      accept={filesEnabled ? undefined : ATTACHABLE_IMAGE_TYPES.join(',')}
+                      accept={filesEnabled || uploadsEnabled ? undefined : ATTACHABLE_IMAGE_TYPES.join(',')}
                       onFiles={onPickedFiles}
                     />
                   ) : null}
-                  {imagesEnabled ||
-                  filesEnabled ||
+                  {attachEnabled ||
                   supportsSkills ||
                   scheduleOption ||
                   sideQuestionOffered ||
@@ -6696,7 +6707,7 @@ function ConversationChatBodyAt({
                     <ComposerPlusMenu
                       ref={plusMenuRef}
                       placement="top-start"
-                      onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
+                      onAttach={attachEnabled ? openFilePicker : undefined}
                       schedule={scheduleOption}
                       skills={plusMenuSkills}
                       onOpenSkillsCard={skillsOffered ? openSkillsCardFromPlus : undefined}

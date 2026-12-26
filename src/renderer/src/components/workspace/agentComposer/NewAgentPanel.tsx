@@ -3812,7 +3812,7 @@ export default function NewAgentPanel({
                   'aria-description': suggestionsOffered ? panelWords.suggestionsAcceptWithTab : undefined,
                   ...stashPicker.comboboxProps,
                 }}
-                className="max-h-[280px] min-h-[66px] w-full font-mono text-body"
+                className="max-h-[280px] min-h-[66px] w-full text-body"
               />
               {suggestion.text ? (
                 // Grey, over the empty field and never in it: it takes no
@@ -3820,11 +3820,11 @@ export default function NewAgentPanel({
                 <div
                   aria-hidden="true"
                   data-composer-suggestion=""
-                  className="pointer-events-none absolute inset-x-5 top-4 whitespace-pre-wrap break-words font-mono text-body leading-5 text-[color:var(--text-disabled)]"
+                  className="pointer-events-none absolute inset-x-5 top-4 whitespace-pre-wrap break-words text-body leading-5 text-[color:var(--text-disabled)]"
                 >
                   {suggestion.text}
                   <span className="composer-suggestion-caret" />
-                  <span className="ml-3 whitespace-nowrap font-sans text-meta">{panelWords.tabToAccept}</span>
+                  <span className="ml-3 whitespace-nowrap text-meta">{panelWords.tabToAccept}</span>
                 </div>
               ) : null}
             </div>

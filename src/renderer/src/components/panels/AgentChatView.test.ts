@@ -1696,13 +1696,13 @@ test('AgentChatView', async () => {
   )
   assert.match(
     chatViewSource,
-    /takePickedFilesRef\.current = \(files\) =>\s+filesEnabled \? takeFiles\(sortFiles\(files, fileSorting\)\) : void attachFiles\(files\)/,
+    /takePickedFilesRef\.current = \(files\) =>\s+filesEnabled \|\| uploadsEnabled \? takeFiles\(sortFiles\(files, fileSorting\)\) : void attachFiles\(files\)/,
     'a picked file is taken as a drop of it is, and attaches through attachFiles where only images do',
   )
   assert.match(
     // The element, not the handle's type (`useRef<ComposerPlusMenuHandle>`).
     chatViewSource.slice(chatViewSource.search(/<ComposerPlusMenu\s/)),
-    /^[\s\S]{0,200}?onAttach=\{imagesEnabled \|\| filesEnabled \? openFilePicker : undefined\}/,
+    /^[\s\S]{0,200}?onAttach=\{attachEnabled \? openFilePicker : undefined\}/,
     'the "+" offers Attach files where the chat reads images or takes files by path',
   )
   assert.ok(
