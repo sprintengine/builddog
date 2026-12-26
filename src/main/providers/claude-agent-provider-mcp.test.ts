@@ -742,6 +742,27 @@ test('a server that timed out is left to connect beside the chat at the next sta
   await adapter.disposeAll()
 })
 
+test('a child that stops saying how its servers stand does not hold up the first message', async () => {
+  const status = { ...DOWN_STATUS }
+  const { adapter, firstTurn, nextTurn, sent } = harness(GATEWAY, undefined, undefined, status, undefined, {
+    version: '2.1.358',
+  })
+  await firstTurn({ mcpServers: [STRIPE, SENTRY] })
+  await vi.waitFor(() =>
+    assert.equal(mcpServerStatusFor('claude-code', '/Users/dev/app').get('stripe')?.error, 'Request timed out'),
+  )
+  adapter.disposeChildProcess('conv_1')
+  sent.length = 0
+  let asked = 0
+  Object.defineProperty(status, 'listed', {
+    get: () => (++asked === 1 ? [{ name: 'sentry', status: 'pending' }] : new Promise(() => undefined)),
+  })
+  await nextTurn()
+  assert.ok(asked > 1)
+  assert.ok(sent.some((entry) => 'message' in entry))
+  await adapter.disposeAll()
+})
+
 test('a slow server that connects, or that the person retries, is waited for again', async () => {
   for (const recover of ['connected', 'retry'] as const) {
     const status = { ...DOWN_STATUS }
