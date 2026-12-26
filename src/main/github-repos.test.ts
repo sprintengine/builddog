@@ -37,6 +37,26 @@ test('a token that GitHub refuses, or cannot be asked about, is not saved', asyn
   assert.deepEqual(tokens.written, [])
 })
 
+test('a token is not saved, and Save ends, when GitHub never answers', async () => {
+  const deadline = new AbortController()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal)
+  vi.stubGlobal(
+    'fetch',
+    (_url: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('timed out')))),
+  )
+  try {
+    const tokens = store()
+    const saving = saveGitHubToken(tokens, 'ghp_example')
+    deadline.abort()
+    await assert.rejects(saving, /Couldn’t reach GitHub/)
+    assert.deepEqual(timeout.mock.calls, [[15_000]])
+    assert.deepEqual(tokens.written, [])
+  } finally {
+    timeout.mockRestore()
+  }
+})
+
 test('a token of an app, which has no account, is saved without a name', async () => {
   answers(new Response('', { status: 403 }))
   const tokens = store()

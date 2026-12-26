@@ -18,6 +18,9 @@ type GitHubRepoApiRecord = {
 // pastes the URL, which needs no listing at all).
 const MAX_PAGES = 3
 
+// Save waits for this answer, and some proxies take a connection and never give one.
+const TOKEN_CHECK_TIMEOUT_MS = 15_000
+
 /**
  * Save a token once GitHub says whose it is, and answer with the account. A
  * token stored unasked was called saved, and failed later in the clone picker,
@@ -33,7 +36,10 @@ export async function saveGitHubToken(
   if (trimmed) {
     let response: Response
     try {
-      response = await fetch('https://api.github.com/user', { headers: gitHubHeaders(trimmed) })
+      response = await fetch('https://api.github.com/user', {
+        headers: gitHubHeaders(trimmed),
+        signal: AbortSignal.timeout(TOKEN_CHECK_TIMEOUT_MS),
+      })
     } catch (cause) {
       throw new Error(copy.main.githubRepos.couldNotReachGitHubToCheck, { cause })
     }

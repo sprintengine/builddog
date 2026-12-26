@@ -3605,6 +3605,8 @@ export const en = {
       worktreeIsNotLocked: (worktreePath: unknown) => `Worktree is not locked: ${worktreePath}`,
       thisLockWasNotPlaced: 'BuildDog didn’t lock this worktree. Unlock it with git worktree unlock.',
       fileIsOutsideTheGit: 'File is outside the Git repository.',
+      conflictedFileChanged:
+        'This file changed after you opened it, so nothing was saved. Copy what you want to keep, then load the file again.',
       thisWorktreeIsBeingRemoved: 'this worktree is being removed',
       branchIsAlreadyCheckedOut: (branch: unknown, path: unknown) =>
         `Branch "${branch}" is already checked out at ${path}. Choose a different branch name or remove that worktree first.`,
@@ -4600,6 +4602,8 @@ export const en = {
     // src/main/git-remote-failure.ts
     gitRemoteFailure: {
       remoteHasNewerCommits: 'The remote has commits that you don’t have yet. Pull first, then push again.',
+      nameIsTaken:
+        'The remote already has a branch with this name, with commits that yours doesn’t have. Rename your branch, then push again.',
       branchIsProtected:
         'This branch is protected on the remote, so you can’t push to it directly. Push to another branch and open a pull request.',
       remoteRefused: 'The remote refused this push. Its reason is below.',
@@ -8746,6 +8750,10 @@ export const en = {
       nextConflict: (name: string) => `Next: ${name}`,
       finished: (operation: string) => `The ${operation} is finished`,
       couldNotFinish: (operation: string) => `Couldn’t finish the ${operation}`,
+      stoppedAgain: (operation: string) => `The ${operation} stopped on more conflicts`,
+      newConflictsInThisFile: 'This file has new conflicts',
+      lastAnswerIsSaved: 'Your last answer is saved. Resolve these too, then save again.',
+      loadAgain: 'Load the file again',
       conflictAtLine: (index: number, line: number) => `Conflict ${index} · line ${line}`,
       showConflict: (index: number) => `Show conflict ${index} in the file`,
       unableToMarkResolved: 'Couldn’t mark it resolved',

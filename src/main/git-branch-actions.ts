@@ -64,10 +64,11 @@ export type GitActionStop = { signal: AbortSignal; writingFiles: boolean }
 const NEVER_STOPPED: GitActionStop = { signal: new AbortController().signal, writingFiles: false }
 
 export async function pushGitBranch(repoRoot: string, stop: GitActionStop = NEVER_STOPPED): Promise<GitCommandResult> {
+  // Without arguments a push goes where the branch pulls from; the others go to the branch's own name.
   const push = async (args: string[], pushedCommitCount: number): Promise<GitCommandResult> => {
     const result = await runGitCommand(repoRoot, ['push', ...args], undefined, { signal: stop.signal })
     if (result.stopped) return { ...result, message: copy.main.gitBranchActions.pushStopped }
-    return result.ok ? { ...result, pushedCommitCount } : explainRemoteFailure('push', result)
+    return result.ok ? { ...result, pushedCommitCount } : explainRemoteFailure('push', result, args.length === 0)
   }
   const branchSnapshot = await getGitBranches(repoRoot)
   const currentBranch = branchSnapshot.current
@@ -158,19 +159,36 @@ function appendGitCommandOutput(parts: string[], label: string, result: GitComma
 }
 
 /**
- * Whether the fetch just made found a branch for this one to take in.
- * `git merge FETCH_HEAD` answers "Already up to date" when it did not (no
- * upstream, or one deleted on the remote), where `git pull` says so.
+ * Whether the upstream holds what the fetch just made brought for this branch.
+ * It does not when the remote has deleted the branch, or when the repository
+ * keeps no copy of it, and `git pull` has the words or the way for those.
+ * `FETCH_HEAD` alone cannot be merged: every fetch in this repository writes
+ * the same file, so another chat's can put another branch there meanwhile.
  */
-async function fetchedSomethingToMerge(repoRoot: string): Promise<boolean> {
-  const at = await runGitCommand(repoRoot, ['rev-parse', '--git-path', 'FETCH_HEAD'])
-  if (!at.ok) return true
+async function upstreamWasFetched(repoRoot: string): Promise<boolean> {
+  const [upstream, at] = await Promise.all([
+    runGitCommand(repoRoot, ['rev-parse', '--verify', '--quiet', '@{upstream}^{commit}']),
+    runGitCommand(repoRoot, ['rev-parse', '--git-path', 'FETCH_HEAD']),
+  ])
+  if (!upstream.ok || !at.ok) return false
   try {
     const listed = await readFile(toFilesystemPath(resolve(repoRoot, at.stdout.trim())), 'utf8')
-    return listed.split('\n').some((line) => line.trim() && !line.includes('\tnot-for-merge\t'))
+    // A line is a commit, whether it is to be merged, and where it came from.
+    const toMerge = listed.split('\n').filter((line) => line.trim() && !line.includes('\tnot-for-merge\t'))
+    return toMerge.length === 1 && toMerge[0]?.split('\t')[0] === upstream.stdout.trim()
   } catch {
-    return true
+    return false
   }
+}
+
+/**
+ * Whether the person set git to keep submodules in step. `git pull` then moves
+ * them to the commits that it took in, and `git merge` leaves them behind,
+ * where committing everything would move them back for everyone.
+ */
+async function wantsSubmodules(repoRoot: string): Promise<boolean> {
+  const set = await runGitCommand(repoRoot, ['config', '--type=bool', '--get', 'submodule.recurse'])
+  return set.ok && set.stdout.trim() === 'true'
 }
 
 /**
@@ -197,11 +215,11 @@ export async function pullGitBranchWithStash(
   if (stop.signal.aborted) return stopped(fetchResult)
   if (!fetchResult.ok) return explainRemoteFailure('pull', fetchResult)
 
+  const mergeArgs = (await upstreamWasFetched(repoRoot))
+    ? ['merge', '--ff', '--no-edit', '@{upstream}']
+    : ['pull', '--no-rebase', '--ff', '--no-edit']
   const statusResult = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (!statusResult.ok) return statusResult
-  const mergeArgs = (await fetchedSomethingToMerge(repoRoot))
-    ? ['merge', '--ff', '--no-edit', 'FETCH_HEAD']
-    : ['pull', '--no-rebase', '--ff', '--no-edit']
   if (stop.signal.aborted) return stopped(fetchResult)
   stop.writingFiles = true
 
@@ -219,7 +237,11 @@ export async function pullGitBranchWithStash(
     stashCreated = !/No local changes to save/i.test(`${stashResult.stdout}\n${stashResult.stderr}`)
   }
 
-  const pullResult = await explainConflictStop(repoRoot, 'merge', await runGitCommand(repoRoot, mergeArgs))
+  const mergeResult = await explainConflictStop(repoRoot, 'merge', await runGitCommand(repoRoot, mergeArgs))
+  const pullResult =
+    mergeResult.ok && mergeArgs[0] === 'merge' && (await wantsSubmodules(repoRoot))
+      ? await runGitCommand(repoRoot, ['submodule', 'update', '--recursive', '--checkout'])
+      : mergeResult
   appendGitCommandOutput(outputs, 'pull', pullResult)
   if (pullResult.stoppedOnConflicts) {
     return {
@@ -451,7 +473,12 @@ export async function continueGitOperation(repoRoot: string, operation: GitRepoO
   if (!GIT_OPERATIONS.includes(operation)) {
     return gitRefusal(copy.main.gitBranchActions.noContinuableOperation)
   }
-  return runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV)
+  // A rebase of several commits stops again at the next one that conflicts.
+  return explainConflictStop(
+    repoRoot,
+    operation,
+    await runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV),
+  )
 }
 
 export async function abortGitOperation(repoRoot: string, operation: GitRepoOperation): Promise<GitCommandResult> {

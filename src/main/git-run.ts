@@ -490,8 +490,11 @@ function execFileAsGroup(file: string, args: string[], env: NodeJS.ProcessEnv, e
     settled = true
     exited(error, Buffer.concat(output.stdout).toString('utf8'), Buffer.concat(output.stderr).toString('utf8'))
   }
+  // First, and the pipes only when they are there: with no file descriptors left, Node
+  // answers a child without any and then an 'error', which ends the server if nobody hears it.
+  child.on('error', settle)
   for (const name of ['stdout', 'stderr'] as const) {
-    child[name].on('data', (chunk: Buffer) => {
+    child[name]?.on('data', (chunk: Buffer) => {
       bytes += chunk.length
       if (bytes <= GIT_MAX_OUTPUT_BYTES) {
         output[name].push(chunk)
@@ -503,7 +506,6 @@ function execFileAsGroup(file: string, args: string[], env: NodeJS.ProcessEnv, e
       killProcessTree(child, { processGroup: true })
     })
   }
-  child.on('error', settle)
   child.on('close', (code, signal) => {
     if (failure || (code === 0 && !signal)) return settle(failure)
     // not-copy: The words Node's own `execFile` gives the same failure.

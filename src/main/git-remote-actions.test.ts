@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
 
 import {
   commitGitChanges,
@@ -25,6 +25,8 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   })
+
+afterEach(() => vi.unstubAllEnvs())
 
 function clones() {
   const root = mkdtempSync(join(tmpdir(), 'builddog-git-remote-'))
@@ -152,6 +154,62 @@ test('a branch with nothing to pull from says so rather than that it is up to da
   assert.match(result.message ?? '', /no tracking information/)
 })
 
+test('a pull takes in its own branch, whatever another fetch in the repository was for', async () => {
+  const { ours, theirs } = clones()
+  git(theirs, 'switch', '-q', '-c', 'topic')
+  commit(theirs, 'topic.txt', 'topic\n')
+  git(theirs, 'push', '-q', '-u', 'origin', 'topic')
+  git(ours, 'fetch', '-q')
+  git(ours, 'switch', '-q', '--track', 'origin/topic')
+  commit(theirs, 'more.txt', 'more\n')
+  git(theirs, 'push', '-q')
+  git(theirs, 'switch', '-q', 'main')
+  commit(theirs, 'main.txt', 'main\n')
+  git(theirs, 'push', '-q')
+  // A new chat brings main up to date in the moment between this pull's fetch
+  // and its merge: here, as the pull puts the uncommitted changes aside.
+  writeFileSync(join(ours, 'file.txt'), 'unsaved work\n')
+  writeFileSync(join(ours, '.git', 'info', 'attributes'), 'file.txt filter=slow\n')
+  git(ours, 'config', 'filter.slow.clean', `git -C '${ours}' fetch -q origin main; cat`)
+  const result = await pullGitBranchWithStash(ours)
+  assert.equal(result.ok, true, result.message ?? '')
+  assert.match(readFileSync(join(ours, '.git', 'FETCH_HEAD'), 'utf8'), /^[0-9a-f]+\t\tbranch 'main'/)
+  assert.ok(existsSync(join(ours, 'more.txt')))
+  assert.ok(!existsSync(join(ours, 'main.txt')), 'main was not merged into topic')
+  assert.equal(readFileSync(join(ours, 'file.txt'), 'utf8'), 'unsaved work\n')
+})
+
+test('a pull moves submodules along for a person who set git to do that, and only for them', async () => {
+  // Git refuses a submodule on this disk unless it is told to allow it.
+  vi.stubEnv('GIT_ALLOW_PROTOCOL', 'file')
+  const { ours, theirs } = clones()
+  const library = clones().theirs
+  git(theirs, 'submodule', '--quiet', 'add', library, 'library')
+  git(theirs, 'commit', '-q', '-m', 'add the library')
+  git(theirs, 'push', '-q')
+  git(ours, 'pull', '-q')
+  git(ours, 'submodule', '--quiet', 'update', '--init')
+
+  const moveLibrary = (content: string) => {
+    commit(library, 'file.txt', content)
+    git(join(theirs, 'library'), 'pull', '-q')
+    git(theirs, 'commit', '-qam', 'move the library')
+    git(theirs, 'push', '-q')
+  }
+  const libraryFile = () => readFileSync(join(ours, 'library', 'file.txt'), 'utf8')
+  git(ours, 'config', 'submodule.recurse', 'true')
+  moveLibrary('second\n')
+  const pulled = await pullGitBranchWithStash(ours)
+  assert.equal(pulled.ok, true, pulled.message ?? '')
+  assert.equal(libraryFile(), 'second\n')
+  assert.equal(git(ours, 'status', '--porcelain'), '')
+
+  git(ours, 'config', '--unset', 'submodule.recurse')
+  moveLibrary('third\n')
+  assert.equal((await pullGitBranchWithStash(ours)).ok, true)
+  assert.equal(libraryFile(), 'second\n')
+})
+
 test('a push that the remote or a check refuses says why and what to do', async () => {
   const { ours, theirs } = clones()
   const words = copy.main.gitRemoteFailure
@@ -172,6 +230,20 @@ test('a push that the remote or a check refuses says why and what to do', async 
   git(ours, 'remote', 'remove', 'origin')
   assert.equal((await pushGitBranch(ours)).message, words.noRemote)
   assert.equal((await fetchGitRemotes(ours)).ok, true)
+})
+
+test('a first push whose name is taken on the remote says so, and offers no pull that cannot work', async () => {
+  const { ours, theirs } = clones()
+  git(theirs, 'switch', '-q', '-c', 'topic')
+  commit(theirs, 'theirs.txt', 'theirs\n')
+  git(theirs, 'push', '-q', '-u', 'origin', 'topic')
+  for (const track of ['--no-track', '--track']) {
+    git(ours, 'switch', '-q', '-C', 'topic', track, 'origin/main')
+    commit(ours, 'mine.txt', `mine ${track}\n`)
+    const refused = await pushGitBranch(ours)
+    assert.ok(refused.message?.startsWith(copy.main.gitRemoteFailure.nameIsTaken), refused.message ?? '')
+    assert.equal(refused.failureStep, undefined)
+  }
 })
 
 test('what a server says is put in plain words', () => {

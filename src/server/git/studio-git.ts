@@ -136,7 +136,8 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.stageHunk': ({ ref }) => stageGitHunk(ref),
     'git.unstageHunk': ({ ref }) => unstageGitHunk(ref),
     'git.commit': ({ repoRoot, message }) => commitGitChanges(repoRoot, message),
-    'git.resolveConflict': ({ repoRoot, path, content }) => resolveGitConflict(repoRoot, path, content),
+    'git.resolveConflict': ({ repoRoot, path, content, replaces }) =>
+      resolveGitConflict(repoRoot, path, content, replaces),
     'git.stashPush': ({ repoRoot, message, includeUntracked }) => pushGitStash(repoRoot, message, includeUntracked),
     'git.setActiveChangelist': ({ repoRoot, id }) => changed(repoRoot, setActiveGitChangelist(store(), repoRoot, id)),
     'git.createChangelist': ({ repoRoot, ...input }) =>

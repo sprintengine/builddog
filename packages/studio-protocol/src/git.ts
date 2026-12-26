@@ -111,7 +111,11 @@ export type StudioGitMethodMap = {
   'git.stageHunk': Write<{ ref: GitHunkRef }, GitCommandResult>
   'git.unstageHunk': Write<{ ref: GitHunkRef }, GitCommandResult>
   'git.commit': Write<Repo & { message: string }, GitCommandResult>
-  'git.resolveConflict': Write<Repo & { path: string; content: string }, GitCommandResult>
+  /**
+   * `replaces`: the file's text as the window last read or saved it. A file that holds
+   * something else by now is left alone, and the answer's `failureStep` is `reload`.
+   */
+  'git.resolveConflict': Write<Repo & { path: string; content: string; replaces?: string }, GitCommandResult>
   'git.stashPush': Write<Repo & { message: string; includeUntracked?: boolean }, GitCommandResult>
   'git.setActiveChangelist': Write<Repo & { id: string }, { changelists: Changelist[] }>
   'git.createChangelist': Write<
@@ -364,7 +368,14 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.commit': { ...writing, params: commanded(shaped({ repoRoot: REPO, message: MESSAGE })) },
   'git.resolveConflict': {
     ...writing,
-    params: commanded(shaped({ repoRoot: REPO, path: PATH, content: [text, '"content" is the resolved file.'] })),
+    params: commanded(
+      shaped({
+        repoRoot: REPO,
+        path: PATH,
+        content: [text, '"content" is the resolved file.'],
+        replaces: [text, '"replaces" is the file as it was read.', 'optional'],
+      }),
+    ),
   },
   'git.stashPush': {
     ...writing,

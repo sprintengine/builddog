@@ -1,5 +1,6 @@
 import type { GitBranchSnapshot, GitGraphCommit, GitGraphOptions, GitGraphSnapshot, GitRef } from './git'
 import { getGitHubRepoWebUrl } from './git-github'
+import { gitPushTarget } from './git-push-target'
 import { runGit } from './git-utils'
 
 /** The commits on this branch that no remote has, as `rev-list` is asked for them. */
@@ -9,6 +10,24 @@ export const NOT_ON_A_REMOTE: readonly string[] = ['HEAD', '--not', '--remotes']
 export async function gitRemotes(repoRoot: string): Promise<string[]> {
   const listed = await runGit(repoRoot, ['remote']).catch(() => '')
   return listed.split(/\r?\n/).filter(Boolean)
+}
+
+/**
+ * Whether a branch that tracks nothing is on the remote that the person set
+ * for pushes (`remote.pushDefault`, `branch.<name>.pushRemote`). A push there
+ * leaves the branch tracking nothing, so the copy that git keeps of what it
+ * pushed is what tells. With no such setting a push starts the tracking, and a
+ * branch of that name on the remote is somebody else's.
+ */
+async function isOnItsPushRemote(repoRoot: string, branch: string): Promise<boolean> {
+  const out = (cwd: string, args: string[]) =>
+    runGit(cwd, args).then(
+      (said) => said.trim(),
+      () => null,
+    )
+  const target = await gitPushTarget(out, repoRoot, branch, null)
+  if (!target.ok || target.setUpstream) return false
+  return Boolean(await out(repoRoot, ['rev-parse', '--verify', '--quiet', `refs/remotes/${target.remote}/${branch}`]))
 }
 
 export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapshot> {
@@ -49,7 +68,7 @@ export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapsho
     // No upstream, or one deleted on the remote: nothing to compare with, so
     // what is left to push is what no remote has.
     if (current && (await gitRemotes(repoRoot)).length > 0) {
-      unpublished = currentBranch?.upstream === null
+      unpublished = currentBranch?.upstream === null && !(await isOnItsPushRemote(repoRoot, current))
       const left = await runGit(repoRoot, ['rev-list', '--count', ...NOT_ON_A_REMOTE]).catch(() => '0')
       ahead = Number.parseInt(left.trim(), 10) || 0
     }

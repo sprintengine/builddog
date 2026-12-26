@@ -18,13 +18,23 @@ const words = copy.panels.git.branchPicker
 
 type Row = { kind: 'branch' | 'new'; name: string }
 
-/** The rows for what was typed: the branches that hold it, then the new branch it would make. */
+/**
+ * The rows for what was typed: the branches that hold it, then the new branch
+ * it would make. Enter takes the first one, so the branch of exactly that name
+ * leads, then those that start with it. Within each, the newest work is first.
+ */
 export function branchRows(branches: readonly string[], typed: string): Row[] {
   // A branch name holds no spaces, so what was typed with some is looked for as the name it would get.
   const name = typed.trim().replace(/\s+/gu, '-')
   const wanted = name.toLowerCase()
+  const distance = (branch: string) => {
+    if (branch === name) return 0
+    if (branch.toLowerCase() === wanted) return 1
+    return branch.toLowerCase().startsWith(wanted) ? 2 : 3
+  }
   const rows: Row[] = branches
     .filter((branch) => branch.toLowerCase().includes(wanted))
+    .sort((a, b) => distance(a) - distance(b))
     .map((branch) => ({ kind: 'branch', name: branch }))
   if (name && !branches.includes(name)) rows.push({ kind: 'new', name })
   return rows

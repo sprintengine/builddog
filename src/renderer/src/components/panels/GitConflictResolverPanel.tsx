@@ -9,7 +9,7 @@ import {
   parseGitConflictBlocks,
   replaceGitConflictBlock,
 } from '../../utils/gitConflictMarkers'
-import { getGitEntry, useGitStatus } from '../../hooks/useGitStatus'
+import { getGitEntry, useGitStatus, useGitTreeRevision } from '../../hooks/useGitStatus'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
 import { detectLanguage } from '../../utils/files'
@@ -23,6 +23,7 @@ import {
   Section,
   LifecycleGlyph,
   LinkButton,
+  OutlineButton,
   LoadingOverlay,
   RetryButton,
 } from '../ui'
@@ -30,7 +31,7 @@ import { Disclosure } from '../ui/Disclosure'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { basename } from '../../utils/paths'
 import { plainError, type PlainError } from '../../utils/plainError'
-import { orThrow, reportDone } from '../../utils/reportFailure'
+import { reportDone } from '../../utils/reportFailure'
 import { gitApi } from '../../studio/git'
 import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 import { copy } from '../../../../shared/copy'
@@ -43,11 +44,16 @@ type ResolverState =
       status: 'ready'
       conflict: GitConflictFileContent
       content: string
+      /** The file's text as it was last read or saved here: what a save may write over. */
+      onDisk: string
       saving: boolean
       /** The content that was saved and marked resolved. Typing on takes the "resolved" away. */
       saved: string | null
-      failure: { title: string; error: PlainError } | null
+      failure: Failure | null
     }
+
+/** `news`: git stopped where it is expected to, which is no error. `reload`: the file has to be read again first. */
+type Failure = { title: string; error: PlainError; kind?: 'news' | 'reload' }
 
 type Props = {
   repoRoot: string
@@ -59,6 +65,28 @@ type Props = {
 }
 
 const words = copy.panels.gitConflictResolverPanel
+
+/** The file as it was just read. */
+const freshState = (
+  conflict: GitConflictFileContent,
+  failure: Failure | null,
+  saved: string | null = null,
+): ResolverState => ({
+  status: 'ready',
+  conflict,
+  content: conflict.result,
+  onDisk: conflict.result,
+  saving: false,
+  saved,
+  failure,
+})
+const NEW_CONFLICTS: Failure = {
+  title: words.newConflictsInThisFile,
+  error: { text: words.lastAnswerIsSaved },
+  kind: 'news',
+}
+/** Whether the index holds a side of it. Marking a file resolved takes them all away. */
+const isConflicted = (file: GitConflictFileContent) => (file.base ?? file.ours ?? file.theirs) !== null
 
 const RESOLVER_SIZES: SizeAttributes = { 'data-wide': ({ width }) => width >= 640 }
 
@@ -132,14 +160,7 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
         return
       }
 
-      setState({
-        status: 'ready',
-        conflict,
-        content: conflict.result,
-        saving: false,
-        saved: null,
-        failure: null,
-      })
+      setState(freshState(conflict, null))
     }
 
     void load().catch((error) => {
@@ -151,6 +172,28 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
       cancelled = true
     }
   }, [filePath, repoRoot, attempt])
+
+  // The merge or rebase can go on elsewhere, from the Git pane or a terminal,
+  // and stop on this file once more. What was saved here is then the answer to
+  // the conflict before, so the new one takes its place. Each read of the tree
+  // is a chance to notice: the list of files can come back the same.
+  const revision = useGitTreeRevision(git.repoRoot)
+  const answered = state.status === 'ready' && state.saved === state.content ? state.saved : null
+  useEffect(() => {
+    if (answered === null || !stillConflicted || finishing) return
+    let cancelled = false
+    void gitApi
+      .getGitConflictFile(repoRoot, filePath)
+      .then((conflict) => {
+        if (cancelled || !conflict || !isConflicted(conflict)) return
+        setState(freshState(conflict, NEW_CONFLICTS))
+      })
+      // The next read tries again, and a save over a changed file is refused.
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [answered, stillConflicted, finishing, revision, repoRoot, filePath])
 
   const updateContent = (content: string) => {
     setState((current) => (current.status === 'ready' ? { ...current, content } : current))
@@ -181,23 +224,45 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
       if (!confirmed) return
     }
 
-    const content = state.content
+    const { content, onDisk } = state
     setState({ ...state, saving: true, saved: null, failure: null })
-    const settle = (change: { saved: string } | { failure: { title: string; error: PlainError } }) =>
+    const settle = (change: { saved: string; onDisk: string } | { failure: Failure; onDisk?: string }) =>
       setState((current) => (current.status === 'ready' ? { ...current, saving: false, ...change } : current))
+    const title = words.unableToMarkResolved
     try {
-      orThrow(await gitApi.resolveGitConflict(repoRoot, filePath, content))
-      settle({ saved: content })
+      const result = await gitApi.resolveGitConflict(repoRoot, filePath, content, onDisk)
+      if (result.ok) return settle({ saved: content, onDisk: content })
+      const error = plainError(result.message)
+      if (result.failureStep === 'reload') return settle({ failure: { title, error, kind: 'reload' } })
+      // The text was written, and git then refused to mark it.
+      settle({ failure: { title, error }, onDisk: content })
     } catch (error) {
-      settle({ failure: { title: words.unableToMarkResolved, error: plainError(error) } })
+      settle({ failure: { title, error: plainError(error) } })
     }
+  }
+
+  /**
+   * The operation did not end. A rebase goes on through its commits, so the
+   * file on disk may be the next one's by now, in conflict or not: it is read
+   * again before anything can be saved over it.
+   */
+  const stopped = async (during: GitRepoOperation, result: GitCommandResult) => {
+    const conflict = await gitApi.getGitConflictFile(repoRoot, filePath)
+    await git.refresh()
+    if (!conflict) throw new Error(words.thisFileIsNotAvailable)
+    if (result.stoppedOnConflicts && isConflicted(conflict)) return setState(freshState(conflict, NEW_CONFLICTS))
+    const failure: Failure = result.stoppedOnConflicts
+      ? { title: words.stoppedAgain(during), error: plainError(result.message), kind: 'news' }
+      : { title: words.couldNotFinish(during), error: plainError(result.message) }
+    setState(freshState(conflict, failure, isConflicted(conflict) ? null : conflict.result))
   }
 
   const finish = async () => {
     if (!operation || finishing) return
     setFinishing(true)
     try {
-      orThrow(await gitApi.continueGitOperation(repoRoot, operation))
+      const result = await gitApi.continueGitOperation(repoRoot, operation)
+      if (!result.ok) return await stopped(operation, result)
       finishedHere.current = true
       reportDone(words.finished(operation))
       onFinished?.()
@@ -255,8 +320,15 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
       {state.failure ? (
         <div className="shrink-0 px-3 pb-2">
           <InlineNotice
-            tone="error"
+            tone={state.failure.kind === 'news' ? 'warn' : 'error'}
             noAction="control-beside"
+            action={
+              state.failure.kind === 'reload' ? (
+                <OutlineButton size="sm" onClick={() => setAttempt((count) => count + 1)}>
+                  {words.loadAgain}
+                </OutlineButton>
+              ) : undefined
+            }
             title={state.failure.title}
             hint={state.failure.error.text}
             {...(state.failure.error.detail ? { detail: state.failure.error.detail } : {})}
@@ -361,6 +433,8 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
               value={state.content}
               theme={monacoTheme}
               options={{
+                // What is typed now would be gone when the file is read again.
+                readOnly: finishing,
                 fontSize: 13,
                 fontFamily: codeFontFamily,
                 minimap: { enabled: false },

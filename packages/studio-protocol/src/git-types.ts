@@ -518,8 +518,12 @@ export type GitGraphOptions = {
   skip?: number
 }
 
-/** What would let a refused action through, so a window can offer it as a button: take in the remote's commits first. */
-export type GitFailureStep = 'pull'
+/**
+ * What would let a refused action through, so a window can offer it as a
+ * button: `pull` takes in the remote's commits first, and `reload` reads a
+ * conflicted file that has changed since it was opened.
+ */
+export type GitFailureStep = 'pull' | 'reload'
 
 export type GitCommandResult = {
   ok: boolean

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (a conflict's answer never overwrites a newer conflict)
+
+- `git.resolveConflict` takes `replaces`, the file's text as the window last
+  read or saved it. When the file holds something else, nothing is written and
+  the answer's `failureStep` is `reload`, a new value beside `pull`.
+
 ### Added (a chat whose background agents outlast its turn)
 
 - `StudioChatAttention.backgroundWork`: the chat still has background agents,

@@ -8,9 +8,15 @@ export type GitRemoteAction = 'push' | 'fetch' | 'pull'
  * Why a push, fetch or pull failed, and what to do next, for the failures a
  * person meets often. Git's own words follow it: they name the branch, the
  * remote or the rule. What is not recognised keeps git's words alone. Git runs
- * in English here (`gitEnv`), so its words can be read.
+ * in English here (`gitEnv`), so its words can be read. `pullHelps` is whether
+ * a pull takes in the branch that was pushed to: one that this branch does not
+ * track is out of its reach.
  */
-export function explainRemoteFailure(action: GitRemoteAction, result: GitCommandResult): GitCommandResult {
+export function explainRemoteFailure(
+  action: GitRemoteAction,
+  result: GitCommandResult,
+  pullHelps = true,
+): GitCommandResult {
   if (result.ok || result.stopped) return result
   const said = `${result.stderr}\n${result.stdout}`
   const words = copy.main.gitRemoteFailure
@@ -20,6 +26,7 @@ export function explainRemoteFailure(action: GitRemoteAction, result: GitCommand
     // Before the sign-in checks: a server's refusal can quote any of their words.
     if (action === 'push') {
       if (/\[rejected\]|\(non-fast-forward\)|\(fetch first\)/u.test(said)) {
+        if (!pullHelps) return words.nameIsTaken
         failureStep = 'pull'
         return words.remoteHasNewerCommits
       }

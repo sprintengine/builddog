@@ -89,7 +89,7 @@ export type GitApi = {
   getModuleWorkspaceGitInfo(folderPath: string): Promise<ModuleWorkspaceGitInfoResult>
   getGitCommitGraph(repoRoot: string, options?: GitGraphOptions): Promise<GitGraphSnapshot>
   getGitConflictFile(repoRoot: string, filePath: string): Promise<GitConflictFileContent | null>
-  resolveGitConflict(repoRoot: string, filePath: string, content: string): Promise<GitCommandResult>
+  resolveGitConflict(repoRoot: string, filePath: string, content: string, replaces: string): Promise<GitCommandResult>
   getGitFileHunks(repoRoot: string, filePath: string, scope: GitHunkScope): Promise<GitFileHunksResult>
   stageGitHunk(ref: GitHunkRef): Promise<GitCommandResult>
   unstageGitHunk(ref: GitHunkRef): Promise<GitCommandResult>
@@ -247,7 +247,8 @@ export const gitApi: GitApi = {
       ...(options.skip === undefined ? {} : { skip: options.skip }),
     }),
   getGitConflictFile: async (repoRoot, path) => (await call('git.conflictFile', { repoRoot, path })).file,
-  resolveGitConflict: (repoRoot, path, content) => act('git.resolveConflict', { repoRoot, path, content }),
+  resolveGitConflict: (repoRoot, path, content, replaces) =>
+    act('git.resolveConflict', { repoRoot, path, content, replaces }),
   getGitFileHunks: (repoRoot, path, scope) => call('git.fileHunks', { repoRoot, path, scope }),
   stageGitHunk: (ref) => act('git.stageHunk', { ref }),
   unstageGitHunk: (ref) => act('git.unstageHunk', { ref }),

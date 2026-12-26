@@ -24,24 +24,33 @@ const world = vi.hoisted(() => ({
   files: {} as Record<string, unknown>,
   operation: 'merge' as 'merge' | null,
   saves: { ok: true } as { ok: boolean; message?: string },
+  saved: false,
   finished: 0,
 }))
 
 vi.mock('../editor/MonacoEditor', () => ({ default: () => null }))
 vi.mock('../../hooks/useGitStatus', async (original) => ({
   ...(await original<object>()),
-  useGitStatus: () => ({ repoState: 'ready', status: { files: world.files, operation: world.operation } }),
+  useGitTreeRevision: () => 1,
+  useGitStatus: () => ({
+    repoState: 'ready',
+    repoRoot: REPO,
+    status: { files: world.files, operation: world.operation },
+    refresh: async () => {},
+  }),
 }))
 vi.mock('../../studio/git', () => ({
   gitApi: {
     getGitConflictFile: async (_repo: string, path: string) => ({
       path,
       relativePath: path.slice(REPO.length + 1),
-      ours: 'mine\n',
-      theirs: 'theirs\n',
+      ...(world.saved ? { base: null, ours: null, theirs: null } : { base: null, ours: 'mine\n', theirs: 'theirs\n' }),
       result: 'the answer\n',
     }),
-    resolveGitConflict: async () => world.saves,
+    resolveGitConflict: async () => {
+      world.saved = world.saves.ok
+      return world.saves
+    },
     continueGitOperation: async () => {
       world.finished += 1
       return { ok: true }
@@ -85,6 +94,7 @@ beforeEach(() => {
   world.files = { a: conflicted('a.ts'), b: conflicted('src/b.ts') }
   world.operation = 'merge'
   world.saves = { ok: true }
+  world.saved = false
   world.finished = 0
 })
 

@@ -1,6 +1,7 @@
-import React, { useId, useMemo, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { logFailure, plainError, type PlainError } from '../../utils/plainError'
+import { reportFailure } from '../../utils/reportFailure'
 import { DescribedCheckRow, DescribedCheckRowList, InlineNotice } from '../ui'
 import { DangerButton, GhostButton, OutlineButton } from '../ui/Buttons'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../ui/Modal'
@@ -60,6 +61,14 @@ export function FreeSpaceDialog({
       setFailure(null)
     }
   }
+  // Closing it lets the work go on, so how that ended has to reach the person some other way.
+  const onScreen = useRef(false)
+  useEffect(() => {
+    onScreen.current = open
+    return () => {
+      onScreen.current = false
+    }
+  }, [open])
   if (!open) return null
 
   const removing = [...(extra ? plan.extraReady : []), ...(merged ? plan.merged : [])]
@@ -73,6 +82,7 @@ export function FreeSpaceDialog({
       await onRun({ remove: removing, clear: clear ? plan.keptReady : [] })
       onClose()
     } catch (error) {
+      if (!onScreen.current) return reportFailure(copy.settings.worktreesFreeSpaceDialog.couldNotFree, error)
       const plain = plainError(error)
       logFailure(copy.settings.worktreesFreeSpaceDialog.couldNotFree, plain)
       setFailure(plain)
