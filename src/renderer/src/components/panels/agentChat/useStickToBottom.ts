@@ -27,19 +27,28 @@ export function settleDisclosureResize(
   return wasFollowing && isNearConversationEnd(scroller.scrollTop, scroller.scrollHeight, scroller.clientHeight)
 }
 
+// The air between a landing and what floats above it, in pixels.
+const LANDING_GAP = 8
+
 /**
  * Brings what a find or a quote landed on into view. One already comfortably
  * on screen stays where it is; one at the very edge, or off it, is brought to
- * the upper third, where the eye starts.
+ * the upper third, where the eye starts. `under` is what floats over the
+ * transcript's top (the find bar), which no landing may rest beneath.
  */
-export function scrollLandingIntoView(list: LegendListRef | null, target: Range | Element | null): void {
+export function scrollLandingIntoView(
+  list: LegendListRef | null,
+  target: Range | Element | null,
+  under?: Element | null,
+): void {
   const scroller = list?.getScrollableNode()
   if (!list || !scroller || !target) return
   const rect = target.getBoundingClientRect()
   const view = scroller.getBoundingClientRect()
   const margin = Math.min(view.height / 6, 48)
-  if (rect.top >= view.top + margin && rect.bottom <= view.bottom - margin) return
-  const offset = scroller.scrollTop + rect.top - view.top - view.height / 3
+  const covered = under ? under.getBoundingClientRect().bottom - view.top + LANDING_GAP : 0
+  if (rect.top >= view.top + Math.max(margin, covered) && rect.bottom <= view.bottom - margin) return
+  const offset = scroller.scrollTop + rect.top - view.top - Math.max(view.height / 3, covered)
   void list.scrollToOffset({ offset: Math.max(0, offset), animated: false })
 }
 

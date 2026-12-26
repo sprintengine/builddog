@@ -24,6 +24,7 @@ import {
   EmptyState,
   LoadingLine,
   MenuNotice,
+  usePickerSkills,
 } from '../../ui'
 import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { ChatGlyph } from '../../AppIcons'
@@ -33,10 +34,11 @@ import { useComposerReferences, type ComposerChat } from './composerReferences'
 import { AttachmentChip } from '../../ui/AttachmentChip'
 import { recentFileVisit, workspaceFileVisits } from '../../../utils/recentFileVisits'
 import {
-  commandWorksMidMessage,
-  rankConversationCommands,
   SlashCommandMenu,
+  slashMenuRows,
   type SlashCommandMenuStatus,
+  type SlashMenuRow,
+  type SlashMenuSkills,
 } from './slashCommandMenu'
 import { useConversationTransport } from './conversationTransport'
 import { useRemoteExtensions, type RemoteExtensionsPlace } from '../../workspace/agentComposer/SkillsAndMcpsPicker'
@@ -188,8 +190,9 @@ export const RemoteInlineSkillPicker = forwardRef<
     onPick: (skill: WorkspaceSkill) => void
     onDismiss: () => void
     commands?: readonly InlinePickerCommand[]
+    browse?: boolean
   }
->(function RemoteInlineSkillPicker({ remote, query, onPick, onDismiss, commands }, ref) {
+>(function RemoteInlineSkillPicker({ remote, query, onPick, onDismiss, commands, browse }, ref) {
   const listed = useRemoteExtensions(remote, null, true)
   // Loading from the first frame, as a list read here is: an empty list
   // before the read has even begun is not "nothing matches".
@@ -209,6 +212,7 @@ export const RemoteInlineSkillPicker = forwardRef<
       query={query}
       inventory={inventory}
       {...(commands ? { commands } : {})}
+      {...(browse ? { browse } : {})}
       onPick={onPick}
       onDismiss={onDismiss}
     />
@@ -433,6 +437,41 @@ const InlineMentionPicker = forwardRef<
   )
 })
 
+/** What picking "Browse skills" writes: the `$` whose list holds them. */
+// not-copy: a sign that is typed into the message, not words
+const BROWSE_SKILLS: ConversationCommand = { name: 'skills', source: 'cli', insertText: '$' }
+
+/**
+ * The skills that `/` lists after the commands: the ones the chat's project
+ * and machine have, as `$` lists them. Picking one attaches it to the message,
+ * which works for every CLI, whether or not it lists skills as commands.
+ */
+function useSlashSkills(
+  workspaceRoot: string | null,
+  remote: RemoteExtensionsPlace | null,
+  open: boolean,
+): SlashMenuSkills {
+  const here = usePickerSkills(remote ? null : workspaceRoot, null, open && !remote)
+  const there = useRemoteExtensions(remote, null, open && remote !== null)
+  const { skills, loading: reading, error, retry } = remote ? there : here
+  // Loading from the first frame: a list not asked for yet is not an empty one.
+  // A chat elsewhere with no project and no folder there is never asked about.
+  const asked = useRef(false)
+  asked.current = open && (asked.current || reading)
+  const placed = !remote || Boolean(remote.workspaceId || remote.folder)
+  const loading = open && (reading || (placed && !asked.current))
+  return useMemo(
+    () => ({
+      taken: open,
+      skills: open ? skills : [],
+      loading,
+      error: open ? error : null,
+      ...(retry ? { retry } : {}),
+    }),
+    [open, skills, loading, error, retry],
+  )
+}
+
 /** The `/` menu's inputs: the merged command list and what is known about the CLI's answer. */
 export type ComposerCommandMenuInput = {
   commands: readonly ConversationCommand[]
@@ -523,11 +562,24 @@ export function useComposerContextPicker({
   const commandQuery = trigger?.kind === 'slash' ? trigger.query : null
   const commandOpensMessage = trigger?.kind === 'slash' && tokenOpensMessage(draft, trigger.range.start)
   const allCommands = commandMenu?.commands
-  const commandRows = useMemo(() => {
-    if (commandQuery === null || !allCommands) return []
-    const rows = rankConversationCommands(allCommands, commandQuery)
-    return commandOpensMessage ? rows : rows.filter(commandWorksMidMessage)
-  }, [allCommands, commandQuery, commandOpensMessage])
+  const slashSkills = useSlashSkills(
+    workspaceRoot,
+    remoteSkills,
+    commandQuery !== null && commandMenu !== null && skillsEnabled,
+  )
+  const commandRows = useMemo(
+    () =>
+      commandQuery === null || !allCommands
+        ? []
+        : slashMenuRows(allCommands, slashSkills.skills, commandQuery, commandOpensMessage),
+    [allCommands, slashSkills.skills, commandQuery, commandOpensMessage],
+  )
+  // Where the `$` that "Browse skills" put in the message starts: its list opens browsed.
+  const [browsedAt, setBrowsedAt] = useState<number | null>(null)
+  const skillTokenStart = detected?.kind === 'skill' ? detected.range.start : null
+  useEffect(() => {
+    if (browsedAt !== null && detected === null) setBrowsedAt(null)
+  }, [browsedAt, detected])
   const [commandIndex, setCommandIndex] = useState(0)
   useEffect(() => setCommandIndex(0), [commandQuery])
   const activeCommand = Math.min(commandIndex, Math.max(0, commandRows.length - 1))
@@ -538,10 +590,17 @@ export function useComposerContextPicker({
     if (commandTokenStart !== null) onOpenCommands?.()
   }, [commandTokenStart, onOpenCommands])
   const pickCommand = useCallback(
-    (command: ConversationCommand) => {
-      if (trigger?.kind === 'slash') onPickCommand?.(command, trigger.range)
+    (row: SlashMenuRow) => {
+      if (trigger?.kind !== 'slash') return
+      if (row.kind === 'command') onPickCommand?.(row.command, trigger.range)
+      else if (row.kind === 'skill') onPickSkill(row.skill, trigger.range)
+      else {
+        // The skills to install have a list of their own, on `$`.
+        setBrowsedAt(trigger.range.start)
+        onPickCommand?.(BROWSE_SKILLS, trigger.range)
+      }
     },
-    [onPickCommand, trigger],
+    [onPickCommand, onPickSkill, trigger],
   )
 
   const listId = useId()
@@ -613,6 +672,7 @@ export function useComposerContextPicker({
         ref={pickerRef}
         remote={remoteSkills}
         query={trigger.query}
+        browse={browsedAt === skillTokenStart}
         onPick={(skill) => onPickSkill(skill, trigger.range)}
         onDismiss={dismiss}
       />
@@ -622,6 +682,7 @@ export function useComposerContextPicker({
         workspaceRoot={workspaceRoot}
         pluginId={null}
         query={trigger.query}
+        browse={browsedAt === skillTokenStart}
         onPick={(skill) => onPickSkill(skill, trigger.range)}
         onDismiss={dismiss}
       />
@@ -633,7 +694,7 @@ export function useComposerContextPicker({
         activeIndex={activeCommand}
         query={trigger.query}
         status={commandMenu.status}
-        skillsHint={skillsEnabled}
+        skills={slashSkills}
         onActiveIndexChange={setCommandIndex}
         onPick={pickCommand}
         onDismiss={dismiss}

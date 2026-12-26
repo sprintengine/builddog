@@ -233,13 +233,20 @@ export async function captureWindow(app, page) {
 
 // How long ago something was, which depends on how long the walk took to get
 // here. The words keep their place and are not drawn (`stopMotion`'s sheet).
+// One that ends a phrase, as in "Working · 12s", is drawn as a fixed time
+// instead: without it the phrase would read as cut short.
 async function hideAges(page) {
   await page.evaluate(() => {
     for (const old of document.querySelectorAll('[data-screen-age]')) old.removeAttribute('data-screen-age')
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     while (texts.nextNode()) {
-      if (/^\s*(now|just now|\d+\s?[smh]( ago)?)\s*$/i.test(texts.currentNode.data))
-        texts.currentNode.parentElement?.setAttribute('data-screen-age', '')
+      if (!/^\s*(now|just now|\d+\s?[smh]( ago)?)\s*$/i.test(texts.currentNode.data)) continue
+      const element = texts.currentNode.parentElement
+      if (!element || element.hasAttribute('data-screen-age-as')) continue
+      if ((element.previousSibling?.data ?? '').endsWith('· ')) {
+        element.style.setProperty('--screen-age-size', getComputedStyle(element).fontSize)
+        element.setAttribute('data-screen-age-as', '8s')
+      } else element.setAttribute('data-screen-age', '')
     }
   })
 }
@@ -259,6 +266,9 @@ export async function stopMotion(page) {
         'transition-delay:0s!important;caret-color:transparent!important}' +
         '.cm-cursor{visibility:hidden!important}' +
         '[data-screen-age]{color:transparent!important}' +
+        // A running time in the middle of a line is drawn as one fixed time.
+        '[data-screen-age-as]{font-size:0!important}' +
+        '[data-screen-age-as]::after{content:attr(data-screen-age-as);font-size:var(--screen-age-size)}' +
         // The live graphs in Diagnostics, whose line depends on the moment.
         'svg[role="img"]>polyline{visibility:hidden!important}',
     )

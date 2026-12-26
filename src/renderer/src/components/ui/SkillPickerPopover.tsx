@@ -190,7 +190,7 @@ function withSourceSkills(skills: readonly WorkspaceSkill[], fromSources: readon
 // The picker's list: what is installed and what could be. Source skills load
 // beside the inventory and never hold it up — a source that cannot be read
 // only means fewer rows to install.
-function usePickerSkills(workspaceRoot: string | null, pluginId: string | null, active: boolean) {
+export function usePickerSkills(workspaceRoot: string | null, pluginId: string | null, active: boolean) {
   const inventory = useWorkspaceSkills(workspaceRoot, pluginId, active)
   const [fromSources, setFromSources] = useState<PickerSkill[]>([])
   // Until the sources have answered there may be more to come, so an empty
@@ -200,6 +200,7 @@ function usePickerSkills(workspaceRoot: string | null, pluginId: string | null, 
   useEffect(() => {
     if (!active) return
     let cancelled = false
+    setReadingSources(true)
     loadSourceSkills()
       .then((rows) => {
         if (!cancelled) setFromSources(rows)
@@ -382,6 +383,18 @@ function SkillRow({
   )
 }
 
+/** A list of commands and skills with no skill in it says so, and where to get one. */
+export function NoSkillsNote() {
+  return (
+    <div className="py-0.5">
+      <div className={`${MENU_GROUP_LABEL_CLASS} pb-0.5 pt-1.5`}>{copy.ui.skillPickerPopover.skills}</div>
+      <p className="px-2.5 py-1 text-meta text-[color:var(--text-muted)]">
+        {copy.ui.skillPickerPopover.noneYetAddSome}
+      </p>
+    </div>
+  )
+}
+
 // The grouped list core shared by every anchor mode. Selection is index-based
 // over the flattened installed→available order; the parent owns query state.
 function SkillList({
@@ -500,7 +513,12 @@ function SkillList({
         </div>
       ) : null}
       {error ? <MenuNotice onRetry={onRetry}>{error}</MenuNotice> : null}
-      {renderGroup(copy.ui.skillPickerPopover.installed, groups.installed, groups.commands.length)}
+      {renderGroup(
+        // Beside commands, what sets these apart is that they are skills.
+        groups.commands.length > 0 ? copy.ui.skillPickerPopover.skills : copy.ui.skillPickerPopover.installed,
+        groups.installed,
+        groups.commands.length,
+      )}
       {renderGroup(
         copy.ui.skillPickerPopover.availableToInstall,
         groups.available,
@@ -510,6 +528,8 @@ function SkillList({
         <LoadingLine place="menu" label={copy.ui.skillPickerPopover.loadingSkills} />
       ) : groups.folded > 0 ? (
         renderPlainRow(groups.flat[last], last, copy.ui.skillPickerPopover.browseSkills(groups.folded))
+      ) : !error && !query.trim() && groups.flat.length === groups.commands.length ? (
+        <NoSkillsNote />
       ) : null}
     </ScrollArea>
   )
@@ -619,6 +639,8 @@ export const InlineSkillPicker = forwardRef<
     inventory?: SkillInventoryState
     /** What else the trigger can do here, listed first. Pass a stable list. */
     commands?: readonly InlinePickerCommand[]
+    /** Open with the skills to install listed, for a person who has just asked to browse them. */
+    browse?: boolean
   }
 >(function InlineSkillPicker(
   {
@@ -630,6 +652,7 @@ export const InlineSkillPicker = forwardRef<
     onDismiss,
     inventory: listed,
     commands = NO_COMMANDS,
+    browse = false,
   },
   ref,
 ) {
@@ -637,7 +660,7 @@ export const InlineSkillPicker = forwardRef<
   const [actionError, setActionError] = useState<string | null>(null)
   const local = usePickerSkills(listed ? null : workspaceRoot, pluginId, !listed)
   const inventory = listed ?? local
-  const [browsing, setBrowsing] = useState(false)
+  const [browsing, setBrowsing] = useState(browse)
   const groups = useMemo(
     () => groupSkills(inventory.skills, query, commands, browsing),
     [inventory.skills, query, commands, browsing],

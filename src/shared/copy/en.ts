@@ -7440,6 +7440,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {
+        nothingToShowYet: 'No steps to show yet. What it finds will appear here.',
         readingTheChat: 'Loading the chat…',
         couldnTReadThisChat: "Couldn't read this chat.",
         conversation: (name: unknown) => `${name} conversation`,
@@ -7783,7 +7784,6 @@ export const en = {
         sendsItAsTyped: '”. ⏎ sends it as typed.',
         reportedNoCommands: ' reported no commands',
         commands: 'Commands',
-        forStudioSkills: 'Type $ to pick a BuildDog skill.',
         custom: 'Custom',
         skill: 'Skill',
       },
@@ -7854,7 +7854,7 @@ export const en = {
         askParentToResume: (parent: unknown) => `Ask ${parent} to resume it, or start it again from there.`,
         resumeFromParent: 'Ask the chat that started it to resume it, or start it again from there.',
         openParent: (parent: unknown) => `Open ${parent}`,
-        toReachThisSubagentSpeak: 'To message this subagent, use ',
+        messageWhoStartedIt: 'Message the chat that started it instead.',
         goBack: 'Go back',
         goTo: (parentName: unknown) => `Go to ${parentName}`,
         subagent: 'Subagent',
@@ -14181,6 +14181,10 @@ export const en = {
       untitledChat: 'Untitled chat',
       newAgent: 'New agent',
     },
+    // src/shared/workspace-title.ts
+    workspaceTitle: {
+      agentInFolder: (agent: string, folder: string) => `${agent} in ${folder}`,
+    },
     // src/shared/app-theme.ts
     appTheme: {
       matchSystem: 'Match system',
@@ -18164,6 +18168,8 @@ export const en = {
       unableToListWorkspaceSkills: 'Couldn’t load workspace skills.',
       noSkillsMatch: (query: unknown) => `No skills match “${query}”`,
       noSkillsYet: 'No skills yet',
+      skills: 'Skills',
+      noneYetAddSome: 'None yet. You can add some in Extensions.',
       builtIn: 'Built-in',
       custom: 'Custom',
       plugin: 'Plugin',

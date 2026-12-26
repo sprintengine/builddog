@@ -58,6 +58,7 @@ import {
   resolveSurfaceModel,
   resolveTemplateAgentCli,
   selectAgentCliCatalog,
+  labelForCliRuntime,
 } from './newWorkspace/cliRuntimeOptions'
 import { AGENTS_SETTINGS_TAB } from './cliInstallRoute'
 import { resumeCapabilitiesForCli, subscribePluginCatalogRefreshOnFocus } from '../../store/slices/pluginsSlice'
@@ -91,7 +92,7 @@ import { useFollowWindowEnvironments } from '../../hooks/useFollowWindowEnvironm
 import { recencyEqual, stableRecord, stableSet, type RowRecency } from './stableRowSlices'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { newAgentId, newAgentIdSuffix } from '../../../../shared/agent-ids'
-import { nextNewChatName } from '../../../../shared/workspace-title'
+import { nextNewChatName, terminalAgentChatName } from '../../../../shared/workspace-title'
 import { combinedAgentActivity, conversationFinishedAt, conversationLastInputAt } from './sidebar/conversationLines'
 import type {
   AgentCli,
@@ -1619,6 +1620,7 @@ export default function WorkspaceManager() {
     { folderPath, worktree, background, pendingWorktree }: NewChatStart,
     seedAgent: SoloChatSeed,
     templateAgentCli?: AgentCli,
+    nameFor: (namesInFolder: string[]) => string = nextNewChatName,
   ): WorkspaceId | null => {
     if (!SOLO_CHAT_TEMPLATE) {
       publishDiagnosticSync({
@@ -1638,9 +1640,10 @@ export default function WorkspaceManager() {
       return null
     }
     const createdId = addWorkspace(SOLO_CHAT_TEMPLATE, {
-      name: nextNewChatName(
+      name: nameFor(
         workspaces.filter((workspace) => workspace.folderPath === folderPath).map((workspace) => workspace.name),
       ),
+      titleOpen: true,
       folderPath,
       windowId: workspaceWindowId,
       templateAgentCli,
@@ -1709,6 +1712,13 @@ export default function WorkspaceManager() {
         },
       },
       templateAgentCli,
+      (namesInFolder) =>
+        terminalAgentChatName({
+          prompt: start.startupPrompt,
+          agent: labelForCliRuntime(templateAgentCli),
+          folderPath: start.worktree?.repoRoot ?? start.folderPath,
+          namesInFolder,
+        }),
     )
     // Remember an explicit pick as the app-wide default CLI: a New chat is the
     // app's own agent, so the CLI it was started on is the answer every surface

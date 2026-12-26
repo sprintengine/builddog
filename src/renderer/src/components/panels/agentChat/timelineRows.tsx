@@ -63,7 +63,7 @@ import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
 import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './forkFromHere'
-import { settledRequestText } from './pendingDock'
+import { settledRequestParts, settledRequestText } from './pendingDock'
 import { ResolvedPlanCard } from './planCard'
 import { SubagentLaneResult, subagentRunsOn } from './subagentResult'
 import { isSubagentStart, SubagentStartRow } from './subagentStartRow'
@@ -1348,6 +1348,15 @@ function ResolvedDecisionGroupRow({ row }: { row: Extract<ConversationDecisionRo
         <ul className="mt-1 flex flex-col gap-0.5 pl-1">
           {row.entries.map((entry) => {
             const object = toolObject({ name: entry.action ?? '', summary: entry.summary })
+            if (settledRequestParts(entry))
+              return (
+                <li
+                  key={entry.requestId}
+                  className="whitespace-pre-wrap text-meta leading-5 text-[color:var(--text-muted)] [overflow-wrap:anywhere]"
+                >
+                  <SettledRequest entry={entry} />
+                </li>
+              )
             return (
               <li key={entry.requestId} className="flex items-baseline gap-2 text-meta leading-5">
                 {entry.action ? (
@@ -1364,6 +1373,20 @@ function ResolvedDecisionGroupRow({ row }: { row: Extract<ConversationDecisionRo
         </ul>
       ) : null}
     </div>
+  )
+}
+
+// What was asked for, whole: the command in the mono type that it had on the
+// card it was answered on, and the agent's words around it as plain text.
+function SettledRequest({ entry }: { entry: Extract<TranscriptEntry, { kind: 'approval' }> }) {
+  const parts = settledRequestParts(entry)
+  if (!parts) return <>{settledRequestText(entry)}</>
+  return (
+    <>
+      {parts.before ? `${parts.before} ` : null}
+      <code className="font-mono text-[color:var(--text-strong)]">{parts.command}</code>
+      {parts.after ? ` ${parts.after}` : null}
+    </>
   )
 }
 
@@ -1417,7 +1440,7 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
           />
         ) : (
           <div className="whitespace-pre-wrap text-meta leading-5 text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
-            {entry.requestKind === 'plan' ? words.proposedAPlan : settledRequestText(entry)}
+            {entry.requestKind === 'plan' ? words.proposedAPlan : <SettledRequest entry={entry} />}
           </div>
         )}
         {entry.status === 'approved' ? (

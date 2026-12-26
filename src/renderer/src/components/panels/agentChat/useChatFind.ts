@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { LegendListRef } from '@legendapp/list/react'
 
 import type { CommandDispatcherKeyEvent } from '../../../commands/commandDispatcher'
@@ -65,6 +65,9 @@ const QUERY_DEBOUNCE_MS = 120
 // A reply streams a token at a time, and every token is a new set of rows. The
 // count keeps up at this pace rather than at the stream's.
 const RECOUNT_THROTTLE_MS = 300
+
+const findBarOf = (field: HTMLElement | null): HTMLElement | null =>
+  field?.closest<HTMLElement>('[role="search"]') ?? null
 
 type Current = { match: ChatFindMatch | null; index: number; query: string }
 const NO_CURRENT: Current = { match: null, index: -1, query: '' }
@@ -135,7 +138,7 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
 
   const bringIntoView = useCallback(() => {
     const { range, element } = paintedCurrentRef.current
-    scrollLandingIntoView(latest.current.listRef.current, range ?? element)
+    scrollLandingIntoView(latest.current.listRef.current, range ?? element, findBarOf(inputRef.current))
   }, [])
 
   const paint = useCallback(() => {
@@ -299,6 +302,29 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
     setOpen(true)
     setFocusRequest((count) => count + 1)
   }, [])
+
+  // The transcript's head keeps room for the open bar, as its foot does for the
+  // pills: scrolled to the very top there is nothing further to scroll, so
+  // without it a match in the first message could only be read under the bar.
+  // A reader further down stays on the lines they were reading.
+  useLayoutEffect(() => {
+    const transcript = latest.current.transcriptRef.current
+    const bar = findBarOf(inputRef.current)
+    if (!open || !transcript || !bar) return
+    const room = Math.ceil(bar.offsetHeight)
+    const shift = (by: number) => {
+      const scroller = latest.current.listRef.current?.getScrollableNode()
+      if (scroller && scroller.scrollTop > 0) scroller.scrollTop += by
+    }
+    transcript.style.setProperty('--find-clearance', `${room}px`)
+    shift(room)
+    return () => {
+      // Before the head shrinks, or a reader at the end would be moved twice:
+      // once by the browser keeping them in range, and once here.
+      shift(-room)
+      transcript.style.removeProperty('--find-clearance')
+    }
+  }, [open])
 
   // Focus and select-all once the bar is committed: pressing the shortcut
   // again with the bar already open is how a person restarts a search, so the

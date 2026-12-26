@@ -107,6 +107,9 @@ export function PermissionsRow({ facts }: { facts: ChatPanelFacts }) {
           disabled={permissions.disabled}
           disabledReasons={permissions.disabledReasons}
           onSelect={permissions.onSelect}
+          // Below the card: above, it would hide the card it was opened from.
+          placement="bottom-end"
+          clearOf="[data-chat-panel]"
         />
       }
     />

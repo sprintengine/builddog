@@ -1,7 +1,9 @@
-import { memo, useCallback, useRef } from 'react'
+import { Fragment, memo, useCallback, useRef } from 'react'
 import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import type { ConversationCommand } from '../../../../../shared/conversation/commands'
-import { MenuOption, Popover, ScrollArea, TruncatedText, MenuNotice, LoadingLine } from '../../ui'
+import type { WorkspaceSkill } from '../../../../../shared/electron-api'
+import { NoSkillsNote, MenuOption, Popover, ScrollArea, TruncatedText, MenuNotice, LoadingLine } from '../../ui'
+import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { renderChatSkillMention } from '../../../utils/skillInvocation'
 import { copy } from '../../../../../shared/copy'
 
@@ -108,11 +110,67 @@ export type SlashCommandMenuStatus = {
   reportedCount: number
 }
 
+/** The skills this chat can take, as `$` lists them. */
+export type SlashMenuSkills = {
+  skills: readonly WorkspaceSkill[]
+  /** Whether this chat takes skills at all. */
+  taken: boolean
+  loading: boolean
+  error: string | null
+  retry?: () => void
+}
+
+export type SlashMenuRow =
+  | { kind: 'command'; key: string; command: ConversationCommand }
+  | { kind: 'skill'; key: string; skill: WorkspaceSkill }
+  /** Opens the list of the skills that could be installed. */
+  | { kind: 'browse'; key: 'browse'; count: number }
+
+const inSkillsGroup = (row: SlashMenuRow | undefined): boolean =>
+  row !== undefined && (row.kind !== 'command' || row.command.source === 'skill')
+
+/**
+ * The menu's rows in the order they are drawn: the commands, then the skills,
+ * each group best match first. While a query is typed the group with the best
+ * match leads, so Enter still picks the closest name. A skill that the CLI
+ * lists itself is its own `/name` row and is not listed twice.
+ */
+export function slashMenuRows(
+  commands: readonly ConversationCommand[],
+  skills: readonly WorkspaceSkill[],
+  query: string,
+  opensMessage: boolean,
+): SlashMenuRow[] {
+  const listed = new Set(commands.filter(({ source }) => source === 'skill').map(({ name }) => name.toLowerCase()))
+  const attachable = new Map<ConversationCommand, WorkspaceSkill>()
+  for (const skill of skills) {
+    if (skill.installState === 'available') continue
+    if (listed.has(skill.id.toLowerCase()) || listed.has(skill.name.toLowerCase())) continue
+    attachable.set({ name: skill.name, aliases: [skill.id], description: skill.description, source: 'skill' }, skill)
+  }
+  const offered = opensMessage ? commands : commands.filter(commandWorksMidMessage)
+  const ranked = rankConversationCommands([...offered, ...attachable.keys()], query).map((command): SlashMenuRow => {
+    const skill = attachable.get(command)
+    return skill
+      ? { kind: 'skill', key: `attach:${skill.id}`, skill }
+      : { kind: 'command', key: `${command.source}:${command.name}`, command }
+  })
+  const skillRows = ranked.filter(inSkillsGroup)
+  const commandRows = ranked.filter((row) => !inSkillsGroup(row))
+  if (query.trim()) return inSkillsGroup(ranked[0]) ? [...skillRows, ...commandRows] : [...commandRows, ...skillRows]
+  const count = skills.filter((skill) => skill.installState === 'available').length
+  return [
+    ...commandRows,
+    ...skillRows,
+    ...(count > 0 ? [{ kind: 'browse' as const, key: 'browse' as const, count }] : []),
+  ]
+}
+
 // Memoised: the highlight moves by rendering the menu, and a CLI with skills and
 // plugins lists over a hundred commands, so a move draws two rows, not all.
 const SlashCommandRow = memo(function SlashCommandRow({
   id,
-  command,
+  row,
   index,
   selected,
   cliLabel,
@@ -120,14 +178,25 @@ const SlashCommandRow = memo(function SlashCommandRow({
   onPick,
 }: {
   id: string
-  command: ConversationCommand
+  /** The same object until the list changes. */
+  row: SlashMenuRow
   index: number
   selected: boolean
   cliLabel: string
   /** This and `onPick` are the same functions on every render. */
   onHighlight: (index: number) => void
-  onPick: (command: ConversationCommand) => void
+  onPick: (row: SlashMenuRow) => void
 }) {
+  const { name, hint, description } =
+    row.kind === 'command'
+      ? {
+          name: commandInsertText(row.command).trim(),
+          hint: row.command.argumentHint,
+          description: row.command.description,
+        }
+      : row.kind === 'skill'
+        ? { name: row.skill.name, hint: undefined, description: row.skill.description }
+        : { name: null, hint: undefined, description: undefined }
   return (
     <MenuOption
       id={id}
@@ -138,30 +207,27 @@ const SlashCommandRow = memo(function SlashCommandRow({
       onMouseMove={() => {
         if (!selected) onHighlight(index)
       }}
-      onClick={() => onPick(command)}
+      onClick={() => onPick(row)}
       trailing={
-        <span className="shrink-0 text-micro text-[color:var(--text-subtle)]">
-          {commandSourceLabel(command.source, cliLabel)}
-        </span>
+        // A skill's group already says what it is.
+        row.kind === 'command' && row.command.source !== 'skill' ? (
+          <span className="shrink-0 text-micro text-[color:var(--text-subtle)]">
+            {commandSourceLabel(row.command.source, cliLabel)}
+          </span>
+        ) : undefined
       }
     >
-      <span className="flex min-w-0 items-baseline gap-2">
-        <span className="shrink-0 font-mono font-medium text-[color:var(--text-strong)]">
-          {commandInsertText(command).trim()}
+      {row.kind === 'browse' ? (
+        copy.ui.skillPickerPopover.browseSkills(row.count)
+      ) : (
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="max-w-[60%] shrink-0 truncate font-medium text-[color:var(--text-strong)]">{name}</span>
+          {hint ? <span className="max-w-[30%] shrink-0 truncate text-[color:var(--text-subtle)]">{hint}</span> : null}
+          {description ? (
+            <TruncatedText as="span" text={description} className="min-w-0 flex-1 text-[color:var(--text-muted)]" />
+          ) : null}
         </span>
-        {command.argumentHint ? (
-          <span className="max-w-[30%] shrink-0 truncate font-mono text-[color:var(--text-subtle)]">
-            {command.argumentHint}
-          </span>
-        ) : null}
-        {command.description ? (
-          <TruncatedText
-            as="span"
-            text={command.description}
-            className="min-w-0 flex-1 text-[color:var(--text-muted)]"
-          />
-        ) : null}
-      </span>
+      )}
     </MenuOption>
   )
 })
@@ -173,21 +239,22 @@ export function SlashCommandMenu({
   activeIndex,
   query,
   status,
-  skillsHint,
+  skills,
   onActiveIndexChange,
   onPick,
   onDismiss,
 }: {
   listId: string
   optionId: (index: number) => string
-  rows: readonly ConversationCommand[]
+  /** As `slashMenuRows` orders them. */
+  rows: readonly SlashMenuRow[]
   activeIndex: number
   query: string
   status: SlashCommandMenuStatus
-  /** Say that `$` is where Studio's own skills are, when the chat takes them. */
-  skillsHint: boolean
+  /** Whether the skills are still being read, or could not be. */
+  skills: Pick<SlashMenuSkills, 'taken' | 'loading' | 'error' | 'retry'>
   onActiveIndexChange: (index: number) => void
-  onPick: (command: ConversationCommand) => void
+  onPick: (row: SlashMenuRow) => void
   onDismiss: () => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
@@ -207,7 +274,7 @@ export function SlashCommandMenu({
     },
     [pointedAt],
   )
-  const pick = useCallback((command: ConversationCommand) => latest.current.onPick(command), [])
+  const pick = useCallback((row: SlashMenuRow) => latest.current.onPick(row), [])
   const trimmed = query.trim()
   const notice = status.error ? (
     <MenuNotice onRetry={status.retry}>
@@ -254,26 +321,39 @@ export function SlashCommandMenu({
           {/* The listbox the field points into holds the rows alone: a status
               line or the key hints inside it would be read as options. */}
           <div role="listbox" id={listId} aria-label={copy.panels.agentChat.slashCommandMenu.commands}>
-            {rows.map((command, index) => (
-              <SlashCommandRow
-                key={`${command.source}:${command.name}`}
-                id={optionId(index)}
-                command={command}
-                index={index}
-                selected={index === activeIndex}
-                cliLabel={status.cliLabel}
-                onHighlight={highlight}
-                onPick={pick}
-              />
-            ))}
+            {rows.map((row, index) => {
+              const skill = inSkillsGroup(row)
+              return (
+                <Fragment key={row.key}>
+                  {index === 0 || inSkillsGroup(rows[index - 1]) !== skill ? (
+                    <div role="presentation" className={`${MENU_GROUP_LABEL_CLASS} pb-0.5 pt-1.5`}>
+                      {skill ? copy.ui.skillPickerPopover.skills : copy.panels.agentChat.slashCommandMenu.commands}
+                    </div>
+                  ) : null}
+                  <SlashCommandRow
+                    id={optionId(index)}
+                    row={row}
+                    index={index}
+                    selected={index === activeIndex}
+                    cliLabel={status.cliLabel}
+                    onHighlight={highlight}
+                    onPick={pick}
+                  />
+                </Fragment>
+              )
+            })}
           </div>
           {notice}
+          {skills.error ? (
+            <MenuNotice onRetry={skills.retry}>{skills.error}</MenuNotice>
+          ) : trimmed || rows.some(inSkillsGroup) ? null : skills.loading ? (
+            status.loading ? null : (
+              <LoadingLine place="menu" label={copy.ui.skillPickerPopover.loadingSkills} />
+            )
+          ) : skills.taken ? (
+            <NoSkillsNote />
+          ) : null}
         </ScrollArea>
-        {skillsHint ? (
-          <div className="px-2.5 py-1.5 text-micro text-[color:var(--text-subtle)]">
-            {copy.panels.agentChat.slashCommandMenu.forStudioSkills}
-          </div>
-        ) : null}
       </Popover>
     </div>
   )

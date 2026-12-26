@@ -3648,7 +3648,9 @@ function ConversationChatBodyAt({
     ready: ready || startupHolding || waitsForMachine,
     busy: composerBusy || startupHolding || waitsForMachine,
     sending,
-    hasText: draft.trim().length > 0 || draftMetadata.mentions.length > 0 || draftMetadata.skillIds.length > 0,
+    // A `/` alone has opened the menu and says nothing yet.
+    hasText:
+      !['', '/'].includes(draft.trim()) || draftMetadata.mentions.length > 0 || draftMetadata.skillIds.length > 0,
     // What is still being added counts: a send of it alone waits for it.
     attachmentCount: attachments.length + draftMetadata.files.length + attachingCount + addingFiles,
     busyLabel: followUpPresentation.labels[followUpPresentation.action],

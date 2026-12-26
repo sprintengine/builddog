@@ -89,7 +89,15 @@ export function conversationSessionWorking(summary: ConversationSessionSummary):
  * Whether an agent terminal is mid-turn, in a process still there to run it:
  * a stamp of `working` outlives a pty that was suspended or killed mid-turn,
  * so it counts only while the process is alive.
+ *
+ * What asks is about to end the chat's processes, so an agent that is still
+ * starting counts too, though no list calls it working: its first message may
+ * be on its way to it.
  */
-export function terminalAgentWorking(session: { processAlive: boolean; activity?: { kind: string } }): boolean {
-  return session.processAlive && session.activity?.kind === 'working'
+export function terminalAgentWorking(session: {
+  processAlive: boolean
+  activity?: { kind: string }
+  agentState?: { phase?: string }
+}): boolean {
+  return session.processAlive && (session.activity?.kind === 'working' || session.agentState?.phase === 'starting')
 }

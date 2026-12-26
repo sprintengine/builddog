@@ -315,6 +315,9 @@ interface WorkspacesSliceActions {
       // record, `tabName` renames the lone layout tab, and `terminal` swaps that
       // tab for a terminal tab (and seeds no agent record).
       seedAgent?: SoloChatSeed | null
+      // The app made `name` up (a terminal agent's and its folder's), so the
+      // first prompt may still name the chat.
+      titleOpen?: boolean
       // The layout's agent tabs name agents of this workspace that are moving
       // in (a tab dragged out of another chat): their ids are kept, and each
       // one's own record leaves that workspace and arrives in this one's create,
@@ -1512,7 +1515,7 @@ export function createWorkspacesSlice(
         // passes its own per-folder ordinal ("Chat 63") while `fallbackName`
         // numbers globally, so comparing the two strings locked every new chat
         // at birth and the first prompt never named anything.
-        const titleLocked = !isDefaultWorkspaceName(workspaceName, template.name)
+        const titleLocked = !options?.titleOpen && !isDefaultWorkspaceName(workspaceName, template.name)
         // The template's agent ids (`agent-1`, `agent-2`) are placeholders every
         // workspace made from it would share; this one's agents take ids of
         // their own, and the layout's tabs follow them.

@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { computeScrollbackFootprint, ESTIMATED_BYTES_PER_CELL, type ScrollbackEntry } from './terminalInstanceRegistry'
+import type { Terminal } from '@xterm/xterm'
+import {
+  clearOfFirstLines,
+  computeScrollbackFootprint,
+  ESTIMATED_BYTES_PER_CELL,
+  registerTerminalInstance,
+  type ScrollbackEntry,
+  unregisterTerminalInstance,
+} from './terminalInstanceRegistry'
 import { test } from 'vitest'
 
 test('terminalInstanceRegistry', async () => {
@@ -33,4 +41,28 @@ test('terminalInstanceRegistry', async () => {
   })
 
   console.log('terminal instance registry tests passed')
+})
+
+test('a card over a terminal starts below its first lines, where they reach it', () => {
+  const screen = { getBoundingClientRect: () => ({ left: 300, top: 40, width: 800, height: 400 }) }
+  const show = (lines: string[]) =>
+    registerTerminalInstance('session-1', {
+      rows: 20,
+      cols: 80,
+      element: { querySelector: () => screen },
+      buffer: {
+        active: {
+          viewportY: 0,
+          getLine: (row: number) => ({ translateToString: () => lines[row] ?? '' }),
+        },
+      },
+    } as unknown as Terminal)
+
+  show(['x'.repeat(50), '$'])
+  assert.equal(clearOfFirstLines('session-1', 700), 80, 'below both lines')
+  assert.equal(clearOfFirstLines('session-1', 900), null, 'no line reaches this far right')
+  show(Array.from({ length: 20 }, () => 'x'.repeat(50)))
+  assert.equal(clearOfFirstLines('session-1', 700), null, 'a full screen has no clear ground')
+  unregisterTerminalInstance('session-1')
+  assert.equal(clearOfFirstLines('session-1', 700), null)
 })

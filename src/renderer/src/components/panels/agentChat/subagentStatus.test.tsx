@@ -5,6 +5,7 @@ import {
   AgentCardContent,
   AgentLaneSummary,
   LaneGlyph,
+  LaneStatus,
   SubagentTypesProvider,
   laneAgentState,
   laneOutcomeWords,
@@ -149,4 +150,13 @@ test('an agent’s task is its call’s summary, else the description the call g
   )
   expect(laneTask(lane({ agent: { state: 'running', description: 'Count the files' } }))).toBe('Count the files')
   expect(laneTask(lane())).toBe('')
+})
+
+test('an agent’s header says what it is doing now, and other places keep to how long', () => {
+  const working = lane({ status: 'running', startedAt: Date.now(), agent: { state: 'running', lastToolName: 'Read' } })
+  const plain = renderToStaticMarkup(<LaneStatus lane={working} />)
+  const header = renderToStaticMarkup(<LaneStatus lane={working} saysNow />)
+  expect(plain).toContain('Working')
+  expect(plain).not.toContain('Read')
+  expect(header).toContain('Read')
 })

@@ -18,6 +18,8 @@
 
 import { quotesToInlineText } from './chat-quotes'
 import { sliceWhole } from './slice-whole'
+import { copy } from './copy'
+import { basename } from './paths'
 
 /**
  * Name stems the APP mints for a fresh chat, never a person. The sidebar's New
@@ -64,6 +66,30 @@ export function nextNewChatName(namesInFolder: Iterable<string>): string {
   }
   // not-copy: the minted name must keep the stem that isDefaultWorkspaceName compares, or the first prompt would never rename the chat
   return `Chat ${Date.now()}`
+}
+
+/**
+ * What New chat calls a chat that opens on a terminal agent: its first words
+ * when it was sent off with some, else the agent and the folder it runs in,
+ * numbered when the folder has one already. A terminal has no conversation to
+ * be named from, and an agent that cannot report what it is asked would stay
+ * "Chat" for good. The name is still the app's, so whoever makes the chat leaves
+ * it open for the first prompt.
+ */
+export function terminalAgentChatName(input: {
+  prompt?: string | null
+  agent: string
+  folderPath: string | null
+  namesInFolder: Iterable<string>
+}): string {
+  const said = input.prompt ? deriveWorkspaceTitle(input.prompt) : null
+  if (said) return said
+  const folder = input.folderPath ? basename(input.folderPath) : ''
+  const name = folder ? copy.shared.workspaceTitle.agentInFolder(input.agent, folder) : input.agent
+  const taken = new Set(Array.from(input.namesInFolder, (other) => other.trim().toLowerCase()))
+  let numbered = name
+  for (let index = 2; taken.has(numbered.toLowerCase()); index += 1) numbered = `${name} ${index}`
+  return numbered
 }
 
 /**

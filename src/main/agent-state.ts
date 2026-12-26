@@ -355,12 +355,17 @@ export function isAtRestAgentPhase(phase: AgentPhase | null | undefined): boolea
   return phase === 'idle' || phase === 'stalled'
 }
 
+// `starting` is rest, not work: it is the stamp every agent is born with and
+// the phase of a session-start hook, and both describe a CLI that has been
+// opened and asked for nothing yet. Read as work, an agent sitting at its empty
+// prompt said "Working" everywhere until the stall watch gave up on it. A
+// first message sent with the launch reports its own turn a moment later.
 export function deriveActivityFromPhase(phase: AgentPhase, since: number): SessionActivity | null {
   switch (phase) {
-    case 'starting':
     case 'thinking':
     case 'tool_use':
       return { kind: 'working', since }
+    case 'starting':
     case 'awaiting_input':
     case 'idle':
     case 'stalled':

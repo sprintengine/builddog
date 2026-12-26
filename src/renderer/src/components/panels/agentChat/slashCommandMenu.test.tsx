@@ -1,11 +1,13 @@
 import { JSDOM } from 'jsdom'
 import { expect, test, vi } from 'vitest'
 import type { ConversationCommand } from '../../../../../shared/conversation/commands'
+import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import {
   commandInsertText,
   commandSourceLabel,
   commandWorksMidMessage,
   rankConversationCommands,
+  slashMenuRows,
 } from './slashCommandMenu'
 
 const command = (
@@ -13,6 +15,13 @@ const command = (
   source: ConversationCommand['source'] = 'cli',
   extra: Partial<ConversationCommand> = {},
 ): ConversationCommand => ({ name, source, ...extra })
+const skill = (name: string, installState: WorkspaceSkill['installState'] = 'installed'): WorkspaceSkill => ({
+  id: name.toLowerCase().replaceAll(' ', '-'),
+  name,
+  source: 'custom',
+  harnesses: [],
+  installState,
+})
 const names = (rows: ConversationCommand[]) => rows.map((row) => row.name)
 
 test('an exact name ranks first, then a prefix, then a match inside the name, then the description', () => {
@@ -97,11 +106,14 @@ test('each source has its own quiet label, and the CLI is named', () => {
   ).toEqual(['BuildDog', 'Claude Code', 'Custom', 'Skill'])
 })
 
-async function renderMenu(
-  props: Partial<Parameters<typeof import('./slashCommandMenu').SlashCommandMenu>[0]> & {
-    rows: ConversationCommand[]
-  },
-) {
+async function renderMenu({
+  rows,
+  skillRows = [],
+  ...props
+}: Partial<Omit<Parameters<typeof import('./slashCommandMenu').SlashCommandMenu>[0], 'rows'>> & {
+  rows: ConversationCommand[]
+  skillRows?: WorkspaceSkill[]
+}) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const globals = {
@@ -119,6 +131,8 @@ async function renderMenu(
   const { createRoot } = await import('react-dom/client')
   const { SlashCommandMenu } = await import('./slashCommandMenu')
   const onPick = vi.fn()
+  // Made once, as the chat keeps them until the list changes.
+  const menuRows = slashMenuRows(rows, skillRows, '', true)
   const root = createRoot(dom.window.document.createElement('div'))
   // Every render hands over callbacks of its own, as the chat does.
   const render = (extra: Partial<typeof props> = {}) =>
@@ -128,8 +142,9 @@ async function renderMenu(
         optionId: (index: number) => `commands-${index}`,
         activeIndex: 0,
         query: '',
-        status: { cliLabel: 'Claude Code', loading: false, answered: true, reportedCount: props.rows.length },
-        skillsHint: false,
+        status: { cliLabel: 'Claude Code', loading: false, answered: true, reportedCount: rows.length },
+        rows: menuRows,
+        skills: { taken: false, loading: false, error: null },
         onActiveIndexChange: () => undefined,
         onPick: (picked) => onPick(picked),
         onDismiss: () => undefined,
@@ -158,19 +173,21 @@ async function renderMenu(
 test('a row shows the name, its argument hint, its description and where it comes from', async () => {
   const menu = await renderMenu({
     rows: [
-      command('review', 'custom', { argumentHint: '[pr-number]', description: 'Review a pull request' }),
       command('compact', 'cli'),
+      command('review', 'custom', { argumentHint: '[pr-number]', description: 'Review a pull request' }),
     ],
   })
   try {
     const rows = Array.from(menu.body.querySelectorAll('[role="option"]'))
     expect(rows.map((row) => row.id)).toEqual(['commands-0', 'commands-1'])
-    expect(rows[0].textContent).toBe('/review[pr-number]Review a pull requestCustom')
-    expect(rows[1].textContent).toBe('/compactClaude Code')
+    expect(rows[0].textContent).toBe('/compactClaude Code')
+    expect(rows[1].textContent).toBe('/review[pr-number]Review a pull requestCustom')
     expect(rows[0].getAttribute('aria-selected')).toBe('true')
     expect(menu.body.querySelector('[role="listbox"]')?.id).toBe('commands')
-    await menu.act(async () => (rows[1] as HTMLElement).click())
-    expect(menu.onPick).toHaveBeenCalledWith(expect.objectContaining({ name: 'compact' }))
+    await menu.act(async () => (rows[0] as HTMLElement).click())
+    expect(menu.onPick).toHaveBeenCalledWith(
+      expect.objectContaining({ command: expect.objectContaining({ name: 'compact' }) }),
+    )
   } finally {
     await menu.unmount()
   }
@@ -215,33 +232,65 @@ test('a failed listing shows the error', async () => {
   }
 })
 
-test('the footer points at $ for Studio skills where the chat takes them', async () => {
-  const withSkills = await renderMenu({ rows: [command('compact')], skillsHint: true })
+test('commands and skills are groups of their own, and only a command says where it comes from', async () => {
+  const menu = await renderMenu({
+    rows: [command('compact'), command('release-notes', 'skill')],
+    skillRows: [skill('Design review'), skill('Pdf', 'available')],
+  })
   try {
-    expect(withSkills.body.textContent).toContain('Type $ to pick a BuildDog skill.')
+    const listbox = menu.body.querySelector('[role="listbox"]')!
+    expect(Array.from(listbox.children).map((child) => child.textContent)).toEqual([
+      'Commands',
+      '/compactClaude Code',
+      'Skills',
+      'Design review',
+      '/release-notes',
+      'Browse one skill to install',
+    ])
   } finally {
-    await withSkills.unmount()
-  }
-  const without = await renderMenu({ rows: [command('compact')] })
-  try {
-    expect(without.body.textContent).not.toContain('BuildDog skill')
-  } finally {
-    await without.unmount()
+    await menu.unmount()
   }
 })
 
-test('the listbox holds the rows alone; the status line and the skills hint sit outside it', async () => {
+test('a chat that takes skills and has none says where to get them, unless a command is being typed', async () => {
+  const skills = { taken: true, loading: false, error: null }
+  const menu = await renderMenu({ rows: [command('compact')], skills })
+  try {
+    expect(menu.body.textContent).toContain('SkillsNone yet. You can add some in Extensions.')
+    await menu.rerender({ query: 'comp' })
+    expect(menu.body.textContent).not.toContain('None yet')
+    await menu.rerender({ skills: { ...skills, loading: true } })
+    expect(menu.body.textContent).not.toContain('None yet')
+  } finally {
+    await menu.unmount()
+  }
+})
+
+test('a skill the CLI lists itself is listed once, and a skill is offered anywhere in the message', () => {
+  const commands = [command('compact'), command('design-review', 'skill')]
+  const skills = [skill('Design-Review'), skill('Notes')]
+  const keys = (query: string, opens = true) => slashMenuRows(commands, skills, query, opens).map((row) => row.key)
+  expect(keys('')).toEqual(['cli:compact', 'skill:design-review', 'attach:notes'])
+  expect(keys('', false)).toEqual(['skill:design-review', 'attach:notes'])
+  // The group with the closest name leads, so Enter picks it.
+  expect(slashMenuRows([command('list-notes')], skills, 'notes', true).map((row) => row.key)).toEqual([
+    'attach:notes',
+    'cli:list-notes',
+  ])
+  // One not installed is behind the browse row, never picked by a name typed.
+  expect(slashMenuRows(commands, [skill('Pdf', 'available')], 'pdf', true)).toEqual([])
+})
+
+test('the listbox holds the rows alone; the status line sits outside it', async () => {
   const menu = await renderMenu({
     rows: [command('model', 'app')],
     status: { cliLabel: 'Claude Code', loading: true, answered: false, reportedCount: 0 },
-    skillsHint: true,
   })
   try {
     const listbox = menu.body.querySelector('[role="listbox"]')!
     expect(listbox.id).toBe('commands')
-    expect(Array.from(listbox.children).every((child) => child.getAttribute('role') === 'option')).toBe(true)
+    expect(Array.from(listbox.children, (child) => child.getAttribute('role'))).toEqual(['presentation', 'option'])
     expect(listbox.querySelector('[role="status"]')).toBeNull()
-    expect(listbox.textContent).not.toContain('BuildDog skill')
   } finally {
     await menu.unmount()
   }
@@ -253,8 +302,8 @@ test('a row shows what choosing it inserts: a Codex skill as its $ mention', asy
   })
   try {
     const rows = Array.from(menu.body.querySelectorAll('[role="option"]'))
-    expect(rows[0].textContent).toMatch(/^\$release-notes/)
-    expect(rows[1].textContent).toMatch(/^\/compact/)
+    expect(rows[0].textContent).toMatch(/^\/compact/)
+    expect(rows[1].textContent).toMatch(/^\$release-notes/)
   } finally {
     await menu.unmount()
   }
