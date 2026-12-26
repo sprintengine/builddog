@@ -2620,6 +2620,108 @@ test('a pasted path to an image in the workspace is typed, not attached', async 
   }
 })
 
+/** Pastes the path of a picture, which is read when `read` answers. */
+async function pastePictureRead(chat: Awaited<ReturnType<typeof mountChat>>, read: () => Promise<string>) {
+  ;(chat.dom.window as unknown as { api: Record<string, unknown> }).api.readImageDataUrl = read
+  const paste = new chat.dom.window.Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(paste, 'clipboardData', {
+    value: { items: [], files: [], types: ['text/plain'], getData: () => '/Users/dev/Desktop/shot.png' },
+  })
+  await chat.act(async () => void chat.field().dispatchEvent(paste))
+}
+
+test('a message sent while a picture is being read waits for the picture, and goes with it', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const chat = await mountChat({ capabilities: { images: true }, sendTurn })
+  const picture = Promise.withResolvers<string>()
+  try {
+    await pastePictureRead(chat, () => picture.promise)
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    expect(sendTurn, 'nothing goes without the picture').not.toHaveBeenCalled()
+    expect(chat.draft(), 'the words stay until it goes').toBe('What is this?')
+    expect(chat.host.querySelector('button[aria-label="Sends once your files are added"]')).not.toBeNull()
+    await chat.act(async () => picture.resolve('data:image/png;base64,iVBORw0KGgo='))
+    expect(sendTurn).toHaveBeenCalledOnce()
+    expect(sendTurn.mock.calls[0][0]).toMatchObject({
+      message: 'What is this?',
+      attachments: [{ mediaType: 'image/png', name: 'shot.png' }],
+    })
+    expect(chat.draft()).toBe('')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a picture that cannot be read calls the waiting message off, and says so', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const chat = await mountChat({ capabilities: { images: true }, sendTurn })
+  const picture = Promise.withResolvers<string>()
+  try {
+    await pastePictureRead(chat, () => picture.promise)
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    await chat.act(async () => picture.reject(new Error('That file is gone.')))
+    expect(sendTurn).not.toHaveBeenCalled()
+    expect(chat.draft()).toContain('What is this?')
+    expect(chat.host.textContent).toContain('Your message wasn’t sent.')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('Escape stops a message that waits for a picture, and the picture still arrives', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const chat = await mountChat({ capabilities: { images: true }, sendTurn })
+  const picture = Promise.withResolvers<string>()
+  try {
+    await pastePictureRead(chat, () => picture.promise)
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    await chat.act(
+      async () =>
+        void chat
+          .field()
+          .dispatchEvent(
+            new chat.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+          ),
+    )
+    await chat.act(async () => picture.resolve('data:image/png;base64,iVBORw0KGgo='))
+    expect(sendTurn).not.toHaveBeenCalled()
+    expect(chat.draft()).toBe('What is this?')
+    expect(chat.host.querySelector('[aria-label="Remove shot.png"]')).not.toBeNull()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('in a browser, a chat whose agent reads no pictures still takes files: they go up and a send waits for them', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const upload = Promise.withResolvers<string[]>()
+  const chat = await mountChat({
+    capabilities: {},
+    sendTurn,
+    api: { clientCapabilities: ['file-uploads'], getPathForFile: () => '', uploadFiles: () => upload.promise },
+  })
+  try {
+    const input = chat.host.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(input, 'files can be attached').not.toBeNull()
+    expect(input!.accept, 'of any kind').toBe('')
+    const file = new chat.dom.window.File(['x'], 'shot.png', { type: 'image/png' })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    await chat.act(async () => void input!.dispatchEvent(new chat.dom.window.Event('change', { bubbles: true })))
+    expect(chat.host.textContent).toContain('Adding 1 file…')
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    expect(sendTurn).not.toHaveBeenCalled()
+    await chat.act(async () => upload.resolve(['/srv/up/shot.png']))
+    expect(sendTurn).toHaveBeenCalledOnce()
+    expect(sendTurn.mock.calls[0][0].message).toContain('What is this? /srv/up/shot.png')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a pasted image path that can no longer be read goes in as text, with the reason', async () => {
   const chat = await mountChat({ capabilities: { images: true } })
   const readImageDataUrl = vi.fn(async () => {

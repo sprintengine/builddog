@@ -1696,7 +1696,7 @@ test('AgentChatView', async () => {
   )
   assert.match(
     chatViewSource,
-    /takePickedFilesRef\.current = \(files\) =>\s+filesEnabled \|\| uploadsEnabled \? takeFiles\(sortFiles\(files, fileSorting\)\) : void attachFiles\(files\)/,
+    /takePickedFilesRef\.current = \(files\) =>\s+filesEnabled \|\| uploadsEnabled \? takeFiles\(sortFiles\(files, fileSorting\)\) : void trackAttaching\(attachFiles\(files\)\)/,
     'a picked file is taken as a drop of it is, and attaches through attachFiles where only images do',
   )
   assert.match(

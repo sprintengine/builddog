@@ -82,6 +82,7 @@ export const AttachmentThumbnail = memo(function AttachmentThumbnail({
 export function ComposerAttachmentStrip({
   attachments,
   reading,
+  adding = 0,
   onRemove,
   files = [],
   onRemoveFile,
@@ -89,6 +90,8 @@ export function ComposerAttachmentStrip({
 }: {
   attachments: ConversationImageAttachment[]
   reading: number
+  /** Files being sent up or saved, before each has a path. */
+  adding?: number
   onRemove: (id: string) => void
   /** Files attached by path, in the order they were added. */
   files?: readonly string[]
@@ -97,7 +100,7 @@ export function ComposerAttachmentStrip({
   // sits it above a padded field, the launch surface inside a padded box.
   className?: string
 }) {
-  if (attachments.length === 0 && files.length === 0 && reading === 0) return null
+  if (attachments.length === 0 && files.length === 0 && reading === 0 && adding === 0) return null
   return (
     <ul className={`flex flex-wrap items-center gap-2 ${className}`}>
       {attachments.map((attachment) => (
@@ -120,6 +123,11 @@ export function ComposerAttachmentStrip({
         <li className="text-meta leading-5 text-[color:var(--text-muted)]">
           {copy.panels.composerAttachmentStrip.reading}
           {attachmentCountLabel(reading)}…
+        </li>
+      ) : null}
+      {adding > 0 ? (
+        <li className="text-meta leading-5 text-[color:var(--text-muted)]">
+          {copy.panels.composerAttachmentStrip.addingFiles(adding)}
         </li>
       ) : null}
     </ul>

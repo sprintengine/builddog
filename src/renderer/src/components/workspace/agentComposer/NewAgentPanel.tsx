@@ -242,6 +242,8 @@ import { clientSupports } from '../../../clientCapabilities'
 import { keydownMatchesKeybindings } from '../../../commands/commandDispatcher'
 import { getEffectiveKeybindings, platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { renderKeybinding } from '../../../commands/keybindings'
+import { useAttachmentHold } from '../../panels/agentChat/useAttachmentHold'
+import { WaitingSendButton } from '../../panels/agentChat/WaitingSendButton'
 import { DictationButton } from '../../panels/agentChat/dictation/DictationButton'
 import { dictationUnsupportedReason, newChatDictationTarget } from '../../panels/agentChat/dictation/dictationReach'
 import { useDictation, type DictationBinding, type DictationHome } from '../../panels/agentChat/dictation/useDictation'
@@ -1639,6 +1641,13 @@ export default function NewAgentPanel({
       remoteTarget !== null ||
       (isWslHostId(hostId) && isChatLaunch && !extensionMode))
   const [attachingCount, setAttachingCount] = React.useState(0)
+  // Files being sent up from a browser, before each has a path.
+  const [addingFiles, setAddingFiles] = React.useState(0)
+  // The start waits for all of these, and goes the way it was pressed.
+  const waitedLaunchRef = React.useRef<(action: 'send' | 'sendAndNew') => void>(() => undefined)
+  const attachmentHold = useAttachmentHold<'send' | 'sendAndNew'>((action) => waitedLaunchRef.current(action))
+  const attachmentHoldRef = React.useRef(attachmentHold)
+  attachmentHoldRef.current = attachmentHold
 
   // Write-through to the parked draft: every change the person makes is safe
   // the moment it is made, so an unmount from any direction loses nothing.
@@ -1699,14 +1708,19 @@ export default function NewAgentPanel({
   const takeFiles = ({ paths, files: attached, images, pathless }: DroppedFiles) => {
     for (const path of paths) insertPromptPath(path)
     if (attached.length > 0) setFiles((current) => [...new Set([...current, ...attached])])
-    if (images.length > 0) void attachDroppedFiles(images)
+    if (images.length > 0) void attachmentHold.track(attachDroppedFiles(images))
     else setAttachNote(null)
     // No path here: a browser uploads them and types the server's paths.
-    if (pathless.length > 0)
-      void pathsForPathlessFiles(pathless).then(({ paths: uploaded, message }) => {
-        for (const path of uploaded) insertPromptPath(path)
-        if (message) setAttachNote(message)
-      })
+    if (pathless.length > 0) {
+      setAddingFiles((count) => count + pathless.length)
+      void attachmentHold.track(
+        pathsForPathlessFiles(pathless).then(({ paths: uploaded, message }) => {
+          for (const path of uploaded) insertPromptPath(path)
+          if (message) setAttachNote(attachmentHold.refused(message))
+          setAddingFiles((count) => count - pathless.length)
+        }),
+      )
+    }
     promptRef.current?.focus()
   }
 
@@ -1721,7 +1735,8 @@ export default function NewAgentPanel({
       if (rejection) refusal ??= rejection
       else readable.push(file)
     }
-    setAttachNote(refusal)
+    setAttachNote(refusal ? attachmentHold.refused(refusal) : null)
+    let failure: string | null = null
     for (const file of readable) {
       const existingPath = window.api.getPathForFile(file)
       setAttachingCount((count) => count + 1)
@@ -1744,11 +1759,12 @@ export default function NewAgentPanel({
         )
       } catch (error) {
         // Shown verbatim under the box.
-        setAttachNote(errorMessage(error, panelWords.couldNotAttachThatImage))
+        failure ??= errorMessage(error, panelWords.couldNotAttachThatImage)
       } finally {
         setAttachingCount((count) => count - 1)
       }
     }
+    if (failure !== null) setAttachNote(attachmentHold.refused(failure))
     promptRef.current?.focus()
   }
 
@@ -1771,7 +1787,7 @@ export default function NewAgentPanel({
       return
     }
     setPrompt((current) => current.slice(0, selectionStart) + text + current.slice(selectionEnd))
-    setAttachNote(read.message)
+    setAttachNote(attachmentHold.refused(read.message))
     promptRef.current?.focus()
   }
 
@@ -2776,10 +2792,11 @@ export default function NewAgentPanel({
           (target === null || target === document.body || target === document.documentElement || target === document))
       if (!onSurface) return
       event.preventDefault()
-      // Esc throws a recording away before it closes New chat. A held Esc
+      // Esc lets a start that waits for a file go, and throws a recording
+      // away, before it closes New chat. A held Esc
       // closes nothing: its first press already did what it does, and the
       // repeats after a recording was thrown away are not a second press.
-      if (event.repeat || dictationRef.current?.discard()) return
+      if (event.repeat || attachmentHoldRef.current.cancel() || dictationRef.current?.discard()) return
       onClose()
     }
     window.addEventListener('keydown', onKey)
@@ -3274,7 +3291,7 @@ export default function NewAgentPanel({
       pendingCaretRef.current = caret
     },
     // Read on the render that put the text in, so the prompt is the one with it.
-    send: (action) => launch(prompt, action === 'sendAndNew' ? { stay: true } : {}),
+    send: (action) => waitedLaunchRef.current(action === 'sendAndNew' ? action : 'send'),
   })
   // A plain shell has no prompt to dictate into.
   dictationRef.current = dictation.reach && !isTerminalLaunch ? dictation : null
@@ -3300,8 +3317,11 @@ export default function NewAgentPanel({
   // text is on the way, waits for the text and then starts the chat.
   const launchFromComposer = (action: 'send' | 'sendAndNew') => {
     if (dictationRef.current && !dictationRef.current.requestSend(action)) return
+    // And one while a picture or a file is still being added waits for it.
+    if (attachmentHold.holds(action)) return
     launch(prompt, action === 'sendAndNew' ? { stay: true } : {})
   }
+  waitedLaunchRef.current = launchFromComposer
   const plusSkills = React.useMemo(
     () =>
       skillsOffered
@@ -3714,6 +3734,7 @@ export default function NewAgentPanel({
           <ComposerAttachmentStrip
             attachments={images}
             reading={attachingCount}
+            adding={addingFiles}
             onRemove={removeImage}
             files={files}
             onRemoveFile={removeFile}
@@ -3790,7 +3811,7 @@ export default function NewAgentPanel({
                   const paths = pastedImagePaths(text, !remoteTarget && workspaceRoot ? [workspaceRoot] : [])
                   if (!paths) return
                   event.preventDefault()
-                  void attachPastedPaths(paths, text, field.selectionStart, field.selectionEnd)
+                  void attachmentHold.track(attachPastedPaths(paths, text, field.selectionStart, field.selectionEnd))
                 }}
                 onChange={(value, caret) => {
                   setPrompt(value)
@@ -4024,7 +4045,9 @@ export default function NewAgentPanel({
               placement="top"
               multiline
             >
-              {scheduled ? (
+              {attachmentHold.waiting ? (
+                <WaitingSendButton />
+              ) : scheduled ? (
                 <SendButton
                   size="sm"
                   onClick={() => launchFromComposer('send')}
@@ -4057,7 +4080,12 @@ export default function NewAgentPanel({
                 <SendButton
                   size="sm"
                   onClick={() => launchFromComposer('send')}
-                  disabled={!canLaunch || !extensionReady || !chatHasMessage(prompt) || remoteLaunching}
+                  disabled={
+                    !canLaunch ||
+                    !extensionReady ||
+                    (!chatHasMessage(prompt) && !attachmentHold.busy) ||
+                    remoteLaunching
+                  }
                   // A chat being started on another machine, or in its container, is under way.
                   busy={remoteLaunching}
                   // The static New chat box finds this button in its copy and
