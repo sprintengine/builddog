@@ -26,6 +26,7 @@ import {
   windowStudioState,
 } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
+import { onWindowVisibilityChange } from '../utils/windowActivity'
 import { randomId } from '../../../shared/random-id'
 
 // This window's own client of each other environment's Studio:
@@ -62,7 +63,7 @@ import { randomId } from '../../../shared/random-id'
 // and the gateway's are, so no caller respells by hand.
 
 type EnvironmentApi = Pick<ElectronApi, 'environmentsTicket'> &
-  Partial<Pick<ElectronApi, 'environmentsList' | 'onEnvironmentsChanged' | 'studioWindowTicket'>>
+  Partial<Pick<ElectronApi, 'environmentsList' | 'onEnvironmentsChanged' | 'onComputerWoke' | 'studioWindowTicket'>>
 
 /** The window's own Studio's route: the client the window already holds to it. */
 export const WINDOW_STUDIO_ROUTE = 'local'
@@ -140,6 +141,10 @@ type Registry = {
   held: Map<string, Held>
   /** Stops hearing the environment list; set once the first client is made. */
   unwatch: (() => void) | null
+  /** Whether what makes a waiting connection try again is heard yet; from the first client on. */
+  watchesWakes: boolean
+  /** The routes that the environment list last said are answering. */
+  answering: Set<string>
 }
 
 const registries = new WeakMap<object, Registry>()
@@ -164,7 +169,8 @@ export function configureEnvironmentStudio(api: object, setup: EnvironmentStudio
 
 function registryOf(api: EnvironmentApi): Registry {
   let registry = registries.get(api)
-  if (!registry) registries.set(api, (registry = { held: new Map(), unwatch: null }))
+  if (!registry)
+    registries.set(api, (registry = { held: new Map(), unwatch: null, watchesWakes: false, answering: new Set() }))
   return registry
 }
 
@@ -196,6 +202,15 @@ function listsRoute(entries: readonly EnvironmentEntry[], route: string): boolea
   )
 }
 
+/** Every route of the environments that answer now. */
+function answeringRoutes(entries: readonly EnvironmentEntry[]): Set<string> {
+  return new Set(
+    entries
+      .filter((entry) => entry.connection.state === 'up')
+      .flatMap((entry) => entry.routes.filter(isEnvironmentRoute).map(formatEnvironmentRoute)),
+  )
+}
+
 // Routes that the window reaches and the list leaves out on purpose, each with
 // the listed route that leads to it: the computer of a paired desktop's agents.
 const unlisted = new Map<string, string>()
@@ -210,7 +225,64 @@ export function keepUnlistedRoute(route: string, through: string): () => void {
   return () => unlisted.delete(route)
 }
 
-/** Close the connections of routes the environment list no longer holds. */
+const wakeListeners = new Set<(route: string | null) => void>()
+
+/**
+ * Hear each time that the window is asked to try its machines again: one
+ * route, or every one (null). For what has no connection to wake, because
+ * its first one was never made. Returns the unsubscriber.
+ */
+export function onEnvironmentStudioWake(listener: (route: string | null) => void): () => void {
+  wakeListeners.add(listener)
+  return () => wakeListeners.delete(listener)
+}
+
+/**
+ * Try a route's connection again now, with what a paired desktop carries on
+ * its own, or every route's with none named: one that waits between tries
+ * goes at once, and one that is open is asked whether it still answers.
+ */
+export function wakeEnvironmentStudio(route: string | null = null, api: EnvironmentApi = window.api): void {
+  for (const [held, entry] of registries.get(api)?.held ?? [])
+    if (route === null || held === route || carriedBy(held, route)) wakeHeld(entry)
+  for (const listener of [...wakeListeners]) listener(route)
+}
+
+/** Whether a route goes through the paired desktop that another route reaches. */
+function carriedBy(route: string, desktop: string): boolean {
+  const parsed = parseEnvironmentRoute(route)
+  return parsed?.kind === 'relay' && parsed.via === pairedConnectionOf(desktop)
+}
+
+function wakeHeld(entry: Held, onlyIfAway = false): void {
+  entry.opening.then(
+    (client) => {
+      if (!onlyIfAway || client.state !== 'open') client.wake()
+    },
+    () => undefined,
+  )
+}
+
+/**
+ * Wake every connection when the person is back at the window or the computer
+ * wakes. The client hears the page's own events, but on macOS a page is not
+ * told that its window was hidden or that the screen was locked.
+ */
+function watchWakes(api: EnvironmentApi, registry: Registry): void {
+  if (registry.watchesWakes) return
+  registry.watchesWakes = true
+  const wake = (): void => wakeEnvironmentStudio(null, api)
+  onWindowVisibilityChange((visible) => {
+    if (visible) wake()
+  })
+  api.onComputerWoke?.(wake)
+}
+
+/**
+ * Close the connections of routes the environment list no longer holds, and
+ * wake one whose machine the list says is answering again: this desktop
+ * noticed it before the window's own next try.
+ */
 function watchRoutes(api: EnvironmentApi, registry: Registry): void {
   if (registry.unwatch || !api.onEnvironmentsChanged || !api.environmentsList) return
   const list = api.environmentsList.bind(api)
@@ -222,6 +294,12 @@ function watchRoutes(api: EnvironmentApi, registry: Registry): void {
           if (listsRoute(entries, route) || listsRoute(entries, unlisted.get(route) ?? '')) continue
           close(api, route)
         }
+        const answering = answeringRoutes(entries)
+        for (const [route, entry] of registry.held) {
+          const reached = answering.has(route) ? route : (unlisted.get(route) ?? route)
+          if (answering.has(reached) && !registry.answering.has(reached)) wakeHeld(entry, true)
+        }
+        registry.answering = answering
       },
       () => undefined,
     )
@@ -306,6 +384,7 @@ function open(api: EnvironmentApi, route: string): Held {
   const known = registry.held.get(route)
   if (known) return known
   watchRoutes(api, registry)
+  watchWakes(api, registry)
   const setup = setups.get(api) ?? {}
   const states = new Set<(state: StudioClientState) => void>()
   const tell = (state: StudioClientState): void => {

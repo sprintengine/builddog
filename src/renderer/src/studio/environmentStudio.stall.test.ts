@@ -8,6 +8,7 @@ import { createTicketAuthenticator, framePortStream, mintStudioTicket } from '..
 import { createStudioRpcServer } from '../../../server/rpc/studio-rpc-server'
 import { createFakeAuthenticator, createFakeBackend } from '../../../server/rpc/studio-rpc.test-helper'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
+import { retryEnvironmentRoute } from '../hooks/useEnvironments'
 import { closeEnvironmentStudios, configureEnvironmentStudio, holdEnvironmentStudio } from './environmentStudio'
 import { configureWindowStudio, windowStudioClient } from './windowStudioClient'
 
@@ -15,6 +16,15 @@ import { configureWindowStudio, windowStudioClient } from './windowStudioClient'
 // line that died in silence is replaced, and what makes one that is waiting
 // between tries go at once. The clock is faked, so a slow machine cannot make
 // a healthy line look dead; the frames cross in the event loop's own turns.
+
+const visibility = vi.hoisted(() => new Set<(visible: boolean) => void>())
+vi.mock('../utils/windowActivity', async (original) => ({
+  ...(await original<typeof import('../utils/windowActivity')>()),
+  onWindowVisibilityChange: (listener: (visible: boolean) => void) => {
+    visibility.add(listener)
+    return () => visibility.delete(listener)
+  },
+}))
 
 const cleanups: Array<() => unknown> = []
 afterEach(async () => {
@@ -139,4 +149,81 @@ test('offline, a machine across the network waits for it, and one on this comput
     } else await turns(() => held.state === 'open' && line.dials === 2, `the way back to ${route}`)
     vi.useRealTimers()
   }
+})
+
+/** A window whose connection to mac-mini dropped and now waits out a long backoff, with the machine back. */
+async function waitingOutABackoff() {
+  fakeClock()
+  const far = machine()
+  const heard = { woke: () => {}, changed: () => {} }
+  let connection = 'offline'
+  Object.assign(far.api, {
+    onComputerWoke: (listener: () => void) => ((heard.woke = listener), () => undefined),
+    onEnvironmentsChanged: (listener: () => void) => ((heard.changed = listener), () => undefined),
+    environmentsList: async () => [
+      { routes: [{ kind: 'tailnet', connection: 'c1' }], connection: { state: connection } },
+      { routes: [{ kind: 'tailnet', connection: 'c2' }], connection: { state: 'up' } },
+    ],
+    environmentsRetry: async () => undefined,
+  })
+  const held = await opened(holdEnvironmentStudio({ route: 'tailnet:c1', name: 'mac-mini' }, { api: far.api }).client)
+  far.line.away = true
+  far.drop()
+  await turns(() => held.state === 'reconnecting', 'the drop')
+  vi.spyOn(Math, 'random').mockReturnValue(1)
+  cleanups.push(() => vi.restoreAllMocks())
+  // Long enough away that the wait between tries has grown to its longest.
+  for (let second = 0; second < 90; second++) {
+    vi.advanceTimersByTime(1_000)
+    for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setImmediate(resolve))
+  }
+  far.line.away = false
+  const dials = far.line.dials
+  return {
+    ...far,
+    held,
+    heard,
+    listed: (state: string) => {
+      connection = state
+      heard.changed()
+    },
+    back: async (what: string) => {
+      await turns(() => held.state === 'open', what)
+      assert.equal(far.line.dials, dials + 1)
+    },
+    still: async () => {
+      for (let turn = 0; turn < 50; turn++) await new Promise((resolve) => setImmediate(resolve))
+      assert.equal(far.line.dials, dials)
+    },
+  }
+}
+
+test('a connection waiting out a backoff goes at once when the computer wakes', async () => {
+  const { heard, back } = await waitingOutABackoff()
+  heard.woke()
+  await back('the wake')
+})
+
+test('a connection waiting out a backoff goes at once when the window is seen again', async () => {
+  const { back } = await waitingOutABackoff()
+  for (const seen of [...visibility]) seen(false)
+  for (const seen of [...visibility]) seen(true)
+  await back('the window being seen')
+})
+
+test('a connection waiting out a backoff goes at once when its machine is found answering, and for no other', async () => {
+  const { listed, back, still } = await waitingOutABackoff()
+  listed('offline')
+  await still()
+  listed('up')
+  await back('the machine answering')
+})
+
+test('Reconnect has the window’s own connection try too, not only this computer', async () => {
+  const { api, back, still } = await waitingOutABackoff()
+  vi.stubGlobal('window', { api })
+  await retryEnvironmentRoute('tailnet:c2')
+  await still()
+  await retryEnvironmentRoute('tailnet:c1')
+  await back('Reconnect')
 })

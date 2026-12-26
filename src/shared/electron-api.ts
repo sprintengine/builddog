@@ -208,6 +208,8 @@ export type ElectronApi = {
   onWindowStateChanged: (cb: (state: WindowState) => void) => () => void
   /** Main's word on whether this window is minimized, hidden or behind a locked screen. */
   onWindowHiddenChanged: (cb: (hidden: boolean) => void) => () => void
+  /** The computer woke from sleep: every connection may have died meanwhile. */
+  onComputerWoke: (cb: () => void) => () => void
   onWindowPlacementChanged: (cb: (placement: WindowPlacement) => void) => () => void
   onWindowCloseRequested: (cb: () => void) => () => void
   /**

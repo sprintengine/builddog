@@ -63,6 +63,16 @@ export function sendWindowHidden(win: BrowserWindow): void {
   win.webContents.send('window:hidden-changed', hidden)
 }
 
+/**
+ * Tell a window that the computer woke, so its connections to other machines
+ * are checked now. A window that was on screen when the computer slept, with
+ * no lock, sees nothing change by itself.
+ */
+export function sendComputerWoke(win: BrowserWindow): void {
+  if (win.isDestroyed() || win.webContents.isDestroyed()) return
+  win.webContents.send('window:computer-woke')
+}
+
 export function sendWindowPlacement(win: BrowserWindow): void {
   if (win.isDestroyed()) return
   win.webContents.send('window:placement-changed', getWindowPlacement(win))

@@ -34,6 +34,7 @@ export const windowApi = {
   openExternal: (url) => ipc.invoke('window:open-external', url),
   onWindowStateChanged: (cb) => subscribe('window:state-changed', cb),
   onWindowHiddenChanged: (cb) => subscribe('window:hidden-changed', cb),
+  onComputerWoke: (cb) => subscribe('window:computer-woke', () => cb()),
   onWindowPlacementChanged: (cb) => subscribe('window:placement-changed', cb),
   onWindowCloseRequested: (cb) => subscribe('window:close-requested', () => cb()),
   // The handshake with main, and the acknowledgement that lets main stop

@@ -15,7 +15,7 @@ import {
   movesSessionList,
   type EnvironmentChatSource,
 } from './environmentChats'
-import { WINDOW_STUDIO_ROUTE, type EnvironmentHold } from './environmentStudio'
+import { WINDOW_STUDIO_ROUTE, wakeEnvironmentStudio, type EnvironmentHold } from './environmentStudio'
 
 const session = (workspaceId: string, sessionId = `s-${workspaceId}`): ConversationSessionSummary => ({
   sessionId,
@@ -410,4 +410,32 @@ test('an environment that was first followed by its route takes the name that th
   followEnvironmentChats([{ route: 'ssh:box', name: 'build-box' }], make)
   await settle()
   assert.deepEqual(followedEnvironmentTargets(), [{ route: 'ssh:box', name: 'build-box' }])
+})
+
+test('a machine that was never reached is tried again when the person asks, and not when they ask for another', async () => {
+  const machine = fakeEnvironment('env-box', [session('w-1')])
+  let away = true
+  let dials = 0
+  const source = createEnvironmentChatSource(
+    { route: 'ssh:box', name: 'build-box' },
+    {
+      hold: () => {
+        dials += 1
+        return away ? { ...machine.hold, client: Promise.reject(new Error('Away.')) } : machine.hold
+      },
+      settleMs: 1,
+    },
+  )
+  source.subscribe(() => undefined)
+  await settle()
+  const before = dials
+  away = false
+  wakeEnvironmentStudio('ssh:other', {} as never)
+  await settle()
+  assert.equal(dials, before)
+  wakeEnvironmentStudio('ssh:box', {} as never)
+  await settle()
+  assert.equal(dials, before + 1)
+  assert.equal(source.snapshot().sessions.length, 1)
+  source.close()
 })

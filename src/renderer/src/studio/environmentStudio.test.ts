@@ -111,7 +111,7 @@ test('the chats a held WSL connection lists come back in folders as this compute
 
 test('a route that the list leaves out on purpose keeps its connection while the desktop that carries it is listed', async () => {
   const relay = 'relay:mini.env-agents'
-  const mini = { routes: [{ kind: 'tailnet', connection: 'mini' }] }
+  const mini = { routes: [{ kind: 'tailnet', connection: 'mini' }], connection: { state: 'offline' } }
   let listed: unknown[] = [mini]
   let changed = () => {}
   const closed: string[] = []

@@ -757,6 +757,11 @@ last-known conversation, drawn read only while its machine is not connected, in
 `src/renderer/src/studio/environmentChatSnapshots.ts` (tests beside each). Doc: `docs/conversations.md` ("Remote
 connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automation/tailnet/tailnet-device-reach.test.ts`,
 `tests/cross-client/`.
+The window's connection to each machine is `src/renderer/src/studio/environmentStudio.ts`: how soon a dead line is
+replaced, and `wakeEnvironmentStudio`, by which a connection tries again at once when the window is seen again, the
+computer wakes (`sendComputerWoke` in `src/main/ipc/window-ipc.ts`), the machine is found answering, or the person
+presses Reconnect or Retry (`retryEnvironmentRoute` in `src/renderer/src/hooks/useEnvironments.ts`). Tests:
+`src/renderer/src/studio/environmentStudio.stall.test.ts`.
 
 **The places that the owner's machines share** (every SSH machine, WSL distribution, container made by hand and
 paired machine that a desktop knows, learned by the owner's other devices): the wire in

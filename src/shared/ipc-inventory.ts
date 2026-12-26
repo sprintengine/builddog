@@ -86,6 +86,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'window:at-point': WINDOW('invoke'),
   'window:close': WINDOW('invoke'),
   'window:close-requested': WINDOW('push'),
+  'window:computer-woke': WINDOW('push'),
   'window:confirm-close': WINDOW('invoke'),
   'window:create-workspace-window': WINDOW('invoke'),
   'window:diff-to-chat': WINDOW('invoke'),
