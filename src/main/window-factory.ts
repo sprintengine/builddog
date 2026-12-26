@@ -21,6 +21,8 @@ import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { copy } from '../shared/copy'
 import { spellcheckAllowed } from './spellcheck-policy'
 import { installAppWindowContextMenu } from './app-window-context-menu'
+import { askToLoseUnsavedFiles } from './quit-confirmation-electron'
+import { guardUnsavedFiles } from './unsaved-files'
 import { isFittedToFirstRunSetup } from './first-run-setup-window'
 import { reloadWhenRendererGone } from './renderer-gone'
 import {
@@ -196,6 +198,7 @@ function prepareAppWindow(win: BrowserWindow): void {
   // bootstrap and policy keep the constructors out of reach.)
   win.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   installAppWindowContextMenu(win)
+  guardUnsavedFiles(win, { quitting: () => appQuitInProgress, ask: askToLoseUnsavedFiles })
   guardPrivilegedWindow(win.webContents, appDocument(), (url) => shell.openExternal(url))
 }
 

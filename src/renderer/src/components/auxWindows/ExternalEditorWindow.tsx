@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MonacoEditor from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
+import { setUnsavedFiles } from '../../utils/unsavedFiles'
 import { detectLanguage } from '../../utils/files'
 import {
   isEditorBeingTyped,
@@ -495,6 +496,12 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
     closeTab(activeTab.path)
   }, [activeTab, closeTab, saveBuffer])
 
+  // Closed from its title bar, reloaded, or gone with a quit, the window asks first.
+  useEffect(() => {
+    setUnsavedFiles(tabs.filter((tab) => isDirty(buffers[tab.path])).map((tab) => tab.name))
+  }, [buffers, tabs])
+  useEffect(() => () => setUnsavedFiles([]), [])
+
   // The whole window, however many tabs it holds. Where Escape refuses outright
   // while anything is unsaved, a click on Close is a deliberate choice, so it
   // asks once — naming what would be lost — instead of doing nothing.
@@ -512,6 +519,8 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
       })
       if (!confirmed) return
     }
+    // Answered here, so the window's own guard has nothing left to ask about.
+    setUnsavedFiles([])
     void window.api.windowClose()
   }, [confirmDialog])
 

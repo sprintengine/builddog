@@ -12,8 +12,9 @@ import { RootErrorBoundary } from './components/workspace/RootErrorBoundary'
 import { FirstRunSetupHost } from './components/setup/FirstRunSetupHost'
 import { prepareFirstRunSetup } from './components/setup/firstRunSetup'
 import { loadThirdPartyRendererModules, startMachineDoorsInWindow } from './modules'
-import { launchSettingsReady } from './store/workspaceStore'
+import { launchSettingsReady, useWorkspaceStore } from './store/workspaceStore'
 import { startLayingOutNewChatViews } from './components/workspace/pane/layoutTemplateActions'
+import { followUnsavedEditorFiles } from './utils/unsavedFiles'
 import { reportBuildStamp } from './utils/buildStamp'
 import { isBenignRendererError } from './utils/rendererErrors'
 import { bindAltClickLinks } from './utils/altClickLinks'
@@ -188,6 +189,10 @@ const isDiagnosticsWindow = searchParams.get('view') === 'diagnostics'
 // Auxiliary windows (diff viewer, external file editor) mount a dedicated root —
 // no workspace shell, no third-party module boot — branching on `?aux=<kind>`.
 const auxWindowKind = searchParams.get('aux')
+
+// Unsaved edits are asked about before this window goes (utils/unsavedFiles.ts).
+// The file editor's window keeps its files itself, and says which.
+if (auxWindowKind !== 'file') followUnsavedEditorFiles(useWorkspaceStore)
 
 if (isDiagnosticsWindow) {
   renderRoot(

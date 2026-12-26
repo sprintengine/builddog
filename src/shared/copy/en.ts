@@ -3014,6 +3014,17 @@ export const en = {
       quit2: 'Quit',
       cancel: 'Cancel',
     },
+    // src/main/unsaved-files.ts, and the quit question
+    unsavedFiles: {
+      willBeLost: (count: number, list: string) =>
+        count === 1
+          ? `${list} has changes you haven’t saved. They will be lost.`
+          : `${count} files have changes you haven’t saved: ${list}. They will be lost.`,
+      close: { question: 'Close without saving?', goAhead: 'Close without saving' },
+      reload: { question: 'Reload without saving?', goAhead: 'Reload without saving' },
+      update: { question: 'Restart to update without saving?', goAhead: 'Restart without saving' },
+      saveThenUpdate: 'Save your files, then restart to update.',
+    },
     // src/main/quit-confirmation-store.ts
     quitConfirmationStore: {
       quitConfirmationSettingNotPersisted: 'Quit confirmation setting not saved',

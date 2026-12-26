@@ -1159,6 +1159,12 @@ a Markdown file drawn a part at a time, there, in the editor window and in a Doc
 `src/renderer/src/utils/editorFileSave.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
 `src/main/automation/editor-tools.test.ts`.
 
+**Unsaved files** (asked about before a window that holds some is closed or reloaded, and before a quit or a
+restart to update): each window says which it holds, `src/renderer/src/utils/unsavedFiles.ts`; the desktop app's
+main process asks, `src/main/unsaved-files.ts`, and names them in the quit question, `src/main/quit-confirmation.ts`.
+A browser tab shows the browser's own question. Tests: `src/renderer/src/utils/unsavedFiles.test.ts`,
+`src/main/unsaved-files.test.ts`, `src/main/quit-confirmation.test.ts`.
+
 **Editor window** (a file beside its folder's tree, in a window of its own): `src/renderer/src/components/auxWindows/ExternalEditorWindow.tsx`,
 its tree `src/renderer/src/components/auxWindows/EditorFileTree.tsx`, opened by
 `src/renderer/src/utils/openFileSurface.ts`. **Open file…** (any one file on this computer, in a workspace or not; the

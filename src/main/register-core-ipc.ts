@@ -4,6 +4,7 @@ import type { IpcMain, WebContents } from 'electron'
 import { registerAppearanceIpc } from './ipc/appearance-ipc'
 import { registerBackgroundModeIpc } from './ipc/background-mode-ipc'
 import { registerWorkingChatsIpc } from './ipc/working-chats-ipc'
+import { registerUnsavedFilesIpc } from './unsaved-files'
 import { registerQuitConfirmationIpc } from './ipc/quit-confirmation-ipc'
 import { registerAgentNotificationsIpc } from './ipc/agent-notifications-ipc'
 import { registerAgentBrowserToolsIpc } from './ipc/agent-browser-tools-ipc'
@@ -167,6 +168,7 @@ export function registerCoreIpc(
   registerBackgroundModeIpc(ipcMain, services.backgroundModeStore)
   registerWorkingChatsIpc(ipcMain, services.workingChats)
   registerQuitConfirmationIpc(ipcMain, services.quitConfirmationStore)
+  registerUnsavedFilesIpc(ipcMain)
   registerAgentNotificationsIpc(ipcMain, services.agentNotificationsStore)
   registerAgentBrowserToolsIpc(ipcMain, services.agentBrowserToolsStore, () => {
     void services.desktopShell?.refreshToolsets()
