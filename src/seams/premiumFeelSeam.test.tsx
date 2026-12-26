@@ -504,6 +504,9 @@ test('premiumFeelSeam', async () => {
       rowFor: (name: string) => Element | null
       unmount: () => Promise<void>
     }> {
+      // The window keeps the last answer between visits; each check here is a first visit.
+      const { resetForgeTools } = await import('../renderer/src/components/settings/useForgeTools')
+      resetForgeTools()
       const container = dom.window.document.createElement('div')
       dom.window.document.body.appendChild(container)
       const root = createRoot(container)

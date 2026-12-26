@@ -959,7 +959,7 @@ test('workspacesSlice', async () => {
   assert.equal(nameOf(buttonNamedId), 'Chat 63')
   assert.notEqual(lockedOf(buttonNamedId), true, 'an app-minted "Chat N" name starts unlocked')
   useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(buttonNamedId, 'have a look at all the chat titles')
-  assert.equal(nameOf(buttonNamedId), 'Have a look at all the', 'the first prompt names a button-created chat')
+  assert.equal(nameOf(buttonNamedId), 'Have a look at all…', 'the first prompt names a button-created chat')
   assert.equal(lockedOf(buttonNamedId), true)
 
   // A workspace created WITH a name is locked from birth.
