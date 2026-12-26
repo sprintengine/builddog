@@ -2062,23 +2062,23 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleStashDrop = async (entry: GitStashEntry) => {
     if (!repoRoot) return
+    const message = entry.message || appCopy.panels.gitPanel.stashedChanges
     const confirmed = await dialog.confirm({
-      title: appCopy.panels.gitPanel.drop(entry.ref),
+      title: appCopy.panels.gitPanel.deleteThisStash,
       body: (
         <>
-          {appCopy.panels.gitPanel.deletesTheStash}
-          {entry.message}
-          {appCopy.panels.gitPanel.thisCanTBeUndone2}
+          <p>{appCopy.panels.gitPanel.stashNamed(message, entry.branch)}</p>
+          <p className="mt-2">{appCopy.panels.gitPanel.deletingAStashIsFinal}</p>
         </>
       ),
-      confirmLabel: appCopy.panels.gitPanel.dropStash,
+      confirmLabel: appCopy.panels.gitPanel.deleteStash,
       tone: 'danger',
     })
     if (!confirmed) return
     await runAction(
-      appCopy.panels.gitPanel.droppingStash,
+      appCopy.panels.gitPanel.deletingStash,
       () => gitApi.dropGitStash(repoRoot, entry.index, entry.hash),
-      appCopy.panels.gitPanel.dropped(entry.ref),
+      appCopy.panels.gitPanel.deletedStash(message),
     )
   }
 
@@ -3015,9 +3015,9 @@ function StashList({
                     tone="danger"
                     onClick={() => onDrop(entry)}
                     disabled={Boolean(busy)}
-                    aria-label={appCopy.panels.gitPanel.drop2(entry.ref)}
+                    aria-label={appCopy.panels.gitPanel.delete3(entry.ref)}
                   >
-                    {appCopy.panels.gitPanel.drop3}
+                    {appCopy.panels.gitPanel.delete4}
                   </GhostButton>
                 </Tooltip>
               </div>

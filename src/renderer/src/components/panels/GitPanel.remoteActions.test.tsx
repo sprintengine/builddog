@@ -14,6 +14,8 @@ let endPush: (result: unknown) => void = () => {}
 let pushId: string | undefined
 const stops: string[] = []
 let pulls = 0
+const STASH = { ref: 'stash@{0}', hash: 'abc', index: 0, branch: 'main', message: 'Half of the parser', createdAt: 1 }
+const droppedStashes: string[] = []
 const answers: Record<string, unknown> = {
   platform: 'linux',
   getGitRepoRoot: async (path: string) => path,
@@ -26,12 +28,16 @@ const answers: Record<string, unknown> = {
     behind: 2,
     branches: [{ name: 'main', current: true, upstream: 'origin/main' }],
   }),
-  listGitStashes: async (repoRoot: string) => ({ repoRoot, stashes: [], updatedAt: 1 }),
+  listGitStashes: async (repoRoot: string) => ({ repoRoot, stashes: [STASH], updatedAt: 1 }),
   getGitCommitGraph: async () => ({ commits: [], refs: [], totalCount: 0, hasMore: false }),
   listGitWorktrees: async () => ({ ok: false, message: '' }),
   pushGitBranch: (_repoRoot: string, actionId?: string) => {
     pushId = actionId
     return new Promise((resolve) => (endPush = resolve))
+  },
+  dropGitStash: async (_repoRoot: string, _index: number, hash: string) => {
+    droppedStashes.push(hash)
+    return { ok: true, stdout: '', stderr: '', message: null }
   },
   getGitWorkingChats: async () => [{ workspaceId: 'w2', name: 'Fix the build' }],
   pullGitBranchWithStash: async () => {
@@ -138,6 +144,23 @@ test('a pull asks first, by name, when a chat is working in the folder', async (
     await act(async () => button(words.pullAnyway)!.click())
     await settle()
     assert.equal(pulls, 1)
+  } finally {
+    close()
+  }
+})
+
+test('deleting a stash is asked about by what the person called it', async () => {
+  const { host, button, close } = await open()
+  try {
+    await act(async () => host.querySelector<HTMLElement>('[role="tab"][aria-label^="Stashes"]')!.click())
+    await act(async () => button(words.delete3('stash@{0}'))!.click())
+    const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]')!
+    assert.match(dialog.textContent ?? '', /“Half of the parser”, from main\./)
+    assert.doesNotMatch(dialog.textContent ?? '', /stash@/)
+    await act(async () => button(words.deleteStash)!.click())
+    await settle()
+    assert.deepEqual(droppedStashes, ['abc'])
+    assert.match(host.textContent ?? '', /Deleted “Half of the parser”\./)
   } finally {
     close()
   }
