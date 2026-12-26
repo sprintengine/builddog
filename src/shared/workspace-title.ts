@@ -227,6 +227,19 @@ export function stripInjectedFragments(prompt: string): string {
     .trim()
 }
 
+/** `[words](address)`, which is read as its words. */
+const MARKDOWN_LINK = /\[([^\]\n]+)\]\([^)\s]+\)/g
+
+// not-copy: words that a person types, matched at the end of a title that was cut short
+const TRAILING_SMALL_WORDS = /(?:\s+(?:a|an|and|as|at|by|for|from|in|into|is|of|on|or|that|the|to|with))+$/i
+
+/** What a pasted link is called in a title: "app#12" for a pull request or an issue, else its site. */
+function linkName(url: string): string {
+  const change = /\/([\w.-]+)\/(?:-\/)?(?:pull|issues|merge_requests)\/(\d+)/.exec(url)
+  if (change) return `${change[1]}#${change[2]}`
+  return /^https?:\/\/(?:www\.)?([\w-]+(?:\.[\w-]+)+)/i.exec(url)?.[1] ?? ' '
+}
+
 /**
  * A few words naming what `prompt` is about, or `null` when the prompt carries
  * no usable topic — an empty prompt, one that was nothing but an app-injected
@@ -240,8 +253,10 @@ export function deriveWorkspaceTitle(prompt: string): string | null {
   if (typeof prompt !== 'string') return null
 
   // A quote is read as its passage and comment, never its token.
-  const stripped = stripInjectedFragments(quotesToInlineText(prompt))
-  if (!stripped) return null
+  const said = quotesToInlineText(prompt).replace(MARKDOWN_LINK, '$1')
+  // Nothing but links and files is no topic; beside words, a link is part of them.
+  if (!stripInjectedFragments(said)) return null
+  const stripped = stripInjectedFragments(said.replace(INJECTED_FRAGMENT_PATTERNS.url, linkName))
 
   // First sentence only. A prompt's opening sentence is the request; what
   // follows is qualification, and folding it in makes the title longer without
@@ -260,14 +275,17 @@ export function deriveWorkspaceTitle(prompt: string): string | null {
   core = core.trim()
   if (!core) return null
 
-  const words = core.split(/\s+/).filter(Boolean).slice(0, MAX_TITLE_WORDS)
+  const every = core.split(/\s+/).filter(Boolean)
+  const words = every.slice(0, MAX_TITLE_WORDS)
   if (words.length === 0) return null
 
   let title = words.join(' ')
-  if (title.length > MAX_WORKSPACE_TITLE_LENGTH) {
+  let cutShort = every.length > words.length
+  if (title.length > MAX_WORKSPACE_TITLE_LENGTH - (cutShort ? 1 : 0)) {
+    cutShort = true
     // Break on a word boundary rather than mid-word; fall back to a hard cut
     // when the very first word is longer than the cap.
-    const cut = sliceWhole(title, MAX_WORKSPACE_TITLE_LENGTH)
+    const cut = sliceWhole(title, MAX_WORKSPACE_TITLE_LENGTH - 1)
     const lastSpace = cut.lastIndexOf(' ')
     title = lastSpace > MIN_TITLE_LENGTH ? cut.slice(0, lastSpace) : cut
   }
@@ -275,6 +293,8 @@ export function deriveWorkspaceTitle(prompt: string): string | null {
   // Trailing punctuation left by the word/character caps, and the commas that
   // survive a clause break.
   title = title.replace(/[\s,;:.\-–—]+$/, '').trim()
+  // Cut short, it ends on a word that says something, with a mark that more was said.
+  if (cutShort) title = title.replace(TRAILING_SMALL_WORDS, '').replace(/[\s,;:.\-–—]+$/, '')
 
   // A title needs a letter in it: a residue of digits and symbols is not a name.
   if (title.length < MIN_TITLE_LENGTH || !/[a-z]/i.test(title)) return null
@@ -282,5 +302,5 @@ export function deriveWorkspaceTitle(prompt: string): string | null {
   // Sentence case only — the first character is lifted, and the rest is left
   // exactly as typed so identifiers survive ("git stash", "OAuth", "useEffect").
   // Title-casing every word would corrupt them.
-  return title.charAt(0).toUpperCase() + title.slice(1)
+  return `${title.charAt(0).toUpperCase()}${title.slice(1)}${cutShort ? '…' : ''}`
 }
