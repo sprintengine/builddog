@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import assert from 'node:assert/strict'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, test } from 'vitest'
 
 import { followEnvironmentChats, followedEnvironmentChats } from '../../../studio/environmentChats'
@@ -7,7 +9,9 @@ import { fakePairedStudios, PAIRED_STUDIO_CAPABILITIES } from '../../../studio/e
 import { StudioError } from '../../../../../../packages/client-runtime/src/public'
 import { useToastStore } from '../../../store/toastStore'
 import { subscribeChatLinkOpenRequest } from './environmentChatOpenRequest'
+import { ConfirmActionHost } from '../../actions/confirmAction'
 import {
+  askToMoveChat,
   chatTransferKey,
   chatTransferMachines,
   keepTransferredChat,
@@ -77,7 +81,12 @@ async function setup() {
     { route: 'tailnet:c3', name: 'build-box' },
   ])
   for (const source of followedEnvironmentChats()) source.subscribe(() => undefined)
-  await until(() => chatTransferMachines(chat)?.length === 1 && studio.calls.some((call) => call.connectionId === 'c3'))
+  await until(
+    () =>
+      chatTransferMachines(chat)?.length === 2 &&
+      chatTransferMachines(chat)![0]!.project !== null &&
+      studio.calls.some((call) => call.connectionId === 'c3'),
+  )
   return studio
 }
 const asked = (studio: Awaited<ReturnType<typeof setup>>) =>
@@ -86,9 +95,13 @@ const asked = (studio: Awaited<ReturnType<typeof setup>>) =>
   )
 afterEach(() => followEnvironmentChats([]))
 
-test('only a connected machine with the repository is offered, and the chat opens there when it was in front', async () => {
+test('a machine without the repository says why it cannot be picked, and the chat opens there when it was in front', async () => {
   const studio = await setup()
-  const [machine] = chatTransferMachines(chat)!
+  const [machine, other] = chatTransferMachines(chat)!
+  assert.deepEqual(
+    [other!.route, other!.project, other!.unavailable],
+    ['tailnet:c3', null, 'Doesn’t have this project'],
+  )
   assert.deepEqual({ route: machine!.route, project: machine!.project }, { route: 'tailnet:c2', project: 'p2' })
   const opened: unknown[] = []
   const stop = subscribeChatLinkOpenRequest((link) => opened.push(link))
@@ -137,6 +150,15 @@ test('a refusal says why and gives the chat back, and a move that was cut short 
   assert.equal(asked(studio).at(-1), 'c1 cancel')
   assert.equal(useToastStore.getState().toasts[0]?.description, 'The branch has other commits there.')
 
+  // The failure offers the move again, and takes its own toast down as it does.
+  const [refusal] = useToastStore.getState().toasts
+  assert.equal(refusal!.actions?.[0]?.label, 'Try again')
+  studio.calls.length = 0
+  refusal!.actions![0]!.run()
+  assert.ok(!useToastStore.getState().toasts.some((toast) => toast.id === refusal!.id))
+  await until(() => asked(studio).at(-1) === 'c1 cancel')
+  await until(() => Object.keys(useChatTransferStore.getState().running).length === 0)
+
   const transfer = {
     state: 'moving' as const,
     transferId: ID,
@@ -151,4 +173,25 @@ test('a refusal says why and gives the chat back, and a move that was cut short 
   resumeTransfer(chat, 'Fix it', transfer)
   await until(() => asked(studio).at(-1) === 'c1 finish')
   await until(() => useToastStore.getState().toasts.some((toast) => toast.actions?.[0]?.id === 'open'))
+})
+
+test('a move is asked about first: what goes along, and nothing starts before the yes', async () => {
+  const studio = await setup()
+  const [machine] = chatTransferMachines(chat)!
+  const host = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(host)
+  await act(async () => root.render(createElement(ConfirmActionHost)))
+  let answer!: Promise<boolean>
+  await act(async () => {
+    answer = askToMoveChat(chat, 'Fix it', { ...machine!, name: 'mac-mini' })
+  })
+  assert.match(document.body.textContent!, /Continue “Fix it” on mac-mini\?.*uncommitted changes go to mac-mini/su)
+  assert.deepEqual(asked(studio), [])
+  await act(async () => {
+    ;[...document.querySelectorAll('button')].find((each) => each.textContent === 'Move to mac-mini')!.click()
+    await answer
+  })
+  await until(() => asked(studio).at(-1) === 'c1 finish')
+  await act(async () => root.unmount())
+  host.remove()
 })

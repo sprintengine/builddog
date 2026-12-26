@@ -52,6 +52,7 @@ import {
   SkillMark,
   Tooltip,
   EmptyState,
+  OutlineButton,
   LoadingLine,
   MenuNotice,
 } from '../../ui'
@@ -383,7 +384,7 @@ export function ChatSkillsCard({
                 {words.mcpServers}
               </LinkButton>
             ) : null}
-            {onAddSkills ? (
+            {onAddSkills && skills.length > 0 ? (
               <LinkButton ink="quiet" onClick={onAddSkills} className="shrink-0 text-meta">
                 {words.addSkills}
               </LinkButton>
@@ -418,7 +419,19 @@ export function ChatSkillsCard({
           {loading && empty ? <LoadingLine place="menu" label={words.reading} /> : null}
           {error && empty ? <MenuNotice onRetry={onRetry}>{words.couldNotRead(error)}</MenuNotice> : null}
           {!loading && !error && empty ? (
-            <EmptyState density="menu" title={query.trim() ? words.noMatch(query.trim()) : words.none} />
+            query.trim() || !onAddSkills ? (
+              <EmptyState density="menu" title={query.trim() ? words.noMatch(query.trim()) : words.none} />
+            ) : (
+              <EmptyState
+                density="list"
+                title={words.none}
+                action={
+                  <OutlineButton size="sm" onClick={onAddSkills}>
+                    {words.addSkills}
+                  </OutlineButton>
+                }
+              />
+            )
           ) : null}
           <div id={listId} role="listbox" aria-label={words.cardLabel} className="flex flex-col">
             {card.groups.map((group) => {
@@ -434,7 +447,7 @@ export function ChatSkillsCard({
                   {card.groups.length > 1 ? (
                     <div className="px-2 pb-0.5 pt-1.5 text-micro text-[color:var(--text-subtle)]">{title}</div>
                   ) : null}
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-1">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-1">
                     {group.skills.map((skill) => {
                       const index = flat.indexOf(skill)
                       return (

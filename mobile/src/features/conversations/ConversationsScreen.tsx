@@ -929,6 +929,9 @@ export function ConversationsScreen({
         {transferRow && transferTo?.length === 0
           ? [<Text key="none" style={styles.empty}>{appCopy.workspace.sidebar.chatMenuTooltips.noOtherMachineHasIt}</Text>]
           : null}
+        {transferRow && transferTo?.length ? (
+          <Text style={styles.empty}>{appCopy.panels.agentChat.chatTransfer.whatMovesTo}</Text>
+        ) : null}
         {transferRow && transferTo
           ? transferTo.map((machine) => (
               <SheetOption

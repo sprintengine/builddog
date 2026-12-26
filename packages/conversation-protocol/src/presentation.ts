@@ -172,9 +172,11 @@ export function presentToolItem(
     case 'file_write':
       title = `${verb} ${basename(path || legacy) || 'file'}`
       break
-    case 'search':
-      title = `${verb} for “${read(input, 'pattern', 'query') || legacy}”`
+    case 'search': {
+      const sought = read(input, 'pattern', 'query') || legacy
+      title = sought ? `${verb} for “${sought}”` : verb
       break
+    }
     case 'list':
       title = `${verb} ${read(input, 'path', 'directory') || legacy || 'files'}`
       break

@@ -1,7 +1,8 @@
-// The composer tray's rows for the messages a person scheduled into this chat:
-// when each goes out, and the message on one line. Send now sends it at once,
-// Edit takes it back into the composer (still set for its time), Delete lets
-// it go. One the chat refused says why, with Retry. The chat's server keeps
+// The rows for the messages a person scheduled into this chat. Each is drawn as
+// a queued message is (`queuedTurnBubble.tsx`), since both are a message that
+// waits: when it goes out, then the message on one line. Send now sends it at
+// once, a click on the message takes it back into the composer (still set for
+// its time), its × lets it go. One the chat refused says why, with Retry. The chat's server keeps
 // them and sends them; the rows draw what it says it keeps for the chat
 // (`scheduled` frames, `conversation.scheduled`), and each button asks it.
 
@@ -10,11 +11,8 @@ import { type JSX } from 'react'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import type { ScheduledMessage, ScheduledMessageCarries } from '../../../../../shared/scheduled-messages'
 import { ScheduleGlyph } from '../../AppIcons'
-import { GhostButton, Tooltip, TruncatedText } from '../../ui'
 import { sendTimeFromNow, sendTimeWords } from '../../workspace/agentComposer/schedule/sendTime'
-import { ComposerTrayRow } from './composerTray'
-import { heldMessageCarries } from './queuedTurnBubble'
-import { quotesToInlineText } from '../../../../../shared/chat-quotes'
+import { heldMessageCarries, QueuedMessageRowView, type QueuedMessageRow } from './queuedTurnBubble'
 import { copy } from '../../../../../shared/copy'
 import { formatDateTime } from '../../../utils/clockFormat'
 
@@ -65,71 +63,41 @@ export function ScheduledMessageRowList<Message extends ScheduledMessageView>({
   // A minute's resolution: "Today 3:00 PM" turns into "Tomorrow" at midnight.
   const now = useRelativeNow(30_000, messages.length > 0)
   if (messages.length === 0) return null
+  const words = copy.panels.agentChat.scheduledMessages
   return (
     <>
       {messages.map((message) => {
         const failed = message.failure !== undefined
         const fromNow =
           !failed && !message.sending && !message.waitingSince ? sendTimeFromNow(message.sendAt, now) : null
-        return (
-          <ComposerTrayRow
-            key={message.id}
-            tone={failed ? 'warn' : 'neutral'}
-            role="group"
-            ariaLabel={copy.panels.agentChat.scheduledMessages.scheduledMessage}
-            glyph={failed ? undefined : <ScheduleGlyph className="icon-sm shrink-0 text-[color:var(--text-subtle)]" />}
-            actions={
-              message.sending ? null : (
-                <>
-                  <GhostButton size="xs" onClick={() => onSendNow(message)}>
-                    {failed
-                      ? copy.panels.agentChat.scheduledMessages.retry
-                      : copy.panels.agentChat.scheduledMessages.sendNow}
-                  </GhostButton>
-                  <Tooltip content={copy.panels.agentChat.scheduledMessages.takeItBackIntoThe} placement="top">
-                    <GhostButton size="xs" onClick={() => onEdit(message)}>
-                      {copy.panels.agentChat.scheduledMessages.edit}
-                    </GhostButton>
-                  </Tooltip>
-                  <GhostButton size="xs" onClick={() => onDelete(message)}>
-                    {copy.panels.agentChat.scheduledMessages.delete}
-                  </GhostButton>
-                </>
-              )
-            }
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              {fromNow ? (
-                <Tooltip
-                  content={
-                    machineName
-                      ? copy.panels.agentChat.scheduledMessages.sentBy(formatDateTime(message.sendAt), machineName)
-                      : formatDateTime(message.sendAt)
-                  }
-                  placement="top"
-                >
-                  <span className="shrink-0" aria-label={`${scheduledMessageStatus(message, now)}, ${fromNow}`}>
-                    {scheduledMessageStatus(message, now)}
-                  </span>
-                </Tooltip>
-              ) : (
-                <span className="shrink-0">{scheduledMessageStatus(message, now)}</span>
-              )}
-              {/* A held message a paired machine handed over says what it
-                  carries beside its words, which this machine keeps for it. */}
-              {'carries' in message && message.carries ? (
-                <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">
-                  {heldMessageCarries(message.carries as ScheduledMessageCarries)}
-                </span>
-              ) : null}
-              <TruncatedText
-                as="span"
-                text={quotesToInlineText(message.text)}
-                className="min-w-0 text-meta italic text-[color:var(--text-muted)]"
-              />
-            </span>
-          </ComposerTrayRow>
-        )
+        const when = formatDateTime(message.sendAt)
+        const row: QueuedMessageRow = {
+          id: message.id,
+          name: words.scheduledMessage,
+          glyph: <ScheduleGlyph className="icon-sm shrink-0 text-[color:var(--text-subtle)]" />,
+          text: message.text,
+          attachments: [],
+          // A held message a paired machine handed over says what it carries
+          // beside its words, which this machine keeps for it.
+          carries:
+            'carries' in message && message.carries
+              ? heldMessageCarries(message.carries as ScheduledMessageCarries)
+              : null,
+          status: scheduledMessageStatus(message, now),
+          ...(fromNow ? { statusHint: `${machineName ? words.sentBy(when, machineName) : when} · ${fromNow}` } : {}),
+          failed,
+          sendNow: message.sending
+            ? null
+            : {
+                kind: 'steer',
+                label: failed ? words.retry : words.sendNow,
+                hint: failed ? words.tryToSendItAgain : words.sendItWithoutWaiting,
+                disabled: false,
+              },
+          onSendNow: () => onSendNow(message),
+          ...(message.sending ? {} : { onEdit: () => onEdit(message), onRemove: () => onDelete(message) }),
+        }
+        return <QueuedMessageRowView key={message.id} row={row} />
       })}
     </>
   )

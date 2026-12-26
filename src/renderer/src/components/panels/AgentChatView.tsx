@@ -154,7 +154,6 @@ import { useChatEditorShown } from './agentChat/chatEditorShown'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
 import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
-import { StopGlyph } from './agentChat/stopGlyph'
 import {
   recalledConversationScroll,
   rememberConversationScroll,
@@ -305,6 +304,7 @@ import {
   END_FOLLOW_TRIGGERS,
   CARD_CLEAR_CLASS,
   FLOAT_CLEAR_BOTTOM_CLASS,
+  sentMessageFallsInView,
   sentMessageRestOffset,
   useFloatClearance,
   FLOAT_OVER_FOOT_CLASS,
@@ -411,7 +411,13 @@ import { PendingFirstMessage } from './agentChat/pendingFirstMessage'
 import { withRequestedTurn, type RequestedTurnRowCache } from './agentChat/requestedTurnRow'
 import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { useLasting } from '../../hooks/useLasting'
-import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
+import {
+  ComposerContextMenu,
+  ComposerSendButton,
+  ComposerStopButton,
+  STOP_PRESS_GUARD_MS,
+  type ComposerMenuState,
+} from './agentChat/composerControls'
 import { DictationButton } from './agentChat/dictation/DictationButton'
 import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 import { useAttachmentHold } from './agentChat/useAttachmentHold'
@@ -476,6 +482,8 @@ const WORKTREE_NOT_BACK = appCopy.panels.agentChatView.couldntRestoreThisChatsWo
 // news repeated as though they were reporting it.
 // not-copy: this is the message that Retry sends to the agent as its input, so it is a prompt.
 const RETRY_AFTER_STUDIO_NOTICE = 'Continue.'
+/** How long Stop says "Stopping…" for a turn that goes on, before it can be pressed again. */
+const STOP_HEARD_MS = 8_000
 
 // Stable empty-catalog reference: returned for any provider whose live catalog
 // has not loaded so effects keyed on the derived list do not re-run each render.
@@ -1131,6 +1139,7 @@ function ConversationChatBodyAt({
   const firstVisibleRowRef = useRef<string | undefined>(scrollMemoryRef.current?.rowId)
   const pendingUserScrollIdRef = useRef<string | null>(null)
   const [anchoredUserId, setAnchoredUserId] = useState<string | null>(null)
+  const sentFallsInViewRef = useRef<{ id: string; inView: boolean } | null>(null)
   const chromeRef = useRef<TimelineChrome | null>(null)
   const composerRef = useRef<ComposerFieldHandle | null>(null)
   // The caret is kept in a ref, so that an arrow key or a click in the field
@@ -1396,8 +1405,17 @@ function ConversationChatBodyAt({
       sending,
       requestedTurnRowRef,
       waitingOn,
+      projection.awaitingApproval,
     )
-  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn, residentThread])
+  }, [
+    projection.entries,
+    projection.activeTurn,
+    projection.awaitingApproval,
+    turnRequestedAt,
+    sending,
+    waitingOn,
+    residentThread,
+  ])
   // Dog, when he is turned on, sits at the transcript's foot, and the turn's
   // status line stands to his right there (`TranscriptDogRow`). So the status
   // line is not a row of the list while he is shown: the foot is as tall with
@@ -1820,6 +1838,7 @@ function ConversationChatBodyAt({
     if (index < 0) return
     pendingUserScrollIdRef.current = null
     setAnchoredUserId(id)
+    if (sentFallsInViewRef.current?.id === id && sentFallsInViewRef.current.inView) return
     atBottomRef.current = false
     // It rests a sixth of the way down the pane, not against its top edge
     // (transcriptEnds.ts); the trailing space below is sized for the same place.
@@ -2944,14 +2963,16 @@ function ConversationChatBodyAt({
   )
 
   const interrupt = useCallback(async () => {
-    if (!sessionId || pending === 'stopping') return
+    if (!sessionId || pending === 'stopping') return false
     setPending('stopping')
     try {
       const result = await transport.interrupt({ sessionId })
       // A session that is gone has nothing running to stop.
       if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
+      return result.ok
     } catch (err) {
       setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotInterruptTheTurn))
+      return false
     } finally {
       setPending(null)
     }
@@ -2959,7 +2980,25 @@ function ConversationChatBodyAt({
   // The person's Stop, which also holds what waits in the queue: the server
   // holds its own part, and one still on its way there comes back to the queue
   // here. "Stop and send" is `interrupt` alone.
+  const stopPressedAtRef = useRef(0)
+  // A click of the pointer only: a key press on the button is no second click.
+  const isSecondStopClick = (event: React.MouseEvent) =>
+    event.detail > 0 && Date.now() - stopPressedAtRef.current < STOP_PRESS_GUARD_MS
+  // The runtime answers a stop before the turn has ended. Until it has, Stop says
+  // that it was heard; an agent that goes on regardless can be told again.
+  const [stopHeard, setStopHeard] = useState(false)
+  useEffect(() => {
+    if (!stopHeard) return
+    if (!projection.activeTurn) {
+      setStopHeard(false)
+      return
+    }
+    const timer = window.setTimeout(() => setStopHeard(false), STOP_HEARD_MS)
+    return () => window.clearTimeout(timer)
+  }, [stopHeard, projection.activeTurn])
+  const stopping = pending === 'stopping' || stopHeard
   const stopResponding = () => {
+    stopPressedAtRef.current = Date.now()
     const takenBack = [...notLeftRef.current]
     notLeftRef.current.clear()
     if (takenBack.length) {
@@ -2967,7 +3006,10 @@ function ConversationChatBodyAt({
       setQueuedTurns((current) => [...takenBack, ...current])
     }
     if (takenBack.length || queuedTurns.length) setQueueHeld(true)
-    void interrupt()
+    setStopHeard(true)
+    void interrupt().then((heard) => {
+      if (!heard) setStopHeard(false)
+    })
   }
 
   // One agent stopped from its lane, leaving the chat and its turn running.
@@ -3496,6 +3538,7 @@ function ConversationChatBodyAt({
   const sendTurnRef = useRef(sendTurn)
   sendTurnRef.current = sendTurn
   const compactFromCard = useCallback(() => void sendTurnRef.current('/compact'), [])
+  const continueTurn = useCallback(() => void sendTurnRef.current(RETRY_AFTER_STUDIO_NOTICE), [])
   // Settings ▸ Agents opens on the machine the chat runs on (a WSL
   // distribution's list, not this PC's), which may not be the one it last showed.
   const openAgentSettingsForChat = useCallback(
@@ -4830,6 +4873,7 @@ function ConversationChatBodyAt({
           latestTurnId,
           retryTurnId: lastFailedTurnId,
           onRetry: retry,
+          onContinue: continueTurn,
           retryDisabled: composerDisabled,
           onSignIn,
           signInFlow,
@@ -4953,7 +4997,20 @@ function ConversationChatBodyAt({
   // the scroll effect runs. Otherwise a send from scrollback is clamped to the
   // old scroll range and leaves the new prompt at the bottom.
   const effectiveAnchorId = pendingUserScrollIdRef.current ?? anchoredUserId
-  const anchorUserIndex = effectiveAnchorId ? timelineRows.findIndex((row) => row.id === effectiveAnchorId) : -1
+  const sentUserIndex = effectiveAnchorId ? timelineRows.findIndex((row) => row.id === effectiveAnchorId) : -1
+  // Decided once, from the rows that were there as it was sent: a step unfolded
+  // later must not lift the message.
+  if (effectiveAnchorId && sentUserIndex >= 0 && sentFallsInViewRef.current?.id !== effectiveAnchorId) {
+    const list = listRef.current?.getState()
+    const before = sentUserIndex - 1
+    // A list that has not been laid out yet has no height to go by.
+    const end = list?.scrollLength && before >= 0 ? list.positionAtIndex(before) + list.sizeAtIndex(before) : 0
+    sentFallsInViewRef.current = {
+      id: effectiveAnchorId,
+      inView: Number.isFinite(end) && sentMessageFallsInView(end, list?.scrollLength),
+    }
+  }
+  const anchorUserIndex = sentFallsInViewRef.current?.inView ? -1 : sentUserIndex
   // Room enough below for the sent message to come to rest a sixth of the way
   // down, where the scroll to it puts it.
   const anchorUserOffset = anchorUserIndex >= 0 ? sentMessageRestOffset(listRef.current?.getState().scrollLength) : 0
@@ -5994,6 +6051,7 @@ function ConversationChatBodyAt({
                 onQueryChange={chatFind.setQuery}
                 status={chatFind.status}
                 hasMatches={chatFind.hasMatches}
+                underBand
                 onNext={chatFind.findNext}
                 onPrevious={chatFind.findPrevious}
                 onClose={chatFind.close}
@@ -6028,7 +6086,7 @@ function ConversationChatBodyAt({
               // A selection of the conversation copies as the markdown it was
               // rendered from; anything else is the browser's to copy.
               onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
-              className="relative min-h-0 flex-1"
+              className="transcript-under-band relative min-h-0 flex-1"
             >
               {/* A long-lived agent's thread can leave no rows from a page of turns in which it only
                   worked. The list stays then, so that its Load earlier stays. */}
@@ -6883,18 +6941,7 @@ function ConversationChatBodyAt({
                   ) : projection.activeTurn && !operate ? null : (
                     <>
                       {projection.activeTurn ? (
-                        <ComposerActionButton
-                          tone="neutral"
-                          ariaLabel={
-                            pending === 'stopping'
-                              ? appCopy.panels.agentChatView.stopping
-                              : appCopy.panels.agentChatView.stopResponding
-                          }
-                          onClick={stopResponding}
-                          disabled={pending === 'stopping'}
-                        >
-                          <StopGlyph className="icon-sm shrink-0" />
-                        </ComposerActionButton>
+                        <ComposerStopButton stopping={stopping} onStop={stopResponding} />
                       ) : null}
                       {/* While the agent works, the send says whether it queues
                         or steers. With nothing typed, Stop stands alone. */}
@@ -6923,18 +6970,25 @@ function ConversationChatBodyAt({
                           />
                         )
                       ) : sendAction.disabled && ready && operate && (hostOnHold || queueHeld) ? (
-                        <SendButton size="sm" onClick={resumeQueue} className="shrink-0 px-3">
+                        <SendButton
+                          size="sm"
+                          onClick={(event) => {
+                            if (!isSecondStopClick(event)) resumeQueue()
+                          }}
+                          className="shrink-0 px-3"
+                        >
                           {appCopy.panels.agentChatView.resume}
                         </SendButton>
                       ) : (
-                        <ComposerActionButton
-                          tone="accent"
+                        <ComposerSendButton
                           ariaLabel={sendAction.label}
-                          onClick={submitComposer}
+                          onClick={(event) => {
+                            if (!isSecondStopClick(event)) void submitComposer()
+                          }}
                           disabled={sendAction.disabled}
                         >
                           <SendGlyph className="icon-sm shrink-0" />
-                        </ComposerActionButton>
+                        </ComposerSendButton>
                       )}
                     </>
                   )}

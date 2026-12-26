@@ -119,7 +119,7 @@ test('SkillsSurface', async () => {
     assert.ok(markup.includes('aria-label="Files in this skill"'))
     assert.ok(markup.includes('>SKILL.md<') && markup.includes('>LOGIC.md<'))
     assert.ok(markup.includes('>scripts/run.sh<'), 'the files it would run are listed too')
-    assert.ok(markup.includes('>Entry<'), 'SKILL.md is marked as the entry')
+    assert.ok(markup.includes('>Starts here<'), 'SKILL.md is marked as where to start')
     // The entry row is the current one, and the reader is already reading it.
     const entryRow = markup.slice(markup.indexOf('<button'), markup.indexOf('>SKILL.md<'))
     assert.ok(entryRow.includes('aria-current="true"'))

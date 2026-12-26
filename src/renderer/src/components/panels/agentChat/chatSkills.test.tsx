@@ -236,6 +236,15 @@ test('the card says it is reading, and that a chat has none, rather than showing
   expect(card()?.textContent).toContain('no skills yet')
 })
 
+test('a chat with no skills offers Add skills in the middle of the card, once', () => {
+  const onAddSkills = vi.fn()
+  renderCard({ skills: [], loading: false, onAddSkills })
+  const add = [...card()!.querySelectorAll('button')].filter((each) => each.textContent === 'Add skills')
+  expect(add).toHaveLength(1)
+  act(() => add[0]!.click())
+  expect(onAddSkills).toHaveBeenCalledOnce()
+})
+
 test('Esc and a press outside close the card; the Skills button itself does not', () => {
   const { onClose } = renderCard()
   act(() => {

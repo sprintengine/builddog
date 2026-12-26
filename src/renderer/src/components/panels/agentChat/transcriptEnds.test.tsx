@@ -9,6 +9,7 @@ import { DOG_ASPECT } from '../../dog/dogDrawing'
 import {
   END_FOLLOW_TRIGGERS,
   rowsBesideDog,
+  sentMessageFallsInView,
   sentMessageRestOffset,
   TRANSCRIPT_DOG_SIZE,
   TRANSCRIPT_FOOT,
@@ -286,6 +287,16 @@ test('a sent message comes to rest a sixth of the way down the transcript', () =
   expect(sentMessageRestOffset(undefined)).toBe(0)
   expect(sentMessageRestOffset(0)).toBe(0)
   expect(sentMessageRestOffset(Number.NaN)).toBe(0)
+})
+
+// Lifted there in a chat that is still short, it pushed the first message out of
+// sight over an empty pane.
+test('a message sent into a short chat is left where it falls', () => {
+  expect(sentMessageFallsInView(0, 600)).toBe(true)
+  expect(sentMessageFallsInView(250, 600)).toBe(true)
+  expect(sentMessageFallsInView(300, 600)).toBe(false)
+  expect(sentMessageFallsInView(4_000, 600)).toBe(false)
+  expect(sentMessageFallsInView(0, undefined), 'a pane not measured yet').toBe(false)
 })
 
 // Dog sits at the transcript's foot, and while a turn runs its status line

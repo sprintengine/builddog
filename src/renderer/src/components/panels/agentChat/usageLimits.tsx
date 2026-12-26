@@ -15,7 +15,7 @@ import {
 } from '../../../../../shared/usage-limits'
 import { useRelativeNow, useRelativeNowFor } from '../../../hooks/useRelativeNow'
 import { askUsageLimits, retainUsageLimits, useUsageLimitsStore } from '../../../store/usageLimitsStore'
-import { GhostButton, Popover, Tooltip } from '../../ui'
+import { EmptyState, GhostButton, Popover, Tooltip } from '../../ui'
 import { Meter } from '../../ui/Meter'
 import { Modal, ModalBody, ModalHeader } from '../../ui/Modal'
 import { formatDay, formatTimeOfDay } from '../../../utils/clockFormat'
@@ -175,9 +175,13 @@ export function UsageLimitsPanel({
   const snapshots = providerFirst(state?.snapshots ?? [], first)
   if (snapshots.length === 0) {
     return (
-      <p className="text-meta text-[color:var(--text-subtle)]" data-usage-empty="">
-        {copy.panels.agentChat.usageLimits.noUsageLimitsYetThey}
-      </p>
+      <div data-usage-empty="">
+        <EmptyState
+          density="list"
+          title={copy.panels.agentChat.usageLimits.noUsageLimitsYet}
+          body={copy.panels.agentChat.usageLimits.theyAppearAfterYouUse}
+        />
+      </div>
     )
   }
   return (

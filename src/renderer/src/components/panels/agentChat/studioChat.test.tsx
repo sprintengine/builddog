@@ -157,7 +157,7 @@ test('a picture goes up in pieces and reaches the runtime whole; the socket’s 
       message: 'look',
       attachments: [
         { id: 'one', mediaType: 'image/png', dataBase64, byteLength: bytes.length, name: 'one.png' },
-        { id: 'two', mediaType: 'image/jpeg', dataBase64: 'iVBORw0KGgo=', byteLength: 8 },
+        { id: 'two', mediaType: 'image/jpeg', dataBase64: '/9j/4AAQSkY=', byteLength: 8 },
       ],
     })
     expect(sent.ok).toBe(true)

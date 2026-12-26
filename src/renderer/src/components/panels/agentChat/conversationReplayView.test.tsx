@@ -136,7 +136,7 @@ test('a drag of the scrollbar hands the view to the person, while the replay’s
   const replay = await mountReplay()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   try {
-    expect(replay.scrolledTo, 'it opens on the first message').toEqual([400])
+    expect(replay.scrolledTo, 'it opens on the first message, a little air above it').toEqual([384])
     await replay.act(async () => void replay.key(' '))
     // The reply grows past the bottom: the replay follows it, gliding there.
     replay.layout.top = 900

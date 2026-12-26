@@ -36,6 +36,9 @@ type MessageCopySource = {
  * link, and one on a mail link with Copy email address, as a browser's menu
  * does; the message's own items follow them.
  *
+ * What the row offers beside its time (Edit from here, Fork from here) closes
+ * the menu, so it is found without a hover.
+ *
  * A right-click something inside already answered (a file link's own menu) and
  * one in a field are left alone.
  */
@@ -48,6 +51,7 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
     y: number
     selection: SelectionClipboard | null
     link: MessageLink | null
+    actions: HTMLButtonElement[]
   } | null>(null)
   const onContextMenu = (event: React.MouseEvent) => {
     if (!source || event.defaultPrevented) return
@@ -58,7 +62,10 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
     // The whole transcript, so a selection that runs across messages copies whole.
     const scope = event.currentTarget.closest('[role="log"]') ?? event.currentTarget
     const selection = selectionClipboard(scope.ownerDocument.getSelection(), scope)
-    setPoint({ x: event.clientX, y: event.clientY, selection, link: messageLinkAt(target) })
+    // not-copy: A CSS selector that code matches elements against, which no person reads.
+    const row = event.currentTarget.closest('[data-conversation-row-kind]')
+    const actions = [...(row?.querySelectorAll<HTMLButtonElement>('[data-message-action] button') ?? [])]
+    setPoint({ x: event.clientX, y: event.clientY, selection, link: messageLinkAt(target), actions })
   }
   const item = (label: string, act: () => void) => (
     <MenuItem
@@ -71,7 +78,7 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
     </MenuItem>
   )
   const words = appCopy.panels.agentChat.messageCopyMenu
-  const { selection, link } = point ?? {}
+  const { selection, link, actions = [] } = point ?? {}
   const menu =
     point && source ? (
       <ContextMenu x={point.x} y={point.y} ariaLabel={source.name} onClose={() => setPoint(null)}>
@@ -100,6 +107,21 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
               void copyToClipboardWithToast(source.markdown)
             })
           : null}
+        {/* What the row offers on hover, pressed for the person: the same
+            button, so the same dialog and the same reason when it cannot. */}
+        {actions.length > 0 ? <MenuDivider /> : null}
+        {actions.map((button) => (
+          <MenuItem
+            key={button.textContent}
+            disabled={button.disabled}
+            onClick={() => {
+              setPoint(null)
+              button.click()
+            }}
+          >
+            {button.textContent}
+          </MenuItem>
+        ))}
       </ContextMenu>
     ) : null
   return { onContextMenu, menu }

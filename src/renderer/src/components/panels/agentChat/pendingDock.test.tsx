@@ -6,6 +6,7 @@ import {
   approvalOutsideWorkspace,
   ConversationPendingDock,
   ConversationPermissionCard,
+  permissionQuestion,
   ConversationPlanCard,
   ConversationQuestionCard,
   askedInTranscript,
@@ -25,6 +26,54 @@ const request = (requestId: string, extra: Partial<Approval> = {}): Approval => 
   summary: 'git status',
   input: { command: 'git status' },
   ...extra,
+})
+
+test('a permission card asks a plain question, with the reason the agent gave', () => {
+  const card = (entry: Approval) =>
+    renderToStaticMarkup(<ConversationPermissionCard entry={entry} onApprove={() => undefined} busy={false} />)
+  // An agent that names a step by its command: said once, below, with no backticks.
+  const titled = card(request('titled', { action: 'Run `git status`', summary: 'Run `git status`' }))
+  expect(titled).toContain('Run this command?')
+  expect(titled).not.toContain('`')
+  const reasoned = card(request('why', { input: { command: 'git status', description: 'See what `main` changed' } }))
+  expect(reasoned).toContain('See what <code')
+  expect(card(request('codex', { summary: 'Needs the network to install' }))).toContain('Needs the network to install')
+  expect(permissionQuestion({ action: 'Edit', input: { file_path: '/Users/dev/kit/parser.ts' } })).toBe(
+    'Edit parser.ts?',
+  )
+  expect(permissionQuestion({ action: 'Write', input: {} })).toBe('Write this file?')
+  expect(permissionQuestion({ action: 'mcp__linear__create_issue', input: {} })).toBe('Use linear: create issue?')
+  expect(permissionQuestion({ action: 'Something new', input: {} })).toBe('Allow this?')
+})
+
+test('the yes is the filled button, except where the agent rests on no', () => {
+  const allow = (entry: Approval) => {
+    const html = renderToStaticMarkup(
+      <ConversationPermissionCard entry={entry} onApprove={() => undefined} busy={false} />,
+    )
+    return html.slice(0, html.indexOf('Allow once')).split('<button').at(-1)!
+  }
+  expect(allow(request('plain'))).toContain('--accent-primary')
+  expect(allow(request('risky', { defaultToNo: true }))).not.toContain('--accent-primary')
+})
+
+test('the answer that was pressed shows that it is on its way', async () => {
+  function Card() {
+    const [busy, setBusy] = React.useState(false)
+    return <ConversationPermissionCard entry={request('one')} onApprove={() => setBusy(true)} busy={busy} />
+  }
+  await mountDock(
+    () => undefined,
+    <Card />,
+    async (document, act) => {
+      const button = (label: string) =>
+        [...document.querySelectorAll<HTMLButtonElement>('button')].find((each) => each.textContent?.trim() === label)!
+      await act(() => button('Allow once').click())
+      expect(button('Allow once').getAttribute('aria-busy')).toBe('true')
+      expect(button('Deny').getAttribute('aria-busy')).toBeNull()
+      expect(button('Deny').disabled).toBe(true)
+    },
+  )
 })
 
 test('permission review shows the full command and proposed patch before approval', () => {

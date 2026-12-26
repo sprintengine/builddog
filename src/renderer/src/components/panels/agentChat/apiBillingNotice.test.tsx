@@ -44,7 +44,7 @@ test('a subscription session shows no billing warning', () => {
 
 test("don't show again hides the warning for that key source, in every chat and after a restart", () => {
   renderRows(['apiKeyHelper'])
-  expect(host.textContent).toContain('the apiKeyHelper command in your Claude settings')
+  expect(host.textContent).toContain('remove apiKeyHelper from your Claude settings')
 
   act(() => button("Don't show again")!.click())
   expect(host.textContent).not.toContain('billing API usage')
@@ -63,7 +63,7 @@ test('a key from a different source still warns after one source was hidden', ()
   renderRows(['apiKeyHelper'])
   act(() => button("Don't show again")!.click())
   renderRows(['ANTHROPIC_API_KEY'])
-  expect(host.textContent).toContain('ANTHROPIC_API_KEY, set in your environment')
+  expect(host.textContent).toContain('remove ANTHROPIC_API_KEY from your environment')
 })
 
 test('the close button dismisses only this time', () => {

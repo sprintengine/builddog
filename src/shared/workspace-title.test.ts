@@ -37,7 +37,7 @@ test('workspace-title', async () => {
   run('derives a title from an ordinary typed request', () => {
     assert.equal(
       deriveWorkspaceTitle('fix the git stash panel dropping the hash when you pop from a worktree'),
-      'Fix the git stash panel dropping',
+      'Fix the git stash panel dropping…',
     )
   })
 
@@ -68,7 +68,25 @@ test('workspace-title', async () => {
     assert.ok(title.length <= MAX_WORKSPACE_TITLE_LENGTH, `too long: ${title}`)
     assert.ok(!title.endsWith(' '), 'trailing space survived')
     // Word boundary, not a mid-word cut.
-    assert.equal(title, 'Refactor the authentication middleware')
+    assert.equal(title, 'Refactor the authentication middleware…')
+  })
+
+  run('a title cut short ends on a word that says something, and shows that more was said', () => {
+    assert.equal(
+      deriveWorkspaceTitle('Open a pull request for the offsets when the tests pass'),
+      'Open a pull request…',
+    )
+    assert.equal(deriveWorkspaceTitle('Explain what this is for'), 'Explain what this is for', 'whole, it keeps them')
+  })
+
+  run('a link beside words keeps its place in them', () => {
+    assert.equal(
+      deriveWorkspaceTitle('review https://github.com/acme/app/pull/12 for races'),
+      'Review app#12 for races',
+    )
+    assert.equal(deriveWorkspaceTitle('read [the span guide](https://example.com/spans)'), 'Read the span guide')
+    assert.equal(deriveWorkspaceTitle('summarise https://www.example.com/a/b?c=1'), 'Summarise example.com')
+    assert.equal(deriveWorkspaceTitle('https://github.com/acme/app/pull/12'), null, 'alone, it is no topic')
   })
 
   run('rejects a prompt that is nothing but an app-injected skill drop', () => {
@@ -86,7 +104,7 @@ test('workspace-title', async () => {
   run('titles from the human words typed alongside an injected fragment', () => {
     assert.equal(
       deriveWorkspaceTitle('/changelog work MC-1899 and tighten the link chooser'),
-      'Work MC-1899 and tighten the link',
+      'Work MC-1899 and tighten the link…',
     )
     assert.equal(
       deriveWorkspaceTitle('src/main/git-stash.ts the stash pop loses its hash'),

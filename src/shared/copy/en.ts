@@ -7131,6 +7131,12 @@ export const en = {
         noMatches: 'Nothing matches.',
         noMatchingPullRequests: 'No matching pull requests.',
         typeAName: 'Type the name of a file, a chat or a model.',
+        typeToFindAFile: 'Type to find a file',
+        noMatchingFiles: 'No matching files',
+        files: 'Files',
+        chats: 'Chats',
+        models: 'Models',
+        pullRequests: 'Pull requests',
         availableToInstall: 'Available to install',
         installed: 'Installed',
         folder: 'Folder',
@@ -7143,6 +7149,9 @@ export const en = {
         paste: 'Paste',
         selectAll: 'Select all',
         enter: 'Enter',
+        stopResponding: 'Stop responding',
+        stopEsc: 'Stop (Esc)',
+        stopping: 'Stopping…',
       },
       // src/renderer/src/components/panels/agentChat/ComposerDropOverlay.tsx
       composerDropOverlay: {
@@ -7215,8 +7224,9 @@ export const en = {
       contextWindowNotice: {
         compact: 'Compact',
         notNow: 'Not now',
-        contextFull: (percent: number, used: string, total: string) =>
-          `Context ${percent}% full · ${used} of ${total} tokens`,
+        contextFull: (percent: number) => `This chat is ${percent}% full.`,
+        compactToMakeRoom: 'Compact shortens what came before to a summary, to make room.',
+        startANewChatSoon: 'The agent may soon lose track of what came first. Start a new chat for the next task.',
       },
       // src/renderer/src/components/panels/agentChat/ConversationCodeBlock.tsx
       conversationCodeBlock: {
@@ -7274,7 +7284,7 @@ export const en = {
         conversationReplayed: (title: unknown) => `${title} conversation, replayed`,
         showEarlierMessages: 'Show earlier messages',
         endOfTheConversation: 'End of the conversation',
-        fromTheStart: 'From the start',
+        replayAgain: 'Replay again',
         replay: (title: unknown) => `Replay · ${title}`,
       },
       // src/renderer/src/components/panels/agentChat/conversationVisual.tsx
@@ -7342,6 +7352,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
       pictureViewer: {
+        savePicture: 'Save picture…',
         previous: 'Previous picture',
         next: 'Next picture',
         place: (at: number, of: number) => `${at} of ${of}`,
@@ -7458,23 +7469,24 @@ export const en = {
         showFullPlan: 'Show full plan',
         answer: 'Answer',
         next: 'Next',
-        runCommand: 'Run command',
-        editFile: 'Edit file',
-        writeFile: 'Write file',
-        readFile: 'Read file',
-        fetchURL: 'Fetch URL',
-        webSearch: 'Web search',
-        toolRequest: 'Tool request',
-        permissionRequestShiftTabFrom: (action: unknown) =>
-          `Permission request: ${action}. Shift+Tab from the message box to review it.`,
+        more: 'More',
+        runThisCommand: 'Run this command?',
+        readIt: (file: string | null) => `Read ${file ?? 'this file'}?`,
+        editIt: (file: string | null) => `Edit ${file ?? 'this file'}?`,
+        writeIt: (file: string | null) => `Write ${file ?? 'this file'}?`,
+        openThisPage: 'Open this page?',
+        searchTheWeb: 'Search the web?',
+        useIt: (tool: string) => `Use ${tool}?`,
+        allowThis: 'Allow this?',
+        from: (origin: string) => `from ${origin}`,
+        permissionRequestShiftTabFrom: (action: string) =>
+          `Permission request: ${action} Shift+Tab from the message box to review it.`,
         remember: 'Remember',
         changePermissions: 'Change permissions',
         aPlanIsReadyFor: 'A plan is ready for review. Shift+Tab from the message box to review it.',
         theAgentAskedAQuestion: 'The agent asked a question. It is at the end of the conversation.',
         questionOf: (header: string | undefined, step: number, total: number) =>
           `Question${header ? ` · ${header}` : ''} · ${step} of ${total}`,
-        permissionEyebrow: (action: string, origin: string | null | undefined) =>
-          `Permission · ${action}${origin ? ` · from ${origin}` : ''}`,
         planReviewApprove: 'Plan · Review & approve',
       },
       // src/renderer/src/components/panels/agentChat/pendingFirstMessage.tsx
@@ -7700,9 +7712,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/scheduledMessages.tsx
       scheduledMessages: {
         scheduledMessage: 'Scheduled message',
-        takeItBackIntoThe: 'Move back to the message box',
-        edit: 'Edit',
-        delete: 'Delete',
+        sendItWithoutWaiting: 'Send this now, without waiting for its time',
+        tryToSendItAgain: 'Try to send this again',
         sentBy: (toLocaleString: unknown, machineName: unknown) => `${toLocaleString}, sent by ${machineName}`,
         sending: 'Sending…',
         couldNotSend: (reason: unknown) => `Couldn't send: ${reason}.`,
@@ -7726,10 +7737,11 @@ export const en = {
         askASideQuestion: 'Ask a side question',
         ask: 'Ask',
         sideQuestionsArenTAvailable: "Side questions aren't available here right now.",
+        askWithoutStoppingTheAgent: 'Ask a quick question about this chat',
         askAboutThisChat:
-          'Ask a quick question about this chat. The agent keeps working, and your question isn’t added to the chat.',
+          'It knows this whole chat. The agent keeps working, and your question isn’t added to the chat.',
         askAboutThisChatNotKept:
-          'Ask a quick question about this chat. The agent keeps working. Your question and its answer are gone once you close this.',
+          'It knows this whole chat. The agent keeps working. Your question and its answer are gone once you close this.',
         sideQuestion2: (question: unknown) => `Side question: ${question}`,
         calledOffBeforeItWas: 'Canceled before it was answered.',
         theSideQuestionWasNot: 'Your side question didn’t get an answer.',
@@ -7794,6 +7806,15 @@ export const en = {
           const more = names.length - 3
           return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
         },
+        askTitle: (title: string, machine: string) => `Continue “${title}” on ${machine}?`,
+        whatMoves: (machine: string) =>
+          `The conversation, its branch and your uncommitted changes go to ${machine}, and you carry on there. The chat here stops taking messages. If its agent is working, the move waits for it to finish.`,
+        whatMovesTo:
+          'The conversation, its branch and your uncommitted changes go to the machine you choose, and you carry on there. If the agent is working, the move waits for it to finish.',
+        moveTo: (machine: string) => `Move to ${machine}`,
+        moving: 'Moving…',
+        projectNotThere: 'Doesn’t have this project',
+        notInGit: 'Only a Git project can move',
         couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
         mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
         machineNotConnected: (machine: string) => `${machine} is not connected.`,
@@ -7908,7 +7929,10 @@ export const en = {
         folder: (path: unknown) => `Folder: ${path}`,
         attachedFiles: 'Attached files',
         copyReply: 'Copy reply',
-        interrupted: 'Interrupted',
+        stopped: 'Stopped',
+        cutOff: 'Cut off',
+        continueTurn: 'Continue',
+        continueHint: 'Ask the agent to carry on from here',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         linesAddedRemoved: (added: number, removed: number) =>
           `${added} ${added === 1 ? 'line' : 'lines'} added, ${removed} removed`,
@@ -8057,7 +8081,9 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/usageLimits.tsx
       usageLimits: {
         aheadOfPaceAtThis: 'At this rate, you’ll run out before it resets',
-        noUsageLimitsYetThey: 'No usage limits yet. They appear after you use a Claude or Codex subscription.',
+        noUsageLimitsYet: 'No usage limits yet',
+        theyAppearAfterYouUse:
+          'Sign in to Claude Code or Codex with a subscription and send a message. How much you have used shows here.',
         usageLimits: 'Usage limits',
         reset: 'Reset',
         limitReached: 'Limit reached',
@@ -8326,8 +8352,6 @@ export const en = {
       retry: 'Retry',
       message: (label: unknown) => `Message ${label}`,
       schedule: 'Schedule',
-      stopping: 'Stopping',
-      stopResponding: 'Stop responding',
       subagentGone: 'This subagent is no longer available.',
       couldNotRestoreAttachments: (left: unknown, machineName: unknown) =>
         `Couldn't restore ${left} from ${machineName}. Attach them again to send.`,
@@ -19293,9 +19317,6 @@ export const en = {
         // src/renderer/src/components/workspace/agentComposer/schedule/sendTime.ts
         sendTime: {
           in1Hour: 'In 1 hour',
-          in3Hours: 'In 3 hours',
-          in5Hours: 'In 5 hours',
-          tomorrow9AM: 'Tomorrow 9 AM',
           in30Minutes: 'In 30 minutes',
           thisEvening: 'This evening',
           tomorrowMorning: 'Tomorrow morning',
@@ -19878,7 +19899,7 @@ export const en = {
           skillReader: {
             thisSkillListsNoFiles: 'This skill lists no files.',
             filesInThisSkill: 'Files in this skill',
-            entry: 'Entry',
+            startsHere: 'Starts here',
             couldNotBeRead: (path: unknown) => `Couldn’t read ${path}.`,
             tryAgain: 'Try again',
             fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
@@ -20667,7 +20688,6 @@ export const en = {
         snoozeUntil: 'Snooze until',
         moveToProject: 'Move to project',
         continueOnAnotherMachine: 'Continue on another machine',
-        noOtherMachineHasIt: 'Project not found there',
         findAProject: 'Find a project',
         noProjectMatches: 'No project matches',
         inAWorktree: 'In a worktree',

@@ -38,22 +38,6 @@ export function defaultSendAt(now: number): number {
 
 export type SendTimeChoice = { label: string; at: number }
 
-/**
- * The times most sends want, one press each. Five hours is a session usage
- * limit's length: a message written as the limit is hit goes out once it has
- * reset.
- */
-export function quickSendTimes(now: number): SendTimeChoice[] {
-  const tomorrowMorning = new Date(now + DAY_MS)
-  tomorrowMorning.setHours(9, 0, 0, 0)
-  return [
-    { label: copy.workspace.agentComposer.schedule.sendTime.in1Hour, at: upToFiveMinutes(now + HOUR_MS) },
-    { label: copy.workspace.agentComposer.schedule.sendTime.in3Hours, at: upToFiveMinutes(now + 3 * HOUR_MS) },
-    { label: copy.workspace.agentComposer.schedule.sendTime.in5Hours, at: upToFiveMinutes(now + 5 * HOUR_MS) },
-    { label: copy.workspace.agentComposer.schedule.sendTime.tomorrow9AM, at: tomorrowMorning.getTime() },
-  ]
-}
-
 /** Which of the "+" menu's later times a row is. */
 export type LaterTimeId = 'half-hour' | 'hour' | 'evening' | 'tomorrow' | 'monday'
 
@@ -68,8 +52,8 @@ function dayAt(now: number, days: number, hour: number): number {
 }
 
 /**
- * The times the "+" menu's Schedule page offers, one press each (owner ruling
- * 2026-12-03): in 30 minutes, in an hour, this evening, tomorrow morning and
+ * The times that the "+" menu's Schedule page and the send time's own editor
+ * offer, one press each (owner ruling 2026-12-03): in 30 minutes, in an hour, this evening, tomorrow morning and
  * Monday morning. This evening is 6 PM, offered only while it is more than an
  * hour away, as a chat's Snooze offers it; Monday morning is left out on a
  * Sunday, when it is tomorrow morning.

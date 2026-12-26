@@ -2,7 +2,7 @@
 // menus and cards that open in it. The stand-in agents make the states.
 // What a screen is made of is said in ../screens.mjs.
 
-import { writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 
@@ -181,7 +181,7 @@ export default [
     name: 'chat-context-full',
     message: '!full of files',
     until: 'This chat has read a lot of files.',
-    show: showsText(/^Context 93% full/),
+    show: showsText(/^This chat is 93% full/),
   }),
   ownChat({
     name: 'chat-context-window',
@@ -212,7 +212,7 @@ export default [
     until: 'how the parser reads its tokens',
     show: async (ui) => {
       await ui.click('Stop responding')
-      await showsText('Interrupted')(ui)
+      await ui.waitFor(ui.button('Continue'))
       await ui.moveMouseAway()
     },
   }),
@@ -238,7 +238,7 @@ export default [
     ...withClaude,
     message: '!key pays for this',
     until: 'you said "!key',
-    show: showsText(/^This session is billing API usage/),
+    show: showsText(/^This chat uses an API key/),
   }),
   ownChat({
     // A message set to go out later, in the chat's row of pills.
@@ -397,17 +397,23 @@ export default [
       await ui.waitFor(ui.page.getByText(/has no skills yet/))
     },
   },
-  {
+  ownChat({
+    // A file really changes while the turn runs: with none, there is only a toast that says so.
     name: 'chat-revert-files',
-    group: 'Chat',
-    run: async (ui) => {
-      await ui.openChat('reply')
-      await ui.page.getByRole('log').getByText('Now keep each token').first().hover()
+    message: '!working while a file changes',
+    until: 'how the parser reads its tokens',
+    show: async (ui) => {
+      writeFileSync(join(ui.world.project, 'offsets.ts'), 'export type Offset = number\n')
+      await ui.click('Stop responding')
+      await ui.waitFor(ui.button('Continue'))
+      await ui.page.getByRole('log').getByText('!working while a file changes').first().hover()
       await ui.page.getByRole('button', { name: 'Revert to before this turn' }).last().click()
       await ui.waitFor(ui.page.getByRole('dialog', { name: 'Revert to before this turn?' }))
       await ui.moveMouseAway()
     },
-  },
+    leave: (ui) => ui.click('Cancel'),
+    after: (ui) => rmSync(join(ui.world.project, 'offsets.ts'), { force: true }),
+  }),
   {
     name: 'chat-message-menu',
     group: 'Chat',

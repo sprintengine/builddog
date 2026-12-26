@@ -80,8 +80,7 @@ export const chatMenuTooltips = {
       : where.kind === 'environment'
         ? words.fileUnderAnotherProjectOn(where.machineName)
         : words.fileUnderAnotherProject,
-  continueOnAnotherMachine: (possible: boolean) =>
-    possible ? words.continueOnAnotherMachine : words.noOtherMachineHasIt,
+  continueOnAnotherMachine: () => words.continueOnAnotherMachine,
   continueOn: (machineName: string) => words.continueOn(machineName),
   moveTo: (project: string) => words.moveTo(project),
   movedAlready: () => words.itIsInThisProject,

@@ -7,8 +7,7 @@ import {
   type ChatQuote,
 } from '../../../../../shared/chat-quotes'
 import { renderMarkdown } from '../../../utils/markdown'
-import { CheckIcon } from '../../AppIcons'
-import { IconButton, Textarea, Tooltip } from '../../ui'
+import { IconButton, PrimaryButton, Textarea, Tooltip } from '../../ui'
 import { EditChangelistGlyph } from '../../ui/GitActionGlyphs'
 import { LinkButton, QuoteLinkButton } from '../../ui/LinkButton'
 import { PointerPopover } from '../../ui/PointerPopover'
@@ -292,15 +291,9 @@ export function QuoteCommentEditor({
           className="max-h-40 overflow-y-auto px-1 text-body"
         />
         <div className="flex justify-end">
-          <Tooltip content={appCopy.panels.agentChat.chatQuotes.save}>
-            <IconButton
-              size="2xs"
-              aria-label={appCopy.panels.agentChat.chatQuotes.save}
-              onClick={() => finish(() => onSave(valueRef.current, false))}
-            >
-              <CheckIcon className="icon-sm" />
-            </IconButton>
-          </Tooltip>
+          <PrimaryButton size="xs" onClick={() => finish(() => onSave(valueRef.current, false))}>
+            {appCopy.panels.agentChat.chatQuotes.save}
+          </PrimaryButton>
         </div>
       </div>
     </PointerPopover>

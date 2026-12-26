@@ -87,7 +87,7 @@ test('buttonSpecies', async () => {
       PrimaryButton,
       SendButton,
     } = await import('./Buttons')
-    const { ComposerActionButton } = await import('../panels/agentChat/composerControls')
+    const { ComposerSendButton } = await import('../panels/agentChat/composerControls')
     const { RowButton } = await import('./RowButton')
     const { MenuOption } = await import('./MenuOption')
     const { TriggerButton } = await import('./TriggerButton')
@@ -215,9 +215,9 @@ test('buttonSpecies', async () => {
 
     run('the open composer’s send is one disc: one width and one inline padding', () => {
       const classes = classesOf(
-        <ComposerActionButton tone="accent" ariaLabel="Send" onClick={() => {}}>
+        <ComposerSendButton ariaLabel="Send" onClick={() => {}}>
           <svg />
-        </ComposerActionButton>,
+        </ComposerSendButton>,
       )
       assert.match(classes, /rounded-\[var\(--sem-radius-pill\)\]/)
       assert.deepEqual(duplicateUtilities(classes), [])

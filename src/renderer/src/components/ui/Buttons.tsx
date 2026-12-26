@@ -337,8 +337,21 @@ const ROUND_SIZE: Record<ButtonSize, string> = {
   md: 'rounded-[var(--sem-radius-pill)] h-control-md whitespace-nowrap px-3 text-body',
 }
 
-export const SendButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(function SendButton(
-  { className, size = 'sm', align = 'center', busy, children, type, ...rest },
+// The composer's Stop stands where the send stands while the agent works, so it
+// is the same disc, filled in the ink of the text instead of the accent: as easy
+// to find and to hit, and never taken for a send.
+const INK_FILL =
+  'interactive inline-flex [:where(&)]:max-w-full items-center gap-1.5 bg-[color:var(--text-strong)] font-medium text-[color:var(--bg-surface)] hover:bg-[color:var(--text-default)] ' +
+  FOCUS_RING_CLASS
+
+export const SendButton = React.forwardRef<
+  HTMLButtonElement,
+  SizedButtonProps & {
+    /** `ink` is the composer's Stop: the same disc in the text's own ink. */
+    fill?: 'accent' | 'ink'
+  }
+>(function SendButton(
+  { className, size = 'sm', align = 'center', fill = 'accent', busy, children, type, ...rest },
   ref,
 ) {
   return (
@@ -348,8 +361,8 @@ export const SendButton = React.forwardRef<HTMLButtonElement, SizedButtonProps>(
       {...rest}
       {...busyProps(busy, rest)}
       className={[
-        ACCENT,
-        busy ? '' : SOLID_OFF,
+        fill === 'ink' ? INK_FILL : ACCENT,
+        busy ? '' : fill === 'ink' ? DIMMED : SOLID_OFF,
         ROUND_SIZE[size],
         ALIGN[align],
         cursorClass(busy),

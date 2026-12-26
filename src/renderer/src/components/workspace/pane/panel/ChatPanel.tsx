@@ -137,7 +137,7 @@ export function ChatPanel({ workspaceId, agentId: tabAgentId }: { workspaceId: s
   const record = agentId ? workspace?.agents?.[agentId] : undefined
   const name = facts?.name ?? top?.label ?? record?.name ?? workspace?.name ?? ''
   const cli = facts?.cli ?? record?.cli ?? null
-  const words = facts ? [facts.harnessLabel, facts.modelLabel].filter(Boolean).join(' · ') : null
+  const words = facts ? [...new Set([facts.harnessLabel, facts.modelLabel])].filter(Boolean).join(' · ') : null
   const project = facts?.project ?? null
 
   const openChanges = () => {

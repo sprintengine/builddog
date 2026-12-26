@@ -25,6 +25,7 @@ import {
   LoadingLine,
   MenuNotice,
 } from '../../ui'
+import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { ChatGlyph } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
 import { matchReferences, type ReferenceRow } from '../../../../../shared/chat-reference'
@@ -220,6 +221,25 @@ type MentionRow = { file: ConversationMentionRef } | { reference: ReferenceRow }
 const mentionRowKey = (row: MentionRow): string =>
   'file' in row ? `${row.file.kind}:${row.file.path}` : row.reference.key
 
+type MentionKind = 'file' | ReferenceRow['mark']['kind']
+const mentionKind = (row: MentionRow): MentionKind => ('file' in row ? 'file' : row.reference.mark.kind)
+const KIND_HEADING: Record<MentionKind, string> = {
+  file: words.files,
+  chat: words.chats,
+  model: words.models,
+  'pull-request': words.pullRequests,
+}
+
+/** The files of the chat's folder that were open last, newest first: what an `@` with nothing after it offers. */
+function recentFileMentions(root: string | null): ConversationMentionRef[] {
+  if (!root) return []
+  return Object.entries(workspaceFileVisits(root))
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, RECENT_FILES)
+    .map(([path]) => ({ path, kind: 'file' }))
+}
+const RECENT_FILES = 4
+
 // With chats or models in the list too, the files give them room.
 const FILES_BESIDE_REFERENCES = 8
 const REFERENCES_PER_KIND = 5
@@ -256,14 +276,23 @@ const InlineMentionPicker = forwardRef<
   // above the highlighted one would change what Enter picks.
   const rows = useMemo((): MentionRow[] => {
     if (loading && found.length === 0) return []
+    const listed = files && !query.trim() ? recentFileMentions(workspaceRoot) : found
     const matched = references.flatMap((kind) =>
       matchReferences(kind, query, files ? REFERENCES_PER_KIND : REFERENCES_ALONE),
     )
     return [
-      ...found.slice(0, matched.length ? FILES_BESIDE_REFERENCES : undefined).map((file) => ({ file })),
+      ...listed.slice(0, matched.length ? FILES_BESIDE_REFERENCES : undefined).map((file) => ({ file })),
       ...matched.map((reference) => ({ reference })),
     ]
-  }, [loading, found, references, query, files])
+  }, [loading, found, references, query, files, workspaceRoot])
+  // Beside chats and models the kinds are named, and the files say for themselves
+  // that they are found by typing, or that none match.
+  const filesNote =
+    !files || error || loading || (rows[0] && 'file' in rows[0]) || rows.length === 0
+      ? null
+      : query.trim()
+        ? words.noMatchingFiles
+        : words.typeToFindAFile
   const onPick = useCallback(
     (row: MentionRow) => ('file' in row ? onPickFile(row.file) : onPickReference(row.reference)),
     [onPickFile, onPickReference],
@@ -342,29 +371,43 @@ const InlineMentionPicker = forwardRef<
               <EmptyState density="menu" title={empty} />
             )
           ) : null}
+          {filesNote ? (
+            <>
+              <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>{words.files}</div>
+              <EmptyState density="menu" title={filesNote} />
+            </>
+          ) : null}
           {rows.map((row, index) => {
+            const kind = mentionKind(row)
+            const heads = files && (index === 0 || mentionKind(rows[index - 1]!) !== kind)
             const reference = 'reference' in row ? row.reference : null
             const file = 'file' in row ? row.file : null
             const trailing =
               reference?.detail ??
               (file?.kind === 'folder' ? copy.panels.agentChat.composerContextPicker.folder : undefined)
             return (
-              <MenuOption
-                key={mentionRowKey(row)}
-                role="option"
-                selected={index === active}
-                tabIndex={-1}
-                onPointerDown={(event) => event.preventDefault()}
-                onMouseMove={() => {
-                  pointedAt(index)
-                  setActiveKey(mentionRowKey(row))
-                }}
-                onClick={() => onPick(row)}
-                icon={reference ? <ReferenceMark mark={reference.mark} /> : undefined}
-                trailing={trailing}
-              >
-                {file ? file.path : reference!.label}
-              </MenuOption>
+              <React.Fragment key={mentionRowKey(row)}>
+                {heads ? (
+                  <div role="presentation" className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>
+                    {KIND_HEADING[kind]}
+                  </div>
+                ) : null}
+                <MenuOption
+                  role="option"
+                  selected={index === active}
+                  tabIndex={-1}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onMouseMove={() => {
+                    pointedAt(index)
+                    setActiveKey(mentionRowKey(row))
+                  }}
+                  onClick={() => onPick(row)}
+                  icon={reference ? <ReferenceMark mark={reference.mark} /> : undefined}
+                  trailing={trailing}
+                >
+                  {file ? file.path : reference!.label}
+                </MenuOption>
+              </React.Fragment>
             )
           })}
         </ScrollArea>

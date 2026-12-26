@@ -8,7 +8,7 @@ import { TimeField } from './TimeField'
 import {
   dateFieldValue,
   minutesOfDay,
-  quickSendTimes,
+  laterSendTimes,
   sendTimeFromNow,
   sendTimeWords,
   withDay,
@@ -48,23 +48,16 @@ export function SendTimeEditor({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1" role="group" aria-label={editorWords.quickTimes}>
-        {quickSendTimes(now).map((choice) => (
-          <ChipButton
-            key={choice.label}
-            variant="outline"
-            pressed={choice.at === at}
-            onClick={() => onChange(choice.at)}
-            className="h-control-sm"
-          >
+        {laterSendTimes(now).map((choice) => (
+          <ChipButton key={choice.id} variant="pill" pressed={choice.at === at} onClick={() => onChange(choice.at)}>
             {choice.label}
           </ChipButton>
         ))}
         {limitReset ? (
           <ChipButton
-            variant="outline"
+            variant="pill"
             pressed={limitReset.on}
             onClick={limitReset.onPick}
-            className="h-control-sm"
             data-send-at-limit-reset="true"
           >
             {editorWords.whenMyLimitResets}
@@ -86,7 +79,7 @@ export function SendTimeEditor({
               if (next !== null) onChange(next)
             }}
             aria-label={editorWords.day}
-            className="tabular-nums"
+            className="time-control tabular-nums"
           />
         </label>
         <div className="flex flex-col gap-1">

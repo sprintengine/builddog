@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { GhostButton } from '../../ui'
-import { formatTokenCount } from '../../../utils/tokenFormat'
 import { ComposerTrayRow } from './composerTray'
 import { CompactGlyph } from './toolRows/ToolKindGlyph'
 import { copy } from '../../../../../shared/copy'
@@ -49,11 +48,10 @@ export function ContextWindowNotice({
         </>
       }
     >
-      {copy.panels.agentChat.contextWindowNotice.contextFull(
-        Math.min(100, Math.round(fraction * 100)),
-        formatTokenCount(used),
-        formatTokenCount(total),
-      )}
+      {copy.panels.agentChat.contextWindowNotice.contextFull(Math.min(100, Math.round(fraction * 100)))}{' '}
+      {onCompact
+        ? copy.panels.agentChat.contextWindowNotice.compactToMakeRoom
+        : copy.panels.agentChat.contextWindowNotice.startANewChatSoon}
     </ComposerTrayRow>
   )
 }
