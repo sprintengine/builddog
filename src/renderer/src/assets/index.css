@@ -1575,6 +1575,11 @@ samp,
   transition: none;
 }
 
+/* A conflict that still needs an answer, in the resolver's editor. */
+.monaco-editor .git-conflict-block {
+  background-color: var(--tone-warn-soft);
+}
+
 .monaco-editor .agent-reveal-range {
   animation: agent-reveal-range var(--motion-pulse) var(--motion-ease) forwards;
 }

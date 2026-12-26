@@ -51,6 +51,8 @@ export type CheckRowProps = {
   /** The selected row of a pane that does not have focus: the quieter fill and
    *  NO edge, so exactly one edge is on screen. */
   resting?: boolean
+  /** Under a `GroupHeader` with a box of its own: this row's box stands under that one. */
+  nested?: boolean
   /** The row the keyboard cursor rests on, in a list that walks with
    *  `aria-activedescendant`. A third channel: it composes over both fills. */
   cursor?: boolean
@@ -64,7 +66,18 @@ export type CheckRowProps = {
  * (RowButton's ruling, 2026-09-08).
  */
 export const CheckRow = React.forwardRef<HTMLDivElement, CheckRowProps>(function CheckRow(
-  { checked, onCheckedChange, name, directory, glyph, selected = false, resting = false, cursor = false, ...rest },
+  {
+    checked,
+    onCheckedChange,
+    name,
+    directory,
+    glyph,
+    selected = false,
+    resting = false,
+    cursor = false,
+    nested = false,
+    ...rest
+  },
   ref,
 ) {
   const mixed = checked === 'mixed'
@@ -97,7 +110,9 @@ export const CheckRow = React.forwardRef<HTMLDivElement, CheckRowProps>(function
         // `overflow-hidden`: a name wider than the row is clipped by the row
         // rather than pushing the directory out of it.
         'relative flex w-full min-h-[var(--hit-target-min)] items-center gap-1.5',
-        'cursor-default overflow-hidden px-2 py-0.5 text-meta leading-tight transition-colors',
+        'cursor-default overflow-hidden py-0.5 pr-2 text-meta leading-tight transition-colors',
+        // Past the header's fold: its inset and pull, the 24px target and a gap.
+        nested ? 'pl-[calc(var(--hit-target-min)+10px)]' : 'pl-2',
         FOCUS_RING_INSET_CLASS,
         // A resting pane's selection is still the selection, so `resting` says how it is drawn.
         selected && !resting

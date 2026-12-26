@@ -93,7 +93,7 @@ export default [
     leave: async (ui) => {
       await ui.page.getByRole('textbox', { name: 'Commit message' }).fill('')
       await ui.page.getByRole('checkbox', { name: 'Stage every file in Changes' }).click()
-      await ui.waitFor(ui.page.getByText('0 of 2 files'))
+      await ui.waitFor(ui.page.getByText('Tick files to commit'))
     },
   }),
   onTab({
@@ -109,7 +109,7 @@ export default [
     name: 'git-branches',
     tab: 'Changes',
     show: async (ui) => {
-      await ui.page.getByRole('combobox', { name: 'Current branch' }).click()
+      await ui.button(/^Current branch: /).click()
       await ui.waitFor(ui.page.getByRole('option', { name: 'spans' }))
     },
   }),
@@ -143,7 +143,7 @@ export default [
     name: 'git-new-worktree',
     tab: 'Worktrees',
     show: async (ui) => {
-      await ui.click('+ New worktree')
+      await ui.click('New worktree')
       await ui.waitFor(ui.button('Create worktree'))
     },
     leave: (ui) => ui.click('Cancel'),

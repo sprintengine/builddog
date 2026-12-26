@@ -20,6 +20,7 @@ import {
   revertGitCommit,
   switchGitBranch,
 } from './git-branch-actions'
+import { getGitBranches } from './git-read-models'
 import { getGitOperationInProgress } from './git-status'
 import { runGitCommand } from './git-utils'
 import { test, vi } from 'vitest'
@@ -72,7 +73,7 @@ test('git-branch-actions', async () => {
       assert.equal(conflicted.stoppedOnConflicts, true)
       assert.equal(
         conflicted.message,
-        'The merge stopped on conflicts in 1 file. Resolve them, then Continue, or Abort to go back.',
+        'The merge stopped on conflicts in 1 file. Resolve them, then finish, or abort to go back.',
       )
       assert.equal(await getGitOperationInProgress(repo), 'merge')
 
@@ -634,6 +635,66 @@ test('Push keeps an upstream someone chose, and their push.default upstream stil
     const followed = await pushGitBranch(clone)
     assert.equal(followed.ok, true, followed.message ?? followed.stderr)
     assert.equal(run(origin, ['rev-parse', 'refs/heads/develop']), run(clone, ['rev-parse', 'HEAD']))
+  } finally {
+    rmSync(root, { force: true, recursive: true })
+  }
+})
+
+test('Push publishes a branch that was never pushed, tracks it, and counts what no remote had', async () => {
+  const { root, origin, clone, run } = pushFixture()
+  try {
+    run(clone, ['switch', '-q', '-c', 'feature/new', '--no-track', 'main'])
+    writeFileSync(join(clone, 'new.txt'), 'new\n')
+    run(clone, ['add', 'new.txt'])
+    run(clone, ['commit', '-qm', 'new'])
+    const before = await getGitBranches(clone)
+    assert.deepEqual([before.unpublished, before.ahead, before.behind], [true, 1, 0])
+
+    const pushed = await pushGitBranch(clone)
+    assert.equal(pushed.ok, true, pushed.message ?? pushed.stderr)
+    assert.equal(pushed.pushedCommitCount, 1)
+    assert.equal(run(origin, ['rev-parse', 'refs/heads/feature/new']), run(clone, ['rev-parse', 'HEAD']))
+    assert.equal(run(clone, ['rev-parse', '--abbrev-ref', '@{u}']), 'origin/feature/new')
+    const after = await getGitBranches(clone)
+    assert.deepEqual([after.unpublished, after.ahead], [false, 0])
+  } finally {
+    rmSync(root, { force: true, recursive: true })
+  }
+})
+
+test('Push uses the only remote whatever its name, and names the choice when there are several', async () => {
+  const { root, clone, run } = pushFixture()
+  try {
+    run(clone, ['remote', 'rename', 'origin', 'company'])
+    run(clone, ['switch', '-q', '-c', 'topic', '--no-track', 'main'])
+    const pushed = await pushGitBranch(clone)
+    assert.equal(pushed.ok, true, pushed.message ?? pushed.stderr)
+    assert.equal(run(clone, ['rev-parse', '--abbrev-ref', '@{u}']), 'company/topic')
+
+    run(clone, ['remote', 'add', 'fork', join(root, 'fork.git')])
+    run(clone, ['switch', '-q', '-c', 'other', '--no-track', 'main'])
+    const refused = await pushGitBranch(clone)
+    assert.equal(refused.ok, false)
+    assert.match(refused.message ?? '', /company, fork/)
+
+    run(clone, ['remote', 'remove', 'company'])
+    run(clone, ['remote', 'remove', 'fork'])
+    assert.equal((await getGitBranches(clone)).unpublished, false, 'nowhere to publish it')
+  } finally {
+    rmSync(root, { force: true, recursive: true })
+  }
+})
+
+test('a new branch starts from what is checked out, takes uncommitted work along and tracks nothing', async () => {
+  const { root, clone, run } = pushFixture()
+  try {
+    writeFileSync(join(clone, 'file.txt'), 'edited\n')
+    const made = await switchGitBranch(clone, 'fix/parser', true)
+    assert.equal(made.ok, true, made.message ?? made.stderr)
+    assert.equal(run(clone, ['status', '--porcelain']), 'M file.txt')
+    const { current, branches } = await getGitBranches(clone)
+    assert.equal(current, 'fix/parser')
+    assert.equal(branches.find((branch) => branch.current)?.upstream, null)
   } finally {
     rmSync(root, { force: true, recursive: true })
   }

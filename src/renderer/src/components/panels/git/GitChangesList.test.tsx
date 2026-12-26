@@ -312,7 +312,7 @@ test('GitChangesList', async () => {
       .join(' ')
     assert.match(spoken, /partial/, 'the chip is spoken as well as drawn')
     assert.match(spoken, /Nadia/, 'and it names the list whose changes the row is')
-    assert.match(spoken, /stages/, 'and says what its box will do, which is not what the others do')
+    assert.match(spoken, /commits/, 'and says what its box will do, which is not what the others do')
   }
 
   // ── the band's header is a name and a count, and nothing else ────────────────

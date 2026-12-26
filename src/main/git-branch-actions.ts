@@ -3,8 +3,8 @@ import { resolve } from 'node:path'
 
 import type { GitCommandResult, GitRepoOperation, GitResetMode } from './git'
 import { gitPushTarget, originDefaultBranch } from './git-push-target'
-import { getGitBranches } from './git-read-models'
-import { explainRemoteFailure } from './git-remote-failure'
+import { getGitBranches, gitRemotes, NOT_ON_A_REMOTE } from './git-read-models'
+import { explainCommitFailure, explainRemoteFailure } from './git-remote-failure'
 import { gitRefusal, runGitCommand, toFilesystemPath } from './git-utils'
 import { readBranchName } from './git-branch-span'
 import { copy } from '../shared/copy'
@@ -51,7 +51,7 @@ export async function commitGitChanges(repoRoot: string, message: string): Promi
     return gitRefusal(copy.main.gitBranchActions.enterACommitMessage)
   }
 
-  return runGitCommand(repoRoot, ['commit', '-m', trimmedMessage])
+  return explainCommitFailure(await runGitCommand(repoRoot, ['commit', '-m', trimmedMessage]))
 }
 
 /**
@@ -76,12 +76,12 @@ export async function pushGitBranch(repoRoot: string, stop: GitActionStop = NEVE
     return gitRefusal(copy.main.gitBranchActions.cannotPushWhileHEADIs)
   }
 
+  const out = async (cwd: string, args: string[]) => {
+    const result = await runGitCommand(cwd, args)
+    return result.ok ? result.stdout.trim() : null
+  }
   const branch = branchSnapshot.branches.find((candidate) => candidate.current)
   if (branch?.upstream) {
-    const out = async (cwd: string, args: string[]) => {
-      const result = await runGitCommand(cwd, args)
-      return result.ok ? result.stdout.trim() : null
-    }
     const [merge, pushDefault, originHead] = await Promise.all([
       out(repoRoot, ['config', '--get', `branch.${currentBranch}.merge`]),
       out(repoRoot, ['config', '--get', 'push.default']),
@@ -116,13 +116,29 @@ export async function pushGitBranch(repoRoot: string, stop: GitActionStop = NEVE
     return push([], await countCommitsToPush(repoRoot, branch.upstream))
   }
 
-  const remotes = await runGitCommand(repoRoot, ['remote'])
-  if (remotes.ok && !remotes.stdout.trim()) return gitRefusal(copy.main.gitRemoteFailure.noRemote)
-  return gitRefusal(copy.main.gitBranchActions.branchHasNoUpstreamSet(currentBranch))
+  // A branch that was never pushed goes out under its own name and tracks it
+  // from then on. Every new branch starts here, so it is no reason to stop.
+  const remotes = await gitRemotes(repoRoot)
+  if (remotes.length === 0) return gitRefusal(copy.main.gitRemoteFailure.noRemote)
+  const target = await gitPushTarget(out, repoRoot, currentBranch, null)
+  if (!target.ok) return gitRefusal(target.message)
+  let remote = target.remote
+  if (remote === 'origin' && !remotes.includes('origin')) {
+    const only = remotes.length === 1 ? remotes[0] : undefined
+    if (!only) return gitRefusal(copy.main.gitBranchActions.chooseARemoteToPushTo(currentBranch, remotes))
+    remote = only
+  }
+  // `--` for the same reason as above.
+  return push(
+    [...(target.setUpstream ? ['-u'] : []), '--', remote, `HEAD:refs/heads/${currentBranch}`],
+    await countCommits(repoRoot, NOT_ON_A_REMOTE),
+  )
 }
 
-async function countCommitsToPush(repoRoot: string, upstream: string): Promise<number> {
-  const result = await runGitCommand(repoRoot, ['rev-list', '--count', `${upstream}..HEAD`])
+const countCommitsToPush = (repoRoot: string, upstream: string) => countCommits(repoRoot, [`${upstream}..HEAD`])
+
+async function countCommits(repoRoot: string, range: readonly string[]): Promise<number> {
+  const result = await runGitCommand(repoRoot, ['rev-list', '--count', ...range])
   if (!result.ok) return 0
   return Number.parseInt(result.stdout.trim(), 10) || 0
 }
@@ -236,7 +252,7 @@ export async function pullGitBranchWithStash(
   return { ...pullResult, stdout: stdout || pullResult.stdout, message: null }
 }
 
-export async function switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult> {
+export async function switchGitBranch(repoRoot: string, branchName: string, create = false): Promise<GitCommandResult> {
   const trimmedBranch = branchName.trim()
   if (!trimmedBranch) {
     return gitRefusal(copy.main.gitBranchActions.chooseABranch)
@@ -246,7 +262,9 @@ export async function switchGitBranch(repoRoot: string, branchName: string): Pro
   const invalid = validateRefName(trimmedBranch, 'branch')
   if (invalid) return invalid
 
-  return runGitCommand(repoRoot, ['switch', trimmedBranch])
+  // `--no-track`: a new branch follows nothing until it is pushed, whatever
+  // `branch.autoSetupMerge` says, so its first push goes to its own name.
+  return runGitCommand(repoRoot, ['switch', ...(create ? ['--no-track', '-c'] : []), trimmedBranch])
 }
 
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,40}$/i

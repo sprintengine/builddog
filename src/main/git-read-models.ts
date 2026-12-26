@@ -2,6 +2,15 @@ import type { GitBranchSnapshot, GitGraphCommit, GitGraphOptions, GitGraphSnapsh
 import { getGitHubRepoWebUrl } from './git-github'
 import { runGit } from './git-utils'
 
+/** The commits on this branch that no remote has, as `rev-list` is asked for them. */
+export const NOT_ON_A_REMOTE: readonly string[] = ['HEAD', '--not', '--remotes']
+
+/** The names of the repository's remotes. */
+export async function gitRemotes(repoRoot: string): Promise<string[]> {
+  const listed = await runGit(repoRoot, ['remote']).catch(() => '')
+  return listed.split(/\r?\n/).filter(Boolean)
+}
+
 export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapshot> {
   // `lstrip=2`, not `short`: `short` keeps `heads/` on a branch that shares
   // its name with a tag, and that name is then shown and pushed as the branch.
@@ -9,6 +18,8 @@ export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapsho
   // `(HEAD detached at …)` first, as though it were the branch checked out.
   const branchOutput = await runGit(repoRoot, [
     'for-each-ref',
+    // The newest work first: a repository keeps hundreds, and a person wants a recent one.
+    '--sort=-committerdate',
     '--format=%(refname:lstrip=2)%09%(HEAD)%09%(upstream:short)',
     'refs/heads',
   ])
@@ -23,9 +34,11 @@ export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapsho
         upstream: upstream || null,
       }
     })
-  const current = branches.find((branch) => branch.current)?.name ?? null
+  const currentBranch = branches.find((branch) => branch.current)
+  const current = currentBranch?.name ?? null
   let ahead = 0
   let behind = 0
+  let unpublished = false
 
   try {
     const counts = await runGit(repoRoot, ['rev-list', '--left-right', '--count', 'HEAD...@{upstream}'])
@@ -33,10 +46,16 @@ export async function getGitBranches(repoRoot: string): Promise<GitBranchSnapsho
     ahead = Number.parseInt(aheadText ?? '0', 10) || 0
     behind = Number.parseInt(behindText ?? '0', 10) || 0
   } catch {
-    // Repositories without an upstream simply have no ahead/behind counts.
+    // No upstream, or one deleted on the remote: nothing to compare with, so
+    // what is left to push is what no remote has.
+    if (current && (await gitRemotes(repoRoot)).length > 0) {
+      unpublished = currentBranch?.upstream === null
+      const left = await runGit(repoRoot, ['rev-list', '--count', ...NOT_ON_A_REMOTE]).catch(() => '0')
+      ahead = Number.parseInt(left.trim(), 10) || 0
+    }
   }
 
-  return { current, branches, ahead, behind }
+  return { current, branches, ahead, behind, unpublished }
 }
 
 async function collectGitRefs(repoRoot: string, headHash: string | null): Promise<GitRef[]> {
@@ -123,8 +142,7 @@ export async function getGitCommitGraph(repoRoot: string, options: GitGraphOptio
         '--date-order',
         `--skip=${skip}`,
         `--max-count=${limit}`,
-        '--date=format:%Y-%m-%d %H:%M',
-        '--pretty=format:%H%x1f%h%x1f%an%x1f%ad%x1f%P%x1f%D%x1f%s%x1e',
+        '--pretty=format:%H%x1f%h%x1f%an%x1f%aI%x1f%P%x1f%D%x1f%s%x1e',
         '--',
       ]),
     ])

@@ -1,16 +1,19 @@
 // The Commit window's glyph band, under the panel's view strip.
 //
-// Nine controls are grouped by what they act on: six that act on the files
-// — refresh, discard, move to changelist, stash, write the message, show the
+// Eight controls are grouped by what they act on: five that act on the files
+// — discard, move to changelist, stash, write the message, show the
 // diff — then the kit's one vertical divider, then three that act on the VIEW:
 // group by, expand all, collapse all. The divider is the only thing in a band
 // of identical 26px squares that can say which three are which.
 //
 // Glyph-only, and every word rides the tooltip and the accessible name: the
-// band has to fit nine controls in a 340px pane, and a labelled button ramp
+// band has to fit eight controls in a 340px pane, and a labelled button ramp
 // would fit four.
 //
-// T5 shipped two of the nine disabled, with tooltips saying they arrive with
+// There is no refresh here: the list follows the disk, and the pane's own
+// Fetch and refresh is right above it.
+//
+// T5 shipped two of the eight disabled, with tooltips saying they arrive with
 // changelists. T6 is that arrival: "move to another changelist" now opens the
 // list of lists, and "group by" opens Changelist / Directory / None as a radio
 // group. "Write commit message" drafts a message for the checked files with
@@ -36,7 +39,6 @@ import {
   MenuItem,
   MoveToChangelistGlyph,
   NewChangelistGlyph,
-  RefreshIcon,
   RollbackGlyph,
   ShowDiffGlyph,
   Spinner,
@@ -76,7 +78,6 @@ export type GitChangesToolbarProps = {
   commitMessageDraft: { drafting: boolean; unavailableReason: string | null }
   onWriteCommitMessage: () => void
   onStopCommitMessage: () => void
-  onRefresh: () => void
   onDiscard: () => void
   onStash: () => void
   /** Opens the picked file's diff in the diff window. */
@@ -98,7 +99,6 @@ export function GitChangesToolbar({
   commitMessageDraft,
   onWriteCommitMessage,
   onStopCommitMessage,
-  onRefresh,
   onDiscard,
   onStash,
   onShowDiff,
@@ -116,15 +116,6 @@ export function GitChangesToolbar({
     // Borderless: the view strip above already draws a hairline, and two rules
     // 30px apart is a ladder rather than a structure.
     <Toolbar ariaLabel={copy.panels.git.gitChangesToolbar.changedFiles} className="shrink-0">
-      <Tooltip content={copy.panels.git.gitChangesToolbar.refreshTheWorkingTree} placement="bottom">
-        <ToolbarButton
-          ariaLabel={copy.panels.git.gitChangesToolbar.refreshTheWorkingTree}
-          disabled={busy}
-          onClick={onRefresh}
-        >
-          <RefreshIcon />
-        </ToolbarButton>
-      </Tooltip>
       <Tooltip content={copy.panels.git.gitChangesToolbar.discardChangesInTheSelected} placement="bottom">
         <ToolbarButton
           ariaLabel={copy.panels.git.gitChangesToolbar.discardChangesInTheSelected}
