@@ -10,7 +10,7 @@ const compiled = path.resolve(
   "../../../.mobile-test-build/mobile/src/features/conversations/usePhoneConversation.js",
 );
 const localRequire = createRequire(compiled);
-const { createConversationCacheStore } = localRequire(
+const { createConversationCacheStore, MAX_FAILED_SENDS, MAX_PENDING_SENDS } = localRequire(
   "../../storage/conversationCacheModel.js",
 );
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -136,7 +136,8 @@ function fixture(options = {}) {
     },
   };
   const cache = {
-    MAX_PENDING_SENDS: 20,
+    MAX_PENDING_SENDS,
+    MAX_FAILED_SENDS,
     loadConversationCache: (_device, key) => store.load(key.agentId),
     updateConversationCache: async (_device, key, updater) => {
       if (holdUpdate) {
@@ -501,6 +502,28 @@ test("a refused send is still there when its chat is opened again, is not offere
   assert.notEqual(h.commands.at(-1).id, id);
   assert.deepEqual(plain(h.commands.at(-1).command.uploadIds), ["photo"]);
   assert.deepEqual(plain(h.render().optimistic.map((item) => item.failed ?? null)), [null]);
+  h.unmount();
+});
+test("refused messages take no place from the ones on their way, and have a limit and words of their own", async () => {
+  const h = fixture();
+  h.render();
+  await settle();
+  const refuse = async () => {
+    const id = await h.render().queueSend("hello");
+    h.connections[0].handlers.onFrame({ type: "commandResult", commandId: id, ok: false, message: "Turned away." });
+    await settle();
+    return id;
+  };
+  // One waits all along, so that the refused ones reach the limit beside it.
+  await h.render().queueSend("waiting");
+  const ids = [];
+  for (let i = 0; i < MAX_FAILED_SENDS; i++) ids.push(await refuse());
+  await assert.rejects(h.render().queueSend("one more"), /weren’t sent/u);
+  await h.render().sendAgain(ids[0]);
+  await settle();
+  assert.equal(h.commands.at(-1).command.message, "hello", "one of them can still go again");
+  await h.render().queueSend("one more");
+  assert.equal((await h.store.load("a")).pending.length, MAX_FAILED_SENDS + 2);
   h.unmount();
 });
 const snapshotFrame = (events, generation, reset = true) => ({

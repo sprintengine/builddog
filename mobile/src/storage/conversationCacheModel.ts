@@ -47,7 +47,13 @@ export interface CachedConversation {
     failed?: string;
   }[];
 }
+/** The most messages of one chat that wait to go. */
 export const MAX_PENDING_SENDS = 20;
+/** The most refused messages of one chat that wait for the person, before a new one is turned away. */
+export const MAX_FAILED_SENDS = 20;
+// Every message that waits may be refused, and each refused one sent again
+// stands twice until its first entry goes.
+const MAX_KEPT_SENDS = MAX_FAILED_SENDS + 2 * MAX_PENDING_SENDS;
 export const MAX_CACHE_CHARS = 1_000_000;
 const MAX_EVENTS = 300;
 const MAX_THREADS = 20;
@@ -70,7 +76,7 @@ function validCache(value: unknown): value is CachedConversation {
         value.generation.length > 200)) ||
     !Array.isArray(value.events) ||
     !Array.isArray(value.pending) ||
-    value.pending.length > MAX_PENDING_SENDS
+    value.pending.length > MAX_KEPT_SENDS
   )
     return false;
   const ids = new Set<string>();

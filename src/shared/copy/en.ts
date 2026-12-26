@@ -10484,6 +10484,7 @@ export const en = {
         pairThisDesktopToOpen: 'Pair this desktop to open its chat.',
         conversationUnavailable: 'Can’t open this chat.',
         tooManyPendingMessagesReconnect: 'Too many unsent messages. Reconnect before sending more.',
+        tooManyRefusedMessages: 'Too many messages here weren’t sent. Send them again or remove some first.',
         conversationIsNotConnected: 'This chat isn’t connected.',
         couldNotLoadOlderMessages: 'Couldn’t load older messages.',
         couldNotReadItIn: 'Couldn’t load all of it.',
