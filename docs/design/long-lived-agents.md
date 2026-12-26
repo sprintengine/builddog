@@ -287,7 +287,7 @@ container. The code is `src/server/residents/chat-tools.ts`.
   under an agent's limit never falls back to its CLI's own configuration: the
   start fails.
 - **A chat with full access** takes a message only with the person's yes, and so
-  does one on No flag, which runs on its CLI's own configuration and so may have
+  does one on Own settings, which runs on its CLI's own configuration and so may have
   full access. The card says which of the two it is. The
   chat's own server refuses the message, held to a limit as between any two
   chats. The desktop then asks the person, with a card at the foot of the

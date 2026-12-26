@@ -35,7 +35,7 @@ export type PermissionModeOption = {
 
 // The four presets in the app's own words, for a CLI whose manifest the
 // catalog has not listed (and the summary or tooltip a manifest leaves out).
-// Strictest first and No flag, which asks whatever the CLI is configured to,
+// Strictest first and Own settings, which asks whatever the CLI is configured to,
 // last; Auto is what a launch nobody chose for runs (owner request
 // 2026-10-01).
 export const AGENT_SPAWN_PERMISSION_OPTIONS: PermissionModeOption[] = [

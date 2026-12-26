@@ -27,7 +27,7 @@ export function isConversationModelLocked(
  * The presets a chat cannot be switched to, each with the one line its row
  * shows: one its CLI cannot be held to (Cursor never asks before an edit), one
  * the provider does not list, one above the managed policy's cap, and — on a paired machine built before Manual
- * and Auto came back — the two it would read as No flag.
+ * and Auto came back — the two it would read as Own settings.
  */
 export function chatPermissionRefusals(input: {
   cli: string | null | undefined
@@ -71,7 +71,7 @@ export function resolvePermissionPreset(
 
 // The CLI's own mode beside that preset, from the same source the preset came
 // from: a live session's own report wins whole, so a session that fell back
-// to No flag never shows the record's mode beside it.
+// to Own settings never shows the record's mode beside it.
 export function resolvePermissionMode(
   session: Pick<ConversationSessionSummary, 'permissionPreset' | 'permissionMode'> | null,
   agent: { cliPermissionPreset?: CliPermissionPreset; cliPermissionMode?: string } | undefined,

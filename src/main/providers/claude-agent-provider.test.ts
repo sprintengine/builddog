@@ -1418,7 +1418,7 @@ test('claude-agent-provider', async () => {
   }
 
   // A background agent works inside the child after its turn has ended, with
-  // no turn open. Moving to No flag then waits for the next message, as it
+  // no turn open. Moving to Own settings then waits for the next message, as it
   // does mid-reply, instead of replacing the child and ending the agent.
   async function testNoFlagWaitsForABackgroundAgentBeforeReplacingTheChild(): Promise<void> {
     const agentReports = createDeferred<void>()

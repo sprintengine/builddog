@@ -20,13 +20,13 @@ test('each CLI lists its own modes under its own names, strictest first', () => 
     'Auto',
     'Don’t ask',
     'Bypass permissions',
-    'No flag',
+    'Own settings',
   ])
-  assert.deepEqual(labels('codex'), ['Read only', 'Default', 'Auto-review', 'YOLO', 'No flag'])
+  assert.deepEqual(labels('codex'), ['Read only', 'Default', 'Auto-review', 'YOLO', 'Own settings'])
   assert.deepEqual(labels('cursor'), ['Default', 'Auto-review', 'Run Everything'])
-  assert.deepEqual(labels('grok'), ['Default', 'Accept edits', 'Auto', 'Don’t ask', 'Always approve', 'No flag'])
+  assert.deepEqual(labels('grok'), ['Default', 'Accept edits', 'Auto', 'Don’t ask', 'Always approve', 'Own settings'])
   assert.deepEqual(labels('opencode'), ['Ask', 'Allow edits', 'Auto-approve', 'Your rules'])
-  assert.deepEqual(labels('kimi-code'), ['Auto', 'No flag'])
+  assert.deepEqual(labels('kimi-code'), ['Auto', 'Own settings'])
 })
 
 test('a mode stores its preset, and the CLI’s own id only where it is not the preset’s own', () => {
@@ -58,10 +58,10 @@ test('a stored preset selects the CLI’s mode for it; a mode it lacks reads as 
 test('a CLI the catalog has not listed gets the four presets in the app’s words', () => {
   assert.deepEqual(
     agentPermissionOptions(undefined).map((option) => option.label),
-    ['Manual', 'Auto', 'Bypass permissions', 'No flag'],
+    ['Manual', 'Auto', 'Bypass permissions', 'Own settings'],
   )
   const options = agentPermissionOptions([])
-  assert.match(options.find((option) => option.value === 'none')!.title, /Uses the CLI’s own permission settings/)
+  assert.match(options.find((option) => option.value === 'none')!.title, /Uses the permissions set in the agent itself/)
 })
 
 test('each mode carries a one-line summary and a tooltip of its own', () => {
@@ -107,5 +107,5 @@ test('every Claude Code mode leads with a glyph of its own', () => {
   const rows = markup.split('role="menuitemradio"').slice(1)
   const glyphs = rows.map((row) => row.match(/<svg[\s\S]*?<\/svg>/)?.[0])
   assert.equal(glyphs.length, 6)
-  assert.equal(new Set(glyphs).size, 6, 'Manual, Accept edits, Auto, Don’t ask, Bypass and No flag are told apart')
+  assert.equal(new Set(glyphs).size, 6, 'Manual, Accept edits, Auto, Don’t ask, Bypass and Own settings are told apart')
 })

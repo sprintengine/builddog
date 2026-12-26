@@ -507,7 +507,7 @@ test('NewAgentPanel', async () => {
       // property of the runtime the row names, so they moved INSIDE the model
       // picker (owner, 2026-09-05) and are remembered per CLI — the row itself
       // no longer carries the value.
-      assert.ok(!text.includes('No flag'), 'access is not a second chip on the row')
+      assert.ok(!text.includes('Own settings'), 'access is not a second chip on the row')
       assert.ok(
         [...view.container.querySelectorAll('button')].some((button) =>
           (button.getAttribute('aria-label') ?? '').startsWith('Engine: '),
@@ -1257,7 +1257,7 @@ test('NewAgentPanel', async () => {
       const permissions = dom.window.document.querySelector<HTMLButtonElement>('[aria-label="Permissions: YOLO"]')!
       await act(async () => permissions.click())
       const noFlag = [...dom.window.document.querySelectorAll<HTMLButtonElement>('[data-preset-option="true"]')].find(
-        (row) => row.textContent?.startsWith('No flag'),
+        (row) => row.textContent?.startsWith('Own settings'),
       )!
       await act(async () => noFlag.click())
       assert.equal(storedCliPermissionPreset('codex'), 'none', 'the highlighted model’s CLI owns the choice')
@@ -4852,13 +4852,13 @@ test('NewAgentPanel', async () => {
       resetRememberedMachineForTests()
       meshConnections = []
       const view = await render({ permissionPreset: 'none' })
-      const menu = await openPermissionsMenu(view, 'No flag')
+      const menu = await openPermissionsMenu(view, 'Own settings')
       const rows = [...menu.querySelectorAll<HTMLButtonElement>('[data-preset-option="true"]')]
-      assert.equal(rows.length, 4, 'four presets: Manual, Auto, Bypass and No flag')
+      assert.equal(rows.length, 4, 'four presets: Manual, Auto, Bypass and Own settings')
       assert.ok(rows[0]?.textContent?.startsWith('Manual'), 'the strictest leads')
       assert.ok(rows[1]?.textContent?.startsWith('Auto'), 'Auto follows')
       assert.ok(rows[2]?.textContent?.startsWith('Bypass permissions'), 'then Bypass')
-      assert.ok(rows[3]?.textContent?.startsWith('No flag'), 'and the no-flag row closes the list')
+      assert.ok(rows[3]?.textContent?.startsWith('Own settings'), 'and the no-flag row closes the list')
       assert.equal(dom.window.document.activeElement, rows[3], 'focus opens on the checked row')
       const key = (el: Element, k: string) =>
         act(async () => {
@@ -4937,7 +4937,7 @@ test('NewAgentPanel', async () => {
         const view = await render({ permissionPreset: 'none' })
         await click(engineChip(view))
         await hover('Opus 5')
-        await click(chip('No flag') as HTMLElement)
+        await click(chip('Own settings') as HTMLElement)
         const bypass = [...dom.window.document.querySelectorAll<HTMLButtonElement>('[data-preset-option="true"]')].find(
           (row) => row.textContent?.startsWith('Bypass'),
         )
@@ -4948,7 +4948,7 @@ test('NewAgentPanel', async () => {
         assert.ok(chip('Bypass permissions'), 'Sonnet shows the Bypass that was chosen on Opus')
         await click(tab('Codex'))
         await hover('GPT-5.6 Sol')
-        assert.ok(chip('No flag'), 'Codex keeps its own value, the app-wide default it never moved from')
+        assert.ok(chip('Own settings'), 'Codex keeps its own value, the app-wide default it never moved from')
         assert.equal(chip('YOLO'), null, 'and does not inherit Claude’s bypass')
         assert.equal(storedCliPermissionPreset('codex'), undefined)
         view.unmount()

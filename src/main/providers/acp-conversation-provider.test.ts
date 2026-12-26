@@ -660,7 +660,7 @@ test("Default is the default of the chat's own agent setup, in a folder that cha
   }
 })
 
-test('a Kimi Code chat reopened after a restart in the mode of a looser preset does not keep it under No flag', async () => {
+test('a Kimi Code chat reopened after a restart in the mode of a looser preset does not keep it under Own settings', async () => {
   const f = await presetFixture('kimi-code-agent', 'none', { ...KIMI, KIMI_LEFT_IN: 'auto' }, 'native')
   try {
     expect((await launched(f)).mode).toBe('default')
@@ -1963,7 +1963,7 @@ test('Antigravity refuses Manual and Auto with the reason until its session mode
       permissionPreset: preset,
     })
     await expect(refused).rejects.toThrow(
-      "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
+      "Antigravity chats can't run in Manual or Auto yet. Choose Own settings, which runs agy in its own mode, or Bypass.",
     )
     // Final: the runtime must not start it again with no flag in its place.
     await expect(refused).rejects.toMatchObject({ permissionRefusedFinal: true })
@@ -3236,7 +3236,7 @@ test('an ACP session still owed its conversation is never branched: the fork is 
 
 const KIMI = { KIMI_MODES: '1' }
 
-test('Kimi Code runs No flag, Auto and Bypass as its own session modes, with no flag, and refuses Manual', () => {
+test('Kimi Code runs Own settings, Auto and Bypass as its own session modes, with no flag, and refuses Manual', () => {
   const kimi = ACP_PROFILES.find((entry) => entry.id === 'kimi-code-agent')!
   expect(kimi).toMatchObject({ cli: 'kimi-code', argv: ['acp'], images: true, planMode: true })
   expect(createAcpConversationProvider(kimi).capabilities).toMatchObject({
@@ -3285,7 +3285,7 @@ test("each Kimi Code turn puts the agent in its preset's session mode", async ()
   }
   const none = await presetFixture('kimi-code-agent', 'none', KIMI)
   try {
-    // No flag is the mode Kimi opened the session in.
+    // Own settings is the mode Kimi opened the session in.
     expect(await launched(none)).toMatchObject({ mode: 'default' })
   } finally {
     await none.cleanup()

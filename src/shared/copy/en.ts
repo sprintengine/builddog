@@ -2466,7 +2466,7 @@ export const en = {
     },
     // src/main/plugin-render.ts
     pluginRender: {
-      noFlag: 'No flag',
+      noFlag: 'Own settings',
     },
     environments: {
       container: {
@@ -14492,7 +14492,7 @@ export const en = {
         bypassPermissions: 'Bypass permissions',
         auto: 'Auto',
         manual: 'Manual',
-        noFlag: 'No flag',
+        noFlag: 'Own settings',
         bypassPermissionsMode: 'Bypass permissions mode',
         autoMode: 'Auto mode',
         modeNamed: (mode: string) => `${mode} mode`,
@@ -16063,7 +16063,7 @@ export const en = {
       antigravityTooOld: (found: string, minimum: string) =>
         `Antigravity ${found} is older than ${minimum}, the first version that BuildDog's chats work with. Run agy update in a terminal, then send your message again.`,
       antigravityPresetRefused:
-        "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
+        "Antigravity chats can't run in Manual or Auto yet. Choose Own settings, which runs agy in its own mode, or Bypass.",
       couldNotBeStartedFrom: (agent: string, command: string, reason: string | undefined) =>
         `${agent} couldn't start from ${command}: ${reason ?? 'the process did not start.'}`,
       // Followed by the agent's own way to sign in, such as "Run agent login in a terminal."
@@ -17217,7 +17217,7 @@ export const en = {
           `${agent} has no permission setting as strict as this chat’s, so the chat stays with its agent.`,
         thatAgentRunsAt: (agent: string, permission: string) =>
           `${agent} doesn’t have this chat’s permission setting, so the chat now runs at ${permission}, which is stricter.`,
-        presetNames: { manual: 'Manual', none: 'No flag', auto: 'Auto', bypass: 'Bypass permissions' },
+        presetNames: { manual: 'Manual', none: 'Own settings', auto: 'Auto', bypass: 'Bypass permissions' },
         thisConversationProviderCannotChange: 'This agent can’t change models in the middle of a chat.',
         thisDesktopKeepsNoFast: 'You can’t turn on Fast for chats on this desktop.',
         thisModelHasNoFast: 'This model has no Fast speed.',
@@ -19092,12 +19092,12 @@ export const en = {
         editsTheWorkspaceFreelyCommands: 'Edits files freely. Asks before commands and web',
         bypassPermissions: 'Bypass permissions',
         neverAsksUseOnlyIn: 'Never asks. Use only in repos you trust',
-        noFlag: 'No flag',
-        usesTheCLISConfigured: 'Uses the CLI’s own permission settings',
+        noFlag: 'Own settings',
+        usesTheCLISConfigured: 'Uses the permissions set in the agent itself',
         asksBeforeEveryEditAnd: 'Asks before every edit and command.',
         editsGoThroughCommandsAnd: 'Edits files freely. Asks before commands and the rest.',
         skipEveryPromptTrustedRepos: 'Never asks. Use only in repos you trust.',
-        theCLIsDefaultNoPermission: 'Uses the CLI’s own permission settings.',
+        theCLIsDefaultNoPermission: 'Uses the permissions set in the agent itself.',
         bypass: 'Bypass',
       },
       // src/renderer/src/components/workspace/agentComposer/recentSetups.ts

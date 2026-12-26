@@ -1222,7 +1222,7 @@ test('AgentChatView', async () => {
     )
 
   const defaultFooter = footerMarkup('none')
-  assert.ok(defaultFooter.includes('No flag'), 'the footer names the preset in force at rest')
+  assert.ok(defaultFooter.includes('Own settings'), 'the footer names the preset in force at rest')
   assert.ok(
     defaultFooter.includes('aria-haspopup="menu"') && defaultFooter.includes('aria-expanded="false"'),
     'it is a disclosure control over the preset rows, announced as one',
@@ -1255,11 +1255,11 @@ test('AgentChatView', async () => {
   assert.ok(
     rowsMarkup.indexOf('>Manual<') < rowsMarkup.indexOf('>Auto<') &&
       rowsMarkup.indexOf('>Auto<') < rowsMarkup.indexOf('Bypass permissions') &&
-      rowsMarkup.indexOf('Bypass permissions') < rowsMarkup.indexOf('No flag'),
-    'strictest first, No flag last',
+      rowsMarkup.indexOf('Bypass permissions') < rowsMarkup.indexOf('Own settings'),
+    'strictest first, Own settings last',
   )
   assert.ok(
-    rowsMarkup.includes('Uses the CLI’s own permission settings.'),
+    rowsMarkup.includes('Uses the permissions set in the agent itself.'),
     'the no-flag row carries a one-line summary',
   )
   assert.ok(!rowsMarkup.includes('That can mean asking'), 'the paragraph stays in the tooltip, off the row')
