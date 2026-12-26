@@ -5,6 +5,7 @@ import { CheckboxBox } from '../ui/Checkbox'
 import { OutlineButton, PrimaryButton } from '../ui/Buttons'
 import { InlineNotice } from '../ui/InlineNotice'
 import { Meter } from '../ui/Meter'
+import { Disclosure } from '../ui/Disclosure'
 import { RowButton } from '../ui/RowButton'
 import { RetryButton } from '../ui'
 
@@ -61,15 +62,15 @@ export function SetupRow({
       {trailing}
     </>
   )
-  if (below) {
+  if (!onClick)
     return (
       <div className="setup-row-group">
         <div className="setup-row">{content}</div>
-        <div className="setup-row-below">{below}</div>
+        <Disclosure open={Boolean(below)}>
+          <div className="setup-row-below">{below}</div>
+        </Disclosure>
       </div>
     )
-  }
-  if (!onClick) return <div className="setup-row">{content}</div>
   return (
     <RowButton
       density="bleed"

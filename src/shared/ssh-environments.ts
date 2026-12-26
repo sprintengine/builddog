@@ -128,7 +128,7 @@ export type SshEnvironmentState =
 
 export type SshEnvironmentSummary = SavedSshEnvironment & {
   state: SshEnvironmentState
-  /** The state in words: "Connected", "Installing Studio server 0.4.0 (34 MB)", "Reconnecting — last reached 2 min ago". */
+  /** The state in words: "Connected", "Installing Studio server 0.4.0 (34 MB)", "Reconnecting — last reached 2m ago". */
   stateText: string
   /** Whether a step is running now (the working mark shows only then). */
   working: boolean

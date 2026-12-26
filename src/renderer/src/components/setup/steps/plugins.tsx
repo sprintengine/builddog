@@ -11,7 +11,7 @@ import { installChosenPlugin } from '../../panels/agentChat/pluginOffer/installC
 import { initialSelection, pluginReadWhole } from '../../panels/agentChat/pluginOffer/pluginOfferModel'
 import { basename } from '../../../utils/paths'
 import { FolderPlusIcon } from '../../AppIcons'
-import { Input, SkeletonRows } from '../../ui'
+import { InboxSearchInput, SkeletonRows } from '../../ui'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { orderCatalogueSources } from '../../workspace/globalSurface/extensions/catalogue/catalogueTabs'
 import { extensionIconProps, pluginArtwork } from '../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
@@ -133,13 +133,15 @@ function PluginsBody() {
 
   return (
     <>
-      <Input
-        size="md"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={words.search}
-        aria-label={words.search}
-      />
+      <div className="flex">
+        <InboxSearchInput
+          size="md"
+          value={query}
+          onChange={setQuery}
+          placeholder={words.search}
+          ariaLabel={words.search}
+        />
+      </div>
       {projectRoot ? (
         <SetupNote>{words.addsTo(basename(projectRoot) || projectRoot)}</SetupNote>
       ) : (

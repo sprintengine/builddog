@@ -68,7 +68,7 @@ function isToday(date: Date, now: Date): boolean {
 export function logTimeLabel(timestamp: string, now: Date = new Date()): string {
   const date = new Date(timestamp)
   if (Number.isNaN(date.getTime())) return ''
-  const time = formatTimeOfDay(date, { hour: '2-digit', minute: '2-digit' })
+  const time = formatTimeOfDay(date)
   if (isToday(date, now)) return time
   return `${clockFormatter({ day: 'numeric', month: 'short' }).format(date)} ${time}`
 }

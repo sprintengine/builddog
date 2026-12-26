@@ -130,11 +130,6 @@ export function Slider({
       // The stop's NAME, not its index: `aria-valuenow` alone announces "3".
       aria-valuetext={stops[index]?.label}
       aria-disabled={disabled || undefined}
-      // The leading stop is the one position where the ground under the thumb
-      // is the neutral track rather than the accent fill, so the thumb takes
-      // the neutral ink there — the switch's rule that the thumb follows the
-      // surface it is resting on.
-      data-at-start={index === 0 || undefined}
       data-slider="true"
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
@@ -179,10 +174,7 @@ export function Slider({
           />
         ))}
       </span>
-      <span
-        aria-hidden="true"
-        className="slider-thumb absolute top-1/2 rounded-full bg-[color:var(--text-on-accent)] shadow-[inset_0_0_0_1px_var(--border-subtle)]"
-      />
+      <span aria-hidden="true" className="slider-thumb absolute top-1/2 rounded-full" />
     </div>
   )
 }

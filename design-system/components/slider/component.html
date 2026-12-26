@@ -90,7 +90,6 @@
             tabindex="0"
             aria-labelledby="l-b"
             aria-orientation="horizontal"
-            data-at-start="true"
             aria-valuemin="0"
             aria-valuemax="4"
             aria-valuenow="0"
@@ -202,7 +201,6 @@
             tabindex="0"
             aria-labelledby="d-b"
             aria-orientation="horizontal"
-            data-at-start="true"
             aria-valuemin="0"
             aria-valuemax="4"
             aria-valuenow="0"
@@ -298,8 +296,6 @@
           slider.setAttribute('aria-valuenow', String(index))
           slider.setAttribute('aria-valuetext', names[index])
           slider.style.setProperty('--ds-slider-position', String(index / max))
-          slider.toggleAttribute('data-at-start', index === 0)
-          if (index === 0) slider.setAttribute('data-at-start', 'true')
           ticks.forEach((tick, i) => {
             // A sparse set names the stop each tick marks; a full set is one per stop.
             const stop = tick.dataset.stop === undefined ? i : Number(tick.dataset.stop)

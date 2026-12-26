@@ -1,4 +1,6 @@
-import React, { type JSX } from 'react'
+import React, { useRef, type JSX } from 'react'
+
+import { rowKeys, useListMotion } from './motion'
 
 /**
  * The setting row and the card it lives in — the shipped counterpart of
@@ -54,6 +56,11 @@ export function SettingCard({
   children: React.ReactNode
 }): JSX.Element {
   const Host = as
+  const list = useRef<HTMLElement | null>(null)
+  // A row added to a list or taken off it is seen to arrive or go. A card of
+  // settings does not move: its rows come and go with what is switched on. Nor
+  // do two columns, where a row's new place can be in the other one.
+  useListMotion(list, as === 'ul' ? rowKeys(children) : [], { still: as !== 'ul' || columns === 2 })
   // An odd count in two columns leaves the last row half empty, and a rule is
   // drawn by cells: with no right cell the top rule stopped at the column
   // divider. An empty filler cell takes that top rule like any other, so the
@@ -67,6 +74,9 @@ export function SettingCard({
     ) : null
   return (
     <Host
+      ref={(node: HTMLElement | null) => {
+        list.current = node
+      }}
       aria-label={as === 'ul' ? ariaLabel : undefined}
       className={[
         as === 'ul' ? 'list-none p-0' : '',

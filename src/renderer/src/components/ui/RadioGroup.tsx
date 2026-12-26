@@ -111,7 +111,8 @@ export function RadioGroup({
               FOCUS_RING_CLASS,
             ].join(' ')}
           >
-            <span className="mt-1 inline-flex">
+            {/* Centred on the label's first line, whatever the type size. */}
+            <span className="flex h-[1lh] shrink-0 items-center">
               <RadioMark checked={checked} />
             </span>
             <span className="flex min-w-0 flex-col">

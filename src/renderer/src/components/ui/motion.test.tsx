@@ -8,6 +8,7 @@ import { ContextMenu, MenuItem } from './ContextMenu'
 import { CursorErrorPopover } from './CursorErrorPopover'
 import { LEAVING_ATTR, useListMotion } from './motion'
 import { Modal } from './Modal'
+import { SettingCard } from './SettingRow'
 import { TerminalPopover } from './TerminalPopover'
 
 // A test's DOM cannot animate, so surfaces are simply gone there. These give it
@@ -137,6 +138,46 @@ test('a list fades the row that left and does nothing on a render that changes n
   act(() => root.render(<List ids={['b', 'c']} />))
   expect(leaving()).toBeNull()
   expect(animate.mock.contexts.at(-1)).toHaveProperty('textContent', 'c')
+})
+
+test('the rows of a list card move, past a fragment and a missing row, and those of a card of settings do not', () => {
+  const card = (as: 'ul' | 'div', ids: string[]): React.JSX.Element => {
+    const Row = as === 'ul' ? 'li' : 'div'
+    return (
+      <SettingCard as={as}>
+        <Row key="first">first</Row>
+        <>
+          {ids.map((id) => (
+            <Row key={id}>{id}</Row>
+          ))}
+        </>
+        {null}
+      </SettingCard>
+    )
+  }
+  act(() => root.render(card('ul', ['a', 'b'])))
+  act(() => root.render(card('ul', ['b'])))
+  expect(leaving()?.textContent).toBe('a')
+  finishers.forEach((finish) => finish())
+  act(() => root.render(null))
+  finishers.forEach((finish) => finish())
+  animate.mockClear()
+  act(() => root.render(card('div', ['a', 'b'])))
+  act(() => root.render(card('div', ['b'])))
+  expect(animate).not.toHaveBeenCalled()
+})
+
+test('a long list, or a person who asked for less motion, gets no motion', () => {
+  const many = Array.from({ length: 80 }, (_, index) => `row-${index}`)
+  act(() => root.render(<List ids={many} />))
+  act(() => root.render(<List ids={many.slice(1)} />))
+  expect(animate).not.toHaveBeenCalled()
+  act(() => root.render(null))
+  reduced = true
+  act(() => root.render(<List ids={['a', 'b']} />))
+  act(() => root.render(<List ids={['b']} />))
+  expect(animate).not.toHaveBeenCalled()
+  expect(leaving()).toBeNull()
 })
 
 test('the small terminal and the error box beside the pointer leave the same way', async () => {

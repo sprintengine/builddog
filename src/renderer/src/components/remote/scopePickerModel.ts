@@ -65,6 +65,19 @@ export function scopeTitle(scope: TailnetScope): string {
   return SCOPE_ROWS.find((row) => row.scope === scope)?.title ?? scope
 }
 
+/** What a set of scopes lets another machine do here, as one sentence; the scopes one by one are behind the row's link. */
+export function accessInWords(scopes: readonly TailnetScope[]): string {
+  const words = appCopy.remote.scopePickerModel
+  const has = (scope: TailnetScope) => scopes.includes(scope)
+  if (TAILNET_SCOPES.every(has)) return words.canDoWhatYouCan
+  const can = [
+    has('conversation:operate') ? words.useYourChats : has('conversation:read') ? words.readYourChats : null,
+    has('workspace:operate') ? words.startAgents : has('workspace:read') ? words.seeYourFiles : null,
+    has('machine:operate') ? words.runCommands : null,
+  ].filter((each): each is string => each !== null)
+  return can.length > 0 ? words.can(can) : words.canDoNothingYet
+}
+
 export type ScopePreset = 'read-only' | 'standard'
 
 /** Read only: every `:read`. */

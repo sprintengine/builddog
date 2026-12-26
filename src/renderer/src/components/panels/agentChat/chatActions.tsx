@@ -37,7 +37,7 @@ import {
   ConversationGlyph,
   ForkChatGlyph,
   HandOffGlyph,
-  Input,
+  InboxSearchInput,
   MenuItem,
   RewindChatGlyph,
   RowButton,
@@ -407,24 +407,25 @@ export function ChatActionsCard({
         }
         search={
           searchable ? (
-            <Input
-              size="sm"
-              aria-label={words.search}
+            <InboxSearchInput
+              ariaLabel={words.search}
               placeholder={words.search}
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (isImeKey(event)) return
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  cardRows()[0]?.focus()
-                } else if (event.key === 'Enter' && query.trim()) {
-                  // What was searched for is the first row left.
-                  event.preventDefault()
-                  cardRows()[0]?.click()
-                }
+              onChange={setQuery}
+              inputProps={{
+                onKeyDown: (event) => {
+                  if (isImeKey(event)) return
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault()
+                    cardRows()[0]?.focus()
+                  } else if (event.key === 'Enter' && query.trim()) {
+                    // What was searched for is the first row left.
+                    event.preventDefault()
+                    cardRows()[0]?.click()
+                  }
+                },
+                'data-chat-actions-search': '',
               }}
-              data-chat-actions-search=""
             />
           ) : undefined
         }

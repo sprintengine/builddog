@@ -9,20 +9,22 @@ and no secret ends up pasted into a chat.
 
 ## Before you start
 
-- Turn on **Remote control over your tailnet** in **Settings → Remote**.
+- Turn on **Remote control from your other devices** in **Settings →
+  Remote access**.
 - Tailscale must be running on both machines, with its command-line tool on
   the BuildDog machine. BuildDog checks with Tailscale which machine is signing
   in, and it does not complete a sign-in from a machine Tailscale cannot
   name.
-- Turn on **HTTPS with Tailscale Serve** in the **MCP clients** section of
-  the same page. MCP clients only send sign-in credentials to an `https`
+- Turn on **Secure address (HTTPS)** under **Connect an MCP client** on the
+  same page. MCP clients only send sign-in credentials to an `https`
   address or to `localhost`, so most of them can find BuildDog over plain HTTP
   but cannot finish signing in. HTTPS needs HTTPS certificates turned on for
   your tailnet (Tailscale admin console → DNS → HTTPS Certificates).
 
 ## Get the MCP URL
 
-The **MCP URL** row in **Settings → Remote → MCP clients** shows the URL with
+The **Address for your other machines** row in **Settings → Remote access**
+shows the URL with
 a copy button. With HTTPS on it looks like this:
 
 ```text
@@ -133,14 +135,14 @@ the MCP endpoint only:
 
 ## Revoke an agent or change what it may do
 
-Signed-in agents are listed under **Settings → Remote → MCP clients**, with the
+Signed-in agents are listed under **Settings → Remote access → Who has access**, with the
 machine they connect from and when their sign-in ends.
 
-- **Revoke** cuts an agent off at once. Its next request is refused, and so
+- **Remove access** cuts an agent off at once. Its next request is refused, and so
   is its next renewal. A tool call it had already started runs to its end.
 - The scope link on its row changes what it may do. The change applies to its
   next request.
-- **Reset** under **Client registrations** makes every agent register again
+- **Forget**, on the **Forget earlier MCP clients** row, makes every agent register again
   before its next sign-in. A registration lives in the client ID the agent
   holds, so resetting is the only way to take back ones already handed out.
   Agents that are already signed in keep working until you revoke them.

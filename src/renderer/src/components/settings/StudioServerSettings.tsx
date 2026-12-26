@@ -12,6 +12,7 @@ import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { confirmAction } from '../actions/confirmAction'
 import { GhostButton } from '../ui'
+import { Disclosure } from '../ui/Disclosure'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
@@ -85,13 +86,16 @@ export function StudioServerSettings() {
           <SettingsRow
             label={info ? words.runningFor(uptimeWords(info.uptimeMs)) : PHASE_WORDS[status.phase]}
             help={
-              open && info ? (
-                words.processDetails(info.pid, info.rssMb, status.restarts)
-              ) : details.error ? (
-                <span title={details.error.detail}>{words.noDetails(details.error.text)}</span>
-              ) : (
-                status.reason
-              )
+              <>
+                {details.error ? (
+                  <span title={details.error.detail}>{words.noDetails(details.error.text)}</span>
+                ) : (
+                  status.reason
+                )}
+                <Disclosure open={open && info !== undefined}>
+                  {info ? words.processDetails(info.pid, info.rssMb, status.restarts) : null}
+                </Disclosure>
+              </>
             }
           >
             <span className="flex items-center gap-2">

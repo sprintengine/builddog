@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { WebDevicesStatus } from '../../../../shared/web-client'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
-import { relativeFromNow } from '../../utils/relativeTime'
+import { formatRelativeMsAgo, relativeFromNow } from '../../utils/relativeTime'
 import { webDevicesApi } from '../../studio/webDevices'
 import { reportDone } from '../../utils/reportFailure'
 import { confirmAction } from '../actions/confirmAction'
@@ -141,7 +141,7 @@ export function BrowsersSettings() {
             label={device.current ? words.thisBrowser(device.name) : device.name}
             help={[
               device.route === 'tailnet' ? words.overTheTailnet : words.onThisMachine,
-              device.lastSeenAt ? words.lastSeen(relativeFromNow(Date.parse(device.lastSeenAt), now)) : null,
+              device.lastSeenAt ? words.lastSeen(formatRelativeMsAgo(Date.parse(device.lastSeenAt), now)) : null,
               words.pairingEnds(relativeFromNow(Date.parse(device.expiresAt), now)),
             ]
               .filter(Boolean)

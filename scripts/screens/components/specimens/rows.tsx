@@ -4,6 +4,7 @@ import { BoardLane, BoardLaneDropIndicator } from '@renderer/components/ui/Board
 import { ChatPill, ChatPillCard, ChatPillRow, ChatToolButton, MinimiseButton } from '@renderer/components/ui/ChatPill'
 import { Badge } from '@renderer/components/ui/Badge'
 import { Chevron, Details, Disclosure } from '@renderer/components/ui/Disclosure'
+import { MotionList } from '@renderer/components/ui/MotionList'
 import { FileTypeGlyph } from '@renderer/components/ui/FileTypeGlyph'
 import { FilterGlyph, SearchGlyph } from '@renderer/components/ui/CommonGlyphs'
 import { GroupHeader, GroupHeaderAction } from '@renderer/components/ui/GroupHeader'
@@ -92,6 +93,18 @@ export const specimens: Specimen[] = [
         </div>
       ),
       details: within(280, () => <Details summary="Show details">connect ECONNREFUSED</Details>),
+    },
+  },
+  {
+    name: 'MotionList',
+    covers: ['MotionList'],
+    cells: {
+      rows: within(280, () => (
+        <MotionList>
+          <div key="one">Add a test for empty input</div>
+          <div key="two">Then update the notes</div>
+        </MotionList>
+      )),
     },
   },
   {

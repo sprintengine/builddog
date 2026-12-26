@@ -6,7 +6,13 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { StudioLocalAppsStatus } from '../../../../shared/studio-local-apps'
 import { ConfirmActionHost } from '../actions/confirmAction'
 
-const { LocalAppsSettings } = await import('./LocalAppsSettings')
+const { useLocalApps } = await import('./LocalAppsSettings')
+const { AccessList } = await import('./AccessList')
+
+/** The list as Remote access draws it, holding the apps alone. */
+function LocalApps() {
+  return <AccessList sources={[useLocalApps()]} />
+}
 
 const base: StudioLocalAppsStatus = {
   running: true,
@@ -84,7 +90,7 @@ async function render(): Promise<void> {
   await act(async () =>
     root.render(
       <>
-        <LocalAppsSettings />
+        <LocalApps />
         <ConfirmActionHost />
       </>,
     ),
@@ -98,31 +104,40 @@ const button = (name: string): HTMLButtonElement => {
   return found
 }
 
+const item = (name: string): HTMLButtonElement =>
+  [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((candidate) =>
+    candidate.textContent?.startsWith(name),
+  )!
+const add = async (name: string): Promise<void> => {
+  await act(async () => button('Add').click())
+  await act(async () => item(name).click())
+}
+
 test('each paired app shows what it may do, its ceiling and whether it is connected, in words', async () => {
   await render()
   expect(host.textContent).toContain('release-bot')
-  expect(host.textContent).toContain('Connected · chats up to Manual')
+  expect(host.textContent).toContain('Connected·chats up to Manual')
   // In words: a permission's id means nothing to the person who gave it.
-  expect(host.textContent).toContain('May: Read chats, Start chats')
+  expect(host.textContent).toContain('Can read chats and start chats')
   await act(async () => push?.({ ...status, apps: [{ ...status.apps[0], connected: false }] }))
-  expect(host.textContent).toContain('Not connected yet · chats up to Manual')
+  expect(host.textContent).toContain('not connected yet·chats up to Manual')
 })
 
 test('revoking asks first, then revokes', async () => {
   await render()
-  await act(async () => button('Revoke').click())
-  expect(document.body.textContent).toContain('Revoke access for release-bot?')
+  await act(async () => button('Remove access').click())
+  expect(document.body.textContent).toContain('Remove access for release-bot?')
   const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-    (candidate) => candidate.textContent?.trim() === 'Revoke',
+    (candidate) => candidate.textContent?.trim() === 'Remove access',
   )!
   await act(async () => confirm.click())
   expect(calls).toEqual([['revoke', 'sla_1']])
-  expect(host.textContent).toContain('No apps are paired')
+  expect(host.textContent).toContain('Nobody but you')
 })
 
 test('pairing names the app, picks scopes and a ceiling, and shows the code once', async () => {
   await render()
-  await act(async () => button('Pair an app').click())
+  await add('Pair an app')
   const name = document.querySelector<HTMLInputElement>('input')!
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
@@ -152,9 +167,10 @@ test('a Studio that is not serving the socket shows its apps but offers no pair 
     lastError: 'BuildDog can’t connect to local apps: Another BuildDog is already serving this data directory.',
   }
   await render()
-  expect(button('Pair an app').disabled).toBe(true)
-  expect(button('Revoke').disabled).toBe(true)
-  expect(host.textContent).toContain('If another copy of BuildDog is running, pair and revoke apps there.')
+  await act(async () => button('Add').click())
+  expect(item('Pair an app').disabled).toBe(true)
+  expect(button('Remove access').disabled).toBe(true)
+  expect(host.textContent).toContain('If another copy of BuildDog is running, add and remove apps there.')
 })
 
 test('an app that may give agents tools shows what it offers and how far its tools reach', async () => {
@@ -171,7 +187,7 @@ test('an app that may give agents tools shows what it offers and how far its too
 
 test('ticking “Give agents tools from this app” asks how far its tools reach', async () => {
   await render()
-  await act(async () => button('Pair an app').click())
+  await add('Pair an app')
   expect(document.body.textContent).not.toContain('Its tools work in')
   const tick = document.body.querySelector<HTMLInputElement>('#local-app-scope-tools\\:offer')
   expect(document.body.textContent).toContain('Give agents tools from this app')

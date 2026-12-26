@@ -353,7 +353,7 @@ export function CodeBlock(props: CodeBlockProps) {
           reply moves as little as it can when the drawing arrives. */}
       {waiting ? (
         <div className="ds-code-block__drawing" data-copy-exclude="" aria-busy="true" data-drawing-pending="">
-          <div className="relative flex h-40 items-center justify-center">
+          <div className="relative flex h-40 w-full items-center justify-center px-4">
             <Skeleton className="!absolute inset-0 rounded-md" />
             <LoadingLine label={appCopy.ui.codeBlock.drawing} place="bare" className="relative" />
           </div>

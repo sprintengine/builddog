@@ -154,6 +154,12 @@ test('RemoteTailnetSettingsTab', async () => {
     onTailnetEvent: () => () => {},
     onMeshEvent: () => () => {},
     clipboardWriteText: () => Promise.resolve(),
+    studioLocalAppsStatus: () =>
+      Promise.resolve({ running: true, socketPath: '', lastError: null, apps: [], offers: [] }),
+    onStudioLocalAppsChanged: () => () => {},
+    mcpHttpStatus: () => Promise.resolve({ running: false, url: null, clients: [], lastError: null }),
+    automationGetStatus: () =>
+      Promise.resolve({ running: true, socketPath: null, bridgeScriptPath: null, lastError: null }),
   }
 
   let failures = 0
@@ -206,14 +212,26 @@ test('RemoteTailnetSettingsTab', async () => {
     )
   }
 
+  const menuItem = (name: RegExp) =>
+    [...dom.window.document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) =>
+      name.test(item.textContent ?? ''),
+    )
+
   run('the tab is a header, one switch, and one list of machines', async () => {
     const { host, unmount } = await mount()
     const markup = host.innerHTML
 
     assert.match(markup, /Remote/)
     assert.match(markup, /Listening/, 'the listener state is the page’s one status word')
-    assert.match(markup, /Remote control over your tailnet/)
-    assert.match(markup, /Machines/)
+    assert.match(markup, /Remote control from your other devices/)
+    // Who is let in, then the machines that are not.
+    const listed = (name: string) =>
+      [...host.querySelectorAll(`ul[aria-label="${name}"] [data-machine]`)].map((row) =>
+        row.getAttribute('data-machine'),
+      )
+    assert.equal(listed('Who has access').length, 1, 'the paired desktop alone')
+    assert.equal(listed('Your machines').length, 2, 'this machine and the phone to pair')
+    assert.match(markup, /Can start agents in your projects/, 'what it may do, in words')
 
     // The subtractions, each of which was its own row or section before.
     assert.doesNotMatch(markup, /Pairing notifications/, 'the notifications switch is gone from the UI')
@@ -329,7 +347,7 @@ test('RemoteTailnetSettingsTab', async () => {
 
   run('Revoke ends both halves through one call', async () => {
     const { host, unmount } = await mount()
-    const revoke = buttonNamed(host, /^Revoke$/)
+    const revoke = buttonNamed(host, /^Remove access for /)
     assert.ok(revoke, 'a paired row offers Revoke')
     await act(async () => {
       revoke?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
@@ -339,7 +357,7 @@ test('RemoteTailnetSettingsTab', async () => {
     const dialog = dom.window.document.body.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]')
     assert.ok(dialog, 'Revoke asks')
     await act(async () => {
-      buttonNamed(dialog!, /^Revoke$/)?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+      buttonNamed(dialog!, /^Remove access$/)?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
     })
     // Both ids go in every time: a row that revoked only the inbound device left
     // the outbound credential live, and the machine kept answering.
@@ -367,7 +385,7 @@ test('RemoteTailnetSettingsTab', async () => {
     const read = api.tailnetGetStatus
     api.tailnetGetStatus = () => Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:1'))
     const { host, unmount } = await mount()
-    assert.match(host.textContent ?? '', /Remote control over your tailnet/)
+    assert.match(host.textContent ?? '', /Remote control from your other devices/)
     assert.doesNotMatch(host.textContent ?? '', /ECONNREFUSED/)
     api.tailnetGetStatus = read
     await act(async () => {
@@ -386,7 +404,9 @@ test('RemoteTailnetSettingsTab', async () => {
       Promise.resolve({ tailscaleAvailable: false, unavailableReason: 'x', probedPort: 8471, peers: [] })
     const { host, unmount } = await mount()
     assert.ok(buttonNamed(host, /^Get Tailscale$/), 'the way to get it')
-    assert.equal(buttonNamed(host, /^Pair a device$/)?.disabled, true)
+    await act(async () => buttonNamed(host, /^Add$/)?.click())
+    assert.equal(menuItem(/^Pair a device/)?.disabled, true)
+    await act(async () => buttonNamed(host, /^Add$/)?.click())
     Object.assign(api, { tailnetGetStatus, tailnetListPeers })
     await act(async () => {
       buttonNamed(host, /^Check again$/)?.click()
@@ -397,8 +417,9 @@ test('RemoteTailnetSettingsTab', async () => {
 
   run('Pair a device opens the modal, and Create link mints the chosen set', async () => {
     const { host, unmount } = await mount()
-    const pair = buttonNamed(host, /^Pair a device$/)
-    assert.ok(pair, 'the split button’s primary half')
+    await act(async () => buttonNamed(host, /^Add$/)?.click())
+    const pair = menuItem(/^Pair a device/)
+    assert.ok(pair, 'the Add menu’s first way in')
     await act(async () => {
       pair?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
     })

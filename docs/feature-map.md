@@ -796,7 +796,8 @@ Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-w
 
 **Paired machines and devices over the tailnet**: `src/main/automation/tailnet/` (gateway server, devices,
 mesh), the window's side in `src/renderer/src/components/remote/` and
-`src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx`; a paired desktop's chats through
+`src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx`, whose one list of who has access (devices, MCP
+clients and apps) and its Add menu are `src/renderer/src/components/settings/AccessList.tsx`; a paired desktop's chats through
 `src/renderer/src/components/panels/agentChat/pairedChat.ts`. What opens beside such a chat (its Files, Git, editor and
 terminals, each asked of that desktop's own server) is `paneReachOf` in
 `src/renderer/src/components/panels/agentChat/paneChat.ts`. What the window keeps of other machines while they are
@@ -1186,7 +1187,12 @@ whichever machine that is (`src/renderer/src/components/panels/agentChat/pullReq
 (`src/renderer/src/components/diagnostics/DiagnosticsOverlay.tsx`) or in a window of its own. Its first page says in
 everyday words how things are (`src/renderer/src/components/diagnostics/DiagnosticsOverview.tsx`), and when something is
 worth a look is decided in `src/renderer/src/utils/diagnostics/healthSummary.ts` (test:
-`src/renderer/src/utils/diagnostics/healthSummary.test.ts`).
+`src/renderer/src/utils/diagnostics/healthSummary.test.ts`). The other tabs open the same way: Memory
+(`src/renderer/src/components/diagnostics/DiagnosticsMemory.tsx`), Speed
+(`src/renderer/src/components/diagnostics/DiagnosticsSpeed.tsx`), Chats
+(`src/renderer/src/components/diagnostics/DiagnosticsChats.tsx`) and, for BuildDog's developers, Internals
+(`src/renderer/src/components/diagnostics/DiagnosticsInternals.tsx`), with their first sentences in
+`src/renderer/src/utils/diagnostics/tabSummaries.ts` (test: `src/renderer/src/utils/diagnostics/tabSummaries.test.ts`).
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
 folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in

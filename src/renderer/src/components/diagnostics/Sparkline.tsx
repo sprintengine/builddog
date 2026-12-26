@@ -6,10 +6,15 @@ import React from 'react'
 // where the panel otherwise shows only the latest value plus a single growth
 // slope. Pure presentational; the caller owns the data and colour (via
 // `currentColor`).
-function buildSparklinePoints(values: readonly number[], width: number, height: number): string {
+function buildSparklinePoints(
+  values: readonly number[],
+  width: number,
+  height: number,
+  reach?: readonly [number, number],
+): string {
   if (values.length < 2) return ''
-  let min = values[0]
-  let max = values[0]
+  let min = reach ? reach[0] : values[0]
+  let max = reach ? reach[1] : values[0]
   for (const value of values) {
     if (value < min) min = value
     if (value > max) max = value
@@ -28,18 +33,21 @@ function buildSparklinePoints(values: readonly number[], width: number, height: 
 
 export function Sparkline({
   values,
+  reach,
   width = 132,
   height = 22,
   className,
   title,
 }: {
   values: readonly number[]
+  /** The least the scale spans, so that a steady series is drawn flat instead of its jitter as spikes. */
+  reach?: readonly [number, number]
   width?: number
   height?: number
   className?: string
   title?: string
 }): React.ReactElement {
-  const points = buildSparklinePoints(values, width, height)
+  const points = buildSparklinePoints(values, width, height, reach)
   return (
     <svg
       width={width}

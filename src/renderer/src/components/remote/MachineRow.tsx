@@ -4,7 +4,7 @@ import type { TailnetScope } from '../../../../shared/tailnet'
 import type { TailnetMachine } from '../../../../shared/tailnet-machines'
 import { relativeSeen } from '../../../../shared/tailnet-machines'
 import { GhostButton, LinkButton, MicroChip, OutlineButton, Popover, SettingCard, deviceGlyphFor } from '../ui'
-import { conversationGapNote, grantWidens, missingScopes, scopeTitle } from './scopePickerModel'
+import { accessInWords, conversationGapNote, grantWidens, missingScopes, scopeTitle } from './scopePickerModel'
 import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
 import { MachineNameField } from './MachineNameField'
@@ -137,7 +137,9 @@ export function MachineRow({
         {appCopy.remote.machineRow.live}
       </span>,
     )
-  } else if (!machine.isSelf && seen.short) {
+  } else if (!machine.isSelf && seen.short && !(route.route === 'unavailable' && machine.online)) {
+    // Not beside why it can't be paired while it is on: "Turn on Remote access
+    // on that machine · now" reads as an order.
     // The token is tiny on purpose — it must not compete with the name — and
     // the whole phrase rides the `title`, which is also what a screen reader
     // gets: "3d" is not a thing anyone can read out loud.
@@ -174,6 +176,11 @@ export function MachineRow({
           )}
           {machine.isSelf ? <MicroChip>{appCopy.remote.machineRow.thisDevice}</MicroChip> : null}
         </div>
+        {paired ? (
+          <span className={`text-meta ${dim ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-default)]'}`}>
+            {machine.inbound ? accessInWords(machine.inbound.scopes) : appCopy.remote.machineRow.onlyYouReachIt}
+          </span>
+        ) : null}
         {supporting.length > 0 ? (
           <div
             className={[
@@ -197,8 +204,18 @@ export function MachineRow({
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {machine.isSelf || waiting ? null : paired ? (
-          <GhostButton size="xs" tone="danger" busy={busy} onClick={() => onRevoke(machine)}>
-            {appCopy.remote.machineRow.revoke}
+          <GhostButton
+            size="xs"
+            tone="danger"
+            busy={busy}
+            onClick={() => onRevoke(machine)}
+            aria-label={
+              machine.inbound
+                ? appCopy.actions.removeAccessOf(machine.name)
+                : appCopy.remote.machineRow.unpairOf(machine.name)
+            }
+          >
+            {machine.inbound ? appCopy.actions.revoke : appCopy.remote.machineRow.unpair}
           </GhostButton>
         ) : (
           // Dead rather than absent for a machine that is asleep or runs no

@@ -2,7 +2,8 @@ import React from 'react'
 
 import { copy } from '../../../../shared/copy'
 import type { HealthFinding } from '../../utils/diagnostics/healthSummary'
-import { Heading, LifecycleGlyph, LoadingLine, Spinner } from '../ui'
+import { Heading, LoadingLine } from '../ui'
+import { FindingMark } from './diagnosticsParts'
 
 export type HeavyChat = { id: string; name: string; memory: string; share: number }
 
@@ -12,26 +13,17 @@ const words = copy.diagnostics.diagnosticsOverview
 export function DiagnosticsOverview({ findings, chats }: { findings: HealthFinding[]; chats: HeavyChat[] }) {
   if (findings.length === 0) return <LoadingLine label={words.looking} />
   const worries = findings.filter((finding) => finding.state === 'attention').length
+  const measuring = findings.some((finding) => finding.state === 'measuring')
   return (
     <div className="flex flex-col gap-5">
       <div>
         <Heading step="section" level={2}>
-          {worries > 0 ? words.worthALook(worries) : words.runningWell}
+          {worries > 0 ? words.worthALook(worries) : measuring ? words.fineSoFar : words.runningWell}
         </Heading>
         <ul className="mt-2 divide-y divide-[color:var(--border-subtle)]">
           {findings.map((finding) => (
             <li key={finding.id} className="flex items-start gap-3 py-2.5">
-              <span className="flex h-5 min-w-4 shrink-0 items-center justify-center">
-                {finding.state === 'measuring' ? (
-                  <Spinner size={12} />
-                ) : (
-                  <LifecycleGlyph
-                    state={finding.state === 'attention' ? 'needs_input' : 'done'}
-                    live={false}
-                    label={finding.state === 'attention' ? words.needsALook : words.fine}
-                  />
-                )}
-              </span>
+              <FindingMark state={finding.state} />
               <span className="min-w-0">
                 <span className="block text-body text-[color:var(--text-strong)]">{finding.title}</span>
                 <span className="block text-meta text-[color:var(--text-muted)]">{finding.detail}</span>
