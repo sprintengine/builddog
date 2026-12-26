@@ -116,6 +116,8 @@ test('KeyboardShortcutsTab', async () => {
   // Save: platform primary accelerator maps to the abstract Primary modifier.
   assert.equal(eventToChordString(press({ key: 'k', metaKey: true }), 'darwin'), 'primary+k')
   assert.equal(eventToChordString(press({ key: 'k', ctrlKey: true }), 'windows'), 'primary+k')
+  // The letter printed on the key, on a keyboard that puts it elsewhere.
+  assert.equal(eventToChordString(press({ key: 'a', code: 'KeyQ', metaKey: true }), 'darwin'), 'primary+a')
   assert.equal(
     eventToChordString(press({ key: 'k', ctrlKey: true }), 'darwin'),
     'ctrl+k',

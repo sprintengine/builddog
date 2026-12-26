@@ -140,16 +140,53 @@ const KEY_BY_CODE: Record<string, string> = {
   ArrowDown: 'arrowdown',
 }
 
+// The keys that a binding can name by what they type: a letter, or one of the
+// marks above.
+const NAMED_BY_CHARACTER = /^[a-z`\\[\],=\-.';/]$/u
+
+// What each key of this keyboard typed when it was last pressed alone, by its
+// place. A press with Option or Shift held no longer says it (⌥A types å on a
+// Mac, and Shift and the full stop type a colon in German).
+const typedAlone = new Map<string, string>()
+
+function noteTypedAlone(event: CommandDispatcherKeyEvent, code: string): void {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || [...event.key].length !== 1) return
+  const typed = event.key.toLowerCase()
+  if (NAMED_BY_CHARACTER.test(typed)) typedAlone.set(code, typed)
+  else typedAlone.delete(code)
+}
+
+/** The browser's own account of the keyboard, where it has one, for a shortcut pressed before anything is typed. */
+async function readKeyboardLayout(): Promise<void> {
+  const { keyboard } = navigator as { keyboard?: { getLayoutMap?: () => Promise<Iterable<[string, string]>> } }
+  for (const [code, typed] of (await keyboard?.getLayoutMap?.()) ?? [])
+    if (!typedAlone.has(code) && NAMED_BY_CHARACTER.test(typed)) typedAlone.set(code, typed)
+}
+if (typeof navigator !== 'undefined') void readKeyboardLayout().catch(() => undefined)
+
 /**
- * Normalize a keydown to the dispatcher's canonical key token, derived from the
- * physical `code` (so shifted punctuation like `?` resolves to its unshifted
- * key `/`). Exported so the Shortcuts recorder records the same key identity the
- * dispatcher matches on — otherwise a recorded `Shift+/` would never fire.
+ * Normalize a keydown to the dispatcher's canonical key token: the letter or
+ * the mark printed on the key, so that ⌘W is the key marked W on every
+ * keyboard, and not whichever key sits where an American one has it.
+ *
+ * What the key typed says so, or, where Option or Shift changed that, what it
+ * types alone. A key that types neither a Latin letter nor a mark that a
+ * binding can name (Cyrillic, Greek, ü) is read by its place, as are the
+ * digits, which some keyboards type only with Shift. Exported so the Shortcuts
+ * recorder records the same key identity the dispatcher matches on, and a
+ * recorded `Shift+/` is not saved as `?`.
  */
 export function keyFromEvent(event: CommandDispatcherKeyEvent): string {
   const code = event.code ?? ''
-  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase()
   if (/^Digit[0-9]$/.test(code)) return code.slice(5)
+  const letterPlace = /^Key[A-Z]$/.test(code)
+  if (letterPlace || KEY_BY_CODE[code]?.length === 1) {
+    noteTypedAlone(event, code)
+    const typed = event.key.toLowerCase()
+    if (/^[a-z]$/.test(typed)) return typed
+    if (!event.shiftKey && !event.altKey && NAMED_BY_CHARACTER.test(typed)) return typed
+    return typedAlone.get(code) ?? (letterPlace ? code.slice(3).toLowerCase() : KEY_BY_CODE[code])
+  }
   if (/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(code)) return code.toLowerCase()
   if (KEY_BY_CODE[code]) return KEY_BY_CODE[code]
   if (event.key === ' ') return 'space'
