@@ -29,6 +29,7 @@ export type LongTaskSummary = {
 
 const samples: LongTaskSample[] = []
 let observer: { disconnect(): void } | null = null
+let watchingSince: number | null = null
 
 function recordLongTask(durationMs: number, recordedAt = Date.now()): void {
   samples.push({ durationMs, recordedAt })
@@ -53,13 +54,20 @@ export function startLongTaskObserver(): () => void {
     })
     obs.observe({ entryTypes: ['longtask'] })
     observer = obs
+    watchingSince = Date.now()
   } catch {
     return () => {}
   }
   return () => {
     observer?.disconnect()
     observer = null
+    watchingSince = null
   }
+}
+
+/** Since when pauses are watched for, without a gap; null while they are not. One before then is not known of. */
+export function watchingLongTasksSince(): number | null {
+  return watchingSince
 }
 
 export function summarizeLongTasks(

@@ -26,13 +26,20 @@ import {
 } from '../../utils/diagnostics/replayProfileStore'
 import { formatBytes, formatDiagnosticsReport } from '../../utils/diagnostics/formatDiagnosticsReport'
 import { aggregatePerfEvents, getPerfEventSamples } from '../../utils/diagnostics/perfEventStore'
-import { getLongTaskSamples, startLongTaskObserver, summarizeLongTasks } from '../../utils/diagnostics/longTaskStore'
+import {
+  getLongTaskSamples,
+  startLongTaskObserver,
+  summarizeLongTasks,
+  watchingLongTasksSince,
+} from '../../utils/diagnostics/longTaskStore'
 import { getFrameSamples, startFrameMonitor, summarizeFrameStats } from '../../utils/diagnostics/frameStatsStore'
 import { healthSummary } from '../../utils/diagnostics/healthSummary'
 import { DiagnosticsOverview } from './DiagnosticsOverview'
-import { DiagnosticsChats, type RunningChat } from './DiagnosticsChats'
+import { runningChats } from '../../utils/diagnostics/runningChats'
+import { DiagnosticsChats } from './DiagnosticsChats'
 import { DiagnosticsInternals, shortId } from './DiagnosticsInternals'
 import { DiagnosticsMemory } from './DiagnosticsMemory'
+import { PAUSES_WINDOW_MS } from '../../utils/diagnostics/tabSummaries'
 import { DiagnosticsSpeed } from './DiagnosticsSpeed'
 import { Section, Td, Th, Tile, Tiles, Verdict, WarnMetric } from './diagnosticsParts'
 import {
@@ -276,6 +283,14 @@ export default function DiagnosticsContent({ headerActions, titleId }: Props) {
 
   const perfRollup = useMemo(() => aggregatePerfEvents(getPerfEventSamples(), { now }), [now])
   const longTaskSummary = useMemo(() => summarizeLongTasks(getLongTaskSamples(), { now }), [now])
+  // Speed says what happened since it was opened, until it has watched for a
+  // minute: pauses kept from an earlier visit are not from this one.
+  const watchedMs = now - (watchingLongTasksSince() ?? now)
+  const watchedPauses = useMemo(
+    () =>
+      summarizeLongTasks(getLongTaskSamples(), { now, windowMs: Math.min(PAUSES_WINDOW_MS, Math.max(0, watchedMs)) }),
+    [now, watchedMs],
+  )
   const frameStats = useMemo(() => summarizeFrameStats(getFrameSamples(), { now }), [now])
   const scrollback = useMemo(() => collectScrollbackFootprint(), [now])
   // Series for the memory-trend sparklines, drawn from the same rolling history
@@ -319,23 +334,10 @@ export default function DiagnosticsContent({ headerActions, titleId }: Props) {
     return map
   }, [metrics])
 
-  // Every chat that runs something, whether that is an agent, whose memory main
-  // reports, or a terminal, which this window lists: heaviest first.
-  const chats = useMemo<RunningChat[]>(() => {
-    const terminals = new Map(aggregation.workspaces.map((workspace) => [workspace.workspaceId, workspace]))
-    return [...new Set([...workspaceMemoryById.keys(), ...terminals.keys()])]
-      .map((id) => {
-        const memory = workspaceMemoryById.get(id)
-        return {
-          id,
-          name: workspaceNames.get(id) ?? appCopy.diagnostics.diagnosticsContent.unnamedChat,
-          memoryBytes: memory?.totalMemoryBytes ?? null,
-          openedAt: memory?.becameLiveAt ?? null,
-          terminals: terminals.get(id) ?? null,
-        }
-      })
-      .sort((a, b) => (b.memoryBytes ?? 0) - (a.memoryBytes ?? 0) || a.name.localeCompare(b.name))
-  }, [aggregation.workspaces, workspaceMemoryById, workspaceNames])
+  const chats = useMemo(
+    () => runningChats({ workspaces: aggregation.workspaces, memory: workspaceMemoryById, names: workspaceNames }),
+    [aggregation.workspaces, workspaceMemoryById, workspaceNames],
+  )
 
   const sortedRows = useMemo(() => sortTerminalDiagnosticsRows(aggregation.rows, sortKey), [aggregation.rows, sortKey])
 
@@ -455,7 +457,12 @@ export default function DiagnosticsContent({ headerActions, titleId }: Props) {
           active={activeTab === 'rendering'}
           className="flex flex-col gap-4"
         >
-          <DiagnosticsSpeed frames={frameStats} pauses={longTaskSummary} durations={frameDurations} />
+          <DiagnosticsSpeed
+            frames={frameStats}
+            pauses={watchedPauses}
+            watchedMs={watchedMs}
+            durations={frameDurations}
+          />
         </TabPanel>
 
         {/* Terminals */}

@@ -669,8 +669,10 @@ export const en = {
       takesASecond: 'This takes a few seconds.',
       notSmooth: 'The window isn’t drawing smoothly',
       smooth: 'The window is running smoothly',
-      noPauses: 'It hasn’t paused in the last minute.',
-      shortPauses: (count: number) =>
+      inTheLastMinute: 'in the last minute',
+      sinceYouOpenedThis: 'since you opened this',
+      noPauses: (since: string) => `It hasn’t paused ${since}.`,
+      shortPauses: (count: number, since: string) =>
         count === 1
           ? 'It paused once in the last minute, too briefly to notice.'
           : `It paused ${count} times in the last minute, each too briefly to notice.`,
@@ -723,6 +725,7 @@ export const en = {
       lately: 'Last 5 seconds',
       pauses: 'Pauses',
       lastMinute: 'Last minute',
+      sinceOpened: 'Since you opened this',
       longestPause: 'Longest pause',
       none: 'None',
       eachPicture: 'How long each frame took',
