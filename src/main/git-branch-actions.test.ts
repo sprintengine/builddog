@@ -662,6 +662,34 @@ test('Push publishes a branch that was never pushed, tracks it, and counts what 
   }
 })
 
+test('a branch pushed to the remote that the person set for pushes counts as published', async () => {
+  for (const key of ['remote.pushDefault', 'branch.topic.pushRemote']) {
+    const { root, clone, run } = pushFixture()
+    try {
+      const fork = join(root, 'fork.git')
+      run(root, ['init', '-q', '--bare', fork])
+      run(clone, ['remote', 'add', 'fork', fork])
+      run(clone, ['config', key, 'fork'])
+      run(clone, ['switch', '-q', '-c', 'topic', '--no-track', 'main'])
+      writeFileSync(join(clone, 'topic.txt'), 'topic\n')
+      run(clone, ['add', 'topic.txt'])
+      run(clone, ['commit', '-qm', 'topic'])
+      assert.equal((await getGitBranches(clone)).unpublished, true)
+
+      const pushed = await pushGitBranch(clone)
+      assert.equal(pushed.ok, true, pushed.message ?? pushed.stderr)
+      const after = await getGitBranches(clone)
+      assert.deepEqual([after.unpublished, after.ahead], [false, 0], key)
+
+      run(clone, ['commit', '-q', '--allow-empty', '-m', 'more'])
+      const more = await getGitBranches(clone)
+      assert.deepEqual([more.unpublished, more.ahead], [false, 1], 'the next commit is there to push')
+    } finally {
+      rmSync(root, { force: true, recursive: true })
+    }
+  }
+})
+
 test('Push uses the only remote whatever its name, and names the choice when there are several', async () => {
   const { root, clone, run } = pushFixture()
   try {

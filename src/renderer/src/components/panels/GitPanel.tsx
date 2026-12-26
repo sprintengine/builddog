@@ -329,7 +329,9 @@ function pushedCommitMessage(result: GitCommandResult, publishing: string | null
 // the buttons can't (checking / no upstream / in sync).
 function branchSyncSummary(branches: GitBranchSnapshot | null, hasUpstream: boolean): string {
   if (!branches) return appCopy.panels.gitPanel.checkingBranch
-  if (!hasUpstream) return appCopy.panels.gitPanel.notPushedYet
+  if (branches.unpublished) return appCopy.panels.gitPanel.notPushedYet
+  // Nothing to compare with: no remote, or a branch pushed to a remote that it does not track.
+  if (!hasUpstream) return ''
   if (!branches.ahead && !branches.behind) return appCopy.panels.gitPanel.upToDate
   return ''
 }
