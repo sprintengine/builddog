@@ -186,13 +186,18 @@ export function shellTakesChordFrom(
  * tab too. A repeat is swallowed, so that nothing else takes it either, unless
  * the command is one that steps. A key that a composer resolves itself goes on
  * to it, repeats and all.
+ *
+ * While a dialog waits for an answer (`asking`) every match is swallowed: ⌘W
+ * under "Delete this chat?" would close the tab behind the question.
  */
 export function shellAnswerTo(
   commandId: string,
   event: GatedPress & { target?: EventTarget | null; repeat?: boolean },
   platform: KeybindingPlatform,
+  asking: boolean,
 ): 'run' | 'leave' | 'swallow' {
   if (!shellTakesChordFrom(commandId, event.target, platform, event)) return 'leave'
+  if (asking) return 'swallow'
   const command = getCommandDefinition(commandId)
   if (event.repeat && !command?.allowRepeat && command?.handledBy !== 'composer') return 'swallow'
   return 'run'

@@ -149,6 +149,7 @@ function ConfirmDialog({
       onClose={pending ? () => {} : onCancel}
       labelledBy={titleId}
       size="confirm"
+      asks
       contained={contained}
     >
       <ModalHeader title={title} titleId={titleId} onClose={pending ? undefined : onCancel} />
@@ -360,7 +361,7 @@ function PromptDialog({
   const shownError = touched ? validationError : null
 
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId} size="confirm" contained={options.contained}>
+    <Modal open onClose={onCancel} labelledBy={titleId} size="confirm" asks contained={options.contained}>
       <form
         onSubmit={(event) => {
           event.preventDefault()

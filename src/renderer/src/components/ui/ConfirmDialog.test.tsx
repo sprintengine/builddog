@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test } from 'vitest'
 
 import { ConfirmDialogProvider, useConfirmDialog } from './ConfirmDialog'
+import { questionDialogOpen } from './Modal'
 
 let root: Root | null = null
 let host: HTMLElement | null = null
@@ -115,4 +116,37 @@ test('a question withdrawn by its signal closes, answered as cancelled', async (
   // Already withdrawn: never shown.
   const late = api!.choose({ title: 'Too late', alternateLabel: 'Always', signal: withdraw.signal })
   expect(await late).toBe('cancel')
+})
+
+test('a question says that it is up until it is answered, and one bounded by its panel never does', async () => {
+  let api: ReturnType<typeof useConfirmDialog> | null = null
+  function Grab() {
+    api = useConfirmDialog()
+    return null
+  }
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  const created = createRoot(host)
+  root = created
+  await act(async () =>
+    created.render(
+      <ConfirmDialogProvider>
+        <Grab />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  const cancel = () => [...document.querySelectorAll('button')].find((button) => button.textContent === 'Cancel')!
+  const asks = [
+    () => api!.confirm({ title: 'Delete it?' }),
+    () => api!.choose({ title: 'Save it?', alternateLabel: 'Don’t save' }),
+    () => api!.prompt({ title: 'Name it', inputLabel: 'Name' }),
+  ]
+  for (const ask of asks) {
+    expect(questionDialogOpen()).toBe(false)
+    await act(async () => void ask())
+    expect(questionDialogOpen()).toBe(true)
+    await act(async () => cancel().click())
+  }
+  await act(async () => void api!.confirm({ title: 'Clear the panel?', contained: true }))
+  expect(questionDialogOpen()).toBe(false)
 })

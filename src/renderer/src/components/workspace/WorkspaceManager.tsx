@@ -24,7 +24,7 @@ import { useConversationImportScan } from '../onboarding/useConversationImportSc
 import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
-import { MODAL_SURFACE_SELECTOR, Modal } from '../ui/Modal'
+import { MODAL_SURFACE_SELECTOR, Modal, questionDialogOpen } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
@@ -4204,7 +4204,7 @@ export default function WorkspaceManager() {
         return
       }
       // A chord an editor or a terminal owns goes on to it (keyTargetGate.ts).
-      const answer = shellAnswerTo(result.commandId, event, context.platform)
+      const answer = shellAnswerTo(result.commandId, event, context.platform, questionDialogOpen())
       if (answer === 'leave') return
       if (answer === 'swallow') {
         event.preventDefault()
@@ -4238,7 +4238,7 @@ export default function WorkspaceManager() {
     const onKeyUp = (event: KeyboardEvent) => {
       if (useFirstRunSetup.getState().open) return
       const result = commandDispatcherRef.current.resolveKeyUp(event, dispatcherContext(event))
-      if (result.kind !== 'matched') return
+      if (result.kind !== 'matched' || questionDialogOpen()) return
       if (runPersonCommand(result.commandId)) {
         event.preventDefault()
         event.stopPropagation()
@@ -4282,7 +4282,7 @@ export default function WorkspaceManager() {
       // navigation — in this shell they mean workspace navigation, full stop.
       event.preventDefault()
       event.stopPropagation()
-      runPersonCommand(commandId)
+      if (!questionDialogOpen()) runPersonCommand(commandId)
     }
     window.addEventListener('mouseup', onMouseUp, true)
     return () => window.removeEventListener('mouseup', onMouseUp, true)

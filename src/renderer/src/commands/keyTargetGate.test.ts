@@ -232,11 +232,20 @@ test('Ctrl+J in a terminal is the shell’s line feed, and Command+J on a Mac go
 
 test('a held key runs its command once, unless the command steps', () => {
   const press = { target: plain, metaKey: true, key: 'w' }
-  expect(shellAnswerTo('layout.tab.close', press, 'darwin')).toBe('run')
-  expect(shellAnswerTo('layout.tab.close', { ...press, repeat: true }, 'darwin')).toBe('swallow')
-  expect(shellAnswerTo('workspace.switch.next', { ...press, repeat: true }, 'darwin')).toBe('run')
+  expect(shellAnswerTo('layout.tab.close', press, 'darwin', false)).toBe('run')
+  expect(shellAnswerTo('layout.tab.close', { ...press, repeat: true }, 'darwin', false)).toBe('swallow')
+  expect(shellAnswerTo('workspace.switch.next', { ...press, repeat: true }, 'darwin', false)).toBe('run')
   // A key that is not the shell's to take stays where it was pressed, held or not.
-  expect(shellAnswerTo('layout.tab.close', { ...press, target: monaco, repeat: true }, 'darwin')).toBe('leave')
+  expect(shellAnswerTo('layout.tab.close', { ...press, target: monaco, repeat: true }, 'darwin', false)).toBe('leave')
   // The composer resolves its own keys, so a held one still reaches it.
-  expect(shellAnswerTo('chat.queued.editLast', { target: composer, repeat: true }, 'darwin')).toBe('run')
+  expect(shellAnswerTo('chat.queued.editLast', { target: composer, repeat: true }, 'darwin', false)).toBe('run')
+})
+
+test('nothing runs behind a dialog that waits for an answer, and its field keeps its keys', () => {
+  const press = { target: plain, metaKey: true, key: 'w' }
+  expect(shellAnswerTo('layout.tab.close', press, 'darwin', true)).toBe('swallow')
+  expect(shellAnswerTo('workspace.switch.next', press, 'darwin', true)).toBe('swallow')
+  composer.value = 'A name'
+  const lineStart = { target: composer, metaKey: true, key: 'ArrowLeft' }
+  expect(shellAnswerTo('workspace.history.back', lineStart, 'darwin', true)).toBe('leave')
 })
