@@ -918,7 +918,8 @@ export const ChatPillsRow = memo(function ChatPillsRow({
         <ChatPillCard
           ref={cardRef}
           id={cardId}
-          fit
+          // A scheduled message needs its line: its time and its words both.
+          fit={statusOpen !== 'scheduled'}
           ariaLabel={pillFace(statusOpen, facts).name}
           // The sub-agents card is its list and nothing else (owner request
           // 2026-12-10): its pill already says how many are working, the
@@ -935,7 +936,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           }
           closeLabel={words.close}
           onClose={() => close(true)}
-          className="absolute bottom-full left-0 z-[var(--z-float)] mb-2"
+          className={`absolute bottom-full left-0 z-[var(--z-float)] mb-2 ${statusOpen === 'scheduled' ? 'w-full' : ''}`}
         >
           {open === 'agents' ? <AgentsCard facts={facts} /> : null}
           {open === 'tasks' ? <TasksCard facts={facts} /> : null}

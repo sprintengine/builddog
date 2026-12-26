@@ -7645,9 +7645,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/scheduledMessages.tsx
       scheduledMessages: {
         scheduledMessage: 'Scheduled message',
-        takeItBackIntoThe: 'Move back to the message box',
-        edit: 'Edit',
-        delete: 'Delete',
+        sendItWithoutWaiting: 'Send this now, without waiting for its time',
+        tryToSendItAgain: 'Try to send this again',
         sentBy: (toLocaleString: unknown, machineName: unknown) => `${toLocaleString}, sent by ${machineName}`,
         sending: 'Sending…',
         couldNotSend: (reason: unknown) => `Couldn't send: ${reason}.`,
@@ -19150,9 +19149,6 @@ export const en = {
         // src/renderer/src/components/workspace/agentComposer/schedule/sendTime.ts
         sendTime: {
           in1Hour: 'In 1 hour',
-          in3Hours: 'In 3 hours',
-          in5Hours: 'In 5 hours',
-          tomorrow9AM: 'Tomorrow 9 AM',
           in30Minutes: 'In 30 minutes',
           thisEvening: 'This evening',
           tomorrowMorning: 'Tomorrow morning',

@@ -21,6 +21,8 @@ export type QueuedTurnSendNow = {
   disabled: boolean
   // Why the action is unavailable, for its tooltip; absent while it is.
   reason?: string
+  // What the action does, where the row knows better than the two kinds say.
+  hint?: string
 }
 
 // What "send it now" can do for the queued message at this moment. A provider
@@ -110,6 +112,9 @@ export type QueuedMessageRow = {
   statusHint?: string
   // The chat refused it when its turn came: said in the warning tone.
   failed?: boolean
+  // What the row is called, and its mark, where it is not a queued message.
+  name?: string
+  glyph?: React.ReactNode
 }
 
 // What a drag of a queued message carries, so that nothing else dropped on a
@@ -196,19 +201,21 @@ export function QueuedMessageRows({
   ))
 }
 
-function QueuedMessageRowView({
+/** One message that waits to be sent, whatever it waits for: a queued one, and a scheduled one (`scheduledMessages.tsx`). */
+export function QueuedMessageRowView({
   row,
-  shortcutLabel,
-  movable,
+  shortcutLabel = '',
+  movable = false,
 }: {
   row: QueuedMessageRow
-  shortcutLabel: string
-  movable: boolean
+  shortcutLabel?: string
+  movable?: boolean
 }) {
   const { text, attachments, carries, sendNow, onSendNow, onEdit, onRemove, status, statusHint, failed = false } = row
   const words = copy.panels.agentChat.queuedTurnBubble
   const sendNowHint = sendNow
     ? (sendNow.reason ??
+      sendNow.hint ??
       (sendNow.kind === 'steer' ? words.giveThisToTheAgent(shortcutLabel) : words.stopTheReplyAndSend(shortcutLabel)))
     : null
   const said = quotesToInlineText(text)
@@ -223,9 +230,9 @@ function QueuedMessageRowView({
   return (
     <ComposerTrayRow
       role="group"
-      ariaLabel={words.queuedMessage}
+      ariaLabel={row.name ?? words.queuedMessage}
       tone={failed ? 'warn' : 'neutral'}
-      glyph={failed ? undefined : <QueuedGlyph />}
+      glyph={failed ? undefined : (row.glyph ?? <QueuedGlyph />)}
       actions={
         sendNow || onRemove ? (
           <>
@@ -243,8 +250,9 @@ function QueuedMessageRowView({
     >
       <span className="flex min-w-0 items-center gap-2">
         {status ? (
-          <Tooltip content={statusHint ?? status} placement="top">
-            <span className="shrink-0">{status}</span>
+          // The wrapper holds its width: only the message gives way.
+          <Tooltip content={statusHint ?? status} placement="top" wrapperClassName="inline-flex shrink-0">
+            <span className="whitespace-nowrap">{status}</span>
           </Tooltip>
         ) : null}
         {/* Beside the button that takes the message back, since each opens its own picture. */}
