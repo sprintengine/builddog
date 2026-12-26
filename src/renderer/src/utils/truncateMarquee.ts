@@ -1,7 +1,7 @@
 /**
  * Text too long for its box is cut at the box's edge and fades out there
  * (`.truncate` in assets/index.css), with no three dots. This is how the rest of
- * it is read: under a resting pointer the text slides left to its end, and goes
+ * it is read: under a resting pointer the text slides to its end, and goes
  * back when the pointer leaves.
  *
  * One listener for the window does it for every `.truncate`, so no surface has
@@ -68,13 +68,15 @@ export function bindTruncateMarquee(doc: Document = document): () => void {
   const slide = (texts: HTMLElement[]): void => {
     sliding = texts.filter((text) => text.isConnected && hiddenWidth(text) > 0)
     if (sliding.length === 0) return
+    // Text that runs from the right is cut on the left, and scrolls to it by negative steps.
+    const ways = new Map(sliding.map((text) => [text, view.getComputedStyle(text).direction === 'rtl' ? -1 : 1]))
     const startedAt = view.performance.now()
     const step = (now: number): void => {
       const travelled = ((now - startedAt) / 1000) * MARQUEE_PX_PER_SECOND
       let moving = false
       for (const text of sliding) {
         const end = hiddenWidth(text)
-        text.scrollLeft = Math.min(travelled, end)
+        text.scrollLeft = Math.min(travelled, end) * ways.get(text)!
         if (travelled < end) moving = true
       }
       // At its end the text stays there until the pointer leaves.

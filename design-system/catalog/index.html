@@ -13330,6 +13330,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .py-8 {
     padding-block: calc(var(--spacing) * 8);
   }
+.ds-surface-stage .ps-5 {
+    padding-inline-start: calc(var(--spacing) * 5);
+  }
 .ds-surface-stage .pt-2 {
     padding-top: calc(var(--spacing) * 2);
   }
@@ -13359,9 +13362,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .pl-3 {
     padding-left: calc(var(--spacing) * 3);
-  }
-.ds-surface-stage .pl-5 {
-    padding-left: calc(var(--spacing) * 5);
   }
 .ds-surface-stage .text-center {
     text-align: center;
@@ -17175,8 +17175,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   font-variant-numeric: tabular-nums;
 }
 .ds-surface-stage .composer-markdown .cm-line.cm-md-quote {
-  border-left: 2px solid var(--border-default);
-  padding-left: 0.75em;
+  border-inline-start: 2px solid var(--border-default);
+  padding-inline-start: 0.75em;
   color: var(--text-muted);
 }
 .ds-surface-stage .composer-markdown .cm-line.cm-md-fence {
@@ -17207,6 +17207,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .markdown-rendered[data-density] li > :is(ul, ol) {
   margin-top: var(--sem-space-2xs);
   margin-bottom: 0;
+}
+.ds-surface-stage .markdown-rendered .ds-code-block {
+  direction: ltr;
 }
 .ds-surface-stage .markdown-rendered[data-density] li::marker {
   color: var(--text-muted);
@@ -17430,6 +17433,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     animation-fill-mode: both;
     animation-timeline: scroll(self inline);
   }
+.ds-surface-stage .truncate:dir(rtl) {
+    animation-name: truncate-fade-rtl;
+  }
+.ds-surface-stage :is([data-layer-state='warm'], [data-pane-collapsed]) .truncate {
+    animation: none;
+  }
 .ds-surface-stage .truncate:focus-visible {
     animation: none;
   }
@@ -17443,6 +17452,17 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
   100% {
     mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
+  }
+}
+@keyframes truncate-fade-rtl {
+  0% {
+    mask-image: linear-gradient(to left, transparent 0, black 0, black calc(100% - 2em), transparent);
+  }
+  2%, 98% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black calc(100% - 2em), transparent);
+  }
+  100% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black 100%, transparent);
   }
 }
 .ds-surface-stage {
@@ -63761,14 +63781,14 @@ measureAll()
 <div class="catalog-surface-pair">
 <div class="ds-surface-stage" data-mode="light" data-theme="light">
 <div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="min-w-0"><div class="markdown-rendered" data-density="chat-compact"><p class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0"><strong class="font-semibold text-[color:var(--markdown-ink-strong)]">Release 2.1</strong> adds charts.</p>
-<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 pl-5 list-disc">
+<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 ps-5 list-disc">
 <li class="">Lines, areas and bars</li>
 <li class="">Stats and steps</li>
 </ul></div></div></div></div><div class="contents"></div></div>
 </div>
 <div class="ds-surface-stage" data-mode="dark" data-theme="dark">
 <div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="min-w-0"><div class="markdown-rendered" data-density="chat-compact"><p class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0"><strong class="font-semibold text-[color:var(--markdown-ink-strong)]">Release 2.1</strong> adds charts.</p>
-<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 pl-5 list-disc">
+<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 ps-5 list-disc">
 <li class="">Lines, areas and bars</li>
 <li class="">Stats and steps</li>
 </ul></div></div></div></div><div class="contents"></div></div>

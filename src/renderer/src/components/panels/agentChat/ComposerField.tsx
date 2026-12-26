@@ -13,6 +13,7 @@ import type { ChatQuoteToken } from '../../../../../shared/chat-quotes'
 import { markdownLivePreview } from './markdownLivePreview'
 import { pastedChatReference } from './pastedChatLink'
 import { composerQuoteChips, type QuoteChipHosts } from './composerQuoteChips'
+import { composerLineDirection } from './composerLineDirection'
 import { liftListItem, nestListItem } from './composerListIndent'
 import { wrapSelection } from './composerWrapSelection'
 
@@ -312,6 +313,7 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
           markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false }),
           EditorView.lineWrapping,
           markdownLivePreview,
+          composerLineDirection,
           wrapSelection,
           composerQuoteChips(() => (propsRef.current.renderQuoteChip ? chipHostsRef.current : null)),
           composerTheme,

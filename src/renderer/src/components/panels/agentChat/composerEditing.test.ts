@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import type { EditorView } from '@codemirror/view'
 
 // What the message box does with a key of its own: a quote or a bracket over
-// selected words, and Tab in a list.
+// selected words, Tab in a list, and the direction each line runs in.
 
 let dom: JSDOM
 beforeAll(() => {
@@ -25,6 +25,7 @@ async function field(text: string) {
   const { EditorState } = await import('@codemirror/state')
   const { EditorView: View } = await import('@codemirror/view')
   const { markdown, markdownLanguage } = await import('@codemirror/lang-markdown')
+  const { composerLineDirection } = await import('./composerLineDirection')
   const { wrapSelection } = await import('./composerWrapSelection')
   const anchor = text.indexOf('|')
   const doc = text.replaceAll('|', '')
@@ -34,7 +35,7 @@ async function field(text: string) {
     state: EditorState.create({
       doc,
       selection: { anchor, head },
-      extensions: [markdown({ base: markdownLanguage }), wrapSelection],
+      extensions: [markdown({ base: markdownLanguage }), composerLineDirection, wrapSelection],
     }),
   })
   const type = (char: string) => {
@@ -119,4 +120,15 @@ test('Tab does nothing to the first item, and is not taken where there is no lev
     expect(nestListItem(view), text).toBe(false)
     expect(liftListItem(view), text).toBe(false)
   }
+})
+
+test('each line runs the way its own words do, and code from the left', async () => {
+  const { view } = await field('שלום עולם\nhello\n```\nקוד\n```|')
+  expect([...view.dom.querySelectorAll('.cm-line')].map((line) => line.getAttribute('dir'))).toEqual([
+    'auto',
+    'auto',
+    'ltr',
+    'ltr',
+    'ltr',
+  ])
 })

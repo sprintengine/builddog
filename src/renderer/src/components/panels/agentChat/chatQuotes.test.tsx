@@ -32,6 +32,7 @@ async function inDom<T>(run: (dom: JSDOM) => Promise<T>): Promise<T> {
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const keys = [
     'window',
+    'Window',
     'document',
     'navigator',
     'HTMLElement',
@@ -46,6 +47,7 @@ async function inDom<T>(run: (dom: JSDOM) => Promise<T>): Promise<T> {
   ]
   Object.assign(globalThis, {
     window: dom.window,
+    Window: dom.window.Window,
     document: dom.window.document,
     navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement,
