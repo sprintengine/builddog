@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { isWindowVisible } from '../../utils/windowActivity'
 
 // The kit's leaving, folding and re-stacking motion, in one place. Entrances
 // stay in CSS (the popover's own, `menu-enter`, `overlay-shell-enter` in
@@ -23,7 +24,7 @@ const MAX_LEAVING_NODES = 4000
  */
 export function motionAllowed(): boolean {
   if (typeof document === 'undefined' || typeof document.body?.animate !== 'function') return false
-  if (document.visibilityState === 'hidden') return false
+  if (!isWindowVisible()) return false
   return !(
     typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches === true
   )
