@@ -64,10 +64,11 @@ export type GitActionStop = { signal: AbortSignal; writingFiles: boolean }
 const NEVER_STOPPED: GitActionStop = { signal: new AbortController().signal, writingFiles: false }
 
 export async function pushGitBranch(repoRoot: string, stop: GitActionStop = NEVER_STOPPED): Promise<GitCommandResult> {
+  // Without arguments a push goes where the branch pulls from; the others go to the branch's own name.
   const push = async (args: string[], pushedCommitCount: number): Promise<GitCommandResult> => {
     const result = await runGitCommand(repoRoot, ['push', ...args], undefined, { signal: stop.signal })
     if (result.stopped) return { ...result, message: copy.main.gitBranchActions.pushStopped }
-    return result.ok ? { ...result, pushedCommitCount } : explainRemoteFailure('push', result)
+    return result.ok ? { ...result, pushedCommitCount } : explainRemoteFailure('push', result, args.length === 0)
   }
   const branchSnapshot = await getGitBranches(repoRoot)
   const currentBranch = branchSnapshot.current

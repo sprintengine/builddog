@@ -4602,6 +4602,8 @@ export const en = {
     // src/main/git-remote-failure.ts
     gitRemoteFailure: {
       remoteHasNewerCommits: 'The remote has commits that you don’t have yet. Pull first, then push again.',
+      nameIsTaken:
+        'The remote already has a branch with this name, with commits that yours doesn’t have. Rename your branch, then push again.',
       branchIsProtected:
         'This branch is protected on the remote, so you can’t push to it directly. Push to another branch and open a pull request.',
       remoteRefused: 'The remote refused this push. Its reason is below.',

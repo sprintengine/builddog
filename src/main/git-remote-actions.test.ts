@@ -232,6 +232,20 @@ test('a push that the remote or a check refuses says why and what to do', async 
   assert.equal((await fetchGitRemotes(ours)).ok, true)
 })
 
+test('a first push whose name is taken on the remote says so, and offers no pull that cannot work', async () => {
+  const { ours, theirs } = clones()
+  git(theirs, 'switch', '-q', '-c', 'topic')
+  commit(theirs, 'theirs.txt', 'theirs\n')
+  git(theirs, 'push', '-q', '-u', 'origin', 'topic')
+  for (const track of ['--no-track', '--track']) {
+    git(ours, 'switch', '-q', '-C', 'topic', track, 'origin/main')
+    commit(ours, 'mine.txt', `mine ${track}\n`)
+    const refused = await pushGitBranch(ours)
+    assert.ok(refused.message?.startsWith(copy.main.gitRemoteFailure.nameIsTaken), refused.message ?? '')
+    assert.equal(refused.failureStep, undefined)
+  }
+})
+
 test('what a server says is put in plain words', () => {
   const words = copy.main.gitRemoteFailure
   const said = (stderr: string) =>
