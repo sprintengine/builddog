@@ -3,10 +3,11 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import {
   STUDIO_RESIDENT_COMPUTER_CAPABILITY,
   type ResidentComputer,
+  type ResidentComputerCheck,
   type StudioEnvironmentWork,
 } from '../../../../packages/studio-protocol/src/public'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
-import { isResidentsContainer, type ContainerHost, type SavedContainer } from '../../../shared/containers'
+import { isResidentsContainer, placeLine, type ContainerHost, type SavedContainer } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SavedSshEnvironment } from '../../../shared/ssh-environments'
 import { errorMessage } from '../../../shared/errors'
@@ -59,7 +60,7 @@ export type ResidentsMachines = {
 
 export type ResidentsComputerDeps = {
   machines: ResidentsMachines
-  containers: Pick<ContainerMachines, 'ensureBuilt' | 'installAgent'>
+  containers: Pick<ContainerMachines, 'ensureBuilt' | 'installAgent' | 'status'>
   image(): ContainerImage
   volumes: { loginsVolume: string; agentsVolume: string }
   availability(): 'on' | 'off' | 'policy'
@@ -121,6 +122,17 @@ export class ResidentsComputer {
     // A session that dropped for a moment is still a computer that runs.
     const up = !saved.container.stopped && (saved.state === 'connected' || saved.state === 'reconnecting')
     return said(up ? 'running' : 'stopped')
+  }
+
+  /** Whether Docker here could run it, asked quietly: nothing is started, installed or signed in to. */
+  async canRun(): Promise<ResidentComputerCheck> {
+    const status = await this.deps.containers.status(HOST, null, { quiet: true })
+    // Nothing that a person does with Docker gives this build a server to put in a container.
+    if (status.noServer)
+      return {
+        problem: { words: copy.main.environments.container.residentsComputer.thisBuildCannot, canFix: false },
+      }
+    return { problem: status.state === 'ready' ? null : { words: placeLine(status), canFix: true } }
   }
 
   onChanged(listener: (computer: ResidentComputer) => void): () => void {

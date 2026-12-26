@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 
-import type { SavedContainer } from '../../../shared/containers'
+import type { DockerStatus, SavedContainer } from '../../../shared/containers'
+import { placeLine } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
 import type { SavedSshEnvironment } from '../../../shared/ssh-environments'
 import type { DockerDriver } from './docker-driver'
@@ -30,6 +31,7 @@ function setup() {
     buildFails: null as string | null,
     runFails: false,
     loginsStay: false,
+    docker: { state: 'ready', words: '', imageReady: false, canStart: null } as DockerStatus,
     beforeRun: async () => {},
     saved: () => saved,
   }
@@ -104,6 +106,7 @@ function setup() {
   const computer = new ResidentsComputer({
     machines,
     containers: {
+      status: async () => world.docker,
       ensureBuilt: async (_host, _image, onBuilding) => {
         onBuilding()
         if (world.buildFails) return { ok: false, message: world.buildFails }
@@ -142,6 +145,18 @@ test('two calls at once make one container, and every step is said', async () =>
   expect(heard).toContain(`making: ${said.building('this Mac')}`)
   expect(heard.at(-1)).toBe('running: ')
   expect(computer.saved()?.container).toMatchObject({ residents: true, provisioning: false, context: 'colima' })
+})
+
+test('whether it could run is asked of Docker, and makes nothing', async () => {
+  const { computer, world, calls } = setup()
+  expect(await computer.canRun()).toEqual({ problem: null })
+  world.docker = { ...world.docker, state: 'missing' }
+  expect(await computer.canRun()).toEqual({ problem: { words: placeLine(world.docker), canFix: true } })
+  // A build with no server to put in a container cannot be helped by anything done with Docker.
+  world.docker = { ...world.docker, noServer: true }
+  expect(await computer.canRun()).toEqual({ problem: { words: said.thisBuildCannot, canFix: false } })
+  expect(calls).toEqual([])
+  expect(computer.saved()).toBeNull()
 })
 
 test('one that sleeps is started, and nothing is made or installed again', async () => {

@@ -99,6 +99,12 @@ export type ResidentComputer = {
   problem: string | null
 }
 
+/**
+ * Whether their computer can be made or started on this desktop, asked before
+ * a person makes an agent. `canFix` is false where nothing they do there helps.
+ */
+export type ResidentComputerCheck = { problem: { words: string; canFix: boolean } | null }
+
 export type ResidentsSnapshot = {
   /** `off` while the person has not turned them on; `policy` where the organisation does not allow them. */
   availability: 'on' | 'off' | 'policy'
@@ -185,6 +191,8 @@ export type StudioResidentsMethodMap = {
     result: Record<string, never>
     errors: Refusals
   }
+  /** Ask Docker whether the computer could run now. Nothing is made, started or installed for it. */
+  'residents.computer.check': { params: Record<string, never>; result: ResidentComputerCheck }
   /** Delete the container with every file and login in it. The residents stay and start afresh. */
   'residents.computer.delete': { params: Commanded<object>; result: Record<string, never>; errors: Refusals }
 }
@@ -319,6 +327,7 @@ export const STUDIO_RESIDENTS_METHODS: StudioMethodTable<StudioResidentsMethodMa
   },
   'residents.chat.allow': { ...operate, params: aboutChat },
   'residents.chat.forbid': { ...operate, params: aboutChat },
+  'residents.computer.check': { ...read, params: studioNoParams },
   'residents.computer.delete': { ...operate, params: commanded(() => studioParams({})) },
 }
 

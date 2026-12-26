@@ -669,9 +669,19 @@ export const en = {
     homeTooOld: (computer: string) => `Update BuildDog on ${computer} to make dog bots there.`,
     thisComputer: 'This computer',
     openSettings: 'Open Settings',
+    // Before the maker: whether the container that they work in can run there.
+    checkingDocker: 'Checking for Docker…',
+    cannotRunOn: (computer: string | null) => `Dog bots can’t run on ${computer ?? 'this computer'} yet`,
+    worksInAContainer: 'A dog bot works in a container, apart from your own files.',
+    setUpDocker: 'Set up Docker',
     // The maker.
+    whatItIs: 'A dog bot is a helper that keeps working for you, with its own chat, browser and routines.',
     name: 'Name',
+    needsName: 'Give your dog bot a name.',
     job: 'What should it look after?',
+    jobExample: 'Check the shop’s orders each morning and tell me what needs an answer.',
+    creating: 'Creating…',
+    saving: 'Saving…',
     surpriseMe: 'Surprise me',
     create: 'Create',
     save: 'Save',
@@ -2423,6 +2433,7 @@ export const en = {
           // Read in the middle of a sentence, such as "BuildDog couldn't reach the dog bots' computer".
           label: "the dog bots' computer",
           off: 'Dog bots are off. Turn them on in Settings › Dog bots.',
+          thisBuildCannot: 'This version of BuildDog can’t make the computer that dog bots work on. Install the latest version.',
           offByPolicy: "Your organization doesn't allow dog bots on this computer.",
           asleep: "The dog bots' computer is asleep. Open a dog bot to wake it.",
           notDeletedHere: "The dog bots' computer is deleted in Settings › Dog bots.",
@@ -10593,6 +10604,12 @@ export const en = {
         done: 'Done',
         saving: 'Saving…',
         needsName: 'Give it a name first',
+        // Before the maker: whether the container that they work in can run on that desktop.
+        checking: 'Checking for Docker…',
+        checkAgain: 'Check again',
+        cannotRunOn: (computer: string) => `Dog bots can’t run on ${computer || 'your computer'} yet`,
+        setUpDocker: (why: string, computer: string) =>
+          `${why} Set it up on ${computer || 'that computer'}, in Settings › Machines.`,
         jobHint: 'You can leave this empty and tell it in its chat.',
         notCreated: 'Couldn’t create your dog bot',
         notSaved: 'Couldn’t save your changes',

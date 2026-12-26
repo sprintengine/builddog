@@ -15,6 +15,7 @@ import { useWindowPageVisible } from '../../utils/windowActivity'
 import { BrowserSettingsIcon, ChatGlyph, ScheduleGlyph } from '../AppIcons'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
 import { GhostButton, IconButton, OutlineButton, Popover, Spinner, Tooltip } from '../ui'
+import { ComputerProblemActions, useComputerCheck } from './ComputerCheck'
 import { ResidentAskCards } from './ResidentAsks'
 import { ResidentBrowser, residentProblem } from './ResidentBrowser'
 import { ResidentFigure, residentClip } from './ResidentFigure'
@@ -183,11 +184,7 @@ export function ResidentView({
       ) : opening.phase === 'failed' ? (
         <Plate>
           <span className="font-semibold text-[color:var(--text-strong)]">{words.couldNotOpen(name)}</span>
-          {/* A reason can carry a path with no space to break at. */}
-          <span className="max-w-full">{computer.problem ?? opening.message}</span>
-          <OutlineButton size="md" onClick={open}>
-            {words.tryAgain}
-          </OutlineButton>
+          <WhyAndAgain desktop={target} reason={computer.problem ?? opening.message} onOpen={open} />
         </Plate>
       ) : opening.phase === 'deleted' ? (
         <Plate>
@@ -231,6 +228,40 @@ function Plate({ children }: { children: React.ReactNode }): JSX.Element {
     <div className="resident-plate m-auto flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-3 p-5 text-body text-[color:var(--text-default)] [overflow-wrap:anywhere]">
       {children}
     </div>
+  )
+}
+
+/**
+ * Why it did not open, then Try again, and before that what to do about Docker
+ * when Docker is why. A build that can't make the computer says only that, and
+ * offers no try.
+ */
+function WhyAndAgain({
+  desktop,
+  reason,
+  onOpen,
+}: {
+  desktop: EnvironmentTarget
+  reason: string
+  onOpen: () => void
+}): JSX.Element | null {
+  const { value: problem, reading } = useComputerCheck(desktop)
+  if (reading && problem === undefined) return null
+  if (problem && !problem.canFix) return <span>{problem.words}</span>
+  return (
+    <>
+      {/* A reason can carry a path with no space to break at. */}
+      <span className="max-w-full">{reason}</span>
+      <span className="flex flex-wrap gap-2">
+        {problem ? (
+          <ComputerProblemActions desktop={desktop} problem={problem} checking={false} onCheck={onOpen} />
+        ) : (
+          <OutlineButton size="md" onClick={onOpen}>
+            {words.tryAgain}
+          </OutlineButton>
+        )}
+      </span>
+    </>
   )
 }
 

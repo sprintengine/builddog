@@ -5425,7 +5425,10 @@ export default function WorkspaceManager() {
           (above whatever column owns that edge — content or the aside column),
           since the split chrome has no full-width bar to host them. */}
         {captionButtons ? (
-          <div className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center">
+          <div
+            data-window-controls={activeGlobalSurface === RESIDENTS_SURFACE_ID ? 'on-painting' : undefined}
+            className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center"
+          >
             <WindowControls isMaximized={windowState.isMaximized} />
           </div>
         ) : null}

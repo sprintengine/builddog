@@ -81,6 +81,7 @@ beforeEach(() => {
       'homeMachine.state': () => homeAt(null),
       'residents.list': () => snapshotOf(),
       'residents.open': () => ({ resident: residentOf() }),
+      'residents.computer.check': () => ({ problem: null }),
       'residents.seen': () => ({}),
       'residents.delete': () => ({}),
       'residents.create': ({ name, look, painting }) => ({
@@ -124,7 +125,10 @@ async function show(node: React.ReactNode = <ResidentsPage onPick={() => undefin
 }
 const named = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('button, input, textarea, [role="radio"], [role="menuitem"]')].filter(
-    (each) => each.getAttribute('aria-label') === name || each.textContent === name,
+    (each) =>
+      each.getAttribute('aria-label') === name ||
+      each.textContent === name ||
+      (each as HTMLInputElement).labels?.[0]?.textContent === name,
   )
 async function press(name: string) {
   const element = named(name).at(-1)
@@ -381,10 +385,9 @@ test('deleting one asks first, in words that say what goes, and is asked of its 
   expect(asked('residents.delete')).toMatchObject([{ connectionId: 'local', params: { id: 'r-1' } }])
 })
 
-test('one is made with its face, painting and what it looks after, and needs a name', async () => {
+test('one is made with its face, painting and what it looks after', async () => {
   await show()
   await press('New dog bot')
-  expect((named('Create')[0] as HTMLButtonElement).disabled).toBe(true)
   await type('Name', '  Plum ')
   await press('Ears')
   await press('Tall')
@@ -398,6 +401,41 @@ test('one is made with its face, painting and what it looks after, and needs a n
     painting: 'night',
     job: 'My reading list',
   })
+})
+
+test('a desktop that cannot run one says so before the maker, and what to do about it', async () => {
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+  studio.answers['residents.computer.check'] = () => ({ problem: { words: 'Docker is not running.', canFix: true } })
+  await show()
+  expect(host.textContent).toContain('Docker is not running.')
+  expect(named('Create')).toHaveLength(0)
+  expect(named('Set up Docker')).toHaveLength(1)
+  studio.answers['residents.computer.check'] = () => ({ problem: null })
+  await press('Check again')
+  expect(named('Create')).toHaveLength(1)
+})
+
+test('a build that can never run one offers no other try, before the maker or on a page that did not open', async () => {
+  studio.answers['residents.computer.check'] = () => ({ problem: { words: 'This version can’t.', canFix: false } })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+  await show()
+  expect(host.textContent).toContain('This version can’t.')
+  expect(named('Check again')).toHaveLength(0)
+  studio.answers['residents.open'] = () => Promise.reject(new Error('It could not be made.'))
+  await push('residents.changed', snapshotOf({ residents: [residentOf({ chat: null })] }))
+  await settle()
+  // One reason, not two: the check's says what can be done, which here is nothing.
+  expect(host.textContent).toMatch(/Couldn['’]t open BiscuitThis version can’t\./)
+  expect(named('Try again')).toHaveLength(0)
+})
+
+test('Create with no name says that it needs one and goes to the field', async () => {
+  await show()
+  await press('New dog bot')
+  await press('Create')
+  expect(host.textContent).toContain('Give your dog bot a name.')
+  expect(document.activeElement).toBe(named('Name')[0])
+  expect(asked('residents.create')).toHaveLength(0)
 })
 
 test('a refusal to make one is said where it was made, and what was typed stays', async () => {

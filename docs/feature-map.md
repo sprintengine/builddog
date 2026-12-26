@@ -1423,7 +1423,7 @@ files, and with Docker `src/server/residents/computer/residents-computer.docker.
 `src/main/environments/container/residents-computer.docker.test.ts`.
 A new one is made on the home machine (`docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`): the window
 works out where in `residentHomeOf` (`src/renderer/src/studio/residents.ts`), and the phone in `newResidentPlace`
-(`mobile/src/features/residents/residentLines.ts`).
+(`mobile/src/features/residents/residentLines.ts`), whose `NewResidentScreen.tsx` makes the same check first.
 What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
 `residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
@@ -1436,6 +1436,7 @@ access; `docs/decisions/0005-dog-bots-work-with-other-chats.md`). It uses the co
 The window's client of them is `src/renderer/src/studio/residents.ts` (every desktop's agents, their commands, and the
 browser's page and pictures) and `computerInput.ts` (the person's mouse, keys and paste). The screens are in
 `src/renderer/src/components/residents/`: `ResidentsRailButton.tsx`, `ResidentsPage.tsx` with `ResidentsList.tsx`,
+`ComputerCheck.tsx` (whether one could run here, asked before the maker: `residents.computer.check`),
 `ResidentMaker.tsx`, `ResidentView.tsx` (the chat on its painting), `ResidentPicture.tsx` and `ResidentBrowser.tsx`,
 `ResidentRoutines.tsx`, `ResidentAsks.tsx` (the cards for a key and for a yes to write to a chat, and what was given, on the edit page), and `ResidentFigure.tsx` (the face, moved by the dog's clips through
 `src/renderer/src/components/dog/useDogClip.ts`). The chat is drawn as a text-message thread: the person's

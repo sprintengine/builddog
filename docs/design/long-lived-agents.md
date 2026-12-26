@@ -399,10 +399,16 @@ type ResidentsSnapshot = {
 | `residents.key.forget`      | `id, name`                                            | `{}`                  |
 | `residents.chat.allow`      | `id, chat`                                            | `{}`                  |
 | `residents.chat.forbid`     | `id, chat`                                            | `{}`                  |
+| `residents.computer.check`  | none                                                  | `{ problem }`         |
 | `residents.computer.delete` | none                                                  | `{}`                  |
 
-Every method but `residents.list` also takes a `commandId`, and is carried out
-once for it.
+Every method but `residents.list` and `residents.computer.check` also takes a
+`commandId`, and is carried out once for it.
+
+`residents.computer.check` asks Docker how it stands and changes nothing. The
+maker asks it before a person designs an agent that could not run: `problem` is
+null, or `{ words, canFix }`, and `canFix` is false for a build that has no
+server to put in a container.
 
 Topic `residents.changed` carries the whole snapshot. Every one is an owner's.
 
