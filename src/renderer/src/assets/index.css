@@ -1740,6 +1740,26 @@ samp,
   }
 }
 
+/* An agent CLI's install under its row (settings/CliInstall.tsx): what it is
+ * doing, why it failed, that it is ready. It arrives under a row the person is
+ * looking at, so it settles in from just above rather than jumping in. */
+@keyframes install-status-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.install-status {
+  animation: install-status-in var(--motion-normal) var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-status {
+    animation: none;
+  }
+}
+
 /* The conversation peek's entrance — the geometry half of
  * `components/workspace/ConversationPeekCard.tsx` and the popover that carries
  * it (design: backlog/mockups/2026-09-07-conversation-peek.html, frame 5).

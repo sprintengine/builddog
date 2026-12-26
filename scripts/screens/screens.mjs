@@ -26,6 +26,7 @@ import chat from './screens/chat.mjs'
 import chatStates from './screens/chat-states.mjs'
 import extensions from './screens/extensions.mjs'
 import git from './screens/git.mjs'
+import installs from './screens/installs.mjs'
 import menus from './screens/menus.mjs'
 import newChat from './screens/new-chat.mjs'
 import pages from './screens/pages.mjs'
@@ -48,6 +49,7 @@ export const SCREENS = [
   ...pages,
   ...windows,
   ...settings,
+  ...installs,
   ...extensions,
   ...web,
 ]

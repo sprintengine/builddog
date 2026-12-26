@@ -2022,8 +2022,10 @@ person ticks, and shows only while the one-time import is still to be answered. 
 (`src/renderer/src/components/setup/steps/signIn.tsx`) lists the installed agents that are not signed in, in the setup
 that is chosen, and shows only when there is one. Both ask the window's own machine through
 `src/renderer/src/studio/agentSetupImport.ts`. Tests: `src/renderer/src/components/setup/steps/agentSetup.test.tsx`,
-`src/renderer/src/components/setup/steps/signIn.test.tsx`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
-going after Continue; the look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
+`src/renderer/src/components/setup/steps/signIn.test.tsx`. The agents step's installs are the ones that Settings ▸ Agents
+runs (**Agent CLIs**), held by the window, so that one keeps going after Continue. A step that fails says why in a
+`SetupProblem` (`src/renderer/src/components/setup/parts.tsx`), with Try again where that can help. Tests:
+`src/renderer/src/components/setup/steps/stepFailures.test.tsx`. The look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
 `src/renderer/src/components/setup/setupAgents.test.ts`, `src/renderer/src/components/setup/setupThemesAndBehave.test.ts`.
 
 Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
@@ -2153,8 +2155,15 @@ the phone moves between screens with its own back. Tests: `src/renderer/src/util
 version checks in `src/main/cli-version-advisory.ts`, how a CLI is found on Windows in `src/main/command-on-path.ts`
 and started from its package manager's launcher in `src/main/providers/cli-child-process.ts`, served by `src/main/cli-runtimes.ts`. The rows in
 `src/renderer/src/components/settings/AgentClisSection.tsx` and `CliUpdatePanel.tsx`, the toast in
-`src/renderer/src/components/workspace/manager/cliUpdateToast.ts`. Wire: `cliRuntimes.*`, `cliVersions.*`
-(`packages/studio-protocol/src/agent-settings.ts`). Tests: `src/main/cli-update-plan.test.ts`,
+`src/renderer/src/components/workspace/manager/cliUpdateToast.ts`. An install is held by the window in
+`src/renderer/src/components/settings/cliInstalls.ts` and drawn by `CliInstall.tsx` beside it (the button, the line,
+what the installer says, why it failed, which installer to use), in Settings, on the first-run card and in first-run
+setup. Why one failed is read from what it printed in `src/main/cli-install-problem.ts`. Signing in to an agent with no
+terminal is `src/renderer/src/components/settings/agentSignIns.tsx`. The phone installs no agents. Wire: `cliRuntimes.*`, `cliVersions.*`
+(`packages/studio-protocol/src/agent-settings.ts`). Tests: `src/main/cli-install-problem.test.ts`,
+`src/main/cli-install-run.test.ts` (real installers that fail, hang or leave nothing behind),
+`src/renderer/src/components/settings/cliInstalls.test.ts`,
+`src/renderer/src/components/settings/CliInstall.test.tsx`, `src/main/cli-update-plan.test.ts`,
 `src/main/cli-update-settle.test.ts`, `src/main/command-on-path.test.ts`,
 `src/main/providers/cli-child-process.windows.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
 

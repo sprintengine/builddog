@@ -58,6 +58,8 @@ export type AgentSettingsApi = {
   cliDetect(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
   cliInstallMethods(cli: AgentCli, runtime?: Runtime): Promise<CliInstallMethodInfo[]>
   cliInstall(input: CliInstallInput, runtime?: Runtime): Promise<CliInstallResult>
+  /** Stop an install that runs. Its own answer then says `cancelled`. */
+  cliCancelInstall(cli: AgentCli, runtime?: Runtime): Promise<void>
   cliUpdate(cli: AgentCli, runtime?: Runtime): Promise<CliInstallResult>
   /** Update every CLI with a newer version published, on this machine and each WSL distribution turned on. */
   cliUpdateAll(): Promise<CliUpdateAllResult>
@@ -133,6 +135,9 @@ export const agentSettingsApi: AgentSettingsApi = {
       methodId: input.methodId,
       ...target(runtime),
     }),
+  cliCancelInstall: async (cli, runtime) => {
+    await runtimes.act('cliRuntimes.cancelInstall', { cli, ...target(runtime) })
+  },
   cliUpdate: (cli, runtime) => runtimes.act('cliRuntimes.update', { cli, ...target(runtime) }),
   cliUpdateAll: () => runtimes.act('cliRuntimes.updateAll', {}),
   onCliUpdateAllProgress: (cb) =>

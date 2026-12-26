@@ -80,6 +80,7 @@ function stubs() {
       asked.push(['update', cli])
       return installed
     },
+    cancelInstall: () => true,
     updateAll: async () => ({ ok: true, items: [] }),
     advisories: async () => ({ ok: true, advisories: {}, checkedAt: 'now' }),
     setVersionChecksEnabled: (enabled) => enabled,
@@ -198,6 +199,7 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'cliRuntimes.detect': { cli: 'codex' },
   'cliRuntimes.installMethods': { cli: 'codex' },
   'cliRuntimes.install': { commandId: 'c-install', cli: 'codex', methodId: 'npm' },
+  'cliRuntimes.cancelInstall': { commandId: 'c-cancel-install', cli: 'codex' },
   'cliRuntimes.update': { commandId: 'c-update', cli: 'codex' },
   'cliRuntimes.updateAll': { commandId: 'c-all' },
   'cliVersions.advisories': {},

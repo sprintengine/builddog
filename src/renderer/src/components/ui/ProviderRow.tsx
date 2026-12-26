@@ -87,6 +87,10 @@ export type ProviderRowProps = {
    *  by keyboard as well as by mouse. The row's own action button stays a
    *  separate tab stop. Ignored when the row is disclosable. */
   onSelect?: () => void
+  /** What is happening to the provider now, such as an install that runs or that
+   *  failed. Under the row and never behind the chevron, because a person has to
+   *  see it without opening anything. An element, or null for nothing. */
+  status?: React.ReactNode
   /** The per-instance detail revealed by the chevron. */
   children?: React.ReactNode
   /**
@@ -136,6 +140,7 @@ export function ProviderRow({
   onExpandedChange,
   actions,
   onSelect,
+  status,
   children,
   surface = 'page',
   as: Host = 'div',
@@ -311,6 +316,11 @@ export function ProviderRow({
           </span>
         ) : null}
       </div>
+
+      {/* design-tokens-allow: alignment — the same left edge as the detail below, which is the name's */}
+      {status ? (
+        <div className={`empty:hidden ${inCard ? 'pb-3 pl-[50px] pr-4' : 'pb-3 pl-11 pr-2.5'}`}>{status}</div>
+      ) : null}
 
       {/* Kept mounted only while open: the per-instance forms behind this
           disclosure run probes and IPC reads on mount, so a hidden-but-mounted

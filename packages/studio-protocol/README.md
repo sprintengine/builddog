@@ -104,7 +104,7 @@ The `welcome`'s `grant` is what the connection may do:
   on a command method, with which a chat on `none` is beyond the limit too.
 - `environment:maintain` — update this BuildDog (`update.start`): download a
   new version, drain and restart into it; install or update an agent CLI on
-  its machine (`cliRuntimes.install`, `.update`, `.updateAll`, and their
+  its machine (`cliRuntimes.install`, `.cancelInstall`, `.update`, `.updateAll`, and their
   `cliRuntimes.output` and `cliRuntimes.updateAllProgress` streams).
 - `settings:write` — change this BuildDog's settings: set or clear a provider's
   key (`providers.setSecret`, `.clearSecret`), revoke an approval rule, turn

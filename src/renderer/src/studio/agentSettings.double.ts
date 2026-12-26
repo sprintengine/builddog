@@ -36,6 +36,7 @@ function blank(): Api {
     }),
     cliInstallMethods: async () => [],
     cliInstall: async () => installed,
+    cliCancelInstall: async () => undefined,
     cliUpdate: async () => installed,
     cliUpdateAll: async () => ({ ok: true, items: [] }),
     onCliUpdateAllProgress: () => () => undefined,

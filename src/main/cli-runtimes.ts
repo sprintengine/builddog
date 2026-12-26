@@ -29,7 +29,7 @@ type Runtime = Partial<CliRuntimeSettings> | undefined
 
 type ModelDiscovery = (input: CliModelDiscoveryInput) => Promise<unknown>
 
-type CliRun = { kind: 'install' | 'update'; result: Promise<CliInstallResult> }
+type CliRun = { kind: 'install' | 'update'; result: Promise<CliInstallResult>; stop: AbortController }
 
 /**
  * The agent CLIs on this machine and its WSL distributions, as the Studio
@@ -43,6 +43,8 @@ export type CliRuntimes = {
   detect(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
   installMethods(cli: AgentCli, runtime?: Runtime): Promise<CliInstallMethodInfo[]>
   install(input: CliInstallInput, runtime?: Runtime): Promise<CliInstallResult>
+  /** Stop the running install of a CLI. False when none runs; an update is left to finish. */
+  cancelInstall(cli: AgentCli, runtime?: Runtime): boolean
   update(cli: AgentCli, runtime?: Runtime): Promise<CliInstallResult>
   updateAll(): Promise<CliUpdateAllResult>
   advisories(input: CliVersionAdvisoriesInput): Promise<CliVersionAdvisoriesResult>
@@ -92,21 +94,22 @@ export function createCliRuntimes(
     kind: CliRun['kind'],
     cli: AgentCli,
     runtime: Runtime,
-    start: (onData: (chunk: string) => void) => Promise<CliInstallResult>,
+    start: (onData: (chunk: string) => void, signal: AbortSignal) => Promise<CliInstallResult>,
   ): Promise<CliInstallResult> => {
     const hostId = runtimeHostId(runtime)
     const key = `${cli}\0${hostId}`
     const running = runs.get(key)
     if (running) return running.kind === kind ? running.result : Promise.resolve(alreadyRunning(cli, running.kind))
+    const stop = new AbortController()
     const result = start((chunk) => {
       for (const listener of outputListeners) listener(cli, hostId, chunk)
-    })
+    }, stop.signal)
       .then((done) => {
         afterInstall(cli, runtime, done, discoverModels)
         return done
       })
       .finally(() => runs.delete(key))
-    runs.set(key, { kind, result })
+    runs.set(key, { kind, result, stop })
     return result
   }
 
@@ -184,9 +187,15 @@ export function createCliRuntimes(
     },
     installMethods: (cli, runtime) => cliInstallMethods(cli, runtime),
     install: (input, runtime) =>
-      exclusive('install', input.cli, runtime, (onData) =>
-        installCli({ cli: input.cli, methodId: input.methodId }, runtime, onData),
+      exclusive('install', input.cli, runtime, (onData, signal) =>
+        installCli({ cli: input.cli, methodId: input.methodId }, runtime, onData, { signal }),
       ),
+    cancelInstall(cli, runtime) {
+      const running = runs.get(`${cli}\0${runtimeHostId(runtime)}`)
+      if (running?.kind !== 'install') return false
+      running.stop.abort()
+      return true
+    },
     // The update that fits where the CLI lives (updateCli), on the same
     // output an install writes.
     update: (cli, runtime) => exclusive('update', cli, runtime, (onData) => updateCli(cli, runtime, onData)),

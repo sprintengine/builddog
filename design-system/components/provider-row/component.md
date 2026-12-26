@@ -49,6 +49,10 @@ the other.
   rather than leaving the text less than 8rem: a state line squeezed beside it
   broke one word to a line. Keep it short anyway: one action, and the rarer
   ones in a ⋯ menu.
+- What the provider is doing right now, such as an install that runs or has just
+  failed, sits under the face at the name's left edge, and shows whether or not
+  the row is open. A failure is never something a person has to open a row to
+  find.
 - `ds-provider-row__detail` — the expansion, indented to the name's left edge.
 - The section band above the list is the one chrome row: title left, freshness
   meta and the controls that act on the whole list right. Not part of this

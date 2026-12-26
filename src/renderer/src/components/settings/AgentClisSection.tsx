@@ -34,7 +34,8 @@ import {
   shownCliVersion,
 } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { orderInstalledFirst, type AgentsMachine, type MachineCliAvailability } from './agentsMachine'
-import { CliInstallControl } from './CliInstallControl'
+import { CliInstallButton, cliInstallLine, CliInstallOptions, CliInstallStatus, shownInstall } from './CliInstall'
+import { useCliInstalls } from './cliInstalls'
 import { CliUpdatePanel, type CliUpdateRun } from './CliUpdatePanel'
 import { useCliModelManifest } from '../../store/cliModelManifestStore'
 import { CliModelList } from './CliModelList'
@@ -104,7 +105,7 @@ export function AgentsMachineSwitcher({
   )
 }
 
-type OpenCliRow = { machineId: string; cliId: string; install: boolean }
+type OpenCliRow = { machineId: string; cliId: string }
 // How often a running update's output reaches the row. A package manager can
 // print hundreds of lines a second; the row shows one of them.
 const UPDATE_OUTPUT_FLUSH_MS = 250
@@ -246,12 +247,11 @@ export function useAgentCliRuns(): AgentCliRuns {
     [cliRuntimes, hosts, refreshCliAvailability, refreshCliVersionAdvisories],
   )
 
-  // The CLI row whose detail is open, and whether its Install button opened it
-  // (its detail then opens straight into the install flow). It belongs to the
+  // The CLI row whose detail is open. It belongs to the
   // machine it was opened on, compared as the list renders: another machine's
   // list never mounts that row open, not even for the one commit an effect
-  // would take to close it — its install control would already have probed
-  // the new machine by then.
+  // would take to close it — its installers would already have been looked up
+  // on the new machine by then.
   const [open, setOpen] = useState<OpenCliRow | null>(null)
 
   return { modelRefresh, refreshCliModels, cliUpdateRuns, runCliUpdate, open, setOpen }
@@ -306,7 +306,6 @@ export function AgentClisSection({
   const pluginCatalogStatus = useWorkspaceStore((s) => s.pluginCatalogStatus)
   const pluginCatalogError = useWorkspaceStore((s) => s.pluginCatalogError)
   const refreshPluginCatalog = useWorkspaceStore((s) => s.refreshPluginCatalog)
-  const refreshCliAvailability = useWorkspaceStore((s) => s.refreshCliAvailability)
   // Detection map shared with the deployment pickers — drives the at-a-glance
   // status on every CLI row without a per-row probe.
   const localAvailability = useWorkspaceStore((s) => s.cliAvailability)
@@ -332,9 +331,33 @@ export function AgentClisSection({
   const { modelRefresh, refreshCliModels, cliUpdateRuns, runCliUpdate } = runs
   const cliModelManifest = useCliModelManifest()
   const selectedCliId = runs.open?.machineId === machine.id ? runs.open.cliId : null
-  const installIntentId = selectedCliId !== null && runs.open?.install ? selectedCliId : null
-  const openRow = (cliId: string | null, install = false): void =>
-    runs.setOpen(cliId ? { machineId: machine.id, cliId, install } : null)
+  const openRow = (cliId: string | null): void => runs.setOpen(cliId ? { machineId: machine.id, cliId } : null)
+
+  // This computer's list follows an install by itself, through the store. A WSL
+  // machine's own list is read again once one of its installs has ended well,
+  // which an install from before this list first showed the machine is not.
+  const installs = useCliInstalls()
+  const lastInstalledAt = installedPluginRows.reduce((latest, plugin) => {
+    const run = installs.get(plugin.id, machine.id)
+    return run?.status === 'installed' ? Math.max(latest, run.finishedAt) : latest
+  }, 0)
+  const reloadMachine = useRef(onMachineReload)
+  useEffect(() => {
+    reloadMachine.current = onMachineReload
+  })
+  const readUpTo = useRef(new Map<string, number>())
+  useEffect(() => {
+    const read = readUpTo.current.get(machine.id)
+    readUpTo.current.set(machine.id, lastInstalledAt)
+    if (wsl && read !== undefined && lastInstalledAt > read) reloadMachine.current()
+  }, [wsl, machine.id, lastInstalledAt])
+
+  // An install is followed in its row, so the list keeps its order from the
+  // press until Settings is left, rather than moving the row once it is done.
+  const installing = installedPluginRows.some((plugin) => {
+    const status = installs.get(plugin.id, machine.id)?.status
+    return status === 'installing' || status === 'installed'
+  })
 
   // Installed first, then what this machine does not have — dimmed below it.
   // The order is taken again only while no row is open: a row the person is
@@ -352,7 +375,7 @@ export function AgentClisSection({
     )
     const held = heldOrder.current
     if (
-      selectedCliId !== null &&
+      (selectedCliId !== null || installing) &&
       held?.machineId === machine.id &&
       held.ids.length === fresh.length &&
       fresh.every((row) => held.ids.includes(row.plugin.id))
@@ -361,7 +384,7 @@ export function AgentClisSection({
     }
     heldOrder.current = { machineId: machine.id, ids: fresh.map((row) => row.plugin.id) }
     return fresh
-  }, [installedPluginRows, cliAvailability, cliAvailabilityStatus, selectedCliId, machine.id])
+  }, [installedPluginRows, cliAvailability, cliAvailabilityStatus, selectedCliId, installing, machine.id])
 
   return (
     <>
@@ -427,6 +450,7 @@ export function AgentClisSection({
               const advisory = checkCliVersions ? cliVersionAdvisories?.[plugin.id] : undefined
               const behind = state.installed && advisory?.status === 'behind_latest' && !!advisory.latestVersion
               const updateRun = cliUpdateRuns[cliUpdateRunKey(machine.id, plugin.id)]
+              const run = shownInstall(installs.get(plugin.id, machine.id), state.installed)
               const commandFieldId = wsl ? `machine-cli-${wsl}-${plugin.id}` : `cli-command-${plugin.id}`
               return (
                 <ProviderRow
@@ -461,38 +485,46 @@ export function AgentClisSection({
                   name={plugin.displayName}
                   version={shownCliVersion(plugin.id, state.version)}
                   stateLine={
-                    <>
-                      <CliProviderStateLine
-                        state={state}
-                        binary={plugin.binary}
-                        machineLabel={showMachine && wsl ? machine.label : null}
-                        // Deliberately not the reason: a failed batch probe
-                        // wipes every entry, so the reason is one fact for the
-                        // whole list and the section states it once above the
-                        // list rather than nine times down the rows.
-                        probeError={null}
-                      />
-                      {/* Provenance, only where it distinguishes: a plugin
+                    cliInstallLine(run) ?? (
+                      <>
+                        <CliProviderStateLine
+                          state={state}
+                          binary={plugin.binary}
+                          machineLabel={showMachine && wsl ? machine.label : null}
+                          // Deliberately not the reason: a failed batch probe
+                          // wipes every entry, so the reason is one fact for the
+                          // whole list and the section states it once above the
+                          // list rather than nine times down the rows.
+                          probeError={null}
+                        />
+                        {/* Provenance, only where it distinguishes: a plugin
                         the user installed from a folder is the one this list
                         cannot otherwise explain. */}
-                      {plugin.source === 'bundled' ? null : (
-                        <>
-                          {' · '}
-                          {appCopy.settings.agentClisSection.installedFromAFolder}
-                        </>
-                      )}
-                      {/* The version advisory: the newest the registry
+                        {plugin.source === 'bundled' ? null : (
+                          <>
+                            {' · '}
+                            {appCopy.settings.agentClisSection.installedFromAFolder}
+                          </>
+                        )}
+                        {/* The version advisory: the newest the registry
                         publishes. Nothing here for a CLI that is current or
                         unknown. */}
-                      {behind ? (
-                        <>
-                          {' '}
-                          <MicroChip>
-                            {appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}
-                          </MicroChip>
-                        </>
-                      ) : null}
-                    </>
+                        {behind ? (
+                          <>
+                            {' '}
+                            <MicroChip>
+                              {appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}
+                            </MicroChip>
+                          </>
+                        ) : null}
+                      </>
+                    )
+                  }
+                  // An install's progress, or why it failed, without opening the row.
+                  status={
+                    run ? (
+                      <CliInstallStatus cli={plugin.id} name={plugin.displayName} hostId={machine.id} offerSignIn />
+                    ) : null
                   }
                   expanded={selectedCliId === plugin.id}
                   onExpandedChange={(next) => openRow(next ? plugin.id : null)}
@@ -505,9 +537,7 @@ export function AgentClisSection({
                       // The outline secondary, not the primary: nine accent
                       // Installs down the bottom of the list pulled the eye to
                       // exactly the rows the list recedes (owner, 2026-09-24).
-                      <OutlineButton size="xs" onClick={() => openRow(plugin.id, true)}>
-                        {appCopy.settings.agentClisSection.install}
-                      </OutlineButton>
+                      <CliInstallButton cli={plugin.id} name={plugin.displayName} hostId={machine.id} />
                     ) : behind && !advisory.updateCommand?.manual ? (
                       <span className="inline-flex items-center gap-1.5">
                         {updateBadgeClis.has(plugin.id) ? (
@@ -551,11 +581,8 @@ export function AgentClisSection({
                     ) : null
                   }
                 >
-                  {/* The per-instance form, in place: the install/detect
-                    control, then how this CLI runs. The row above already
-                    carries name, version, and state, so the control drops
-                    its own name and status line rather than saying it
-                    twice. */}
+                  {/* The per-instance form, in place: which installer the row's
+                    Install uses, then how this CLI runs. */}
                   {/* The update: what runs and how to run it yourself, the one
                     line it is printing, and how it ended. */}
                   {behind || updateRun ? (
@@ -573,33 +600,14 @@ export function AgentClisSection({
                       }
                     />
                   ) : null}
-                  <CliInstallControl
-                    cli={plugin.id}
-                    displayName={plugin.displayName}
-                    binary={plugin.binary}
-                    command={command}
-                    {...(wsl ? { hostId: wsl } : {})}
-                    showName={false}
-                    showStatus={false}
-                    autoOpenInstall={installIntentId === plugin.id}
-                    onInstalled={(result) => {
-                      if (wsl) {
-                        if (result.resolvedPath && !command) {
-                          writeHostCommands({ ...ownSettings.cliCommands, [plugin.id]: result.resolvedPath })
-                        }
-                        onMachineReload()
-                        return
-                      }
-                      if (result.resolvedPath && !localCommand) {
-                        setCliRuntime(plugin.id, { command: result.resolvedPath })
-                      }
-                      void refreshPluginCatalog()
-                      // Main recorded what the install found for this CLI, so
-                      // this read shows it on its row and in the deployment
-                      // pickers without probing every other CLI again.
-                      void refreshCliAvailability({ cliRuntimes })
-                    }}
-                  />
+                  {state.health === 'missing' && run?.status !== 'installing' ? (
+                    <CliInstallOptions
+                      cli={plugin.id}
+                      name={plugin.displayName}
+                      binary={plugin.binary}
+                      hostId={machine.id}
+                    />
+                  ) : null}
 
                   <div className="mt-3 divide-y divide-[color:var(--border-subtle)]">
                     {!wsl && plugin.modelSelection ? (

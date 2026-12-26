@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
 import { agentSignInName } from '../../../../../../packages/client-runtime/src/public'
 import type { AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
@@ -7,14 +7,24 @@ import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
 import { readWindowAgentSetup, readWindowAgentSignIns } from '../../../studio/agentSetupImport'
-import { cancelForgeSignIn, pasteSignInCode, startAgentSignIn, waitForForgeSignIn } from '../../../studio/forgeSetup'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import CliIcon from '../../CliIcon'
-import { Input } from '../../ui/Input'
 import { resolveCliProviderState } from '../../ui/cliProviderState'
 import { orderInstalledPlugins } from '../../workspace/newWorkspace/cliRuntimeOptions'
-import { SetupCard, SetupGlyphTile, SetupOk, SetupProgressBar, SetupRow, SetupSmallButton } from '../parts'
+import { LinkButton } from '../../ui/LinkButton'
+import { CliInstallButton, cliInstallLine, CliInstallStatus, shownInstall } from '../../settings/CliInstall'
+import {
+  SetupCard,
+  SetupGlyphTile,
+  SetupNote,
+  SetupOk,
+  SetupProblem,
+  SetupProgressBar,
+  SetupRow,
+  SetupSmallButton,
+} from '../parts'
 import { setupAgentInstall, splitAgentRows, useSetupAgentInstalls, type AgentInstall } from '../setupAgents'
+import { PasteCode, useAgentSignIns } from '../../settings/agentSignIns'
 import { openLink, useSetupState, type SetupStep } from '../setupStep'
 
 // The sign-in step: one row for each agent on this computer that is not
@@ -80,93 +90,17 @@ async function shows(): Promise<boolean> {
   return agentsToSignIn(state.pluginCatalogEntries, state.cliAvailability, presence, known).length > 0
 }
 
-type AgentSignIn =
-  | { kind: 'starting' }
-  | { kind: 'waiting'; id: string; url: string; code: string | null; paste: boolean }
-  | { kind: 'failed'; message: string }
-
 /**
- * The sign-ins that this step started. One still waiting when the person
- * moves on is ended. A finished one is kept by setup and agent, so a sign-in
- * to one setup does not show as done in the other.
+ * The sign-ins that this step started. A finished one is kept by setup and
+ * agent, so a sign-in to one setup does not show as done in the other.
  */
-function useAgentSignIns(setup: AgentSetupMode) {
-  const [flows, setFlows] = useState<Record<string, AgentSignIn>>({})
+function useStepSignIns(setup: AgentSetupMode) {
   const [done, setDone] = useSetupState<string[]>('signIn.done', [])
-  const signedIn = (cli: string) => done.includes(`${setup}:${cli}`)
-  const running = useRef(new Map<string, string>())
-
-  useEffect(() => {
-    const held = running.current
-    return () => {
-      for (const id of held.values()) void cancelForgeSignIn(id).catch(() => undefined)
-    }
-  }, [])
-
-  const put = (cli: string, flow: AgentSignIn | null) =>
-    setFlows((all) => {
-      const next = { ...all }
-      if (flow) next[cli] = flow
-      else delete next[cli]
-      return next
-    })
-
-  const signIn = async (cli: string) => {
-    put(cli, { kind: 'starting' })
-    try {
-      const started = await startAgentSignIn(cli)
-      if (!started.ok) {
-        put(cli, { kind: 'failed', message: started.message })
-        return
-      }
-      running.current.set(cli, started.id)
-      put(cli, { kind: 'waiting', id: started.id, url: started.url, code: started.code, paste: started.paste })
-      openLink(started.url)
-      const done = await waitForForgeSignIn(started.id)
-      running.current.delete(cli)
-      if (!done.ok) {
-        put(cli, { kind: 'failed', message: done.message })
-        return
-      }
-      put(cli, null)
-      const key = `${setup}:${cli}`
-      setDone((previous) => [...previous.filter((other) => other !== key), key])
-    } catch (error) {
-      running.current.delete(cli)
-      put(cli, { kind: 'failed', message: errorMessage(error) })
-    }
-  }
-
-  const paste = (cli: string, id: string, code: string) => {
-    if (!code.trim()) return
-    void pasteSignInCode(id, code.trim()).catch((error: unknown) =>
-      put(cli, { kind: 'failed', message: errorMessage(error) }),
-    )
-  }
-
-  return { flows, signedIn, signIn, paste }
-}
-
-/** The box for the code that the sign-in page gives back, sent with Return. */
-function PasteCode({ onCode }: { onCode: (code: string) => void }) {
-  const [code, setCode] = useState('')
-  return (
-    <Input
-      size="sm"
-      fullWidth={false}
-      aria-label={words.codeFromPage}
-      value={code}
-      spellCheck={false}
-      onChange={(event) => setCode(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          event.stopPropagation()
-          onCode(code)
-        }
-      }}
-    />
-  )
+  const signIns = useAgentSignIns((cli) => {
+    const key = `${setup}:${cli}`
+    setDone((previous) => [...previous.filter((other) => other !== key), key])
+  })
+  return { ...signIns, signedIn: (cli: string) => done.includes(`${setup}:${cli}`) }
 }
 
 function SignInBody() {
@@ -176,35 +110,55 @@ function SignInBody() {
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
   const installOf = useSetupAgentInstalls()
   const [known, setKnown] = useState<SignInsKnown | null>(null)
-  const signIns = useAgentSignIns(known?.setup ?? 'builddog')
+  const [readFailed, setReadFailed] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  // The agents whose install was running while this step showed, so that one
+  // that then fails says so in its row rather than leaving the list.
+  const [watched, setWatched] = useState<ReadonlySet<string>>(() => new Set())
+  const signIns = useStepSignIns(known?.setup ?? 'builddog')
 
   useEffect(() => {
     let alive = true
+    setReadFailed(null)
     readSignIns().then(
       (read) => {
         if (alive) setKnown(read)
       },
-      () => undefined,
+      (error: unknown) => {
+        if (alive) setReadFailed(errorMessage(error))
+      },
     )
     return () => {
       alive = false
     }
-  }, [])
+  }, [attempt])
 
-  if (!known) return null
+  const installing = entries.map((entry) => entry.id).filter((id) => installOf(id)?.status === 'installing')
+  if (installing.some((id) => !watched.has(id))) setWatched(new Set([...watched, ...installing]))
+
+  if (!known) {
+    if (!readFailed) return <SetupNote>{words.reading}</SetupNote>
+    return (
+      <SetupProblem onRetry={() => setAttempt((count) => count + 1)}>{words.couldNotRead(readFailed)}</SetupProblem>
+    )
+  }
   // An agent signed in here stays listed, with a tick, until the person moves on.
-  const presence = (id: string) => presenceOf(id, { cliAvailability, cliAvailabilityStatus }, installOf)
+  const presence = (id: string) =>
+    presenceOf(id, { cliAvailability, cliAvailabilityStatus }, installOf) ??
+    (watched.has(id) && installOf(id)?.status === 'failed' ? 'setup' : null)
   const rows = agentsToSignIn(entries, cliAvailability, presence, known)
 
   return (
     <SetupCard>
       {rows.map((entry) => {
+        const install = shownInstall(installOf(entry.id), presence(entry.id) === 'found')
         const row = signIns.signedIn(entry.id)
-          ? { description: null, trailing: <SetupOk /> }
-          : installOf(entry.id)?.status === 'installing'
+          ? { description: words.signedIn, trailing: <SetupOk /> }
+          : install && install.status !== 'installed'
             ? {
-                description: null,
-                trailing: <SetupProgressBar value={null} label={copy.setup.agents.installingName(entry.displayName)} />,
+                description: cliInstallLine(install),
+                trailing: <CliInstallButton cli={entry.id} name={entry.displayName} />,
+                below: <CliInstallStatus cli={entry.id} name={entry.displayName} />,
               }
             : signInRow(entry.id, entry.displayName, signIns)
         return (
@@ -217,7 +171,9 @@ function SignInBody() {
             }
             title={entry.displayName}
             description={row.description}
+            wrap
             trailing={row.trailing}
+            {...('below' in row ? { below: row.below } : {})}
           />
         )
       })}
@@ -229,7 +185,7 @@ function SignInBody() {
 function signInRow(
   cli: string,
   name: string,
-  signIns: ReturnType<typeof useAgentSignIns>,
+  signIns: ReturnType<typeof useStepSignIns>,
 ): { description: React.ReactNode; trailing: React.ReactNode } {
   const flow = signIns.flows[cli]
   if (!flow || flow.kind === 'failed')
@@ -237,7 +193,7 @@ function signInRow(
       description: flow ? words.signInFailed(flow.message) : null,
       trailing: (
         <SetupSmallButton onClick={() => void signIns.signIn(cli)} aria-label={words.signInName(name)}>
-          {words.signIn}
+          {flow ? words.tryAgain : words.signIn}
         </SetupSmallButton>
       ),
     }
@@ -247,16 +203,21 @@ function signInRow(
       trailing: <SetupProgressBar value={null} label={words.startingSignIn} />,
     }
   const openPage = (
-    <SetupSmallButton quiet onClick={() => openLink(flow.url)}>
-      {words.openPage}
-    </SetupSmallButton>
+    <>
+      <SetupSmallButton quiet onClick={() => openLink(flow.url)}>
+        {words.openPage}
+      </SetupSmallButton>
+      <LinkButton ink="quiet" underline="never" onClick={() => signIns.cancel(cli)}>
+        {words.cancel}
+      </LinkButton>
+    </>
   )
   if (flow.paste)
     return {
-      description: words.pasteCode,
+      description: flow.pasted ? words.checkingCode : words.pasteCode,
       trailing: (
         <>
-          <PasteCode onCode={(code) => signIns.paste(cli, flow.id, code)} />
+          {flow.pasted ? null : <PasteCode onCode={(code) => void signIns.paste(cli, flow.id, code)} />}
           {openPage}
         </>
       ),
