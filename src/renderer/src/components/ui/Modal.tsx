@@ -28,6 +28,7 @@ import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
 import { CloseIconButton, DangerButton, GhostButton, PrimaryButton } from './Buttons'
 import { CONTAINED_OVERLAY_ATTR, coverPanel, listenForContainedEscape } from './containedOverlay'
 import { FocusTrap } from './FocusTrap'
+import { useExitMotion } from './motion'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { TruncatedText } from './TruncatedText'
 import { FOCUS_RING_INSET_CLASS, OVERLAY_SHELL_CLASS, overlayWidthStyle, type OverlayWidth } from './tokens'
@@ -143,6 +144,7 @@ export function Modal({
 }: ModalProps) {
   const ref = useRef<HTMLDivElement>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
+  const attachScrim = useExitMotion(scrimRef, 'shell')
   const openedFrom = useRef<HTMLElement | null>(null)
   // Read once, as the dialog opens: nothing under a modal changes while it is
   // up, and the terminal repaint pause below holds it still.
@@ -244,7 +246,7 @@ export function Modal({
 
   const scrim = (
     <div
-      ref={scrimRef}
+      ref={attachScrim}
       {...(contained ? { [CONTAINED_OVERLAY_ATTR]: 'dialog' } : {})}
       // Scrim: `.overlay-scrim`, matching the Command Palette and every other
       // full-screen overlay so modals read as one system. That claim used to be

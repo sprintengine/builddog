@@ -103,6 +103,7 @@ import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActio
 import { WorkingMark } from './WorkingMark'
 import { SearchGlyph } from './CommonGlyphs'
 import { FocusTrap } from './FocusTrap'
+import { useExitMotion } from './motion'
 import { Tabs, type TabItem } from './Tabs'
 import {
   INSTALLED_SKILLS_RESULTS_ID,
@@ -420,6 +421,8 @@ export default function CommandPalette({
   // the scrim's. `isAlive` is the self-heal: a hold whose dialog has left the
   // document is reclaimed by the store's watchdog.
   const dialogRef = useRef<HTMLDivElement>(null)
+  const scrimRef = useRef<HTMLDivElement>(null)
+  const attachScrim = useExitMotion(scrimRef, 'shell')
   // Over a conversation, and only then, the scrim blurs as well as darkens
   // (owner ruling 2026-10-21): read once, from what is drawn beneath as the
   // palette opens. A terminal in view keeps the plain tone — the pause above
@@ -1525,7 +1528,8 @@ export default function CommandPalette({
 
   return (
     <div
-      className={`overlay-scrim ${blurBackdrop ? 'scrim-glass ' : ''}fixed inset-0 z-[var(--z-modal)] flex items-start justify-center pt-[15vh]`}
+      ref={attachScrim}
+      className={`overlay-scrim overlay-scrim-enter ${blurBackdrop ? 'scrim-glass ' : ''}fixed inset-0 z-[var(--z-modal)] flex items-start justify-center pt-[15vh]`}
       // `mousedown`, matching `Modal`: on `click`, a drag that STARTED inside
       // the palette (selecting the query text) and was released over the scrim
       // dismisses it, which reads as the palette closing itself.
@@ -1552,7 +1556,7 @@ export default function CommandPalette({
           // above). `overflow-hidden` is the other
           // local addition: the bands' hairlines have to be clipped by the
           // shell's corners.
-          className={`${OVERLAY_SHELL_CHROME_CLASS} surface-glass overflow-hidden outline-none`}
+          className={`overlay-shell-enter overlay-shell-enter-fast ${OVERLAY_SHELL_CHROME_CLASS} surface-glass overflow-hidden outline-none`}
         >
           {/* One band of chrome, two lines: the scope strip and the field. No
               rule under the field: the palette is an overlay, so space

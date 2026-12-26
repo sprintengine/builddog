@@ -9,6 +9,8 @@
 //   </Drawer>
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { watchAnchorHidden } from './anchorVisibility'
 import { CloseIconButton } from './Buttons'
 import { CONTAINED_OVERLAY_ATTR, coverPanel, listenForContainedEscape } from './containedOverlay'
 import { FocusTrap } from './FocusTrap'
@@ -86,6 +88,11 @@ function DrawerRoot({
   const exitTimerRef = useRef<number | null>(null)
   const enterFrameRef = useRef<number | null>(null)
   const titleId = useId()
+  // Where it was opened from. The drawer leaves that pane's box, so it has to be
+  // told when the pane is put away (another tab, another workspace): it is not
+  // drawn then, and is there as it was when the pane is back.
+  const anchorRef = useRef<HTMLSpanElement>(null)
+  const [away, setAway] = useState(false)
   // What the drawer shows while it slides shut: the children of its last open
   // render. A consumer clears what it shows in the same update that closes it
   // (the side question drops its entries with the drawer), and drawing that
@@ -185,6 +192,17 @@ function DrawerRoot({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifecycle])
 
+  const closed = lifecycle === 'closed'
+  useEffect(() => {
+    const pane = anchorRef.current?.parentElement
+    if (closed || contained || !pane) return undefined
+    const stop = watchAnchorHidden(pane, setAway)
+    return () => {
+      stop()
+      setAway(false)
+    }
+  }, [closed, contained])
+
   // Body scroll-lock while the drawer is mounted. A contained drawer covers
   // only its panel, so the rest of the window keeps its scroll.
   useEffect(() => {
@@ -209,6 +227,7 @@ function DrawerRoot({
     }
     const onKey = (event: KeyboardEvent) => {
       if (
+        !away &&
         event.key === 'Escape' &&
         !event.defaultPrevented &&
         !isImeKey(event) &&
@@ -221,20 +240,21 @@ function DrawerRoot({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lifecycle, onClose, contained])
+  }, [lifecycle, onClose, contained, away])
 
   if (lifecycle === 'closed') return null
 
-  return (
+  const drawer = (
     <div
       ref={rootRef}
       // A closing drawer is on its way out and no longer the panel's topmost overlay.
       {...(contained && lifecycle !== 'closing' ? { [CONTAINED_OVERLAY_ATTR]: 'drawer' } : {})}
-      className={`${contained ? 'absolute' : 'fixed'} inset-0 z-[var(--z-drawer)]`}
+      className={`${contained ? 'absolute' : 'fixed'} app-no-drag inset-0 z-[var(--z-drawer)]`}
+      style={away ? { display: 'none' } : undefined}
     >
       <div
         aria-hidden="true"
-        className="overlay-scrim absolute inset-0 transition-opacity duration-200"
+        className="overlay-scrim absolute inset-0 transition-opacity duration-[var(--motion-normal)] motion-reduce:transition-none"
         style={{ opacity: lifecycle === 'open' ? 1 : 0 }}
         onMouseDown={onClose}
       />
@@ -246,7 +266,7 @@ function DrawerRoot({
           ref={panelRef}
           role="dialog"
           // Modal for the window only when it covers the window.
-          aria-modal={contained ? undefined : 'true'}
+          aria-modal={contained || away ? undefined : 'true'}
           aria-label={ariaLabel}
           aria-labelledby={titleId}
           tabIndex={-1}
@@ -279,6 +299,16 @@ function DrawerRoot({
         </div>
       </FocusTrap>
     </div>
+  )
+  // Out of the pane that opened it, as a Modal is: drawn in place, it stood under
+  // the window's own band, and its close button under the window's. A contained
+  // drawer stays where it is, bounded by its panel.
+  if (contained || typeof document === 'undefined') return drawer
+  return (
+    <>
+      <span ref={anchorRef} hidden />
+      {createPortal(drawer, document.body)}
+    </>
   )
 }
 

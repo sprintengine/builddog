@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useExitMotion } from './motion'
 import { Tooltip } from './Tooltip'
 import { FOCUS_RING_CLASS } from './tokens'
 import { MENU_DIVIDER_CLASS, MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS, MENU_SURFACE_CLASS } from './menuClasses'
+import { MenuTick } from './MenuTick'
 import { HIGHLIGHT_COLORS, getHighlightSwatch } from '../../utils/highlight'
 import {
   PROJECT_COLOR_PRESETS,
@@ -176,6 +178,7 @@ type ContextMenuProps = {
 export function ContextMenu({ x, y, ariaLabel, onClose, children, surfaceClassName }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
+  const surfaceRef = useExitMotion(ref)
   const pos = useClampedMenuPosition(x, y, ref)
 
   const restoreFocus = useCallback(() => {
@@ -220,7 +223,7 @@ export function ContextMenu({ x, y, ariaLabel, onClose, children, surfaceClassNa
 
   return createPortal(
     <div
-      ref={ref}
+      ref={surfaceRef}
       role="menu"
       aria-label={ariaLabel}
       tabIndex={-1}
@@ -274,10 +277,9 @@ type MenuItemProps = Omit<
   hint?: React.ReactNode
   variant?: 'danger'
   disabled?: boolean
-  /** When set, the item is checkable and exposes this checked state.
-   *  The VISIBLE marker stays with the caller — pass it as `icon` (leading) or
-   *  `trailing`, so a row whose leading slot already carries a target glyph can
-   *  still show its check. */
+  /** When set, the item is checkable, and the row draws its own tick: at the
+   *  leading edge, or at the end when `icon` holds the leading slot. Pass no
+   *  tick in `icon` or `trailing`. */
   checked?: boolean
   /** How the checkable items in this menu relate to each other. `single` — the
    *  default — is a set of independent toggles. Pass `'one-of'` when the menu
@@ -285,8 +287,7 @@ type MenuItemProps = Omit<
    *  then announces as `menuitemradio`, so a screen reader says "1 of 3"
    *  instead of offering to uncheck a choice that cannot be unchecked. */
   selection?: 'single' | 'one-of'
-  /** Trailing node, after the shortcut. For a check mark on a row whose leading
-   *  slot is taken. */
+  /** Trailing node, after the shortcut. */
   trailing?: React.ReactNode
   /** Attached to the button, so a host menu with its own roving-focus nav (e.g.
    *  SplitButton) can drive arrow keys through the items. ContextMenu omits it
@@ -401,7 +402,7 @@ function MenuItemRow({
           : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]'
       } ${className ?? ''}`}
     >
-      {icon ?? null}
+      {icon ?? (checked !== undefined ? <MenuTick on={checked} /> : null)}
       {/* The name keeps its width and the hint gives way: a long reason (a
           machine's host name) once squeezed the row's name down to a letter. */}
       <span className="min-w-0 flex-auto truncate">{children}</span>
@@ -411,6 +412,7 @@ function MenuItemRow({
         </span>
       ) : null}
       {trailing}
+      {icon && checked !== undefined ? <MenuTick on={checked} /> : null}
     </button>
   )
   return tooltip ? <MenuTooltip content={tooltip}>{row}</MenuTooltip> : row
@@ -729,6 +731,7 @@ function MenuFlyoutSurface({
   children: React.ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const surfaceRef = useExitMotion(ref)
   // Open at the item's right edge; when the viewport is tight, flip to open
   // leftward of the item instead of sliding over the parent menu.
   const pos = useClampedMenuPosition(anchor.right + FLYOUT_GAP, anchor.top - FLYOUT_SURFACE_INSET, ref, {
@@ -744,7 +747,7 @@ function MenuFlyoutSurface({
 
   return (
     <div
-      ref={ref}
+      ref={surfaceRef}
       role="menu"
       aria-label={ariaLabel}
       tabIndex={-1}

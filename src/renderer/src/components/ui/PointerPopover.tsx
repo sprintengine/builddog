@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { OverlaySurfaceContext } from './overlaySurface'
 import { useClampedMenuPosition } from './ContextMenu'
+import { useExitMotion } from './motion'
 import { pointerLandedInPopoverWithin, popoverOpenWithin } from './Popover'
 import { OVERLAY_CHROME_CLASS, OVERLAY_SURFACE_CLASS } from './tokens'
 
@@ -64,6 +65,7 @@ export function PointerPopover({
 }: PointerPopoverProps) {
   const ref = useRef<HTMLDivElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
+  const surfaceRef = useExitMotion(ref)
   const pos = useClampedMenuPosition(x, y, ref, above !== undefined ? { preferAbove: above } : undefined)
 
   const restoreFocus = useCallback(() => {
@@ -131,7 +133,7 @@ export function PointerPopover({
 
   return createPortal(
     <div
-      ref={ref}
+      ref={surfaceRef}
       role={popupRole}
       aria-label={ariaLabel}
       // The surface is portaled to `<body>`, but it is still a React CHILD of
@@ -161,6 +163,7 @@ export function PointerPopover({
       // The menu tier (`--z-menu`) keeps it above the popover layer, matching ContextMenu.
       style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 'var(--z-menu)' }}
       className={[
+        'menu-enter',
         // One ground per surface, as in Popover: stylesheet order would decide
         // between two.
         material === 'glass' ? `${OVERLAY_CHROME_CLASS} surface-glass` : OVERLAY_SURFACE_CLASS,
