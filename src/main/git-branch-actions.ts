@@ -158,18 +158,25 @@ function appendGitCommandOutput(parts: string[], label: string, result: GitComma
 }
 
 /**
- * Whether the fetch just made found a branch for this one to take in.
- * `git merge FETCH_HEAD` answers "Already up to date" when it did not (no
- * upstream, or one deleted on the remote), where `git pull` says so.
+ * Whether the upstream holds what the fetch just made brought for this branch.
+ * It does not when the remote has deleted the branch, or when the repository
+ * keeps no copy of it, and `git pull` has the words or the way for those.
+ * `FETCH_HEAD` alone cannot be merged: every fetch in this repository writes
+ * the same file, so another chat's can put another branch there meanwhile.
  */
-async function fetchedSomethingToMerge(repoRoot: string): Promise<boolean> {
-  const at = await runGitCommand(repoRoot, ['rev-parse', '--git-path', 'FETCH_HEAD'])
-  if (!at.ok) return true
+async function upstreamWasFetched(repoRoot: string): Promise<boolean> {
+  const [upstream, at] = await Promise.all([
+    runGitCommand(repoRoot, ['rev-parse', '--verify', '--quiet', '@{upstream}^{commit}']),
+    runGitCommand(repoRoot, ['rev-parse', '--git-path', 'FETCH_HEAD']),
+  ])
+  if (!upstream.ok || !at.ok) return false
   try {
     const listed = await readFile(toFilesystemPath(resolve(repoRoot, at.stdout.trim())), 'utf8')
-    return listed.split('\n').some((line) => line.trim() && !line.includes('\tnot-for-merge\t'))
+    // A line is a commit, whether it is to be merged, and where it came from.
+    const toMerge = listed.split('\n').filter((line) => line.trim() && !line.includes('\tnot-for-merge\t'))
+    return toMerge.length === 1 && toMerge[0]?.split('\t')[0] === upstream.stdout.trim()
   } catch {
-    return true
+    return false
   }
 }
 
@@ -197,11 +204,11 @@ export async function pullGitBranchWithStash(
   if (stop.signal.aborted) return stopped(fetchResult)
   if (!fetchResult.ok) return explainRemoteFailure('pull', fetchResult)
 
+  const mergeArgs = (await upstreamWasFetched(repoRoot))
+    ? ['merge', '--ff', '--no-edit', '@{upstream}']
+    : ['pull', '--no-rebase', '--ff', '--no-edit']
   const statusResult = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (!statusResult.ok) return statusResult
-  const mergeArgs = (await fetchedSomethingToMerge(repoRoot))
-    ? ['merge', '--ff', '--no-edit', 'FETCH_HEAD']
-    : ['pull', '--no-rebase', '--ff', '--no-edit']
   if (stop.signal.aborted) return stopped(fetchResult)
   stop.writingFiles = true
 

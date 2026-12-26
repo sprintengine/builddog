@@ -152,6 +152,31 @@ test('a branch with nothing to pull from says so rather than that it is up to da
   assert.match(result.message ?? '', /no tracking information/)
 })
 
+test('a pull takes in its own branch, whatever another fetch in the repository was for', async () => {
+  const { ours, theirs } = clones()
+  git(theirs, 'switch', '-q', '-c', 'topic')
+  commit(theirs, 'topic.txt', 'topic\n')
+  git(theirs, 'push', '-q', '-u', 'origin', 'topic')
+  git(ours, 'fetch', '-q')
+  git(ours, 'switch', '-q', '--track', 'origin/topic')
+  commit(theirs, 'more.txt', 'more\n')
+  git(theirs, 'push', '-q')
+  git(theirs, 'switch', '-q', 'main')
+  commit(theirs, 'main.txt', 'main\n')
+  git(theirs, 'push', '-q')
+  // A new chat brings main up to date in the moment between this pull's fetch
+  // and its merge: here, as the pull puts the uncommitted changes aside.
+  writeFileSync(join(ours, 'file.txt'), 'unsaved work\n')
+  writeFileSync(join(ours, '.git', 'info', 'attributes'), 'file.txt filter=slow\n')
+  git(ours, 'config', 'filter.slow.clean', `git -C '${ours}' fetch -q origin main; cat`)
+  const result = await pullGitBranchWithStash(ours)
+  assert.equal(result.ok, true, result.message ?? '')
+  assert.match(readFileSync(join(ours, '.git', 'FETCH_HEAD'), 'utf8'), /^[0-9a-f]+\t\tbranch 'main'/)
+  assert.ok(existsSync(join(ours, 'more.txt')))
+  assert.ok(!existsSync(join(ours, 'main.txt')), 'main was not merged into topic')
+  assert.equal(readFileSync(join(ours, 'file.txt'), 'utf8'), 'unsaved work\n')
+})
+
 test('a push that the remote or a check refuses says why and what to do', async () => {
   const { ours, theirs } = clones()
   const words = copy.main.gitRemoteFailure
