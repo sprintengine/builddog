@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Alert,
   AppState,
   FlatList,
   Keyboard,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +26,8 @@ import { chatSessionOf, desktopIdOf } from "./containerChats";
 import type { ConversationApi, ConversationConnectionState } from "../../api/desktopConversations";
 import { clockTime } from "../../components/formatTimestamp";
 import { BottomSheet } from "../../components/BottomSheet";
+import { ConfirmSheet } from "../../components/ConfirmSheet";
+import { haptics } from "../../components/haptics";
 import { CircleButton } from "../../components/CircleButton";
 import { ChevronIcon, ScheduleIcon, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
@@ -84,9 +86,19 @@ import {
 } from "./composerOptions";
 import { openingStillInBox, type ChatOpening } from "./photoLaunch";
 import { pickChatImages } from "./pickChatImage";
-import { uploadEach } from "./photoPicks";
+import { NeedsSettings } from "./needsSettings";
+import {
+  addingAgain,
+  addingAt,
+  addingFailed,
+  addingGone,
+  notAdded,
+  startAdding,
+  stillAdding,
+  type AddingUpload,
+} from "./addingUploads";
 import { pastedTextFile, pickChatFile } from "./pickChatFile";
-import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads, type PickedFile } from "./chatFiles";
+import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
 import { useChatSecretAsks } from "./SecretAskCard";
 import { useReplyFiles } from "./ReplyFiles";
@@ -118,10 +130,11 @@ import {
   turnChangesLabel,
 } from "./conversationLogic";
 import type { ChangedTurn, ConversationRow } from "../../../../packages/conversation-timeline/src/public";
-import { type PhoneChatSignIn, ChatSignIn, type StepDetailSource } from "./conversationParts";
+import { type FailedTurnAgain, type PhoneChatSignIn, ChatSignIn, type StepDetailSource } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey } from "./conversationListLogic";
 import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
+import { failedMessageAgain, latestFailedRow } from "./failedTurn";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
@@ -495,7 +508,16 @@ export function ConversationScreen({
   const [uploads, setUploads] = useState<{ id: string; name: string; file?: true }[]>(() =>
     (opening?.uploads ?? []).map((upload) => (sentFileName(upload.id) ? { ...upload, file: true as const } : upload)),
   );
-  const [uploading, setUploading] = useState(false);
+  // Those still on their way there, and any that did not get there.
+  const [adding, setAdding] = useState<AddingUpload[]>([]);
+  const addingNow = useRef(adding);
+  const changeAdding = (next: (held: AddingUpload[]) => AddingUpload[]) => {
+    addingNow.current = next(addingNow.current);
+    setAdding(addingNow.current);
+  };
+  const uploading = stillAdding(adding);
+  // The phone's picker is up, or what it gave back is being read.
+  const [picking, setPicking] = useState(false);
   // The draft's quotes as chips and its words as the box holds them.
   const draftQuotes = useMemo(() => splitQuoteDraft(text), [text]);
   const setWords = (words: string) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words));
@@ -523,6 +545,11 @@ export function ConversationScreen({
   // reply can scroll clear of it.
   const [floatHeight, setFloatHeight] = useState(0);
   const [footRoom, setFootRoom] = useState(0);
+  // The same at the top: the title, and the line under it when there is one.
+  const [headHeight, setHeadHeight] = useState(HEAD_HEIGHT);
+  const headRoom = space.xs + headHeight + space.lg;
+  const headRoomNow = useRef(headRoom);
+  headRoomNow.current = headRoom;
   const list = useRef<FlatList<ConversationRow>>(null);
   const following = useRef(true);
   // Opening a chat lands on its last message, not at the top with a visible
@@ -594,7 +621,7 @@ export function ConversationScreen({
     unreadLanding.current = "spent";
     follow(false);
     scrollRetries.current = 0;
-    list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: UNDER_TITLE, animated: false });
+    list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: headRoomNow.current, animated: false });
     return true;
   };
   const contentHeight = useRef(0);
@@ -799,6 +826,17 @@ export function ConversationScreen({
     if (accessReturn) sheetHandoff.after(() => setSheet(accessReturn));
   };
   const [changing, setChanging] = useState<"model" | "permission" | "fast" | "effort" | null>(null);
+  // Said once the link has been down a moment: a blink of the network mends itself.
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if (chat.state !== "offline") {
+      // Kept up while it tries: it goes when the chat is back.
+      if (chat.state === "live") setOffline(false);
+      return;
+    }
+    const timer = setTimeout(() => setOffline(true), 1_200);
+    return () => clearTimeout(timer);
+  }, [chat.state]);
   // What the last switch said: the desktop's caveat (a switch mid-turn applies
   // from the next turn) or why it refused. A row in the composer's tray,
   // cleared by the next pick, by a dismiss, and, for a caveat, once the turn
@@ -807,6 +845,8 @@ export function ConversationScreen({
   const [controlNote, setControlNote] = useState<{
     text: string;
     alert: boolean;
+    /** Only the phone's Settings can put it right: the note leads there. */
+    settings?: true;
   } | null>(null);
   const wasBusy = useRef(chat.busy);
   useEffect(() => {
@@ -874,6 +914,7 @@ export function ConversationScreen({
       chat.command(input);
       return true;
     } catch (error) {
+      haptics.error();
       chat.setNotice(
         errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotSendTheAction),
       );
@@ -886,6 +927,10 @@ export function ConversationScreen({
       ? wordsAnswer.id
       : undefined;
   const skipsQuestion = declines !== undefined && wordsAnswer?.entry.requestKind === "question";
+  const stopReply = () => {
+    haptics.tap();
+    void command({ kind: "interrupt" });
+  };
   const queue = async (message: string, uploadIds: string[], steer = false, declining?: string) => {
     await chat.queueSend(message, uploadIds, { steer, ...(declining ? { declines: declining } : {}) });
     follow(true);
@@ -900,7 +945,12 @@ export function ConversationScreen({
       (!dictatedDraft(text, dictation.interim).trim() && !uploads.length && !dictation.wordsComing)
     )
       return;
+    if (notAdded(adding)) {
+      chat.setNotice(appCopy.phone.conversations.conversationScreen.oneWasNotAdded);
+      return;
+    }
     sendHeld.current = true;
+    haptics.tap();
     setSending(true);
     setControlNote(null);
     try {
@@ -1058,81 +1108,78 @@ export function ConversationScreen({
       chat.setNotice(result.message);
     });
   };
-  // The pictures, picked or taken, or the file, uploaded for the chat at
-  // once so send has only ids to carry. Each picture joins the
-  // tray the moment it is on the desktop, so one that fails part way through
-  // a pick of several leaves the rest there; what did not go is said.
-  const uploadPicked = async (
-    source: AttachSource,
-    add: (uploaded: { id: string; name: string; file?: true }) => void,
-  ): Promise<string | null> => {
-    if (source === "file") {
-      const file = await uploadFile();
-      if (file) add(file);
-      return null;
-    }
-    const picked = await pickChatImages(
-      source === "camera",
-      CHAT_IMAGE_MAX_BYTES,
-      CONVERSATION_MAX_IMAGES - uploads.length,
-    );
-    if (!picked) return null;
-    const failed = await uploadEach(picked.images, uploadImage, add);
-    return [picked.problem, failed].filter(Boolean).join(" ") || null;
+  // The pictures, picked or taken, and the files, uploaded for the chat at
+  // once so that send has only ids to carry. Each is in the box from the
+  // moment it is picked, with how far it has got, and one that did not go
+  // stays there with the reason and another try. One at a time: two would
+  // share the same link and both be slower to show anything.
+  const apiNow = useRef(chat.api);
+  apiNow.current = chat.api;
+  const uploadLine = useRef<Promise<void>>(Promise.resolve());
+  const uploadOne = (key: string, pasted?: string) => {
+    const run = async () => {
+      const entry = addingNow.current.find((each) => each.key === key);
+      if (!entry || !mounted.current) return;
+      const words = appCopy.phone.conversations.conversationScreen;
+      try {
+        const api = apiNow.current;
+        if (!api) throw new Error(words.desktopUnavailable);
+        const progress = (done: number) => {
+          if (mounted.current) changeAdding((held) => addingAt(held, key, done));
+        };
+        const id = entry.file ? await api.uploadFile(entry.picked, progress) : await api.uploadImage(entry.picked, progress);
+        // Its message, while on its way, draws a file by this name and a photo from this phone.
+        if (entry.file) rememberSentFile(id, entry.picked.name);
+        else rememberSentPhoto(id, entry.picked.uri);
+        // Taken out of the box while it went: the message does not carry it.
+        if (!mounted.current || !addingNow.current.some((each) => each.key === key)) return;
+        changeAdding((held) => addingGone(held, key));
+        setUploads((held) => [...held, { id, name: entry.picked.name, ...(entry.file ? { file: true as const } : {}) }]);
+      } catch (error) {
+        if (!mounted.current || !addingNow.current.some((each) => each.key === key)) return;
+        if (pasted !== undefined) {
+          // A long paste that cannot go as a file is words again.
+          changeAdding((held) => addingGone(held, key));
+          returnToBox(pasted);
+          return;
+        }
+        changeAdding((held) => addingFailed(held, key, errorMessage(error, entry.file ? words.fileUploadFailed : words.imageUploadFailed)));
+      }
+    };
+    uploadLine.current = uploadLine.current.then(run);
   };
-  const uploadFile = async (pasted?: PickedFile): Promise<{ id: string; name: string; file: true } | null> => {
-    const picked = pasted ?? (await pickChatFile());
-    if (!picked) return null;
-    if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
-    const id = await chat.api.uploadFile({
-      uri: picked.uri,
-      name: picked.name,
-      mediaType: picked.mediaType,
-    });
-    // Its message, while on its way, draws it as a file by this name.
-    rememberSentFile(id, picked.name);
-    return { id, name: picked.name, file: true };
-  };
-  const uploadImage = async (image: PickedImage): Promise<{ id: string; name: string }> => {
-    if (!chat.api) throw new Error(appCopy.phone.conversations.conversationScreen.desktopUnavailable);
-    const id = await chat.api.uploadImage({
-      uri: image.uri,
-      name: image.name,
-      mediaType: image.mediaType,
-    });
-    // The photo is on this phone: its message shows it from here.
-    rememberSentPhoto(id, image.uri);
-    return { id, name: image.name };
+  const add = (picked: readonly PickedImage[], file: boolean, pasted?: string) => {
+    const added = picked
+      .slice(0, Math.max(0, CONVERSATION_MAX_IMAGES - uploads.length - addingNow.current.length))
+      .map((each) => ({ key: Crypto.randomUUID(), picked: each, ...(file ? { file: true as const } : {}) }));
+    changeAdding((held) => startAdding(held, added));
+    for (const each of added) uploadOne(each.key, pasted);
   };
   // A chat at rest takes pictures and files as a live one does: they are this
   // phone's uploads until the send that carries them, which resumes the chat.
   const attach = async (source: AttachSource) => {
-    if (
-      !canAct ||
-      uploading ||
-      sending ||
-      !(source === "file" ? filesOffered : activeThread.capabilities?.images) ||
-      uploads.length >= CONVERSATION_MAX_IMAGES
-    )
-      return;
-    setUploading(true);
+    const room = CONVERSATION_MAX_IMAGES - uploads.length - adding.length;
+    if (!canAct || picking || sending || !(source === "file" ? filesOffered : activeThread.capabilities?.images) || room <= 0) return;
+    setPicking(true);
     try {
-      const problem = await uploadPicked(source, (uploaded) => {
-        if (mounted.current)
-          setUploads((previous) =>
-            previous.length < CONVERSATION_MAX_IMAGES && !previous.some((upload) => upload.id === uploaded.id)
-              ? [...previous, uploaded]
-              : previous,
-          );
-      });
-      if (problem && mounted.current) chat.setNotice(problem);
+      if (source === "file") {
+        const file = await pickChatFile();
+        if (file && mounted.current) add([file], true);
+      } else {
+        const picked = await pickChatImages(source === "camera", CHAT_IMAGE_MAX_BYTES, room);
+        if (picked && mounted.current) {
+          add(picked.images, false);
+          if (picked.problem) chat.setNotice(picked.problem);
+        }
+      }
     } catch (error) {
-      if (mounted.current)
-        chat.setNotice(
-          errorMessage(error, source === "file" ? appCopy.phone.conversations.conversationScreen.fileUploadFailed : appCopy.phone.conversations.conversationScreen.imageUploadFailed),
-        );
+      if (!mounted.current) return;
+      const words = appCopy.phone.conversations.conversationScreen;
+      const text = errorMessage(error, source === "file" ? words.fileUploadFailed : words.imageUploadFailed);
+      if (error instanceof NeedsSettings) setControlNote({ text, alert: true, settings: true });
+      else chat.setNotice(text);
     } finally {
-      if (mounted.current) setUploading(false);
+      if (mounted.current) setPicking(false);
     }
   };
   // A long paste goes with the message as a text file, as on the desktop. The
@@ -1141,23 +1188,19 @@ export function ConversationScreen({
     const shown = draftWithReferenceNames(draftQuotes.words);
     const long = longPasteIn(shown, words);
     const next = draftAfterEdit(draftQuotes.words, long ? long.rest : words);
-    if (!long || !canAct || !filesOffered || uploading || sending || uploads.length >= CONVERSATION_MAX_IMAGES) {
+    if (!long || !canAct || !filesOffered || sending || uploads.length + adding.length >= CONVERSATION_MAX_IMAGES) {
       setWords(draftAfterEdit(draftQuotes.words, words));
       return;
     }
     setWords(next);
-    setUploading(true);
-    void pastedTextFile(long.pasted)
-      .then(uploadFile)
-      .then((file) => {
-        if (file && mounted.current) setUploads((previous) => [...previous, file]);
-      })
-      .catch(() => {
-        if (mounted.current) setText((current) => (current ? `${current}\n${long.pasted}` : long.pasted));
-      })
-      .finally(() => {
-        if (mounted.current) setUploading(false);
-      });
+    pastedTextFile(long.pasted).then(
+      (file) => {
+        if (mounted.current) add([file], true, long.pasted);
+      },
+      () => {
+        if (mounted.current) returnToBox(long.pasted);
+      },
+    );
   };
   // New's first message goes once, the first moment the chat can take it,
   // and only while the box still holds it as New left it: once the person
@@ -1303,7 +1346,7 @@ export function ConversationScreen({
             (activeThread.models?.cli ?? cliForChatProvider(activeThread.providerId)) === "claude-code",
         )
         ? { key: promptCacheReadingKey(chat.promptCache), line: promptCacheAutoCompactLine(cacheState), auto: true }
-        : { key: promptCacheReadingKey(chat.promptCache), line: promptCacheLine(cacheState, now), auto: false }
+        : { key: promptCacheReadingKey(chat.promptCache), line: promptCacheLine(cacheState), auto: false }
       : null;
   // Messages drawn in the queued bubble rather than at the transcript's foot:
   // the phone's own and those on their way to the desktop.
@@ -1331,7 +1374,7 @@ export function ConversationScreen({
   const optionRows = composerOptions({
     startAs: { offered: PHONE_START_AS, selected: "conversation" },
     schedule: chat.holdsScheduled ? { on: sendAt !== null, busy: uploading } : null,
-    attach: chatAttach(activeThread, filesOffered, { held: uploads.length, max: CONVERSATION_MAX_IMAGES, busy: uploading }),
+    attach: chatAttach(activeThread, filesOffered, { held: uploads.length + adding.length, max: CONVERSATION_MAX_IMAGES, busy: picking }),
   });
   const stoppable = chat.busy && !!activeThread.capabilities?.interrupt;
   // What the send does while a reply runs, and what its long press does.
@@ -1438,22 +1481,23 @@ export function ConversationScreen({
       else if (name) setControlNote({ text: appCopy.phone.conversations.chatActions.forked(name), alert: false });
     });
   };
+  const [rewinding, setRewinding] = useState<{ message: ChatActionMessage; busy: boolean; error: string | null } | null>(null);
   const rewindTo = (message: ChatActionMessage) => {
-    const words = appCopy.phone.conversations.chatActions;
-    Alert.alert(words.rewindTitle, words.rewindBody, [
-      { text: words.cancel, style: "cancel" },
-      {
-        text: words.rewind,
-        style: "destructive",
-        onPress: () =>
-          void chat.chatAction({ kind: "rewind", turnSeq: message.seq }).then((result) => {
-            if (!mounted.current) return;
-            if (!result.ok) chat.setNotice(result.message);
-            // The message comes back to the box, as Edit from here leaves it.
-            else setText((typed) => (typed.trim() ? `${message.text}\n\n${typed}` : message.text));
-          }),
-      },
-    ]);
+    setRewinding({ message, busy: false, error: null });
+  };
+  const confirmRewind = async () => {
+    if (!rewinding) return;
+    const { message } = rewinding;
+    setRewinding({ message, busy: true, error: null });
+    const result = await chat.chatAction({ kind: "rewind", turnSeq: message.seq });
+    if (!mounted.current) return;
+    if (!result.ok) {
+      setRewinding({ message, busy: false, error: result.message });
+      return;
+    }
+    setRewinding(null);
+    // The message comes back to the box, as Edit from here leaves it.
+    setText((typed) => (typed.trim() ? `${message.text}\n\n${typed}` : message.text));
   };
   // The skills the chat's CLI runs, for the Skills button's sheet: read from the
   // desktop each time the sheet opens (asking may start the CLI there), and
@@ -1818,6 +1862,44 @@ export function ConversationScreen({
       },
     };
   }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, inSubagent, thread.workspaceId, thread.agentId]);
+  // The chat's latest failed turn, while nothing has come after it: its card
+  // carries the ways on. The button goes as it is pressed, since the message
+  // then stands at the foot, on its way; it comes back if that was refused.
+  const failedRow = useMemo(() => (chat.turnBusy ? null : latestFailedRow(chat.rows)), [chat.rows, chat.turnBusy]);
+  const [retriedRow, setRetriedRow] = useState<string | null>(null);
+  const failedId = failedRow && !chatSignIn && failedRow.id !== retriedRow ? failedRow.id : null;
+  const failedActions = failedRow?.failure.actions.join(" ") ?? "";
+  const retryable = failedId !== null && failedMessageAgain(chat.rows, failedId, inSubagent) !== null;
+  const againNow = useRef({ compact: () => {}, retry: () => {} });
+  againNow.current = {
+    compact,
+    retry: () => {
+      const next = failedId ? failedMessageAgain(chat.rows, failedId, inSubagent) : null;
+      if (!failedId || !next) return;
+      if ("putBack" in next) {
+        setText((typed) => (typed.trim() ? `${next.putBack}\n${typed}` : next.putBack));
+        setControlNote({ text: appCopy.phone.conversations.conversationScreen.failedMessageIsBack, alert: false });
+        messageBox.current?.focus();
+        return;
+      }
+      setRetriedRow(failedId);
+      queue(next.send, []).catch((error: unknown) => {
+        if (!mounted.current) return;
+        setRetriedRow(null);
+        chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
+      });
+    },
+  };
+  const failedAgain = useMemo((): FailedTurnAgain | undefined => {
+    if (!failedId || !composerShown) return undefined;
+    const offers = (action: string) => failedActions.split(" ").includes(action);
+    const desktop = session?.desktopName;
+    return {
+      ...(retryable && ["retry", "install_cli"].some(offers) ? { onRetry: () => againNow.current.retry() } : {}),
+      ...(offers("compact") ? { onCompact: () => againNow.current.compact() } : {}),
+      ...(desktop && ["sign_in", "install_cli", "update_cli", "open_file"].some(offers) ? { fixOn: desktop } : {}),
+    };
+  }, [failedId, failedActions, retryable, composerShown, session?.desktopName]);
   // A subagent whose CLI is not signed in has that CLI's sign-in under the row
   // that says it failed, or under its start until that row is there.
   // The desktop carries on with its task once the sign-in has finished, so
@@ -1878,6 +1960,7 @@ export function ConversationScreen({
           signInSubagent={drawsSubagentSignIn(item, signInPlaces) ? signInSubagent : undefined}
           signInPlaces={drawsSubagentSignIn(item, signInPlaces) ? signInPlaces : undefined}
           signIn={item.id === signInRowId ? chatSignIn : undefined}
+          again={item.id === failedId ? failedAgain : undefined}
         />
       );
       // On an agent's painting nothing stands bare: what is not a bubble or a card already is put on one.
@@ -1901,7 +1984,7 @@ export function ConversationScreen({
         placed
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, signInSubagent, signInPlaces, onPaper, styles.paper],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, failedId, failedAgain, signInSubagent, signInPlaces, onPaper, styles.paper],
   );
   // The turn's working line at the transcript's foot; in a long-lived
   // agent's chat it stands to the right of the agent.
@@ -1946,7 +2029,11 @@ export function ConversationScreen({
             and where the chat is, what its agent touched, and what the More
             menu held. A link that is down or refused says so
             under the title. */}
-        <View pointerEvents="box-none" style={styles.float}>
+        <View
+          pointerEvents="box-none"
+          onLayout={(event) => setHeadHeight(event.nativeEvent.layout.height)}
+          style={styles.float}
+        >
           <CircleButton
             icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
             label={appCopy.phone.conversations.conversationScreen.goBack}
@@ -2004,9 +2091,7 @@ export function ConversationScreen({
           // that grew after the list had laid out.
           contentContainerStyle={[
             styles.transcript,
-            styles.underFloat,
-            parent ? styles.underParentLink : null,
-            { paddingBottom: space.lg + footRoom },
+            { paddingTop: headRoom, paddingBottom: space.lg + footRoom },
           ]}
           initialNumToRender={12}
           maxToRenderPerBatch={8}
@@ -2090,7 +2175,7 @@ export function ConversationScreen({
           onScrollToIndexFailed={({ index, averageItemLength }) => {
             list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
             if (scrollRetries.current++ >= 3) return;
-            requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: UNDER_TITLE, animated: false }));
+            requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: headRoomNow.current, animated: false }));
           }}
           style={landed || !chat.rows.length ? null : styles.landing}
           ListHeaderComponent={
@@ -2101,7 +2186,8 @@ export function ConversationScreen({
                     ? appCopy.phone.conversations.conversationScreen.loadingEarlierMessages
                     : appCopy.phone.conversations.conversationScreen.loadEarlierMessages
                 }
-                disabled={chat.loadingEarlier || !live}
+                busy={chat.loadingEarlier}
+                disabled={!live}
                 variant="ghost"
                 onPress={() => {
                   follow(false);
@@ -2257,8 +2343,7 @@ export function ConversationScreen({
             style={[
               styles.skeletonOver,
               styles.transcript,
-              styles.underFloat,
-              parent ? styles.underParentLink : null,
+              { paddingTop: headRoom },
             ]}
           />
         ) : null}
@@ -2271,8 +2356,9 @@ export function ConversationScreen({
               pointerEvents="none"
               style={[
                 styles.edgeFade,
-                styles.edgeFadeTop,
-                { experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
+                {
+                  top: 0,
+                  height: space.xs + headHeight + space.xl, experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
               ]}
             />
             <View
@@ -2281,7 +2367,8 @@ export function ConversationScreen({
                 styles.edgeFade,
                 {
                   bottom: 0,
-                  height: floatHeight + space.xl,
+                  // Up behind the jump control too, which floats as well.
+                  height: floatHeight + (jump ? JUMP_HEIGHT + space.sm : 0) + space.xl,
                   experimental_backgroundImage: `linear-gradient(${withAlpha(ground, 0)}, ${withAlpha(ground, 0.92)} 60%, ${ground})`,
                 },
               ]}
@@ -2495,6 +2582,17 @@ export function ConversationScreen({
             {composerShown ? (
               <View>
                 <ComposerTray minimise={{ minimised: trayMinimised, onChange: setTrayMinimised }}>
+                  {offline ? (
+                    <ComposerTrayRow
+                      key="offline"
+                      tone="warn"
+                      actions={<ComposerTrayAction label={appCopy.phone.conversations.conversationScreen.tryNow} onPress={chat.retry} />}
+                    >
+                      {appCopy.phone.conversations.conversationScreen.cantReachDesktop(
+                        session?.desktopName ?? appCopy.phone.conversations.conversationScreen.theDesktop,
+                      )}
+                    </ComposerTrayRow>
+                  ) : null}
                   {chat.notice ? (
                     <ComposerTrayRow key="notice" tone="error" onDismiss={() => chat.setNotice("")}>
                       {chat.notice}
@@ -2504,6 +2602,7 @@ export function ConversationScreen({
                     <ComposerTrayRow
                       key="control"
                       tone={controlNote.alert ? "error" : "neutral"}
+                      actions={controlNote.settings ? <OpenSettingsAction /> : undefined}
                       onDismiss={() => setControlNote(null)}
                     >
                       {controlNote.text}
@@ -2513,6 +2612,7 @@ export function ConversationScreen({
                     <ComposerTrayRow
                       key="dictation"
                       tone={dictation.errorTone === "quiet" ? "neutral" : "error"}
+                      actions={dictation.needsSettings ? <OpenSettingsAction /> : undefined}
                       onDismiss={dictation.dismissError}
                     >
                       {dictation.error}
@@ -2549,7 +2649,7 @@ export function ConversationScreen({
                       sending,
                       justSent,
                     }) === "stop"
-                      ? { kind: "stop", label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
+                      ? { kind: "stop", label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: stopReply }
                       : {
                           kind: "send",
                           label: finishingDictation
@@ -2564,7 +2664,7 @@ export function ConversationScreen({
                                 ? appCopy.phone.conversations.conversationScreen.sendWhenOnline
                                 : appCopy.phone.conversations.conversationScreen.send,
                           // A scheduled message is its words alone.
-                          disabled: uploading || sending || !hasText || (sendAt !== null && uploads.length > 0),
+                          disabled: uploading || sending || !hasText || (sendAt !== null && uploads.length + adding.length > 0),
                           onPress: () => void send(),
                           ...(sendAt !== null
                             ? { schedule: true }
@@ -2582,21 +2682,35 @@ export function ConversationScreen({
                     declines && hasText
                       ? { label: skipsQuestion ? appCopy.phone.conversations.conversationScreen.skipAndSend : appCopy.phone.conversations.conversationScreen.declineAndSend, disabled: !canAct || uploading || sending, onPress: () => void send() }
                       :
-                    canResume && !hasText && !uploads.length && !sending && sendAt === null && dictation.state === "idle"
+                    canResume && !hasText && !uploads.length && !adding.length && !sending && sendAt === null && dictation.state === "idle"
                       ? { label: appCopy.phone.conversations.conversationScreen.resume, disabled: !canAct, onPress: () => actOnDesktop(chat.resumeHeld()) }
                       : null
                   }
                   stop={
                     stoppable && hasText
-                      ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: () => void command({ kind: "interrupt" }) }
+                      ? { label: appCopy.phone.conversations.conversationScreen.stop, disabled: !canAct, onPress: stopReply }
                       : null
                   }
-                  attachments={uploads.map((upload) => ({
-                    key: upload.id,
-                    name: upload.name,
-                    ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
-                    onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
-                  }))}
+                  attachments={[
+                    ...uploads.map((upload) => ({
+                      key: upload.id,
+                      name: upload.name,
+                      ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
+                      onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
+                    })),
+                    ...adding.map((each) => ({
+                      key: each.key,
+                      name: each.picked.name,
+                      ...(each.file ? { file: true } : { uri: each.picked.uri }),
+                      done: each.done,
+                      failed: each.failed,
+                      onRetry: () => {
+                        changeAdding((held) => addingAgain(held, each.key));
+                        uploadOne(each.key);
+                      },
+                      onRemove: () => changeAdding((held) => addingGone(held, each.key)),
+                    })),
+                  ]}
                   attachmentsLocked={sending}
                   dictation={{
                     state: dictation.state,
@@ -2639,8 +2753,8 @@ export function ConversationScreen({
                   }
                   options={{
                     rows: optionRows,
-                    disabled: !canAct || uploading,
-                    busy: uploading,
+                    disabled: !canAct || picking,
+                    busy: picking,
                     onAttach: (source) => void attach(source),
                     onSchedule: openSendTime,
                     schedule: scheduleMenu,
@@ -2883,6 +2997,17 @@ export function ConversationScreen({
           />
         ))}
       </BottomSheet>
+      <ConfirmSheet
+        visible={rewinding !== null}
+        title={appCopy.phone.conversations.chatActions.rewindTitle}
+        body={appCopy.phone.conversations.chatActions.rewindBody}
+        confirm={appCopy.phone.conversations.chatActions.rewind}
+        busyLabel={appCopy.phone.conversations.conversationScreen.rewinding}
+        busy={rewinding?.busy}
+        error={rewinding?.error}
+        onConfirm={() => void confirmRewind()}
+        onCancel={() => setRewinding(null)}
+      />
       <ChatMcpSheet
         visible={mcpOpen}
         read={mcpServers.read}
@@ -2960,6 +3085,16 @@ export function StartingChatScreen({
         </ScrollView>
       </View>
     </ScreenFrame>
+  );
+}
+
+/** The way to the phone's Settings, where it was told not to let the app use something. */
+function OpenSettingsAction() {
+  return (
+    <ComposerTrayAction
+      label={appCopy.phone.conversations.conversationScreen.openSettings}
+      onPress={() => void Linking.openSettings().catch(() => undefined)}
+    />
   );
 }
 
@@ -3146,8 +3281,8 @@ const JumpToLatest = memo(function JumpToLatest({
   );
 });
 
-/** What the floating back button and title take of the transcript's top. */
-const UNDER_TITLE = 40 + space.xs + space.lg;
+/** The floating back button and title, before they are measured. */
+const HEAD_HEIGHT = 40;
 
 const createStyles = (theme: Theme) => {
   const { colors, depth } = theme;
@@ -3190,7 +3325,17 @@ const createStyles = (theme: Theme) => {
     },
     titlePillPressed: { backgroundColor: colors.controlFillPressed },
     titlePillText: { ...typography.heading, color: colors.textPrimary, flexShrink: 1 },
-    floatStatus: { ...typography.micro, color: colors.textMuted, paddingLeft: space.xl },
+    // On a ground of its own, so that words scrolling under it never run through it.
+    floatStatus: {
+      ...typography.micro,
+      color: colors.textMuted,
+      marginLeft: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space["3xs"],
+      borderRadius: radius.chip,
+      overflow: "hidden",
+      backgroundColor: colors.agentSurface,
+    },
     blockedBar: {
       gap: space.sm,
       padding: space.lg,
@@ -3201,13 +3346,9 @@ const createStyles = (theme: Theme) => {
     },
     blockedText: { ...typography.meta, fontSize: 13.5, color: colors.textDefault },
     // Room at the top for the floating back button and title.
-    underFloat: { paddingTop: UNDER_TITLE },
-    // A subagent's link to its parent stands under its title, so its first row starts lower.
-    underParentLink: { paddingTop: UNDER_TITLE + space.xl },
+    underFloat: { paddingTop: space.xs + HEAD_HEIGHT + space.lg },
     landing: { opacity: 0 },
     edgeFade: { position: "absolute", left: 0, right: 0 },
-    // Down to just under the title's pill.
-    edgeFadeTop: { top: 0, height: 40 + space.xs + space.xl },
     skeletonOver: { ...StyleSheet.absoluteFillObject },
     // The transcript's own spacing: each bubble and each reply as far apart
     // as its rows are.

@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 
 import { bytesFromBase64, pictureTypeOf, type PickedImage } from "./composerOptions";
 import { librarySelection, readPickedImages } from "./photoPicks";
+import { NeedsSettings } from "./needsSettings";
 import { copy } from "../../../../src/shared/copy";
 
 /**
@@ -35,7 +36,7 @@ export async function pickChatImages(
     ? await ImagePicker.requestCameraPermissionsAsync()
     : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new Error(
+    throw new NeedsSettings(
       camera
         ? copy.phone.conversations.pickChatImage.cameraAccessIsRequiredTo
         : copy.phone.conversations.pickChatImage.photoAccessIsRequiredTo,

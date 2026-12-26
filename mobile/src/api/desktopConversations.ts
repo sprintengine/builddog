@@ -205,6 +205,9 @@ export type ConversationImageProblem = "gone" | "too_large" | "unavailable";
 /** A chat's picture as a file on the phone, or why there is none. */
 export type ConversationPicture = { ok: true; uri: string } | { ok: false; problem: ConversationImageProblem };
 
+/** How much of an upload the desktop has, from 0 to 1. */
+export type UploadProgress = (done: number) => void;
+
 export interface ConversationApi {
   list(): Promise<ConversationThread[]>;
   /**
@@ -234,9 +237,9 @@ export interface ConversationApi {
     },
   ): ConversationStream;
   /** A picture for the chat's next message, staged on the desktop: the send names the id this answers. */
-  uploadImage(input: { uri: string; name: string; mediaType: string }): Promise<string>;
+  uploadImage(input: { uri: string; name: string; mediaType: string }, onProgress?: UploadProgress): Promise<string>;
   /** A file of any type for the chat's next message (`conversation-message-files`, up to 25 MB). */
-  uploadFile(input: { uri: string; name: string; mediaType: string }): Promise<string>;
+  uploadFile(input: { uri: string; name: string; mediaType: string }, onProgress?: UploadProgress): Promise<string>;
   /**
    * One of a chat's pictures as a file in the phone's cache, read once from
    * the desktop (`conversation.picture`) and from the cache after that: a
@@ -446,8 +449,8 @@ export function createDesktopConversationsApi(
         : [];
     },
     open: (key, afterSeq, handlers, options) => openStream({ key, afterSeq, handlers, options, studio, now, target }),
-    uploadImage: async (file) => upload(await studio(), file, "picture", now()),
-    uploadFile: async (file) => upload(await studio(), file, "attachment", now()),
+    uploadImage: async (file, onProgress) => upload(await studio(), file, "picture", now(), onProgress),
+    uploadFile: async (file, onProgress) => upload(await studio(), file, "attachment", now(), onProgress),
     picture: (ref) => picture(target, studio, ref),
     fileView: (ref) => fileView(studio, ref),
     linkedFile: (path) => linkedFile(studio, path),
@@ -1266,6 +1269,7 @@ async function stageUpload(
   client: StudioClient,
   file: { uri: string; name: string; mediaType: string },
   purpose: UploadPurpose,
+  onProgress?: UploadProgress,
 ): Promise<string> {
   const info = await LegacyFileSystem.getInfoAsync(file.uri);
   if (!info.exists || typeof info.size !== "number" || info.size <= 0)
@@ -1284,6 +1288,7 @@ async function stageUpload(
       length: Math.min(chunkBytes, byteLength - offset),
     });
     await client.request("uploads.append", { uploadId, offset, dataBase64 });
+    onProgress?.(Math.min(1, (offset + chunkBytes) / byteLength));
   }
   return uploadId;
 }
@@ -1294,10 +1299,11 @@ async function upload(
   file: { uri: string; name: string; mediaType: string },
   purpose: UploadPurpose,
   at: number,
+  onProgress?: UploadProgress,
 ): Promise<string> {
   const picture = purpose === "picture";
   try {
-    const uploadId = await stageUpload(client, file, purpose);
+    const uploadId = await stageUpload(client, file, purpose, onProgress);
     rememberUpload(uploadId, { uri: file.uri, name: file.name, mediaType: file.mediaType, purpose, at });
     return uploadId;
   } catch (error) {

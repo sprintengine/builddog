@@ -109,7 +109,7 @@ function useLinkBlocked(onNotice: (message: string) => void): () => void {
 }
 
 /** The line that opens and closes what is under it: its words, and the chevron at its end. */
-function DisclosureLine({
+export function DisclosureLine({
   open,
   onToggle,
   label,
@@ -915,6 +915,7 @@ const createStyles = (theme: Theme) => {
     },
     failedTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
     failedSentence: { ...typography.body, color: colors.textMuted },
+    failedActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs },
     failedDetail: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textSubtle },
     // A sign-in in place of a failure: the button alone, with no box around it.
     signInCard: { gap: space.xs },
@@ -1017,18 +1018,21 @@ const createStyles = (theme: Theme) => {
 /**
  * A turn that failed, as the desktop's card says it: what went wrong as a
  * title, one sentence of what to do, and the provider's own words folded under
- * Details for a bug report. The actions are the desktop's to carry out; the
- * sentence names them.
+ * Details for a bug report. The chat's latest one can be tried again from here;
+ * what only its desktop can mend names that desktop.
  */
 export const FailedTurnCard = memo(function FailedTurnCard({
   title,
   sentence,
   detail,
   signIn,
+  again,
 }: {
   title: string;
   sentence: string;
   detail?: string;
+  /** The ways on from the chat's latest failed turn; an older one is only a record. */
+  again?: FailedTurnAgain;
   /** The agent's own sign-in, shown in place of the title and the sentence, for an agent that is not signed in. */
   signIn?: PhoneChatSignIn;
 }) {
@@ -1043,6 +1047,17 @@ export const FailedTurnCard = memo(function FailedTurnCard({
         <>
           <Text style={styles.failedTitle}>{title}</Text>
           <Text style={styles.failedSentence}>{sentence}</Text>
+          {again?.fixOn ? <Text style={styles.failedSentence}>{words.doThisOn(again.fixOn)}</Text> : null}
+          {again?.onRetry || again?.onCompact ? (
+            <View style={styles.failedActions}>
+              {again.onCompact ? (
+                <PrimaryButton label={words.compactTheChat} variant="secondary" onPress={again.onCompact} />
+              ) : null}
+              {again.onRetry ? (
+                <PrimaryButton label={words.retryTheMessage} variant="secondary" onPress={again.onRetry} />
+              ) : null}
+            </View>
+          ) : null}
         </>
       )}
       {detail ? (
@@ -1060,6 +1075,16 @@ export const FailedTurnCard = memo(function FailedTurnCard({
     </View>
   );
 });
+
+/** What can be done about the chat's latest failed turn from here. */
+export type FailedTurnAgain = {
+  /** Sends its message again, or puts it back in the box where it cannot be repeated exactly. */
+  onRetry?: () => void;
+  /** Shortens a chat that has outgrown its model. */
+  onCompact?: () => void;
+  /** The desktop where the fix has to be made: an agent to install or update, a file to mend. */
+  fixOn?: string;
+};
 
 /**
  * One chat's sign-in, on the machine that runs the chat: what it signs in to

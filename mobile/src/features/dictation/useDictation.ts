@@ -108,6 +108,8 @@ export function useDictation(onText: (text: string) => void) {
   const [source, setSource] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorTone, setErrorTone] = useState<"quiet" | "error">("error");
+  // The phone will not ask for the microphone again: only its Settings can allow it.
+  const [needsSettings, setNeedsSettings] = useState(false);
   const deliver = useRef(onText);
   deliver.current = onText;
   // The handlers read these as they are now, not as they were at render.
@@ -229,6 +231,7 @@ export function useDictation(onText: (text: string) => void) {
     if (reading === "pause" && session.current) return;
     if (reading === "stopped") return;
     setErrorTone(dictationErrorTone(event.error));
+    setNeedsSettings(event.error === "not-allowed");
     setError(dictationErrorMessage(event.error, Platform.OS));
     finish();
   });
@@ -267,12 +270,13 @@ export function useDictation(onText: (text: string) => void) {
   });
 
   // A line about the last attempt is not a standing notice: it clears after
-  // a few seconds, as a toast does, or at the next tap of the mic.
+  // a few seconds, as a toast does, or at the next tap of the mic. One with a
+  // way to Settings stays: it has something to press.
   useEffect(() => {
-    if (!error) return;
+    if (!error || needsSettings) return;
     const timer = setTimeout(() => setError(null), 6_000);
     return () => clearTimeout(timer);
-  }, [error]);
+  }, [error, needsSettings]);
 
   // Leaving the screen mid-sentence drops the sentence rather than leaving
   // the microphone open behind it.
@@ -352,6 +356,7 @@ export function useDictation(onText: (text: string) => void) {
 
   const start = useCallback(async () => {
     setError(null);
+    setNeedsSettings(false);
     if (owner && owner !== me) {
       const previous = owner;
       owner = null;
@@ -369,6 +374,8 @@ export function useDictation(onText: (text: string) => void) {
       // stays off.
       if (owner !== me || attempt.current !== run) return;
       if (!permission.granted) {
+        setErrorTone("error");
+        setNeedsSettings(true);
         setError(dictationErrorMessage("not-allowed", Platform.OS));
         finish();
         return;
@@ -408,5 +415,5 @@ export function useDictation(onText: (text: string) => void) {
     else stop();
   }, [start, state, stop]);
 
-  return { state, interim, source, error, errorTone, toggle, stop, finishForSend, dismissError: () => setError(null) };
+  return { state, interim, source, error, errorTone, needsSettings, toggle, stop, finishForSend, dismissError: () => setError(null) };
 }

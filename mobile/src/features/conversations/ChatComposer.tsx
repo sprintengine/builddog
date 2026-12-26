@@ -1,14 +1,12 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   ChevronIcon,
   CliLogo,
-  CloseIcon,
   CollapseIcon,
   ExpandIcon,
-  FileTypeGlyph,
   PlusIcon,
   ScheduleIcon,
   iconSize,
@@ -23,7 +21,7 @@ import { fontWeight, radius, raisedControl, space, touchSlop, typography, type T
 import { ComposerOptionsPopout } from "./ComposerOptionsPopout";
 import type { PhoneThisChat } from "./ChatActionsSheet";
 import type { PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
-import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
+import { ComposerAttachments, type ComposerAttachment } from "./ComposerAttachments";
 import { composerOptionsLabel, type AttachSource, type ComposerOption } from "./composerOptions";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { QueueGlyph, SendGlyph, SteerGlyph, StopGlyph } from "./toolGlyphs";
@@ -33,12 +31,8 @@ import type { DictationMeter } from "../dictation/useMachineDictation";
 import { copy } from "../../../../src/shared/copy";
 
 // The composer's small controls, drawn under the touch floor and padded out
-// to it with `touchSlop`: the "+" and the model, and a picture's remove cross.
+// to it with `touchSlop`: the "+" and the model.
 const CONTROL_SIZE = 36;
-const TAG_REMOVE_SIZE = 22;
-// A picture waiting to be sent, drawn as itself: the sent bubble's 64-point
-// square, a little smaller in the box so the words keep the room.
-const THUMB_SIZE = 56;
 // The box grows with its words to this height, then scrolls inside.
 const INPUT_MAX_HEIGHT = 140;
 
@@ -103,12 +97,8 @@ export function ChatComposer({
   stop,
 }: {
   input: ComposerInput;
-  /**
-   * The pictures and files the next message carries, inside the box above its
-   * controls: a picture as a thumbnail of its file on this phone (`uri`), or
-   * by its name where there is none; a `file` by its kind's glyph and its name.
-   */
-  attachments?: { key: string; name: string; uri?: string; file?: boolean; onRemove: () => void }[];
+  /** The pictures and files the next message carries. */
+  attachments?: readonly ComposerAttachment[];
   attachmentsLocked?: boolean;
   /** The quotes the draft carries, as chips over the words (`QuoteViews.tsx`). */
   quotes?: ReactNode;
@@ -219,48 +209,7 @@ export function ChatComposer({
         ) : null}
 
         {quotes}
-        {attachments.length ? (
-          <View style={styles.tags}>
-            {attachments.map((attachment) =>
-              attachment.uri ? (
-                <View key={attachment.key} accessibilityLabel={attachment.name} style={styles.thumb}>
-                  <Image source={{ uri: attachment.uri }} style={styles.thumbImage} resizeMode="cover" />
-                  <Pressable
-                    accessibilityLabel={copy.phone.conversations.chatComposer.remove(attachment.name)}
-                    accessibilityRole="button"
-                    disabled={attachmentsLocked}
-                    hitSlop={touchSlop(TAG_REMOVE_SIZE, TAG_REMOVE_SIZE)}
-                    onPress={attachment.onRemove}
-                    style={({ pressed }) => [styles.thumbRemove, pressed ? styles.pressed : null]}
-                  >
-                    <CloseIcon size={iconSize.xs - 2} tone="textDefault" />
-                  </Pressable>
-                </View>
-              ) : (
-                <View
-                  key={attachment.key}
-                  accessibilityLabel={attachment.file ? copy.phone.conversations.chatComposer.file(attachment.name) : undefined}
-                  style={styles.tag}
-                >
-                  {attachment.file ? <FileTypeGlyph kind={attachedFileType(attachment.name).kind} size={iconSize.xs} /> : null}
-                  <Text numberOfLines={1} style={styles.tagText}>
-                    {attachment.file ? middleTruncateFileName(attachment.name) : attachment.name}
-                  </Text>
-                  <Pressable
-                    accessibilityLabel={copy.phone.conversations.chatComposer.remove(attachment.name)}
-                    accessibilityRole="button"
-                    disabled={attachmentsLocked}
-                    hitSlop={touchSlop(TAG_REMOVE_SIZE, TAG_REMOVE_SIZE)}
-                    onPress={attachment.onRemove}
-                    style={({ pressed }) => [styles.tagRemove, pressed ? styles.pressed : null]}
-                  >
-                    <CloseIcon size={iconSize.xs - 2} tone="textMuted" />
-                  </Pressable>
-                </View>
-              ),
-            )}
-          </View>
-        ) : null}
+        <ComposerAttachments attachments={attachments} locked={attachmentsLocked} />
 
         <View style={styles.controls}>
           {/* The "+", the MCP and Skills buttons and the tags take what the
@@ -494,52 +443,6 @@ const createStyles = (theme: Theme) => {
       paddingVertical: space["2xs"],
     },
     editorInput: { flex: 1, lineHeight: 24, paddingTop: space.md },
-    tags: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: space.xs,
-      paddingHorizontal: space.lg,
-    },
-    tag: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space["2xs"],
-      height: 28,
-      maxWidth: 200,
-      paddingLeft: space.sm,
-      paddingRight: space["3xs"],
-      ...raisedControl(theme),
-      borderRadius: radius.control,
-    },
-    tagText: { ...typography.meta, color: colors.textDefault, flexShrink: 1 },
-    thumb: {
-      width: THUMB_SIZE,
-      height: THUMB_SIZE,
-      ...raisedControl(theme),
-      borderRadius: radius.control,
-      overflow: "hidden",
-    },
-    thumbImage: { width: "100%", height: "100%" },
-    // The cross sits on the picture's corner, on a disc of the box's own
-    // ground so it reads over a light photo and a dark one alike.
-    thumbRemove: {
-      position: "absolute",
-      top: space["3xs"],
-      right: space["3xs"],
-      width: TAG_REMOVE_SIZE,
-      height: TAG_REMOVE_SIZE,
-      borderRadius: TAG_REMOVE_SIZE / 2,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.composerSurface,
-    },
-    tagRemove: {
-      width: TAG_REMOVE_SIZE,
-      height: TAG_REMOVE_SIZE,
-      borderRadius: radius.control,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     controls: {
       flexDirection: "row",
       alignItems: "center",

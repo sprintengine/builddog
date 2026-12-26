@@ -27,6 +27,9 @@ import {
 // something that slid out from under the field. No row, no tray.
 
 
+/** The most letters that fit on a line or two beside an action. */
+const BESIDE_MAX = 40;
+
 /** How far the tray runs under the composer. */
 const TUCK = space.lg;
 
@@ -248,6 +251,9 @@ export function ComposerTrayRow({
 }: ComposerTrayRowProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
+  // A sentence too long for one line beside its action takes the row's whole
+  // width, with the action under it: beside it, it wrapped into a thin column.
+  const under = typeof children === "string" && children.length > BESIDE_MAX && actions ? actions : null;
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -263,10 +269,17 @@ export function ComposerTrayRow({
           <LifecycleGlyph live={false} size={iconSize.sm} state={tone === "error" ? "failed" : "needs_input"} />
         )}
       </View>
-      {typeof children === "string" ? <Text style={styles.text}>{children}</Text> : <View style={styles.body}>{children}</View>}
-      {actions || switcher || onDismiss ? (
+      {typeof children === "string" ? (
+        <View style={styles.body}>
+          <Text style={styles.words}>{children}</Text>
+          {under ? <View style={styles.under}>{under}</View> : null}
+        </View>
+      ) : (
+        <View style={styles.body}>{children}</View>
+      )}
+      {(actions && !under) || switcher || onDismiss ? (
         <View style={styles.actions}>
-          {actions}
+          {under ? null : actions}
           {switcher}
           {onDismiss ? (
             <Pressable
@@ -346,6 +359,8 @@ const createStyles = ({ colors }: Theme) =>
     error: { backgroundColor: colors.toneErrorSoft },
     glyph: { height: 20, justifyContent: "center" },
     text: { ...typography.meta, color: colors.textDefault, flex: 1, minWidth: 0 },
+    words: { ...typography.meta, color: colors.textDefault },
+    under: { flexDirection: "row", gap: space.md, paddingTop: space.xs, marginLeft: -space["2xs"] },
     body: { flex: 1, minWidth: 0 },
     actions: { flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 0, minHeight: 20 },
     action: { paddingHorizontal: space["2xs"], borderRadius: radius.control },

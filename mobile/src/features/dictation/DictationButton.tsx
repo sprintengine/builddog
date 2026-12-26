@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path, Rect } from "react-native-svg";
 
+import { haptics } from "../../components/haptics";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
@@ -125,7 +126,10 @@ export function DictationButton({
       accessibilityState={{ disabled: !!disabled || working, busy: state === "starting" || working }}
       disabled={disabled || working}
       hitSlop={space.xs}
-      onPress={onPress}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.button,
         live ? styles.live : null,

@@ -171,6 +171,7 @@ function ChatLinkTwins({
         link={{ kind: "chat", environmentId: null, chatId: workspaceId, agentId: agent ?? null }}
         onBack={noop}
         onOpen={onOpen}
+        onPair={noop}
       />
     </ChatsContext.Provider>
   );

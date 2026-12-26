@@ -18,6 +18,7 @@ import type { ConversationRow } from "../../../../packages/conversation-timeline
 import {
   AgentLaneCard,
   FailedTurnCard,
+  type FailedTurnAgain,
   type PhoneChatSignIn,
   SubagentStartRow,
   ChatSignIn,
@@ -28,6 +29,7 @@ import {
   ReasoningBox,
   type StepDetailSource,
 } from "./conversationParts";
+import { failureWords } from "./failedTurn";
 import { PlaceLight } from "./placeLight";
 import { QuotedWords, QuoteReplyButton, ShareReplyButton } from "./QuoteViews";
 import type { ChatQuoteToken } from "../../../../src/shared/chat-quotes";
@@ -107,9 +109,12 @@ export const ConversationItem = memo(function ConversationItem({
   onQuoteReply,
   marks,
   signIn,
+  again,
   signInSubagent,
   signInPlaces,
 }: {
+  /** The ways on from a failed turn; only the chat's latest one is handed them. */
+  again?: FailedTurnAgain;
   /** Where the chat shows its subagents' sign-ins; only a row that draws one is handed it. */
   signInPlaces?: ReadonlyMap<string, ConversationSubagent>;
   /** The sign-in of a subagent's CLI, where the phone can offer it; only a row that draws one is handed it. */
@@ -179,9 +184,7 @@ export const ConversationItem = memo(function ConversationItem({
       );
     }
     if (row.failure)
-      return (
-        <FailedTurnCard title={row.failure.title} sentence={row.failure.sentence} detail={row.failure.detail} signIn={signIn} />
-      );
+      return <FailedTurnCard title={row.failure.title} {...failureWords(row.failure)} signIn={signIn} again={again} />;
     return (
       <View style={styles.message}>
         <MarkdownDocument

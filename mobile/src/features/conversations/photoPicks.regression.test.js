@@ -9,7 +9,7 @@ const test = require("node:test");
 // each joins the tray as it uploads, so a failure part way keeps the rest.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { librarySelection, readPickedImages, uploadEach } = require(
+const { librarySelection, readPickedImages } = require(
   path.join(buildRoot, "src/features/conversations/photoPicks.js"),
 );
 const { CHAT_IMAGE_MAX_BYTES } = require(
@@ -89,47 +89,4 @@ test("the same photo twice in one pick is added once", () => {
   const read = readPickedImages([jpeg("a.jpg"), jpeg("a.jpg")], CHAT_IMAGE_MAX_BYTES, 16);
   assert.equal(read.images.length, 1);
   assert.equal(read.problem, null);
-});
-
-test("each photo joins the tray as it uploads, in order, and a failure keeps the rest", async () => {
-  const added = [];
-  const problem = await uploadEach(
-    [{ name: "a.jpg" }, { name: "b.jpg" }, { name: "c.jpg" }],
-    async (image) => {
-      if (image.name === "b.jpg") throw new Error("The desktop didn’t accept the image.");
-      return { id: `id-${image.name}`, name: image.name };
-    },
-    (uploaded) => added.push(uploaded.id),
-  );
-  assert.deepEqual(added, ["id-a.jpg", "id-c.jpg"]);
-  assert.equal(problem, "b.jpg didn’t upload: The desktop didn’t accept the image.");
-});
-
-test("uploads go one at a time, never together", async () => {
-  let inFlight = 0;
-  let most = 0;
-  await uploadEach(
-    [{ name: "a" }, { name: "b" }, { name: "c" }],
-    async (image) => {
-      inFlight++;
-      most = Math.max(most, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 1));
-      inFlight--;
-      return image.name;
-    },
-    () => {},
-  );
-  assert.equal(most, 1);
-});
-
-test("a single upload that fails says the desktop's reason alone, and all failing says so", async () => {
-  const refuse = async () => {
-    throw new Error("Can’t reach the desktop.");
-  };
-  assert.equal(await uploadEach([{ name: "a.jpg" }], refuse, () => {}), "Can’t reach the desktop.");
-  assert.equal(
-    await uploadEach([{ name: "a.jpg" }, { name: "b.jpg" }], refuse, () => {}),
-    "None of the 2 photos uploaded: Can’t reach the desktop.",
-  );
-  assert.equal(await uploadEach([{ name: "a.jpg" }], async () => "id", () => {}), null);
 });

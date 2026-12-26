@@ -456,8 +456,11 @@ test("an upload is begun with its size and sent in the pieces the desktop names,
     answer: (method, params) =>
       method === "uploads.begin" ? { uploadId: "u-9", chunkBytes: 512 } : { received: params.offset + Buffer.from(params.dataBase64, "base64").length },
   });
-  const id = await f.api.uploadImage({ uri: "file:///photo.jpg", name: "photo.jpg", mediaType: "image/jpeg" });
+  const shares = [];
+  const id = await f.api.uploadImage({ uri: "file:///photo.jpg", name: "photo.jpg", mediaType: "image/jpeg" }, (share) => shares.push(share));
   assert.equal(id, "u-9");
+  // How far it has got, told as each piece lands, and never past the whole.
+  assert.deepEqual(shares.map((share) => Math.round(share * 100)), [39, 79, 100]);
   assert.deepEqual(f.sent("uploads.begin")[0].params, {
     mediaType: "image/jpeg",
     byteLength: 1_300,

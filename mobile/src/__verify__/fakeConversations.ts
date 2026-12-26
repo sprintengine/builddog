@@ -20,6 +20,11 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 //          a queued message floating over the transcript
 //   idle   the same chat settled, its prompt cache about to go cold
 //   plan   a turn waiting on a permission, a question and a plan
+//   uploads  the settled chat, whose desktop takes no picture (the first is
+//          refused, the next never gets past 62%) and whose phone has no
+//          camera to give
+//   offline  the settled chat, whose desktop has gone
+//   plan-refused  the plan's chat, whose desktop refuses every answer
 //   queued-failed  the turn at work, with a message the desktop held from an
 //          earlier turn that the chat refused when its turn came
 //
@@ -74,7 +79,9 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 // "New" divider above its second turn.
 /** The one message that the fixture desktop refuses, for the screen that shows one not sent. */
 const REFUSED_WORDS = "Try the pairing tests once more";
-const scenario = process.env.EXPO_PUBLIC_VERIFY_CONVERSATION;
+const asked = process.env.EXPO_PUBLIC_VERIFY_CONVERSATION;
+const scenario =
+  asked === "uploads" || asked === "offline" ? "idle" : asked === "plan-refused" ? "plan" : asked;
 const launchedAt = Date.now();
 const at = (agoMs: number) => launchedAt - agoMs;
 const seconds = 1000;
@@ -1286,6 +1293,7 @@ export const fakeConversationsApi: ConversationApi = {
       });
       handlers.onFrame({ type: "synchronized", seq: sequence });
       handlers.onState("live");
+      if (asked === "offline") setTimeout(() => handlers.onState("offline"), 50);
       tellHeld();
       // The main chat's subagents and its plan's usage, to a stream that asks.
       if (key.agentId === verifyConversation.agentId)
@@ -1360,6 +1368,10 @@ export const fakeConversationsApi: ConversationApi = {
       command(command, suppliedId?: string) {
         const commandId = suppliedId ?? `fixture-command-${++counter}`;
         queueMicrotask(() => {
+          if (asked === "plan-refused" && (command.kind === "resolvePlan" || command.kind === "resolveApproval")) {
+            handlers.onFrame({ type: "commandResult", commandId, ok: false, message: "The agent stopped before it got your answer. Send it a message to carry on." });
+            return;
+          }
           if (command.kind === "resolveApproval" || command.kind === "answerQuestion" || command.kind === "resolvePlan") {
             publish(
               event("approval_resolved", {
@@ -1464,7 +1476,12 @@ export const fakeConversationsApi: ConversationApi = {
       },
     };
   },
-  async uploadImage() {
+  async uploadImage(file, onProgress) {
+    if (asked === "uploads") {
+      if (file.name.includes("notes")) throw new Error("The connection dropped.");
+      onProgress?.(0.62);
+      return new Promise(() => {});
+    }
     return "fixture-upload";
   },
   async uploadFile() {
