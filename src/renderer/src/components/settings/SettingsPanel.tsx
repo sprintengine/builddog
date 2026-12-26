@@ -30,7 +30,19 @@ import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { useRelativeNowFor } from '../../hooks/useRelativeNow'
 import { ScrollArea } from '../ui/ScrollArea'
 import { WorkspacePanel } from '../ui/WorkspacePanel'
-import { Badge, GhostButton, IconButton, RefreshIcon, RowButton, SegmentedControl, Spinner, Tooltip } from '../ui'
+import { SearchGlyph } from '../ui/CommonGlyphs'
+import { readSearch } from '../../../../shared/text-search'
+import {
+  Badge,
+  EmptyState,
+  GhostButton,
+  IconButton,
+  RefreshIcon,
+  RowButton,
+  SegmentedControl,
+  Spinner,
+  Tooltip,
+} from '../ui'
 import { KeyboardShortcutsTab } from './KeyboardShortcutsTab'
 import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
 import { CommitStyleRows, TextGenerationSettingsSection } from './TextGenerationSettingsSection'
@@ -662,8 +674,11 @@ export default function SettingsPanel({
     [visibleSettingsTabs],
   )
   const searchResults = useMemo(() => searchSettings(searchIndex, searchQuery), [searchIndex, searchQuery])
-  const searching = searchQuery.trim() !== ''
+  // A quote just opened asks for nothing yet.
+  const searching = readSearch(searchQuery).words.length > 0
   searchingRef.current = searching
+  const nothingFound = searching && searchResults.length === 0
+  const searchFieldRef = useRef<HTMLDivElement | null>(null)
   // The sections that hold something found, in the order the rail draws them.
   const searchSections = useMemo(() => {
     const found = new Set(searchResults.map((result) => result.tab))
@@ -678,6 +693,15 @@ export default function SettingsPanel({
       if (best) showSettingsTab(best.tab, { inPlace: true })
     },
     [searchIndex, showSettingsTab],
+  )
+  // A section chosen by hand is shown: a search that found nothing, which
+  // stands where the page was, gives way to it.
+  const chooseSettingsTab = useCallback(
+    (id: string, options?: { inPlace: boolean }) => {
+      if (nothingFound) setSearchQuery('')
+      showSettingsTab(id, options)
+    },
+    [nothingFound, showSettingsTab],
   )
   const stepSearchSection = useCallback(
     (direction: 1 | -1) => {
@@ -717,10 +741,10 @@ export default function SettingsPanel({
       if (nextIndex === undefined) return
       event.preventDefault()
       const nextTab = visibleSettingsTabs[nextIndex]
-      showSettingsTab(nextTab.id, { inPlace: true })
+      chooseSettingsTab(nextTab.id, { inPlace: true })
       window.requestAnimationFrame(() => tabRefs.current[nextTab.id]?.focus())
     },
-    [visibleSettingsTabs, showSettingsTab],
+    [visibleSettingsTabs, chooseSettingsTab],
   )
 
   // Flat index into visibleSettingsTabs for roving focus; the grouped rail
@@ -770,7 +794,7 @@ export default function SettingsPanel({
                 active={activeSettingsTab === tab.id}
                 dimmed={searching && !searchSections.includes(tab.id)}
                 badge={tab.id === 'general' ? updateBadges.general : tab.id === 'agents' ? updateBadges.agents : null}
-                onClick={() => showSettingsTab(tab.id)}
+                onClick={() => chooseSettingsTab(tab.id)}
                 onKeyDown={(event) => onSettingsTabKeyDown(event, tabIndexById.get(tab.id) ?? 0)}
               />
             ))}
@@ -787,7 +811,7 @@ export default function SettingsPanel({
         query={searchQuery}
         onQueryChange={changeSearchQuery}
         onStep={stepSearchSection}
-        nothingFound={searching && searchResults.length === 0}
+        fieldRef={searchFieldRef}
       />
       {sectionsNode}
     </>
@@ -804,8 +828,10 @@ export default function SettingsPanel({
       ? 'mx-auto max-w-[960px]'
       : 'mx-auto max-w-[720px]'
 
-  const bodyContent = (
-    <div className={`relative ${measure ?? ''}`} ref={bodyRef}>
+  // The section stays mounted behind an empty search, so that nothing typed in
+  // it and not saved yet is lost to a mistyped word.
+  const sectionContent = (
+    <div className={`relative ${measure ?? ''}`} ref={bodyRef} hidden={nothingFound}>
       {/* Built-in tabs self-title via their own section headings and the rail
           orientation, so they take no page header. Module-contributed sections
           render a third-party component with no title of its own, so the host
@@ -1181,6 +1207,32 @@ export default function SettingsPanel({
     </div>
   )
 
+  const bodyContent = (
+    <>
+      {nothingFound ? (
+        <div role="status">
+          <EmptyState
+            className="pt-8"
+            glyph={<SearchGlyph className="icon-lg" />}
+            title={appCopy.settings.settingsSearch.noSettingsMatch(searchQuery.trim())}
+            body={appCopy.settings.settingsSearch.tryAnotherWord}
+            action={
+              <GhostButton
+                onClick={() => {
+                  setSearchQuery('')
+                  searchFieldRef.current?.querySelector('input')?.focus()
+                }}
+              >
+                {appCopy.settings.settingsSearch.clearSearch}
+              </GhostButton>
+            }
+          />
+        </div>
+      ) : null}
+      {sectionContent}
+    </>
+  )
+
   // "Settings › <page>": the bar names the page, so the page does not open on
   // a second big title (SettingsPageHeader keeps its heading for a screen
   // reader). The bar carries no page controls: they sit in the page, beside
@@ -1211,7 +1263,7 @@ export default function SettingsPanel({
     return (
       <GlobalSurfaceShell
         ariaLabel={appCopy.settings.settingsPanel.settings}
-        bar={barFor(activeTab.label)}
+        bar={barFor(nothingFound ? appCopy.settings.settingsSearch.search : activeTab.label)}
         rail={pageRail}
       >
         <SettingsBarNamesPageContext.Provider value>

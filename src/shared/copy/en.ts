@@ -12367,7 +12367,9 @@ export const en = {
     settingsSearch: {
       search: 'Search',
       searchSettings: 'Search settings',
-      noSettingsFound: 'No settings found',
+      noSettingsMatch: (query: string) => `No settings match “${query}”`,
+      tryAnotherWord: 'Try another word, or choose a section from the list.',
+      clearSearch: 'Clear search',
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsRegistry: {

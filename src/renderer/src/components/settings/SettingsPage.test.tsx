@@ -207,12 +207,29 @@ test('the arrow keys step through the sections that hold something found', async
   expect(host.querySelectorAll('.settings-spotlight-dim')).toHaveLength(1)
 })
 
-test('a search with no match says so', async () => {
+test('a search with no match says so in place of the page, until it is cleared or a section is chosen', async () => {
   await openPage('general')
+  const page = () => host.querySelector<HTMLElement>('#settings-panel-general')!.parentElement!
+  const none = () => host.querySelector('[role="status"]')
   await act(async () => typeInSearch('zzzz'))
   await settle()
-  expect(host.querySelector('[role="status"]')?.textContent).toBe('No settings found')
+  expect(none()?.textContent).toContain('No settings match “zzzz”')
   expect(dimmedSections()).toContain('general')
+  // Kept, so that what was typed in it is still there.
+  expect(page().hidden).toBe(true)
+
+  const clear = Array.from(host.querySelectorAll('button')).find((button) => button.textContent === 'Clear search')!
+  await act(async () => clear.click())
+  await settle()
+  expect(page().hidden).toBe(false)
+  expect(none()?.textContent ?? '').not.toContain('zzzz')
+  expect((document.activeElement as HTMLInputElement).type).toBe('search')
+
+  await act(async () => typeInSearch('zzzz'))
+  await act(async () => host.querySelector<HTMLElement>('#settings-tab-general')!.click())
+  await settle()
+  expect(page().hidden).toBe(false)
+  expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('')
 })
 
 test('an old section’s id opens the page that it folded into', async () => {

@@ -2071,7 +2071,8 @@ is always shown there, even when the person has hidden it, which `WorkspaceManag
 `src/renderer/src/store/slices/settingsSlice.ts`), which is the page's history view, read through
 `src/renderer/src/components/settings/settingsSections.ts`. The search at the head of the sections shows what it found by
 contrast: the sections that hold nothing found drop back, the page moves to the section of the best match, and
-everything on it but the found settings is dimmed (no colour is added). The list of settings, the
+everything on it but the found settings is dimmed (no colour is added). A search that finds nothing says so in place of
+the page, which stays mounted behind it. The list of settings, the
 match and the layer that lights the rows are in `src/renderer/src/components/settings/settingsSearch.ts` (a new
 row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
