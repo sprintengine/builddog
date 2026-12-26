@@ -118,3 +118,10 @@ export function readMcpSignInAnswer(answer: Record<string, unknown> | undefined)
 export function phoneOffersMcpSignIn(server: ChatMcpServer, actions: readonly string[] | undefined): boolean {
   return server.status === "needs-auth" && actions?.includes("sign-in") === true;
 }
+
+/** The sheet's order: what needs the person first, then the rest as the desktop lists them. */
+export function mcpBrokenFirst<T extends { server: Pick<ChatMcpServer, "status"> }>(matches: readonly T[]): T[] {
+  const rank = ({ server }: T) => (server.status === "needs-auth" ? 0 : server.status === "failed" ? 1 : 2);
+  // Sort is stable, so equals keep the desktop's order.
+  return [...matches].sort((a, b) => rank(a) - rank(b));
+}

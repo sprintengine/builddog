@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const {
+  mcpBrokenFirst,
   nextMcpRead,
   phoneMcpPill,
   phoneOffersMcpSignIn,
@@ -123,4 +124,11 @@ test("a server that waits on a sign-in offers it where the desktop takes one, an
     page: null,
     takesAddress: false,
   });
+});
+
+test("the servers that need the person come first, and the rest keep the desktop's order", () => {
+  const row = (id, status) => ({ server: { id, status } });
+  const listed = [row("github", "connected"), row("postgres", "failed"), row("docs", undefined), row("figma", "needs-auth"), row("web", "connected")];
+  assert.deepEqual(mcpBrokenFirst(listed).map(({ server }) => server.id), ["figma", "postgres", "github", "docs", "web"]);
+  assert.equal(listed[0].server.id, "github", "the desktop's own list is left as it was");
 });

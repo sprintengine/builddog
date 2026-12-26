@@ -26,6 +26,21 @@ function useChromeInk(tone: keyof ThemeColors = "textMuted"): string {
   return colors[tone];
 }
 
+/** A star: a chat kept in sight. */
+export function StarIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
+  const ink = useChromeInk(tone);
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
+      <Path
+        d="M8 2.2l1.75 3.6 3.95.55-2.87 2.75.7 3.9L8 11.15 4.47 13l.7-3.9L2.3 6.35l3.95-.55L8 2.2z"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinejoin="round"
+      />
+    </GlyphFrame>
+  );
+}
+
 /** A pencil: words that can be changed where they stand. */
 export function PencilIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
   const ink = useChromeInk(tone);

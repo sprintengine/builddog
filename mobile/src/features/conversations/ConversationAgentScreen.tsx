@@ -5,6 +5,7 @@ import { CliLogo } from "../../components/glyphs/CliLogo";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
+import { StateBlock } from "../../components/StateBlock";
 import { WorkingMark } from "../../components/WorkingMark";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -99,12 +100,14 @@ export function ConversationAgentScreen({
   if (!live || !lane || !source)
     return (
       <Screen title={copy.phone.conversations.conversationAgentScreen.subagent} onBack={onBack} backLabel={copy.phone.conversations.conversationAgentScreen.back}>
-        <Text style={styles.meta}>
-          {live ? copy.phone.conversations.conversationAgentScreen.thisSubagentIsInAn : copy.phone.conversations.conversationAgentScreen.openTheChatToFollow}
-        </Text>
+        <StateBlock
+          action={{ label: copy.phone.conversations.conversationAgentScreen.goToTheMainChat, onPress: onChat }}
+          title={live ? copy.phone.conversations.conversationAgentScreen.thisSubagentIsInAn : copy.phone.conversations.conversationAgentScreen.openTheChatToFollow}
+        />
       </Screen>
     );
   const status = laneStatus(lane, now + live.clockOffset());
+  const failure = !running && status.tone === "failed" ? (lane.agent?.error ?? null) : null;
   const description = agentTypeDescription(lane.subagentType, live.agentTypes);
   const current = laneNow(lane);
   const steps = laneStepCount(lane);
@@ -220,9 +223,8 @@ export function ConversationAgentScreen({
           </Text>
         </View>
       ) : null}
-      {!running && lane.agent?.error ? (
-        <Text style={[styles.meta, status.tone === "failed" ? styles.errorInk : null]}>{lane.agent.error}</Text>
-      ) : null}
+      {failure ? <StateBlock body={failure} failed title={copy.phone.conversations.conversationAgentScreen.failedTitle} /> : null}
+      {!running && !failure && lane.agent?.error ? <Text style={styles.meta}>{lane.agent.error}</Text> : null}
       <Text accessibilityRole="header" style={styles.group}>{copy.phone.conversations.conversationAgentScreen.steps}</Text>
       {lane.steps.length ? (
         <View>
@@ -266,7 +268,8 @@ export function ConversationAgentScreen({
           </View>
         </>
       ) : null}
-      {!running ? (
+      {/* A failure is said once, above; its report only where it has other words. */}
+      {!running && !(failure && (!lane.report?.trim() || lane.report.trim() === failure.trim())) ? (
         <>
           <Text accessibilityRole="header" style={styles.group}>{copy.phone.conversations.conversationAgentScreen.report}</Text>
           <View style={styles.report}>
@@ -301,7 +304,7 @@ export function ConversationAgentScreen({
         <View style={styles.blocked}>
           <Text style={styles.sentText}>{copy.phone.conversations.conversationAgentScreen.toReachThisSubagentSpeak}</Text>
           <Text style={styles.meta}>{delivery.why}</Text>
-          <PrimaryButton label={copy.phone.conversations.conversationAgentScreen.goToTheMainChat} onPress={onChat} />
+          <PrimaryButton label={copy.phone.conversations.conversationAgentScreen.goToTheMainChat} onPress={onChat} variant="secondary" />
         </View>
       )}
     </Screen>

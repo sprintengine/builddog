@@ -42,6 +42,12 @@ function timeOfDay(at: number): string {
   return `${clock} ${meridiem}`;
 }
 
+/** The time an hour choice lands on, with its day once that is past midnight. */
+function timeAndDay(at: number, now: number): string {
+  const time = timeOfDay(at);
+  return new Date(at).getDate() === new Date(now).getDate() ? time : copy.phone.conversations.snoozeLogic.tomorrowAt(time);
+}
+
 function atHour(base: number, hour: number): number {
   const date = new Date(base);
   date.setHours(hour, 0, 0, 0);
@@ -63,8 +69,8 @@ function addDays(base: number, days: number): number {
  */
 export function resolveSnoozePresets(now: number): SnoozePreset[] {
   const presets: SnoozePreset[] = [
-    { id: "hour", label: copy.phone.conversations.snoozeLogic.in1Hour, whenLabel: timeOfDay(now + HOUR_MS), wakeAt: now + HOUR_MS },
-    { id: "three-hours", label: copy.phone.conversations.snoozeLogic.in3Hours, whenLabel: timeOfDay(now + 3 * HOUR_MS), wakeAt: now + 3 * HOUR_MS },
+    { id: "hour", label: copy.phone.conversations.snoozeLogic.in1Hour, whenLabel: timeAndDay(now + HOUR_MS, now), wakeAt: now + HOUR_MS },
+    { id: "three-hours", label: copy.phone.conversations.snoozeLogic.in3Hours, whenLabel: timeAndDay(now + 3 * HOUR_MS, now), wakeAt: now + 3 * HOUR_MS },
   ];
   const evening = atHour(now, EVENING_HOUR);
   if (evening - now > HOUR_MS)

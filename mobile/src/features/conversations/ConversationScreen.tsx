@@ -2054,7 +2054,8 @@ export function ConversationScreen({
               </Text>
               <ChevronIcon direction="right" size={iconSize.sm} tone="textMuted" />
             </Pressable>
-            {status ? (
+            {/* Over the composer the same is said in a whole sentence, so not twice. */}
+            {status && !(offline && composerShown) ? (
               <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, styles.warnInk]}>
                 {status}
               </Text>
@@ -2453,6 +2454,7 @@ export function ConversationScreen({
               onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
               {...(canAct ? { onStopBackground: () => void command({ kind: "interrupt" }) } : {})}
               knowledge={knowledgeLocation(knowledge?.state ?? null)}
+              knowledgeModel={canAct ? knowledge : null}
               // With no composer to stand beside, MCP comes into the row, so
               // that a read-only chat still shows a server that failed.
               mcp={composerShown ? null : mcpPill}
@@ -3015,6 +3017,7 @@ export function ConversationScreen({
         skills={skillsRead.state === "ready" ? skillsRead.skills : []}
         onClose={() => setMcpOpen(false)}
         actions={chat.effectiveThread.capabilities?.mcpServerActions}
+        onReread={mcpServers.reread}
         onSignedIn={mcpServers.reread}
         {...(canOperate ? { signIn: signInToMcpServer } : {})}
         {...(skillsReadable
@@ -3080,7 +3083,10 @@ export function StartingChatScreen({
         <ScrollView contentContainerStyle={[styles.transcript, styles.underFloat]}>
           <UserBubble copyText={text} words={text} images={[]} sent={null} />
           <View style={styles.starting}>
-            <WorkingMark label={appCopy.phone.conversations.conversationScreen.startingOn(desktopName)} />
+            <WorkingMark />
+            <Text accessibilityLiveRegion="polite" style={styles.startingText}>
+              {appCopy.phone.conversations.conversationScreen.startingOn(desktopName)}
+            </Text>
           </View>
         </ScrollView>
       </View>
@@ -3302,12 +3308,14 @@ const createStyles = (theme: Theme) => {
       gap: space.sm,
     },
     // The working mark on a disc of its own.
+    startingText: { ...typography.meta, color: colors.textMuted },
     starting: {
       alignSelf: "flex-start",
       alignItems: "center",
-      justifyContent: "center",
-      width: 44,
-      height: 44,
+      flexDirection: "row",
+      gap: space.sm,
+      minHeight: 44,
+      paddingHorizontal: space.xl,
       ...raisedControl(theme),
       borderRadius: radius.chip,
     },

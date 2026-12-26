@@ -56,7 +56,8 @@ export {
   ShareIcon,
 } from './AppGlyphs'
 
-export { AlertGlyph, BoltIcon, ChevronIcon, CloseIcon, CollapseIcon, ExpandIcon, GearIcon, PencilIcon, PlayIcon, SearchIcon } from './ChromeIcons'
+export { AlertGlyph, BoltIcon, ChevronIcon, CloseIcon, CollapseIcon, ExpandIcon, GearIcon, PencilIcon,
+  StarIcon, PlayIcon, SearchIcon } from './ChromeIcons'
 
 // A skill's mark: the glyph its name picks, on the Skills pink, by the
 // desktop's own code, so a skill looks the same on both screens.

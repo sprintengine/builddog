@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { KnowledgeGlyph, iconSize } from "../../components/glyphs";
+import { PrimaryButton } from "../../components/PrimaryButton";
+import { WorkingMark } from "../../components/WorkingMark";
+import { useInSheet } from "../../components/BottomSheet";
 import { SheetOption } from "../../components/SheetOption";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
@@ -153,6 +156,9 @@ export function KnowledgeBasePageView({
   const { colors } = useTheme();
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
+  // On a sheet its words stand under the title; in the "+" they keep the rows' own margin.
+  const flush = useInSheet() ? styles.flush : null;
+  const [saving, setSaving] = useState(false);
   const { loadRepositories } = model;
   useEffect(() => {
     setQuery("");
@@ -160,7 +166,11 @@ export function KnowledgeBasePageView({
     if (page === "repository") loadRepositories();
   }, [page, loadRepositories]);
   const pick = (choice: KnowledgeBaseChoice | null) => {
+    if (saving) return;
+    setSaving(true);
+    setFailed(null);
     void model.set(choice).then((result) => {
+      setSaving(false);
       if (result.ok) onDone();
       else setFailed(words.couldNotSet(result.message));
     });
@@ -174,7 +184,18 @@ export function KnowledgeBasePageView({
   });
   return (
     <View>
-      {failed ? <Text style={styles.note}>{failed}</Text> : null}
+      {page === "kinds" ? <Text style={[styles.note, flush]}>{words.whatItIs}</Text> : null}
+      {saving ? (
+        <View accessibilityLiveRegion="polite" style={[styles.saving, flush]}>
+          <WorkingMark size={12} />
+          <Text style={styles.savingText}>{words.saving}</Text>
+        </View>
+      ) : null}
+      {failed ? (
+        <Text accessibilityRole="alert" style={[styles.note, flush, styles.failed]}>
+          {failed}
+        </Text>
+      ) : null}
       {rows.map((row) =>
         row.kind === "page" ? (
           <SheetOption
@@ -183,12 +204,13 @@ export function KnowledgeBasePageView({
             label={row.label}
             onPress={() => onPage(row.to)}
             opens
-            sub={row.sub}
+            current={row.sub !== undefined}
+            sub={row.sub ?? (row.to === "kinds" ? undefined : words.kindsWhat[row.to])}
           />
         ) : row.kind === "pick" ? (
-          <SheetOption key={row.key} label={row.label} onPress={() => pick(row.choice)} selected={row.selected} />
+          <SheetOption disabled={saving} key={row.key} label={row.label} onPress={() => pick(row.choice)} selected={row.selected} />
         ) : row.kind === "field" ? (
-          <View key={row.key} style={styles.field}>
+          <View key={row.key} style={[styles.field, flush ? styles.fieldFlush : null]}>
             <TextInput
               accessibilityLabel={row.label}
               autoCapitalize="none"
@@ -206,15 +228,16 @@ export function KnowledgeBasePageView({
             />
           </View>
         ) : row.kind === "label" ? (
-          <Text accessibilityRole="header" key={row.key} style={styles.label}>
+          <Text accessibilityRole="header" key={row.key} style={[styles.label, flush]}>
             {row.label}
           </Text>
         ) : (
-          <Text key={row.key} style={styles.note}>
+          <Text key={row.key} style={[styles.note, flush]}>
             {row.label}
           </Text>
         ),
       )}
+      {page === "kinds" && model.refusal ? <PrimaryButton label={words.tryAgain} onPress={model.load} variant="secondary" /> : null}
     </View>
   );
 }
@@ -242,6 +265,11 @@ const createStyles = (theme: Theme) => {
       paddingTop: space.sm,
       paddingBottom: space["2xs"],
     },
+    saving: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
+    savingText: { ...typography.meta, color: colors.textMuted },
+    failed: { color: colors.toneError },
+    flush: { paddingHorizontal: 0 },
+    fieldFlush: { marginHorizontal: 0 },
     note: {
       ...typography.meta,
       color: colors.textSubtle,

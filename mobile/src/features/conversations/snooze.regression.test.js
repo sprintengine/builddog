@@ -77,6 +77,11 @@ test("the wake times on offer are the desktop's, on the calendar of the day they
   assert.equal(presets[3].whenLabel, "9:00 AM");
   assert.equal(presets[4].whenLabel, "Mon 9:00 AM");
 
+  // An hour choice that lands past midnight says which day, so 12:01 AM is not read as today's.
+  const late = resolveSnoozePresets(local(2026, 10, 28, 21, 1));
+  assert.equal(late[0].whenLabel, "10:01 PM");
+  assert.equal(late[1].whenLabel, "Tomorrow, 12:01 AM");
+
   // Evening less than an hour off is not offered as one.
   assert.ok(!resolveSnoozePresets(local(2026, 10, 28, 17, 15)).some((preset) => preset.id === "evening"));
   // On a Sunday, Next week is Tomorrow, and is offered once.
