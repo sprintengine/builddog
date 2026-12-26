@@ -80,6 +80,7 @@ import {
   type AgentLaunchSettings,
 } from '../shared/launch-settings'
 import { errorMessage } from '../shared/errors'
+import { trimMessageText } from '../shared/conversation/messageText'
 
 /** A workspace as the chat launch needs to see it. */
 export type ConversationLaunchWorkspace = {
@@ -925,7 +926,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // off under the id it was meant to go under. One that cannot be written
     // refuses the launch, before anything is made. A scheduled run keeps its
     // own record.
-    const prompt = request.prompt?.trim()
+    const prompt = request.prompt === undefined ? undefined : trimMessageText(request.prompt)
     const firstCommandId =
       request.firstCommandId ??
       (request.launchCommandId ? firstMessageCommandId(request.launchCommandId) : newCommandId())

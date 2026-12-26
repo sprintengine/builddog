@@ -607,6 +607,18 @@ test('a held message for a chat that is gone, or with no words, is refused rathe
   assert.deepEqual(h.scheduled.state().messages, [])
 })
 
+test('a held or scheduled message that is code keeps the indentation of its first line', async () => {
+  const h = harness()
+  await started(h)
+  h.working()
+  const code = '  if (a) {\n    b()\n  }'
+  h.scheduled.hold(CHAT, `\n${code}\n`, 'device-1:cmd-1')
+  h.scheduled.scheduleFrom(CHAT, `\n${code}\n`, h.now() + HOUR, 'device-1:cmd-2')
+  assert.deepEqual(texts(h), [code, code])
+  const update = parseScheduledMessageUpdate({ kind: 'schedule', ...CHAT, text: `${code}\n`, sendAt: 5 })
+  assert.equal(update?.kind === 'schedule' && update.text, code)
+})
+
 test('a held message outlives a restart, still held for the turn', async () => {
   const storage = memoryStorage()
   const first = harness({ storage })

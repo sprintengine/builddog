@@ -460,6 +460,7 @@ import { buildModelGroups } from './agentChat/modelGroups'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 import { customAgentCli } from '../../../../shared/custom-agents'
+import { trimMessageText } from '../../../../shared/conversation/messageText'
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -2086,7 +2087,7 @@ function ConversationChatBodyAt({
       // Answers false when the message is back in the composer, refused.
     ): Promise<boolean> => {
       const metadata = supportsSkills ? requestedMetadata : { ...requestedMetadata, skillIds: [] }
-      const text = message.trim()
+      const text = trimMessageText(message)
       // The files attached by path travel beside the words, as a list: main
       // tells the agent where each is, the bubble draws them as cards, and
       // the text stays what the person typed.
@@ -2443,7 +2444,7 @@ function ConversationChatBodyAt({
   // boundary's; trimming to it is right, hiding the trim is not: the user must
   // know which images did not make the queue.
   const takeDraft = useCallback((): QueuedTurn => {
-    const { turn, dropped } = queueComposerDraft(draft.trim(), attachments, draftMetadata)
+    const { turn, dropped } = queueComposerDraft(trimMessageText(draft), attachments, draftMetadata)
     clearDraft()
     setAttachments([])
     setActionError(queuedDropNotice(dropped))
@@ -2452,7 +2453,7 @@ function ConversationChatBodyAt({
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
       if (waitsForDictation(forceQueue ? 'queue' : 'send')) return false
-      const text = draft.trim()
+      const text = trimMessageText(draft)
       // Typed while a New chat is still setting up, before its first message
       // has gone, or while the machine the chat runs on is not answering:
       // queued, as a reply typed while a turn runs is, and sent once the chat
@@ -3036,7 +3037,7 @@ function ConversationChatBodyAt({
       return
     }
     const metadata = supportsSkills ? turn.metadata : { ...turn.metadata, skillIds: [] }
-    const text = turn.text.trim()
+    const text = trimMessageText(turn.text)
     const files = attachedFilesOf(metadata.files)
     const localTurnId = `user-${userTurns.length}-${Date.now()}`
     setActionError(null)
@@ -3485,7 +3486,7 @@ function ConversationChatBodyAt({
   const failedSend = typeof actionError === 'object' ? (actionError?.retry ?? null) : null
   const retryFailedSend = () => {
     if (!failedSend) return
-    const fromDraft = draft.trim() === failedSend.text
+    const fromDraft = trimMessageText(draft) === failedSend.text
     // Put back ahead of what was typed since, it goes out from here once, and
     // the typed rest stays; left in, the next Enter sent it a second time.
     const rest = fromDraft ? null : draftAfterRetried(draft, failedSend.text)
@@ -5295,7 +5296,7 @@ function ConversationChatBodyAt({
       setActionError(appCopy.panels.agentChatView.aScheduledMessageCarriesTextOrSendNow)
       return
     }
-    const text = draft.trim()
+    const text = trimMessageText(draft)
     if (!text) return
     if (sendAt <= Date.now()) {
       setActionError(appCopy.panels.agentChatView.thatTimeHasPassedPick)

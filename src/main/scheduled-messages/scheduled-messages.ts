@@ -27,6 +27,7 @@ import {
 } from '../../shared/scheduled-messages'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
+import { trimMessageText } from '../../shared/conversation/messageText'
 
 // Messages a person scheduled into an open chat, sent when their time comes.
 //
@@ -667,7 +668,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     byPerson = true,
     held: CallerLimit = {},
   ): ScheduledMessageHoldResult {
-    const text = input.trim()
+    const text = trimMessageText(input)
     const carried = carrying && carriesOf(carrying) ? carrying : undefined
     // Pictures, files, skills or mentions are a message without words, as a
     // send takes one.
@@ -761,7 +762,7 @@ export function createScheduledMessages(deps: ScheduledMessagesDeps): ScheduledM
     // The same command again is the same message, still waiting or gone.
     const known = heldFrom(source)
     if (known !== null) return { ok: true, id: known }
-    const text = input.trim()
+    const text = trimMessageText(input)
     if (!text) return { ok: false, reason: copy.main.scheduledMessages.scheduledMessages.aScheduledMessageNeedsWords }
     if (text.length > MAX_SCHEDULED_MESSAGE_LENGTH)
       return {

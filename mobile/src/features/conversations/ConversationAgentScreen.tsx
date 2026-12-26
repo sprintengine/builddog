@@ -32,6 +32,7 @@ import { toolDetailChat } from "./toolOutput";
 import { chatThreadCli } from "./launchLogic";
 import { useLiveConversation, type LiveConversationKey } from "./liveConversation";
 import { copy } from "../../../../src/shared/copy";
+import { trimMessageText } from "../../../../src/shared/conversation/messageText";
 
 /**
  * One agent's own thread: what it was sent to do, how it is doing, what it is
@@ -314,7 +315,7 @@ function AgentMessageBox({ live, onSend }: { live: boolean; onSend: (message: st
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const send = async () => {
-    const message = draft.trim();
+    const message = trimMessageText(draft);
     if (!message || sending) return;
     setSending(true);
     if (await onSend(message)) setDraft("");

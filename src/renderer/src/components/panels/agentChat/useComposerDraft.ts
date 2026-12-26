@@ -12,6 +12,7 @@ import { restoreRefusedText } from './composerQueue'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { copy } from '../../../../../shared/copy'
+import { trimMessageText } from '../../../../../shared/conversation/messageText'
 
 type DraftValue = Omit<ComposerDraft, 'updatedAt'>
 export type ComposerDraftMetadata = Pick<DraftValue, 'skillIds' | 'mentions' | 'files'>
@@ -48,7 +49,7 @@ export function keptPictures(pictures: readonly ConversationImageAttachment[], r
 
 function pendingRecord(input: DraftSendInput): PendingComposerSend {
   return {
-    text: input.message.trim(),
+    text: trimMessageText(input.message),
     skillIds: input.metadata.skillIds,
     mentions: input.metadata.mentions,
     files: input.metadata.files,
@@ -179,7 +180,7 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
     (input: DraftSendInput): symbol => {
       const snapshot = values.current.get(key) ?? initial
       // A queued message is not the user's newer draft.
-      const takesDraft = input.fromDraft && snapshot.text.trim() === input.message.trim()
+      const takesDraft = input.fromDraft && trimMessageText(snapshot.text) === trimMessageText(input.message)
       const token = Symbol('draft-send')
       pending.current.set(key, { token, snapshot: takesDraft ? snapshot : null, commandId: input.commandId })
       sendsOut.add(input.commandId)
@@ -281,7 +282,7 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
   const commandIdFor = useCallback(
     (message: string): string => {
       const given = store.getState().readSend(chat, agentId)
-      if (given?.restored && given.text === message.trim()) return given.commandId
+      if (given?.restored && given.text === trimMessageText(message)) return given.commandId
       return crypto.randomUUID()
     },
     [store, chat, agentId],

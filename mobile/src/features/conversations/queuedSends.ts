@@ -4,6 +4,7 @@ import type {
 } from "../../../../packages/conversation-protocol/src/public";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { copy } from "../../../../src/shared/copy";
+import { trimMessageText } from "../../../../src/shared/conversation/messageText";
 
 // Where a message queued behind a running turn waits, and what the queued
 // bubble over the transcript's foot shows.
@@ -214,7 +215,7 @@ export function heldMove(
  * held were joined, a line apiece, and may still be waiting so.
  */
 export function heldByDesktop(messages: readonly ConversationQueuedMessage[], text: string): boolean {
-  const words = text.trim();
+  const words = trimMessageText(text);
   if (!words) return true;
   return messages.some((message) => `\n${message.text}\n`.includes(`\n${words}\n`));
 }

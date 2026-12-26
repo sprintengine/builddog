@@ -1721,7 +1721,7 @@ test('AgentChatView', async () => {
   )
   assert.match(
     chatViewSource,
-    /\} = queueComposerDraft\(draft\.trim\(\), attachments, draftMetadata\)[^}]*?setActionError\(queuedDropNotice\(dropped\)\)/,
+    /\} = queueComposerDraft\(trimMessageText\(draft\), attachments, draftMetadata\)[^}]*?setActionError\(queuedDropNotice\(dropped\)\)/,
     'a queued message that hit the cap tells the user, instead of trimming in silence',
   )
 

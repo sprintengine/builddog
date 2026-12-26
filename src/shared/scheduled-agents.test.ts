@@ -29,7 +29,7 @@ test('a draft is trimmed and its attachments deduplicated', () => {
   assert.deepEqual(validated, {
     ok: true,
     draft: {
-      prompt: 'Triage the new issues.\nThen post a summary.',
+      prompt: '  Triage the new issues.\nThen post a summary.',
       schedule: { cron: '0 9 * * 1-5', timezone: 'Europe/Dublin' },
       folderPath: '/Users/dev/acme',
       hostId: null,

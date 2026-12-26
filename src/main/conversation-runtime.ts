@@ -262,6 +262,7 @@ import {
   type ChatExtensionContributions,
 } from '../server/extensions/agent-contributions/projection'
 import { studioPlatform } from '../server/platform/platform'
+import { trimMessageText } from '../shared/conversation/messageText'
 
 // The extensions' servers and then the person's own, leaving out any of the
 // person's that has the name of an extension's server.
@@ -1680,7 +1681,7 @@ export class ConversationRuntime {
     // in front of the agent as the person's own. Its tokens are taken apart
     // here, before the message is recorded, so that neither the agent, nor the
     // history, nor a view of the chat reads them as quotes.
-    const typedMessage = plainLineBreaks(input.message).trim()
+    const typedMessage = trimMessageText(plainLineBreaks(input.message))
     const message = sent.typed ? typedMessage : defangQuoteSyntax(typedMessage)
     const attachments = input.attachments ?? []
     // Read again here: a send reaches this from the IPC, the Studio protocol
@@ -3117,7 +3118,7 @@ export class ConversationRuntime {
       return { ok: false, message: copy.main.conversationRuntime.thisChatCannotPassA }
     const taskId = [...session.subagentLanes].find(([, toolUseId]) => toolUseId === input.toolUseId)?.[0]
     if (!taskId) return { ok: false, message: copy.main.conversationRuntime.thatAgentCannotBeReached }
-    const words = plainLineBreaks(input.message).trim()
+    const words = trimMessageText(plainLineBreaks(input.message))
     if (!words) return { ok: false, message: copy.main.conversationRuntime.conversationTurnMessageIsRequired }
     adapter.expectSubagentMessage(session.sessionId, taskId)
     return this.sendTurn({

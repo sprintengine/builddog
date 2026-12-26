@@ -9,6 +9,7 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import type { MachineColour, MachineKind } from './agent-settings.js'
+import { trimMessageText } from '../../conversation-protocol/src/public.js'
 import { STUDIO_CHAT_STORES_CAPABILITY } from './handshake.js'
 
 // What a Studio keeps beside its chats, for every chat at once: the usage
@@ -578,7 +579,7 @@ function time(value: unknown): value is number {
 /** A message's words, trimmed, or null for none or too many. */
 function words(value: unknown): string | null {
   if (typeof value !== 'string') return null
-  const text = value.trim()
+  const text = trimMessageText(value)
   return text && text.length <= MAX_SCHEDULED_MESSAGE_LENGTH ? text : null
 }
 

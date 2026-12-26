@@ -267,6 +267,7 @@ import { copy as appCopy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
 import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
+import { trimMessageText } from '../../../../../shared/conversation/messageText'
 
 const panelWords = appCopy.workspace.agentComposer.newAgentPanel
 
@@ -2241,7 +2242,7 @@ export default function NewAgentPanel({
   // missing is said here, and the answer is then null.
   const scheduleReady = (text: string): { prompt: string; confirm: ConversationConfirm & { cli: AgentCli } } | null => {
     // The pictures and files go with it as attachments, never typed into its words.
-    const body = text.trim()
+    const body = trimMessageText(text)
     if (!body) {
       warn(panelWords.sayWhatItShouldDo, panelWords.eachRunStartsFromThis)
       promptRef.current?.focus()
@@ -2503,7 +2504,7 @@ export default function NewAgentPanel({
   // are that machine's own, picked from its list: it installs and runs them.
   const remoteLaunchOf = (text: string, confirm: ConversationConfirm) => ({
     ...(launchOpenLayout ? { openLayout: launchOpenLayout } : {}),
-    prompt: text.trim(),
+    prompt: trimMessageText(text),
     cli: confirm.cli,
     cliModel: confirm.model ?? null,
     permissionPreset: effectivePreset,
@@ -2667,7 +2668,7 @@ export default function NewAgentPanel({
     // sees this computer's drives (`C:\…` is `/mnt/c/…` there); a chat's
     // images are read here, so they keep this computer's spelling.
     const spell = (path: string) => (isWslHostId(hostId) && isWindowsPath(path) ? toWslPath(path) : path)
-    const words = [text.trim(), ...(asImages ? [] : imagePaths.map((path) => quotePath(spell(path))))]
+    const words = [trimMessageText(text), ...(asImages ? [] : imagePaths.map((path) => quotePath(spell(path))))]
       .filter(Boolean)
       .join(' ')
     // A chat on this computer sends its files beside the words, as its first
