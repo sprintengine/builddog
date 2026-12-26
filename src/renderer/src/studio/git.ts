@@ -25,6 +25,7 @@ import {
   type GitResetMode,
   type GitStashListSnapshot,
   type GitStatusSnapshot,
+  type GitWorkingChat,
   type GitWorktreeListSnapshot,
   type GitWorktreeOperationResult,
   type CliToolCheck,
@@ -102,6 +103,8 @@ export type GitApi = {
   pullGitBranchWithStash(repoRoot: string, actionId?: string): Promise<GitCommandResult>
   /** False when the action has finished, or is past where it can be stopped. */
   stopGitAction(repoRoot: string, actionId: string): Promise<boolean>
+  /** The chats working in this checkout now, asked of the machine that has it. */
+  getGitWorkingChats(repoRoot: string): Promise<GitWorkingChat[]>
   switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult>
   mergeGitRef(repoRoot: string, ref: string): Promise<GitCommandResult>
   rebaseGitBranch(repoRoot: string, ontoRef: string): Promise<GitCommandResult>
@@ -257,6 +260,7 @@ export const gitApi: GitApi = {
   pullGitBranchWithStash: (repoRoot, actionId) =>
     act('git.pullWithStash', { repoRoot, ...(actionId ? { actionId } : {}) }),
   stopGitAction: async (repoRoot, actionId) => (await act('git.stopAction', { repoRoot, actionId })).stopping,
+  getGitWorkingChats: async (repoRoot) => (await call('git.workingChats', { repoRoot })).chats,
   switchGitBranch: (repoRoot, branch) => act('git.switchBranch', { repoRoot, branch }),
   mergeGitRef: (repoRoot, ref) => act('git.mergeRef', { repoRoot, ref }),
   rebaseGitBranch: (repoRoot, onto) => act('git.rebase', { repoRoot, onto }),

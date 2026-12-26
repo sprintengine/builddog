@@ -8624,6 +8624,16 @@ export const en = {
     },
     // src/renderer/src/components/panels/GitPanel.tsx
     gitPanel: {
+      chatsAreWorkingHere: (count: number) =>
+        count === 1 ? 'A chat is working in this folder' : `${count} chats are working in this folder`,
+      filesMoveUnderThem: (step: 'switch' | 'pull', names: readonly string[]) => {
+        const shown = names.slice(0, 3).map((name) => `“${name}”`)
+        const more = names.length - shown.length
+        const all = more > 0 ? [...shown, `${more} more`] : shown
+        const who = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0]
+        return `${who} ${names.length === 1 ? 'is' : 'are'} in the middle of a task. ${step === 'pull' ? 'Pulling' : 'Switching branch'} changes the files ${names.length === 1 ? 'it is' : 'they are'} working on. You can wait until ${names.length === 1 ? 'it has' : 'they have'} finished.`
+      },
+      pullAnyway: 'Pull anyway',
       stop: 'Stop',
       stopping: 'Stopping…',
       tooLateToStop: 'It’s too late to stop: Git is already updating your files. It will finish in a moment.',

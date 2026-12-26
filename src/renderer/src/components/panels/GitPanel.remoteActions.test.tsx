@@ -6,13 +6,14 @@ import { test } from 'vitest'
 
 import { copy } from '../../../../shared/copy'
 
-// A push waits on a remote, a sign-in or the repository's own checks, and the
+// What the pane does around a push and a pull. A push waits on a remote, a sign-in or the repository's own checks, and the
 // pane is held while it does. The strip that says "Pushing…" carries its Stop.
 
 const REPO = '/Users/dev/app'
 let endPush: (result: unknown) => void = () => {}
 let pushId: string | undefined
 const stops: string[] = []
+let pulls = 0
 const answers: Record<string, unknown> = {
   platform: 'linux',
   getGitRepoRoot: async (path: string) => path,
@@ -22,7 +23,7 @@ const answers: Record<string, unknown> = {
   getGitBranches: async () => ({
     current: 'main',
     ahead: 1,
-    behind: 0,
+    behind: 2,
     branches: [{ name: 'main', current: true, upstream: 'origin/main' }],
   }),
   listGitStashes: async (repoRoot: string) => ({ repoRoot, stashes: [], updatedAt: 1 }),
@@ -31,6 +32,11 @@ const answers: Record<string, unknown> = {
   pushGitBranch: (_repoRoot: string, actionId?: string) => {
     pushId = actionId
     return new Promise((resolve) => (endPush = resolve))
+  },
+  getGitWorkingChats: async () => [{ workspaceId: 'w2', name: 'Fix the build' }],
+  pullGitBranchWithStash: async () => {
+    pulls += 1
+    return { ok: true, stdout: '', stderr: '', message: null }
   },
   stopGitAction: async (_repoRoot: string, actionId: string) => {
     stops.push(actionId)
@@ -66,25 +72,36 @@ const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 30))))
 
-test('a push under way can be stopped, and the pane is usable again when it has ended', async () => {
+async function open() {
   useWorkspaceStore.setState({ workspaces: [{ id: 'w1', name: 'App', mode: 'standard', folderPath: REPO }] as never })
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
-  const button = (name: string) =>
-    [...host.querySelectorAll('button')].find(
-      (entry) => entry.getAttribute('aria-label') === name || entry.textContent === name,
-    )
-  const words = copy.panels.gitPanel
-  try {
-    await act(async () =>
-      root.render(
-        <ConfirmDialogProvider>
-          <GitPanel workspaceId="w1" />
-        </ConfirmDialogProvider>,
+  await act(async () =>
+    root.render(
+      <ConfirmDialogProvider>
+        <GitPanel workspaceId="w1" />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  await settle()
+  return {
+    host,
+    button: (name: string) =>
+      [...document.querySelectorAll('button')].find(
+        (entry) => entry.getAttribute('aria-label') === name || entry.textContent === name,
       ),
-    )
-    await settle()
+    close: () => {
+      act(() => root.unmount())
+      host.remove()
+    },
+  }
+}
+const words = copy.panels.gitPanel
+
+test('a push under way can be stopped, and the pane is usable again when it has ended', async () => {
+  const { host, button, close } = await open()
+  try {
     const push = button(words.pushCommit2(1, ''))!
     await act(async () => push.click())
     assert.equal(push.disabled, true, 'the pane is held while it pushes')
@@ -100,7 +117,28 @@ test('a push under way can be stopped, and the pane is usable again when it has 
     assert.equal(host.querySelector('[role="status"]')?.textContent, 'Push stopped.')
     assert.equal(push.disabled, false)
   } finally {
-    act(() => root.unmount())
-    host.remove()
+    close()
+  }
+})
+
+test('a pull asks first, by name, when a chat is working in the folder', async () => {
+  const { button, close } = await open()
+  const pull = () => button(words.pullCommit2(2, 's'))!
+  try {
+    await act(async () => pull().click())
+    await settle()
+    assert.match(document.body.textContent ?? '', /“Fix the build” is in the middle of a task/)
+    assert.equal(pulls, 0)
+    await act(async () => button('Cancel')!.click())
+    await settle()
+    assert.equal(pulls, 0, 'nothing moved')
+
+    await act(async () => pull().click())
+    await settle()
+    await act(async () => button(words.pullAnyway)!.click())
+    await settle()
+    assert.equal(pulls, 1)
+  } finally {
+    close()
   }
 })

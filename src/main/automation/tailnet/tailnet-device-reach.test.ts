@@ -639,6 +639,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'git.renameChangelist',
           'git.deleteChangelist',
           'git.moveChangelistPaths',
+          'git.workingChats',
           'git.revertPaths',
           'git.push',
           'git.fetch',

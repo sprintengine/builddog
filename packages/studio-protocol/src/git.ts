@@ -31,6 +31,7 @@ import type {
   GitResetMode,
   GitStashListSnapshot,
   GitStatusSnapshot,
+  GitWorkingChat,
   GitWorktreeListSnapshot,
   GitWorktreeOperationResult,
   HostGhStatus,
@@ -98,6 +99,12 @@ export type StudioGitMethodMap = {
   'git.changelists': Read<Repo, { changelists: Changelist[] }>
   /** `git diff` of these paths as text, staged with `cached`. */
   'git.createPatch': Read<Repo & { paths: string[]; cached?: boolean }, GitPatchResult>
+
+  /**
+   * The chats whose agent is working in this checkout now, by name: what is
+   * asked about before a branch switch or a pull moves the files under them.
+   */
+  'git.workingChats': Read<Repo, { chats: GitWorkingChat[] }>
 
   'git.stage': Write<Repo & { paths: string[] }, GitCommandResult>
   'git.unstage': Write<Repo & { paths: string[] }, GitCommandResult>
@@ -395,6 +402,7 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.deleteChangelist': { ...writing, params: commanded(shaped({ repoRoot: REPO, id: LIST_ID })) },
   'git.moveChangelistPaths': { ...writing, params: commanded(shaped({ repoRoot: REPO, id: LIST_ID, paths: PATHS })) },
 
+  'git.workingChats': { ...owners(MOVES_WORK, 'files:read', false), params: repo },
   'git.revertPaths': { ...owners(MOVES_WORK), params: commanded(shaped({ repoRoot: REPO, paths: PATHS })) },
   'git.push': { ...owners(USES_REMOTE), params: commanded(stoppable) },
   'git.fetch': { ...owners(USES_REMOTE), params: commanded(stoppable) },

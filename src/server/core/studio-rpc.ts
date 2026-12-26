@@ -27,6 +27,8 @@ import type { GitHubTokenStore } from '../../main/github-token-store'
 import { createStudioDiscovery } from './studio-discovery'
 import { backgroundWorkOf } from './background-work'
 import { applyGatewayLaunchTokenChanges } from './gateway-launch-tokens'
+import { resolveCheckoutForCwd } from '../../main/checkout-resolve'
+import { chatsWorkingIn } from '../git/working-chats'
 import { chatsAreWorking } from './chats-working'
 import type { StudioUpdates } from '../update/studio-updates'
 import type { SignIns } from '../machine/machine-sign-in'
@@ -297,6 +299,17 @@ export function createStudioRpc(
     git: createStudioGit({
       dataDir: () => core.platform.paths.dataDir(),
       ...(options.githubTokens ? { githubTokens: options.githubTokens } : {}),
+      workingChats: (repoRoot) =>
+        chatsWorkingIn(repoRoot, {
+          sessions: () => {
+            const listed = core.conversations.listSessions()
+            return listed.ok ? listed.sessions : []
+          },
+          sessionFolder: (sessionId) => core.conversations.sessionWorkspaceRoot(sessionId),
+          terminals: () => core.agentTerminals?.runtime.sessions.listTerminals() ?? [],
+          record: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId),
+          resolveCheckout: resolveCheckoutForCwd,
+        }),
     }),
     // The worktrees its agents run in, from the pool this core keeps, and
     // deleting settled chats, whose worktrees go back to it.

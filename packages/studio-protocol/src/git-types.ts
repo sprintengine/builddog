@@ -524,6 +524,9 @@ export type GitCommandResult = {
   stopped?: boolean
 }
 
+/** A chat whose agent is at work in a checkout, named as the chat list names it. */
+export type GitWorkingChat = { workspaceId: string; name: string }
+
 export type GitWorktreeEntry = {
   path: string
   head: string | null

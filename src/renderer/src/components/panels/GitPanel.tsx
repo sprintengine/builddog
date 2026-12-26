@@ -879,6 +879,31 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     }
   }
 
+  /**
+   * A branch switch or a pull changes the files in the folder, under any chat
+   * that is part-way through its work there. Its server says which those are,
+   * and the person says whether to go on. Not knowing is not a reason to stop.
+   */
+  const mayMoveFiles = async (step: 'switch' | 'pull'): Promise<boolean> => {
+    if (!repoRoot) return false
+    const chats = await gitApi.getGitWorkingChats(repoRoot).catch(() => [])
+    if (chats.length === 0) return true
+    return dialog.confirm({
+      title: appCopy.panels.gitPanel.chatsAreWorkingHere(chats.length),
+      body: (
+        <>
+          {appCopy.panels.gitPanel.filesMoveUnderThem(
+            step,
+            chats.map((chat) => chat.name),
+          )}
+          {scopePathLine}
+        </>
+      ),
+      confirmLabel: step === 'pull' ? appCopy.panels.gitPanel.pullAnyway : appCopy.panels.gitPanel.switchAnyway,
+      tone: 'danger',
+    })
+  }
+
   const stagePaths = (paths: string[]) =>
     runAction(
       appCopy.panels.gitPanel.stagingFiles,
@@ -1629,7 +1654,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   }
 
   const handlePull = async () => {
-    if (!repoRoot) return
+    if (busy || !repoRoot || !(await mayMoveFiles('pull'))) return
     await runRemoteAction(
       appCopy.panels.gitPanel.pulling,
       gitApi.pullGitBranchWithStash,
@@ -1743,6 +1768,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         return
       }
     }
+    if (!(await mayMoveFiles('switch'))) return
     await runAction(
       appCopy.panels.gitPanel.switchingBranch,
       () => gitApi.switchGitBranch(repoRoot, branchName),

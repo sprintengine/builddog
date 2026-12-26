@@ -147,6 +147,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.moveChangelistPaths': ({ repoRoot, id, paths }) =>
       changed(repoRoot, moveGitChangelistPaths(store(), repoRoot, id, paths)),
 
+    'git.workingChats': async ({ repoRoot }) => ({ chats: (await options.workingChats?.(repoRoot)) ?? [] }),
     'git.revertPaths': ({ repoRoot, paths }) => revertGitPaths(repoRoot, paths),
     'git.push': ({ repoRoot, actionId }) => remoteActions.run(actionId, (stop) => pushGitBranch(repoRoot, stop)),
     'git.fetch': ({ repoRoot, actionId }) => remoteActions.run(actionId, (stop) => fetchGitRemotes(repoRoot, stop)),
