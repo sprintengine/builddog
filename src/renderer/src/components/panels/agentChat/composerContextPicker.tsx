@@ -96,7 +96,15 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
   useEffect(() => {
     let cancelled = false
     let started = false
-    setState({ rows: [], loading: Boolean(searchable && query?.trim()), error: null })
+    const searches = Boolean(searchable && query?.trim())
+    // What the last search found and this one matches too stays listed until
+    // this one answers: emptied at every letter, the list blinked, and an
+    // Enter pressed between two answers had nothing to pick.
+    setState((last) => ({
+      rows: searches && query ? rankMentionCandidates(last.rows, query, 50) : [],
+      loading: searches,
+      error: null,
+    }))
     if (!searchable || query === null || !query.trim()) return
     const timer = window.setTimeout(() => {
       started = true
@@ -194,7 +202,16 @@ export const RemoteInlineSkillPicker = forwardRef<
   )
 })
 
+/** The `@` and `#` list, which can also take an Enter that its search has not answered yet. */
+type MentionPickerHandle = InlineSkillPickerHandle & {
+  /** Keeps an Enter until the search answers: it picks what is found, or `send` runs when nothing is. False when no search is out. */
+  holdEnter?: (send: () => void) => boolean
+}
+
 type MentionRow = { file: ConversationMentionRef } | { reference: ReferenceRow }
+
+const mentionRowKey = (row: MentionRow): string =>
+  'file' in row ? `${row.file.kind}:${row.file.path}` : row.reference.key
 
 // With chats or models in the list too, the files give them room.
 const FILES_BESIDE_REFERENCES = 8
@@ -208,7 +225,7 @@ function ReferenceMark({ mark }: { mark: ReferenceRow['mark'] }) {
 }
 
 const InlineMentionPicker = forwardRef<
-  InlineSkillPickerHandle,
+  MentionPickerHandle,
   {
     workspaceRoot: string | null
     query: string
@@ -228,10 +245,10 @@ const InlineMentionPicker = forwardRef<
   ref,
 ) {
   const { rows: found, loading, error } = useFileMentionSearch(workspaceRoot, files ? query : null)
-  // Nothing is listed until the files are in: rows that arrive above the
-  // highlighted one would change what Enter picks.
+  // Nothing is listed until there are files to list first: rows that arrive
+  // above the highlighted one would change what Enter picks.
   const rows = useMemo((): MentionRow[] => {
-    if (loading) return []
+    if (loading && found.length === 0) return []
     const matched = references.flatMap((kind) =>
       matchReferences(kind, query, files ? REFERENCES_PER_KIND : REFERENCES_ALONE),
     )
@@ -244,19 +261,38 @@ const InlineMentionPicker = forwardRef<
     (row: MentionRow) => ('file' in row ? onPickFile(row.file) : onPickReference(row.reference)),
     [onPickFile, onPickReference],
   )
-  const [activeIndex, setActiveIndex] = useState(0)
+  // The row the person moved to, by name: it keeps the highlight when the
+  // search answers with rows above it. With none, the first row has it.
+  const [activeKey, setActiveKey] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
-  const active = Math.min(activeIndex, Math.max(0, rows.length - 1))
-  useEffect(() => setActiveIndex(0), [query])
+  const active = Math.max(
+    0,
+    rows.findIndex((row) => mentionRowKey(row) === activeKey),
+  )
+  const heldEnter = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    setActiveKey(null)
+    // Typed on since: that Enter was for the words as they were.
+    heldEnter.current = null
+  }, [query])
   useEffect(() => {
     listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [active])
+  useEffect(() => {
+    const send = heldEnter.current
+    if (!send || loading) return
+    heldEnter.current = null
+    const row = rows[active]
+    if (row) onPick(row)
+    else send()
+  }, [loading, rows, active, onPick])
   useImperativeHandle(
     ref,
     () => ({
       moveSelection(delta) {
-        setActiveIndex((current) => Math.max(0, Math.min(rows.length - 1, current + delta)))
+        const row = rows[Math.max(0, Math.min(rows.length - 1, active + delta))]
+        if (row) setActiveKey(mentionRowKey(row))
         return rows.length > 0
       },
       pickActive() {
@@ -266,8 +302,13 @@ const InlineMentionPicker = forwardRef<
         return true
       },
       matchCount: () => rows.length,
+      holdEnter(send) {
+        if (!loading) return false
+        heldEnter.current = send
+        return true
+      },
     }),
-    [active, onPick, rows],
+    [active, loading, onPick, rows],
   )
   return (
     <div className="pointer-events-none absolute inset-0 flex">
@@ -285,7 +326,7 @@ const InlineMentionPicker = forwardRef<
         surfaceClassName="w-[var(--popover-trigger-width)]"
       >
         <ScrollArea ref={listRef} id={listId} className="max-h-64 py-1">
-          {loading || rows.length === 0 ? (
+          {rows.length === 0 ? (
             <p role="status" className="px-3 py-2 text-meta text-[color:var(--text-muted)]">
               {error ?? (loading ? copy.panels.agentChat.composerContextPicker.searchingFiles : empty)}
             </p>
@@ -298,12 +339,12 @@ const InlineMentionPicker = forwardRef<
               (file?.kind === 'folder' ? copy.panels.agentChat.composerContextPicker.folder : undefined)
             return (
               <MenuOption
-                key={file ? `${file.kind}:${file.path}` : reference!.key}
+                key={mentionRowKey(row)}
                 role="option"
                 selected={index === active}
                 tabIndex={-1}
                 onPointerDown={(event) => event.preventDefault()}
-                onMouseMove={() => setActiveIndex(index)}
+                onMouseMove={() => setActiveKey(mentionRowKey(row))}
                 onClick={() => onPick(row)}
                 icon={reference ? <ReferenceMark mark={reference.mark} /> : undefined}
                 trailing={trailing}
@@ -340,6 +381,7 @@ export function useComposerContextPicker({
   onPickMention,
   onPickReference,
   onPickCommand,
+  onSend,
 }: {
   workspaceRoot: string | null
   draft: string
@@ -358,6 +400,8 @@ export function useComposerContextPicker({
   onPickMention: (mention: ConversationMentionRef, range: TriggerRange) => void
   onPickReference?: (reference: ReferenceRow, range: TriggerRange) => void
   onPickCommand?: (command: ConversationCommand, range: TriggerRange) => void
+  /** Send the draft, for an Enter that waited on a file search which then found nothing. */
+  onSend?: (how: { primary: boolean }) => void
 }) {
   const detected = useMemo(() => detectComposerTrigger(draft, caret), [draft, caret])
   // A dismissal is remembered by where the token starts, not by what it
@@ -389,7 +433,9 @@ export function useComposerContextPicker({
           : [references.chats],
     [trigger?.kind, mentionQuery, references.pullRequests, references.chats, references.models],
   )
-  const pickerRef = useRef<InlineSkillPickerHandle>(null)
+  const pickerRef = useRef<MentionPickerHandle>(null)
+  const onSendRef = useRef(onSend)
+  onSendRef.current = onSend
   const dismiss = useCallback(() => setDismissedKey(tokenKey), [tokenKey])
 
   // The command menu's rows and highlight live here rather than inside the
@@ -433,6 +479,7 @@ export function useComposerContextPicker({
       // With no command matching, Enter sends what was typed — `/foo bar` for
       // a command the list does not know still reaches the CLI.
       const commands = trigger.kind === 'slash'
+      const primary = event.metaKey || event.ctrlKey
       const picker = pickerRef.current
       const count = commands ? commandRows.length : (picker?.matchCount() ?? 0)
       const highlighted = count > 0
@@ -446,6 +493,16 @@ export function useComposerContextPicker({
       } else if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && highlighted) {
         if (commands) pickCommand(commandRows[activeCommand])
         else if (!picker?.pickActive()) return false
+      } else if (
+        // The file search is still out, so it is not known yet whether the
+        // Enter picks a file or sends: it waits for the answer.
+        event.key === 'Enter' &&
+        !event.shiftKey &&
+        !event.altKey &&
+        onSendRef.current &&
+        picker?.holdEnter?.(() => onSendRef.current?.({ primary }))
+      ) {
+        // Held; nothing more to do until the search answers.
       } else return false
       event.preventDefault()
       event.stopPropagation()

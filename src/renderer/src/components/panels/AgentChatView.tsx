@@ -4511,6 +4511,10 @@ function ConversationChatBodyAt({
           onOpen: conversationCommands.refreshIfStale,
         }
       : null,
+    onSend: ({ primary }) => {
+      if (primary) commitComposerNow()
+      else submitComposer()
+    },
     onPickCommand: (command, range) => {
       // Studio's own commands act here and leave nothing to send. `/model`
       // leaves focus to the picker it opens, so its token goes without the
