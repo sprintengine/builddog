@@ -29,23 +29,35 @@ export function commandSourceLabel(source: ConversationCommand['source'], cliLab
 // description match, so typing a command's name never loses it to a command
 // that merely mentions the word; within names, the closer the match the
 // earlier the row.
+const WORD_START_SCORE = 2
 function nameScore(name: string, query: string): number | null {
   if (name === query) return 0
   if (name.startsWith(query)) return 1
   for (let index = name.indexOf(query); index > 0; index = name.indexOf(query, index + 1))
-    if (/[-_:.]/u.test(name[index - 1])) return 2
+    if (/[-_:.]/u.test(name[index - 1])) return WORD_START_SCORE
   if (name.includes(query)) return 3
   let next = 0
   for (const character of name) if (character === query[next]) next++
   return next === query.length ? 4 : null
 }
 
-function commandScore(command: ConversationCommand, query: string): number | null {
+const commandNeedle = (query: string): string => query.trim().toLowerCase().replace(/^\//u, '')
+
+/** The best of its name and aliases, or null where none of them matches. */
+function bestNameScore(command: ConversationCommand, query: string): number | null {
   let best: number | null = null
   for (const name of [command.name, ...(command.aliases ?? [])]) {
     const score = nameScore(name.toLowerCase(), query)
     if (score !== null && (best === null || score < best)) best = score
   }
+  return best
+}
+
+const startsAWord = (command: ConversationCommand, query: string): boolean =>
+  (bestNameScore(command, query) ?? Infinity) <= WORD_START_SCORE
+
+function commandScore(command: ConversationCommand, query: string): number | null {
+  const best = bestNameScore(command, query)
   if (best !== null) return best
   return command.description?.toLowerCase().includes(query) ? 5 : null
 }
@@ -60,7 +72,7 @@ export function rankConversationCommands(
   commands: readonly ConversationCommand[],
   query: string,
 ): ConversationCommand[] {
-  const needle = query.trim().toLowerCase().replace(/^\//u, '')
+  const needle = commandNeedle(query)
   return commands
     .map((command) => ({ command, score: needle ? commandScore(command, needle) : 0 }))
     .filter((entry): entry is { command: ConversationCommand; score: number } => entry.score !== null)
@@ -134,6 +146,10 @@ const inSkillsGroup = (row: SlashMenuRow | undefined): boolean =>
  * each group best match first. While a query is typed the group with the best
  * match leads, so Enter still picks the closest name. A skill that the CLI
  * lists itself is its own `/name` row and is not listed twice.
+ *
+ * Later in a message a `/word` is as likely a path (`look in /tmp`), and Enter
+ * there has to send it. So only a name that a word of it starts is listed, not
+ * one that merely holds the letters (`template`) or mentions them.
  */
 export function slashMenuRows(
   commands: readonly ConversationCommand[],
@@ -148,8 +164,12 @@ export function slashMenuRows(
     if (listed.has(skill.id.toLowerCase()) || listed.has(skill.name.toLowerCase())) continue
     attachable.set({ name: skill.name, aliases: [skill.id], description: skill.description, source: 'skill' }, skill)
   }
-  const offered = opensMessage ? commands : commands.filter(commandWorksMidMessage)
-  const ranked = rankConversationCommands([...offered, ...attachable.keys()], query).map((command): SlashMenuRow => {
+  const all = [...commands, ...attachable.keys()]
+  const needle = commandNeedle(query)
+  const offered = opensMessage
+    ? all
+    : all.filter((command) => commandWorksMidMessage(command) && (!needle || startsAWord(command, needle)))
+  const ranked = rankConversationCommands(offered, query).map((command): SlashMenuRow => {
     const skill = attachable.get(command)
     return skill
       ? { kind: 'skill', key: `attach:${skill.id}`, skill }
