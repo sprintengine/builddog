@@ -42,6 +42,14 @@ import {
   heldSendLanded,
 } from "../features/conversations/sendRules";
 import { queuedSendStale, turnEndedSince } from "../features/conversations/queuedSends";
+import {
+  markUploadsSpent,
+  rememberUpload,
+  uploadedAgain,
+  uploadSource,
+  uploadsNeedAnother,
+  type UploadPurpose,
+} from "../features/conversations/uploadSources";
 import { REAL_BACKGROUND_MS } from "../components/appForeground";
 import {
   DESKTOP_STUDIO_OUTDATED,
@@ -436,8 +444,8 @@ export function createDesktopConversationsApi(
         : [];
     },
     open: (key, afterSeq, handlers, options) => openStream({ key, afterSeq, handlers, options, studio, now, target }),
-    uploadImage: async (file) => upload(await studio(), file, "picture"),
-    uploadFile: async (file) => upload(await studio(), file, "attachment"),
+    uploadImage: async (file) => upload(await studio(), file, "picture", now()),
+    uploadFile: async (file) => upload(await studio(), file, "attachment", now()),
     picture: (ref) => picture(target, studio, ref),
     fileView: (ref) => fileView(studio, ref),
     linkedFile: (path) => linkedFile(studio, path),
@@ -638,12 +646,19 @@ function openStream(input: {
   // Sends already offered a second time after the desktop lost the session
   // they went to: once, never twice.
   const resentAfterLostSession = new Set<string>();
+  // Sends whose photos and files are being uploaded again, because the desktop
+  // let go of the first ones: not offered until they are there.
+  const restaging = new Set<string>();
+  // Sends uploaded again already, by the client that it was done on: once each,
+  // so that a chat that is itself gone is not asked for over and over.
+  const restaged = new Map<string, number>();
   let synchronized = false;
   let busy = options?.initiallyBusy ?? false;
   let activeSendId: string | null = null;
 
   const take = (commandId: string, command: Send, sentAfter: number | null = null, queuedAt = command.composedAt) => {
     parked.delete(commandId);
+    restaged.delete(commandId);
     written.set(commandId, queuedAt);
     if (command.queue && holdable(command)) held.set(commandId, { command, sentAfter, client: -1 });
     else if (command.steer === true) steering.set(commandId, { command, client: -1 });
@@ -722,9 +737,69 @@ function openStream(input: {
     return true;
   };
 
+  const waitingSend = (commandId: string): Send | undefined =>
+    outbox.get(commandId) ?? held.get(commandId)?.command ?? steering.get(commandId)?.command;
+  /**
+   * A send's photos and files uploaded again from this phone, then the send
+   * offered with the new ones under the id it always had. False where there is
+   * nothing to upload from, or it was done on this connection before.
+   */
+  const restage = (commandId: string): boolean => {
+    const uploadIds = waitingSend(commandId)?.uploadIds;
+    if (!uploadIds?.length || !client || restaged.get(commandId) === clientGeneration) return false;
+    const sources = uploadIds.map(uploadSource);
+    if (!sources.every((source) => source !== undefined)) return false;
+    const using = client;
+    restaged.set(commandId, clientGeneration);
+    restaging.add(commandId);
+    void (async () => {
+      const again: string[] = [];
+      let problem: string | null = null;
+      try {
+        for (const source of sources) {
+          const id = await stageUpload(using, source, source.purpose);
+          rememberUpload(id, { ...source, at: now() });
+          uploadedAgain(id, source);
+          again.push(id);
+        }
+      } catch (error) {
+        // A connection that closed for good is not the photo's problem: the next one tries again.
+        if (!(error instanceof StudioError)) problem = copy.phone.api.desktopConversations.attachItAgain;
+        else if (!unanswered(error.code)) problem = error.message;
+      }
+      if (closed) return;
+      restaging.delete(commandId);
+      if (activeSendId === commandId) activeSendId = null;
+      const command = waitingSend(commandId);
+      if (command && problem) {
+        outbox.delete(commandId);
+        held.delete(commandId);
+        steering.delete(commandId);
+        handlers.onFrame({ type: "commandResult", commandId, ok: false, code: "not_found", message: problem });
+      } else if (command) {
+        const next = again.length === uploadIds.length ? { ...command, uploadIds: again } : command;
+        if (outbox.has(commandId)) outbox.set(commandId, next);
+        for (const line of [held, steering]) {
+          const entry = line.get(commandId);
+          if (entry) Object.assign(entry, { command: next, client: -1 });
+        }
+      }
+      if (synchronized) handOver(waitingBehind());
+      flushSend();
+      flushHeld();
+      flushSteer();
+    })();
+    return true;
+  };
+  /** A send goes, or first has what it carries uploaded again where the desktop has let go of it by now. */
+  const offerSend = (commandId: string, command: Send): boolean =>
+    (command.uploadIds?.length && uploadsNeedAnother(command.uploadIds, now()) && restage(commandId)) || offer(commandId, command);
+
   const flushSend = () => {
     if (!synchronized || busy || activeSendId || sendRetryTimer || !client) return;
     for (const [commandId, command] of outbox) {
+      // Its photos are on their way again, and what was written after it waits behind it.
+      if (restaging.has(commandId)) return;
       const problem = conversationSendProblem(commandId, command);
       if (problem) {
         outbox.delete(commandId);
@@ -732,7 +807,7 @@ function openStream(input: {
         continue;
       }
       activeSendId = commandId;
-      offer(commandId, command);
+      offerSend(commandId, command);
       handlers.onSendStarted?.(commandId);
       return;
     }
@@ -740,14 +815,14 @@ function openStream(input: {
   const flushHeld = () => {
     if (!synchronized || heldRetryTimer || !client) return;
     for (const [commandId, entry] of held) {
-      if (entry.client === clientGeneration) continue;
+      if (entry.client === clientGeneration || restaging.has(commandId)) continue;
       const problem = conversationSendProblem(commandId, entry.command);
       if (problem) {
         held.delete(commandId);
         handlers.onFrame({ type: "commandResult", commandId, ok: false, code: "too_large", message: problem });
         continue;
       }
-      if (!offer(commandId, entry.command)) return;
+      if (!offerSend(commandId, entry.command)) return;
       entry.sentAfter ??= afterSeq;
       entry.client = clientGeneration;
     }
@@ -755,8 +830,8 @@ function openStream(input: {
   const flushSteer = () => {
     if (!synchronized || !client) return;
     for (const [commandId, entry] of steering) {
-      if (entry.client === clientGeneration) continue;
-      if (!offer(commandId, entry.command)) return;
+      if (entry.client === clientGeneration || restaging.has(commandId)) continue;
+      if (!offerSend(commandId, entry.command)) return;
       entry.client = clientGeneration;
       handlers.onSendStarted?.(commandId);
     }
@@ -824,6 +899,11 @@ function openStream(input: {
       if (activeSendId === commandId) activeSendId = null;
       if (outbox.has(commandId) || entry) return;
     }
+    // The desktop let go of a photo or a file that this send names (it was
+    // restarted, or the connection that brought it is gone): uploaded again
+    // from this phone and sent once more under the same id.
+    if (!answer.ok && answer.code === "not_found" && restage(commandId)) return;
+    const carried = waitingSend(commandId)?.uploadIds;
     const frame = { type: "commandResult" as const, commandId, ...answer } as ConversationCommandAnswer;
     if (!answer.ok && answer.code === "stale" && (outbox.has(commandId) || held.has(commandId) || steering.has(commandId))) {
       park(commandId);
@@ -893,6 +973,7 @@ function openStream(input: {
         flushSend();
       } else if (synchronized) handOver(waitingBehind());
     }
+    if (!answer.ok && carried) markUploadsSpent(carried);
     handlers.onFrame(frame);
   }
 
@@ -1090,10 +1171,12 @@ function openStream(input: {
       parked.delete(commandId);
       away.delete(commandId);
       carried.splice(0, carried.length, ...carried.filter((item) => item.commandId !== commandId));
-      if (activeSendId !== commandId) outbox.delete(commandId);
+      // One whose photos are being uploaded again is not on the desktop.
+      const here = restaging.has(commandId);
+      if (here || activeSendId !== commandId) outbox.delete(commandId);
       // One already offered is the desktop's to give back (`cancelQueued`).
-      if (held.get(commandId)?.sentAfter === null) held.delete(commandId);
-      if (steering.get(commandId)?.client === -1) steering.delete(commandId);
+      if (here || held.get(commandId)?.sentAfter === null) held.delete(commandId);
+      if (here || steering.get(commandId)?.client === -1) steering.delete(commandId);
     },
     async read(request) {
       if (!client || !synchronized) throw new Error(copy.phone.api.desktopConversations.reconnectBeforeRequesting);
@@ -1173,30 +1256,43 @@ function openStream(input: {
  * client sends a piece again after a dropped connection, and the desktop
  * takes a repeat once. Answers the id a send names it by.
  */
+async function stageUpload(
+  client: StudioClient,
+  file: { uri: string; name: string; mediaType: string },
+  purpose: UploadPurpose,
+): Promise<string> {
+  const info = await LegacyFileSystem.getInfoAsync(file.uri);
+  if (!info.exists || typeof info.size !== "number" || info.size <= 0)
+    throw new Error(copy.phone.api.desktopConversations.couldNotBeRead(purpose === "picture"));
+  const byteLength = info.size;
+  const { uploadId, chunkBytes } = await client.request("uploads.begin", {
+    mediaType: file.mediaType,
+    byteLength,
+    name: file.name,
+    purpose,
+  });
+  for (let offset = 0; offset < byteLength; offset += chunkBytes) {
+    const dataBase64 = await LegacyFileSystem.readAsStringAsync(file.uri, {
+      encoding: LegacyFileSystem.EncodingType.Base64,
+      position: offset,
+      length: Math.min(chunkBytes, byteLength - offset),
+    });
+    await client.request("uploads.append", { uploadId, offset, dataBase64 });
+  }
+  return uploadId;
+}
+
+/** The same for one the person just picked, kept so that it can be uploaded again, and refused in words. */
 async function upload(
   client: StudioClient,
   file: { uri: string; name: string; mediaType: string },
-  purpose: "picture" | "attachment",
+  purpose: UploadPurpose,
+  at: number,
 ): Promise<string> {
   const picture = purpose === "picture";
-  const info = await LegacyFileSystem.getInfoAsync(file.uri);
-  if (!info.exists || typeof info.size !== "number" || info.size <= 0) throw new Error(copy.phone.api.desktopConversations.couldNotBeRead(picture));
-  const byteLength = info.size;
   try {
-    const { uploadId, chunkBytes } = await client.request("uploads.begin", {
-      mediaType: file.mediaType,
-      byteLength,
-      name: file.name,
-      purpose,
-    });
-    for (let offset = 0; offset < byteLength; offset += chunkBytes) {
-      const dataBase64 = await LegacyFileSystem.readAsStringAsync(file.uri, {
-        encoding: LegacyFileSystem.EncodingType.Base64,
-        position: offset,
-        length: Math.min(chunkBytes, byteLength - offset),
-      });
-      await client.request("uploads.append", { uploadId, offset, dataBase64 });
-    }
+    const uploadId = await stageUpload(client, file, purpose);
+    rememberUpload(uploadId, { uri: file.uri, name: file.name, mediaType: file.mediaType, purpose, at });
     return uploadId;
   } catch (error) {
     const { code, message } = refusalOf(error);

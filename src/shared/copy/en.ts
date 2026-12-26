@@ -8974,6 +8974,7 @@ export const en = {
         thisDesktopDoesNotTake: "This version of the app can't do that yet.",
         couldNotBeRead: (picture: boolean) => `Couldn’t read the ${picture ? 'picture' : 'file'}.`,
         pictureIsOverTheSizeLimit: 'The picture is too big for the desktop.',
+        attachItAgain: 'This phone no longer has the photo or file you attached. Attach it again, then send.',
         desktopRefusedTheUpload: (picture: boolean) => `The desktop didn’t accept the ${picture ? 'picture' : 'file'}.`,
         theDesktopClosedTheConnection: 'The desktop closed the connection.',
         theDesktopEndedTheConversations: 'The desktop stopped sending this chat.',
