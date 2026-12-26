@@ -29,7 +29,7 @@ import {
   type StepDetailSource,
 } from "./conversationParts";
 import { PlaceLight } from "./placeLight";
-import { QuotedWords, QuoteReplyButton } from "./QuoteViews";
+import { QuotedWords, QuoteReplyButton, ShareReplyButton } from "./QuoteViews";
 import type { ChatQuoteToken } from "../../../../src/shared/chat-quotes";
 import { isSubagentStart, subagentStartFacts } from "./subagentLogic";
 import { CompactGlyph } from "./toolGlyphs";
@@ -309,6 +309,7 @@ export const ConversationItem = memo(function ConversationItem({
       <View style={styles.metaLine}>
         {line}
         {onQuoteReply ? <QuoteReplyButton onPress={() => onQuoteReply(turn)} /> : null}
+        <ShareReplyButton text={() => replyText(turn)} />
         <CopyButton label={appCopy.phone.conversations.conversationScreen.copyReply} text={() => replyText(turn)} />
       </View>
     ) : (

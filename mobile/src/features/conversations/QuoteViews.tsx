@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useState } from "react";
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
-import { ChevronIcon, QuoteIcon } from "../../components/glyphs";
+import { ChevronIcon, QuoteIcon, ShareIcon } from "../../components/glyphs";
+import { useToast } from "../../components/Toast";
 import { useReducedMotion } from "../../components/motion";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -362,6 +363,26 @@ export function QuoteReplyButton({ onPress }: { onPress: () => void }) {
       style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
     >
       <QuoteIcon size={iconSize.xs} tone="textSubtle" />
+    </Pressable>
+  );
+}
+
+/** Between the two: hands the finished reply to another app, through the system's share sheet. */
+export function ShareReplyButton({ text }: { text: () => string }) {
+  const styles = useThemedStyles(createButtonStyles);
+  const toast = useToast();
+  return (
+    <Pressable
+      accessibilityLabel={copy.phone.conversations.quoteViews.shareThisReply}
+      accessibilityRole="button"
+      hitSlop={touchSlop(QUOTE_BOX, QUOTE_BOX)}
+      onPress={() =>
+        // Closing the sheet without sharing is not a failure, and resolves.
+        void Share.share({ message: text() }).catch(() => toast.show(copy.phone.conversations.quoteViews.couldNotShare, "error"))
+      }
+      style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
+    >
+      <ShareIcon size={iconSize.xs} tone="textSubtle" />
     </Pressable>
   );
 }

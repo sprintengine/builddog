@@ -10013,6 +10013,8 @@ export const en = {
         theReply: 'The reply',
         quoteSelection: 'Quote selection',
         quoteTheWholeReply: 'Quote the whole reply',
+        shareThisReply: 'Share this reply',
+        couldNotShare: 'Couldn’t open the share sheet. Copy the reply instead.',
         quoteWordsFromThisReply: 'Quote words from this reply in your next message',
       },
       // mobile/src/features/conversations/SentPhotoSquares.tsx
