@@ -33,7 +33,7 @@ export default [
     opens: 'Morning triage',
     run: async (phone) => {
       await phone.tap('Morning triage')
-      await phone.tap('Close schedule')
+      await phone.tap('Delete schedule')
     },
     shows: 'Cancel',
   },
