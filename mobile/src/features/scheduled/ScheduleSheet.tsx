@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 
 import { BottomSheet } from "../../components/BottomSheet";
 import { ChevronIcon, CloseIcon, iconSize, ScheduleIcon } from "../../components/glyphs";
@@ -302,7 +302,7 @@ export function SendTimeEditor({
         </View>
       )}
       <View style={styles.row}>
-        <Section label={copy.phone.scheduled.scheduleSheet.on}>
+        <Section label={copy.phone.scheduled.scheduleSheet.on} share={styles.dayShare}>
           <View style={styles.stepper}>
             <StepButton
               direction="left"
@@ -314,8 +314,8 @@ export function SendTimeEditor({
             <StepButton direction="right" label={copy.phone.scheduled.scheduleSheet.theDayAfter} onPress={() => onChange(withDayOffset(at, 1))} />
           </View>
         </Section>
-        <Section label={copy.phone.scheduled.scheduleSheet.at}>
-          <TimeField onChange={(minutes) => onChange(withMinutesOfDay(at, minutes))} time={minutesOfDay(at)} />
+        <Section label={copy.phone.scheduled.scheduleSheet.at} share={styles.timeShare}>
+          <TimeField fills onChange={(minutes) => onChange(withMinutesOfDay(at, minutes))} time={minutesOfDay(at)} />
         </Section>
       </View>
       <View accessibilityLabel={wakes ? copy.phone.scheduled.scheduleSheet.whenItWakes : copy.phone.scheduled.scheduleSheet.whenItSends} accessibilityLiveRegion="polite" style={styles.readout}>
@@ -463,10 +463,10 @@ function TagShell({
 
 const TAG_HEIGHT = 32;
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
+function Section({ label, share, children }: { label: string; /** Its part of a row that it is one of. */ share?: ViewStyle; children: ReactNode }) {
   const styles = useThemedStyles(createStyles);
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, share]}>
       <Text style={styles.sectionLabel}>{label}</Text>
       {children}
     </View>
@@ -545,10 +545,13 @@ function StepButton({
  */
 function TimeField({
   time,
+  fills = false,
   onChange,
   onRemove,
 }: {
   time: ScheduleTime;
+  /** Takes the width that it is given, beside the day. */
+  fills?: boolean;
   onChange: (time: ScheduleTime) => void;
   onRemove?: () => void;
 }) {
@@ -573,7 +576,7 @@ function TimeField({
         placeholderTextColor={colors.textSubtle}
         returnKeyType="done"
         selectTextOnFocus
-        style={styles.timeInput}
+        style={[styles.timeInput, fills ? styles.timeInputFills : null]}
         value={typed?.text ?? `${shown.clock} ${shown.meridiem}`}
       />
       {onRemove ? (
@@ -683,8 +686,12 @@ const createStyles = (theme: Theme) => {
     row: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: space.xl,
+      gap: space.md,
     },
+    // The day and the time stand on one line, and take two only where the
+    // phone's text is large.
+    dayShare: { flexGrow: 3, flexShrink: 1, flexBasis: 180 },
+    timeShare: { flexGrow: 1, flexShrink: 1, flexBasis: 108 },
     wrap: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -739,7 +746,9 @@ const createStyles = (theme: Theme) => {
     stepper: {
       flexDirection: "row",
       alignItems: "center",
-      gap: space.xs,
+      justifyContent: "space-between",
+      ...raisedControl(theme),
+      borderRadius: radius.control,
     },
     step: {
       width: hitTargetMin,
@@ -751,17 +760,18 @@ const createStyles = (theme: Theme) => {
     stepperText: {
       ...typography.body,
       color: colors.textPrimary,
-      minWidth: 96,
+      flexShrink: 1,
       textAlign: "center",
     },
     timeField: {
       flexDirection: "row",
       alignItems: "center",
     },
+    timeInputFills: { flex: 1 },
     timeInput: {
       ...typography.body,
       fontVariant: ["tabular-nums"],
-      minHeight: 40,
+      minHeight: hitTargetMin,
       minWidth: 96,
       ...raisedControl(theme),
       borderRadius: radius.control,
