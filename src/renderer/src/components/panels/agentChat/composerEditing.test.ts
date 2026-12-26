@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import type { EditorView } from '@codemirror/view'
 
 // What the message box does with a key of its own: a quote or a bracket over
-// selected words.
+// selected words, and Tab in a list.
 
 let dom: JSDOM
 beforeAll(() => {
@@ -81,4 +81,42 @@ test('text that an input method is composing is left to it', async () => {
   Object.defineProperty(view, 'composing', { value: true })
   type('"')
   expect(shown(view)).toBe('"|')
+})
+
+test('Tab puts a list item under the one above, and Shift+Tab takes it back out', async () => {
+  const { nestListItem, liftListItem } = await import('./composerListIndent')
+  const cases: [string, string][] = [
+    ['- a\n- b|\n- c', '- a\n  - b|\n- c'],
+    ['1. a\n2. b|\n3. c', '1. a\n   1. b|\n2. c'],
+    ['1. a\n   1. b\n2. c|', '1. a\n   1. b\n   2. c|'],
+    ['- a\n- b|\n  - under b\n- c', '- a\n  - b|\n    - under b\n- c'],
+    ['- a\n- |b\n- c|\n- d', '- a\n  - |b\n  - c|\n- d'],
+  ]
+  for (const [before, after] of cases) {
+    const { view } = await field(before)
+    expect(nestListItem(view), before).toBe(true)
+    expect(shown(view)).toBe(after)
+    expect(liftListItem(view)).toBe(true)
+    expect(shown(view)).toBe(before)
+  }
+  // Every item numbered alike is a style, kept.
+  const alike = await field('1. a\n1. b\n1. c|\n1. d')
+  nestListItem(alike.view)
+  expect(shown(alike.view)).toBe('1. a\n1. b\n   1. c|\n1. d')
+})
+
+test('Tab does nothing to the first item, and is not taken where there is no level or no list', async () => {
+  const { nestListItem, liftListItem } = await import('./composerListIndent')
+  const first = await field('- a|\n- b')
+  expect(nestListItem(first.view)).toBe(true)
+  expect(shown(first.view)).toBe('- a|\n- b')
+  expect(liftListItem(first.view)).toBe(false)
+  const under = await field('- a\n  - b|')
+  expect(nestListItem(under.view)).toBe(true)
+  expect(shown(under.view)).toBe('- a\n  - b|')
+  for (const text of ['plain words|', '- a\n\nafter the list|', '```\n- a\n- b|\n```', '|']) {
+    const { view } = await field(text)
+    expect(nestListItem(view), text).toBe(false)
+    expect(liftListItem(view), text).toBe(false)
+  }
 })
