@@ -32,6 +32,7 @@ const fixtures = vi.hoisted(() => ({
   },
   pullRequests: {} as Record<string, BranchPullRequest[]>,
   environmentRows: [] as unknown[],
+  sessions: [] as { workspaceId: string; processAlive: boolean; startedAt: number }[],
 }))
 vi.mock('../../store/workspaceStore', () => {
   const useWorkspaceStore = (select: (state: typeof fixtures.state) => unknown) => select(fixtures.state)
@@ -44,8 +45,8 @@ vi.mock('../../modules', async () => {
   return { getRendererHost: () => host, selectModuleEnabled: () => true }
 })
 vi.mock('../../hooks/useTerminalSessions', () => ({
-  useTerminalSessions: () => [],
-  isLiveTerminal: () => false,
+  useTerminalSessions: () => fixtures.sessions,
+  isLiveTerminal: (session: { processAlive: boolean }) => session.processAlive,
 }))
 // Other environments' chats, as their environments list them.
 vi.mock('../workspace/otherMachines/useEnvironmentChatRows', () => ({
@@ -165,6 +166,7 @@ beforeEach(() => {
     },
   ]
   fixtures.environmentRows = localRows()
+  fixtures.sessions = []
   fixtures.pullRequests = {
     'ws-2': [
       {
@@ -458,31 +460,14 @@ test('a chat’s row says how long ago, what it is doing and which machine it is
   expect(row('Chat on the mini')!.textContent).toMatch(/mac-mini.*Working5m$/)
 })
 
-test('at rest it lists the chats last written to on every machine, the snoozed ones left out', async () => {
-  const [first, second, third] = localRows() as Record<string, unknown>[]
-  fixtures.environmentRows = [
-    { ...first, recencyAt: 1, snoozedUntil: null },
-    { ...second, recencyAt: 9, snoozedUntil: Date.now() + 60_000 },
-    { ...third, recencyAt: 5, snoozedUntil: Date.now() - 60_000 },
-    {
-      ...first,
-      key: 'env-mini:far',
-      address: 'env-mini:far',
-      route: 'paired-mini',
-      environmentId: 'env-mini',
-      machineName: 'mac-mini',
-      title: 'Chat on the mini',
-      workspaceId: 'far',
-      recencyAt: 7,
-      snoozedUntil: null,
-    },
+test('at rest it lists only the chats with a living process', async () => {
+  fixtures.sessions = [
+    { workspaceId: 'ws-2', processAlive: true, startedAt: 1 },
+    { workspaceId: 'ws-3', processAlive: false, startedAt: 1 },
   ]
   await render('all')
   const recent = host.querySelector('[role="group"][aria-label="Recent chats"]')!
-  const titles = Array.from(recent.querySelectorAll('[role="option"]')).map((option) =>
-    ['Chat on the mini', 'Forecast page', 'Pull requests to land', 'Fix open issues'].find((title) =>
-      option.textContent?.includes(title),
-    ),
-  )
-  expect(titles).toEqual(['Chat on the mini', 'Forecast page', 'Pull requests to land'])
+  const rows = [...recent.querySelectorAll('[role="option"]')]
+  expect(rows).toHaveLength(1)
+  expect(rows[0]!.textContent).toContain('Fix open issues')
 })
