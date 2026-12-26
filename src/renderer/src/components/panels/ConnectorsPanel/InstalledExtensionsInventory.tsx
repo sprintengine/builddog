@@ -55,6 +55,7 @@ import { errorMessage } from '../../../../../shared/errors'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { confirmAction } from '../../actions/confirmAction'
 
 // Per-row actions, all optional: the host wires only the handlers that exist
 // today (no new IPC), and rows without a matching handler carry no affordance.
@@ -380,7 +381,22 @@ function InstalledRow({
       />,
     )
   }
-  const remove = item.kind === 'mcp' ? actions.onRemoveMcpServer : actions.onRemoveSkill
+  const { onRemoveMcpServer } = actions
+  // A skill's own remove asks; a server's keys and address go with it, so it asks too.
+  const remove =
+    item.kind === 'mcp' && onRemoveMcpServer
+      ? (id: string) =>
+          void confirmAction({
+            title: appCopy.panels.connectorsPanel.installedExtensionsInventory.removeServerTitle(item.name),
+            body: appCopy.panels.connectorsPanel.installedExtensionsInventory.removeServerBody,
+            confirmLabel: appCopy.panels.connectorsPanel.installedExtensionsInventory.remove,
+            pendingLabel: appCopy.panels.connectorsPanel.installedExtensionsInventory.removing,
+            failed: appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotRemove(item.name),
+            act: async () => onRemoveMcpServer(id),
+          })
+      : item.kind === 'mcp'
+        ? undefined
+        : actions.onRemoveSkill
   if (remove) {
     rowActions.push(
       <RevealedAction key="remove">

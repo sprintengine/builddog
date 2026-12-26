@@ -49,7 +49,13 @@ export function SendTimeEditor({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-1" role="group" aria-label={editorWords.quickTimes}>
         {laterSendTimes(now).map((choice) => (
-          <ChipButton key={choice.id} variant="pill" pressed={choice.at === at} onClick={() => onChange(choice.at)}>
+          <ChipButton
+            key={choice.id}
+            variant="pill"
+            pressed={choice.at === at}
+            onClick={() => onChange(choice.at)}
+            className="h-control-sm"
+          >
             {choice.label}
           </ChipButton>
         ))}

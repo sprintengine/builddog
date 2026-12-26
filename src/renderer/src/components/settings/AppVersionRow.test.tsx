@@ -7,7 +7,7 @@ import { copy } from '../../../../shared/copy'
 import type { AppUpdateState } from '../../../../shared/electron-api'
 import { AppVersionRow, appVersionRowAction, formatUpdateStatus } from './AppVersionRow'
 
-// Settings ▸ General's version row (owner ruling 2026-09-25): the current
+// Settings › General's version row (owner ruling 2026-09-25): the current
 // version; when an update exists, its version and Download; then the download's
 // progress; then Restart to update.
 

@@ -17,6 +17,7 @@ function recorder() {
     calls,
     actions: {
       pauseAll: (choice: PauseAllChoice) => calls.push(`pause-all:${choice.id}:${choice.until}`),
+      showAll: () => calls.push('show'),
       resumeAll: () => calls.push('resume-all'),
       setPaused: (entry: ScheduledAgentView, paused: boolean) =>
         calls.push(`${paused ? 'pause' : 'resume'}:${entry.id}`),
@@ -35,6 +36,7 @@ test('the palette offers to pause them all three ways, and each schedule on its 
   assert.deepEqual(
     rows.map((row) => row.label),
     [
+      'Show scheduled agents',
       'Pause all scheduled agents for 1 hour',
       'Pause all scheduled agents until tomorrow morning',
       'Pause all scheduled agents until I resume them',
@@ -45,6 +47,7 @@ test('the palette offers to pause them all three ways, and each schedule on its 
   for (const row of rows) row.run()
   const tomorrowNine = new Date(2026, 9, 1, 9, 0).getTime()
   assert.deepEqual(calls, [
+    'show',
     `pause-all:hour:${NOW + 60 * 60 * 1000}`,
     `pause-all:tomorrow:${tomorrowNine}`,
     'pause-all:until-resumed:null',
@@ -62,13 +65,13 @@ test('while they are all paused, the palette offers Resume instead, saying until
     NOW,
     actions,
   )
-  assert.equal(rows[0]?.label, 'Resume scheduled agents')
-  assert.equal(rows[0]?.description, scheduledAgentsPauseWords({ since: NOW, until }, NOW))
+  assert.equal(rows[1]?.label, 'Resume scheduled agents')
+  assert.equal(rows[1]?.description, scheduledAgentsPauseWords({ since: NOW, until }, NOW))
   assert.equal(
     rows.some((row) => row.label.startsWith('Pause all')),
     false,
   )
-  rows[0]!.run()
+  rows[1]!.run()
   assert.deepEqual(calls, ['resume-all'])
 })
 

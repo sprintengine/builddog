@@ -146,7 +146,7 @@ test('NewAgentPanel', async () => {
     },
   })
 
-  // This computer's machines (Settings ▸ Machines). Empty reads as one
+  // This computer's machines (Settings › Machines). Empty reads as one
   // machine, which is every platform but a Windows with WSL turned on.
   let hostsAnswer: { hosts: Array<Record<string, unknown>>; wsl: unknown } = { hosts: [], wsl: null }
   const detectCalls: unknown[] = []
@@ -2301,7 +2301,7 @@ test('NewAgentPanel', async () => {
       },
     )
 
-    // An SSH machine to aim at, as Settings ▸ Machines lists one, for the checks below.
+    // An SSH machine to aim at, as Settings › Machines lists one, for the checks below.
     const withSshMachine = async (run: () => Promise<void>) => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
       const before = {

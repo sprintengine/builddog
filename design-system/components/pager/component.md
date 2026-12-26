@@ -16,14 +16,14 @@ different depth is a list with no position at all.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Root | `.ds-pager` | yes — `<nav>` with an `aria-label` naming what is paged |
-| Range | `.ds-pager-range` | yes — the position in words, tabular, a polite live region |
-| Controls | `.ds-pager-controls` | no — absent when there is only one page |
-| Step | `.ds-pager-step` | yes (with controls) — previous, each page number, next |
-| Elision | `.ds-pager-gap` | no — `…` standing for skipped numbers, `aria-hidden` |
-| Icon | `.ds-pager-icon` | no — the chevrons, `icon.size.xs`, `aria-hidden` |
+| Part     | Class                | Required                                                                       |
+| -------- | -------------------- | ------------------------------------------------------------------------------ |
+| Root     | `.ds-pager`          | yes — `<nav>` with an `aria-label` naming what is paged                        |
+| Range    | `.ds-pager-range`    | yes — the position in words, tabular, a polite live region                     |
+| Controls | `.ds-pager-controls` | no — absent when there is only one page                                        |
+| Step     | `.ds-pager-step`     | yes (with controls) — previous, each page number, next                         |
+| Elision  | `.ds-pager-gap`      | no — `…` standing for skipped numbers, `aria-hidden`                           |
+| Icon     | `.ds-pager-icon`     | no — the chevrons, `icon.size.xs`, `aria-hidden`                               |
 | Position | `.ds-pager-position` | `--inline` only — `n/m`, tabular, carrying the sentence as its accessible name |
 
 Steps sit `size.control.sm` (30px) tall and at least that wide, spaced by
@@ -56,7 +56,7 @@ There is one pager. What changes is how much of it is there:
   `button --icon` items beside it rather than standing a step taller.
 
   **What does not go is the rule that makes a pager a pager.** The ends stay
-  reachable, and the chevrons are *disabled* at them, never absent — removing
+  reachable, and the chevrons are _disabled_ at them, never absent — removing
   them reflows the band under the pointer that is clicking them. And the
   sentence does not disappear: it moves to the position's **accessible name**,
   so a screen reader still hears "File 2 of 27" while the drawing shrinks to
@@ -67,13 +67,13 @@ There is one pager. What changes is how much of it is there:
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | `text.muted` on a transparent ground |
-| Hover | `bg.hover` and an ink lift to `text.primary` |
-| Current page | `bg.selected` + `text.primary` + `font.weight.medium`, marked `aria-current="page"` |
-| Focus-visible | `focus.ring` |
-| Disabled | `opacity: 0.5`, `cursor: not-allowed` — previous on page 1, next on the last |
+| State           | Treatment                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| Rest            | `text.muted` on a transparent ground                                                             |
+| Hover           | `bg.hover` and an ink lift to `text.primary`                                                     |
+| Current page    | `bg.selected` + `text.primary` + `font.weight.medium`, marked `aria-current="page"`              |
+| Focus-visible   | `focus.ring`                                                                                     |
+| Disabled        | `opacity: 0.5`, `cursor: not-allowed` — previous on page 1, next on the last                     |
 | Inline position | `.ds-pager-position` at `text.muted`, tabular. Never the accent: "where am I" is a state display |
 
 ## Usage
@@ -98,7 +98,7 @@ Two pagers, or a pager per group, is a list with two positions.
 
 **Say the position in words.** "Showing 13–24 of 318" is the whole point.
 Numbers alone tell you where you can go, not where you are. `--inline` is the
-one place the words are not *drawn*, and even there they are still said: the
+one place the words are not _drawn_, and even there they are still said: the
 sentence becomes the position's accessible name rather than being dropped.
 
 **Paging replaces rows; it must not move focus.** The clicked page button

@@ -7,9 +7,10 @@
 //
 //   - The count on each filter is how many of that kind match the search, so
 //     a filter says what picking it would show.
-//   - All lists each kind that has something to show, in the order of the
-//     filters, and only the first few rows of each; the rest are one click
-//     away ("Show all"), which picks that kind's filter.
+//   - All lists each kind in the order of the filters, and only the first few
+//     rows of each; the rest are one click away ("Show all"), which picks that
+//     kind's filter. A kind with nothing in it says what it is. While a person
+//     searches, only the kinds that have a match are listed.
 //   - A kind's own filter lists every row it has, and says so when it has
 //     none, rather than showing an empty page.
 
@@ -64,12 +65,13 @@ export function extensionsPageView<T extends ExtensionsPageEntry>(
     matching[kind] = lists[kind].filter((entry) => entryMatches(entry, query))
     counts[kind] = matching[kind].length
   }
-  const kinds = filter === 'all' ? EXTENSIONS_KINDS.filter((kind) => counts[kind] > 0) : [filter]
+  const searching = query.trim() !== ''
+  const kinds = filter === 'all' ? EXTENSIONS_KINDS.filter((kind) => counts[kind] > 0 || !searching) : [filter]
   const sections = kinds.map((kind): ExtensionsPageSection<T> => {
     const rows = matching[kind]
     const shown = filter === 'all' ? rows.slice(0, ALL_PREVIEW_ROWS) : rows
     return { kind, total: rows.length, shown, more: rows.length - shown.length }
   })
-  const nothingMatches = query.trim() !== '' && EXTENSIONS_KINDS.every((kind) => counts[kind] === 0)
+  const nothingMatches = searching && EXTENSIONS_KINDS.every((kind) => counts[kind] === 0)
   return { counts, sections, nothingMatches }
 }

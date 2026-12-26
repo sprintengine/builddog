@@ -16,8 +16,8 @@ blocks that imply data is coming.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
+| Part  | Class          | Required                                            |
+| ----- | -------------- | --------------------------------------------------- |
 | Block | `.ds-skeleton` | yes — one ghost block; size comes from the consumer |
 
 **Skeleton rows** (`SkeletonRows`) are the kit's ready-made list: one or two
@@ -35,7 +35,7 @@ and a paper-tinted one in dark, from the same token.
 
 ## Variants
 
-- Default — shimmering. The sweep says *alive right now*: the app is working
+- Default — shimmering. The sweep says _alive right now_: the app is working
   on this region.
 - `ds-skeleton--static` — no shimmer. For the moments when many blocks mount
   at once (the terminal-replay restore mimics dense scrollback with dozens of
@@ -51,11 +51,11 @@ terminal ground, `pointer-events: none`, with one `role="status"` sentence
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Loading | Blocks visible; shimmer if the default variant |
-| Reduced motion | The sweep does not render at all — the static fill is the whole treatment |
-| Resolved | Blocks are replaced by content of the same dimensions. No fade-out choreography |
+| State          | Treatment                                                                       |
+| -------------- | ------------------------------------------------------------------------------- |
+| Loading        | Blocks visible; shimmer if the default variant                                  |
+| Reduced motion | The sweep does not render at all — the static fill is the whole treatment       |
+| Resolved       | Blocks are replaced by content of the same dimensions. No fade-out choreography |
 
 ## Usage
 

@@ -12,7 +12,7 @@ import { copy } from '../../../shared/copy'
 import { machineNameOf, resolveMachineIdentity, type MachineMarkSettings } from '../../../shared/machine-identity'
 import { extensionSurfaceId } from '../../../shared/modules/extension-ids'
 import { clientSupports } from '../clientCapabilities'
-import { ExtensionDoorPage } from '../components/extensions/ExtensionDoorPage'
+import { ExtensionDoorPage, PlainDoorPage } from '../components/extensions/ExtensionDoorPage'
 import { JoinedFrameDoor } from '../components/extensions/JoinedFrameDoor'
 import { ExtensionSurfaceMount, type MachineSurface } from '../components/extensions/ExtensionSurfaceMount'
 import { SurfaceDoorPane } from '../components/extensions/surfaces/SurfaceDoorPane'
@@ -480,7 +480,12 @@ function MachineFrameDoorView({
   }, [target, sidebar, title, surfaceId, openDoor])
   if (!machine) return null
   const drawn = <ExtensionSurfaceMount extensionKey={extension.id} point="doors" id={door.id} machine={machine} />
-  if (!sidebar) return drawn
+  if (!sidebar)
+    return (
+      <PlainDoorPage extensionName={extension.extension.name} title={title}>
+        {drawn}
+      </PlainDoorPage>
+    )
   return (
     <ExtensionDoorPage
       extensionKey={extension.id}

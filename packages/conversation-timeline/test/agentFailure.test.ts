@@ -21,8 +21,8 @@ test('each kind says what it is and what to do, with the actions that help', () 
     ['rate_limited', 'Too many requests', ['retry']],
     ['overloaded', "Codex's service is overloaded", ['retry']],
     ['model_unavailable', 'This model is not available', ['retry']],
-    ['unreachable', 'Codex could not reach its service', ['retry']],
-    ['auto_mode_unchecked', 'Auto mode could not check some actions', ['retry']],
+    ['unreachable', 'Codex couldn’t reach its service', ['retry']],
+    ['auto_mode_unchecked', 'Auto mode couldn’t check some actions', ['retry']],
     ['unknown', "Codex couldn't finish this turn", ['retry']],
   ] as const
   for (const [kind, title, actions] of cases) {
@@ -119,7 +119,7 @@ test('a failed turn carries its kind to the transcript and to the narrow screen�
   assert.equal(failed.kind === 'message' && failed.failure?.detail, 'Your context window is full.')
   assert.equal(
     failed.kind === 'message' && failed.text,
-    'The conversation is too long. Compact it to make room, then retry.',
+    'The conversation is too long. Compact it to make room, then try again.',
     'not the raw words dressed as a reply',
   )
 })
@@ -142,7 +142,7 @@ test('a model whose long context wants usage credits says so in the provider’s
     kind: 'model_unavailable',
     title: 'This model needs usage credits',
     sentence:
-      'Claude says: Usage credits required for 1M context · switch models with /model. Pick another model for this chat, then retry.',
+      'Claude says: Usage credits required for 1M context · switch models with /model. Pick another model for this chat, then try again.',
     actions: ['retry'],
   }
   const claude = { agentName: 'Claude' }

@@ -15,7 +15,7 @@ test('WorkspaceSidebar.allChats', async () => {
   // The flat stream (2026-09-07). "All chats" drops the folder
   // headers and lists every chat in one list, most recently active first with an
   // agent's turn counted as activity, each row naming the project it files
-  // under. Which shape it draws is a persisted setting (Settings → Appearance),
+  // under. Which shape it draws is a persisted setting (Settings › Appearance),
   // so this drives it through the store the way that panel does.
   // `workspaceRecency.test.ts` holds the order; this holds the rail.
 
@@ -314,7 +314,7 @@ test('WorkspaceSidebar.allChats', async () => {
 
       // Resting chats are off the stream entirely (owner, 2026-09-28): no
       // Settled shelf at its foot, and Delta is nowhere on the rail —
-      // Settings ▸ Settled chats is where it is found.
+      // Settings › Settled chats is where it is found.
       const shelf = [...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].filter((button) =>
         button.textContent?.startsWith('Settled'),
       )

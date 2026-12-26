@@ -367,6 +367,7 @@ function serveResidentsToServer(server: ShellServerLink, residents: ResidentsCom
   })
   server.rpc.handle(SHELL_METHODS.residentsStop, () => residents.stop())
   server.rpc.handle(SHELL_METHODS.residentsRemove, () => residents.remove())
+  server.rpc.handle(SHELL_METHODS.residentsCheck, () => residents.canRun())
   server.rpc.handle(SHELL_METHODS.residentsState, told)
   residents.onChanged(tell)
   // Once the server serves, the settings that say whether agents are on have been read.

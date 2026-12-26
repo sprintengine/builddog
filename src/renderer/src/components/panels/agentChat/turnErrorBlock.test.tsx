@@ -71,7 +71,7 @@ test('a chat whose agent is not signed in shows one sign-in button in place of t
   // No heading, no sentence and no Retry: the message goes again once the sign-in finishes.
   expect(html).not.toContain('needs you to sign in')
   expect(html).not.toContain('then retry')
-  expect(html).not.toContain('Retry</span></button>')
+  expect(html).not.toContain('Try again</span></button>')
   expect(html).toContain('Show details')
 })
 
@@ -84,7 +84,7 @@ test('an older failure in the history is drawn as before, with no sign-in button
 test('a sign-in that runs some other way names the agent, with Retry beside it', () => {
   const html = render(failedTurn(EXPIRED), chrome({ onSignIn: async () => undefined, signInName: 'Antigravity' }))
   expect(html).toContain('Sign in to Antigravity</span></button>')
-  expect(html).toContain('Retry</span></button>')
+  expect(html).toContain('Try again</span></button>')
   expect(html).not.toContain('then retry')
 })
 
@@ -101,7 +101,7 @@ test('where Studio cannot sign in, the copy names the chat CLI’s own command, 
 
 test('a chat whose CLI has no known sign-in command is told to sign in, not handed another CLI’s', () => {
   const html = render(failedTurn(EXPIRED), chrome({ assistantName: 'Acme Agent' }))
-  expect(html).toContain('Sign in to Acme Agent in a terminal, then retry.')
+  expect(html).toContain('Sign in to Acme Agent in a terminal, then try again.')
   expect(html).not.toContain('<code')
   expect(html).not.toContain('claude')
 })
@@ -144,7 +144,7 @@ test('a refusal of access says the provider’s reason and offers Retry, not Sig
   expect(html).not.toContain('claude auth login')
   expect(html).not.toContain('sign-in expired')
   expect(html).toContain('Claude Code was refused access: Your organization does not have access to this model.')
-  expect(html).toContain('Retry</span></button>')
+  expect(html).toContain('Try again</span></button>')
   expect(html).toContain('Show details')
 
   const json = render(
@@ -181,7 +181,7 @@ test('a start macOS kept out of its folder leads with where to allow it, and off
   const html = render(failedTurn(PRIVACY), chrome({ onOpenPrivacySettings: () => undefined, platform: 'darwin' }))
   expect(html).toContain('macOS may be blocking access to this folder.')
   expect(html).toContain('Open Privacy settings</span></button>')
-  expect(html).toContain('Retry</span></button>')
+  expect(html).toContain('Try again</span></button>')
   expect(html).not.toContain('Something went wrong while responding.')
 })
 
@@ -208,7 +208,7 @@ test('a CLI too old for the model says to update it, up front', () => {
     <TurnErrorBlock entry={failedTurn(failure)} chrome={chrome({ assistantName: 'Codex' })} />,
   )
   expect(html).toContain('Codex needs an update')
-  expect(html).toContain('Update it in Settings ▸ Agents, then retry.')
+  expect(html).toContain('Update it in Settings › Agents, then try again.')
   expect(html).not.toContain('Something went wrong')
 })
 
@@ -231,7 +231,7 @@ test('a kind the provider gave is said as it is, whatever the words', () => {
   expect(html).not.toContain('Sign in to')
 })
 
-test('a CLI to install or update opens Settings ▸ Agents where this window can', () => {
+test('a CLI to install or update opens Settings › Agents where this window can', () => {
   const missing = render(
     failedWith({ kind: 'cli_missing', retryable: false, cli: 'codex' }),
     chrome({ assistantName: 'Codex', onOpenAgentSettings: () => undefined }),
@@ -265,7 +265,7 @@ test('a config file the CLI could not read is named, and opens where the chat ca
       <TurnErrorBlock entry={failedWith(failure)} chrome={chrome({ assistantName: 'Codex' })} />
     </ConversationLinkProvider>,
   )
-  expect(html).toContain('Codex could not read its config')
+  expect(html).toContain('Codex couldn’t read its config')
   expect(html).toContain('/Users/dev/app/.codex/config.toml')
   expect(html).toContain('Open the file</span></button>')
   // With nowhere to open it, the words still name it.

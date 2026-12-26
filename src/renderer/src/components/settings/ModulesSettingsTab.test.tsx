@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings → Extensions, driven the way a person does: review and approve,
+// Settings › Extensions, driven the way a person does: review and approve,
 // the one switch, the glyphs and what they name, the details (what its
 // extension.json declares), the restart line, the one list of what is
 // installed and what the catalogues offer, the search and its filter, the

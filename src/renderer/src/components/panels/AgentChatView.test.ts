@@ -379,7 +379,7 @@ test('AgentChatView', async () => {
   assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /isn’t installed/)
   assert.match(
     readinessLabel({ kind: 'provider-unavailable', providerId: 'acp-tiny-agent' }),
-    /Tiny was removed from this computer.*Settings, under Agents/,
+    /Tiny was removed from this computer.*Settings › Agents/,
   )
   // One that was renamed takes this chat's id again only under the name that it was first added with.
   rememberCustomAgentNames([{ id: 'acp-tiny', name: 'Work helper' }])

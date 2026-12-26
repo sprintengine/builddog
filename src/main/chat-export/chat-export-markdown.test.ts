@@ -85,7 +85,7 @@ test('steps, agents and decisions are one quiet line each, and the hidden parts 
     '*Edited scripts/release.mjs*',
     '*Explore agent: Find where the tag is created · Done in 9s · 1 step*',
     '*Which channel should it go to? — nightly*',
-    '*Interrupted*',
+    '*Stopped*',
   ])
     assert.ok(markdown.includes(line), line)
   for (const hidden of ['SECRET-REASONING', 'FULL-TOOL-OUTPUT', 'STUDIO-NOTICE']) assert.ok(!markdown.includes(hidden))

@@ -111,15 +111,15 @@ test('a folder slow to list shows the spinner in its chevron’s place, then ope
   await mountTree()
   await clickChevron('remote')
 
-  expect(row('remote').querySelector('[aria-label="Loading folder"]'), 'not before the hold').toBeNull()
+  expect(row('remote').querySelector('[aria-label="Loading folder…"]'), 'not before the hold').toBeNull()
   await settle(FOLDER_LOADING_DELAY_MS + 40)
-  expect(row('remote').querySelector('[aria-label="Loading folder"]')).not.toBeNull()
+  expect(row('remote').querySelector('[aria-label="Loading folder…"]')).not.toBeNull()
   expect(row('remote').getAttribute('aria-busy')).toBe('true')
   expect(row('remote').querySelector('button[aria-label="Expand folder"]')).toBeNull()
 
   await act(async () => releaseRemote?.())
   await settle()
-  expect(row('remote').querySelector('[aria-label="Loading folder"]')).toBeNull()
+  expect(row('remote').querySelector('[aria-label="Loading folder…"]')).toBeNull()
   expect(row('remote').getAttribute('aria-expanded')).toBe('true')
   expect(row('remote').hasAttribute('aria-busy')).toBe(false)
   expect(document.body.textContent).toContain('deploy.sh')
@@ -130,7 +130,7 @@ test('a folder that lists quickly simply opens', async () => {
   await clickChevron('local')
   await settle(FOLDER_LOADING_DELAY_MS + 40)
   expect(row('local').getAttribute('aria-expanded')).toBe('true')
-  expect(document.querySelector('[aria-label="Loading folder"]')).toBeNull()
+  expect(document.querySelector('[aria-label="Loading folder…"]')).toBeNull()
 })
 
 test('a chat on an SSH machine has its folder read on that machine, and offers no folder of this computer', async () => {

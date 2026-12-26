@@ -164,6 +164,8 @@ export const SHELL_METHODS = {
   residentsStop: 'shell.residents.stop',
   /** `{}` → `{ ok: true } | { ok: false, message }`: delete it with its home and its logins. */
   residentsRemove: 'shell.residents.remove',
+  /** `{}` → `ResidentComputerCheck`: whether Docker here could run it now. Nothing is made or started. */
+  residentsCheck: 'shell.residents.check',
   /** `{}` → `ResidentsComputerTold`: how it stands now. */
   residentsState: 'shell.residents.state',
   /**

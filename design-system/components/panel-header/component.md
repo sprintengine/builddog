@@ -12,15 +12,15 @@ belong in this band, and a status belongs to the thing that has it.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Header | `.ds-panel-header` | yes — a `<header>` band; in a pane `bg.surface` and one `border.subtle` hairline, in an overlay neither |
-| Identity dot | `.ds-panel-header-identity` | no — 6px, colored by the consumer's identity channel |
-| Title | `.ds-panel-header-title` | yes — an `<h2>`, `font.size.body` at `font.weight.emphasis`, `text.primary`, truncates |
-| Count | `.ds-panel-header-count` | no — the canonical count, mono-free, tabular, `text.muted` |
-| Scope | `.ds-panel-header-scope` | no — one word of context after a `·` separator |
-| Actions | `.ds-panel-header-actions` | no — the primary action and an overflow trigger, nothing else |
-| Progress | `.ds-panel-header-progress` | no — a 2px completion hairline overlaying the bottom border |
+| Part         | Class                       | Required                                                                                                |
+| ------------ | --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Header       | `.ds-panel-header`          | yes — a `<header>` band; in a pane `bg.surface` and one `border.subtle` hairline, in an overlay neither |
+| Identity dot | `.ds-panel-header-identity` | no — 6px, colored by the consumer's identity channel                                                    |
+| Title        | `.ds-panel-header-title`    | yes — an `<h2>`, `font.size.body` at `font.weight.emphasis`, `text.primary`, truncates                  |
+| Count        | `.ds-panel-header-count`    | no — the canonical count, mono-free, tabular, `text.muted`                                              |
+| Scope        | `.ds-panel-header-scope`    | no — one word of context after a `·` separator                                                          |
+| Actions      | `.ds-panel-header-actions`  | no — the primary action and an overflow trigger, nothing else                                           |
+| Progress     | `.ds-panel-header-progress` | no — a 2px completion hairline overlaying the bottom border                                             |
 
 **The band is 34px** (`size.control.md`): `space.sm` block insets around a
 body-size title line. Inline insets are `space.lg`. Everything in the band
@@ -47,7 +47,7 @@ says so through `OverlaySurfaceContext`, and `PanelHeader` reads it.
 - **`--overlay` (inside an overlay)** — no hairline and
   no ground of its own. Inside a dialog, popover or drawer, space separates:
   the shell already draws its edge, and a rule under the title cuts a small
-  surface into strips (`principles.md`, *Hairlines carry the structure*).
+  surface into strips (`principles.md`, _Hairlines carry the structure_).
 - **`--flush` (in a pane)** — no hairline. Use when a search row
   follows immediately: one divider per panel, and it belongs under the search
   — that is the line that says "the list starts here" (see
@@ -60,11 +60,11 @@ says so through `OverlaySurfaceContext`, and `PanelHeader` reads it.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Title at `text.primary`; `bg.surface` in a pane, the shell's ground in an overlay |
-| With progress | The 2px hairline sits on the bottom border, accent fill for done, `status.warn` segment after it for blocked |
-| Progress change | Width animates at `motion.duration.normal`, `motion.ease.standard` |
+| State           | Treatment                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| Rest            | Title at `text.primary`; `bg.surface` in a pane, the shell's ground in an overlay                            |
+| With progress   | The 2px hairline sits on the bottom border, accent fill for done, `status.warn` segment after it for blocked |
+| Progress change | Width animates at `motion.duration.normal`, `motion.ease.standard`                                           |
 
 The header itself has no hover, selected, or disabled state — it is chrome,
 not a control. Its actions carry their own states.

@@ -14,11 +14,11 @@ a horizontal strip.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Region | `.ds-scroll-area` | yes — the scroll container; `overflow-y: auto`, `min-height: 0` so it can shrink inside a flex column |
-| Start edge | `[data-scroll-start]` | set by script while content is hidden before the viewport |
-| End edge | `[data-scroll-end]` | set by script while content is hidden after it |
+| Part       | Class                 | Required                                                                                              |
+| ---------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| Region     | `.ds-scroll-area`     | yes — the scroll container; `overflow-y: auto`, `min-height: 0` so it can shrink inside a flex column |
+| Start edge | `[data-scroll-start]` | set by script while content is hidden before the viewport                                             |
+| End edge   | `[data-scroll-end]`   | set by script while content is hidden after it                                                        |
 
 The fade is a **mask**, not a gradient painted over the content: a block laid
 on top would have to know the ground's colour, and scroll areas sit on panes,
@@ -37,12 +37,12 @@ raised popovers and glass. A mask takes alpha only, so its stops are
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Fits | No attribute, no mask — nothing is drawn over content that has no edge |
-| At the start, more below | `data-scroll-end`: the bottom edge fades |
-| In the middle | Both attributes: both edges fade |
-| At the end | `data-scroll-start`: the top edge fades |
+| State                    | Treatment                                                              |
+| ------------------------ | ---------------------------------------------------------------------- |
+| Fits                     | No attribute, no mask — nothing is drawn over content that has no edge |
+| At the start, more below | `data-scroll-end`: the bottom edge fades                               |
+| In the middle            | Both attributes: both edges fade                                       |
+| At the end               | `data-scroll-start`: the top edge fades                                |
 
 The attributes change as the scroll position crosses an edge, with one pixel of
 slack each way so a sub-pixel of "overflow" on a box that fits paints nothing.
@@ -52,7 +52,7 @@ Nothing animates: the fade is there or it is not.
 
 **Overlays separate header and body by space; the scroll area marks the edge.**
 A dialog, a popover, a drawer and the command palette draw no rule under their
-title (`principles.md`, *Hairlines carry the structure*). When their body
+title (`principles.md`, _Hairlines carry the structure_). When their body
 scrolls, it is a scroll area, and the fade is the only edge it gets.
 
 **Panes keep their one rule.** A pane's header sits on the same ground as the

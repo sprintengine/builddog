@@ -8,6 +8,7 @@ import type {
   ResidentLook,
   ResidentRoutine,
   ResidentSchedule,
+  ResidentComputerCheck,
   ResidentsSnapshot,
   StudioWelcomeFrame,
 } from "../../../packages/studio-protocol/src/public";
@@ -202,6 +203,8 @@ async function answered<T>(work: () => Promise<T>): Promise<ApiResult<T>> {
 export type ResidentChoice = { name: string; look: ResidentLook; painting: string };
 
 export type ResidentsApi = {
+  /** Whether the computer that they share could run on that desktop now. */
+  checkComputer(): Promise<ApiResult<ResidentComputerCheck>>;
   create(choice: ResidentChoice & { job?: string }): Promise<ApiResult<Resident>>;
   update(id: string, choice: ResidentChoice): Promise<ApiResult<Resident>>;
   delete(id: string): Promise<ApiResult<unknown>>;
@@ -236,6 +239,7 @@ export function createResidentsApi(target: DesktopTarget, options: DesktopStudio
   const rpc = async () => (await desktopStudio(studio, options)).rpc;
   const command = <P extends object>(params: P) => ({ ...params, commandId: newCommandId() });
   return {
+    checkComputer: () => answered(async () => (await rpc())["residents.computer.check"]({})),
     create: (choice) => answered(async () => (await (await rpc())["residents.create"](command(choice))).resident),
     update: (id, choice) =>
       answered(async () => (await (await rpc())["residents.update"](command({ id, ...choice }))).resident),

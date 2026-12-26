@@ -269,7 +269,7 @@ test('a project starts closed, as its name and its count, and opens when clicked
 
 test('a search opens the projects it leaves, so the rows it found show', async () => {
   await render({ open: false })
-  const field = host.querySelector<HTMLInputElement>('input[aria-label="Filter worktrees"]')!
+  const field = host.querySelector<HTMLInputElement>('input[aria-label="Search worktrees"]')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'pool-02')
     field.dispatchEvent(new Event('input', { bubbles: true }))
@@ -659,7 +659,7 @@ test('settings that cannot be read are said so, not shown as saved defaults', as
   expect(button(host, 'Try again')).toBeTruthy()
 })
 
-test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB', async () => {
+test('an empty category is left out of the legend, and reads 0 KB in the bar’s label, not 1 KB', async () => {
   const onlyInUse: WorktreeInventory = {
     ...inventory,
     projects: inventory.projects.map((project) => ({
@@ -670,7 +670,8 @@ test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB
   }
   Object.assign(window.api, { getWorktreeInventory: async () => onlyInUse })
   await render()
-  expect(host.textContent).toContain('Unsaved work 0 KB')
+  expect(host.textContent).toMatch(/In use [1-9][\d.]* [KMG]B/)
+  expect(host.textContent).not.toContain('Unsaved work 0 KB')
   expect(host.textContent).not.toContain('1 KB')
   expect(host.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('Ready to reuse 0 KB')
 })

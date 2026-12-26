@@ -1,7 +1,7 @@
 // The plugins and skills catalogue: two catalogues behind one surface id.
 //
 // A page in the main area (owner, 2026-12-03: no pop-up windows), which the
-// Extensions page's "Browse catalogue" opens, with the chats beside it. It was
+// Extensions page's "Browse plugins and skills" opens, with the chats beside it. It was
 // a modal from 2026-11-03 until then. A switch in its bar moves between the
 // two views. Opened from the Extensions page, its back chevron returns there.
 //

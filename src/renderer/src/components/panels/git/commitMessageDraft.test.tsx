@@ -63,7 +63,7 @@ test('nothing checked says to check the files first', () => {
 test('text generation off says where to turn it on, ahead of the files', () => {
   assert.equal(
     commitMessageDraftUnavailableReason({ ...READY, textGenerationEnabled: false, hasStaged: false }),
-    'text generation is off in Settings → Agents',
+    'text generation is off in Settings › Agents',
   )
 })
 

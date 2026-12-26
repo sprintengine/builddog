@@ -61,6 +61,7 @@ import { studioTargetOf } from "../api/desktopStudio";
 import { chatSessionOf } from "../features/conversations/containerChats";
 import { ResidentBrowserScreen } from "../features/residents/ResidentBrowserScreen";
 import { ResidentChatScreen } from "../features/residents/ResidentChatScreen";
+import { NewResidentScreen } from "../features/residents/NewResidentScreen";
 import { ResidentMakerScreen } from "../features/residents/ResidentMakerScreen";
 import { ResidentRoutineScreen } from "../features/residents/ResidentRoutineScreen";
 import { ResidentRoutinesScreen } from "../features/residents/ResidentRoutinesScreen";
@@ -665,16 +666,17 @@ export function AppNavigator() {
           const makesOn = makerDesktop(place, desktop);
           const why = place && !makesOn ? noNewResidentLine(place) : null;
           if (why) return <Gone onBack={() => navigation.goBack()} words={why} />;
+          const back = () => navigation.goBack();
+          if (route.params.residentId)
+            return <ResidentMakerScreen editing={resident} onBack={back} onDone={back} session={makesOn ?? undefined} />;
           return (
-            <ResidentMakerScreen
-              session={makesOn ?? undefined}
-              editing={resident}
-              onBack={() => navigation.goBack()}
+            <NewResidentScreen
+              onBack={back}
               onDone={(made) => {
                 // A new one opens in the maker's place, so Back from its chat is Back to the list.
-                if (route.params.residentId) navigation.goBack();
-                else if (makesOn) navigation.replace("Resident", { deviceId: makesOn.deviceId, residentId: made.id });
+                if (makesOn) navigation.replace("Resident", { deviceId: makesOn.deviceId, residentId: made.id });
               }}
+              session={makesOn ?? undefined}
             />
           );
         }}

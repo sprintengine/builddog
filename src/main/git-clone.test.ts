@@ -120,7 +120,7 @@ test('a failure says what to do about it, on the host it happened on', () => {
       "fatal: unable to access 'https://git.acme.dev/x/y/': Could not resolve host: git.acme.dev",
       source('https://git.acme.dev/x/y'),
     ),
-    /Could not reach git\.acme\.dev/,
+    /Couldn’t reach git\.acme\.dev/,
   )
   assert.match(
     describeCloneFailure(

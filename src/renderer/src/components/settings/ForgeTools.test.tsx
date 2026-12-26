@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings ▸ Git and issues moves a forge's tool on by itself: it installs it,
+// Settings › Git and issues moves a forge's tool on by itself: it installs it,
 // signs in through the browser, and keeps an install that a person walked away
 // from. The GitHub token says why it was refused, beside the field that keeps it.
 import { act } from 'react'
@@ -104,7 +104,7 @@ test('signing in opens the browser, shows the code, and reads the row again when
 test('a check that fails says so once, with Try again, and keeps what an earlier one found', async () => {
   await show(<VersionControlSections githubToken={null} />)
   git.probe.mockRejectedValueOnce(new Error('spawn EACCES'))
-  await press('Re-check now')
+  await press('Check again')
   expect(host.querySelectorAll('[role="alert"], [role="status"]').length).toBeGreaterThan(0)
   expect(host.textContent).toContain('Couldn’t check your git tools.')
   expect(host.textContent).toContain('2.50.0')

@@ -22,7 +22,7 @@ const subagent = (over = {}) => ({
 const lane = (over = {}) => ({ id: "lane", turn: "t", task: "Find the call sites", status: "running", startedAt: 2_000, messages: [], steps: [], ...over });
 
 test("a subagent chat says how it stands in the desktop's words", () => {
-  assert.deepEqual(chatSubagentStatus(subagent({ status: "needs_input" }), 9_000), { text: "Waiting on you", tone: "waiting" });
+  assert.deepEqual(chatSubagentStatus(subagent({ status: "needs_input" }), 9_000), { text: "Needs you", tone: "waiting" });
   assert.deepEqual(chatSubagentStatus(subagent(), 43_000), { text: "Working · 42s", tone: "working" });
   assert.deepEqual(chatSubagentStatus(subagent({ status: "working", endedAt: 5_000 }), 43_000), { text: "Working", tone: "working" });
   assert.deepEqual(chatSubagentStatus(subagent({ status: "completed", endedAt: 65_000 }), 0), { text: "Done in 1m 4s", tone: "quiet" });
@@ -41,7 +41,7 @@ test("a resumed subagent is one row that says its round, timed from that round",
   const resumed = (over) => subagent({ round: 2, roundStartedAt: 100_000, ...over });
   assert.deepEqual(chatSubagentStatus(resumed({ status: "starting" }), 112_000), { text: "Round 2 · Working · 12s", tone: "working" });
   assert.deepEqual(chatSubagentStatus(resumed({ status: "completed", endedAt: 140_000 }), 0), { text: "Round 2 · Done in 40s", tone: "quiet" });
-  assert.deepEqual(chatSubagentStatus(resumed({ status: "needs_input" }), 0), { text: "Round 2 · Waiting on you", tone: "waiting" });
+  assert.deepEqual(chatSubagentStatus(resumed({ status: "needs_input" }), 0), { text: "Round 2 · Needs you", tone: "waiting" });
 });
 
 test("a subagent opens as a chat of its own, on its parent's machine", () => {

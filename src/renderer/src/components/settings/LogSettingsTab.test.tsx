@@ -7,7 +7,7 @@ import type { AppNotification } from '../../../../shared/workspace'
 import type { ResolvedNotificationAction } from '../../utils/notificationActions'
 import { LogSettingsView, logTimeLabel } from './LogSettingsTab'
 
-// Settings ▸ Log: what went wrong, newest first, with filters, Copy, the
+// Settings › Log: what went wrong, newest first, with filters, Copy, the
 // details, and a way to the chat. It holds what the bell held.
 
 let root: Root

@@ -65,6 +65,32 @@ export function ExtensionDoorPage({
 }
 
 /**
+ * A door with no list of its own: its page, under the bar that says which
+ * extension the page is from, with the way back.
+ */
+export function PlainDoorPage({
+  extensionName,
+  title,
+  children,
+}: {
+  extensionName: string
+  title: string
+  children: ReactNode
+}): JSX.Element {
+  const back = useSurfaceBackNav()
+  return (
+    <GlobalSurfaceShell
+      ariaLabel={title}
+      bar={extensionName === title ? { title } : { title: extensionName, crumb: title }}
+      onBack={back.onBack}
+      canGoBack={back.canGoBack}
+    >
+      {children}
+    </GlobalSurfaceShell>
+  )
+}
+
+/**
  * A row's words: its label, over its progress when it counts anything (the
  * share that is done at the end of the line, and the bar under it), or else
  * over its quieter second line.

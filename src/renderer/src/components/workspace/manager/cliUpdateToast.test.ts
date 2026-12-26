@@ -6,7 +6,7 @@ import { useNotificationStore } from '../../../store/notificationStore'
 import { useToastStore } from '../../../store/toastStore'
 
 // The CLI-update toast's two ways out of the corner (owner ruling 2026-09-25):
-// Settings opens Settings ▸ Agents on the machine the update is for; Dismiss is
+// Settings opens Settings › Agents on the machine the update is for; Dismiss is
 // "not now" for this version on that machine and clears its badges. The timer
 // is neither: a toast that left on its own was not dismissed by anyone.
 

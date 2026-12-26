@@ -14,7 +14,7 @@ adoptExtensionsDouble(() => (window as unknown as { api?: object }).api)
 // The update badges inside Settings (owner ruling 2026-09-25), through the real
 // panel: General wears the app update, Agents the CLI updates of every machine,
 // each machine's switcher segment its own, and each appears and clears with the
-// update. Also the other half of "links now open Settings ▸ Agents": an
+// update. Also the other half of "links now open Settings › Agents": an
 // opener that names a machine lands on it.
 //
 // Every IPC the panel reaches for on mount answers "nothing" unless named here,
@@ -264,7 +264,7 @@ test('Re-check asks main to detect every machine again, then reads both lists ba
   await act(async () => segments()[1].click())
   await settle()
   detectInputs.length = 0
-  const recheck = host.querySelector<HTMLButtonElement>('button[aria-label="Re-check every CLI now"]')
+  const recheck = host.querySelector<HTMLButtonElement>('button[aria-label="Check every CLI again"]')
   expect(recheck).toBeTruthy()
   await act(async () => recheck!.click())
   await settle()
@@ -284,7 +284,7 @@ test('a policy that locks the version check off shows no update, and Re-check fo
   expect(navBadge('agents')).toBe(null)
   expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Update now')).toBe(false)
 
-  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Re-check every CLI now"]')!.click())
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Check every CLI again"]')!.click())
   await settle()
   expect(advisoryInputs.at(-1)).toEqual({ detect: true })
 })

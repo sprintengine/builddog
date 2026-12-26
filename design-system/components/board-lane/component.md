@@ -13,17 +13,17 @@ that work moves through.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Lane | `.ds-board-lane` | yes — a `<section>` with an `aria-label` |
-| Header | `.ds-board-lane-header` | yes — one band: label left, count right |
-| Glyph | `.ds-board-lane-glyph` | no — a lifecycle glyph beside the label, `aria-hidden` |
-| Label | `.ds-board-lane-label` | yes — `font.size.meta` at `font.weight.emphasis`, `text.primary`, sentence case, truncates |
-| Count | `.ds-board-lane-count` | yes — tabular, `font.size.micro`, `text.subtle` |
-| Body | `.ds-board-lane-body` | yes — an `<ol>` of cards, the lane's scroll region |
-| Empty line | `.ds-board-lane-empty` | when the lane has no cards — an `<li>` that says what empty means |
-| Foot | `.ds-board-lane-foot` | no — a band under the body, outside its scroll, for a quick-add field |
-| Drop indicator | `.ds-board-lane-drop` | during a drag — a 2px accent hairline `<li>` |
+| Part           | Class                   | Required                                                                                   |
+| -------------- | ----------------------- | ------------------------------------------------------------------------------------------ |
+| Lane           | `.ds-board-lane`        | yes — a `<section>` with an `aria-label`                                                   |
+| Header         | `.ds-board-lane-header` | yes — one band: label left, count right                                                    |
+| Glyph          | `.ds-board-lane-glyph`  | no — a lifecycle glyph beside the label, `aria-hidden`                                     |
+| Label          | `.ds-board-lane-label`  | yes — `font.size.meta` at `font.weight.emphasis`, `text.primary`, sentence case, truncates |
+| Count          | `.ds-board-lane-count`  | yes — tabular, `font.size.micro`, `text.subtle`                                            |
+| Body           | `.ds-board-lane-body`   | yes — an `<ol>` of cards, the lane's scroll region                                         |
+| Empty line     | `.ds-board-lane-empty`  | when the lane has no cards — an `<li>` that says what empty means                          |
+| Foot           | `.ds-board-lane-foot`   | no — a band under the body, outside its scroll, for a quick-add field                      |
+| Drop indicator | `.ds-board-lane-drop`   | during a drag — a 2px accent hairline `<li>`                                               |
 
 Lanes flex to fill the board row and shrink to a floor —
 `--ds-board-lane-min-width`, 260px by default (a comfortable card width).
@@ -47,12 +47,12 @@ does the foot: a quick-add field at the bottom of a long lane stays in reach.
 
 Four drag states, and the lane is always in exactly one:
 
-| State | Treatment |
-|---|---|
-| Default | No special chrome |
-| `--dimmed` | `opacity: 0.4` — not a legal target for the dragged card |
+| State           | Treatment                                                                    |
+| --------------- | ---------------------------------------------------------------------------- |
+| Default         | No special chrome                                                            |
+| `--dimmed`      | `opacity: 0.4` — not a legal target for the dragged card                     |
 | `--drop-target` | 1px accent ring with the lane's own corners — this lane will accept the card |
-| `--source` | Neutral, same as default — the lane the card left |
+| `--source`      | Neutral, same as default — the lane the card left                            |
 
 The accent ring and the 2px drop indicator are the accent as ink marking a
 genuinely live process — the one thing besides focus the accent budget lets
@@ -111,7 +111,7 @@ otherwise an empty column and a failed load render identically.
   screen reader's heading navigation moves from lane to lane. A board sits
   under its page's or panel's own title, so the lanes are the third level.
 - The lane label's glyph is `aria-hidden` — the label carries the meaning.
-- The drop indicator is `aria-hidden`; the *result* of a drop is announced
+- The drop indicator is `aria-hidden`; the _result_ of a drop is announced
   by the move's non-drag path, not by decoration.
 - The dimmed state keeps its content readable — 0.4 opacity signals
   ineligibility during a drag that a pointer user is already mid-gesture on;

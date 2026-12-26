@@ -1436,7 +1436,7 @@ files, and with Docker `src/server/residents/computer/residents-computer.docker.
 `src/main/environments/container/residents-computer.docker.test.ts`.
 A new one is made on the home machine (`docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`): the window
 works out where in `residentHomeOf` (`src/renderer/src/studio/residents.ts`), and the phone in `newResidentPlace`
-(`mobile/src/features/residents/residentLines.ts`).
+(`mobile/src/features/residents/residentLines.ts`), whose `NewResidentScreen.tsx` makes the same check first.
 What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
 `residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
@@ -1449,6 +1449,7 @@ access; `docs/decisions/0005-dog-bots-work-with-other-chats.md`). It uses the co
 The window's client of them is `src/renderer/src/studio/residents.ts` (every desktop's agents, their commands, and the
 browser's page and pictures) and `computerInput.ts` (the person's mouse, keys and paste). The screens are in
 `src/renderer/src/components/residents/`: `ResidentsRailButton.tsx`, `ResidentsPage.tsx` with `ResidentsList.tsx`,
+`ComputerCheck.tsx` (whether one could run here, asked before the maker: `residents.computer.check`),
 `ResidentMaker.tsx`, `ResidentView.tsx` (the chat on its painting), `ResidentPicture.tsx` and `ResidentBrowser.tsx`,
 `ResidentRoutines.tsx`, `ResidentAsks.tsx` (the cards for a key and for a yes to write to a chat, and what was given, on the edit page), and `ResidentFigure.tsx` (the face, moved by the dog's clips through
 `src/renderer/src/components/dog/useDogClip.ts`). The chat is drawn as a text-message thread: the person's
@@ -1481,6 +1482,10 @@ schedule is deleted. Wire: `schedules.*`, whose `attachments` name the uploads (
 sent only to a server that advertises `schedule-attachments`, because an older one would drop them. The phone's New
 chat sends a schedule's pictures and files up first in the same way (`scheduleRun` in
 `mobile/src/features/conversations/NewChatScreen.tsx`).
+In the window: the sidebar's Scheduled section (`src/renderer/src/components/workspace/sidebar/ScheduledAgentRow.tsx`) and
+the page of all of them, with each one's next run, last run and reason
+(`src/renderer/src/components/workspace/scheduled/ScheduledAgentsPage.tsx`, `ScheduledAgentsPage.test.tsx`), which share
+their acts in `scheduledAgentActs.ts` beside it. On the phone, `mobile/src/features/scheduled/ScheduledAgentsScreen.tsx`.
 Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
 `src/server/core/studio-scheduled-agents.test.ts`, `mobile/src/api/scheduledAgents.regression.test.js`,
 `mobile/src/features/conversations/composerOptions.regression.test.js`.
@@ -2343,7 +2348,7 @@ command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.te
 
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
 search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
-Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
+Browse plugins and skills): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
 `extensionsPageModel.ts`, the page's and the catalogue's ids in
 `src/renderer/src/components/workspace/extensionsPage.ts`, the extension rows in `extensionDoorRows.ts`, their counts in
 `useExtensionsBadges.ts`; what a chat lends the page about its MCP servers in

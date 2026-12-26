@@ -5,8 +5,8 @@ action whose target changes rarely: the primary half runs the last-used target,
 the menu half lists the others and re-points the primary. Extracted from the
 source product's open-in-editor control on the workspace bar.
 
-Use it only when the alternatives are genuinely the *same action against a
-different target*. Two unrelated actions welded together are two buttons.
+Use it only when the alternatives are genuinely the _same action against a
+different target_. Two unrelated actions welded together are two buttons.
 
 ## Anatomy
 
@@ -45,7 +45,7 @@ different target*. Two unrelated actions welded together are two buttons.
   out-weighs the line it sits on and reads as a form control dropped into a
   sentence. Its single internal hairline shows while the pair is in use —
   hovered, focused or open — and rests transparent (2026-11-04): in use, it is
-  what says *one object, two halves* once the border is gone; at rest, a
+  what says _one object, two halves_ once the border is gone; at rest, a
   divider nobody is about to use only boxes the line. Everything that resolves which half is live is inherited
   unchanged — per-half hover fill, the held `[aria-expanded="true"]` chevron,
   the inset focus ring — because quiet is a chrome level, not a lower
@@ -97,7 +97,7 @@ different target*. Two unrelated actions welded together are two buttons.
 - **Two kinds of menu, and only one of them has a floor** (ruled 2026-09-10).
   The clause below was written for a menu of **targets** — the same action
   against a different thing — and it still binds every one of those. It does
-  not bind a menu of **alternatives**: a different *route to the same outcome*,
+  not bind a menu of **alternatives**: a different _route to the same outcome_,
   which is what a section header's overflow is. The Remote tab's "Pair a
   device" is the case that forced the distinction — its one menu row, "Paste a
   pairing link", is not another device to pair with, it is the other way to

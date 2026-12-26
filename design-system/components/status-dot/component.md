@@ -19,8 +19,8 @@ A status is drawn as one of two things:
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
+| Part | Class            | Required                                                              |
+| ---- | ---------------- | --------------------------------------------------------------------- |
 | Mark | `.ds-status-dot` | yes. A 13px (`icon.size.xs`) glyph, drawn as a mask in the tone's ink |
 
 There is still one part only: no label part, no badge shell. The mark sits
@@ -28,25 +28,25 @@ beside text that names the state, or it carries an accessible name itself.
 
 ## Variants
 
-| Tone | Shape | Reads as |
-|---|---|---|
-| Default (neutral) | Ring with a bar | Off, held, disabled |
-| `--good` | Disc with a knocked-out check | Passing, connected, enabled |
-| `--warn` | Ring with "!" | Degraded; needs attention or input soon |
-| `--danger` | Ring with "×" | Failing; needs attention now |
-| `--merged` | Disc with a knocked-out check, merged ink | A landed change |
-| `--accent` | Quarter arc | Identity, not status: "this is the live one" |
-| `--working` | The working mark (three dots) | Something is running right now |
+| Tone              | Shape                                     | Reads as                                     |
+| ----------------- | ----------------------------------------- | -------------------------------------------- |
+| Default (neutral) | Ring with a bar                           | Off, held, disabled                          |
+| `--good`          | Disc with a knocked-out check             | Passing, connected, enabled                  |
+| `--warn`          | Ring with "!"                             | Degraded; needs attention or input soon      |
+| `--danger`        | Ring with "×"                             | Failing; needs attention now                 |
+| `--merged`        | Disc with a knocked-out check, merged ink | A landed change                              |
+| `--accent`        | Quarter arc                               | Identity, not status: "this is the live one" |
+| `--working`       | The working mark (three dots)             | Something is running right now               |
 
 Every tone has its own shape, so the states still read in grayscale. The
 colour only reinforces the shape.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | The tone's glyph, nothing else |
-| Live, working | `--working`. The working mark's dots hop in turn |
+| State         | Treatment                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| Rest          | The tone's glyph, nothing else                                                                                |
+| Live, working | `--working`. The working mark's dots hop in turn                                                              |
 | Live, waiting | `--pulse` on a warn or danger glyph. A slow breath while it waits on someone (a pairing request, a recording) |
 
 The breath's 1800ms cycle is deliberately off the interaction ramp: those

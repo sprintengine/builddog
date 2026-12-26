@@ -12,12 +12,12 @@ const lists = {
   skills: [] as ExtensionsPageEntry[],
 }
 
-test('All lists each kind that has rows, in filter order, a few rows each', () => {
+test('All lists each kind, in filter order, a few rows each', () => {
   const view = extensionsPageView(lists, 'all', '')
   assert.deepEqual(
     view.sections.map((section) => section.kind),
-    ['extensions', 'plugins', 'mcp'],
-    'a kind with nothing in it is left out of All',
+    ['extensions', 'plugins', 'mcp', 'skills'],
+    'a kind with nothing in it stands there too, to say what it is',
   )
   const plugins = view.sections[1]!
   assert.equal(plugins.total, 5)

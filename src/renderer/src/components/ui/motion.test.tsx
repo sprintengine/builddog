@@ -4,8 +4,10 @@ import { JSDOM } from 'jsdom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { ContextMenu, MenuItem } from './ContextMenu'
+import { CursorErrorPopover } from './CursorErrorPopover'
 import { LEAVING_ATTR, useListMotion } from './motion'
 import { Modal } from './Modal'
+import { TerminalPopover } from './TerminalPopover'
 
 // A test's DOM cannot animate, so surfaces are simply gone there. These give it
 // an `animate` of its own to see what a window does as one closes.
@@ -28,6 +30,7 @@ beforeEach(() => {
   for (const name of ['window', 'document', 'HTMLElement', 'Element', 'Node', 'DOMRect']) {
     anyGlobal[name] = name === 'window' ? dom.window : (dom.window as unknown as Record<string, unknown>)[name]
   }
+  anyGlobal.cancelAnimationFrame = dom.window.cancelAnimationFrame
   anyGlobal.IS_REACT_ACT_ENVIRONMENT = true
   reduced = false
   finishers.length = 0
@@ -115,4 +118,22 @@ test('a list fades the row that left and does nothing on a render that changes n
   act(() => root.render(<List ids={['b', 'c']} />))
   expect(leaving()).toBeNull()
   expect(animate.mock.contexts.at(-1)).toHaveProperty('textContent', 'c')
+})
+
+test('the small terminal and the error box beside the pointer leave the same way', async () => {
+  const opener = dom.window.document.getElementById('opener')!
+  const surfaces = [
+    <TerminalPopover key="terminal" anchor={opener} done={false} onClose={() => {}}>
+      output
+    </TerminalPopover>,
+    <CursorErrorPopover key="error" message="No such file" anchor={{ x: 40, y: 40 }} onDismiss={() => {}} />,
+  ]
+  for (const [index, text] of ['output', 'No such file'].entries()) {
+    act(() => root.render(surfaces[index]))
+    act(() => root.render(null))
+    await settle()
+    expect(leaving()?.textContent).toContain(text)
+    finishers.forEach((finish) => finish())
+    expect(leaving()).toBeNull()
+  }
 })

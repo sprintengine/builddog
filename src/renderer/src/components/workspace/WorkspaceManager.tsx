@@ -155,6 +155,11 @@ import {
   surfaceTakesSidebarColumn,
 } from './extensionsPage'
 import SidebarAccountBar, { AccountControl } from './SidebarAccountBar'
+import {
+  SCHEDULED_AGENTS_SURFACE_ID,
+  ScheduledAgentsOpenersContext,
+  type ScheduledAgentsOpeners,
+} from './scheduled/scheduledAgentsPlace'
 import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
@@ -500,6 +505,14 @@ const CORE_USAGE_SURFACE = {
   label: appCopy.workspace.workspaceManager.usage,
   railPlacement: 'inline',
   Component: UsageDashboard,
+} as const
+// Every scheduled agent, from the Scheduled section's header and the palette.
+const CORE_SCHEDULED_AGENTS_SURFACE = {
+  id: SCHEDULED_AGENTS_SURFACE_ID,
+  moduleId: 'core',
+  label: appCopy.workspace.scheduled.page.scheduledAgents,
+  railPlacement: 'inline',
+  Component: React.lazy(() => import('./scheduled/ScheduledAgentsPage')),
 } as const
 // The person's long-lived agents, from the rail's Agents glyph. Their list takes
 // the sidebar's column. In a narrow window that column and the page show in
@@ -1169,6 +1182,7 @@ export default function WorkspaceManager() {
     if (activeGlobalSurface === EXTENSIONS_PAGE_SURFACE_ID) return CORE_EXTENSIONS_PAGE_SURFACE
     if (activeGlobalSurface === SETTINGS_SURFACE_ID) return CORE_SETTINGS_SURFACE
     if (activeGlobalSurface === USAGE_SURFACE_ID) return CORE_USAGE_SURFACE
+    if (activeGlobalSurface === SCHEDULED_AGENTS_SURFACE_ID) return CORE_SCHEDULED_AGENTS_SURFACE
     if (activeGlobalSurface === RESIDENTS_SURFACE_ID) return CORE_RESIDENTS_SURFACE
     return resolveActiveDoorSurface(
       activeGlobalSurface,
@@ -1367,7 +1381,7 @@ export default function WorkspaceManager() {
   // door (globalSurface/surfaceBackNav.ts) — never NavHistory, which would walk
   // to wherever the operator happened to be before instead of out of the door.
   // A page that another page opened as part of itself (the catalogue, from
-  // the Extensions page's Browse catalogue) leaves for that page instead of
+  // the Extensions page's Browse plugins and skills) leaves for that page instead of
   // the chat. Which page the open one was opened from is tracked here, beside
   // the store, because only a change of page says it.
   const shownSurfaceRef = useRef<string | null>(activeGlobalSurface)
@@ -4665,6 +4679,17 @@ export default function WorkspaceManager() {
     setActiveWorkspaceForWindow(workspaceWindowId, id)
     setNarrowSidebarShown(false)
   })
+  const scheduledAgentsOpeners = useMemo<ScheduledAgentsOpeners>(
+    () => ({
+      openAgent: sidebarOpenScheduledAgent,
+      openChat: (chat) => {
+        closeGlobalSurface()
+        sidebarSelectWorkspace(chat)
+      },
+      newAgent: sidebarNewScheduledAgent,
+    }),
+    [closeGlobalSurface, sidebarNewScheduledAgent, sidebarOpenScheduledAgent, sidebarSelectWorkspace],
+  )
   // An install link (`builddog://extensions/…`) main handed this window:
   // it opens the extension's page in Settings → Extensions, and never installs.
   // Only where the operating system hands links over: a browser tab has none.
@@ -5314,7 +5339,9 @@ export default function WorkspaceManager() {
                                   }
                                 >
                                   <ResidentPickedContext.Provider value={showNarrowPage}>
-                                    <activeGlobalSurfaceEntry.Component />
+                                    <ScheduledAgentsOpenersContext.Provider value={scheduledAgentsOpeners}>
+                                      <activeGlobalSurfaceEntry.Component />
+                                    </ScheduledAgentsOpenersContext.Provider>
                                   </ResidentPickedContext.Provider>
                                 </React.Suspense>
                               </GlobalSurfaceErrorBoundary>
@@ -5451,7 +5478,10 @@ export default function WorkspaceManager() {
           (above whatever column owns that edge — content or the aside column),
           since the split chrome has no full-width bar to host them. */}
         {captionButtons ? (
-          <div className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center">
+          <div
+            data-window-controls={activeGlobalSurface === RESIDENTS_SURFACE_ID ? 'on-painting' : undefined}
+            className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center"
+          >
             <WindowControls isMaximized={windowState.isMaximized} />
           </div>
         ) : null}

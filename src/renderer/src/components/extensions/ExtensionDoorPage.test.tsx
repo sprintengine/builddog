@@ -8,7 +8,7 @@ import { afterEach, beforeEach, test } from 'vitest'
 import { attachDoorNavFrame, getDoorNav, resetDoorNavs, setDoorNav } from '../../modules/door-nav'
 import { ContextRailSlotContext, SidebarHiddenContext } from '../workspace/globalSurface/contextRail'
 import { SurfaceExitContext } from '../workspace/globalSurface/surfaceBackNav'
-import { DoorNavPeek, DoorNavRail, doorNavSections, ExtensionDoorPage } from './ExtensionDoorPage'
+import { DoorNavPeek, DoorNavRail, doorNavSections, ExtensionDoorPage, PlainDoorPage } from './ExtensionDoorPage'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 
 // A door that lists its navigation in the sidebar (`"sidebar": true`): its
@@ -260,4 +260,20 @@ test('in a joined list, a row of a machine that is away is drawn dimmed and take
   await act(async () => away!.click())
   assert.deepEqual(opened, [])
   assert.equal(getDoorNav(DOOR).nav?.selected, null)
+})
+
+test('a door with no list says which extension its page is from, once', async () => {
+  const heading = (): string | null | undefined => host!.querySelector('h2')?.textContent
+  await render(
+    <PlainDoorPage extensionName="Token count" title="Token overview">
+      page
+    </PlainDoorPage>,
+  )
+  assert.equal(heading(), 'Token count›Token overview')
+  await render(
+    <PlainDoorPage extensionName="Canvas" title="Canvas">
+      page
+    </PlainDoorPage>,
+  )
+  assert.equal(heading(), 'Canvas')
 })

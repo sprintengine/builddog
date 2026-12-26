@@ -1,437 +1,547 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>List row</title>
-<link rel="stylesheet" href="../../foundations/tokens.css" />
-<link rel="stylesheet" href="component.css" />
-<style>
-  body {
-    margin: 0;
-    font-family: var(--sem-font-family-ui);
-  }
-  .demo-stage {
-    padding: var(--sem-space-3xl);
-    background: var(--sem-color-bg-app);
-    color: var(--sem-color-text-default);
-  }
-  .demo-label {
-    font-size: var(--sem-font-size-meta);
-    color: var(--sem-color-text-subtle);
-    margin: 0 0 var(--sem-space-sm);
-  }
-  .demo-panes {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: var(--sem-space-lg);
-  }
-  .demo-pane {
-    background: var(--sem-color-bg-surface);
-    border: 1px solid var(--sem-color-border-subtle);
-    border-radius: var(--sem-radius-overlay);
-    padding: var(--sem-space-sm);
-  }
-  .demo-pane-title {
-    font-size: var(--sem-font-size-meta);
-    color: var(--sem-color-text-subtle);
-    padding: var(--sem-space-2xs) var(--sem-space-md) var(--sem-space-sm);
-  }
-  /* Deliberately the narrowest pane the grid allows: the width at which
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>List row</title>
+    <link rel="stylesheet" href="../../foundations/tokens.css" />
+    <link rel="stylesheet" href="component.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+      }
+      .demo-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+      }
+      .demo-label {
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+        margin: 0 0 var(--sem-space-sm);
+      }
+      .demo-panes {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: var(--sem-space-lg);
+      }
+      .demo-pane {
+        background: var(--sem-color-bg-surface);
+        border: 1px solid var(--sem-color-border-subtle);
+        border-radius: var(--sem-radius-overlay);
+        padding: var(--sem-space-sm);
+      }
+      .demo-pane-title {
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+        padding: var(--sem-space-2xs) var(--sem-space-md) var(--sem-space-sm);
+      }
+      /* Deliberately the narrowest pane the grid allows: the width at which
      truncation and the reserved action slot are actually exercised. A demo
      whose strings never overflow cannot show whether either one works. */
-  .demo-pane--narrow {
-    max-width: 220px;
-  }
-</style>
-</head>
-<body>
-<div class="demo-stage" data-mode="light">
-  <p class="demo-label">Light — a rail → list → detail surface. Only the focused pane carries the strong selection.</p>
-  <div class="demo-panes">
+      .demo-pane--narrow {
+        max-width: 220px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-stage" data-mode="light">
+      <p class="demo-label">
+        Light — a rail → list → detail surface. Only the focused pane carries the strong selection.
+      </p>
+      <div class="demo-panes">
+        <div class="demo-pane">
+          <p class="demo-pane-title">Marketplace — focused</p>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-leading" aria-hidden="true">
+              <svg viewBox="0 0 14 14" fill="none">
+                <path
+                  d="M7 1.5l1.7 3.5 3.8.5-2.8 2.7.7 3.8L7 10.2 3.6 12l.7-3.8L1.5 5.5l3.8-.5z"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Featured</span>
+              <span class="ds-list-row-supporting">2 ready to launch</span>
+            </span>
+          </button>
+          <button type="button" class="ds-list-row ds-list-row--selected" aria-current="true">
+            <span class="ds-list-row-leading" aria-hidden="true">
+              <svg viewBox="0 0 14 14" fill="none">
+                <rect x="2.5" y="1.5" width="9" height="11" rx="1.4" stroke="currentColor" stroke-width="1.2" />
+                <path d="M5 5h4M5 7.5h4M5 10h2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Skills</span>
+              <span class="ds-list-row-supporting">6 sources · 368 skills</span>
+            </span>
+          </button>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-leading" aria-hidden="true">
+              <svg viewBox="0 0 14 14" fill="none">
+                <path
+                  d="M7 1.8l4.5 2.6v5.2L7 12.2 2.5 9.6V4.4z"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Modules</span>
+              <span class="ds-list-row-supporting">0 available</span>
+            </span>
+          </button>
+        </div>
 
-    <div class="demo-pane">
-      <p class="demo-pane-title">Marketplace — focused</p>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-leading" aria-hidden="true">
-          <svg viewBox="0 0 14 14" fill="none"><path d="M7 1.5l1.7 3.5 3.8.5-2.8 2.7.7 3.8L7 10.2 3.6 12l.7-3.8L1.5 5.5l3.8-.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Featured</span>
-          <span class="ds-list-row-supporting">2 ready to launch</span>
-        </span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--selected" aria-current="true">
-        <span class="ds-list-row-leading" aria-hidden="true">
-          <svg viewBox="0 0 14 14" fill="none"><rect x="2.5" y="1.5" width="9" height="11" rx="1.4" stroke="currentColor" stroke-width="1.2"/><path d="M5 5h4M5 7.5h4M5 10h2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
-        </span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Skills</span>
-          <span class="ds-list-row-supporting">6 sources · 368 skills</span>
-        </span>
-      </button>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-leading" aria-hidden="true">
-          <svg viewBox="0 0 14 14" fill="none"><path d="M7 1.8l4.5 2.6v5.2L7 12.2 2.5 9.6V4.4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Modules</span>
-          <span class="ds-list-row-supporting">0 available</span>
-        </span>
-      </button>
-    </div>
+        <div class="demo-pane">
+          <p class="demo-pane-title">Sources — resting</p>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">BuildDog</span>
+              <span class="ds-list-row-supporting">12 skills</span>
+            </span>
+            <span class="ds-list-row-trailing">2m</span>
+          </button>
+          <button type="button" class="ds-list-row ds-list-row--resting" aria-current="true">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Matt Pocock</span>
+              <span class="ds-list-row-supporting">41 skills</span>
+            </span>
+            <span class="ds-list-row-trailing">14m</span>
+          </button>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">browser-act</span>
+              <span class="ds-list-row-supporting">103 skills</span>
+            </span>
+            <span class="ds-list-row-trailing">1h</span>
+          </button>
+        </div>
 
-    <div class="demo-pane">
-      <p class="demo-pane-title">Sources — resting</p>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">BuildDog</span>
-          <span class="ds-list-row-supporting">12 skills</span>
-        </span>
-        <span class="ds-list-row-trailing">2m</span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--resting" aria-current="true">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Matt Pocock</span>
-          <span class="ds-list-row-supporting">41 skills</span>
-        </span>
-        <span class="ds-list-row-trailing">14m</span>
-      </button>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">browser-act</span>
-          <span class="ds-list-row-supporting">103 skills</span>
-        </span>
-        <span class="ds-list-row-trailing">1h</span>
-      </button>
-    </div>
-
-    <div class="demo-pane">
-      <p class="demo-pane-title">Cursor — a third channel, readable on the selected row</p>
-      <!-- A list that walks with `aria-activedescendant` keeps one tab stop, so
+        <div class="demo-pane">
+          <p class="demo-pane-title">Cursor — a third channel, readable on the selected row</p>
+          <!-- A list that walks with `aria-activedescendant` keeps one tab stop, so
            the row the keyboard is on is neither the row a person picked nor the
            element they are typing in. The cursor sits on the SELECTED row here,
            which is the case a hover fill cannot draw. -->
-      <div role="listbox" aria-label="Skill sources" tabindex="0" aria-activedescendant="lr-cursor-light-2">
-        <div role="option" id="lr-cursor-light-1" aria-selected="false" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">anthropics/skills</span>
-          </span>
+          <div role="listbox" aria-label="Skill sources" tabindex="0" aria-activedescendant="lr-cursor-light-2">
+            <div role="option" id="lr-cursor-light-1" aria-selected="false" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">anthropics/skills</span>
+              </span>
+            </div>
+            <div role="option" id="lr-cursor-light-2" aria-selected="true" class="ds-list-row ds-list-row--selected">
+              <span class="ds-list-row-cursor" aria-hidden="true"></span>
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">mattpocock/skills</span>
+              </span>
+            </div>
+            <div role="option" id="lr-cursor-light-3" aria-selected="false" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">pbakaus/impeccable</span>
+              </span>
+            </div>
+          </div>
         </div>
-        <div role="option" id="lr-cursor-light-2" aria-selected="true" class="ds-list-row ds-list-row--selected">
-          <span class="ds-list-row-cursor" aria-hidden="true"></span>
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">mattpocock/skills</span>
-          </span>
+
+        <div class="demo-pane">
+          <p class="demo-pane-title">Hover or tab a row to reveal its actions</p>
+          <div class="ds-list-row-host" data-actions="2">
+            <button type="button" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">Engineering</span>
+                <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1931</span> · 17 skills</span>
+              </span>
+            </button>
+            <span class="ds-list-row-actions">
+              <button type="button" class="ds-list-row-action" aria-label="Reveal Engineering in folder">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button type="button" class="ds-list-row-action" aria-label="Remove Engineering">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          </div>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Productivity</span>
+              <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1928</span> · 5 skills</span>
+            </span>
+          </button>
+          <button type="button" class="ds-list-row" disabled>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Deprecated</span>
+              <span class="ds-list-row-supporting">Unavailable while the source reindexes</span>
+            </span>
+          </button>
         </div>
-        <div role="option" id="lr-cursor-light-3" aria-selected="false" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">pbakaus/impeccable</span>
-          </span>
+
+        <div class="demo-pane">
+          <p class="demo-pane-title">Attention — the row is the mark; gold outranks green</p>
+          <button type="button" class="ds-list-row ds-list-row--needs-input">
+            <span class="ds-list-row-flash" aria-hidden="true"></span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">There are a couple of branches</span>
+              <span class="ds-list-row-supporting">main · +114 −54</span>
+            </span>
+            <span class="ds-list-row-trailing">needs input</span>
+          </button>
+          <button type="button" class="ds-list-row ds-list-row--finished">
+            <span class="ds-list-row-flash" aria-hidden="true"></span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">tailscale connection lost</span>
+              <span class="ds-list-row-supporting">main · +114 −54</span>
+            </span>
+            <span class="ds-list-row-trailing">finished</span>
+          </button>
+          <button type="button" class="ds-list-row ds-list-row--finished ds-list-row--selected" aria-current="true">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">focus border chats</span>
+              <span class="ds-list-row-supporting">main</span>
+            </span>
+            <span class="ds-list-row-trailing">finished</span>
+          </button>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">This is what is displayed whenever</span>
+              <span class="ds-list-row-supporting">main · +114 −54</span>
+            </span>
+            <span class="ds-list-row-trailing">8m</span>
+          </button>
+        </div>
+
+        <div class="demo-pane demo-pane--narrow">
+          <p class="demo-pane-title">Narrow — long lines truncate</p>
+          <div class="ds-list-row-host" data-actions="2">
+            <button type="button" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">workspace-knowledge</span>
+                <span class="ds-list-row-supporting"
+                  >Read and update the repo-local knowledge graph before implementing</span
+                >
+              </span>
+            </button>
+            <span class="ds-list-row-actions">
+              <button type="button" class="ds-list-row-action" aria-label="Reveal workspace-knowledge in folder">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button type="button" class="ds-list-row-action" aria-label="Remove workspace-knowledge">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="ds-list-row-host" data-actions="1">
+            <button type="button" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">design-system-conformance</span>
+                <span class="ds-list-row-supporting"
+                  >Check a surface against the tokens and components it claims to use</span
+                >
+              </span>
+            </button>
+            <span class="ds-list-row-actions">
+              <button type="button" class="ds-list-row-action" aria-label="Remove design-system-conformance">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          </div>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">release-notes</span>
+              <span class="ds-list-row-supporting">Draft release notes from the commits since the last tag</span>
+            </span>
+          </button>
         </div>
       </div>
     </div>
 
-    <div class="demo-pane">
-      <p class="demo-pane-title">Hover or tab a row to reveal its actions</p>
-      <div class="ds-list-row-host" data-actions="2">
-        <button type="button" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">Engineering</span>
-            <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1931</span> · 17 skills</span>
-          </span>
-        </button>
-        <span class="ds-list-row-actions">
-          <button type="button" class="ds-list-row-action" aria-label="Reveal Engineering in folder">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+    <div class="demo-stage" data-mode="dark">
+      <p class="demo-label">Dark — the same four panes.</p>
+      <div class="demo-panes">
+        <div class="demo-pane">
+          <p class="demo-pane-title">Marketplace — focused</p>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-leading" aria-hidden="true">
+              <svg viewBox="0 0 14 14" fill="none">
+                <path
+                  d="M7 1.5l1.7 3.5 3.8.5-2.8 2.7.7 3.8L7 10.2 3.6 12l.7-3.8L1.5 5.5l3.8-.5z"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Featured</span>
+              <span class="ds-list-row-supporting">2 ready to launch</span>
+            </span>
           </button>
-          <button type="button" class="ds-list-row-action" aria-label="Remove Engineering">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <button type="button" class="ds-list-row ds-list-row--selected" aria-current="true">
+            <span class="ds-list-row-leading" aria-hidden="true">
+              <svg viewBox="0 0 14 14" fill="none">
+                <rect x="2.5" y="1.5" width="9" height="11" rx="1.4" stroke="currentColor" stroke-width="1.2" />
+                <path d="M5 5h4M5 7.5h4M5 10h2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Skills</span>
+              <span class="ds-list-row-supporting">6 sources · 368 skills</span>
+            </span>
           </button>
-        </span>
-      </div>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Productivity</span>
-          <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1928</span> · 5 skills</span>
-        </span>
-      </button>
-      <button type="button" class="ds-list-row" disabled>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Deprecated</span>
-          <span class="ds-list-row-supporting">Unavailable while the source reindexes</span>
-        </span>
-      </button>
-    </div>
-
-    <div class="demo-pane">
-      <p class="demo-pane-title">Attention — the row is the mark; gold outranks green</p>
-      <button type="button" class="ds-list-row ds-list-row--needs-input">
-        <span class="ds-list-row-flash" aria-hidden="true"></span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">There are a couple of branches</span>
-          <span class="ds-list-row-supporting">main · +114 −54</span>
-        </span>
-        <span class="ds-list-row-trailing">needs input</span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--finished">
-        <span class="ds-list-row-flash" aria-hidden="true"></span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">tailscale connection lost</span>
-          <span class="ds-list-row-supporting">main · +114 −54</span>
-        </span>
-        <span class="ds-list-row-trailing">finished</span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--finished ds-list-row--selected" aria-current="true">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">focus border chats</span>
-          <span class="ds-list-row-supporting">main</span>
-        </span>
-        <span class="ds-list-row-trailing">finished</span>
-      </button>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">This is what is displayed whenever</span>
-          <span class="ds-list-row-supporting">main · +114 −54</span>
-        </span>
-        <span class="ds-list-row-trailing">8m</span>
-      </button>
-    </div>
-
-    <div class="demo-pane demo-pane--narrow">
-      <p class="demo-pane-title">Narrow — long lines truncate</p>
-      <div class="ds-list-row-host" data-actions="2">
-        <button type="button" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">workspace-knowledge</span>
-            <span class="ds-list-row-supporting">Read and update the repo-local knowledge graph before implementing</span>
-          </span>
-        </button>
-        <span class="ds-list-row-actions">
-          <button type="button" class="ds-list-row-action" aria-label="Reveal workspace-knowledge in folder">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-leading" aria-hidden="true">
+              <svg viewBox="0 0 14 14" fill="none">
+                <path
+                  d="M7 1.8l4.5 2.6v5.2L7 12.2 2.5 9.6V4.4z"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Modules</span>
+              <span class="ds-list-row-supporting">0 available</span>
+            </span>
           </button>
-          <button type="button" class="ds-list-row-action" aria-label="Remove workspace-knowledge">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </div>
+
+        <div class="demo-pane">
+          <p class="demo-pane-title">Sources — resting</p>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">BuildDog</span>
+              <span class="ds-list-row-supporting">12 skills</span>
+            </span>
+            <span class="ds-list-row-trailing">2m</span>
           </button>
-        </span>
-      </div>
-      <div class="ds-list-row-host" data-actions="1">
-        <button type="button" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">design-system-conformance</span>
-            <span class="ds-list-row-supporting">Check a surface against the tokens and components it claims to use</span>
-          </span>
-        </button>
-        <span class="ds-list-row-actions">
-          <button type="button" class="ds-list-row-action" aria-label="Remove design-system-conformance">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          <button type="button" class="ds-list-row ds-list-row--resting" aria-current="true">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Matt Pocock</span>
+              <span class="ds-list-row-supporting">41 skills</span>
+            </span>
+            <span class="ds-list-row-trailing">14m</span>
           </button>
-        </span>
-      </div>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">release-notes</span>
-          <span class="ds-list-row-supporting">Draft release notes from the commits since the last tag</span>
-        </span>
-      </button>
-    </div>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">browser-act</span>
+              <span class="ds-list-row-supporting">103 skills</span>
+            </span>
+            <span class="ds-list-row-trailing">1h</span>
+          </button>
+        </div>
 
-  </div>
-</div>
-
-<div class="demo-stage" data-mode="dark">
-  <p class="demo-label">Dark — the same four panes.</p>
-  <div class="demo-panes">
-
-    <div class="demo-pane">
-      <p class="demo-pane-title">Marketplace — focused</p>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-leading" aria-hidden="true">
-          <svg viewBox="0 0 14 14" fill="none"><path d="M7 1.5l1.7 3.5 3.8.5-2.8 2.7.7 3.8L7 10.2 3.6 12l.7-3.8L1.5 5.5l3.8-.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Featured</span>
-          <span class="ds-list-row-supporting">2 ready to launch</span>
-        </span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--selected" aria-current="true">
-        <span class="ds-list-row-leading" aria-hidden="true">
-          <svg viewBox="0 0 14 14" fill="none"><rect x="2.5" y="1.5" width="9" height="11" rx="1.4" stroke="currentColor" stroke-width="1.2"/><path d="M5 5h4M5 7.5h4M5 10h2.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
-        </span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Skills</span>
-          <span class="ds-list-row-supporting">6 sources · 368 skills</span>
-        </span>
-      </button>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-leading" aria-hidden="true">
-          <svg viewBox="0 0 14 14" fill="none"><path d="M7 1.8l4.5 2.6v5.2L7 12.2 2.5 9.6V4.4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-        </span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Modules</span>
-          <span class="ds-list-row-supporting">0 available</span>
-        </span>
-      </button>
-    </div>
-
-    <div class="demo-pane">
-      <p class="demo-pane-title">Sources — resting</p>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">BuildDog</span>
-          <span class="ds-list-row-supporting">12 skills</span>
-        </span>
-        <span class="ds-list-row-trailing">2m</span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--resting" aria-current="true">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Matt Pocock</span>
-          <span class="ds-list-row-supporting">41 skills</span>
-        </span>
-        <span class="ds-list-row-trailing">14m</span>
-      </button>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">browser-act</span>
-          <span class="ds-list-row-supporting">103 skills</span>
-        </span>
-        <span class="ds-list-row-trailing">1h</span>
-      </button>
-    </div>
-
-    <div class="demo-pane">
-      <p class="demo-pane-title">Cursor — a third channel, readable on the selected row</p>
-      <!-- A list that walks with `aria-activedescendant` keeps one tab stop, so
+        <div class="demo-pane">
+          <p class="demo-pane-title">Cursor — a third channel, readable on the selected row</p>
+          <!-- A list that walks with `aria-activedescendant` keeps one tab stop, so
            the row the keyboard is on is neither the row a person picked nor the
            element they are typing in. The cursor sits on the SELECTED row here,
            which is the case a hover fill cannot draw. -->
-      <div role="listbox" aria-label="Skill sources" tabindex="0" aria-activedescendant="lr-cursor-dark-2">
-        <div role="option" id="lr-cursor-dark-1" aria-selected="false" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">anthropics/skills</span>
-          </span>
+          <div role="listbox" aria-label="Skill sources" tabindex="0" aria-activedescendant="lr-cursor-dark-2">
+            <div role="option" id="lr-cursor-dark-1" aria-selected="false" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">anthropics/skills</span>
+              </span>
+            </div>
+            <div role="option" id="lr-cursor-dark-2" aria-selected="true" class="ds-list-row ds-list-row--selected">
+              <span class="ds-list-row-cursor" aria-hidden="true"></span>
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">mattpocock/skills</span>
+              </span>
+            </div>
+            <div role="option" id="lr-cursor-dark-3" aria-selected="false" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">pbakaus/impeccable</span>
+              </span>
+            </div>
+          </div>
         </div>
-        <div role="option" id="lr-cursor-dark-2" aria-selected="true" class="ds-list-row ds-list-row--selected">
-          <span class="ds-list-row-cursor" aria-hidden="true"></span>
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">mattpocock/skills</span>
-          </span>
+
+        <div class="demo-pane">
+          <p class="demo-pane-title">Hover or tab a row to reveal its actions</p>
+          <div class="ds-list-row-host" data-actions="2">
+            <button type="button" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">Engineering</span>
+                <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1931</span> · 17 skills</span>
+              </span>
+            </button>
+            <span class="ds-list-row-actions">
+              <button type="button" class="ds-list-row-action" aria-label="Reveal Engineering in folder">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button type="button" class="ds-list-row-action" aria-label="Remove Engineering">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          </div>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Productivity</span>
+              <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1928</span> · 5 skills</span>
+            </span>
+          </button>
+          <button type="button" class="ds-list-row" disabled>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">Deprecated</span>
+              <span class="ds-list-row-supporting">Unavailable while the source reindexes</span>
+            </span>
+          </button>
         </div>
-        <div role="option" id="lr-cursor-dark-3" aria-selected="false" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">pbakaus/impeccable</span>
-          </span>
+
+        <div class="demo-pane">
+          <p class="demo-pane-title">Attention — the row is the mark; gold outranks green</p>
+          <button type="button" class="ds-list-row ds-list-row--needs-input">
+            <span class="ds-list-row-flash" aria-hidden="true"></span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">There are a couple of branches</span>
+              <span class="ds-list-row-supporting">main · +114 −54</span>
+            </span>
+            <span class="ds-list-row-trailing">needs input</span>
+          </button>
+          <button type="button" class="ds-list-row ds-list-row--finished">
+            <span class="ds-list-row-flash" aria-hidden="true"></span>
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">tailscale connection lost</span>
+              <span class="ds-list-row-supporting">main · +114 −54</span>
+            </span>
+            <span class="ds-list-row-trailing">finished</span>
+          </button>
+          <button type="button" class="ds-list-row ds-list-row--finished ds-list-row--selected" aria-current="true">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">focus border chats</span>
+              <span class="ds-list-row-supporting">main</span>
+            </span>
+            <span class="ds-list-row-trailing">finished</span>
+          </button>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">This is what is displayed whenever</span>
+              <span class="ds-list-row-supporting">main · +114 −54</span>
+            </span>
+            <span class="ds-list-row-trailing">8m</span>
+          </button>
+        </div>
+
+        <div class="demo-pane demo-pane--narrow">
+          <p class="demo-pane-title">Narrow — long lines truncate</p>
+          <div class="ds-list-row-host" data-actions="2">
+            <button type="button" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">workspace-knowledge</span>
+                <span class="ds-list-row-supporting"
+                  >Read and update the repo-local knowledge graph before implementing</span
+                >
+              </span>
+            </button>
+            <span class="ds-list-row-actions">
+              <button type="button" class="ds-list-row-action" aria-label="Reveal workspace-knowledge in folder">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <button type="button" class="ds-list-row-action" aria-label="Remove workspace-knowledge">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          </div>
+          <div class="ds-list-row-host" data-actions="1">
+            <button type="button" class="ds-list-row">
+              <span class="ds-list-row-text">
+                <span class="ds-list-row-title">design-system-conformance</span>
+                <span class="ds-list-row-supporting"
+                  >Check a surface against the tokens and components it claims to use</span
+                >
+              </span>
+            </button>
+            <span class="ds-list-row-actions">
+              <button type="button" class="ds-list-row-action" aria-label="Remove design-system-conformance">
+                <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path
+                    d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          </div>
+          <button type="button" class="ds-list-row">
+            <span class="ds-list-row-text">
+              <span class="ds-list-row-title">release-notes</span>
+              <span class="ds-list-row-supporting">Draft release notes from the commits since the last tag</span>
+            </span>
+          </button>
         </div>
       </div>
     </div>
-
-    <div class="demo-pane">
-      <p class="demo-pane-title">Hover or tab a row to reveal its actions</p>
-      <div class="ds-list-row-host" data-actions="2">
-        <button type="button" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">Engineering</span>
-            <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1931</span> · 17 skills</span>
-          </span>
-        </button>
-        <span class="ds-list-row-actions">
-          <button type="button" class="ds-list-row-action" aria-label="Reveal Engineering in folder">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-          </button>
-          <button type="button" class="ds-list-row-action" aria-label="Remove Engineering">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          </button>
-        </span>
-      </div>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Productivity</span>
-          <span class="ds-list-row-supporting"><span class="ds-list-row-id">MC-1928</span> · 5 skills</span>
-        </span>
-      </button>
-      <button type="button" class="ds-list-row" disabled>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">Deprecated</span>
-          <span class="ds-list-row-supporting">Unavailable while the source reindexes</span>
-        </span>
-      </button>
-    </div>
-
-    <div class="demo-pane">
-      <p class="demo-pane-title">Attention — the row is the mark; gold outranks green</p>
-      <button type="button" class="ds-list-row ds-list-row--needs-input">
-        <span class="ds-list-row-flash" aria-hidden="true"></span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">There are a couple of branches</span>
-          <span class="ds-list-row-supporting">main · +114 −54</span>
-        </span>
-        <span class="ds-list-row-trailing">needs input</span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--finished">
-        <span class="ds-list-row-flash" aria-hidden="true"></span>
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">tailscale connection lost</span>
-          <span class="ds-list-row-supporting">main · +114 −54</span>
-        </span>
-        <span class="ds-list-row-trailing">finished</span>
-      </button>
-      <button type="button" class="ds-list-row ds-list-row--finished ds-list-row--selected" aria-current="true">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">focus border chats</span>
-          <span class="ds-list-row-supporting">main</span>
-        </span>
-        <span class="ds-list-row-trailing">finished</span>
-      </button>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">This is what is displayed whenever</span>
-          <span class="ds-list-row-supporting">main · +114 −54</span>
-        </span>
-        <span class="ds-list-row-trailing">8m</span>
-      </button>
-    </div>
-
-    <div class="demo-pane demo-pane--narrow">
-      <p class="demo-pane-title">Narrow — long lines truncate</p>
-      <div class="ds-list-row-host" data-actions="2">
-        <button type="button" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">workspace-knowledge</span>
-            <span class="ds-list-row-supporting">Read and update the repo-local knowledge graph before implementing</span>
-          </span>
-        </button>
-        <span class="ds-list-row-actions">
-          <button type="button" class="ds-list-row-action" aria-label="Reveal workspace-knowledge in folder">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M1.8 3.6h3.4l1.1 1.4h5.9v5.4H1.8z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-          </button>
-          <button type="button" class="ds-list-row-action" aria-label="Remove workspace-knowledge">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          </button>
-        </span>
-      </div>
-      <div class="ds-list-row-host" data-actions="1">
-        <button type="button" class="ds-list-row">
-          <span class="ds-list-row-text">
-            <span class="ds-list-row-title">design-system-conformance</span>
-            <span class="ds-list-row-supporting">Check a surface against the tokens and components it claims to use</span>
-          </span>
-        </button>
-        <span class="ds-list-row-actions">
-          <button type="button" class="ds-list-row-action" aria-label="Remove design-system-conformance">
-            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-          </button>
-        </span>
-      </div>
-      <button type="button" class="ds-list-row">
-        <span class="ds-list-row-text">
-          <span class="ds-list-row-title">release-notes</span>
-          <span class="ds-list-row-supporting">Draft release notes from the commits since the last tag</span>
-        </span>
-      </button>
-    </div>
-
-  </div>
-</div>
-</body>
+  </body>
 </html>

@@ -17,6 +17,7 @@ import type { PaletteCommand } from './paletteProvider'
 import { copy } from '../../../../shared/copy'
 
 export type ScheduledAgentsPaletteActions = {
+  showAll: () => void
   pauseAll: (choice: PauseAllChoice) => void
   resumeAll: () => void
   setPaused: (agent: ScheduledAgentView, paused: boolean) => void
@@ -70,5 +71,12 @@ export function scheduledAgentPaletteCommands(
       run: () => actions.setPaused(agent, !paused),
     }
   })
-  return [...all, ...each]
+  const page = {
+    id: 'scheduled-agents.show',
+    label: copy.palette.scheduledAgentsCommands.showScheduledAgents,
+    // not-copy: these are search words that the palette matches a typed query against, and nothing shows them.
+    keywords: `${KEYWORDS} show list runs next last failed`,
+    run: actions.showAll,
+  }
+  return [page, ...all, ...each]
 }

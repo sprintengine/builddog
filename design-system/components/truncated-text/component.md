@@ -14,8 +14,8 @@ titles.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
+| Part | Class                | Required                                                                   |
+| ---- | -------------------- | -------------------------------------------------------------------------- |
 | Text | `.ds-truncated-text` | yes — applied to the real element: a `<span>`, `<p>`, or the actual `<h2>` |
 
 One part. The tooltip, when earned, is the system `tooltip` component — this
@@ -52,9 +52,9 @@ Shipped as `FrontTruncatedText` (and the pure `frontTruncate`) in
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Fits | Plain text. No tooltip, no `aria-describedby`, no cursor change |
+| State   | Treatment                                                                                                                           |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Fits    | Plain text. No tooltip, no `aria-describedby`, no cursor change                                                                     |
 | Clipped | Ellipsis, and the tooltip contract attaches: shown on hover after the pointer delay, immediately on `:focus-visible` of the trigger |
 
 The two states are visually identical up to the ellipsis — being clipped is
@@ -79,7 +79,7 @@ elsewhere stays on it. Truncation is a paint decision and must not restructure
 the document.
 
 **The tooltip restates, it does not add.** The tooltip content is the full
-text, verbatim. A *description* the row has no room for is a different job
+text, verbatim. A _description_ the row has no room for is a different job
 with a different rule: it must stay reachable without hovering (detail pane,
 menu), per the tooltip contract.
 

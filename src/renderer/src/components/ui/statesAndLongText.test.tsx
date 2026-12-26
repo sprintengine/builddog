@@ -19,9 +19,9 @@ import { Tabs } from './Tabs'
 const noop = () => {}
 
 test('a loading line and skeleton rows say what is read, and wait before they show', () => {
-  const line = html(<LoadingLine label="Reading the chat…" />)
+  const line = html(<LoadingLine label="Loading the chat…" />)
   expect(line).toMatch(/role="status"/)
-  expect(line).toContain('Reading the chat…')
+  expect(line).toContain('Loading the chat…')
   expect(line).toContain('loading-delay')
   const rows = html(<SkeletonRows label="Reading extensions" count={3} />)
   expect(rows).toMatch(/role="status" aria-label="Reading extensions"/)
@@ -45,7 +45,7 @@ test('an empty state is a heading once something hangs under it, and a remark al
   expect(html(<EmptyState title="No chats yet" />)).toContain('font-medium')
   expect(html(<EmptyState density="list" title="This folder is empty" />)).not.toContain('font-medium')
   expect(html(<EmptyState density="list" title="Nothing found" body="Try other words." />)).toContain('font-medium')
-  expect(html(<EmptyState density="menu" title="No project matches" />)).toMatch(/^<p role="status"/)
+  expect(html(<EmptyState density="menu" title="No projects match" />)).toMatch(/^<p role="status"/)
 })
 
 test('each callout tone but neutral has a glyph of its own shape', () => {

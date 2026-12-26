@@ -372,7 +372,10 @@ export function KnowledgeBaseKinds({
           disabled={model.loaded.state === 'refused'}
           data-knowledge-kind={kind}
         >
-          {words.kinds[kind]}
+          <span className="block truncate">{words.kinds[kind]}</span>
+          <span className="block truncate text-micro leading-snug text-[color:var(--text-subtle)]">
+            {words.kindsWhat[kind]}
+          </span>
         </SlidingMenuRow>
       ))}
       {offerNone && current ? (

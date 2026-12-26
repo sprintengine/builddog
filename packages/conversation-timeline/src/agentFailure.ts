@@ -171,7 +171,7 @@ export function presentAgentFailure(
       return {
         kind: failure.kind,
         title: `${agent} needs you to sign in`,
-        sentence: 'Sign-in failed or expired. Sign in, then retry.',
+        sentence: 'Sign-in failed or expired. Sign in, then try again.',
         actions: ['sign_in', 'retry'],
       }
     case 'access_refused': {
@@ -180,8 +180,8 @@ export function presentAgentFailure(
         kind: failure.kind,
         title: 'Access refused',
         sentence: refusal
-          ? `${agent} was refused access: ${sentenceEnd(refusal)} Ask whoever manages the account, then retry.`
-          : `${agent} was refused access. Ask whoever manages the account, then retry.`,
+          ? `${agent} was refused access: ${sentenceEnd(refusal)} Ask whoever manages the account, then try again.`
+          : `${agent} was refused access. Ask whoever manages the account, then try again.`,
         actions: retry,
         ...(refusal ? { refusal } : {}),
       }
@@ -190,30 +190,30 @@ export function presentAgentFailure(
       return {
         kind: failure.kind,
         title: `${cli} is not installed`,
-        sentence: `Install ${cli} in Settings ▸ Agents, then retry.`,
+        sentence: `Install ${cli} in Settings › Agents, then try again.`,
         actions: ['install_cli', 'open_settings:agents'],
       }
     case 'cli_outdated':
       return {
         kind: failure.kind,
         title: `${cli} needs an update`,
-        sentence: 'Update it in Settings ▸ Agents, then retry.',
+        sentence: 'Update it in Settings › Agents, then try again.',
         actions: ['update_cli', 'retry'],
       }
     case 'config_unreadable':
       return {
         kind: failure.kind,
-        title: `${cli} could not read its config`,
+        title: `${cli} couldn’t read its config`,
         sentence: failure.path
-          ? `Fix or move the file at ${failure.path}, then retry.`
-          : 'Fix its config file, then retry.',
+          ? `Fix or move the file at ${failure.path}, then try again.`
+          : 'Fix its config file, then try again.',
         actions: failure.path ? ['open_file', 'retry'] : retry,
       }
     case 'unreachable':
       return {
         kind: failure.kind,
-        title: `${agent} could not reach its service`,
-        sentence: 'Check the connection, then retry.',
+        title: `${agent} couldn’t reach its service`,
+        sentence: 'Check the connection, then try again.',
         actions: retry,
       }
     case 'usage_limit':
@@ -221,22 +221,22 @@ export function presentAgentFailure(
         kind: failure.kind,
         title: 'Usage limit reached',
         sentence: failure.resetAt
-          ? `The plan's limit lifts at ${(context.formatTime ?? defaultTime)(failure.resetAt)}. Resume then, or retry on another plan.`
-          : "Wait for the plan's limit to lift, then retry.",
+          ? `The plan's limit lifts at ${(context.formatTime ?? defaultTime)(failure.resetAt)}. Resume then, or try again on another plan.`
+          : "Wait for the plan's limit to lift, then try again.",
         actions: failure.resetAt ? ['resume_at_reset', 'retry'] : retry,
       }
     case 'rate_limited':
       return {
         kind: failure.kind,
         title: 'Too many requests',
-        sentence: 'The service is limiting requests for a moment. Wait a little, then retry.',
+        sentence: 'The service is limiting requests for a moment. Wait a little, then try again.',
         actions: retry,
       }
     case 'overloaded':
       return {
         kind: failure.kind,
         title: `${agent}'s service is overloaded`,
-        sentence: 'It is busy right now. Retry in a moment.',
+        sentence: 'It is busy right now. Try again in a moment.',
         actions: retry,
       }
     case 'model_unavailable': {
@@ -245,13 +245,13 @@ export function presentAgentFailure(
         return {
           kind: failure.kind,
           title: 'This model needs usage credits',
-          sentence: `${agent} says: ${sentenceEnd(credits)} Pick another model for this chat, then retry.`,
+          sentence: `${agent} says: ${sentenceEnd(credits)} Pick another model for this chat, then try again.`,
           actions: retry,
         }
       return {
         kind: failure.kind,
         title: 'This model is not available',
-        sentence: 'Pick another model for this chat, then retry.',
+        sentence: 'Pick another model for this chat, then try again.',
         actions: retry,
       }
     }
@@ -259,14 +259,14 @@ export function presentAgentFailure(
       return {
         kind: failure.kind,
         title: 'The conversation is too long',
-        sentence: 'Compact it to make room, then retry.',
+        sentence: 'Compact it to make room, then try again.',
         actions: ['compact', 'retry'],
       }
     case 'worktree_failed':
       return {
         kind: failure.kind,
-        title: 'The worktree could not be set up',
-        sentence: 'Retry, or start the chat in the project folder instead.',
+        title: 'The worktree couldn’t be set up',
+        sentence: 'Try again, or start the chat in the project folder instead.',
         actions: retry,
       }
     case 'permission_folder':
@@ -279,9 +279,9 @@ export function presentAgentFailure(
     case 'auto_mode_unchecked':
       return {
         kind: failure.kind,
-        title: 'Auto mode could not check some actions',
+        title: 'Auto mode couldn’t check some actions',
         sentence:
-          'Its safety check gave no answer, so they were refused rather than run unchecked. Retry, or switch the chat to Manual to approve them yourself.',
+          'Its safety check gave no answer, so they were refused rather than run unchecked. Try again, or switch the chat to Manual to approve them yourself.',
         actions: retry,
       }
     default:

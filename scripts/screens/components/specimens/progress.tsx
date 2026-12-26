@@ -53,7 +53,7 @@ export const specimens: Specimen[] = [
       ),
       skeleton: within(200, () => <Skeleton className="h-3 w-full rounded-xs" />),
       rows: within(320, () => <SkeletonRows label="Reading your extensions" twoLine leading />),
-      line: within(280, () => <LoadingLine label="Reading the chat…" />),
+      line: within(280, () => <LoadingLine label="Loading the chat…" />),
       'line in a menu': within(220, () => <LoadingLine place="menu" label="Loading projects…" />),
       'line, long text': within(180, () => <LoadingLine label={LONG_PATH} />),
       overlay: () => (
@@ -111,7 +111,7 @@ export const specimens: Specimen[] = [
       )),
       'pane, no glyph': within(360, () => <EmptyState title="No chats yet" body="Start one and it shows here." />),
       'list, one line': within(240, () => <EmptyState density="list" title="This folder is empty" />),
-      menu: within(220, () => <EmptyState density="menu" title="No project matches" />),
+      menu: within(220, () => <EmptyState density="menu" title="No projects match" />),
       list: within(240, () => <EmptyState density="list" title="Nothing found" body="Try other words." />),
       'long text in a narrow place': within(200, () => <EmptyState title={LONG} body={LONG} />),
     },

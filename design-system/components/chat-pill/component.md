@@ -18,17 +18,17 @@ the minimised tray's line ends in the same button pointing up.
 
 ## Anatomy
 
-| Part            | Class                                                                                                                            | Required                                                                              |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Row             | `.ds-chat-pill-row`                                                                                                              | yes: one line of pills, then the minimise button                                      |
-| Pill            | `.ds-chat-pill` + a hue modifier (`--agents`, `--tasks`, `--pr`, `--running`, `--scheduled`, `--mcp`, `--skills`, `--knowledge`) | yes: a button                                                                         |
-| Glyph           | `.ds-chat-pill__glyph`                                                                                                           | no: the pill's own glyph, in its hue; the Agents pill wears the harness logos instead |
-| Label           | `.ds-chat-pill__label`                                                                                                           | no: the words, dropped when the row is tight                                          |
+| Part            | Class                                                                                                                            | Required                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Row             | `.ds-chat-pill-row`                                                                                                              | yes: one line of pills, then the minimise button                                         |
+| Pill            | `.ds-chat-pill` + a hue modifier (`--agents`, `--tasks`, `--pr`, `--running`, `--scheduled`, `--mcp`, `--skills`, `--knowledge`) | yes: a button                                                                            |
+| Glyph           | `.ds-chat-pill__glyph`                                                                                                           | no: the pill's own glyph, in its hue; the Agents pill wears the harness logos instead    |
+| Label           | `.ds-chat-pill__label`                                                                                                           | no: the words, dropped when the row is tight                                             |
 | Count           | `.ds-chat-pill__count`                                                                                                           | no: a number or a fraction, in muted ink, or in the tone while the pill needs the person |
-| Card            | `.ds-chat-pill-card`, `__head`, `__sub`, `__body`                                                                                | when a pill is open                                                                   |
-| Search          | `.ds-chat-pill-card__search`                                                                                                     | no: a card you search through puts its field in the head, in the title's place        |
-| Minimise button | `.ds-minimise-button`                                                                                                            | yes, at the end of the row and in the card's head                                     |
-| Tool button     | `.ds-chat-tool-button`, `--warn`                                                                                                 | beside the composer's "+": MCP and Skills, what the chat can use                      |
+| Card            | `.ds-chat-pill-card`, `__head`, `__sub`, `__body`                                                                                | when a pill is open                                                                      |
+| Search          | `.ds-chat-pill-card__search`                                                                                                     | no: a card you search through puts its field in the head, in the title's place           |
+| Minimise button | `.ds-minimise-button`                                                                                                            | yes, at the end of the row and in the card's head                                        |
+| Tool button     | `.ds-chat-tool-button`, `--warn`                                                                                                 | beside the composer's "+": MCP and Skills, what the chat can use                         |
 
 ## Variants
 
@@ -80,12 +80,12 @@ board's title return to the chat (owner, 2026-12-03).
 
 ## States
 
-| State                         | Treatment                                                    |
-| ----------------------------- | ------------------------------------------------------------ |
+| State                         | Treatment                                                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Rest                          | `bg.hover` fill and `border.default` hairline; a state that needs the person takes its tone's 11% wash and 34% hairline |
-| Hover                         | `bg.active`, or the tone's 19% wash. Nothing moves or grows (owner ruling 2026-11-30)                                 |
-| Open (`aria-expanded="true"`) | `bg.active` and `border.strong`, or the tone's 26% wash and 62% hairline, while its card is up                         |
-| Focus                         | The shared focus ring                                                                                                  |
+| Hover                         | `bg.active`, or the tone's 19% wash. Nothing moves or grows (owner ruling 2026-11-30)                                   |
+| Open (`aria-expanded="true"`) | `bg.active` and `border.strong`, or the tone's 26% wash and 62% hairline, while its card is up                          |
+| Focus                         | The shared focus ring                                                                                                   |
 
 ## Usage
 

@@ -14,12 +14,12 @@ glyph only, never a tinted field. The words are always neutral ink.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Box | `.ds-callout` | yes — `border.subtle` hairline, `radius.control`, `bg.surface` |
+| Part  | Class               | Required                                                                                                               |
+| ----- | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Box   | `.ds-callout`       | yes — `border.subtle` hairline, `radius.control`, `bg.surface`                                                         |
 | Glyph | `.ds-callout-glyph` | on every tone but neutral — `icon.size.sm`, in the tone's ink, on the first line. A caller's own glyph takes its place |
-| Title | `.ds-callout-title` | no — `text.primary` at `font.weight.emphasis` |
-| Body | `.ds-callout-body` | yes — the note's content |
+| Title | `.ds-callout-title` | no — `text.primary` at `font.weight.emphasis`                                                                          |
+| Body  | `.ds-callout-body`  | yes — the note's content                                                                                               |
 
 ## Variants
 

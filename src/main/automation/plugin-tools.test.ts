@@ -72,7 +72,7 @@ const scans: Record<string, SkillScanOutcome> = {
     ]),
   },
   team: { ok: true, source: team, scan: scan([plugin('postgres', { tags: ['database'] })]) },
-  broken: { ok: false, message: 'Could not reach GitHub.' },
+  broken: { ok: false, message: 'Couldn’t reach GitHub.' },
 }
 
 function tools(): Record<'search' | 'offer', McpToolRegistration> {

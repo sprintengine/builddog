@@ -198,7 +198,7 @@ test('with something checked and an agent to ask, the button is live', () => {
 test('each reason it cannot draft is its accessible name, and it stays reachable', () => {
   for (const reason of [
     'check the files to commit first',
-    'text generation is off in Settings → Agents',
+    'text generation is off in Settings › Agents',
     'needs Claude Code or Codex installed',
   ]) {
     const button = writeButton({ commitMessageDraft: { drafting: false, unavailableReason: reason } })

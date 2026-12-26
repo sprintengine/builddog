@@ -1,5 +1,6 @@
 import type {
   Resident,
+  ResidentComputerCheck,
   ResidentRoutine,
   ResidentsSnapshot,
   StudioResidentsMethod,
@@ -43,6 +44,8 @@ export type StudioResidents = {
   allowChat(id: string, chat: string): Promise<ResidentAnswer<Nothing>>
   /** Say no to that, or take a yes back. */
   forbidChat(id: string, chat: string): Promise<ResidentAnswer<Nothing>>
+  /** Whether the computer that they share could run now. */
+  checkComputer(): Promise<ResidentComputerCheck>
   deleteComputer(): Promise<ResidentAnswer<Nothing>>
 }
 
@@ -78,6 +81,7 @@ export function createStudioResidentsHandlers(
       change('residents.chat.allow', asking, commandId, (all) => all.allowChat(id, chat)),
     'residents.chat.forbid': ({ commandId, id, chat }, asking) =>
       change('residents.chat.forbid', asking, commandId, (all) => all.forbidChat(id, chat)),
+    'residents.computer.check': () => read('residents.computer.check', (all) => all.checkComputer()),
     'residents.computer.delete': ({ commandId }, asking) =>
       change('residents.computer.delete', asking, commandId, (all) => all.deleteComputer()),
   }

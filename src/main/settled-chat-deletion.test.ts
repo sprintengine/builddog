@@ -362,7 +362,7 @@ test('a pool slot goes back to the pool, and one with changes is held there for 
     releaseSlot: async (path) => {
       released.push(path)
       return path.endsWith('pool-02')
-        ? { result: 'kept', detail: 'It has changes, so the pool holds it for you in Settings ▸ Worktrees.' }
+        ? { result: 'kept', detail: 'It has changes, so the pool holds it for you in Settings › Worktrees.' }
         : { result: 'returned' }
     },
     removeWorktree: async () => {

@@ -1,5 +1,5 @@
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
-import type { ResidentComputer } from '../../../packages/studio-protocol/src/public'
+import type { ResidentComputer, ResidentComputerCheck } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 import {
@@ -117,6 +117,7 @@ export function createShellComputerPort(deps: ShellComputerPortDeps): ShellCompu
       return () => void listeners.delete(listener)
     },
     wake,
+    check: () => deps.rpc.call<ResidentComputerCheck>(SHELL_METHODS.residentsCheck, {}),
     async stop() {
       const stopped = await ask<{ ok: true }>(SHELL_METHODS.residentsStop)
       if (!stopped.ok) throw new Error(stopped.message)

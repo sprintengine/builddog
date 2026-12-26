@@ -2867,7 +2867,7 @@ test('a server that failed over there is retried from the card that "+" opens, t
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
     // "+" opens the Skills card, whose MCP servers link opens the MCP card.
     const reconnect = Array.from(chat.document.querySelectorAll('button')).find(
-      (item) => item.textContent?.trim() === 'Retry',
+      (item) => item.textContent?.trim() === 'Try again',
     )
     expect(reconnect).toBeDefined()
     await chat.act(async () => reconnect!.click())
@@ -3881,7 +3881,7 @@ test('a turn over there that needs its CLI updated says so, with no button into 
       })
     })
     expect(chat.host.textContent).toContain('needs an update')
-    // Its CLI is that machine's: Settings ▸ Agents here would update this computer's.
+    // Its CLI is that machine's: Settings › Agents here would update this computer's.
     expect(chat.button('Update')).toBeFalsy()
   } finally {
     await chat.unmount()

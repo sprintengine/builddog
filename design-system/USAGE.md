@@ -70,14 +70,14 @@ So the order is:
    `src/renderer/src/components/ui/`, so the next surface inherits it.
 3. If the thing genuinely does not exist yet, **add it to the system**: a new
    directory under `components/<name>/` following the per-component template in
-   *Contribute* below, plus the primitive under
+   _Contribute_ below, plus the primitive under
    `src/renderer/src/components/ui/` that consumes it.
 
 There is no fourth option. The rule has **no per-line marker and no allow-list
 entry to add**: the only tolerance is a per-area count in
 `scripts/design-system-conformance/raw-primitives.json`, holding the raw
 elements that predate the rule, and that file only ever gets smaller — its
-`--update-baseline` refuses to run when any area grew, and an area *under* its
+`--update-baseline` refuses to run when any area grew, and an area _under_ its
 number fails too, so nothing that drains leaves headroom behind for the next
 regression. An area that is not in the file fails on its first raw element,
 which is what makes a brand-new surface the strictest place in the tree rather
@@ -153,7 +153,7 @@ from its kit that have **no entry here, on purpose**:
 
 `ReasoningSelector`, `CliProviderStateLine`, `InlineSkillPicker`.
 
-*(`CliModelPickerButton` and `CliModelPopoverSurface` left the list on
+_(`CliModelPickerButton` and `CliModelPopoverSurface` left the list on
 2026-12-07, after the owner ruled on 2026-12-06 that an extension which asks a
 person to choose an agent uses the app's real agent and model picker, never a
 native select or a list of its own, and that the picker belongs in the design
@@ -163,7 +163,7 @@ runtimes exist, how their models group and what an effort level means are
 still the product's, read from its runtime catalogue; the entry specifies the
 surface that shows them. `ReasoningSelector`, the effort and context-window
 control on the picker's foot, stays here: the entry names where it sits, and
-its levels are the catalogue's.)*
+its levels are the catalogue's.)_
 
 Each encodes a **product** decision rather than a reusable pattern — which
 agent CLIs exist and how their models are grouped, what a reasoning axis means,
@@ -196,23 +196,23 @@ document-scoped singleton (`ToastRegion`), or simply because the export was
 never added. The clause above only ever covered the barrel, so those files went
 unspecified by construction rather than by ruling. Closed 2026-09-08:
 
-| Primitive | Entry |
-|---|---|
-| `CommandPalette` | [command-palette](components/command-palette/component.md) |
-| `WorkspacePanel` | [workspace-panel](components/workspace-panel/component.md) |
-| `DefaultChip` (over `MicroChip`) | [micro-chip](components/micro-chip/component.md) |
-| `ExtensionIcon` | [extension-icon](components/extension-icon/component.md) |
-| `ToastRegion` | [toast](components/toast/component.md), under Usage |
-| `CursorErrorPopover` | [popover](components/popover/component.md), the `--cursor-error` variant |
-| `TerminalReplaySkeleton` | [skeleton](components/skeleton/component.md) |
-| `LoadingOverlay` | [spinner](components/spinner/component.md) |
-| `CapabilityGlyphs` | [glyphs](components/glyphs/component.md) |
-| `FileTree` (`FileTreeRow`, `FileTreeRootRow`, `FileTreePinnedRow`, `FileTreeRows`) | [file-tree](components/file-tree/component.md) |
-| `SafeMarkdown` | [safe-markdown](components/safe-markdown/component.md): the reply renderer's typography in a fixed link and HTML policy, published to modules |
+| Primitive                                                                          | Entry                                                                                                                                         |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CommandPalette`                                                                   | [command-palette](components/command-palette/component.md)                                                                                    |
+| `WorkspacePanel`                                                                   | [workspace-panel](components/workspace-panel/component.md)                                                                                    |
+| `DefaultChip` (over `MicroChip`)                                                   | [micro-chip](components/micro-chip/component.md)                                                                                              |
+| `ExtensionIcon`                                                                    | [extension-icon](components/extension-icon/component.md)                                                                                      |
+| `ToastRegion`                                                                      | [toast](components/toast/component.md), under Usage                                                                                           |
+| `CursorErrorPopover`                                                               | [popover](components/popover/component.md), the `--cursor-error` variant                                                                      |
+| `TerminalReplaySkeleton`                                                           | [skeleton](components/skeleton/component.md)                                                                                                  |
+| `LoadingOverlay`                                                                   | [spinner](components/spinner/component.md)                                                                                                    |
+| `CapabilityGlyphs`                                                                 | [glyphs](components/glyphs/component.md)                                                                                                      |
+| `FileTree` (`FileTreeRow`, `FileTreeRootRow`, `FileTreePinnedRow`, `FileTreeRows`) | [file-tree](components/file-tree/component.md)                                                                                                |
+| `SafeMarkdown`                                                                     | [safe-markdown](components/safe-markdown/component.md): the reply renderer's typography in a fixed link and HTML policy, published to modules |
 
 **Two files are non-visual plumbing and get no entry, which is not the same as
 being undocumented.** `FocusTrap` renders two `sr-only` sentinels and nothing
-else — it is the *mechanism* behind the modal spec's focus-trap clause, and it
+else — it is the _mechanism_ behind the modal spec's focus-trap clause, and it
 is named there. `SuspenseFallback` renders `LoadingOverlay` inside a fade
 delay; the spinner entry owns the mark, and the delay is a chunk-loading
 detail, not a design decision. Specifying either would be specifying an

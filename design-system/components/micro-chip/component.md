@@ -12,16 +12,16 @@ Extracted from the shipped `MicroChip` / `DefaultChip` primitive
 that was already true before the person arrived and will still be true after
 they leave, so it takes no tone at all: a `border.default` hairline, `text.subtle`
 ink, and the rectangular `radius.chip` the badge entry explicitly hands back
-("`radius.chip` is the right token for a *rectangular* chip; this is not
+("`radius.chip` is the right token for a _rectangular_ chip; this is not
 one"). Reach for a badge when the mark would change; reach for this when it
 would not.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Chip | `.ds-micro-chip` | yes — an inline `<span>`: hairline, `radius.chip`, `font.size.micro` |
-| Label | — | yes — the chip's own text, one or two words, sentence case |
+| Part  | Class            | Required                                                             |
+| ----- | ---------------- | -------------------------------------------------------------------- |
+| Chip  | `.ds-micro-chip` | yes — an inline `<span>`: hairline, `radius.chip`, `font.size.micro` |
+| Label | —                | yes — the chip's own text, one or two words, sentence case           |
 
 The chip has no glyph slot, no dismiss affordance, and no fill. Its inline
 padding is `space.2xs` (4px) and it has none in the block direction: the line
@@ -43,15 +43,15 @@ truncates the title, not the fact.
 - **`NightlyBuildChip`** (2026-09-22, retired 2026-10-30) — read "Nightly"
   beside the wordmark until the wordmark left the sidebar's chrome row. A
   nightly build now says so with the brand mark's night tile instead; see
-  *Nightly identity* under Usage.
+  _Nightly identity_ under Usage.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | The only state. No hover, no focus, no pressed, no disabled |
-| Inside a hovered row | Unchanged — the row paints its own `bg.hover` behind a transparent chip |
-| Inside a selected row | Unchanged — the hairline and the ink both hold on `bg.selected` |
+| State                 | Treatment                                                               |
+| --------------------- | ----------------------------------------------------------------------- |
+| Rest                  | The only state. No hover, no focus, no pressed, no disabled             |
+| Inside a hovered row  | Unchanged — the row paints its own `bg.hover` behind a transparent chip |
+| Inside a selected row | Unchanged — the hairline and the ink both hold on `bg.selected`         |
 
 A chip that reacted to the pointer would be advertising a click it does not
 have. It is display-only, and the row underneath owns every state.
@@ -62,7 +62,7 @@ have. It is display-only, and the row underneath owns every state.
 qualifies. Two micro chips on one row is a row that wants a column.
 
 **Never a second status idiom.** If the row already carries a status mark or a
-lifecycle glyph, this chip must be saying something *else* — "Default" beside
+lifecycle glyph, this chip must be saying something _else_ — "Default" beside
 the working mark is fine, "Active" beside them is the duplicate the principles
 reject on sight.
 
@@ -92,7 +92,7 @@ stable. The renderer never parses the version to decide.
   in the interface face because the wordmark's own face is not in the
   repository. A stable build opens on the orange gradient of the website's
   hero, with the brand kit's black hound. The splash is the one surface that
-  shows the mark outside the icon, because it *is* the launch of the icon's application;
+  shows the mark outside the icon, because it _is_ the launch of the icon's application;
   product UI still never does. Both grounds are copied from the website's CSS
   (`website/public`), and a test checks that they still match it.
 - **In the window, the brand mark's night tile** (owner ruling 2026-10-30).

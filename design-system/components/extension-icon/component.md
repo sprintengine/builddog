@@ -10,18 +10,18 @@ Extracted from the shipped `ExtensionIcon` primitive
 This is an **identity** slot, not an iconography slot. A
 [glyph](../glyphs/component.md) is drawn by this system and speaks its
 vocabulary; this holds artwork the system did not draw and cannot restyle. The
-principles' *Identity colour* clause is what lets that artwork keep its own
+principles' _Identity colour_ clause is what lets that artwork keep its own
 hue: a vendor's mark wears the vendor's colour, and the accent budget does not
 count it, because the colour is not ours — it names something.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Chip | `.ds-extension-icon` | yes, unless the artwork brings its own plate — a square at `radius.shell`, `bg.surface-raised`, `border.default` hairline |
-| Artwork | `.ds-extension-icon-art` | one of three: a mark this system ships, a fetched brand glyph, or the monogram |
-| Monogram | `.ds-extension-icon-monogram` | the fallback — one or two mono letters from the entry's name |
-| Plated artwork | `.ds-extension-icon--plated` | the modifier for artwork that is already a plate: no chip, no hairline, no ground |
+| Part           | Class                         | Required                                                                                                                  |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Chip           | `.ds-extension-icon`          | yes, unless the artwork brings its own plate — a square at `radius.shell`, `bg.surface-raised`, `border.default` hairline |
+| Artwork        | `.ds-extension-icon-art`      | one of three: a mark this system ships, a fetched brand glyph, or the monogram                                            |
+| Monogram       | `.ds-extension-icon-monogram` | the fallback — one or two mono letters from the entry's name                                                              |
+| Plated artwork | `.ds-extension-icon--plated`  | the modifier for artwork that is already a plate: no chip, no hairline, no ground                                         |
 
 Everything scales from a single `size` (default 36px), through
 `--ds-extension-icon-size`: the shipped mark occupies **72%** of the box, a
@@ -53,12 +53,12 @@ failure than a redundant frame.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | The only state. The mark is identity, and identity does not hover |
-| Loading | No skeleton, no spinner. The chip is already the right size and the right ground; a placeholder inside it would be a second frame that flashes |
-| Fetch failed | Falls to the next source down the list, ending at the monogram. There is no broken-image state |
-| Inside a hovered or selected row | Unchanged — the row paints around it |
+| State                            | Treatment                                                                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rest                             | The only state. The mark is identity, and identity does not hover                                                                              |
+| Loading                          | No skeleton, no spinner. The chip is already the right size and the right ground; a placeholder inside it would be a second frame that flashes |
+| Fetch failed                     | Falls to the next source down the list, ending at the monogram. There is no broken-image state                                                 |
+| Inside a hovered or selected row | Unchanged — the row paints around it                                                                                                           |
 
 The fallback chain is what replaces an error state: every entry has a name, so
 every entry has a mark.
@@ -104,7 +104,7 @@ start disagreeing about what GitHub looks like.
   values with no counterpart in `foundations/tokens.tokens.json`, so the chip is
   the one part of this component the bundle cannot describe. The CSS here reads
   the nearest semantic steps instead (`bg.surface-raised`,
-  `border.default`, `text.muted`), which is what the chip is *for*; promoting the
+  `border.default`, `text.muted`), which is what the chip is _for_; promoting the
   three to real tokens, or retiring them onto these, is open.
 - **`ExtensionIcon` is not in the kit's barrel** (`ui/index.ts`), so the
   "every export resolves to an entry here" clause in `USAGE.md` never covered

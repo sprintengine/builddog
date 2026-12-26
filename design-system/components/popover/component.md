@@ -15,18 +15,18 @@ popover is light-dismiss by design and never scrims.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Trigger | — | the consumer's own control, carrying `aria-haspopup`, `aria-expanded`, and — only while open — `aria-controls` |
-| Surface | `.ds-popover` | yes — `role="menu"`, `"listbox"`, or `"dialog"`, with a required `aria-label` and a stable `id` |
-| Content | — | host-owned; the shell carries chrome only and no padding of its own |
-| Scope body | `.ds-popover-scope-body` | a named content part — see below |
-| Scope heading | `.ds-popover-scope-heading` | scope body — `font.size.meta` at `font.weight.emphasis` |
-| Scope headline | `.ds-popover-scope-headline` | scope body — the second heading on a line with its inline action |
-| Scope list | `.ds-popover-scope-list` | scope body — mono identifiers at `font.size.meta`, one per line |
-| Scope list (missing) | `.ds-popover-scope-list--missing` | scope body — the ungranted set, one ink step quieter |
-| Scope rule | `.ds-popover-scope-rule` | scope body — the hairline between the two groups |
-| Scope note | `.ds-popover-scope-note` | scope body — one `font.size.micro` consequence line |
+| Part                 | Class                             | Required                                                                                                       |
+| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Trigger              | —                                 | the consumer's own control, carrying `aria-haspopup`, `aria-expanded`, and — only while open — `aria-controls` |
+| Surface              | `.ds-popover`                     | yes — `role="menu"`, `"listbox"`, or `"dialog"`, with a required `aria-label` and a stable `id`                |
+| Content              | —                                 | host-owned; the shell carries chrome only and no padding of its own                                            |
+| Scope body           | `.ds-popover-scope-body`          | a named content part — see below                                                                               |
+| Scope heading        | `.ds-popover-scope-heading`       | scope body — `font.size.meta` at `font.weight.emphasis`                                                        |
+| Scope headline       | `.ds-popover-scope-headline`      | scope body — the second heading on a line with its inline action                                               |
+| Scope list           | `.ds-popover-scope-list`          | scope body — mono identifiers at `font.size.meta`, one per line                                                |
+| Scope list (missing) | `.ds-popover-scope-list--missing` | scope body — the ungranted set, one ink step quieter                                                           |
+| Scope rule           | `.ds-popover-scope-rule`          | scope body — the hairline between the two groups                                                               |
+| Scope note           | `.ds-popover-scope-note`          | scope body — one `font.size.micro` consequence line                                                            |
 
 The shell decides the border, radius, background, shadow, layer, and entrance.
 It deliberately carries **no padding**: a menu list wants full-bleed rows with
@@ -95,7 +95,7 @@ The order is the argument, and it is fixed:
   is a fact, not a fault.
 - **A second group is read-only.** Where the same machine also has an outbound
   half with a different set, it goes under its own heading ("What you can do
-  there") with no action beside it: this surface acts only on the grant *this*
+  there") with no action beside it: this surface acts only on the grant _this_
   machine controls.
 - **Identifiers stay a column here, not pills.** The wide surface — the pairing
   code card — sets the same content as [scope pills](../scope-pill/component.md);
@@ -114,7 +114,7 @@ The order is the argument, and it is fixed:
 - `.ds-popover--pointer` — coordinate-anchored instead of trigger-anchored:
   opens at a viewport point (a right-click, a text caret, a drop location) and
   clamps inside the viewport. It sits at `z.menu`, one layer above the
-  trigger-anchored surface, because a context menu is summoned *over* whatever
+  trigger-anchored surface, because a context menu is summoned _over_ whatever
   is already open — including an open popover. Same shell, same chrome; only
   the anchor and the layer differ. In the shipped kit this is `PointerPopover`
   (rich coordinate-anchored content) and the surface `ContextMenu` shares.
@@ -133,7 +133,7 @@ The order is the argument, and it is fixed:
   borrow the utility.
 
 - `.ds-popover--cursor-error` — the pointer-anchored surface carrying the
-  *report* of a failed click rather than a menu: a missing file link, a
+  _report_ of a failed click rather than a menu: a missing file link, a
   rejected drop. It is the pointer-scoped member of the `status.danger`
   family (`banner`, `inline-notice`, `toast`) — the soft tone tint, one
   hairline, the shape-coded `failed` lifecycle glyph, never a saturated fill.
@@ -163,8 +163,8 @@ forces the surface to track the trigger horizontally instead of clamping
 freely.
 
 **The exception is the cursor-error surface, and it is about anchoring, not
-decoration.** A trigger-anchored popover is *beside a thing the person can
-see*; a cursor-anchored error box has no visible anchor at all, because the
+decoration.** A trigger-anchored popover is _beside a thing the person can
+see_; a cursor-anchored error box has no visible anchor at all, because the
 click that raised it left nothing on screen. The caret is what ties the report
 back to the pixel that failed — it aims at the click even when the box is
 clamped sideways against the viewport, and the entrance scales from it so the
@@ -174,13 +174,13 @@ this rule was written against.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Closed | Not in the document (or `hidden`) — out of view and out of the accessibility tree |
-| Open | Entrance: a 4px drop-and-fade at `motion.duration.normal` / `motion.ease.standard`; one that opens above its trigger rises instead. Removed under reduced motion |
-| Closing | Fades out over `motion.duration.fast`; the surface itself is gone at once |
+| State                  | Treatment                                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Closed                 | Not in the document (or `hidden`) — out of view and out of the accessibility tree                                                                                                          |
+| Open                   | Entrance: a 4px drop-and-fade at `motion.duration.normal` / `motion.ease.standard`; one that opens above its trigger rises instead. Removed under reduced motion                           |
+| Closing                | Fades out over `motion.duration.fast`; the surface itself is gone at once                                                                                                                  |
 | Open, trigger scrolled | The surface **repositions** to track its trigger (scroll in the capture phase, and resize) — unlike a tooltip, which dismisses, because a popover holds state a scroll must not throw away |
-| Stacked | A popover opened from inside another stacks above it; each keeps its own surface |
+| Stacked                | A popover opened from inside another stacks above it; each keeps its own surface                                                                                                           |
 
 Until the first measurement lands, the surface is kept invisible so the first
 paint never flashes at 0,0.
@@ -224,7 +224,7 @@ click never landed. The stack is the source of truth for "what is open right
 now", so a press inside any member of it is never outside any other.
 
 **A surface opened from inside a menu-tier surface takes the menu tier.** The
-layer is a property of what a surface was summoned *over*, not of how it was
+layer is a property of what a surface was summoned _over_, not of how it was
 anchored: a trigger-anchored menu opened from a coordinate-anchored card sits
 at `z.menu` like the card, and at the default `z.popover` it would paint
 underneath the thing it was opened from. One `z` per surface, chosen by the
@@ -280,7 +280,7 @@ solved here once. Two consequences are already visible in the source:
   rather than the shell's clamp. Two surfaces in the same family will drift
   apart on the first window that is short.
 - Its fill is mixed at runtime — `color-mix(in oklab, bg.surface-raised 88%,
-  tone.error)` — where `status.danger-soft` is the token that already means
+tone.error)` — where `status.danger-soft` is the token that already means
   "the soft tone tint for a danger surface". The CSS here spends the token; the
   mix is a fourth spelling of a value the ramp holds.
 - Its entrance and its expand both name **their own** curve and duration

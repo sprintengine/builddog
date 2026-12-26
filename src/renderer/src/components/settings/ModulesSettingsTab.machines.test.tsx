@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings ▸ Extensions on another machine that the window reaches: the
+// Settings › Extensions on another machine that the window reaches: the
 // machine chip picks it, the page lists that machine's extensions, and
 // approving, switching, removing and installing from a typed folder happen
 // there, over the window's connection to it. The review names the machine.

@@ -222,7 +222,7 @@ test('windowNavigationHistory: Back works through the Extensions page and its ca
     await press(1)
     assert.deepEqual(where(), extensions, 'Forward brings Extensions back')
 
-    // Browse catalogue opens the catalogue in the same main area: a page, not
+    // Browse plugins and skills opens the catalogue in the same main area: a page, not
     // a pop-up, and a stop of its own.
     act(() => store().openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID))
     await settle()

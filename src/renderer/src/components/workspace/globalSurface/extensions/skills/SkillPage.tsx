@@ -20,10 +20,10 @@ import { INSTALL_SKILL_LABEL } from '../../../../../../../shared/skills'
 import {
   Badge,
   DefinitionList,
-  InlineNotice,
   LinkButton,
   OutlineButton,
   PrimaryButton,
+  SplitButton,
   StatusDot,
   type DefinitionItem,
   Heading,
@@ -48,7 +48,7 @@ export function SkillPage({
   plugin,
   installed,
   installing,
-  error = null,
+  failure = null,
   workspaceRoot = null,
   onInstall,
   onInstallInWorkspace,
@@ -62,8 +62,8 @@ export function SkillPage({
   plugin?: PluginArtworkSubject | null
   installed: boolean
   installing: boolean
-  /** Why the last install or removal from this page failed: the list's own notice is behind the dialog. */
-  error?: string | null
+  /** Why the last install from this page failed, with Try again: the list's own row is behind the dialog. */
+  failure?: React.ReactNode
   /** The workspace the skill would be used in. Null when no folder is open. */
   workspaceRoot?: string | null
   /** Install for every agent in every chat and project — the default. */
@@ -111,16 +111,7 @@ export function SkillPage({
         />
       </div>
       <div>
-        {error ? (
-          <div className="px-6 pt-3">
-            <InlineNotice
-              noAction="control-beside"
-              tone="error"
-              title={appCopy.workspace.globalSurface.extensions.skills.skillPage.thatDidNotComplete}
-              hint={error}
-            />
-          </div>
-        ) : null}
+        <div className="px-6 pt-3 empty:hidden">{failure}</div>
         <ModalFooter>
           {installed ? (
             <span className="text-meta font-medium text-[color:var(--accent-primary)]">
@@ -136,21 +127,31 @@ export function SkillPage({
               the workspace the accent moves to what a person came here to do
               with it, and Install steps back to the outline it now is: a
               refresh of something they already have. */}
-          {/* The narrower install, for a skill that belongs to one project. Quiet,
-              because the default is what almost everyone wants. */}
-          {!installed && onInstallInWorkspace ? (
-            <LinkButton onClick={onInstallInWorkspace} disabled={installing}>
-              {appCopy.workspace.globalSurface.extensions.skills.skillPage.thisProjectOnly}
-            </LinkButton>
-          ) : null}
           {installed ? (
-            <OutlineButton size="md" onClick={onInstall} disabled={installing}>
+            <OutlineButton size="md" onClick={onInstall} busy={installing}>
               {installing
                 ? appCopy.workspace.globalSurface.extensions.skills.skillPage.installing
                 : appCopy.workspace.globalSurface.extensions.skills.skillPage.reinstall}
             </OutlineButton>
+          ) : onInstallInWorkspace && !installing ? (
+            // The narrower install, for a skill that belongs to one project, sits
+            // in the button's menu: as a link beside it, it read as a label.
+            <SplitButton
+              label={INSTALL_SKILL_LABEL}
+              primaryAriaLabel={INSTALL_SKILL_LABEL}
+              menuAriaLabel={appCopy.workspace.globalSurface.extensions.skills.skillPage.whereToInstall}
+              menuKind="alternatives"
+              onPrimary={onInstall}
+              items={[
+                {
+                  id: 'project',
+                  label: appCopy.workspace.globalSurface.extensions.skills.skillPage.onlyInThisProject,
+                  onSelect: onInstallInWorkspace,
+                },
+              ]}
+            />
           ) : (
-            <PrimaryButton size="md" onClick={onInstall} disabled={installing}>
+            <PrimaryButton size="md" onClick={onInstall} busy={installing}>
               {installing
                 ? appCopy.workspace.globalSurface.extensions.skills.skillPage.installing
                 : INSTALL_SKILL_LABEL}

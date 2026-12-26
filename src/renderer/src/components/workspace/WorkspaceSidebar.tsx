@@ -11,7 +11,6 @@ import {
   WINDOW_STUDIO_ROUTE,
   type EnvironmentTarget,
 } from '../../studio/environmentStudio'
-import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { NewChatIcon, RemoteMachineGlyph, ScheduleGlyph } from '../AppIcons'
 import { FOCUS_AREA_ATTRIBUTE } from './focusAreas'
 import { usePairedAutoCompactStore } from './chatAutoCompact'
@@ -120,6 +119,8 @@ import { CHAT_DATE_SECTION_LABEL, sectionChatsByDate } from './sidebar/dateSecti
 import { useSidebarBulkSelection } from './sidebar/sidebarBulkSelection'
 import { BulkChatContextMenu, type BulkChatAction, type BulkChatReach } from './sidebar/BulkChatContextMenu'
 import { ScheduledAgentRow } from './sidebar/ScheduledAgentRow'
+import { deleteScheduledAgent, runScheduledAgentNow, toggleScheduledAgentPause } from './scheduled/scheduledAgentActs'
+import { SCHEDULED_AGENTS_SURFACE_ID } from './scheduled/scheduledAgentsPlace'
 import { DraftsSection } from './sidebar/DraftsSection'
 import { setChatReferenceDragData } from '../../../../shared/chat-reference'
 import { parseChatAddress } from '../../../../../packages/studio-protocol/src/environment'
@@ -129,16 +130,14 @@ import { chatTargetOfRecord } from '../../../../shared/chat-views'
 import { windowEnvironmentIdsOf } from '../panels/agentChat/chatMemory'
 import { paneReachOf } from '../panels/agentChat/paneChat'
 import {
-  remoteScheduleActionWords,
   useRemoteScheduledAgents,
   type RemoteScheduledMachine,
   type ScheduledAgentRef,
 } from './sidebar/useRemoteScheduledAgents'
 import { PauseAllScheduledAgentsControl, ScheduledAgentsPausedNotice } from './sidebar/ScheduledPauseControls'
 import { setScheduledAgentPaused } from '../../utils/scheduledAgentsPause'
+import type { ScheduledAgentView } from '../../../../shared/scheduled-agents'
 import { scheduledAgentRunInProgress } from '../../utils/scheduledAgentRuns'
-import { scheduledAgentTitle, type ScheduledAgentView } from '../../../../shared/scheduled-agents'
-import { confirmAction } from '../actions/confirmAction'
 import {
   buildFolderGroups,
   selectMeshPanesByWorkspaceId,
@@ -187,7 +186,6 @@ import {
   type ChatMoveOffer,
   type ChatMoveProject,
 } from './sidebar/contextMenus'
-import { schedulesApi } from '../../studio/schedules'
 import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspaceSync'
 import { copy as appCopy } from '../../../../shared/copy'
 import { rowOptionsEqual, type ChatRowHandlers, type ChatRowOptions, type DropSide } from './sidebar/chatRowProps'
@@ -484,34 +482,6 @@ function WorkspaceSidebar({
   // Every scheduled agent paused at once, and until when (null: they are not).
   const scheduledAgentsPause = useScheduledAgentsPause()
   const scheduledPausedAll = scheduledAgentsEnabled ? scheduledAgentsPause : null
-  // Run now from a schedule's menu: the run is a chat of its own, started in
-  // the background as every run is, and it runs whether or not the schedule is
-  // paused — it was asked for.
-  const runScheduledAgentNow = useCallback((agent: ScheduledAgentView) => {
-    void schedulesApi
-      .runScheduledAgentNow(agent.id)
-      .then((result) => {
-        const failure = !result.ok ? result.message : !result.run.ok ? result.run.message : null
-        showToast(
-          failure === null
-            ? {
-                tone: 'good',
-                title: appCopy.workspace.workspaceSidebar.started,
-                description: appCopy.workspace.workspaceSidebar.itsChatIsInThe,
-              }
-            : { tone: 'error', title: appCopy.workspace.workspaceSidebar.didNotRun, description: failure },
-        )
-      })
-      .catch(() => {})
-  }, [])
-  // Deleting a schedule loses its prompt and the files it keeps, and an undo
-  // could not put the files back, so it is asked first, as the phone asks. The
-  // dialog says why when it does not work, with Try again.
-  const deleteScheduledAgent = useCallback((agent: ScheduledAgentView) => {
-    void confirmScheduleDelete(agent, () => schedulesApi.removeScheduledAgent(agent.id)).then((deleted) => {
-      if (deleted) showToast({ tone: 'neutral', title: appCopy.workspace.workspaceSidebar.scheduledAgentDeleted })
-    })
-  }, [])
   // The tree stays mounted while a door's rail owns the column: its folds and
   // scroll offset are the person's.
   const homeHidden = Boolean(contextRailActive)
@@ -1255,55 +1225,9 @@ function WorkspaceSidebar({
     enabled: scheduledAgentsEnabled,
     environments: scheduledEnvironments,
   })
-  const refreshRemoteScheduled = remoteScheduled.refresh
-  const actOnRemoteScheduled = useCallback(
-    (machine: RemoteScheduledMachine, agent: ScheduledAgentView, action: 'run' | 'pause' | 'resume' | 'delete') => {
-      const ask = () =>
-        pairedScheduledAgentAction(
-          machine.connectionId
-            ? { id: machine.connectionId, machineName: machine.machineName }
-            : { route: machine.route, name: machine.machineName },
-          agent.id,
-          action,
-        )
-      if (action === 'delete') {
-        void confirmScheduleDelete(agent, ask).then((deleted) => {
-          if (deleted)
-            showToast({
-              tone: 'neutral',
-              title: appCopy.workspace.workspaceSidebar.scheduledAgentDeleted,
-              description: remoteScheduleActionWords('delete', machine.machineName),
-            })
-          refreshRemoteScheduled(machine.route)
-        })
-        return
-      }
-      void ask()
-        .then((result) => {
-          const titles = {
-            run: appCopy.workspace.workspaceSidebar.started,
-            pause: appCopy.workspace.workspaceSidebar.paused,
-            resume: appCopy.workspace.workspaceSidebar.resumed,
-          }
-          const failed = {
-            run: appCopy.workspace.workspaceSidebar.didNotRun,
-            pause: appCopy.workspace.workspaceSidebar.notPaused,
-            resume: appCopy.workspace.workspaceSidebar.notResumed,
-          }
-          showToast(
-            result.ok
-              ? {
-                  tone: action === 'run' ? 'good' : 'neutral',
-                  title: titles[action],
-                  description: remoteScheduleActionWords(action, machine.machineName),
-                }
-              : { tone: 'error', title: failed[action], description: result.message },
-          )
-          refreshRemoteScheduled(machine.route)
-        })
-        .catch(() => {})
-    },
-    [refreshRemoteScheduled],
+  const openScheduledAgentsPage = useCallback(
+    () => useWorkspaceStore.getState().openGlobalSurface(SCHEDULED_AGENTS_SURFACE_ID),
+    [],
   )
   // What each row says its agents are doing, and which finished a turn nobody
   // has seen: this window's own chats, which are its records.
@@ -2924,6 +2848,10 @@ function WorkspaceSidebar({
   const renderScheduledSection = () => {
     const remoteCount = remoteScheduled.machines.reduce((count, machine) => count + machine.agents.length, 0)
     if (scheduledAgents.length === 0 && remoteCount === 0) return null
+    // The machine's own push says it too; this read is for one that missed it.
+    const changed = async (machine: RemoteScheduledMachine, done: Promise<boolean>) => {
+      if (await done) remoteScheduled.refresh(machine.route)
+    }
     return (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.scheduledAgents}>
         <ShelfFold
@@ -2932,7 +2860,20 @@ function WorkspaceSidebar({
           rowsLabel={appCopy.workspace.workspaceSidebar.scheduledAgents}
           count={scheduledAgents.length + remoteCount}
           flush
-          trailing={<PauseAllScheduledAgentsControl pause={scheduledPausedAll} />}
+          trailing={
+            <>
+              <Tooltip content={appCopy.workspace.workspaceSidebar.showScheduledAgents} placement="right">
+                <IconButton
+                  tone="quiet"
+                  aria-label={appCopy.workspace.workspaceSidebar.showScheduledAgents}
+                  onClick={openScheduledAgentsPage}
+                >
+                  <ScheduleGlyph className="icon-xs" />
+                </IconButton>
+              </Tooltip>
+              <PauseAllScheduledAgentsControl pause={scheduledPausedAll} />
+            </>
+          }
           notice={scheduledPausedAll ? <ScheduledAgentsPausedNotice pause={scheduledPausedAll} now={now} /> : null}
           {...shelf(SCHEDULED_SHELF_KEY)}
         >
@@ -2948,9 +2889,9 @@ function WorkspaceSidebar({
                   selected={openScheduledAgent?.route === null && openScheduledAgent.id === agent.id}
                   pausedAll={scheduledPausedAll !== null}
                   onOpen={() => onOpenScheduledAgent?.({ route: null, id: agent.id })}
-                  onClose={() => deleteScheduledAgent(agent)}
-                  onTogglePause={() => void setScheduledAgentPaused(agent, agent.pausedAt === undefined)}
-                  onRunNow={() => runScheduledAgentNow(agent)}
+                  onClose={() => void deleteScheduledAgent(null, agent)}
+                  onTogglePause={() => void toggleScheduledAgentPause(null, agent)}
+                  onRunNow={() => void runScheduledAgentNow(null, agent)}
                 />
               ))}
               {/* A paired machine's, after this computer's: the same row with that
@@ -2980,10 +2921,9 @@ function WorkspaceSidebar({
                           ...(onOpenScheduledAgent
                             ? { onOpen: () => onOpenScheduledAgent({ route: machine.route, id: agent.id }) }
                             : {}),
-                          onClose: () => actOnRemoteScheduled(machine, agent, 'delete'),
-                          onTogglePause: () =>
-                            actOnRemoteScheduled(machine, agent, agent.pausedAt === undefined ? 'pause' : 'resume'),
-                          onRunNow: () => actOnRemoteScheduled(machine, agent, 'run'),
+                          onClose: () => void changed(machine, deleteScheduledAgent(machine, agent)),
+                          onTogglePause: () => void changed(machine, toggleScheduledAgentPause(machine, agent)),
+                          onRunNow: () => void changed(machine, runScheduledAgentNow(machine, agent)),
                         }
                       : {})}
                   />
@@ -4030,22 +3970,6 @@ function WorkspaceSidebar({
 
 /** How many of a project's working chats the question before removing it names. */
 const NAMED_WORKING_CHATS = 3
-
-/** Asks before a schedule is deleted, on this computer or a paired machine. */
-function confirmScheduleDelete(
-  agent: ScheduledAgentView,
-  act: () => Promise<{ ok: true } | { ok: false; message: string }>,
-): Promise<boolean> {
-  const words = appCopy.workspace.workspaceSidebar
-  return confirmAction({
-    title: words.deleteScheduleQuestion(scheduledAgentTitle(agent.prompt, agent.name)),
-    body: words.deleteScheduleBody,
-    confirmLabel: words.deleteSchedule,
-    pendingLabel: words.deletingSchedule,
-    failed: words.scheduleNotDeleted,
-    act,
-  })
-}
 
 const NO_SESSIONS: TerminalSessionSnapshot[] = []
 const NO_GIT_SUMMARIES: RowGitSummaries = {}

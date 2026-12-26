@@ -47,6 +47,14 @@
   background-color: var(--bg-surface-raised);
 }
 
+/* The window's own buttons float over the page, and their thin grey lines were
+ * lost on a painting. They get the ground that every other control here has. */
+[data-window-controls='on-painting'] {
+  overflow: hidden;
+  border-end-start-radius: var(--sem-radius-shell-lg);
+  background-color: var(--bg-surface-raised);
+}
+
 /* The chat's own ground gives way to the painting. Its bubbles, its message box
  * and its cards have grounds of their own. */
 [data-resident-ground] [data-chat-pane] {

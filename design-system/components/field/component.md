@@ -12,14 +12,14 @@ in it: an input, a select, a segmented control, a switch.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Row | `.ds-field` | yes — vertical stack, `space.xs` gap |
-| Label | `.ds-field-label` | yes — a real `<label for>` naming the control |
-| Required mark | `.ds-field-required` | only on required fields — `*` in `text.subtle`, `aria-hidden`. Neutral, never `status.danger`: *Empty is not invalid* (below) rules that an untouched required field shows no red, and a red mark on open is exactly that |
-| Control | — | exactly one focusable control, carrying the `id` the label points at |
-| Help | `.ds-field-help` | no — `font.size.meta` in `text.subtle` |
-| Error | `.ds-field-error` | no — `font.size.meta` in `status.danger` |
+| Part          | Class                | Required                                                                                                                                                                                                                  |
+| ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Row           | `.ds-field`          | yes — vertical stack, `space.xs` gap                                                                                                                                                                                      |
+| Label         | `.ds-field-label`    | yes — a real `<label for>` naming the control                                                                                                                                                                             |
+| Required mark | `.ds-field-required` | only on required fields — `*` in `text.subtle`, `aria-hidden`. Neutral, never `status.danger`: _Empty is not invalid_ (below) rules that an untouched required field shows no red, and a red mark on open is exactly that |
+| Control       | —                    | exactly one focusable control, carrying the `id` the label points at                                                                                                                                                      |
+| Help          | `.ds-field-help`     | no — `font.size.meta` in `text.subtle`                                                                                                                                                                                    |
+| Error         | `.ds-field-error`    | no — `font.size.meta` in `status.danger`                                                                                                                                                                                  |
 
 **One supporting message at a time.** Help hides while an error shows — the
 control's `aria-describedby` points at exactly one visible message, and two
@@ -40,11 +40,11 @@ tour.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Label in `text.default` at `font.weight.medium`; help visible if present |
-| Invalid | Control carries `aria-invalid="true"`; error message shown, help hidden |
-| Required | `*` after the label (`aria-hidden`) mirrored by `aria-required` on the control |
+| State    | Treatment                                                                           |
+| -------- | ----------------------------------------------------------------------------------- |
+| Rest     | Label in `text.default` at `font.weight.medium`; help visible if present            |
+| Invalid  | Control carries `aria-invalid="true"`; error message shown, help hidden             |
+| Required | `*` after the label (`aria-hidden`) mirrored by `aria-required` on the control      |
 | Disabled | The control disables itself; the label does not gray out — it still names the thing |
 
 **Empty is not invalid.** A required field nobody has typed in yet shows no
@@ -83,7 +83,7 @@ Validation appears after the first keystroke, never on open.
   `aria-describedby` at the shown message, through the ids the row gives it.
 - The required `*` is `aria-hidden` decoration; `aria-required` on the control
   is what assistive tech hears. Neither appears as an accusation on an
-  untouched form — see *Empty is not invalid*.
+  untouched form — see _Empty is not invalid_.
 
 ## Known drift
 
@@ -94,7 +94,7 @@ Validation appears after the first keystroke, never on open.
   step, and 11px is reserved for micro chrome.~~ **Resolved 2026-09-02:**
   label `text-body`, messages `text-meta`. The same pass moved the required
   `*` from `status.danger` to `text.subtle` and corrected the Anatomy row
-  above, which had contradicted this entry's own *Empty is not invalid*
+  above, which had contradicted this entry's own _Empty is not invalid_
   paragraph: the mark stays (with `aria-required`), it just stops being red.
 - `Modal.tsx` exports a **second** `Field` — label at `text-micro`, hint in
   `text.disabled` ink, no error state, no ARIA wiring at all. It predates the

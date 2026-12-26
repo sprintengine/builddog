@@ -119,6 +119,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'residents.key.forget',
   'residents.chat.allow',
   'residents.chat.forbid',
+  'residents.computer.check',
   'residents.computer.delete',
   'resident.chat',
   'resident.forget',

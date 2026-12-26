@@ -703,6 +703,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     forgetKey: (id, name) => withResident(id, () => answeredKey(keys.forget(id, name))),
     allowChat: (id, chat) => withResident(id, () => answeredChat(chats?.allow(id, chat))),
     forbidChat: (id, chat) => withResident(id, () => answeredChat(chats?.forbid(id, chat))),
+    checkComputer: () => (isOn() ? computer.check() : Promise.resolve({ problem: null })),
     deleteComputer: () =>
       whenOn(async () => {
         const answer = await computer

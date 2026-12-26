@@ -18,6 +18,7 @@ import {
   USAGE_SURFACE_ID,
 } from '../../store/slices/settingsSlice'
 import { EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
+import { SCHEDULED_AGENTS_SURFACE_ID } from './scheduled/scheduledAgentsPlace'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
 import { restoreBoardLocation } from '../panels/agentChat/subagentViewStack'
@@ -113,6 +114,7 @@ export function surfaceEntryReachable(
     surfaceId === EXTENSIONS_PAGE_SURFACE_ID ||
     surfaceId === SETTINGS_SURFACE_ID ||
     surfaceId === USAGE_SURFACE_ID ||
+    surfaceId === SCHEDULED_AGENTS_SURFACE_ID ||
     surfaceId === RESIDENTS_SURFACE_ID
   ) {
     return true

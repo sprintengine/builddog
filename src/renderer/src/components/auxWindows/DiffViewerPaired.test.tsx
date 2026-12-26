@@ -147,7 +147,7 @@ test('reads the steps, the files and each file’s two sides from the machine th
   const far = fakeSource()
   await render(far.source)
   expect(far.watching()).toBe(true)
-  expect(host.textContent).toContain('Loading changes')
+  expect(host.textContent).toContain('Loading changes…')
   far.say(ready('rev-1'))
   await settle()
   // It opens on what is not committed yet.

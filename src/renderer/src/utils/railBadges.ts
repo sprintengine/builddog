@@ -182,7 +182,7 @@ export function extensionsRowBadge(input: {
 /**
  * Extensions: the sum of its parts' counts. The square says how much is under
  * the glyph, and the page says where: each extension's row wears its own, and
- * Browse catalogue wears the plugins' and skills' news.
+ * Browse plugins and skills wears the plugins' and skills' news.
  */
 export function extensionsRailBadge(input: {
   rows: Readonly<Partial<Record<string, RailBadge | null>>>

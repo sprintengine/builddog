@@ -168,7 +168,7 @@
 
 /* A card that can be dragged says so with the cursor; the card in flight
  * dims so its place in the lane stays readable under the drop indicator. */
-.ds-task-card[draggable="true"] {
+.ds-task-card[draggable='true'] {
   cursor: grab;
 }
 

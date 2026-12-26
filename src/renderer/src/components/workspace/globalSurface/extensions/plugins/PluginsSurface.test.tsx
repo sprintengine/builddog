@@ -8,8 +8,8 @@ import { test } from 'vitest'
 test('PluginsSurface', async () => {
   // What the plugin DETAIL PANE owes: a catalogue of skills and MCP servers
   // with per-item Install, hooks disclosed verbatim, and Remove on the plugin
-  // taking back everything it wrote. There is no bulk install — that is how
-  // one marketplace plugin used to copy every skill it shipped into every agent.
+  // taking back everything it wrote. Install in the footer brings in what is
+  // missing, and says how much that is before it is pressed.
 
   function run(name: string, body: () => void): void {
     try {
@@ -77,8 +77,8 @@ test('PluginsSurface', async () => {
         onRemoveSkill={() => {}}
         onInstallMcp={() => {}}
         onRemoveMcp={() => {}}
-        onConnect={() => {}}
-        notice={null}
+        onInstall={() => {}}
+        report={null}
         onUpdateInstalled={() => {}}
         onUninstall={() => {}}
         onClose={() => {}}
@@ -99,7 +99,9 @@ test('PluginsSurface', async () => {
       'and what an install here does with it',
     )
     assert.equal(markup.includes('type="checkbox"'), false, 'no acknowledgement gate — hooks are not copied')
-    assert.equal(markup.includes('Install to this workspace'), false, 'there is no all-in install')
+    assert.equal(markup.includes('>Install plugin<'), false, 'and nothing to install, so no button for it')
+    assert.ok(markup.includes('This plugin has nothing that BuildDog can install.'))
+    assert.equal(markup.includes('>Commands<'), false, 'a part that it lacks has no row')
     assert.equal(markup.includes('Enabled as security-guidance@claude-plugins-official'), false)
     assert.ok(markup.includes('Its hooks won&#x27;t be installed'), 'Claude Code is told what does not land')
     assert.equal(markup.includes('also names security-guidance@claude-plugins-official'), false)
@@ -110,7 +112,7 @@ test('PluginsSurface', async () => {
     assert.equal(elsewhere.includes('Open on GitHub'), false)
   })
 
-  run('a plugin with an MCP server offers Connect, and says so once it is connected', () => {
+  run('a plugin has one Install button, which says what it adds and goes once it is all here', () => {
     const server = {
       id: 'stripe',
       name: 'stripe',
@@ -126,11 +128,19 @@ test('PluginsSurface', async () => {
       declaredBy: 'stripe',
     }
     const stripe = plugin('stripe', { components: { ...emptyPluginComponents(), mcpServers: [server] } })
-    assert.ok(pane({ plugin: stripe }).includes('>Connect<'), 'Connect before it is installed')
-    const connected = pane({ plugin: stripe, installedMcpIds: new Set(['stripe']) })
-    assert.equal(connected.includes('>Connect<'), false, 'no Connect once it is installed')
-    assert.ok(connected.includes('Your chats in every project can use this server.'))
-    assert.ok(pane({ notice: { text: 'Installed: 1 MCP server added.', tone: 'info' } }).includes('1 MCP server added'))
+    const before = pane({ plugin: stripe })
+    assert.ok(before.includes('Install plugin') && before.includes('Adds 1 MCP server to your chats in every project.'))
+    const after = pane({ plugin: stripe, installedMcpIds: new Set(['stripe']) })
+    assert.equal(after.includes('Install plugin'), false, 'no Install once it is all here')
+    assert.ok(after.includes('Everything in this plugin is installed.'))
+    const done = { sourceId: SOURCE.id, text: 'Installed: 1 MCP server added.', tone: 'info' as const }
+    assert.ok(pane({ report: done }).includes('1 MCP server added'))
+    // A failure stands beside what was pressed: under the row, or over the footer's buttons.
+    const failed = { sourceId: SOURCE.id, text: 'The disk is full.', tone: 'error' as const, again: () => {} }
+    const onRow = pane({ plugin: stripe, report: { ...failed, key: 'mcp:stripe' } })
+    assert.match(onRow, /<li(?:(?!<\/li>)[\s\S])*The disk is full\.(?:(?!<\/li>)[\s\S])*Try again/)
+    const onButton = pane({ plugin: stripe, report: { ...failed, key: 'install' } })
+    assert.ok(onButton.indexOf('The disk is full.') > onButton.lastIndexOf('</li>'))
   })
 
   run('an unread linked plugin says its components are unknown, not empty', () => {

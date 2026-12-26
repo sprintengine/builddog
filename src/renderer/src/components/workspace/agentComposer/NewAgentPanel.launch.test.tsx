@@ -88,7 +88,7 @@ test('NewAgentPanel launch paths', async () => {
     },
   })
 
-  // This computer's machines (Settings ▸ Machines). Empty reads as one
+  // This computer's machines (Settings › Machines). Empty reads as one
   // machine, which is every platform but a Windows with WSL turned on.
   let hostsAnswer: { hosts: Array<Record<string, unknown>>; wsl: unknown } = { hosts: [], wsl: null }
   const detectCalls: unknown[] = []

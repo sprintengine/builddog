@@ -123,6 +123,11 @@ export function useRemoteScheduledAgent(ref: { route: string; id: string } | nul
   }, [machines, route, id])
 }
 
+/** Each other machine with schedules, as the Scheduled section last read it. */
+export function useRemoteScheduledMachines(): readonly RemoteScheduledMachine[] {
+  return useSyncExternalStore(subscribePublishedMachines, () => publishedMachines)
+}
+
 export function useRemoteScheduledAgents({
   enabled,
   environments,

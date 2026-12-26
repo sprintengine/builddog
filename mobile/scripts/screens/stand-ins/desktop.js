@@ -104,6 +104,7 @@ const ANSWERS = {
   "server.ping": () => ({ at: Date.now() }),
   "residents.list": residents,
   "residents.seen": () => ({}),
+  "residents.computer.check": () => ({ problem: null }),
   // An agent's chat waits here, as it does while its computer starts.
   "residents.open": () => new Promise(() => undefined),
   "homeMachine.state": () => homeMachine,

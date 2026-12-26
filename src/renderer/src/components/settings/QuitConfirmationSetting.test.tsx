@@ -9,7 +9,7 @@ import { copy } from '../../../../shared/copy'
 import { useToastStore } from '../../store/toastStore'
 import { QuitConfirmationSetting } from './QuitConfirmationSetting'
 
-// Settings → General, "Ask before quitting while agents are working": the
+// Settings › General, "Ask before quitting while agents are working": the
 // value main holds, written back through main.
 
 type Api = {

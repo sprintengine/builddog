@@ -46,7 +46,8 @@
   /* The row is a listbox option or a tree item, not a link: the pointer says
      "pick", and picking is what a click does. */
   cursor: default;
-  transition: background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
+  transition:
+    background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
     color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard);
 }
 

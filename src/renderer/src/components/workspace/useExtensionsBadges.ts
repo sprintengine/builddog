@@ -51,7 +51,7 @@ export function useModuleNotificationRows(): ModuleNotificationRows {
 //                  since it was last open are news that waits on nobody, so
 //                  they are not counted (owner, 2026-12-03).
 //   Plugins,
-//   Skills       — their unread news, worn by Browse catalogue on the page.
+//   Skills       — their unread news, worn by Browse plugins and skills on the page.
 //   Module doors — waiting counts from the owning module's door-badge
 //                  contribution (`rowId` = the door's surface id), plus the
 //                  module's own unread `notify` rows filed under the door.

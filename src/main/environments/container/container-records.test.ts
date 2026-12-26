@@ -617,6 +617,7 @@ esac`)
   const computer = new ResidentsComputer({
     machines,
     containers: {
+      status: async () => ({ state: 'ready', words: '', imageReady: true, canStart: null }),
       ensureBuilt: async () => ({ ok: true, context: null, engine: null }),
       installAgent: async () => ({ ok: true }),
     },

@@ -7,7 +7,8 @@ import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'reac
 
 import type { ScanResult, SkillSource } from '../../../../../../../shared/skills'
 import { copy } from '../../../../../../../shared/copy'
-import { GhostButton, InlineNotice, SkeletonRows } from '../../../../ui'
+import { GhostButton, InlineNotice, MenuNotice, RetryButton, SkeletonRows } from '../../../../ui'
+import { confirmAction, type ConfirmedAct } from '../../../../actions/confirmAction'
 import { sourceDisplayName, summarizeSyncRun, type SkillScanLoad } from '../skills/skillsSurfaceModel'
 import type { SkillSourcesState } from '../skills/useSkillSources'
 import { CatalogueHead, CatalogueSurface, type CatalogueAddMenu, type CatalogueSection } from './CatalogueSurface'
@@ -66,7 +67,15 @@ export type SourceCatalogueProps = {
 }
 
 /** What the last action did, on the source it happened on ({@link NO_SOURCE} for the Installed tab). */
-export type SourceReport = { sourceId: string; tone: 'info' | 'warn' | 'error'; text: string }
+export type SourceReport = {
+  sourceId: string
+  tone: 'info' | 'warn' | 'error'
+  text: string
+  /** The control that was pressed. A failure with one is drawn beside that control, not at the head of the list. */
+  key?: string | null
+  /** Do it again. */
+  again?: () => void
+}
 
 /** What an action answers with: what to say it did, or why it did not (`say` puts the plain reason in a sentence). */
 export type SourceActionResult =
@@ -108,6 +117,12 @@ export type SourceCatalogue = {
   busy: string | null
   /** Runs one action and reports it on its source. Says whether it worked. */
   act: (sourceId: string, busyKey: string | null, action: () => Promise<SourceActionResult>) => Promise<boolean>
+  /** Asks, takes something away on a yes, and says that it is gone. A failure stays in the question, with Try again. */
+  remove: (
+    sourceId: string,
+    question: Pick<ConfirmedAct, 'title' | 'body' | 'failed'>,
+    action: () => Promise<SourceActionResult>,
+  ) => Promise<boolean>
   sync: SourceSync
   landingNotice: string | null
   dismissLandingNotice: () => void
@@ -202,26 +217,46 @@ export function useSourceCatalogue(
     async (sourceId, busyKey, action) => {
       setBusy(busyKey)
       setReport(null)
+      const pressed = { sourceId, key: busyKey, again: () => void act(sourceId, busyKey, action) }
       try {
         const result = await action()
         setReport(
           result.ok
             ? { sourceId, tone: result.tone ?? 'info', text: result.text }
             : {
-                sourceId,
+                ...pressed,
                 tone: 'error',
                 text: (result.say ?? String)(plainReason(extensionsFailed.couldNotReadSource, result.message)),
               },
         )
         return result.ok
       } catch (error) {
-        setReport({ sourceId, tone: 'error', text: plainReason(extensionsFailed.couldNotReadSource, error) })
+        setReport({ ...pressed, tone: 'error', text: plainReason(extensionsFailed.couldNotReadSource, error) })
         return false
       } finally {
         setBusy(null)
         refreshInstalled()
       }
     },
+    [refreshInstalled],
+  )
+
+  const remove = useCallback<SourceCatalogue['remove']>(
+    (sourceId, question, action) =>
+      confirmAction({
+        ...question,
+        confirmLabel: words.remove,
+        pendingLabel: words.removing,
+        act: async () => {
+          try {
+            const result = await action()
+            if (result.ok) setReport({ sourceId, tone: result.tone ?? 'info', text: result.text })
+            return result
+          } finally {
+            refreshInstalled()
+          }
+        },
+      }),
     [refreshInstalled],
   )
 
@@ -242,6 +277,7 @@ export function useSourceCatalogue(
     setReport,
     busy,
     act,
+    remove,
     sync,
     landingNotice,
     dismissLandingNotice: () => setLandingNotice(null),
@@ -402,8 +438,19 @@ export function SourceCatalogueView<T>({
               {catalogue.landingNotice}
             </InlineNotice>
           ) : null}
-          {shown?.tone === 'error' ? (
-            <InlineNotice noAction="control-beside" tone="error" title={words.thatDidNotComplete} hint={shown.text} />
+          {shown?.tone === 'error' && !shown.key ? (
+            <InlineNotice
+              tone="error"
+              title={words.thatDidNotComplete}
+              hint={shown.text}
+              action={
+                shown.again ? (
+                  <RetryButton onClick={shown.again} />
+                ) : (
+                  <GhostButton onClick={() => setReport(null)}>{words.dismiss}</GhostButton>
+                )
+              }
+            />
           ) : null}
           {/* What the last action on this source did, and whether its listing
               is short of the repository: one line under the head. */}
@@ -445,6 +492,27 @@ export function SourceCatalogueView<T>({
       noun={catalogue.noun}
       detail={detail}
     />
+  )
+}
+
+/** Why the control above it did not do what was asked, with Try again. Null when the last failure was another control's. */
+export function PressedFailure({
+  report,
+  sourceId,
+  pressed,
+  className,
+}: {
+  report: SourceReport | null
+  sourceId: string
+  /** The key that the control started its action with. */
+  pressed: string
+  className?: string
+}): JSX.Element | null {
+  if (!report || report.tone !== 'error' || report.sourceId !== sourceId || report.key !== pressed) return null
+  return (
+    <MenuNotice onRetry={report.again} className={className}>
+      {report.text}
+    </MenuNotice>
   )
 }
 

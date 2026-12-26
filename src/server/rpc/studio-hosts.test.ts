@@ -8,7 +8,7 @@ import type { StudioHosts } from './studio-rpc-router'
 import { connectLineClient, hello, OWNER_TOKEN, pairFakeClient, startTestServer } from './studio-rpc.test-helper'
 
 // `hosts.*` over the owner socket: the capability, the list and its stream, as
-// a window reads them for New chat's machine list and Settings ▸ Machines. The
+// a window reads them for New chat's machine list and Settings › Machines. The
 // registry behind them is a stub; what it lists is host-registry.test.ts's.
 
 const cleanups: Array<() => unknown> = []

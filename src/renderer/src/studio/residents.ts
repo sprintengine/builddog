@@ -9,6 +9,7 @@ import {
   type ComputerView,
   type HomeMachineState,
   type Resident,
+  type ResidentComputerCheck,
   type ResidentLook,
   type ResidentRoutine,
   type ResidentSchedule,
@@ -341,6 +342,9 @@ export const residentsApi = {
     change(desktop, 'residents.chat.forbid', { id, chat }),
   saveSettings: (desktop: EnvironmentTarget, residents: Partial<ResidentsSettings>) =>
     change(desktop, 'launchSettings.update', { patch: { residents } }),
+  /** Whether the computer that they share could run there now. Nothing is made or started for it. */
+  checkComputer: async (desktop: EnvironmentTarget): Promise<ResidentComputerCheck['problem']> =>
+    (await withEnvironmentStudio(desktop, (client) => client.request('residents.computer.check', {}))).problem,
   deleteComputer: (desktop: EnvironmentTarget) => change(desktop, 'residents.computer.delete', {}, OPEN_TIMEOUT_MS),
 }
 

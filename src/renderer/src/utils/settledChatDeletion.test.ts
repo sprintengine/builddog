@@ -42,11 +42,11 @@ test('a pool slot goes back to the pool; one with changes is kept, and the dialo
   ).toBe('Its worktree pool-03 will be reused. The branch agent/fix-login is kept.')
   const dirty = worktree({ fate: 'keep', keptBecause: 'changes', changedPaths: 4 })
   expect(deletionConfirmation([plan('w1', { worktrees: [dirty] })], titleOf).paragraphs[1]).toBe(
-    'Its worktree fix-login is kept: it has 4 uncommitted changes. Commit or discard them, then remove it in Settings ▸ Worktrees.',
+    'Its worktree fix-login is kept: it has 4 uncommitted changes. Commit or discard them, then remove it in Settings › Worktrees.',
   )
   const held = worktree({ fate: 'keep', keptBecause: 'changes', changedPaths: 1, pooled: true, name: 'pool-02' })
   expect(deletionConfirmation([plan('w1', { worktrees: [held] })], titleOf).paragraphs[1]).toBe(
-    'Its worktree pool-02 is kept: it has 1 uncommitted change. Commit or discard them in Settings ▸ Worktrees.',
+    'Its worktree pool-02 is kept: it has 1 uncommitted change. Commit or discard them in Settings › Worktrees.',
   )
 })
 
@@ -88,7 +88,7 @@ test('the toast names what was deleted, and any worktree that stayed, and why', 
               name: 'pool-04',
               branch: null,
               result: 'kept',
-              detail: 'It has changes, so the pool holds it for you in Settings ▸ Worktrees.',
+              detail: 'It has changes, so the pool holds it for you in Settings › Worktrees.',
             },
           ],
         },
@@ -98,7 +98,7 @@ test('the toast names what was deleted, and any worktree that stayed, and why', 
   ).toEqual({
     tone: 'warn',
     title: 'Deleted 2 chats',
-    description: 'pool-04 was kept: It has changes, so the pool holds it for you in Settings ▸ Worktrees.',
+    description: 'pool-04 was kept: It has changes, so the pool holds it for you in Settings › Worktrees.',
   })
   expect(
     deletionToast(

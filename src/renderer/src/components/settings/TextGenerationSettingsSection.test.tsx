@@ -9,7 +9,7 @@ import type { TextGenerationWritingStyle } from '../../../../shared/text-generat
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { CommitStyleRows } from './TextGenerationSettingsSection'
 
-// Settings ▸ Git and issues: the writing style of drafted commit messages and
+// Settings › Git and issues: the writing style of drafted commit messages and
 // pull requests, and the style guide field that shows only for the person's
 // own instructions.
 

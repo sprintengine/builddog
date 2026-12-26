@@ -732,7 +732,8 @@ export function WorktreesSettingsTab({
           )}
         </div>
         <div className="mt-2 flex flex-wrap gap-4 text-meta text-[color:var(--text-muted)]">
-          {USAGE_SEGMENTS.map((segment) => (
+          {/* Only the parts the bar shows: a nought here repeats the count above it. */}
+          {USAGE_SEGMENTS.filter((segment) => totals.bytes[segment.key] > 0).map((segment) => (
             <span key={segment.key} className="inline-flex items-center gap-1.5">
               <Swatch color={segment.color} />
               {segment.label} {formatBytes(totals.bytes[segment.key])}
@@ -1195,6 +1196,8 @@ function WorktreeTableRow({
   const isOpen = expanded.has(row.key)
   const install = installAt(installs, row.path)
   const isBusy = busy.has(row.key) || row.state === 'busy'
+  // What the row's second line says, and says whole on hover where the column cuts it.
+  const where = [row.branchNote, usedBySub(row, now)].filter(Boolean).join(' · ')
   const menu: OverflowMenuItem[] = [
     ...(revealable(row.path)
       ? [
@@ -1285,17 +1288,18 @@ function WorktreeTableRow({
               {row.stateLabel}
             </Badge>
             {isBusy ? <Spinner size={12} label={WORDS.working} /> : null}
-            <span className="truncate text-body text-[color:var(--text-default)]" title={row.usedBy}>
-              {row.usedBy}
-            </span>
+            {/* A ready one's words are when it was last used, which has a column of its own. */}
+            {row.state === 'ready' && row.lastUsedAt ? null : (
+              <span className="truncate text-body text-[color:var(--text-default)]" title={row.usedBy}>
+                {row.usedBy}
+              </span>
+            )}
           </div>
           <div
             className="mt-0.5 truncate text-meta text-[color:var(--text-subtle)]"
-            title={install?.lastLine ?? undefined}
+            title={install ? (install.lastLine ?? undefined) : where}
           >
-            {install
-              ? WORDS.installingDependencies(install.lastLine ?? install.command)
-              : [row.branchNote, usedBySub(row, now)].filter(Boolean).join(' · ')}
+            {install ? WORDS.installingDependencies(install.lastLine ?? install.command) : where}
           </div>
         </Table.Cell>
         <Table.Cell

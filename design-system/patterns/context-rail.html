@@ -1,605 +1,638 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Context rail</title>
-<link rel="stylesheet" href="../foundations/tokens.css" />
-<style>
-  body {
-    margin: 0;
-    font-family: var(--sem-font-family-ui);
-    font-size: var(--sem-font-size-body);
-    line-height: var(--sem-font-line-default);
-  }
-  .pat-stage {
-    padding: var(--sem-space-3xl);
-    background: var(--sem-color-bg-app);
-    color: var(--sem-color-text-default);
-  }
-  .pat-title {
-    font-size: var(--sem-font-size-title);
-    font-weight: var(--sem-font-weight-emphasis);
-    letter-spacing: var(--sem-font-tracking-tight);
-    color: var(--sem-color-text-primary);
-    margin: 0 0 var(--sem-space-2xs);
-  }
-  .pat-lede {
-    color: var(--sem-color-text-muted);
-    max-width: 62ch;
-    margin: 0 0 var(--sem-space-2xl);
-  }
-  .pat-heading {
-    font-size: var(--sem-font-size-heading);
-    font-weight: var(--sem-font-weight-emphasis);
-    letter-spacing: var(--sem-font-tracking-tight);
-    color: var(--sem-color-text-primary);
-    margin: var(--sem-space-3xl) 0 var(--sem-space-sm);
-  }
-  .pat-caption {
-    font-size: var(--sem-font-size-meta);
-    color: var(--sem-color-text-subtle);
-    max-width: 62ch;
-    margin: var(--sem-space-sm) 0 0;
-  }
-  .pat-verdict {
-    display: inline-block;
-    font-family: var(--sem-font-family-mono);
-    font-size: var(--sem-font-size-micro);
-    letter-spacing: var(--sem-font-tracking-wide);
-    padding: var(--sem-space-3xs) var(--sem-space-xs);
-    border-radius: var(--sem-radius-chip);
-    border: 1px solid var(--sem-color-border-default);
-    color: var(--sem-color-text-muted);
-    margin-bottom: var(--sem-space-sm);
-  }
-  .pat-list {
-    max-width: 62ch;
-    margin: 0 0 var(--sem-space-lg);
-    padding-left: var(--sem-space-xl);
-    color: var(--sem-color-text-muted);
-  }
-  .pat-list li {
-    margin-bottom: var(--sem-space-2xs);
-  }
-  .pat-list strong {
-    color: var(--sem-color-text-default);
-    font-weight: var(--sem-font-weight-medium);
-  }
-  code {
-    font-family: var(--sem-font-family-mono);
-    font-size: var(--sem-font-size-micro);
-    color: var(--sem-color-text-default);
-  }
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Context rail</title>
+    <link rel="stylesheet" href="../foundations/tokens.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+        font-size: var(--sem-font-size-body);
+        line-height: var(--sem-font-line-default);
+      }
+      .pat-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+      }
+      .pat-title {
+        font-size: var(--sem-font-size-title);
+        font-weight: var(--sem-font-weight-emphasis);
+        letter-spacing: var(--sem-font-tracking-tight);
+        color: var(--sem-color-text-primary);
+        margin: 0 0 var(--sem-space-2xs);
+      }
+      .pat-lede {
+        color: var(--sem-color-text-muted);
+        max-width: 62ch;
+        margin: 0 0 var(--sem-space-2xl);
+      }
+      .pat-heading {
+        font-size: var(--sem-font-size-heading);
+        font-weight: var(--sem-font-weight-emphasis);
+        letter-spacing: var(--sem-font-tracking-tight);
+        color: var(--sem-color-text-primary);
+        margin: var(--sem-space-3xl) 0 var(--sem-space-sm);
+      }
+      .pat-caption {
+        font-size: var(--sem-font-size-meta);
+        color: var(--sem-color-text-subtle);
+        max-width: 62ch;
+        margin: var(--sem-space-sm) 0 0;
+      }
+      .pat-verdict {
+        display: inline-block;
+        font-family: var(--sem-font-family-mono);
+        font-size: var(--sem-font-size-micro);
+        letter-spacing: var(--sem-font-tracking-wide);
+        padding: var(--sem-space-3xs) var(--sem-space-xs);
+        border-radius: var(--sem-radius-chip);
+        border: 1px solid var(--sem-color-border-default);
+        color: var(--sem-color-text-muted);
+        margin-bottom: var(--sem-space-sm);
+      }
+      .pat-list {
+        max-width: 62ch;
+        margin: 0 0 var(--sem-space-lg);
+        padding-left: var(--sem-space-xl);
+        color: var(--sem-color-text-muted);
+      }
+      .pat-list li {
+        margin-bottom: var(--sem-space-2xs);
+      }
+      .pat-list strong {
+        color: var(--sem-color-text-default);
+        font-weight: var(--sem-font-weight-medium);
+      }
+      code {
+        font-family: var(--sem-font-family-mono);
+        font-size: var(--sem-font-size-micro);
+        color: var(--sem-color-text-default);
+      }
 
-  /* ── the app frame the pattern is drawn inside ─────────────────────────── */
+      /* ── the app frame the pattern is drawn inside ─────────────────────────── */
 
-  .cr-frame {
-    display: flex;
-    min-height: 268px;
-    background: var(--sem-color-bg-app);
-    border: 1px solid var(--sem-color-border-subtle);
-    border-radius: var(--sem-radius-shell);
-    overflow: hidden;
-  }
-  /* The ONE navigation column. Every drilled-in surface renders its rail here,
+      .cr-frame {
+        display: flex;
+        min-height: 268px;
+        background: var(--sem-color-bg-app);
+        border: 1px solid var(--sem-color-border-subtle);
+        border-radius: var(--sem-radius-shell);
+        overflow: hidden;
+      }
+      /* The ONE navigation column. Every drilled-in surface renders its rail here,
      at this width — in the product that width is the app sidebar's own,
      user-resizable value, so there is exactly one number for it anywhere. */
-  .cr-column {
-    position: relative;
-    width: 208px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .cr-canvas {
-    flex: 1;
-    min-width: 0;
-    background: var(--sem-color-bg-surface);
-    padding: var(--sem-space-lg) var(--sem-space-xl);
-    color: var(--sem-color-text-muted);
-    font-size: var(--sem-font-size-meta);
-  }
-  .cr-canvas h3 {
-    font-size: var(--sem-font-size-heading);
-    font-weight: var(--sem-font-weight-emphasis);
-    color: var(--sem-color-text-primary);
-    margin: 0 0 var(--sem-space-md);
-  }
-  .cr-field {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--sem-space-xl);
-    padding: var(--sem-space-sm) 0;
-    border-bottom: 1px solid var(--sem-color-border-subtle);
-    max-width: 44ch;
-  }
-  .cr-field span:first-child {
-    color: var(--sem-color-text-default);
-    font-weight: var(--sem-font-weight-medium);
-  }
+      .cr-column {
+        position: relative;
+        width: 208px;
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .cr-canvas {
+        flex: 1;
+        min-width: 0;
+        background: var(--sem-color-bg-surface);
+        padding: var(--sem-space-lg) var(--sem-space-xl);
+        color: var(--sem-color-text-muted);
+        font-size: var(--sem-font-size-meta);
+      }
+      .cr-canvas h3 {
+        font-size: var(--sem-font-size-heading);
+        font-weight: var(--sem-font-weight-emphasis);
+        color: var(--sem-color-text-primary);
+        margin: 0 0 var(--sem-space-md);
+      }
+      .cr-field {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--sem-space-xl);
+        padding: var(--sem-space-sm) 0;
+        border-bottom: 1px solid var(--sem-color-border-subtle);
+        max-width: 44ch;
+      }
+      .cr-field span:first-child {
+        color: var(--sem-color-text-default);
+        font-weight: var(--sem-font-weight-medium);
+      }
 
-  /* Brand row: the fixed header above the rail. It does NOT participate in the
+      /* Brand row: the fixed header above the rail. It does NOT participate in the
      swap — the product name is not context, it is the window. */
-  .cr-brand {
-    display: flex;
-    align-items: center;
-    gap: var(--sem-space-xs);
-    padding: var(--sem-space-md) var(--sem-space-lg) var(--sem-space-sm);
-    color: var(--sem-color-text-primary);
-    font-weight: var(--sem-font-weight-emphasis);
-    letter-spacing: var(--sem-font-tracking-tight);
-  }
-  .cr-brand em {
-    font-style: normal;
-    color: var(--sem-color-accent-primary);
-  }
+      .cr-brand {
+        display: flex;
+        align-items: center;
+        gap: var(--sem-space-xs);
+        padding: var(--sem-space-md) var(--sem-space-lg) var(--sem-space-sm);
+        color: var(--sem-color-text-primary);
+        font-weight: var(--sem-font-weight-emphasis);
+        letter-spacing: var(--sem-font-tracking-tight);
+      }
+      .cr-brand em {
+        font-style: normal;
+        color: var(--sem-color-accent-primary);
+      }
 
-  .cr-rail {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-  }
-  /* 4px horizontal is the canonical scrollport inset — see "The alignment grid"
+      .cr-rail {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+      }
+      /* 4px horizontal is the canonical scrollport inset — see "The alignment grid"
      below. It is deliberately NARROWER than the head above it (8px): the head
      holds full-width controls, the scrollport holds rows whose hover fill is
      inset from the column edge. */
-  .cr-scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--sem-space-sm) var(--sem-space-2xs);
-  }
-  .cr-group {
-    font-size: var(--sem-font-size-micro);
-    font-weight: var(--sem-font-weight-emphasis);
-    color: var(--sem-color-text-subtle);
-    padding: var(--sem-space-sm) var(--sem-space-xs) var(--sem-space-3xs);
-  }
-  .cr-row {
-    display: flex;
-    align-items: center;
-    gap: var(--sem-space-sm);
-    width: 100%;
-    padding: var(--sem-space-2xs) var(--sem-space-sm);
-    border: 0;
-    border-radius: var(--sem-radius-control);
-    background: transparent;
-    color: var(--sem-color-text-default);
-    font: inherit;
-    font-size: var(--sem-font-size-meta);
-    text-align: left;
-    cursor: pointer;
-  }
-  .cr-row:hover {
-    background: var(--sem-color-bg-hover);
-  }
-  .cr-row:focus-visible {
-    outline: var(--sem-focus-ring);
-    outline-offset: var(--sem-focus-ring-offset);
-  }
-  .cr-row-count {
-    margin-left: auto;
-    font-family: var(--sem-font-family-mono);
-    font-size: var(--sem-font-size-micro);
-    color: var(--sem-color-text-disabled);
-  }
-  /* The two selection tiers, straight from patterns/selection.html — a neutral
+      .cr-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: var(--sem-space-sm) var(--sem-space-2xs);
+      }
+      .cr-group {
+        font-size: var(--sem-font-size-micro);
+        font-weight: var(--sem-font-weight-emphasis);
+        color: var(--sem-color-text-subtle);
+        padding: var(--sem-space-sm) var(--sem-space-xs) var(--sem-space-3xs);
+      }
+      .cr-row {
+        display: flex;
+        align-items: center;
+        gap: var(--sem-space-sm);
+        width: 100%;
+        padding: var(--sem-space-2xs) var(--sem-space-sm);
+        border: 0;
+        border-radius: var(--sem-radius-control);
+        background: transparent;
+        color: var(--sem-color-text-default);
+        font: inherit;
+        font-size: var(--sem-font-size-meta);
+        text-align: left;
+        cursor: pointer;
+      }
+      .cr-row:hover {
+        background: var(--sem-color-bg-hover);
+      }
+      .cr-row:focus-visible {
+        outline: var(--sem-focus-ring);
+        outline-offset: var(--sem-focus-ring-offset);
+      }
+      .cr-row-count {
+        margin-left: auto;
+        font-family: var(--sem-font-family-mono);
+        font-size: var(--sem-font-size-micro);
+        color: var(--sem-color-text-disabled);
+      }
+      /* The two selection tiers, straight from patterns/selection.html — a neutral
      fill, never the accent, never an edge bar. */
-  .cr-row--selected {
-    background: var(--sem-color-bg-selected);
-    color: var(--sem-color-text-primary);
-    font-weight: var(--sem-font-weight-medium);
-  }
-  .cr-row--resting {
-    background: var(--sem-color-bg-selected-resting);
-    color: var(--sem-color-text-default);
-  }
-  /* An outer-context GROUP rests permanently: it says which container you are
+      .cr-row--selected {
+        background: var(--sem-color-bg-selected);
+        color: var(--sem-color-text-primary);
+        font-weight: var(--sem-font-weight-medium);
+      }
+      .cr-row--resting {
+        background: var(--sem-color-bg-selected-resting);
+        color: var(--sem-color-text-default);
+      }
+      /* An outer-context GROUP rests permanently: it says which container you are
      in, not what you are working on, so it never competes for the one focused
      selection — whether or not the rail holds focus. */
-  .cr-group-rows--outer .cr-row--selected {
-    background: var(--sem-color-bg-selected-resting);
-    color: var(--sem-color-text-default);
-    font-weight: var(--sem-font-weight-regular);
-  }
-  /* The door's bar: its name, and the one control that leaves it. */
-  .cr-bar {
-    display: flex;
-    align-items: center;
-    gap: var(--sem-space-sm);
-    flex: none;
-    height: 36px;
-    padding: 0 var(--sem-space-md);
-    border-bottom: 1px solid var(--sem-color-border-subtle);
-    background: var(--sem-color-bg-surface);
-  }
-  .cr-bar-title {
-    font-size: var(--sem-font-size-body);
-    font-weight: var(--sem-font-weight-emphasis);
-    color: var(--sem-color-text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* Back: a chevron leading the door's bar, immediately before the door's name.
+      .cr-group-rows--outer .cr-row--selected {
+        background: var(--sem-color-bg-selected-resting);
+        color: var(--sem-color-text-default);
+        font-weight: var(--sem-font-weight-regular);
+      }
+      /* The door's bar: its name, and the one control that leaves it. */
+      .cr-bar {
+        display: flex;
+        align-items: center;
+        gap: var(--sem-space-sm);
+        flex: none;
+        height: 36px;
+        padding: 0 var(--sem-space-md);
+        border-bottom: 1px solid var(--sem-color-border-subtle);
+        background: var(--sem-color-bg-surface);
+      }
+      .cr-bar-title {
+        font-size: var(--sem-font-size-body);
+        font-weight: var(--sem-font-weight-emphasis);
+        color: var(--sem-color-text-primary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /* Back: a chevron leading the door's bar, immediately before the door's name.
      It was a rail row pinned to the column's bottom, and the move is the whole
      of this revision — see the Anatomy note. */
-  .cr-back {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: var(--sem-size-control-xs);
-    height: var(--sem-size-control-xs);
-    padding: 0;
-    border: 0;
-    border-radius: var(--sem-radius-control);
-    background: transparent;
-    color: var(--sem-color-text-muted);
-    cursor: pointer;
-  }
-  .cr-back:hover {
-    background: var(--sem-color-bg-hover);
-    color: var(--sem-color-text-primary);
-  }
-  .cr-back:focus-visible {
-    outline: var(--sem-focus-ring);
-    outline-offset: var(--sem-focus-ring-offset);
-  }
-  /* The canvas and the bar above it are one column beside the rail. */
-  .cr-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .cr-glyph {
-    width: var(--sem-icon-size-sm);
-    height: var(--sem-icon-size-sm);
-    flex: none;
-    color: var(--sem-color-text-subtle);
-  }
+      .cr-back {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: var(--sem-size-control-xs);
+        height: var(--sem-size-control-xs);
+        padding: 0;
+        border: 0;
+        border-radius: var(--sem-radius-control);
+        background: transparent;
+        color: var(--sem-color-text-muted);
+        cursor: pointer;
+      }
+      .cr-back:hover {
+        background: var(--sem-color-bg-hover);
+        color: var(--sem-color-text-primary);
+      }
+      .cr-back:focus-visible {
+        outline: var(--sem-focus-ring);
+        outline-offset: var(--sem-focus-ring-offset);
+      }
+      /* The canvas and the bar above it are one column beside the rail. */
+      .cr-body {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .cr-glyph {
+        width: var(--sem-icon-size-sm);
+        height: var(--sem-icon-size-sm);
+        flex: none;
+        color: var(--sem-color-text-subtle);
+      }
 
-  /* ── the swap, driven by a checkbox so the motion is real ───────────────── */
+      /* ── the swap, driven by a checkbox so the motion is real ───────────────── */
 
-  .cr-toggle {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .cr-swap {
-    display: grid;
-    flex: 1;
-    min-height: 0;
-  }
-  .cr-swap > .cr-rail {
-    grid-area: 1 / 1;
-  }
-  .cr-toggle:not(:checked) ~ .cr-swap > .cr-rail--surface,
-  .cr-toggle:checked ~ .cr-swap > .cr-rail--app {
-    visibility: hidden;
-  }
-  .cr-toggle:not(:checked) ~ .cr-swap > .cr-rail--app,
-  .cr-toggle:checked ~ .cr-swap > .cr-rail--surface {
-    animation: cr-swap-in var(--sem-motion-duration-normal) var(--sem-motion-ease-standard) both;
-  }
-  .cr-toggle:focus-visible ~ .cr-swap .cr-swap-trigger {
-    outline: var(--sem-focus-ring);
-    outline-offset: var(--sem-focus-ring-offset);
-  }
-  @keyframes cr-swap-in {
-    from {
-      opacity: 0;
-      transform: translateX(-10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  /* The whole treatment drops out rather than shortening: a 40ms slide reads as
+      .cr-toggle {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .cr-swap {
+        display: grid;
+        flex: 1;
+        min-height: 0;
+      }
+      .cr-swap > .cr-rail {
+        grid-area: 1 / 1;
+      }
+      .cr-toggle:not(:checked) ~ .cr-swap > .cr-rail--surface,
+      .cr-toggle:checked ~ .cr-swap > .cr-rail--app {
+        visibility: hidden;
+      }
+      .cr-toggle:not(:checked) ~ .cr-swap > .cr-rail--app,
+      .cr-toggle:checked ~ .cr-swap > .cr-rail--surface {
+        animation: cr-swap-in var(--sem-motion-duration-normal) var(--sem-motion-ease-standard) both;
+      }
+      .cr-toggle:focus-visible ~ .cr-swap .cr-swap-trigger {
+        outline: var(--sem-focus-ring);
+        outline-offset: var(--sem-focus-ring-offset);
+      }
+      @keyframes cr-swap-in {
+        from {
+          opacity: 0;
+          transform: translateX(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      /* The whole treatment drops out rather than shortening: a 40ms slide reads as
      a stutter, and the pattern is legible without it. */
-  @media (prefers-reduced-motion: reduce) {
-    .cr-toggle ~ .cr-swap > .cr-rail {
-      animation: none;
-    }
-  }
+      @media (prefers-reduced-motion: reduce) {
+        .cr-toggle ~ .cr-swap > .cr-rail {
+          animation: none;
+        }
+      }
 
-  /* ── the anti-pattern, drawn only here ─────────────────────────────────── */
+      /* ── the anti-pattern, drawn only here ─────────────────────────────────── */
 
-  .cr-nested .cr-column {
-    border-right: 1px solid var(--sem-color-border-subtle);
-  }
-  .cr-nested .cr-column:nth-of-type(2),
-  .cr-nested .cr-column:nth-of-type(3) {
-    width: 152px;
-  }
-  .cr-nested-tag {
-    font-family: var(--sem-font-family-mono);
-    font-size: var(--sem-font-size-micro);
-    color: var(--sem-color-text-disabled);
-    padding: var(--sem-space-sm) var(--sem-space-lg) var(--sem-space-2xs);
-  }
-</style>
-</head>
-<body>
+      .cr-nested .cr-column {
+        border-right: 1px solid var(--sem-color-border-subtle);
+      }
+      .cr-nested .cr-column:nth-of-type(2),
+      .cr-nested .cr-column:nth-of-type(3) {
+        width: 152px;
+      }
+      .cr-nested-tag {
+        font-family: var(--sem-font-family-mono);
+        font-size: var(--sem-font-size-micro);
+        color: var(--sem-color-text-disabled);
+        padding: var(--sem-space-sm) var(--sem-space-lg) var(--sem-space-2xs);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="pat-stage" data-mode="dark">
+      <p class="pat-title">Context rail</p>
+      <p class="pat-lede">
+        Drilling into a surface <em>replaces</em> the rail. It never mounts a second column of navigation beside the
+        first. One rail, in one column, at one width — and one way out, a chevron leading the surface's bar, next to the
+        name of the thing it leaves.
+      </p>
 
-<div class="pat-stage" data-mode="dark">
-  <p class="pat-title">Context rail</p>
-  <p class="pat-lede">
-    Drilling into a surface <em>replaces</em> the rail. It never mounts a second
-    column of navigation beside the first. One rail, in one column, at one width —
-    and one way out, a chevron leading the surface's bar, next to the name of the
-    thing it leaves.
-  </p>
-
-  <p class="pat-heading">The rule: one rail, ever</p>
-  <p class="pat-verdict">DO</p>
-  <div class="cr-frame">
-    <div class="cr-column">
-      <!-- The brand row is the window, not context: it sits above the rail and
+      <p class="pat-heading">The rule: one rail, ever</p>
+      <p class="pat-verdict">DO</p>
+      <div class="cr-frame">
+        <div class="cr-column">
+          <!-- The brand row is the window, not context: it sits above the rail and
            stays put through every swap. -->
-      <div class="cr-brand">sprint<em>engine</em></div>
-      <input class="cr-toggle" type="checkbox" id="cr-drill" />
-      <div class="cr-swap">
-        <div class="cr-rail cr-rail--app">
-          <div class="cr-scroll">
-            <label class="cr-row cr-swap-trigger" for="cr-drill">
-              <svg class="cr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M13 8a5 5 0 1 1-2.27-4.19" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-                <path d="M8.4 4.9 6 8.3h1.8l-.47 2.66L9.73 7.6H7.93l.47-2.7z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" fill="currentColor" fill-opacity="0.18" />
-              </svg>
-              Automations
-            </label>
-            <div class="cr-group">Projects</div>
-            <div class="cr-group-rows">
-              <button type="button" class="cr-row cr-row--selected" aria-current="true">builddog</button>
-              <button type="button" class="cr-row">website</button>
-              <button type="button" class="cr-row">relay</button>
+          <div class="cr-brand">sprint<em>engine</em></div>
+          <input class="cr-toggle" type="checkbox" id="cr-drill" />
+          <div class="cr-swap">
+            <div class="cr-rail cr-rail--app">
+              <div class="cr-scroll">
+                <label class="cr-row cr-swap-trigger" for="cr-drill">
+                  <svg class="cr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="M13 8a5 5 0 1 1-2.27-4.19"
+                      stroke="currentColor"
+                      stroke-width="1.4"
+                      stroke-linecap="round"
+                    />
+                    <path
+                      d="M8.4 4.9 6 8.3h1.8l-.47 2.66L9.73 7.6H7.93l.47-2.7z"
+                      stroke="currentColor"
+                      stroke-width="1.2"
+                      stroke-linejoin="round"
+                      fill="currentColor"
+                      fill-opacity="0.18"
+                    />
+                  </svg>
+                  Automations
+                </label>
+                <div class="cr-group">Projects</div>
+                <div class="cr-group-rows">
+                  <button type="button" class="cr-row cr-row--selected" aria-current="true">builddog</button>
+                  <button type="button" class="cr-row">website</button>
+                  <button type="button" class="cr-row">relay</button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-        <div class="cr-rail cr-rail--surface">
-          <div class="cr-scroll">
-            <!-- Outer level, folded into a GROUP of this one rail rather than
+            <div class="cr-rail cr-rail--surface">
+              <div class="cr-scroll">
+                <!-- Outer level, folded into a GROUP of this one rail rather than
                  given a column of its own. -->
-            <div class="cr-group">Automations</div>
-            <div class="cr-group-rows cr-group-rows--outer">
-              <button type="button" class="cr-row cr-row--selected" aria-current="true">nightly-review</button>
-              <button type="button" class="cr-row">dependency-bump</button>
-            </div>
-            <div class="cr-group">Runs</div>
-            <div class="cr-group-rows">
-              <button type="button" class="cr-row cr-row--selected" aria-current="true">Today, 02:00</button>
-              <button type="button" class="cr-row">Yesterday, 02:00</button>
-              <button type="button" class="cr-row">Monday, 02:00</button>
+                <div class="cr-group">Automations</div>
+                <div class="cr-group-rows cr-group-rows--outer">
+                  <button type="button" class="cr-row cr-row--selected" aria-current="true">nightly-review</button>
+                  <button type="button" class="cr-row">dependency-bump</button>
+                </div>
+                <div class="cr-group">Runs</div>
+                <div class="cr-group-rows">
+                  <button type="button" class="cr-row cr-row--selected" aria-current="true">Today, 02:00</button>
+                  <button type="button" class="cr-row">Yesterday, 02:00</button>
+                  <button type="button" class="cr-row">Monday, 02:00</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
-    <div class="cr-body">
-      <div class="cr-bar">
-        <!-- Back leads the door's bar. It is a label here only so the demo's
+        <div class="cr-body">
+          <div class="cr-bar">
+            <!-- Back leads the door's bar. It is a label here only so the demo's
              checkbox can un-drill; in the product it is a button. -->
-        <label class="cr-back" for="cr-drill" aria-label="Back">
-          <svg class="cr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </label>
-        <span class="cr-bar-title">Automations</span>
+            <label class="cr-back" for="cr-drill" aria-label="Back">
+              <svg class="cr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M10 3.5 5.5 8l4.5 4.5"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </label>
+            <span class="cr-bar-title">Automations</span>
+          </div>
+          <div class="cr-canvas">
+            <h3>nightly-review — today, 02:00</h3>
+            <div class="cr-field"><span>Trigger</span><span>Schedule, daily at 02:00</span></div>
+            <div class="cr-field"><span>Started</span><span>02:00</span></div>
+            <div class="cr-field"><span>Status</span><span>Completed</span></div>
+          </div>
+        </div>
       </div>
-      <div class="cr-canvas">
-        <h3>nightly-review — today, 02:00</h3>
-        <div class="cr-field"><span>Trigger</span><span>Schedule, daily at 02:00</span></div>
-        <div class="cr-field"><span>Started</span><span>02:00</span></div>
-        <div class="cr-field"><span>Status</span><span>Completed</span></div>
-      </div>
-    </div>
-  </div>
-  <p class="pat-caption">
-    Click <strong>Automations</strong>, then <strong>Back</strong>. The rail is
-    replaced in place and slides in from its leading edge; the brand row above it
-    does not move, and the canvas keeps the whole of the rest of the window.
-  </p>
+      <p class="pat-caption">
+        Click <strong>Automations</strong>, then <strong>Back</strong>. The rail is replaced in place and slides in from
+        its leading edge; the brand row above it does not move, and the canvas keeps the whole of the rest of the
+        window.
+      </p>
 
-  <p class="pat-heading">The failure this prevents</p>
-  <p class="pat-verdict">DO NOT</p>
-  <div class="cr-frame cr-nested">
-    <div class="cr-column">
-      <div class="cr-nested-tag">app rail</div>
-      <div class="cr-scroll">
-        <button type="button" class="cr-row cr-row--resting" aria-current="true">builddog</button>
-        <button type="button" class="cr-row">website</button>
-      </div>
-    </div>
-    <div class="cr-column">
-      <div class="cr-nested-tag">door rail</div>
-      <div class="cr-scroll">
-        <button type="button" class="cr-row cr-row--resting" aria-current="true">nightly-review</button>
-        <button type="button" class="cr-row">dependency-bump</button>
-      </div>
-    </div>
-    <div class="cr-column">
-      <div class="cr-nested-tag">runs column</div>
-      <div class="cr-scroll">
-        <button type="button" class="cr-row cr-row--selected" aria-current="true">Today, 02:00</button>
-        <button type="button" class="cr-row">Yesterday, 02:00</button>
-      </div>
-    </div>
-    <div class="cr-canvas">
-      <h3>nightly-review — today, 02:00</h3>
-      Content starts three columns in. Each one is a list of things to choose,
-      so nothing says which choice the screen is actually about.
-    </div>
-  </div>
-  <p class="pat-caption">
-    Three navigation columns before the first word of content. A surface that
-    seems to need two levels of rail folds the outer level into a group of the one
-    rail, as above — never into a column of its own.
-  </p>
-
-  <p class="pat-heading">Anatomy</p>
-  <ul class="pat-list">
-    <li><strong>Brand row.</strong> Fixed above the rail. Outside the swap.</li>
-    <li><strong>Create + narrow.</strong> The surface's <code>New …</code> row and
-      its search/filter lead the rail and stay pinned while the list scrolls —
-      the same anatomy on every surface, so there is one place to look.</li>
-    <li><strong>Groups.</strong> One list, or several under quiet headings. A
-      heading earns its place only by separating one group from another: over a
-      lone list, or over a list whose search field already names it, it is the
-      same word said twice.</li>
-    <li><strong>Back.</strong> A chevron leading the surface's <em>bar</em>,
-      immediately before the surface's name. It restores the rail the surface
-      replaced, and <code>Escape</code> does the same. Still one affordance and
-      one answer — the rail carries none.
-      <br />
-      It <em>was</em> a rail row pinned to the column's bottom, and that is the
-      one thing this pattern got wrong. Below a scrollport is the last place the
-      eye goes and the furthest point from the title of the thing being left, so
-      the most-used control on the surface sat where it cost the most to reach.
-      Attaching it to the name reads as "leave <em>this</em>" rather than "go
-      back", which also keeps it distinct from the window's own history
-      back/forward pair elsewhere in the chrome.</li>
-  </ul>
-
-  <p class="pat-heading">The alignment grid</p>
-  <p class="pat-caption">
-    A rail does not get a column to itself — it <em>replaces</em> one, and several
-    rails take turns in the same physical column. So the grid below is not this
-    pattern's house style; it is the contract that lets one rail follow another,
-    and follow the app sidebar it displaces, without the text edge moving.
-    Ruled 2026-08-05 after all three candidate grids were measured and
-    none of them was being met.
-  </p>
-  <p class="pat-caption">
-    A door rail is a <strong>composition</strong>: this pattern's column (pinned
-    head, Back row, the swap) carrying <a href="list-surface.html">list-surface</a>'s
-    two-line row. That is why neither pattern alone described the shipped rails,
-    and why the reconciled numbers live here rather than in either one.
-  </p>
-  <ul class="pat-list">
-    <li><strong>Title x-offset: 36px.</strong> The number everything else serves.
-      It is <code>4 + 8 + 16 + 8</code> — scrollport inset, row padding, leading
-      icon slot, gap — and it is where the app sidebar's own workspace rows put
-      their text, so drilling in does not re-flow the column.</li>
-    <li><strong>Scrollport inset <code>space.2xs</code> (4px)</strong>, matching
-      list-surface's <code>.rail-rows</code>. Not 6px, and not the 10px that
-      shipped: no pattern has ever specified 10px anywhere.</li>
-    <li><strong>Head inset <code>space.sm</code> (8px)</strong>, matching
-      list-surface's <code>.rail-head</code>. Wider than the scrollport on
-      purpose — full-width controls against inset row fills.</li>
-    <li><strong>Row padding <code>space.2xs</code> / <code>space.sm</code>, gap
-      <code>space.sm</code></strong> — <code>.cr-row</code>, unchanged.</li>
-    <li><strong>Leading icon slot <code>icon.size.sm</code> (16px), fixed and
-      reserved by the rail</strong>, never sized by the surface filling it. A
-      surface may render a smaller mark inside it; it may not change the box.
-      This is the whole of the glyph-slot ruling and the only reason 36px is stable.</li>
-    <li><strong>Row type: title <code>font.size.body</code> (13px), state line
-      <code>font.size.meta</code> (12px)</strong> — list-surface's
-      <code>.rail-row</code>. The shipped rails ran one step smaller on both.</li>
-    <li><strong>Group heading inset 8px</strong>, aligned to the row's fill inner
-      edge rather than to its title.</li>
-    <li><strong>Back chevron: a <code>size.control.xs</code> box on the bar's
-      leading edge</strong> — <code>.cr-back</code>, icon-only, no label. In a
-      bar that is indented to align its title with the canvas below it, the
-      chevron takes that line and the title follows: the box hangs back by half a
-      step so the <em>glyph</em>, not the button's edge, sits on the grid. Align
-      the box instead and the indent reads as 8px too deep.</li>
-    <li><strong>The empty-filter notice belongs to the rail</strong>, rendered
-      inside the scrollport under the head at the row inset. As a sibling of a
-      <code>flex: 1</code> rail it is pushed to the bottom of the column when the
-      list is empty — furthest from the search field that emptied it.</li>
-    <li><strong>The rich row (2026-09-08).</strong> A rail
-      whose rows carry a context line (where the thing lives, with a clock at
-      the trailing edge), a title, and a line of marks and chips under it is
-      wearing the <em>app sidebar's</em> row, not this pattern's two-line row —
-      the Automations door does, so a run reads like the chat beside it. Its title
-      lands on the sidebar's flat-stream edge (16px: 4px scrollport + 12px row
-      padding) at <code>font.size.heading</code>, with no leading icon slot;
-      the lifecycle mark moves down onto the detail line. It also hovers on
-      <code>--bg-surface-raised</code> rather than <code>--bg-hover</code> and
-      wears the sidebar's inset selection ring — the sidebar row's own fills.
-      Those three are the one sanctioned departure from the column above, and
-      they exist so that drilling from the sidebar into the Automations door re-flows
-      nothing: the row you left and the row you arrive at are the same row.</li>
-  </ul>
-  <p class="pat-caption">
-    Measured, not assumed: the app sidebar's own comment claimed a 36px text
-    column for all four of its row families, but its top-nav rows compute to 40px
-    and its section headers to 38px — the comment was written against a 12px icon
-    that shipped at 16px. 36px is what its <em>workspace rows</em> and fold rows
-    actually use, and those are the rows a door rail replaces.
-  </p>
-
-  <p class="pat-heading">Selection in a two-level rail</p>
-  <ul class="pat-list">
-    <li>The rail keeps <strong>one focused selection</strong>, at
-      <code>bg.selected</code>: the thing the canvas is showing.</li>
-    <li>A group carrying <strong>outer context</strong> — which project, which
-      automation — rests at <code>bg.selected-resting</code>
-      <em>permanently</em>, whether or not the rail holds focus. It answers
-      "where am I?", and it must not compete with "what am I looking at?".</li>
-    <li>Mark the group, never infer it from position: which group is the outer one
-      belongs to the surface.</li>
-  </ul>
-
-  <p class="pat-heading">Motion</p>
-  <ul class="pat-list">
-    <li>The incoming rail slides in from its leading edge over
-      <code>motion.duration.normal</code> on <code>motion.ease.standard</code> —
-      opacity and one transform, nothing that reflows.</li>
-    <li>Replacement in the same column at the same width is precisely the change a
-      hard cut reads as a glitch: without the slide, everything in the column
-      changes at once with nothing to say it arrived.</li>
-    <li>Under <code>prefers-reduced-motion: reduce</code> the treatment drops out
-      entirely. A shortened slide is a stutter.</li>
-  </ul>
-</div>
-
-<div class="pat-stage" data-mode="light">
-  <p class="pat-title">Context rail — light</p>
-  <p class="pat-lede">The same one column, the same two tiers, from the same tokens.</p>
-  <div class="cr-frame">
-    <div class="cr-column">
-      <div class="cr-brand">sprint<em>engine</em></div>
-      <div class="cr-rail">
-        <div class="cr-scroll">
-          <div class="cr-group">Automations</div>
-          <div class="cr-group-rows cr-group-rows--outer">
-            <button type="button" class="cr-row cr-row--selected" aria-current="true">nightly-review</button>
+      <p class="pat-heading">The failure this prevents</p>
+      <p class="pat-verdict">DO NOT</p>
+      <div class="cr-frame cr-nested">
+        <div class="cr-column">
+          <div class="cr-nested-tag">app rail</div>
+          <div class="cr-scroll">
+            <button type="button" class="cr-row cr-row--resting" aria-current="true">builddog</button>
+            <button type="button" class="cr-row">website</button>
+          </div>
+        </div>
+        <div class="cr-column">
+          <div class="cr-nested-tag">door rail</div>
+          <div class="cr-scroll">
+            <button type="button" class="cr-row cr-row--resting" aria-current="true">nightly-review</button>
             <button type="button" class="cr-row">dependency-bump</button>
           </div>
-          <div class="cr-group">Runs</div>
-          <div class="cr-group-rows">
+        </div>
+        <div class="cr-column">
+          <div class="cr-nested-tag">runs column</div>
+          <div class="cr-scroll">
             <button type="button" class="cr-row cr-row--selected" aria-current="true">Today, 02:00</button>
             <button type="button" class="cr-row">Yesterday, 02:00</button>
-            <button type="button" class="cr-row">Monday, 02:00</button>
+          </div>
+        </div>
+        <div class="cr-canvas">
+          <h3>nightly-review — today, 02:00</h3>
+          Content starts three columns in. Each one is a list of things to choose, so nothing says which choice the
+          screen is actually about.
+        </div>
+      </div>
+      <p class="pat-caption">
+        Three navigation columns before the first word of content. A surface that seems to need two levels of rail folds
+        the outer level into a group of the one rail, as above — never into a column of its own.
+      </p>
+
+      <p class="pat-heading">Anatomy</p>
+      <ul class="pat-list">
+        <li><strong>Brand row.</strong> Fixed above the rail. Outside the swap.</li>
+        <li>
+          <strong>Create + narrow.</strong> The surface's <code>New …</code> row and its search/filter lead the rail and
+          stay pinned while the list scrolls — the same anatomy on every surface, so there is one place to look.
+        </li>
+        <li>
+          <strong>Groups.</strong> One list, or several under quiet headings. A heading earns its place only by
+          separating one group from another: over a lone list, or over a list whose search field already names it, it is
+          the same word said twice.
+        </li>
+        <li>
+          <strong>Back.</strong> A chevron leading the surface's <em>bar</em>, immediately before the surface's name. It
+          restores the rail the surface replaced, and <code>Escape</code> does the same. Still one affordance and one
+          answer — the rail carries none.
+          <br />
+          It <em>was</em> a rail row pinned to the column's bottom, and that is the one thing this pattern got wrong.
+          Below a scrollport is the last place the eye goes and the furthest point from the title of the thing being
+          left, so the most-used control on the surface sat where it cost the most to reach. Attaching it to the name
+          reads as "leave <em>this</em>" rather than "go back", which also keeps it distinct from the window's own
+          history back/forward pair elsewhere in the chrome.
+        </li>
+      </ul>
+
+      <p class="pat-heading">The alignment grid</p>
+      <p class="pat-caption">
+        A rail does not get a column to itself — it <em>replaces</em> one, and several rails take turns in the same
+        physical column. So the grid below is not this pattern's house style; it is the contract that lets one rail
+        follow another, and follow the app sidebar it displaces, without the text edge moving. Ruled 2026-08-05 after
+        all three candidate grids were measured and none of them was being met.
+      </p>
+      <p class="pat-caption">
+        A door rail is a <strong>composition</strong>: this pattern's column (pinned head, Back row, the swap) carrying
+        <a href="list-surface.html">list-surface</a>'s two-line row. That is why neither pattern alone described the
+        shipped rails, and why the reconciled numbers live here rather than in either one.
+      </p>
+      <ul class="pat-list">
+        <li>
+          <strong>Title x-offset: 36px.</strong> The number everything else serves. It is <code>4 + 8 + 16 + 8</code> —
+          scrollport inset, row padding, leading icon slot, gap — and it is where the app sidebar's own workspace rows
+          put their text, so drilling in does not re-flow the column.
+        </li>
+        <li>
+          <strong>Scrollport inset <code>space.2xs</code> (4px)</strong>, matching list-surface's
+          <code>.rail-rows</code>. Not 6px, and not the 10px that shipped: no pattern has ever specified 10px anywhere.
+        </li>
+        <li>
+          <strong>Head inset <code>space.sm</code> (8px)</strong>, matching list-surface's <code>.rail-head</code>.
+          Wider than the scrollport on purpose — full-width controls against inset row fills.
+        </li>
+        <li>
+          <strong>Row padding <code>space.2xs</code> / <code>space.sm</code>, gap <code>space.sm</code></strong> —
+          <code>.cr-row</code>, unchanged.
+        </li>
+        <li>
+          <strong>Leading icon slot <code>icon.size.sm</code> (16px), fixed and reserved by the rail</strong>, never
+          sized by the surface filling it. A surface may render a smaller mark inside it; it may not change the box.
+          This is the whole of the glyph-slot ruling and the only reason 36px is stable.
+        </li>
+        <li>
+          <strong
+            >Row type: title <code>font.size.body</code> (13px), state line <code>font.size.meta</code> (12px)</strong
+          >
+          — list-surface's <code>.rail-row</code>. The shipped rails ran one step smaller on both.
+        </li>
+        <li>
+          <strong>Group heading inset 8px</strong>, aligned to the row's fill inner edge rather than to its title.
+        </li>
+        <li>
+          <strong>Back chevron: a <code>size.control.xs</code> box on the bar's leading edge</strong> —
+          <code>.cr-back</code>, icon-only, no label. In a bar that is indented to align its title with the canvas below
+          it, the chevron takes that line and the title follows: the box hangs back by half a step so the
+          <em>glyph</em>, not the button's edge, sits on the grid. Align the box instead and the indent reads as 8px too
+          deep.
+        </li>
+        <li>
+          <strong>The empty-filter notice belongs to the rail</strong>, rendered inside the scrollport under the head at
+          the row inset. As a sibling of a <code>flex: 1</code> rail it is pushed to the bottom of the column when the
+          list is empty — furthest from the search field that emptied it.
+        </li>
+        <li>
+          <strong>The rich row (2026-09-08).</strong> A rail whose rows carry a context line (where the thing lives,
+          with a clock at the trailing edge), a title, and a line of marks and chips under it is wearing the
+          <em>app sidebar's</em> row, not this pattern's two-line row — the Automations door does, so a run reads like
+          the chat beside it. Its title lands on the sidebar's flat-stream edge (16px: 4px scrollport + 12px row
+          padding) at <code>font.size.heading</code>, with no leading icon slot; the lifecycle mark moves down onto the
+          detail line. It also hovers on <code>--bg-surface-raised</code> rather than <code>--bg-hover</code> and wears
+          the sidebar's inset selection ring — the sidebar row's own fills. Those three are the one sanctioned departure
+          from the column above, and they exist so that drilling from the sidebar into the Automations door re-flows
+          nothing: the row you left and the row you arrive at are the same row.
+        </li>
+      </ul>
+      <p class="pat-caption">
+        Measured, not assumed: the app sidebar's own comment claimed a 36px text column for all four of its row
+        families, but its top-nav rows compute to 40px and its section headers to 38px — the comment was written against
+        a 12px icon that shipped at 16px. 36px is what its <em>workspace rows</em> and fold rows actually use, and those
+        are the rows a door rail replaces.
+      </p>
+
+      <p class="pat-heading">Selection in a two-level rail</p>
+      <ul class="pat-list">
+        <li>
+          The rail keeps <strong>one focused selection</strong>, at <code>bg.selected</code>: the thing the canvas is
+          showing.
+        </li>
+        <li>
+          A group carrying <strong>outer context</strong> — which project, which automation — rests at
+          <code>bg.selected-resting</code> <em>permanently</em>, whether or not the rail holds focus. It answers "where
+          am I?", and it must not compete with "what am I looking at?".
+        </li>
+        <li>Mark the group, never infer it from position: which group is the outer one belongs to the surface.</li>
+      </ul>
+
+      <p class="pat-heading">Motion</p>
+      <ul class="pat-list">
+        <li>
+          The incoming rail slides in from its leading edge over <code>motion.duration.normal</code> on
+          <code>motion.ease.standard</code> — opacity and one transform, nothing that reflows.
+        </li>
+        <li>
+          Replacement in the same column at the same width is precisely the change a hard cut reads as a glitch: without
+          the slide, everything in the column changes at once with nothing to say it arrived.
+        </li>
+        <li>
+          Under <code>prefers-reduced-motion: reduce</code> the treatment drops out entirely. A shortened slide is a
+          stutter.
+        </li>
+      </ul>
+    </div>
+
+    <div class="pat-stage" data-mode="light">
+      <p class="pat-title">Context rail — light</p>
+      <p class="pat-lede">The same one column, the same two tiers, from the same tokens.</p>
+      <div class="cr-frame">
+        <div class="cr-column">
+          <div class="cr-brand">sprint<em>engine</em></div>
+          <div class="cr-rail">
+            <div class="cr-scroll">
+              <div class="cr-group">Automations</div>
+              <div class="cr-group-rows cr-group-rows--outer">
+                <button type="button" class="cr-row cr-row--selected" aria-current="true">nightly-review</button>
+                <button type="button" class="cr-row">dependency-bump</button>
+              </div>
+              <div class="cr-group">Runs</div>
+              <div class="cr-group-rows">
+                <button type="button" class="cr-row cr-row--selected" aria-current="true">Today, 02:00</button>
+                <button type="button" class="cr-row">Yesterday, 02:00</button>
+                <button type="button" class="cr-row">Monday, 02:00</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="cr-body">
+          <div class="cr-bar">
+            <button type="button" class="cr-back" aria-label="Back">
+              <svg class="cr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M10 3.5 5.5 8l4.5 4.5"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <span class="cr-bar-title">Automations</span>
+          </div>
+          <div class="cr-canvas">
+            <h3>nightly-review — today, 02:00</h3>
+            <div class="cr-field"><span>Trigger</span><span>Schedule, daily at 02:00</span></div>
+            <div class="cr-field"><span>Status</span><span>Completed</span></div>
           </div>
         </div>
       </div>
     </div>
-    <div class="cr-body">
-      <div class="cr-bar">
-        <button type="button" class="cr-back" aria-label="Back">
-          <svg class="cr-glyph" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-        <span class="cr-bar-title">Automations</span>
-      </div>
-      <div class="cr-canvas">
-        <h3>nightly-review — today, 02:00</h3>
-        <div class="cr-field"><span>Trigger</span><span>Schedule, daily at 02:00</span></div>
-        <div class="cr-field"><span>Status</span><span>Completed</span></div>
-      </div>
-    </div>
-  </div>
-</div>
-
-</body>
+  </body>
 </html>

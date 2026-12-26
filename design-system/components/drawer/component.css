@@ -28,7 +28,7 @@
   opacity: 0;
 }
 
-.ds-drawer-root[data-state="open"] .ds-drawer-scrim {
+.ds-drawer-root[data-state='open'] .ds-drawer-scrim {
   opacity: 1;
 }
 
@@ -59,7 +59,7 @@
   outline: none;
 }
 
-.ds-drawer-root[data-state="open"] .ds-drawer {
+.ds-drawer-root[data-state='open'] .ds-drawer {
   transform: none;
 }
 

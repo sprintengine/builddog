@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings ▸ Shortcuts asks before it takes a key from another command, and
+// Settings › Shortcuts asks before it takes a key from another command, and
 // keeps a command's other keys when one of them changes.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

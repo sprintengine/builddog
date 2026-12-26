@@ -41,7 +41,7 @@ export default [
     },
     shows: '/deploy',
   },
-  { name: 'composer-model', group, path: '/conversation/model', env: from.env, shows: 'Search models…' },
+  { name: 'composer-model', group, path: '/conversation/model', env: from.env, shows: 'Search models' },
   open('composer-mcp', 'MCP', 'playwright'),
   open('composer-skills', 'Skills', /skill/i),
   open('composer-pull-requests', 'Pull request #42', /Launch a chat/),

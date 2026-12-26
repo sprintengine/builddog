@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { CloseIconButton } from './Buttons'
 import { CopyGlyphButton } from './CopyGlyphButton'
 import { LifecycleGlyph } from './LifecycleGlyph'
+import { useExitMotion } from './motion'
 import { copy as appCopy } from '../../../../shared/copy'
 
 /** Viewport coordinates of the click/cursor the error belongs to. */
@@ -57,6 +58,7 @@ type CursorErrorPopoverProps = {
  */
 export function CursorErrorPopover({ message, anchor, onDismiss }: CursorErrorPopoverProps) {
   const boxRef = useRef<HTMLDivElement>(null)
+  const attachBox = useExitMotion(boxRef)
   const [expanded, setExpanded] = useState(false)
   const [paused, setPaused] = useState(false)
   const [placement, setPlacement] = useState<Placement | null>(null)
@@ -124,7 +126,7 @@ export function CursorErrorPopover({ message, anchor, onDismiss }: CursorErrorPo
     // overflow-visible so the caret can hang past the surface; the inner surface
     // does the one-line clamp without clipping the caret.
     <div
-      ref={boxRef}
+      ref={attachBox}
       role="alert"
       aria-live="assertive"
       onMouseEnter={() => setPaused(true)}

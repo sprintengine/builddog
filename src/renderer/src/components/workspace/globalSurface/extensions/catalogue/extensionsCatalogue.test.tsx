@@ -544,6 +544,7 @@ test('extensionsCatalogue', async () => {
     root = createRoot(container as unknown as Element)
     const { useWorkspaceStore } = await import('../../../../../store/workspaceStore')
     const { default: ExtensionsGlobalSurface } = await import('../ExtensionsGlobalSurface')
+    const { ConfirmActionHost } = await import('../../../../actions/confirmAction')
     const { dispatchExtensionsSurfaceTarget, consumePendingExtensionsSurfaceTarget } =
       await import('../extensionsSurfaceTarget')
 
@@ -563,7 +564,7 @@ test('extensionsCatalogue', async () => {
     // ── The three views are one page ────────────────────────────────────────────
 
     await run('Plugins names itself on the chrome row and its search reads every source', () => {
-      assert.equal(title(), 'Plugins')
+      assert.equal(title(), 'Extensions›Plugins')
       const search = container.querySelector('input[type="search"]')
       assert.ok(search, 'the search field is in the bar, beside the name')
       assert.equal(
@@ -870,7 +871,7 @@ test('extensionsCatalogue', async () => {
     await openView('skills')
 
     await run('Skills is the same page, and its tab row is the same tab row', () => {
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.deepEqual(tabNames(), ['Installed', 'BuildDog', 'acme/skills', 'acme/hub'])
       assert.ok(container.querySelector('button[aria-label="Add source"]'), 'the plus is here too')
     })
@@ -940,7 +941,7 @@ test('extensionsCatalogue', async () => {
     // ── Agent CLIs left the door ────────────────────────────────────────────────
 
     await run('a link that still names the retired Agent CLIs view does not move the door', async () => {
-      // Settings ▸ Agents lists the CLIs now (owner ruling 2026-09-25). A stale
+      // Settings › Agents lists the CLIs now (owner ruling 2026-09-25). A stale
       // target is ignored rather than landing on a view that is not there.
       const before = title()
       consumePendingExtensionsSurfaceTarget()
@@ -1029,7 +1030,7 @@ test('extensionsCatalogue', async () => {
 
     await run('and a switch between Plugins and Skills', async () => {
       await openView('skills')
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.equal(searchInput().value, 'read one')
       assert.ok(text().includes('Nothing matches “read one”'), 'the Skills view searched every source for it')
       assert.ok(text().includes('Searched all 3 sources'))
@@ -1098,7 +1099,7 @@ test('extensionsCatalogue', async () => {
         dispatchExtensionsSurfaceTarget({ view: 'plugins', sourceId: HUB_SOURCE.id, pluginId: 'read-one' })
       })
       await settle()
-      assert.equal(title(), 'Plugins')
+      assert.equal(title(), 'Extensions›Plugins')
       assert.equal(tabNamed('acme/hub')?.getAttribute('aria-selected'), 'true')
       assert.equal(searchInput().value, '', 'a link that names a place clears the search standing in front of it')
       assert.equal(dialog()?.querySelector('#plugin-detail-title')?.textContent, 'Read one')
@@ -1133,7 +1134,7 @@ test('extensionsCatalogue', async () => {
         dispatchExtensionsSurfaceTarget({ view: 'skills', sourceId: 'github:gone/gone', skillId: 'skills/x' })
       })
       await settle()
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.equal(dialog(), null)
       assert.ok(text().includes('isn’t in your list any more'))
       assert.ok(
@@ -1198,15 +1199,64 @@ test('extensionsCatalogue', async () => {
     })
 
     await run('a removed skill is reported on the source it was opened from, and not as a warning', async () => {
-      api.skillsUninstall = async () => ({ ok: true })
       await openSkill('skills/engineering/skill-0')
+      let removals = 0
+      api.skillsUninstall = async () => {
+        removals += 1
+        return { ok: true }
+      }
+      // Asked first, in a dialog over the page, and nothing is removed until the yes.
+      const host = createRoot(container.appendChild(dom.window.document.createElement('div')) as unknown as Element)
+      await act(async () => host.render(React.createElement(ConfirmActionHost)))
+      const question = (): Element =>
+        [...dom.window.document.querySelectorAll('[role="dialog"]')].find((each) =>
+          each.textContent?.includes('Remove skill-0?'),
+        )!
       await press(buttonNamed('Remove', dialog()!))
+      assert.ok(question())
+      await press(buttonNamed('Cancel', question()))
+      assert.equal(removals, 0)
+      await press(buttonNamed('Remove', dialog()!))
+      await press(buttonNamed('Remove', question()))
+      assert.equal(removals, 1)
+      await act(async () => host.unmount())
       await closeDialog()
       assert.ok(text().includes('skill-0 removed.'))
       await press(tabNamed('acme/hub')!)
       assert.equal(text().includes('skill-0 removed.'), false, 'another source’s tab does not carry it')
       delete api.skillsUninstall
       api.workspaceSkillsList = async () => ({ ok: true, skills: [] })
+    })
+
+    await run('Cancel while a repository is read adds nothing, and one that was there already stays', async () => {
+      const landed: Array<(answer: unknown) => void> = []
+      const taken: string[] = []
+      api.skillsAddSource = () => new Promise((resolve) => landed.push(resolve))
+      api.skillsRemoveSource = async ({ sourceId }: { sourceId: string }) => {
+        taken.push(sourceId)
+        return { ok: true }
+      }
+      const readAndCancel = async (repo: string, id: string): Promise<void> => {
+        await press(container.querySelector('button[aria-label="Add source"]') as HTMLElement)
+        await press(buttonNamed('Add skill source from GitHub…'))
+        const field = dialog()?.querySelector('input') as HTMLInputElement
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')?.set?.call(field, repo)
+          field.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        await press(buttonNamed('Add', dialog()!))
+        await press(buttonNamed('Cancel', dialog()!))
+        await act(async () => landed.pop()!({ ok: true, source: { ...ACME_SOURCE, id, repo }, scan: ACME_SCAN }))
+        await settle()
+      }
+      const open = tabNames()
+      await readAndCancel('acme/new-one', 'github:acme/new-one')
+      assert.deepEqual(taken, ['github:acme/new-one'], 'what the read added is taken out again')
+      await readAndCancel('acme/skills', ACME_SOURCE.id)
+      assert.deepEqual(taken, ['github:acme/new-one'], 'a source that was in the list is left there')
+      assert.deepEqual(tabNames(), open)
+      delete api.skillsAddSource
+      delete api.skillsRemoveSource
     })
 
     await run('a repository added again shows the scan it just got, not the one it had', async () => {

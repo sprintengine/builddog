@@ -15,14 +15,14 @@ grow this one into it.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Trigger | `.ds-select` | yes — a real `<button>` with `role="combobox"` |
-| Value | `.ds-select-value` | yes — the selected label, or the placeholder; truncates |
-| Chevron | `.ds-select-chevron` | yes — `aria-hidden`, points down in every state |
-| Popup | `.ds-select-listbox` | yes — `role="listbox"`, a standard popover surface |
-| Option | `.ds-select-option` | yes — `role="option"`, one per choice |
-| Check | `.ds-select-check` | on the selected option only |
+| Part    | Class                | Required                                                |
+| ------- | -------------------- | ------------------------------------------------------- |
+| Trigger | `.ds-select`         | yes — a real `<button>` with `role="combobox"`          |
+| Value   | `.ds-select-value`   | yes — the selected label, or the placeholder; truncates |
+| Chevron | `.ds-select-chevron` | yes — `aria-hidden`, points down in every state         |
+| Popup   | `.ds-select-listbox` | yes — `role="listbox"`, a standard popover surface      |
+| Option  | `.ds-select-option`  | yes — `role="option"`, one per choice                   |
+| Check   | `.ds-select-check`   | on the selected option only                             |
 
 The trigger sits at `size.control.sm` by default (see the sizes under
 Variants) — the height of every labelled control,
@@ -42,7 +42,7 @@ state indicator — the visible popup is the state.
   permissions bypass, a destructive default). The trigger takes the tone's
   **soft** tint with a transparent border, and the value takes the tone ink;
   the option restates the same ink in the list. This is a property of the
-  *selected value*, not of the control — a select whose every option is toned
+  _selected value_, not of the control — a select whose every option is toned
   is misusing it.
 - **No accent or success emphasis, deliberately.** The source component's tone
   type technically admits them; the system does not. Emphasis on a trigger
@@ -61,34 +61,34 @@ state indicator — the visible popup is the state.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | `border.default` on `bg.surface-raised` |
-| Hover | Border lifts to `border.strong`, value to `text.primary` — no background change |
-| Open | Popup visible; the trigger does not restyle — the popup is the signal |
-| Focus | `focus.ring` outline at `focus.ring-offset`, on `:focus-visible` only |
-| Invalid | `status.danger` border, hover included, from `aria-invalid` — as the input's |
-| Long value | Cut in the control, whole on hover. The control never grows past its place |
-| Disabled | 45% opacity, `not-allowed` cursor |
-| Placeholder | No selection yet: value in `text.muted` |
-| Option active | `bg.hover`, label lifts to `text.primary` — pointer and keyboard share it |
-| Option selected | Trailing check in `accent.primary` (accent as ink — inside the budget) |
-| Option disabled | 45% opacity, `not-allowed`; skipped by every keyboard path |
+| State           | Treatment                                                                       |
+| --------------- | ------------------------------------------------------------------------------- |
+| Rest            | `border.default` on `bg.surface-raised`                                         |
+| Hover           | Border lifts to `border.strong`, value to `text.primary` — no background change |
+| Open            | Popup visible; the trigger does not restyle — the popup is the signal           |
+| Focus           | `focus.ring` outline at `focus.ring-offset`, on `:focus-visible` only           |
+| Invalid         | `status.danger` border, hover included, from `aria-invalid` — as the input's    |
+| Long value      | Cut in the control, whole on hover. The control never grows past its place      |
+| Disabled        | 45% opacity, `not-allowed` cursor                                               |
+| Placeholder     | No selection yet: value in `text.muted`                                         |
+| Option active   | `bg.hover`, label lifts to `text.primary` — pointer and keyboard share it       |
+| Option selected | Trailing check in `accent.primary` (accent as ink — inside the budget)          |
+| Option disabled | 45% opacity, `not-allowed`; skipped by every keyboard path                      |
 
-Active follows the keyboard *and* the pointer — `mouseenter` moves it, so there
+Active follows the keyboard _and_ the pointer — `mouseenter` moves it, so there
 is never one row highlighted by hover and a different one by arrow keys.
 
 ## Keyboard
 
 The whole contract, and all of it required:
 
-| Key | Closed | Open |
-|---|---|---|
-| ArrowDown / ArrowUp | Opens, active on current value | Moves active; skips disabled; wraps |
-| Home / End | — | First / last enabled option |
-| Enter / Space | Opens | Selects the active option, closes |
-| Escape | — | Closes without selecting; focus stays on the trigger |
-| Printable character | Opens and starts type-ahead | Type-ahead: prefix match on a buffer that resets after ~500 ms |
+| Key                 | Closed                         | Open                                                           |
+| ------------------- | ------------------------------ | -------------------------------------------------------------- |
+| ArrowDown / ArrowUp | Opens, active on current value | Moves active; skips disabled; wraps                            |
+| Home / End          | —                              | First / last enabled option                                    |
+| Enter / Space       | Opens                          | Selects the active option, closes                              |
+| Escape              | —                              | Closes without selecting; focus stays on the trigger           |
+| Printable character | Opens and starts type-ahead    | Type-ahead: prefix match on a buffer that resets after ~500 ms |
 
 Focus never enters the popup. The trigger keeps DOM focus and points at the
 active option with `aria-activedescendant`; options take no tab stop. This is
@@ -123,7 +123,7 @@ what makes Escape cheap and focus restoration a non-event.
 - The active option is kept in view (`scrollIntoView`, nearest block) as the
   keyboard moves it through a scrolling popup.
 - Toned values keep their meaning without color: the tone marks risk the
-  *label* must also state ("Bypass checks"), so grayscale loses emphasis, not
+  _label_ must also state ("Bypass checks"), so grayscale loses emphasis, not
   information.
 
 ## Known drift
