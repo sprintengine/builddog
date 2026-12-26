@@ -18,7 +18,13 @@ import type { ElectronApi } from '../../../shared/electron-api'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { routeStudioClient } from '../../../shared/machine-studio-client'
 import { noteServerTerminals } from './serverTerminals'
-import { watchWindowStudio, windowHasStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
+import {
+  OTHER_MACHINE_HEARTBEAT,
+  watchWindowStudio,
+  windowHasStudio,
+  windowStudioClient,
+  windowStudioState,
+} from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 import { randomId } from '../../../shared/random-id'
 
@@ -289,6 +295,7 @@ function connection(
     reconnect: { initialDelayMs: 500, maxDelayMs: 30_000 },
     // Another machine: this one being offline does say it cannot be reached.
     parkWhenOffline: true,
+    heartbeat: OTHER_MACHINE_HEARTBEAT,
     onStateChange: onState,
   })
 }

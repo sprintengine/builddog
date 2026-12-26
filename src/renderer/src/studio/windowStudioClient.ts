@@ -17,6 +17,15 @@ import { copy } from '../../../shared/copy'
 // tab's is its session cookie, which its socket's upgrade carries. The client
 // resumes its streams from their cursors and resends what was unanswered.
 
+/**
+ * How a window watches a connection that leaves this computer, or leads to a
+ * machine that does (`ConnectOptions.heartbeat`), the same as the phone does:
+ * one that goes silent while something waits for an answer is pinged after 3 s
+ * and replaced after 10 more, rather than after 40, and one that does not
+ * answer when the computer wakes is given 5 s.
+ */
+export const OTHER_MACHINE_HEARTBEAT = { wakeTimeoutMs: 5_000, whileWaiting: true } as const
+
 type TicketApi = Pick<ElectronApi, 'studioWindowTicket'>
 
 /** How one page's connections are made, beyond the ticket: set once, by the page that knows. */
@@ -165,6 +174,7 @@ export function windowStudioClient(api: TicketApi = window.api): Promise<StudioC
     // A desktop window's Studio is on this machine: an offline laptop still
     // reaches it. A web tab's is not, and waits for the network.
     parkWhenOffline: setup.anotherMachine === true,
+    ...(setup.anotherMachine ? { heartbeat: OTHER_MACHINE_HEARTBEAT } : {}),
     ...(bound === undefined ? {} : { environmentId: bound }),
     onStateChange: (state) => {
       if (clients.get(api) !== connecting) return
