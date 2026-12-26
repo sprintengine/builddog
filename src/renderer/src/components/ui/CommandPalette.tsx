@@ -45,7 +45,6 @@ import { createConversationHistoryProvider } from '../palette/conversationHistor
 import { extensionIconProps, skillArtwork } from '../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import {
   openSpecOfConversation,
-  remoteConversationAsleep,
   type RemoteConversation,
   type RemoteSessionOpenSpec,
 } from '../workspace/otherMachines/remoteSessionsModel'
@@ -83,7 +82,7 @@ import {
 import { requestTerminalFocus, type TerminalFocusTarget } from '../../utils/terminalFocusRequest'
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
 import { useActiveRowInView } from '../../hooks/useActiveRowInView'
-import { useTerminalSessions } from '../../hooks/useTerminalSessions'
+import { isLiveTerminal, useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { PaletteChatRow, PaletteFileHeading, PaletteResultRow, PaletteTextRow } from '../palette/PaletteResultRow'
 import { getExtensionsSurfaceHost } from '../workspace/globalSurface/extensions/extensionsSurfaceHost'
 import { dispatchExtensionsSurfaceTarget } from '../workspace/globalSurface/extensions/extensionsSurfaceTarget'
@@ -1332,20 +1331,19 @@ export default function CommandPalette({
   //
   // At rest — no query, the All tab — the launcher is not a preview of every
   // group but a landing page (owner ruling 2026-09-10): the actions,
-  // then the chats most recently spoken in, in the sidebar's own order.
+  // then the live chats most recently spoken in, in the sidebar's own order.
   // What a person opens ⌘K for without a query is to start something or to
   // get back to something; the other groups are one keystroke or one tab away.
-  // The chats the resting page picks from: "the recent threads that are still
-  // alive" (owner ruling 2026-09-11), alive read as neither settled nor
-  // snoozed. A running terminal was the test once, which left out every chat
-  // that has none and every other machine's. The rows leave the settled ones
-  // out; a snoozed one is still found by typing.
-  const aliveChats = useMemo(() => {
-    const now = Date.now()
-    return [...chatRows].flatMap(([id, { row }]) =>
-      remoteConversationAsleep(row, now) ? [] : [{ id, recencyAt: row.recencyAt }],
-    )
-  }, [chatRows])
+  // The chats with a living process — the ones the resting page lists (owner
+  // ruling 2026-09-11: "the recent threads that are still alive"). A parked
+  // chat is still found by typing, and still sits in the sidebar.
+  const liveWorkspaces = useMemo(() => {
+    const alive = new Set<string>()
+    for (const session of terminalSessions) {
+      if (session.workspaceId && isLiveTerminal(session)) alive.add(session.workspaceId)
+    }
+    return workspaces.filter((workspace) => alive.has(workspace.id))
+  }, [terminalSessions, workspaces])
   // The agent a chat's mark shows: the CLI of its most recent session, the way
   // the sidebar's rows wear the provider mark. A chat nothing has run in yet
   // falls back to its workspace type's icon.
@@ -1415,7 +1413,7 @@ export default function CommandPalette({
   const groupedResults = useMemo((): { key: CommandGroup; label: string; items: Command[] }[] => {
     if (agentChoice) return [{ key: 'agents', label: agentChoice.title, items: agentChoice.options }]
     if (restingPage) {
-      const { actions, recent } = composeRestingPage(commands, aliveChats)
+      const { actions, recent } = composeRestingPage(commands, liveWorkspaces)
       return [
         ...(actions.length > 0
           ? [{ key: 'actions' as const, label: appCopy.ui.commandPalette.actions, items: actions }]
@@ -1438,7 +1436,7 @@ export default function CommandPalette({
       }
     })
     return order.map((key) => ({ key, label: PALETTE_GROUP_LABELS[key], items: items.get(key) ?? [] }))
-  }, [filtered, agentChoice, restingPage, commands, aliveChats, wordsInstead, typed])
+  }, [filtered, agentChoice, restingPage, commands, liveWorkspaces, wordsInstead, typed])
 
   // The rows on screen, in the order they are drawn — which is what the arrow
   // keys traverse. Grouping compacts the ranked list (a group's rows are drawn

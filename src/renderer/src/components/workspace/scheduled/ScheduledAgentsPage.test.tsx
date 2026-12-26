@@ -14,6 +14,30 @@ vi.mock('../../../studio/schedules', async () => ({
   schedulesApi: (await import('../../../studio/schedules.double')).schedulesDouble,
 }))
 
+// The other machines: their schedules as the Scheduled section holds them, and the chats that each lists.
+const others = vi.hoisted(() => ({
+  machines: [] as unknown[],
+  listed: [] as unknown[],
+  settled: [] as unknown[],
+  asked: [] as unknown[],
+  readAgain: [] as string[],
+}))
+vi.mock('../sidebar/useRemoteScheduledAgents', async (original) => ({
+  ...(await original<object>()),
+  useRemoteScheduledMachines: () => others.machines,
+  refreshRemoteScheduledMachine: (route: string) => void others.readAgain.push(route),
+}))
+vi.mock('../otherMachines/useEnvironmentChatRows', () => ({
+  useEnvironmentChatRows: (_modules: unknown, settled = false) => (settled ? others.settled : others.listed),
+}))
+vi.mock('../../../studio/pairedSchedules', async (original) => ({
+  ...(await original<object>()),
+  pairedScheduledAgentAction: async (machine: unknown, id: string, action: string) => {
+    others.asked.push([machine, id, action])
+    return { ok: true }
+  },
+}))
+
 const { schedulesDouble } = await import('../../../studio/schedules.double')
 const { resetScheduledAgentsStoreForTests } = await import('../../../store/scheduledAgentsStore')
 const { ConfirmActionHost } = await import('../../actions/confirmAction')
@@ -52,7 +76,12 @@ async function show(agents: ScheduledAgentView[]): Promise<void> {
   await act(async () =>
     root.render(
       <ScheduledAgentsOpenersContext.Provider
-        value={{ openAgent: (ref) => opened.push(ref), openChat: () => {}, newAgent: () => opened.push('new') }}
+        value={{
+          openAgent: (ref) => opened.push(ref),
+          openChat: () => {},
+          openChatThere: (chat) => opened.push(chat),
+          newAgent: () => opened.push('new'),
+        }}
       >
         <ScheduledAgentsPage />
         <ConfirmActionHost />
@@ -78,6 +107,7 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement('div'))
   root = createRoot(host)
   opened.length = 0
+  Object.assign(others, { machines: [], listed: [], settled: [], asked: [], readAgain: [] })
 })
 afterEach(async () => {
   await act(async () => root.unmount())
@@ -124,4 +154,54 @@ test('with none, the page says what one is and makes one', async () => {
   assert.match(host.textContent!, /No scheduled agents yet/)
   await press('New scheduled agent')
   assert.deepEqual(opened, ['new'])
+})
+
+const ROUTE = 'ssh:build-box'
+const onBuildBox = (agents: ScheduledAgentView[]) => ({
+  route: ROUTE,
+  connectionId: null,
+  machineName: 'build-box',
+  machine: { kind: 'ssh', name: 'build-box' },
+  agents,
+  pausedAll: null,
+  operable: true,
+})
+const chatThere = (chatId: string) => ({
+  route: ROUTE,
+  environmentId: 'env-build-box',
+  machineName: 'build-box',
+  title: 'Nightly',
+  workspaceId: chatId,
+  workspaceRoot: '/home/dev/parser-kit',
+  repository: null,
+  agents: [],
+})
+
+test('a run on another machine opens its chat there, a settled one too, while that machine lists it', async () => {
+  const ran = (id: string, chatId: string) =>
+    agentOf(id, { lastRun: { ok: true, at: Date.now() - HOUR, workspaceId: chatId } as ScheduledAgentView['lastRun'] })
+  others.machines = [onBuildBox([ran('nightly', 'chat-1'), ran('weekly', 'chat-2'), ran('gone', 'chat-3')])]
+  others.listed = [chatThere('chat-1')]
+  others.settled = [chatThere('chat-2')]
+  await show([])
+  const [nightly, weekly, gone] = [...host.querySelectorAll('li')]
+  const name = 'Open its chat'
+  await press(name, nightly)
+  await press(name, weekly)
+  assert.deepEqual(
+    opened.map((chat) => [(chat as { route: string }).route, (chat as { chatId: string }).chatId]),
+    [
+      [ROUTE, 'chat-1'],
+      [ROUTE, 'chat-2'],
+    ],
+  )
+  assert.doesNotMatch(gone!.textContent!, /Open its chat/)
+})
+
+test('what is done to a schedule on another machine reads that machine again', async () => {
+  others.machines = [onBuildBox([agentOf('nightly')])]
+  await show([])
+  await press('Run now: Do nightly')
+  assert.deepEqual(others.asked, [[{ route: ROUTE, name: 'build-box' }, 'nightly', 'run']])
+  assert.deepEqual(others.readAgain, [ROUTE])
 })

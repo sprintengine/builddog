@@ -37,7 +37,6 @@ import { picturesOfSteps, StepPictures } from './toolRows/StepPictures'
 import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
 import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
-import { InlineMarkdown } from './toolRows/InlineMarkdown'
 import { UserMessageFold } from './userMessageFold'
 import { AgentNoticeRows } from './agentNoticeRow'
 import { AnsweredQuestion } from './answeredQuestion'
@@ -64,6 +63,7 @@ import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
 import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './forkFromHere'
+import { settledRequestText } from './pendingDock'
 import { ResolvedPlanCard } from './planCard'
 import { SubagentLaneResult, subagentRunsOn } from './subagentResult'
 import { isSubagentStart, SubagentStartRow } from './subagentStartRow'
@@ -1416,8 +1416,8 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
             findSegment={chatFindSegmentKey.plan(entry.requestId)}
           />
         ) : (
-          <div className="text-meta leading-5 text-[color:var(--text-muted)]">
-            {entry.requestKind === 'plan' ? words.proposedAPlan : <InlineMarkdown text={entry.summary} />}
+          <div className="whitespace-pre-wrap text-meta leading-5 text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
+            {entry.requestKind === 'plan' ? words.proposedAPlan : settledRequestText(entry)}
           </div>
         )}
         {entry.status === 'approved' ? (

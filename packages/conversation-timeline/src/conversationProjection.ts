@@ -238,6 +238,9 @@ export type TranscriptEntry =
       // Tool name behind the request ("Bash", "Edit"…), so the permission card
       // can render the literal command instead of generic copy.
       action?: string
+      // What kind of tool that is, where the provider says: an MCP server's
+      // tool is not always one by its name.
+      toolKind?: ConversationToolKind
       input?: ConversationJsonValue
       cwd?: string
       originAgentId?: string
@@ -1350,6 +1353,9 @@ export function projectConversation(
           turnId,
           summary: readString(event.payload, 'summary', 'action') ?? 'Approval requested.',
           action: readString(event.payload, 'action'),
+          ...(event.payload?.toolKind === undefined
+            ? {}
+            : { toolKind: toolKindOf({ kind: event.payload.toolKind }, readString(event.payload, 'action') ?? '') }),
           input: readJson(event.payload, 'input'),
           cwd: readString(event.payload, 'cwd'),
           originAgentId: readString(event.payload, 'originAgentId'),

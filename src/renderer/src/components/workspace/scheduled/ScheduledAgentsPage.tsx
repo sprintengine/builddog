@@ -1,4 +1,4 @@
-import { useContext, type JSX } from 'react'
+import { useContext, useMemo, type JSX } from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import {
@@ -6,6 +6,7 @@ import {
   scheduledAgentTitle,
   type ScheduledAgentView,
 } from '../../../../../shared/scheduled-agents'
+import { currentEnvironments } from '../../../hooks/useEnvironments'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../../store/scheduledAgentsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -17,6 +18,9 @@ import CliIcon from '../../CliIcon'
 import { EmptyState, LinkButton, OutlineButton, OverflowMenu, PrimaryButton, SettingCard, Tooltip } from '../../ui'
 import { GlobalSurfaceShell } from '../globalSurface/GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../globalSurface/surfaceBackNav'
+import { chatOnRoute, environmentIdOfRoute } from '../otherMachines/environmentChatsNow'
+import { openSpecOfConversation, type RemoteConversation } from '../otherMachines/remoteSessionsModel'
+import { useEnvironmentChatRows } from '../otherMachines/useEnvironmentChatRows'
 import { nextRunLabel } from '../sidebar/ScheduledAgentRow'
 import { PauseAllScheduledAgentsControl, ScheduledAgentsPausedNotice } from '../sidebar/ScheduledPauseControls'
 import { folderDisplayName } from '../sidebar/folderGroups'
@@ -43,6 +47,11 @@ export default function ScheduledAgentsPage(): JSX.Element {
   const agents = useScheduledAgents()
   const pausedAll = useScheduledAgentsPause()
   const machines = useRemoteScheduledMachines()
+  // The other machines' chats, settled ones too: where a run there left its chat.
+  const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
+  const listed = useEnvironmentChatRows(moduleOverrides)
+  const settled = useEnvironmentChatRows(moduleOverrides, true)
+  const chats = useMemo(() => [...listed, ...settled], [listed, settled])
   const rows: { on: ScheduledOn; agent: ScheduledAgentView; pausedAll: boolean }[] = [
     ...agents.map((agent) => ({ on: null, agent, pausedAll: pausedAll !== null })),
     ...machines.flatMap((on) => on.agents.map((agent) => ({ on, agent, pausedAll: on.pausedAll !== null }))),
@@ -73,7 +82,12 @@ export default function ScheduledAgentsPage(): JSX.Element {
             {pausedAll ? <ScheduledAgentsPausedNotice pause={pausedAll} now={now} /> : null}
             <SettingCard as="ul" ariaLabel={words.scheduledAgents}>
               {rows.map((row) => (
-                <ScheduledAgentItem key={`${row.on?.route ?? 'here'}:${row.agent.id}`} {...row} now={now} />
+                <ScheduledAgentItem
+                  key={`${row.on?.route ?? 'here'}:${row.agent.id}`}
+                  {...row}
+                  chats={chats}
+                  now={now}
+                />
               ))}
             </SettingCard>
           </div>
@@ -87,11 +101,13 @@ function ScheduledAgentItem({
   on,
   agent,
   pausedAll,
+  chats,
   now,
 }: {
   on: RemoteScheduledMachine | null
   agent: ScheduledAgentView
   pausedAll: boolean
+  chats: readonly RemoteConversation[]
   now: number
 }): JSX.Element {
   const openers = useContext(ScheduledAgentsOpenersContext)
@@ -123,7 +139,7 @@ function ScheduledAgentItem({
         <p className="m-0 mt-0.5 text-meta text-[color:var(--text-muted)]">
           <NextRun agent={agent} pausedAll={pausedAll} now={now} />
         </p>
-        <LastRun agent={agent} here={on === null} now={now} />
+        <LastRun agent={agent} on={on} chats={chats} now={now} />
       </div>
       {operable ? (
         <div className="flex shrink-0 items-center gap-1">
@@ -183,14 +199,33 @@ function NextRun({
 }
 
 /** How the last run went: the chat that it started, or why it started none. */
-function LastRun({ agent, here, now }: { agent: ScheduledAgentView; here: boolean; now: number }): JSX.Element {
+function LastRun({
+  agent,
+  on,
+  chats,
+  now,
+}: {
+  agent: ScheduledAgentView
+  on: RemoteScheduledMachine | null
+  chats: readonly RemoteConversation[]
+  now: number
+}): JSX.Element {
   const openers = useContext(ScheduledAgentsOpenersContext)
   const run = agent.lastRun
   const chat = run?.ok ? run.workspaceId : null
   // A chat that was closed since has nothing left to open.
   const chatIsHere = useWorkspaceStore(
-    (state) => here && chat !== null && state.workspaces.some((workspace) => workspace.id === chat),
+    (state) => on === null && chat !== null && state.workspaces.some((workspace) => workspace.id === chat),
   )
+  // One on another machine is opened by its address, while that machine lists it.
+  const there =
+    on && chat ? chatOnRoute(chats, on.route, environmentIdOfRoute(currentEnvironments(), [])(on.route), chat) : null
+  const open =
+    chatIsHere && chat
+      ? () => openers?.openChat(chat)
+      : there
+        ? () => openers?.openChatThere(openSpecOfConversation(there))
+        : null
   if (!run) return <p className="m-0 mt-0.5 text-meta text-[color:var(--text-subtle)]">{words.notRunYet}</p>
   const when = formatRelativeMsAgo(run.at, now)
   if (!run.ok)
@@ -202,8 +237,8 @@ function LastRun({ agent, here, now }: { agent: ScheduledAgentView; here: boolea
   return (
     <p className="m-0 mt-0.5 flex items-center gap-1.5 text-meta text-[color:var(--text-muted)]">
       {words.lastRun(when)}
-      {chatIsHere && openers && chat ? (
-        <LinkButton size="inherit" onClick={() => openers.openChat(chat)}>
+      {openers && open ? (
+        <LinkButton size="inherit" onClick={open}>
           {words.openItsChat}
         </LinkButton>
       ) : null}

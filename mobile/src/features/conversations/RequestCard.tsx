@@ -15,7 +15,7 @@ import { questionAnswers, questionStep } from "./questionStepLogic";
 import { keepRequestDraft, requestDraft, requestDraftSent } from "./requestDrafts";
 import { recordValue, stringValue } from "./conversationLogic";
 import { DisclosureLine } from "./conversationParts";
-import { requestFacts } from "./requestFacts";
+import { requestFacts, requestTool } from "./requestFacts";
 import type { PendingRequest } from "../../../../packages/conversation-timeline/src/public";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
@@ -133,6 +133,7 @@ export function PendingCard({
   const words = appCopy.phone.conversations.conversationScreen;
   const facts = requestFacts(p.input);
   const asked = stringValue(p.summary) || stringValue(p.action);
+  const tool = requestTool(p.action, asked);
   const [detailsOpen, setDetailsOpen] = useState(false);
   // The answer on its way: its button says so until the card goes, or until
   // the desktop refuses it and the card can be answered again.
@@ -221,6 +222,7 @@ export function PendingCard({
           {asked}
         </Text>
       )}
+      {p.requestKind !== "question" && tool ? <Text style={styles.meta}>{tool}</Text> : null}
       {p.originAgentId ? (
         <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
       ) : null}

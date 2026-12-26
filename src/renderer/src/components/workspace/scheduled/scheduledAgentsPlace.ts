@@ -1,6 +1,7 @@
 import { createContext } from 'react'
 
 import type { WorkspaceId } from '../../../../../shared/workspace'
+import type { RemoteSessionOpenSpec } from '../otherMachines/remoteSessionsModel'
 import type { ScheduledAgentRef } from '../sidebar/useRemoteScheduledAgents'
 
 /** The page of every scheduled agent, in the main area. */
@@ -12,6 +13,8 @@ export type ScheduledAgentsOpeners = {
   openAgent: (agent: ScheduledAgentRef) => void
   /** The chat that a run started on this computer. */
   openChat: (chat: WorkspaceId) => void
+  /** The chat that a run started on another machine, by its address there. */
+  openChatThere: (chat: RemoteSessionOpenSpec) => void
   /** New chat, on Scheduled agent. */
   newAgent: () => void
 }

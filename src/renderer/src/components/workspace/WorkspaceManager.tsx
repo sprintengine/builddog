@@ -4686,9 +4686,19 @@ export default function WorkspaceManager() {
         closeGlobalSurface()
         sidebarSelectWorkspace(chat)
       },
+      openChatThere: (chat) => {
+        closeGlobalSurface()
+        openRemoteSession(chat)
+      },
       newAgent: sidebarNewScheduledAgent,
     }),
-    [closeGlobalSurface, sidebarNewScheduledAgent, sidebarOpenScheduledAgent, sidebarSelectWorkspace],
+    [
+      closeGlobalSurface,
+      openRemoteSession,
+      sidebarNewScheduledAgent,
+      sidebarOpenScheduledAgent,
+      sidebarSelectWorkspace,
+    ],
   )
   // An install link (`builddog://extensions/…`) main handed this window:
   // it opens the extension's page in Settings → Extensions, and never installs.

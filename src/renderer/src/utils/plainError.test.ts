@@ -18,6 +18,10 @@ test.each([
   ['dev@build-box: Permission denied (publickey).', words.signIn],
   ['spawn /usr/bin/ssh ENOENT', words.missingProgram('ssh')],
   ['/bin/sh: 1: docker: not found', words.missingProgram('docker')],
+  ['bash: line 1: docker: command not found', words.missingProgram('docker')],
+  ['zsh:1: command not found: docker', words.missingProgram('docker')],
+  ['zsh: command not found: claude', words.missingProgram('claude')],
+  ['image foo:latest: not found', words.unknown],
 ])('%s is told as a reason, with the raw words kept', (raw, text) => {
   expect(plainError(new Error(raw))).toEqual({ text, detail: raw })
 })

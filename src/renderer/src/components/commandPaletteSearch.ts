@@ -1,6 +1,7 @@
 import { getRendererHost } from '../modules'
 import { everyWordIn, foldForSearch, holdsEveryWord, readSearch } from '../../../shared/text-search'
 import type { Workspace } from '../../../shared/workspace'
+import { sortWorkspacesByUserMessage } from '../utils/workspaceRecency'
 
 // Pure search logic for the global-search palette (CommandPalette.tsx), split
 // out so the query matching and workspace-keyword derivation can be unit-tested
@@ -173,17 +174,16 @@ export const RESTING_RECENT_CONVERSATIONS = 8
 /**
  * The two sections of the resting page, from the palette's in-memory rows.
  * `actions` is the whole actions group in its own order; `recent` is the
- * switch row of each chat, the one last written to first (`recencyAt`, the
- * sidebar's own order), capped. A chat with no row is skipped, not blanked.
+ * switch row of each workspace in `sortWorkspacesByUserMessage` order, capped.
+ * A workspace with no row (hidden from the rail) is skipped, not blanked.
  */
 export function composeRestingPage<T extends { id: string; group: PaletteCommandGroup }>(
   commands: readonly T[],
-  chats: readonly { id: string; recencyAt: number }[],
+  workspaces: readonly Workspace[],
 ): { actions: T[]; recent: T[] } {
   const byId = new Map(commands.map((command) => [command.id, command] as const))
-  const recent = [...chats]
-    .sort((a, b) => b.recencyAt - a.recencyAt)
-    .map((chat) => byId.get(workspaceSwitchRowId(chat.id)))
+  const recent = sortWorkspacesByUserMessage([...workspaces])
+    .map((workspace) => byId.get(workspaceSwitchRowId(workspace.id)))
     .filter((command): command is T => command !== undefined)
     .slice(0, RESTING_RECENT_CONVERSATIONS)
   return { actions: commands.filter((command) => command.group === 'actions'), recent }

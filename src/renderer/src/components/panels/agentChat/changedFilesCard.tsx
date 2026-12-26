@@ -72,7 +72,8 @@ function RevertTurnButton({
   const transport = useConversationTransport()
   const dialog = useConfirmDialog()
   const [pending, setPending] = useState(false)
-  async function revert(undo = reverted) {
+  async function revert() {
+    const undo = reverted
     const revertTurn = transport.revert
     const key = chatKeyOf(context)
     if (!key || running || pending || !revertTurn) return
@@ -153,19 +154,6 @@ function RevertTurnButton({
           title: undo
             ? copy.panels.agentChat.changedFilesCard.revertUndone
             : copy.panels.agentChat.changedFilesCard.filesReverted,
-          // The way back, for as long as the toast stands. It asks as the row's
-          // own Undo revert does, since the files may have moved by then.
-          ...(undo
-            ? {}
-            : {
-                actions: [
-                  {
-                    id: 'undo',
-                    label: copy.panels.agentChat.changedFilesCard.undoRevert,
-                    run: () => void revert(true),
-                  },
-                ],
-              }),
         })
         // A new file git ignores most likely existed, ignored, before the turn,
         // so the runtime keeps it; say so rather than leave it unexplained.

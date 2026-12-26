@@ -395,6 +395,10 @@ Pictures and files attached to a chat on another machine or in a WSL distributio
 `createEnvironmentChat` starts the chat without its prompt, then sends the prompt with them under its session. The
 files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
 them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
+A browser tab is given no path for a file: for a chat already on another machine it holds the file until the send
+(`src/renderer/src/utils/heldTabFiles.ts`), and its New chat asks for the file once that chat has started. Tests:
+`src/renderer/src/utils/heldTabFiles.test.ts`,
+`src/renderer/src/components/panels/agentChat/AgentChatView.paired.test.tsx`.
 The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
 Git, New project and No project, in the project pill's pop-out, whose top row leads to the other desktops
 (`mobile/src/features/conversations/ProjectPopout.tsx`), or on a screen where there is no New chat to open on

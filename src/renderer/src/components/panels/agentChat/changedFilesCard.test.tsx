@@ -336,12 +336,10 @@ test('a revert confirms the exact files shown and asks again when they changed',
     ])
     const toasts = useToastStore.getState().toasts
     expect(toasts.some((toast) => toast.tone === 'warn' && toast.description?.includes('dist/cache.bin'))).toBe(true)
-    // The way back is on the toast, and asks for the undo of this turn's revert.
-    const undo = toasts.find((toast) => toast.title === 'Files reverted')?.actions?.[0]
-    expect(undo?.label).toBe('Undo revert')
-    previews.push([])
-    await act(async () => undo!.run())
-    expect(calls.at(-1)).toMatchObject({ turnSeq: 4, undo: true })
+    // The way back is on the turn's own row, not on a toast that goes.
+    const reverted = toasts.find((toast) => toast.title === 'Files reverted')
+    expect(reverted).toBeDefined()
+    expect(reverted?.actions ?? []).toEqual([])
   } finally {
     await act(async () => root.unmount())
     dom.window.close()

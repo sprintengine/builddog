@@ -12,6 +12,8 @@ import {
   askedInTranscript,
   orderedPendingRequests,
 } from './pendingDock'
+import { ResolvedDecisionRow } from './timelineRows'
+import { summarizeToolInput } from '../../../../../shared/conversation/approvalSummary'
 import type { TranscriptEntry } from './conversationProjection'
 import { ConversationLinkProvider } from './conversationLinks'
 import { ConversationTransportProvider, studioConversationTransport } from './conversationTransport'
@@ -43,7 +45,111 @@ test('a permission card asks a plain question, with the reason the agent gave', 
   )
   expect(permissionQuestion({ action: 'Write', input: {} })).toBe('Write this file?')
   expect(permissionQuestion({ action: 'mcp__linear__create_issue', input: {} })).toBe('Use linear: create issue?')
-  expect(permissionQuestion({ action: 'Something new', input: {} })).toBe('Allow this?')
+  expect(permissionQuestion({ action: 'Glob', input: {} })).toBe('Use Glob?')
+  expect(permissionQuestion({ action: 'Use Linear', input: {} })).toBe('Use Linear?')
+  expect(permissionQuestion({ input: {} })).toBe('Allow this?')
+})
+
+test('a card and its settled record show what was asked for as it was written', () => {
+  const text = (ui: React.ReactElement) => JSDOM.fragment(renderToStaticMarkup(ui)).textContent!
+  const pending = (entry: Approval) =>
+    text(<ConversationPermissionCard entry={entry} onApprove={() => undefined} busy={false} />)
+  const settled = (entry: Approval) => text(<ResolvedDecisionRow entry={{ ...entry, status: 'approved' }} />)
+  for (const path of ['/repo/src/__tests__/a.ts', '/etc/**/keys/**/id', `/repo/${'deep/'.repeat(60)}__init__.py`]) {
+    const read = request('read', {
+      action: 'Read',
+      input: { file_path: path },
+      summary: summarizeToolInput('Read', { file_path: path }),
+    })
+    // Whole on the card and in its record, even where the summary was cut.
+    expect(pending(read)).toContain(`Read: ${path}`)
+    expect(settled(read)).toContain(`Read: ${path}`)
+  }
+  const shell = request('shell', {
+    input: { command: 'echo `whoami` > __x__' },
+    summary: 'Bash: echo `whoami` > __x__',
+  })
+  // Once, as the command: the same words without their marks are not a reason.
+  expect(pending(shell).split('whoami')).toHaveLength(2)
+  expect(settled(shell)).toContain('Bash: echo `whoami` > __x__')
+  // Codex's summary is its reason: the record names the tool and what it did.
+  const codex = request('codex', { input: { command: 'npm install' }, summary: 'Needs the network' })
+  expect(settled(codex)).toContain('Bash: npm install')
+  const app = request('app', {
+    action: 'Use Linear',
+    toolKind: 'mcp',
+    input: { server: 'linear', message: 'Create an issue?' },
+    summary: 'Create an issue?',
+  })
+  expect(pending(app)).toContain('Use Linear?Create an issue?')
+  expect(settled(app)).toContain('Use Linear: Create an issue?')
+})
+
+test('an MCP tool that takes a command is named, and never asked as a command of this chat', () => {
+  const input = { command: 'rm -rf /srv/app' }
+  expect(permissionQuestion({ action: 'mcp__ssh__exec', input })).toBe('Use ssh: exec?')
+  // One whose provider says it is an MCP tool, under a name that does not.
+  expect(permissionQuestion({ action: 'ssh_exec', toolKind: 'mcp', input })).toBe('Use ssh_exec?')
+  const html = renderToStaticMarkup(
+    <ConversationPermissionCard
+      entry={request('mcp', { action: 'mcp__ssh__exec', input, summary: 'mcp__ssh__exec: rm -rf /srv/app' })}
+      onApprove={() => undefined}
+      busy={false}
+    />,
+  )
+  expect(html).toContain('rm -rf /srv/app</pre>')
+})
+
+test('the reason for a file change is said over its lines', () => {
+  const card = (summary: string) =>
+    renderToStaticMarkup(
+      <ConversationPermissionCard
+        entry={request('patch', {
+          action: 'Edit',
+          summary,
+          input: { edits: [{ path: 'a.txt', oldText: 'before', newText: 'after' }] },
+        })}
+        onApprove={() => undefined}
+        busy={false}
+      />,
+    )
+  expect(card('Outside the sandbox, so it needs you')).toContain('Outside the sandbox, so it needs you')
+  expect(card('Edit: a.txt')).not.toContain('Edit: a.txt')
+})
+
+test('Escape in the menu closes the menu and leaves the request waiting', async () => {
+  const onApprove = vi.fn()
+  await mountDock(
+    () => undefined,
+    <ConversationTransportProvider value={ownerTransport}>
+      <ConversationPermissionCard
+        entry={request('one')}
+        workspaceRoot="/Users/dev/project"
+        onApprove={onApprove}
+        busy={false}
+      />
+    </ConversationTransportProvider>,
+    async (document, act) => {
+      const press = (element: Element) =>
+        element.dispatchEvent(
+          new document.defaultView!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+        )
+      const card = document.querySelector('[role="group"]')!
+      const open = () => act(() => document.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!.click())
+      const menu = () => document.querySelector('[role="menu"]:not([data-leaving])')
+      await open()
+      await act(() => press(document.querySelector('[role="menuitem"]')!))
+      expect(menu()).toBeNull()
+      expect(onApprove).not.toHaveBeenCalled()
+      // The focus can still be on the card while the menu is open.
+      await open()
+      await act(() => press(card))
+      expect(menu()).toBeNull()
+      expect(onApprove).not.toHaveBeenCalled()
+      await act(() => press(card))
+      expect(onApprove).toHaveBeenCalledExactlyOnceWith('one', false, undefined, 'deny')
+    },
+  )
 })
 
 test('the yes is the filled button, except where the agent rests on no', () => {

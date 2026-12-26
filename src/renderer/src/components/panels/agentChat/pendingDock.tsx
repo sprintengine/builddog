@@ -28,6 +28,7 @@ import { withoutNoNewlineMarkers } from './toolRows/ToolRow'
 import { presentedToolKind, presentToolItem } from '../../../../../shared/conversation/presentation'
 import { attachedFileName } from '../../../utils/attachedFiles'
 import { deriveEditHunks } from '../../../../../shared/conversation/editHunks'
+import { summarizeToolInput, toolInputText } from '../../../../../shared/conversation/approvalSummary'
 import { asRecord } from '../../../../../shared/records'
 import { useConversationTransport } from './conversationTransport'
 import { dropQuestionDraft, keepQuestionDraft, questionDraftKey, questionDraftOf } from './questionDrafts'
@@ -184,6 +185,11 @@ function ArrivalAnnouncement({ text }: { text: string }) {
 function cardKeys(busy: boolean, accept: () => void, refuse: () => void, others: Record<string, () => void> = {}) {
   return (event: React.KeyboardEvent): void => {
     if (busy || event.defaultPrevented || isImeKey(event)) return
+    // The card's menu is drawn outside it, but React hands its keys to the card
+    // too, ahead of the menu's own handler: Escape there closes the menu, and
+    // must not refuse the request as well.
+    const menuOpen = event.currentTarget.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') !== null
+    if (menuOpen || !event.currentTarget.contains(event.target as Node)) return
     // A held key answers once: a repeat would press a button again, or answer
     // the card that comes after this one. The arrows may be held to keep moving.
     const answers = event.key === 'Enter' || event.key === 'Escape' || (event.key in others && /^\d$/.test(event.key))
@@ -279,7 +285,7 @@ function DockShell({
 }
 
 /** What a permission request asks, as the question the card puts: "Run this command?", "Edit parser.ts?". */
-export function permissionQuestion(entry: Pick<ApprovalEntry, 'action' | 'input'>): string {
+export function permissionQuestion(entry: Pick<ApprovalEntry, 'action' | 'input' | 'toolKind'>): string {
   const words = copy.panels.agentChat.pendingDock
   const input = asRecord(entry.input)
   const name = entry.action ?? ''
@@ -287,7 +293,11 @@ export function permissionQuestion(entry: Pick<ApprovalEntry, 'action' | 'input'
     (value): value is string => typeof value === 'string' && value !== '',
   )
   const file = path ? attachedFileName(path) : null
-  switch (typeof input?.command === 'string' ? 'command' : presentedToolKind({ name })) {
+  // An MCP server's tool is named even where its input is a command: that
+  // command may run on another host, and is not this chat's shell.
+  const named = presentedToolKind({ name })
+  const isMcp = named === 'mcp' || entry.toolKind === 'mcp'
+  switch (isMcp ? 'mcp' : typeof input?.command === 'string' ? 'command' : named) {
     case 'command':
       return words.runThisCommand
     case 'file_read':
@@ -299,25 +309,65 @@ export function permissionQuestion(entry: Pick<ApprovalEntry, 'action' | 'input'
     case 'web':
       return name === 'WebSearch' ? words.searchTheWeb : words.openThisPage
     case 'mcp':
-      return words.useIt(presentToolItem({ name }).title)
-    default:
-      return words.allowThis
+      if (named === 'mcp') return words.useIt(presentToolItem({ name }).title)
   }
+  // Anything else is named as the agent names it: a tool ("Glob"), or what it
+  // would do in words ("Use Linear").
+  if (!name.trim()) return words.allowThis
+  return /\s/.test(name.trim()) ? words.doIt(name.trim()) : words.useIt(name.trim())
+}
+
+/**
+ * What a request asks for, whole and as it was written: a path or a command
+ * read as Markdown, or cut short, would name something else.
+ */
+export function requestedText(entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary'>): string {
+  const action = entry.action ?? ''
+  const input = asRecord(entry.input)
+  if (!action || !input) return entry.summary
+  const whole = toolInputText(action, input)
+  if (entry.summary === summarizeToolInput(action, input)) return whole
+  // An agent that words its request itself is quoted. One that only names its
+  // tool leaves what the tool is given to be said.
+  if (entry.summary !== action) return entry.summary
+  return action.includes(whole.slice(action.length + 2)) ? action : whole
+}
+
+/** A settled request's record: the tool, and what it was asked to do. */
+export function settledRequestText(entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary' | 'requestKind'>): string {
+  if (entry.requestKind === 'question') return entry.summary
+  const action = entry.action ?? ''
+  const input = asRecord(entry.input)
+  const command = typeof input?.command === 'string' ? input.command.trim() : ''
+  const paths = [...new Set(deriveEditHunks(entry.input).map((edit) => edit.path))].join(', ')
+  const asked = command || paths
+  const said = requestedText(entry)
+  if (!action || said.startsWith(`${action}: `)) return said
+  if (asked) return action.includes(asked) ? action : `${action}: ${asked}`
+  return said.includes(action) ? said : `${action}: ${said}`
 }
 
 /** Why the agent asks, in its own words, where it said so beside what it asks for. */
-export function permissionReason(entry: Pick<ApprovalEntry, 'input' | 'summary'>, command: string): string | null {
+export function permissionReason(
+  entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary'>,
+  command: string,
+): string | null {
   const input = asRecord(entry.input)
   const said = [input?.description, input?.reason, input?.justification].find(
     (value): value is string => typeof value === 'string' && value.trim() !== '',
   )
   if (said) return said.trim()
-  // Codex puts its reason in the summary; every other summary there is the command again.
+  // Codex puts its reason in the summary. Every other summary there names the
+  // tool, or is the command again, and with neither a command nor an edit to
+  // show the card prints the summary itself.
+  const action = entry.action ?? ''
+  if (!command && deriveEditHunks(entry.input).length === 0) return null
+  if (entry.summary === action || entry.summary.startsWith(`${action}: `)) return null
   const summary = plainInlineText(entry.summary).trim()
-  const first = command.trim().split('\n', 1)[0] ?? ''
   // One that was cut is the command cut short, not a reason.
-  if (!command || !summary || summary.endsWith('…') || !/\s/.test(summary)) return null
-  return summary.includes(first.slice(0, 40)) ? null : summary
+  if (!summary || summary.endsWith('…') || !/\s/.test(summary)) return null
+  const first = (command.trim().split('\n', 1)[0] ?? '').slice(0, 40)
+  return first && (summary.includes(first) || entry.summary.includes(first)) ? null : summary
 }
 
 export const ConversationPendingDock = React.memo(function ConversationPendingDock({
@@ -550,6 +600,7 @@ export function ConversationPermissionCard({
         ? toolObject({ name: 'Bash', summary: entry.summary })
         : ''
   const reason = permissionReason(entry, command)
+  const asked = requestedText(entry)
   // The filled button is the answer that Enter gives: not the yes where the CLI rests on no.
   const AllowButton = entry.defaultToNo ? OutlineButton : PrimaryButton
   const answer = (approved: boolean) => {
@@ -642,9 +693,10 @@ export function ConversationPermissionCard({
       ) : (
         // What it asks for, whole: a path or an address that the heading only
         // names. An edit says its own path over its lines.
-        edits.length === 0 && (
-          <p className="px-3 pt-1 text-body text-[color:var(--text-default)] [overflow-wrap:anywhere]">
-            <InlineMarkdown text={entry.summary} />
+        edits.length === 0 &&
+        !(asked === entry.action && question.includes(asked)) && (
+          <p className="whitespace-pre-wrap px-3 pt-1 text-body text-[color:var(--text-default)] [overflow-wrap:anywhere]">
+            {asked}
           </p>
         )
       )}

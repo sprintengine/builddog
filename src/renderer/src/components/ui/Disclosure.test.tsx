@@ -8,6 +8,7 @@ import { Disclosure } from './Disclosure'
 let root: Root
 let host: HTMLElement
 let finish: (() => void) | null = null
+let cancelled: () => void = () => {}
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -19,11 +20,12 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   finish = null
+  cancelled = () => {}
   delete (Element.prototype as { animate?: unknown }).animate
 })
 
 const animate = vi.fn(function () {
-  const animation = { onfinish: null as null | (() => void), cancel() {} }
+  const animation = { onfinish: null as null | (() => void), cancel: () => cancelled() }
   finish = () => animation.onfinish?.()
   return animation
 })
@@ -63,4 +65,15 @@ test('with motion it shows what it held until it has closed, out of reach of the
   show(true, 'Three worktrees')
   act(() => finish!())
   expect(host.textContent, 'opened again on the way, it stays').toBe('Three worktrees')
+})
+
+test('the panel is gone before its closing motion is let go, so it never shows at full height again', () => {
+  Element.prototype.animate = animate as never
+  show(true, 'Two worktrees')
+  show(false, '')
+  const held: string[] = []
+  cancelled = () => held.push(host.innerHTML)
+  // As in a window: the finish is told outside any act, and React would draw later.
+  finish!()
+  expect(held).toEqual([''])
 })

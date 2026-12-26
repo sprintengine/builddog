@@ -7496,6 +7496,7 @@ export const en = {
         openThisPage: 'Open this page?',
         searchTheWeb: 'Search the web?',
         useIt: (tool: string) => `Use ${tool}?`,
+        doIt: (action: string) => `${action}?`,
         allowThis: 'Allow this?',
         from: (origin: string) => `from ${origin}`,
         permissionRequestShiftTabFrom: (action: string) =>
@@ -8304,6 +8305,10 @@ export const en = {
     },
     // src/renderer/src/components/panels/AgentChatView.tsx
     agentChatView: {
+      machineTakesNoFiles: (machineName: string) =>
+        `The agent runs on ${machineName}, which can’t take files from a browser here. Nothing was attached.`,
+      attachStashedFilesAgain: (count: number) =>
+        `${count === 1 ? 'A file' : `${count} files`} couldn’t come back into this chat. Attach ${count === 1 ? 'it' : 'them'} again.`,
       noLongerListsThisSubagent: (machineName: unknown) => `${machineName} no longer lists this subagent.`,
       signInDidNotOpen: (reason: unknown) => `Couldn’t open the sign-in. ${String(reason).trim()}`,
       systemSettingsDidNotOpen: 'Couldn’t open System Settings',
@@ -18895,6 +18900,7 @@ export const en = {
     webUploads: {
       couldNotBeUploadedNoAnswer: (name: string) => `Couldn’t upload ${name || 'that file'}. BuildDog didn’t answer.`,
       couldNotBeUploaded: (name: string) => `Couldn’t upload ${name || 'that file'}.`,
+      attachItAgain: (name: string) => `This tab can’t read ${name} any more. Remove it, then attach it again.`,
     },
     pair: {
       // src/renderer/src/web/pair/pairPage.ts
@@ -19206,6 +19212,8 @@ export const en = {
         runOnThisPc: 'Run on This PC',
         runInWsl: (distro: string) => `Run in WSL: ${distro}`,
         couldNotAttachThatImage: 'Couldn’t attach that image.',
+        attachOnceItStarted: (machineName: string) =>
+          `This chat starts on ${machineName}. Start it first, then attach the file there.`,
         nameTheFolderWithLetters: 'Use letters or numbers in the folder name. The extension is named after it.',
         alreadyHasFilesInIt: (folderName: unknown) =>
           `${folderName} already has files in it. Choose an empty folder, or make a new one in the dialog.`,

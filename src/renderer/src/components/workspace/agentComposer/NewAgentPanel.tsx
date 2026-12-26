@@ -1712,8 +1712,11 @@ export default function NewAgentPanel({
     if (attached.length > 0) setFiles((current) => [...new Set([...current, ...attached])])
     if (images.length > 0) void attachmentHold.track(attachDroppedFiles(images))
     else setAttachNote(null)
-    // No path here: a browser uploads them and types the server's paths.
-    if (pathless.length > 0) {
+    // No path here: a browser uploads them and types the server's paths. An
+    // agent on another machine cannot read those, so there it says so instead.
+    if (pathless.length > 0 && remoteTarget && clientSupports('file-uploads'))
+      setAttachNote(attachmentHold.refused(panelWords.attachOnceItStarted(remoteMachineName)))
+    else if (pathless.length > 0) {
       setAddingFiles((count) => count + pathless.length)
       void attachmentHold.track(
         pathsForPathlessFiles(pathless).then(({ paths: uploaded, message }) => {
@@ -1939,7 +1942,14 @@ export default function NewAgentPanel({
               run: () => {
                 const { start, end } = mentionToken.range
                 // At the end, wherever `/` was typed: that is where a schedule's words are read.
-                const before = `${prompt.slice(0, start).trimEnd()} ${prompt.slice(end).trim()}`.trim()
+                // What was typed around it stays, line breaks included; the
+                // white space on its left is not kept a second time on its right.
+                const left = prompt.slice(0, start)
+                const gap = left.slice(left.trimEnd().length)
+                const right = prompt.slice(end)
+                const before = left.trim()
+                  ? (left + (right.startsWith(gap) ? right.slice(gap.length) : right)).trimEnd()
+                  : right.trim()
                 const next = `${before}${before ? ' ' : ''}/schedule `
                 pendingCaretRef.current = next.length
                 setPrompt(next)

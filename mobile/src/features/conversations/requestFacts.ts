@@ -5,6 +5,12 @@
 /** The keys that say what a tool acts on, in the order they are read. */
 const TARGETS = ["file_path", "path", "notebook_path", "url"] as const;
 
+/** The tool or app that asks, where the words the request came with do not name it: an app may word its own request. */
+export function requestTool(action: unknown, asked: string): string | null {
+  const tool = typeof action === "string" ? action.trim() : "";
+  return tool && !asked.includes(tool) ? tool : null;
+}
+
 export function requestFacts(input: unknown): { command?: string; target?: string; details?: string } {
   if (!input || typeof input !== "object" || Array.isArray(input)) return {};
   const read = input as Record<string, unknown>;

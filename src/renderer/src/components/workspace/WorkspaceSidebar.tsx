@@ -129,11 +129,7 @@ import { chatAddressIn, chatAddressOn } from '../panels/agentChat/chatMemoryKeys
 import { chatTargetOfRecord } from '../../../../shared/chat-views'
 import { windowEnvironmentIdsOf } from '../panels/agentChat/chatMemory'
 import { paneReachOf } from '../panels/agentChat/paneChat'
-import {
-  useRemoteScheduledAgents,
-  type RemoteScheduledMachine,
-  type ScheduledAgentRef,
-} from './sidebar/useRemoteScheduledAgents'
+import { useRemoteScheduledAgents, type ScheduledAgentRef } from './sidebar/useRemoteScheduledAgents'
 import { PauseAllScheduledAgentsControl, ScheduledAgentsPausedNotice } from './sidebar/ScheduledPauseControls'
 import { setScheduledAgentPaused } from '../../utils/scheduledAgentsPause'
 import type { ScheduledAgentView } from '../../../../shared/scheduled-agents'
@@ -2848,10 +2844,6 @@ function WorkspaceSidebar({
   const renderScheduledSection = () => {
     const remoteCount = remoteScheduled.machines.reduce((count, machine) => count + machine.agents.length, 0)
     if (scheduledAgents.length === 0 && remoteCount === 0) return null
-    // The machine's own push says it too; this read is for one that missed it.
-    const changed = async (machine: RemoteScheduledMachine, done: Promise<boolean>) => {
-      if (await done) remoteScheduled.refresh(machine.route)
-    }
     return (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.scheduledAgents}>
         <ShelfFold
@@ -2921,9 +2913,9 @@ function WorkspaceSidebar({
                           ...(onOpenScheduledAgent
                             ? { onOpen: () => onOpenScheduledAgent({ route: machine.route, id: agent.id }) }
                             : {}),
-                          onClose: () => void changed(machine, deleteScheduledAgent(machine, agent)),
-                          onTogglePause: () => void changed(machine, toggleScheduledAgentPause(machine, agent)),
-                          onRunNow: () => void changed(machine, runScheduledAgentNow(machine, agent)),
+                          onClose: () => void deleteScheduledAgent(machine, agent),
+                          onTogglePause: () => void toggleScheduledAgentPause(machine, agent),
+                          onRunNow: () => void runScheduledAgentNow(machine, agent),
                         }
                       : {})}
                   />

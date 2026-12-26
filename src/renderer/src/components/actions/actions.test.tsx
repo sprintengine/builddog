@@ -138,6 +138,23 @@ test('cancelling does nothing, and a dialog closed while it works says a failure
   expect(useToastStore.getState().toasts[0]?.title).toBe('Couldn’t revoke mac-mini')
 })
 
+test('a new question does not answer for one whose act is running', async () => {
+  let done = () => {}
+  await render(<ConfirmActionHost />)
+  const answers: Array<[string, boolean]> = []
+  const ask = (name: string, run: () => Promise<unknown>) =>
+    act(async () => void confirmAction(question(run)).then((answer) => answers.push([name, answer])))
+  await ask('first', () => new Promise<void>((resolve) => (done = resolve)))
+  await press('Revoke')
+  await ask('second', vi.fn())
+  expect(answers).toEqual([])
+  await act(async () => done())
+  expect(answers).toEqual([['first', true]])
+  expect(button('Revoke'), 'the new question stays up').toBeTruthy()
+  await ask('third', vi.fn())
+  expect(answers.at(-1), 'one that was only asked gives way').toEqual(['second', false])
+})
+
 test('a setting that cannot be read keeps its row, with the reason and Try again', async () => {
   const read = vi.fn().mockRejectedValueOnce(new Error('connect ECONNREFUSED ::1')).mockResolvedValue('Banner')
   function Row() {

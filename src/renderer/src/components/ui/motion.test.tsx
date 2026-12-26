@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { isTopmostContainedOverlay } from './containedOverlay'
 import { ContextMenu, MenuItem } from './ContextMenu'
 import { CursorErrorPopover } from './CursorErrorPopover'
 import { LEAVING_ATTR, useListMotion } from './motion'
@@ -94,6 +95,24 @@ test('a dialog that is told to close leaves the same way, and no longer counts a
   await settle()
   expect(leaving()?.textContent).toContain('Delete it?')
   expect(dom.window.document.querySelector('[role="dialog"], [data-question-dialog]')).toBeNull()
+})
+
+test('a dialog that has left a panel does not count as the overlay above its drawer', async () => {
+  const panel = (asking: boolean): React.JSX.Element => (
+    <div data-overlay-scope="">
+      <div data-contained-overlay="drawer">Drawer</div>
+      <Modal open={asking} contained label="Delete it?" onClose={() => {}}>
+        Delete it?
+      </Modal>
+    </div>
+  )
+  act(() => root.render(panel(true)))
+  const drawer = dom.window.document.querySelector('[data-contained-overlay="drawer"]')!
+  expect(isTopmostContainedOverlay(drawer)).toBe(false)
+  act(() => root.render(panel(false)))
+  await settle()
+  expect(leaving()?.textContent).toContain('Delete it?')
+  expect(isTopmostContainedOverlay(drawer)).toBe(true)
 })
 
 function List({ ids }: { ids: string[] }): React.JSX.Element {

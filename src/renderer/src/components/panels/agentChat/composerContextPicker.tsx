@@ -86,7 +86,12 @@ export function fileMentionCandidates(root: string, files: FileSearchEntry[], qu
   ).map(({ path, kind }) => ({ path, kind }))
 }
 
-export function useFileMentionSearch(workspaceRoot: string | null, query: string | null) {
+export function useFileMentionSearch(
+  workspaceRoot: string | null,
+  query: string | null,
+  /** The chat's folder as this window opens it on the chat's machine, which the files opened there are remembered under. */
+  visitedRoot: string | null = workspaceRoot,
+) {
   const channel = `mention:${useId()}`
   const transport = useConversationTransport()
   const files = transport.services.files
@@ -122,7 +127,7 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
                     ok: true,
                     // Ranked, with each match's folders, as a search here is.
                     rows: fileMentionCandidates(
-                      '',
+                      visitedRoot ?? '',
                       result.entries.map((entry) => ({
                         name: entry.path.split('/').pop() ?? entry.path,
                         path: entry.path,
@@ -165,7 +170,7 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
       // A search over there is superseded there by the next one.
       if (started && !searchThere) void files.cancelSearch(channel).catch(() => undefined)
     }
-  }, [query, workspaceRoot, channel, files, searchThere, searchable])
+  }, [query, workspaceRoot, visitedRoot, channel, files, searchThere, searchable])
   return state
 }
 
@@ -255,6 +260,7 @@ const InlineMentionPicker = forwardRef<
   MentionPickerHandle,
   {
     workspaceRoot: string | null
+    visitedRoot: string | null
     query: string
     /** Files are searched beside the references; off, the list is the references alone. */
     files: boolean
@@ -268,15 +274,26 @@ const InlineMentionPicker = forwardRef<
     onDismiss: () => void
   }
 >(function InlineMentionPicker(
-  { workspaceRoot, query, files, references, label, empty, onPick: onPickFile, onPickReference, onDismiss },
+  {
+    workspaceRoot,
+    visitedRoot,
+    query,
+    files,
+    references,
+    label,
+    empty,
+    onPick: onPickFile,
+    onPickReference,
+    onDismiss,
+  },
   ref,
 ) {
-  const { rows: found, loading, error } = useFileMentionSearch(workspaceRoot, files ? query : null)
+  const { rows: found, loading, error } = useFileMentionSearch(workspaceRoot, files ? query : null, visitedRoot)
   // Nothing is listed until there are files to list first: rows that arrive
   // above the highlighted one would change what Enter picks.
   const rows = useMemo((): MentionRow[] => {
     if (loading && found.length === 0) return []
-    const listed = files && !query.trim() ? recentFileMentions(workspaceRoot) : found
+    const listed = files && !query.trim() ? recentFileMentions(visitedRoot) : found
     const matched = references.flatMap((kind) =>
       matchReferences(kind, query, files ? REFERENCES_PER_KIND : REFERENCES_ALONE),
     )
@@ -284,7 +301,7 @@ const InlineMentionPicker = forwardRef<
       ...listed.slice(0, matched.length ? FILES_BESIDE_REFERENCES : undefined).map((file) => ({ file })),
       ...matched.map((reference) => ({ reference })),
     ]
-  }, [loading, found, references, query, files, workspaceRoot])
+  }, [loading, found, references, query, files, visitedRoot])
   // Beside chats and models the kinds are named, and the files say for themselves
   // that they are found by typing, or that none match.
   const filesNote =
@@ -426,6 +443,7 @@ export type ComposerCommandMenuInput = {
 
 export function useComposerContextPicker({
   workspaceRoot,
+  visitedRoot = workspaceRoot,
   draft,
   caret,
   skillsEnabled,
@@ -441,6 +459,8 @@ export function useComposerContextPicker({
   onSend,
 }: {
   workspaceRoot: string | null
+  /** The chat's folder as this window spells it on the chat's machine; the workspace's own where it is left out. */
+  visitedRoot?: string | null
   draft: string
   caret: number
   skillsEnabled: boolean
@@ -572,6 +592,7 @@ export function useComposerContextPicker({
       <InlineMentionPicker
         ref={pickerRef}
         workspaceRoot={workspaceRoot}
+        visitedRoot={visitedRoot}
         query={trigger.query}
         files={trigger.kind === 'mention' && mentionsEnabled}
         references={referenceKinds}
