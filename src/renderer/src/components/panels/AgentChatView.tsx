@@ -67,6 +67,7 @@ import {
   sortPaste,
   type DroppedFiles,
 } from '../../utils/imageFileTransfer'
+import { isHeldTabFile } from '../../utils/heldTabFiles'
 import { attachedFileName, attachedFilesOf, chatRunsHere } from '../../utils/attachedFiles'
 import { ComposerAttachmentStrip } from './ComposerAttachmentStrip'
 import {
@@ -226,7 +227,7 @@ import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
 import { type ScheduledMessageView } from './agentChat/scheduledMessages'
 import { WINDOW_STUDIO_NAME } from './agentChat/chatServerHeld'
-import { useShellReach } from './agentChat/shellReach'
+import { chatFileToOpen, useShellReach } from './agentChat/shellReach'
 import { SendTimeTag, type SendAtLimitReset } from '../workspace/agentComposer/schedule/SendTimeEditor'
 import { defaultSendAt, sendTimeWords } from '../workspace/agentComposer/schedule/sendTime'
 import type { ScheduleMenuModel } from '../workspace/agentComposer/schedule/ScheduleMenu'
@@ -4373,16 +4374,19 @@ function ConversationChatBodyAt({
   // SSH machine's or a WSL distribution's), in a window that reads a file's
   // path. A paired machine's chat takes them too where that machine takes
   // files: each goes up to it with the message, and the agent reads it there.
+  // A browser tab holds such a file itself until the send (`heldTabFiles.ts`).
   // Anywhere else a file is typed as its path.
+  const runsHere = chatRunsHere(environment)
+  const uploadsFiles = clientSupports('file-uploads')
   const filesEnabled =
     ready &&
-    ((shellReach.dragPaths && chatRunsHere(environment)) ||
-      (clientSupports('drag-paths') && transport.capabilities.attachFiles))
+    ((shellReach.dragPaths && runsHere) ||
+      ((clientSupports('drag-paths') || (uploadsFiles && !runsHere)) && transport.capabilities.attachFiles))
   // A browser has no path to give: it sends a file up to the server that the
   // page came from, which answers where it saved it. The agent of a chat that
   // runs there reads that path, so any file can be attached, whether or not
   // the agent reads images.
-  const uploadsEnabled = ready && !filesEnabled && clientSupports('file-uploads') && chatRunsHere(environment)
+  const uploadsEnabled = ready && !filesEnabled && uploadsFiles && runsHere
   const attachEnabled = imagesEnabled || filesEnabled || uploadsEnabled
 
   // The inventory is the window's own Studio's, for the chat's folder on any
@@ -4581,13 +4585,13 @@ function ConversationChatBodyAt({
   )
   const contextPicker = useComposerContextPicker({
     workspaceRoot,
+    // Another machine's chat has no folder here, but the files opened from it
+    // are remembered, each under its machine's own spelling.
+    visitedRoot: workspaceRoot ?? (chatFolder ? chatFileToOpen(chatFolder, shellReach, environment.route) : null),
     draft,
     caret: menuCaret,
     // The type-ahead reads this machine's inventory, and a remote chat's that
     // machine's, as its "+" does.
-    // Another machine's chat has no folder here, but the files opened from it
-    // are remembered, each under its machine's own spelling.
-    visitedRoot: workspaceRoot ?? (chatFolder ? chatFileToOpen(chatFolder, shellReach, environment.route) : null),
     skillsEnabled: supportsSkills,
     remoteSkills: pairedSkills,
     // A file mention names a file in the chat's folder: on this machine's
@@ -4695,9 +4699,14 @@ function ConversationChatBodyAt({
       detachRecall()
     },
     restore: ({ prompt, images }) => {
+      // A file that this tab holds has no path that an agent could read: it
+      // comes back only into a chat that has it sent up.
+      const files = uploadsFiles && filesEnabled ? prompt.files : prompt.files.filter((path) => !isHeldTabFile(path))
+      if (files.length < prompt.files.length)
+        setActionError(appCopy.panels.agentChatView.attachStashedFilesAgain(prompt.files.length - files.length))
       restoreDraftRef.current({
         text: prompt.text,
-        files: prompt.files,
+        files,
         skills: [],
         mentions: prompt.mentions,
         attachments: images,
@@ -4849,6 +4858,10 @@ function ConversationChatBodyAt({
   const elsewhere = chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' || chatRoute?.kind === 'relay' // chat-locality-allow: Agent settings are this PC's and its distributions'
   const onOpenAgentSettings = elsewhere ? undefined : openAgentSettingsForChat
   const onCompact = operate ? compactFromCard : undefined
+  // A chat that this view only reads (one that moved to another machine) can
+  // still look ready; its composer is gone, and no card may send into it.
+  const onContinue = operate ? continueTurn : undefined
+  const retryDisabled = composerDisabled || !operate
   const chrome: TimelineChrome =
     oldChrome &&
     oldChrome.onOpenAgentSettings === onOpenAgentSettings &&
@@ -4862,10 +4875,6 @@ function ConversationChatBodyAt({
     oldChrome.onRetry === retry &&
     oldChrome.onContinue === onContinue &&
     oldChrome.retryDisabled === retryDisabled &&
-  // A chat that this view only reads (one that moved to another machine) can
-  // still look ready; its composer is gone, and no card may send into it.
-  const onContinue = operate ? continueTurn : undefined
-  const retryDisabled = composerDisabled || !operate
     oldChrome.onSignIn === onSignIn &&
     oldChrome.onOpenPrivacySettings === onOpenPrivacySettings &&
     oldChrome.checkpointsEnabled === (capabilities?.checkpoints === true && !isSubagent) &&
@@ -5138,7 +5147,11 @@ function ConversationChatBodyAt({
     // No path here: a browser uploads them and types the server's paths. One
     // that cannot be is said, even beside images that did attach, so a file
     // never goes missing from a drop or a paste without a word.
-    if (pathless.length > 0)
+    if (pathless.length > 0 && uploadsFiles && !runsHere)
+      // The path that an upload answers is on the tab's own server, which this
+      // chat's agent cannot read.
+      setActionError(appCopy.panels.agentChatView.machineTakesNoFiles(serverName))
+    else if (pathless.length > 0)
       void whileAddingFiles(
         pathless.length,
         pathsForPathlessFiles(pathless).then(({ paths: uploaded, message }) => {
@@ -5159,7 +5172,9 @@ function ConversationChatBodyAt({
         1,
         window.api.attachPastedText(text).then((path) => attachFilePaths([path]), asWords),
       )
-    else if (clientSupports('file-uploads'))
+    else if (filesEnabled && uploadsFiles)
+      attachFilePaths([window.api.attachFile(new File([text], PASTED_TEXT_NAME, { type: 'text/plain' }))])
+    else if (uploadsFiles && runsHere)
       void whileAddingFiles(
         1,
         pathsForPathlessFiles([new File([text], PASTED_TEXT_NAME, { type: 'text/plain' })]).then(({ paths }) =>

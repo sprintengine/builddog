@@ -1790,7 +1790,10 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   `conversation-message-files`, a file attached here by its path is a card, as
   in a local chat: the window reads it (25 MB at most, `readAttachedFile`),
   sends it up on its connection (`uploads.*`, as an attachment), and the send
-  names it, so the agent reads it there by that path. A chat at rest there
+  names it, so the agent reads it there by that path. A browser tab, which is
+  given no path for a file, holds it until the send (`utils/heldTabFiles.ts`)
+  and sends it up the same way; where that machine takes no files, the tab says
+  so and attaches nothing. A chat at rest there
   takes files once a message has woken it, as it takes pictures. A machine
   without one of these leaves that part of the composer as before: no @, the
   `/` menu with BuildDog's commands, a file typed as its path. A message holding

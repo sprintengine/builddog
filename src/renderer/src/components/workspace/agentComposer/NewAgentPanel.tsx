@@ -1712,8 +1712,11 @@ export default function NewAgentPanel({
     if (attached.length > 0) setFiles((current) => [...new Set([...current, ...attached])])
     if (images.length > 0) void attachmentHold.track(attachDroppedFiles(images))
     else setAttachNote(null)
-    // No path here: a browser uploads them and types the server's paths.
-    if (pathless.length > 0) {
+    // No path here: a browser uploads them and types the server's paths. An
+    // agent on another machine cannot read those, so there it says so instead.
+    if (pathless.length > 0 && remoteTarget && clientSupports('file-uploads'))
+      setAttachNote(attachmentHold.refused(panelWords.attachOnceItStarted(remoteMachineName)))
+    else if (pathless.length > 0) {
       setAddingFiles((count) => count + pathless.length)
       void attachmentHold.track(
         pathsForPathlessFiles(pathless).then(({ paths: uploaded, message }) => {
