@@ -20,7 +20,6 @@ export const NOT_PICTURED = {
   'menu:MachineMarkPicker': NO_MACHINE,
   'menu:MachineScopePicker': NO_MACHINE,
   'menu:RemoteProjectPicker': NO_MACHINE,
-  'menu:RemoteTailnetSettingsTab': 'Pairing waits for Tailscale, and the walk’s computer does not run it.',
   'menu:RemoteMcpSection': 'It lists clients that signed in over the tailnet, and the walk has no real one.',
   'menu:ContainerChip': 'It is drawn once a chat has a container, which takes minutes to make.',
   'menu:ResidentRoutines': NO_COMPUTER,

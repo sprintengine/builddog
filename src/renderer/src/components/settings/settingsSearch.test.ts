@@ -64,7 +64,7 @@ test('a setting that moved is found on its new page', () => {
   expect(tabOf(words.chatAppearanceRows.chatTextContrast)).toBe('advanced')
   expect(tabOf(words.runSetupAgainSetting.firstRunSetup)).toBe('advanced')
   expect(tabOf(words.textGenerationSettingsSection.commitAndPullRequestStyle)).toBe('git')
-  expect(tabOf(words.localAppsSettings.localApps)).toBe('remote')
+  expect(tabOf(words.localAppsSettings.pairAnApp)).toBe('remote')
   // The pages that folded in are found where they are now.
   expect(tabOf(words.settledChatsSettingsTab.settleAfterQuietDays)).toBe('chats')
   expect(tabOf(words.logSettingsTab.log)).toBe('advanced')

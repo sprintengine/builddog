@@ -8,12 +8,11 @@ import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
 import { AgentBrowserSettings } from './AgentBrowserSettings'
 import { AgentNotificationsSetting } from './AgentNotificationsSetting'
-import { AutomationServerSettings, McpGatewaySocketSettings } from './AutomationServerSettings'
+import { LocalMcpAccess, McpGatewaySocketSettings } from './AutomationServerSettings'
 import { UpdateEverythingCard } from './UpdateEverythingCard'
 import { VersionControlSections } from './VersionControlSections'
 import { GitHubTokenRow } from './GitHubTokenRow'
 import { BrowsersSettings } from './BrowsersSettings'
-import { LocalAppsSettings } from './LocalAppsSettings'
 import { WslGhSection } from './MachineGhRow'
 import { QuitConfirmationSetting } from './QuitConfirmationSetting'
 import { KeepAwakeSetting } from './KeepAwakeSetting'
@@ -1220,14 +1219,14 @@ export default function SettingsPanel({
           {/* The browsers paired with a web listener: only a web tab's server
               answers for them, and a desktop window has the tailnet's own
               Settings instead, so it does not ask a channel main never serves. */}
-          {clientSupports('tailnet-admin') ? null : <BrowsersSettings />}
-          {clientSupports('tailnet-admin') ? <RemoteTailnetSettingsTab /> : null}
-          {/* The applications paired with Studio's owner socket, and the
-              gateway that local MCP clients reach: both are doors onto this
-              machine's agents, so they sit with everything else that can reach
-              this app. */}
-          {clientSupports('tailnet-admin') ? <LocalAppsSettings /> : null}
-          <AutomationServerSettings />
+          {clientSupports('tailnet-admin') ? (
+            <RemoteTailnetSettingsTab />
+          ) : (
+            <>
+              <BrowsersSettings />
+              <LocalMcpAccess />
+            </>
+          )}
         </div>
       ) : null}
 

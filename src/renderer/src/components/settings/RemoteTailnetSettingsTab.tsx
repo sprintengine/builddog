@@ -10,17 +10,9 @@ import {
 } from '../../../../shared/tailnet'
 import { mergeMachines, type TailnetMachine } from '../../../../shared/tailnet-machines'
 import type { TailnetPeerScan } from '../../../../shared/tailnet-peers'
-import {
-  GhostButton,
-  Input,
-  LinkButton,
-  OutlineButton,
-  PrimaryButton,
-  ScopePill,
-  ScopePillSet,
-  SplitButton,
-  StatusDot,
-} from '../ui'
+import { GhostButton, Input, LinkButton, OutlineButton, PrimaryButton, ScopePill, ScopePillSet, StatusDot } from '../ui'
+import { LinkGlyph } from '../ui/CommonGlyphs'
+import { DevicePhoneGlyph } from '../AppIcons'
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle, SettingToggle } from './SettingsAtoms'
 import { outstandingPairingNote, pairingExpiry, tailnetReadiness } from './tailnetPanelModel'
 import { MachineList, MachineRow } from '../remote/MachineRow'
@@ -31,7 +23,11 @@ import { GRANT_SCOPES, toggleScope } from '../remote/scopePickerModel'
 import { PairRequestCard } from '../remote/PairRequestCard'
 import { OutboundPairRequestCard } from '../remote/OutboundPairRequestCard'
 import { requestIsFor } from '../remote/machineRowModel'
-import { RemoteMcpSection } from './RemoteMcpSection'
+import { AccessList } from './AccessList'
+import { ConnectMcpClient } from './AutomationServerSettings'
+import { useLocalApps } from './LocalAppsSettings'
+import { useMcpHttpClients } from './McpHttpSettings'
+import { McpClientRow, ResetRegistrationsRow, TailnetMcpRows } from './RemoteMcpSection'
 import { useTailnetPresence } from '../workspace/topbar/useTailnetPresence'
 import { hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
@@ -47,8 +43,8 @@ import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { plainError, type PlainError } from '../../utils/plainError'
 import { reportDone } from '../../utils/reportFailure'
 
-// Settings → Remote: one switch and one list of
-// machines.
+// Settings → Remote: one switch, one list of who has access, the machines
+// that could, and what to give an MCP client.
 //
 // What this replaced was four sections that were really one question. "This
 // machine" printed a tailnet address, a port and an endpoint nobody types;
@@ -60,8 +56,9 @@ import { reportDone } from '../../utils/reportFailure'
 // a bare scope count with no way to see it or change it.
 //
 // So: `mergeMachines` folds the three sources into one row per Tailscale node,
-// the scan runs by itself, and the scope set is the one link on the row. The
-// only remaining chrome is the split button that starts a pairing.
+// the scan runs by itself, and the scope set is the one link on the row. A
+// machine that is let in is a row of the list of who has access (AccessList),
+// with the apps and MCP clients that are; the others are under it, to pair.
 //
 // Everything here is the Studio protocol's `tailnet.*` and `mesh.*`, and what
 // lets someone in is served to Studio's own desktop windows only. The matching
@@ -186,8 +183,8 @@ export function RemoteTailnetSettingsTab() {
         // Only used when the scan produced no self row — Tailscale absent or
         // down — so the tab still says which machine you are sitting at.
         self: { name: appCopy.settings.remoteTailnetSettingsTab.thisMachine, os: hostPlatform() },
-        // MCP clients are programs, not machines: they are listed in their own
-        // section below, and several may sign in from one laptop.
+        // MCP clients are programs, not machines: each has a row of its own
+        // in the list of who has access, and several may sign in from one laptop.
         devices: (status?.devices ?? []).filter((device) => device.origin.kind !== 'oauth'),
         connections: presence.mesh,
         peers: scan?.peers ?? [],
@@ -384,6 +381,8 @@ export function RemoteTailnetSettingsTab() {
   }
 
   const pairing = offer ?? outstandingPairing
+  const localApps = useLocalApps()
+  const httpClients = useMcpHttpClients()
 
   // Each request this machine is waiting on, drawn under the row of the
   // machine it asked: the code is typed over there, so it belongs beside that
@@ -399,6 +398,35 @@ export function RemoteTailnetSettingsTab() {
         (machine) => !machine.isSelf && requestIsFor(request, machine, scan ? peerAddressOf(machine, scan) : null),
       ),
   )
+
+  const allowedIn = machines.filter((machine) => machine.inbound !== null)
+  // This one, those it could pair with, and any that only let it in.
+  const others = machines.filter((machine) => machine.inbound === null)
+  const mcpDevices = (status?.devices ?? []).filter((device) => device.origin.kind === 'oauth')
+  // Nothing can be paired with no tailnet to pair over, and the card above says how to get on one.
+  const cannotPair = offTailnet
+    ? { held: words.needsTailscale }
+    : readiness.state === 'loading'
+      ? { held: appCopy.actions.checking }
+      : {}
+  const machineRow = (machine: TailnetMachine) => {
+    const waiting = machine.isSelf ? null : requestFor(machine)
+    return (
+      <MachineRow
+        key={machine.key}
+        machine={machine}
+        now={now}
+        busy={action.busy(`machine:${machine.key}`)}
+        waiting={waiting ? <OutboundPairRequestCard request={waiting} now={now} variant="row" /> : null}
+        onPair={(target) =>
+          void startPairing(pairablePeers.find((peer) => peer.machineName === target.name) ?? { kind: 'code' })
+        }
+        onRevoke={(target) => void forgetMachine(target)}
+        onGrant={grantFamilies}
+        onOperate={setOperate}
+      />
+    )
+  }
 
   return (
     <div className="space-y-5">
@@ -448,54 +476,72 @@ export function RemoteTailnetSettingsTab() {
         ) : null}
       </SettingCard>
 
-      <section className="space-y-2">
+      {pairRequests.length > 0 ? (
+        <section>
+          <SettingsSectionTitle className="mb-1.5" count={pairRequests.length}>
+            {appCopy.settings.remoteTailnetSettingsTab.waitingToBeAnswered}
+          </SettingsSectionTitle>
+          <SettingCard>
+            {pairRequests.map((request) => (
+              <PairRequestCard key={request.id} request={request} now={now} variant="flush" />
+            ))}
+          </SettingCard>
+        </section>
+      ) : null}
+
+      <AccessList
+        sources={[
+          {
+            rows: [
+              ...allowedIn.map(machineRow),
+              ...mcpDevices.map((device) => (
+                <McpClientRow
+                  key={`mcp-${device.id}`}
+                  device={device}
+                  now={now}
+                  busy={action.busy(`client:${device.id}`)}
+                  onRevoke={() => void revokeClient(device)}
+                  onUpdateScopes={(scopes) => changeScopes(device.id, device.name, `client:${device.id}`, scopes)}
+                />
+              )),
+            ],
+            add: [
+              {
+                id: 'device',
+                label: words.pairADevice,
+                icon: <DevicePhoneGlyph className="icon-sm" />,
+                // A machine to ask comes first: asking needs nothing carried
+                // between the two machines. The link is the fallback.
+                onSelect: () => void startPairing(pairablePeers[0] ?? { kind: 'code' }),
+                ...cannotPair,
+              },
+              {
+                id: 'paste',
+                label: words.pasteAPairingLink,
+                icon: <LinkGlyph className="icon-sm" />,
+                onSelect: () => setPasteOpen(true),
+                ...cannotPair,
+              },
+            ],
+          },
+          localApps,
+          httpClients,
+        ]}
+      >
         {pairing ? (
           <>
-            {/* The header swaps rather than a second section appearing: the
-                code IS what the Machines header is doing right now, and Cancel
-                belongs where the action that started it stood. */}
             <SettingsSectionTitle
               action={
                 <GhostButton size="xs" onClick={cancelPairing} busy={action.busy('cancel-pairing')}>
-                  {appCopy.settings.remoteTailnetSettingsTab.cancel}
+                  {words.cancel}
                 </GhostButton>
               }
             >
-              {appCopy.settings.remoteTailnetSettingsTab.pairADevice}
+              {words.pairADevice}
             </SettingsSectionTitle>
             <PairingCodeCard offer={offer} pairing={outstandingPairing} now={now} />
           </>
-        ) : (
-          <SettingsSectionTitle
-            count={machines.length}
-            action={
-              <SplitButton
-                label={appCopy.settings.remoteTailnetSettingsTab.pairADevice}
-                primaryAriaLabel={appCopy.settings.remoteTailnetSettingsTab.pairADevice}
-                menuAriaLabel={appCopy.settings.remoteTailnetSettingsTab.moreWaysToPair}
-                // One row, and it still earns the caret: "Paste a pairing link"
-                // is another ROUTE to the same pairing, never another target,
-                // so it can never become the primary (split-button, 2026-09-10).
-                menuKind="alternatives"
-                items={[
-                  {
-                    id: 'paste',
-                    label: appCopy.settings.remoteTailnetSettingsTab.pasteAPairingLink,
-                    onSelect: () => setPasteOpen(true),
-                  },
-                ]}
-                // A machine to ask comes first: asking needs nothing carried
-                // between the two machines. The link is the fallback.
-                onPrimary={() => void startPairing(pairablePeers[0] ?? { kind: 'code' })}
-                // Nothing can be paired with no tailnet to pair over, and the row above says how to get on one.
-                disabled={offTailnet || readiness.state === 'loading'}
-              />
-            }
-          >
-            {appCopy.settings.remoteTailnetSettingsTab.machines}
-          </SettingsSectionTitle>
-        )}
-
+        ) : null}
         {pasteOpen && !pairing ? (
           <div className="flex items-center gap-2">
             <Input
@@ -524,6 +570,19 @@ export function RemoteTailnetSettingsTab() {
           </div>
         ) : null}
 
+        {waitingRevokes.map((revoke) => (
+          <p key={revoke.id} className="text-body leading-5 text-[color:var(--text-muted)]">
+            {appCopy.settings.remoteTailnetSettingsTab.revokedOn(
+              revoke.name,
+              revoke.machines.filter((machine) => machine.held).map((machine) => machine.name),
+              revoke.machines.filter((machine) => !machine.held).map((machine) => machine.name),
+            )}
+          </p>
+        ))}
+      </AccessList>
+
+      <section className="space-y-2">
+        <SettingsSectionTitle count={others.length}>{words.machines}</SettingsSectionTitle>
         {/* A failed scan still leaves rows — this machine, and every machine
             already paired — so the reason cannot wait for an empty list. Shown
             that way, a scan that broke read exactly like a tailnet with no
@@ -537,39 +596,7 @@ export function RemoteTailnetSettingsTab() {
           </p>
         ) : null}
 
-        {machines.length > 0 ? (
-          <MachineList ariaLabel={appCopy.settings.remoteTailnetSettingsTab.machines}>
-            {machines.map((machine) => {
-              const waiting = machine.isSelf ? null : requestFor(machine)
-              return (
-                <MachineRow
-                  key={machine.key}
-                  machine={machine}
-                  now={now}
-                  busy={action.busy(`machine:${machine.key}`)}
-                  waiting={waiting ? <OutboundPairRequestCard request={waiting} now={now} variant="row" /> : null}
-                  onPair={(target) =>
-                    void startPairing(
-                      pairablePeers.find((peer) => peer.machineName === target.name) ?? { kind: 'code' },
-                    )
-                  }
-                  onRevoke={(target) => void forgetMachine(target)}
-                  onGrant={grantFamilies}
-                  onOperate={setOperate}
-                />
-              )
-            })}
-          </MachineList>
-        ) : null}
-        {waitingRevokes.map((revoke) => (
-          <p key={revoke.id} className="text-body leading-5 text-[color:var(--text-muted)]">
-            {appCopy.settings.remoteTailnetSettingsTab.revokedOn(
-              revoke.name,
-              revoke.machines.filter((machine) => machine.held).map((machine) => machine.name),
-              revoke.machines.filter((machine) => !machine.held).map((machine) => machine.name),
-            )}
-          </p>
-        ))}
+        {others.length > 0 ? <MachineList ariaLabel={words.machines}>{others.map(machineRow)}</MachineList> : null}
         {machines.length > 0 ? null : (
           <p className="text-body leading-5 text-[color:var(--text-muted)]">
             {scan?.unavailableReason ?? appCopy.settings.remoteTailnetSettingsTab.noMachinesYet}
@@ -577,28 +604,11 @@ export function RemoteTailnetSettingsTab() {
         )}
       </section>
 
-      <RemoteMcpSection
-        status={status}
-        now={now}
-        busy={action.busy}
-        onSetHttps={setHttps}
-        onResetRegistrations={resetRegistrations}
-        onRevoke={(device) => void revokeClient(device)}
-        onUpdateScopes={(device, scopes) => changeScopes(device.id, device.name, `client:${device.id}`, scopes)}
+      <ConnectMcpClient
+        tailnet={<TailnetMcpRows status={status} busy={action.busy('https')} onSetHttps={setHttps} />}
+        address={httpClients.address}
+        last={status?.running ? <ResetRegistrationsRow onReset={resetRegistrations} /> : null}
       />
-
-      {pairRequests.length > 0 ? (
-        <section>
-          <SettingsSectionTitle className="mb-1.5" count={pairRequests.length}>
-            {appCopy.settings.remoteTailnetSettingsTab.waitingToBeAnswered}
-          </SettingsSectionTitle>
-          <SettingCard>
-            {pairRequests.map((request) => (
-              <PairRequestCard key={request.id} request={request} now={now} variant="flush" />
-            ))}
-          </SettingCard>
-        </section>
-      ) : null}
 
       {unplacedRequests.length > 0 ? (
         <section>

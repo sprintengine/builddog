@@ -7,7 +7,7 @@ import { test } from 'vitest'
 
 import type { TailnetDevice, TailnetPairRequest, TailnetRemoteStatus, TailnetScope } from '../../../../shared/tailnet'
 import { PairRequestCard } from '../remote/PairRequestCard'
-import { RemoteMcpSection } from './RemoteMcpSection'
+import { McpClientRow, ResetRegistrationsRow, TailnetMcpRows } from './RemoteMcpSection'
 import { mcpHttpsHelp, mcpUrlHelp, signInEnds } from './tailnetPanelModel'
 
 // Settings › Remote's MCP section and the sign-in card, mounted: the URL a
@@ -109,44 +109,42 @@ function buttonNamed(host: HTMLElement, name: RegExp): HTMLButtonElement | null 
   )
 }
 
-test('the section shows the URL to give a client and lists the clients let in, and only those', async () => {
-  const calls = {
-    reset: [] as boolean[],
-    https: [] as boolean[],
-    revoked: [] as string[],
-    scopes: [] as Array<[string, TailnetScope[]]>,
-  }
+test('the address to give a client is there to copy, with its secure address and a way to forget earlier clients', async () => {
+  const calls = { reset: 0, https: [] as boolean[] }
   const { host, unmount } = await mount(
-    <RemoteMcpSection
-      status={STATUS}
-      now={NOW}
-      busy={() => false}
-      onSetHttps={(next) => calls.https.push(next)}
-      onResetRegistrations={() => calls.reset.push(true)}
-      onRevoke={(device) => calls.revoked.push(device.id)}
-      onUpdateScopes={(device, scopes) => calls.scopes.push([device.id, scopes])}
-    />,
+    <>
+      <TailnetMcpRows status={STATUS} busy={false} onSetHttps={(next) => calls.https.push(next)} />
+      <ResetRegistrationsRow onReset={() => (calls.reset += 1)} />
+    </>,
   )
   try {
     assert.match(host.textContent ?? '', /https:\/\/mac-mini\.example\.ts\.net\/tailnet\/v1\/mcp/u)
-    assert.ok(buttonNamed(host, /Copy the MCP URL/u), 'the URL has a copy button')
-    const rows = [...host.querySelectorAll('[data-mcp-client]')]
-    assert.deepEqual(
-      rows.map((row) => row.getAttribute('data-mcp-client')),
-      ['tnd_oauth'],
-      'a paired phone is a machine, not an MCP client',
-    )
-    assert.match(rows[0]!.textContent ?? '', /On dev-macbook-air\.example\.ts\.net/u)
-    assert.match(rows[0]!.textContent ?? '', /2 permissions/u)
-    assert.match(rows[0]!.textContent ?? '', /Ends in 28 days/u)
-    await act(async () => buttonNamed(rows[0] as HTMLElement, /^Revoke$/u)!.click())
-    assert.deepEqual(calls.revoked, ['tnd_oauth'])
+    assert.ok(buttonNamed(host, /Copy the address/u), 'the URL has a copy button')
     const httpsSwitch = host.querySelector('[role="switch"]') as HTMLButtonElement
     assert.equal(httpsSwitch.getAttribute('aria-checked'), 'true')
     await act(async () => httpsSwitch.click())
     assert.deepEqual(calls.https, [false])
-    await act(async () => buttonNamed(host, /^Reset$/u)!.click())
-    assert.deepEqual(calls.reset, [true])
+    await act(async () => buttonNamed(host, /^Forget$/u)!.click())
+    assert.equal(calls.reset, 1)
+  } finally {
+    unmount()
+  }
+})
+
+test('a client that signed in says what it may do, where it is, when it ends, and is removed on its row', async () => {
+  let removed = 0
+  const { host, unmount } = await mount(
+    <McpClientRow device={CLIENT} now={NOW} busy={false} onRevoke={() => (removed += 1)} onUpdateScopes={() => {}} />,
+  )
+  try {
+    const text = host.querySelector('[data-mcp-client="tnd_oauth"]')?.textContent ?? ''
+    assert.match(text, /Can read your chats and see your projects and files/u)
+    assert.match(text, /on dev-macbook-air\.example\.ts\.net/u)
+    assert.match(text, /2 permissions/u)
+    assert.match(text, /Ends in 28 days/u)
+    assert.match(text, /last seen 2m ago/u)
+    await act(async () => buttonNamed(host, /^Remove access for Claude Code \(studio\)$/u)!.click())
+    assert.equal(removed, 1)
   } finally {
     unmount()
   }
@@ -156,7 +154,7 @@ test('the help lines say what each state means', () => {
   assert.equal(mcpUrlHelp(STATUS.mcp!), null)
   assert.match(
     mcpUrlHelp({ ...STATUS.mcp!, https: { enabled: false, state: 'off', origin: null, message: null } }) ?? '',
-    /Most MCP clients need HTTPS to sign in, so turn it on below\./u,
+    /Most MCP clients need the secure address to sign in, so turn it on below\./u,
   )
   assert.match(mcpUrlHelp(null) ?? '', /Turn on remote control/u)
   assert.match(
