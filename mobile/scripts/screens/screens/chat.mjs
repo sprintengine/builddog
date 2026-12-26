@@ -66,6 +66,19 @@ export default [
     },
     shows: 'Show full message',
   },
+  { name: 'chat-offline', group, path, env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'offline' }, shows: 'Try now' },
+  {
+    name: 'chat-asking-refused',
+    group,
+    path,
+    env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'plan-refused' },
+    opens: 'Permission needed',
+    run: async (phone) => {
+      await phone.tap('Next request')
+      await phone.tap('Approve plan')
+    },
+    shows: /The agent stopped before/,
+  },
   { name: 'chat-settled', group, path, env: settled, shows: 'View changed files' },
   { name: 'chat-asking', group, path, env: asking, shows: 'Permission needed' },
   { name: 'chat-asking-next', group, path, env: asking, opens: 'Permission needed', run: (phone) => phone.tap('Next request'), shows: '2 / 2' },

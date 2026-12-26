@@ -38,7 +38,7 @@ export default [
     path: '/pairing',
     opens: 'Pair this phone',
     run: (phone) => phone.type('Pairing link', 'https://example.com'),
-    shows: 'Pair phone',
+    shows: 'Pairing link',
   },
   {
     name: 'pairing-confirm',
@@ -74,7 +74,7 @@ export default [
     keychain: paired(desktop({ status: 'revoked' })),
     covers: ['Settings'],
     opens: 'Pair again',
-    run: (phone) => phone.tap('Connection details'),
+    run: (phone) => phone.tap('Settings'),
     shows: 'Appearance',
   },
 ]

@@ -46,4 +46,15 @@ export default [
   { name: 'choose-folder-refused', group, path: `/folder/dev_verify/MBP-M3/start/${encodeURIComponent('/Users/dev/private')}`, shows: 'That folder cannot be read.' },
   { name: 'new-project', group, path: '/new-project/dev_verify/MBP-M3', covers: ['NewProject'], shows: 'Create' },
   { name: 'git-import', group, path: '/git-import/dev_verify/MBP-M3', covers: ['GitImport'], shows: 'acme/website' },
+  { name: 'git-import-failed', group, path: '/git-import/dev_verify/MBP-M3', env: { EXPO_PUBLIC_VERIFY_GITHUB: 'failed' }, shows: 'Try again' },
+  { name: 'git-import-signed-out', group, path: '/git-import/dev_verify/MBP-M3', env: { EXPO_PUBLIC_VERIFY_GITHUB: 'signed-out' }, shows: 'Sign in to GitHub on MBP-M3' },
+  {
+    name: 'git-import-sign-in',
+    group,
+    path: '/git-import/dev_verify/MBP-M3',
+    env: { EXPO_PUBLIC_VERIFY_GITHUB: 'signed-out' },
+    opens: 'Sign in to GitHub on MBP-M3',
+    run: (phone) => phone.tap('Sign in to GitHub on MBP-M3'),
+    shows: 'ABCD-1234',
+  },
 ]

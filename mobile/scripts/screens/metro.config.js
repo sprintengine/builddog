@@ -16,6 +16,7 @@ const STAND_INS = {
   "expo-camera": standIn("camera"),
   "expo-file-system": standIn("fileSystem"),
   "expo-file-system/legacy": standIn("fileSystemLegacy"),
+  "expo-image-picker": standIn("imagePicker"),
   "expo-secure-store": standIn("secureStore"),
   "react-native-webview": standIn("webView"),
   // Babel turns the app's `import { Appearance } from "react-native"` into this path.

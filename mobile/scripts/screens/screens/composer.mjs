@@ -13,6 +13,26 @@ export default [
   },
   open('composer-options', 'Options', 'Choose photos'),
   {
+    name: 'composer-uploads',
+    ...from,
+    env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'uploads' },
+    run: async (phone) => {
+      await phone.tap('Options')
+      await phone.tap('Choose photos')
+    },
+    shows: /wasn’t added/,
+  },
+  {
+    name: 'composer-no-camera',
+    ...from,
+    env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'uploads' },
+    run: async (phone) => {
+      await phone.tap('Options')
+      await phone.tap('Take a photo')
+    },
+    shows: 'Open Settings',
+  },
+  {
     name: 'composer-all-actions',
     ...from,
     run: async (phone) => {
