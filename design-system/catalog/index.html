@@ -14451,9 +14451,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
 }
-.ds-surface-stage .setup-hub-tile:first-child {
-  grid-column: span 2;
-}
 .ds-surface-stage .setup-hub-summary {
   font-size: var(--sem-font-size-meta);
   color: var(--text-muted);
@@ -15618,6 +15615,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .monaco-reduce-motion .monaco-switch-thumb {
   transition: none;
 }
+.ds-surface-stage .monaco-editor .git-conflict-block {
+  background-color: var(--tone-warn-soft);
+}
 .ds-surface-stage .monaco-editor .agent-reveal-range {
   animation: agent-reveal-range var(--motion-pulse) var(--motion-ease) forwards;
 }
@@ -15748,6 +15748,22 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+.ds-surface-stage .quiet-enter {
+  animation: toast-enter var(--motion-normal) var(--motion-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+.ds-surface-stage .quiet-enter {
+    animation: none;
+  }
+}
+.ds-surface-stage .find-bar-enter {
+  animation: popover-enter var(--motion-normal) var(--motion-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+.ds-surface-stage .find-bar-enter {
+    animation: none;
   }
 }
 .ds-surface-stage .toast-enter {
@@ -16847,6 +16863,15 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   right: 0;
   width: var(--band-notch-right, 0px);
   border-bottom-left-radius: var(--shell-card-radius);
+}
+.ds-surface-stage .transcript-under-band::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  height: var(--band-clearance, 0px);
+  background: linear-gradient(to bottom, var(--agent-surface) 40%, transparent);
+  pointer-events: none;
 }
 .ds-surface-stage .band-clear:has(.xterm):not(:has([data-chat-composer])) {
   background-color: var(--terminal-bg);
