@@ -49,7 +49,7 @@ test("the permission presets are the desktop's four, in its menu's order", () =>
 test("Manual and Auto are offered only where the desktop runs them, and only what the CLI lists", () => {
   const ids = (input) => offeredPermissionPresets(input).map((entry) => entry.id);
   // A desktop without `conversation-permission-modes` reads Manual and Auto as
-  // No flag: offering them there would promise a mode the chat never runs.
+  // Own settings: offering them there would promise a mode the chat never runs.
   assert.deepEqual(ids({ fourPresets: false }), ["bypass", "none"]);
   assert.deepEqual(ids({ fourPresets: false, listed: ["manual", "auto"] }), ["bypass", "none"]);
   assert.deepEqual(ids({ fourPresets: true }), ["manual", "auto", "bypass", "none"]);
@@ -197,7 +197,7 @@ test("New's Worktree switch opens where the project's New chat last left it on t
   assert.equal(rememberedWorktreeOn({ ok: true, data: { worktree: "no" } }), true);
 });
 
-test("an agent that the person added offers No flag and Bypass, before the desktop has listed anything for the chat", () => {
+test("an agent that the person added offers Own settings and Bypass, before the desktop has listed anything for the chat", () => {
   const ids = offeredPermissionPresets({ fourPresets: true, cli: "acp-tiny" }).map((entry) => entry.id);
   assert.deepEqual(ids, ["bypass", "none"]);
 });
