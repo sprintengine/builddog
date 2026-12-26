@@ -18724,6 +18724,9 @@ export const en = {
       showHiddenFolders: 'Show hidden folders',
       cancel: 'Cancel',
       chooseThisFolder: 'Choose this folder',
+      loadingFolders: 'Loading folders…',
+      upTo: (folder: string) => `Up to ${folder}`,
+      tryAgain: 'Try again',
     },
     // src/renderer/src/web/webBuildWatch.ts
     webBuildWatch: {
@@ -18739,16 +18742,19 @@ export const en = {
     pair: {
       // src/renderer/src/web/pair/pairPage.ts
       pairPage: {
-        waitingForBuildDogToLet: 'Waiting for BuildDog to let this browser in…',
+        waitingForBuildDogToLet: 'Waiting for the code…',
+        typeThisCode: 'Type this code in BuildDog, and this page opens it.',
+        askAndTypeTheCode: 'Ask here, then type the code you get in a browser that is already paired.',
+        cannotReachTryingAgain: 'Can’t reach BuildDog. Trying again…',
+        timeLeft: (minutes: number, seconds: number) => `${minutes}:${String(seconds).padStart(2, '0')} left`,
         pairedOpeningBuildDog: 'Paired. Opening BuildDog…',
-        buildDogDeclinedThisBrowser: 'BuildDog declined this browser.',
-        theRequestExpiredAskAgain: 'The request expired. Ask again.',
-        buildDogDidNotTakeThe: 'BuildDog didn’t accept the request.',
-        buildDogCouldNotBeReached: 'This browser couldn’t reach BuildDog.',
-        thisBrowserIsNotPaired: 'This browser is not paired with BuildDog yet.',
+        buildDogDeclinedThisBrowser: 'This browser was turned down. You can ask again.',
+        theRequestExpiredAskAgain: 'The code ran out of time. Ask again.',
+        buildDogDidNotTakeThe: 'BuildDog didn’t accept the request. Try again.',
+        buildDogCouldNotBeReached: 'Can’t reach BuildDog. Check that it’s still running, then ask again.',
         pairingThisBrowser: 'Pairing this browser…',
-        thisPairingLinkWasUsed: 'This pairing link was used or has expired.',
-        buildDogCouldNotBeReached2: 'This browser couldn’t reach BuildDog. Check that it’s still running.',
+        thisPairingLinkWasUsed: 'This pairing link was used already, or ran out of time. Ask for a code instead.',
+        buildDogCouldNotBeReached2: 'Can’t reach BuildDog. Check that it’s still running, then open the link again.',
       },
     },
     // src/renderer/src/web/unsupported.ts
@@ -18997,7 +19003,7 @@ export const en = {
           "This window can't start a chat there. Start it from the main window, or pick a terminal agent.",
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
-        orStartWithoutAProject: 'or start without a project',
+        orStartWithoutAProject: 'or without a project',
         cancel: 'Cancel',
         whatShouldYourExtensionDo: 'What should your extension do?',
         noAgentCLIOnThis: 'No agent on this machine can run as a chat.',

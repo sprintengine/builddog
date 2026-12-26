@@ -93,8 +93,6 @@ export async function openFolderDialog(tab) {
   await tab.click('Choose a project')
   await tab.page.getByRole('menuitem', { name: 'Open a folder…' }).click()
   const dialog = tab.page.getByRole('dialog', { name: 'Choose a folder' })
-  // The first folder that it lists replaces what was typed before it came.
-  await tab.waitFor(dialog.getByRole('button', { name: '..' }))
   await dialog.getByRole('textbox', { name: 'Folder path' }).fill(tab.world.project)
   await tab.press('Enter')
   await tab.waitFor(dialog.getByRole('button', { name: 'src' }))

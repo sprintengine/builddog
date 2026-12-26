@@ -2,7 +2,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto'
 
 import { hashSecret, secretsMatch } from '../../main/automation/tailnet/secret-hash'
 import type { WebRoute, WebSession, WebSessionStore } from './web-sessions'
-import { browserNameFromUserAgent } from './web-sessions'
+import { browserNameFromUserAgent } from '../../shared/browser-name'
 import { copy } from '../../shared/copy'
 
 // Pairing a browser by approval (phase 9 spec, 6.2): a browser on another

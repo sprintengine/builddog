@@ -33,8 +33,9 @@ export default [
     show: async (tab) => {
       await tab.page.getByLabel('Name this browser').fill('Android phone')
       await tab.click('Ask to pair')
-      // The digits are new every time, so they keep their place and are not drawn.
-      await tab.page.locator('#pair-digits').evaluate((digits) => digits.setAttribute('data-screen-age', ''))
+      // The digits and the time left are new every time, so they keep their place and are not drawn.
+      for (const part of ['#pair-digits', '#pair-left'])
+        await tab.page.locator(part).evaluate((line) => line.setAttribute('data-screen-age', ''))
     },
   }),
   web({ name: 'web-new-chat', open: { empty: true }, show: (tab) => tab.waitFor(tab.button('Choose a project')) }),
