@@ -19,7 +19,7 @@ const Stack = createNativeStackNavigator<GateStackParamList>();
  *
  * Settings' own screens are mounted here too, and deliberately: a phone whose
  * only desktop went offline is exactly the phone that needs the desktop
- * screen's endpoint, its last-seen and its Forget button.
+ * screen's endpoint, its last-seen and its Remove button.
  */
 export function GateNavigator() {
   const reducedMotion = useReducedMotion();

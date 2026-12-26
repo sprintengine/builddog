@@ -26,14 +26,14 @@ import { copy } from "../../../../src/shared/copy";
  *
  * How it stands and what can be done come first; the address, the version and
  * the grant, which only a bug report needs, wait behind Details for support.
- * Forgetting asks first: getting back needs a new code from the desktop.
+ * Removing it asks first: getting back needs a new code from the desktop.
  */
 export function DesktopDetailScreen({
   session,
   isActive,
   onBack,
   onStartPairing,
-  onForget,
+  onRemove,
   onSelect,
   onRename,
 }: {
@@ -45,7 +45,7 @@ export function DesktopDetailScreen({
    * Removes it from this phone. The desktop takes no revoke from a phone: its
    * own Settings ends the pairing there.
    */
-  onForget: () => void;
+  onRemove: () => void;
   onSelect: () => void;
   /** Renames it on this phone only; nothing is sent to the desktop. */
   onRename: (name: string) => void;
@@ -54,7 +54,7 @@ export function DesktopDetailScreen({
   const contentStyle = useListContentStyle();
   const words = copy.phone.settings.desktopDetailScreen;
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [forgetting, setForgetting] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const handoff = useSheetHandoff();
 
   if (!session) {
@@ -130,20 +130,20 @@ export function DesktopDetailScreen({
         </Card>
 
         <View style={styles.actions}>
-          <PrimaryButton label={words.forgetThisDesktop} onPress={() => setForgetting(true)} variant="danger" />
+          <PrimaryButton label={words.removeThisDesktop} onPress={() => setRemoving(true)} variant="danger" />
         </View>
       </ScrollView>
       <ConfirmSheet
         body={words.removesThisDesktopFromThis}
-        confirm={words.forget}
-        onCancel={() => setForgetting(false)}
+        confirm={words.remove}
+        onCancel={() => setRemoving(false)}
         onConfirm={() => {
-          setForgetting(false);
-          handoff.after(onForget);
+          setRemoving(false);
+          handoff.after(onRemove);
         }}
         onDismiss={handoff.onDismiss}
-        title={words.forgetQuestion(session.desktopName)}
-        visible={forgetting}
+        title={words.removeQuestion(session.desktopName)}
+        visible={removing}
       />
     </ScreenFrame>
   );

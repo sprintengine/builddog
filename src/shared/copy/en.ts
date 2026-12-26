@@ -11270,9 +11270,9 @@ export const en = {
         protocol: 'Version and access',
         storage: 'Storage',
         useThisDesktop: 'Use this desktop',
-        forgetThisDesktop: 'Forget this desktop',
-        forgetQuestion: (desktop: string) => `Forget ${desktop}?`,
-        forget: 'Forget',
+        removeThisDesktop: 'Remove this desktop',
+        removeQuestion: (desktop: string) => `Remove ${desktop} from this phone?`,
+        remove: 'Remove',
         removesThisDesktopFromThis:
           'It leaves this phone only, and its chats stay on the desktop. To use it from here again, you’ll need a new code from it.',
         removedThisPhone: (desktop: string) =>

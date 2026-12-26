@@ -8,15 +8,15 @@ export default [
   { name: 'settings', group, path: '/settings', covers: ['SettingsHome'], shows: 'Paired desktops' },
   { name: 'desktops', group, path: '/settings', opens: 'Paired desktops', run: (phone) => phone.tap('Paired desktops'), shows: 'Mac mini' },
   { name: 'desktop', group, path: '/desktop/dev_verify', covers: ['Desktop'], shows: 'Last seen' },
-  { name: 'desktop-end', group, path: '/desktop/dev_verify', opens: 'Last seen', run: (phone) => phone.scrollTo('end'), shows: 'Forget this desktop' },
+  { name: 'desktop-end', group, path: '/desktop/dev_verify', opens: 'Last seen', run: (phone) => phone.scrollTo('end'), shows: 'Remove this desktop' },
   {
-    name: 'desktop-forget',
+    name: 'desktop-remove',
     group,
     path: '/desktop/dev_verify',
     opens: 'Last seen',
     run: async (phone) => {
       await phone.scrollTo('end')
-      await phone.tap('Forget this desktop')
+      await phone.tap('Remove this desktop')
     },
     shows: 'Cancel',
   },
