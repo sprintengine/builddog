@@ -317,7 +317,14 @@ export const ConversationItem = memo(function ConversationItem({
   }
   if (row.kind === "question") return <AnsweredQuestions row={row} />;
   if (row.kind === "plan")
-    return <PlanCard row={row} onOpen={onOpenPlan ? () => onOpenPlan(row.requestId) : undefined} />;
+    return (
+      <PlanCard
+        row={row}
+        onOpen={onOpenPlan ? () => onOpenPlan(row.requestId) : undefined}
+        files={source.files}
+        onLinkBlocked={onLinkBlocked}
+      />
+    );
   // A turn that changed files: how many, and the lines in and out, when the
   // desktop counted them. With a checkpoint the files and their diffs are a
   // screen of their own, pushed over the chat as the agents are; asking needs
@@ -373,7 +380,11 @@ const PLAN_STATUS: Record<"approved" | "denied" | "cancelled", string> = {
 function PlanCard({
   row,
   onOpen,
+  files,
+  onLinkBlocked,
 }: {
+  files?: StepDetailSource["files"];
+  onLinkBlocked: () => void;
   row: Extract<ConversationRow, { kind: "plan" }>;
   onOpen?: () => void;
 }) {
@@ -390,7 +401,7 @@ function PlanCard({
       </View>
       {body ? (
         <View style={styles.planBody}>
-          <MarkdownDocument body={body} variant="chat" onLinkBlocked={() => {}} />
+          <MarkdownDocument body={body} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={row.id} />
           {/* The fade: the opening lines, then the page for the rest. */}
           <View pointerEvents="none" style={styles.fade}>
             {[0.35, 0.7, 0.95].map((opacity) => (

@@ -3,6 +3,7 @@ import { StyleSheet, Text } from "react-native";
 
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import { Screen } from "../../components/Screen";
+import { useToast } from "../../components/Toast";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { typography, type Theme } from "../../theme/tokens";
 import { planBody, planTitle } from "./conversationLogic";
@@ -33,10 +34,11 @@ export function ConversationPlanScreen({
   const live = useLiveConversation(conversation);
   const plan = live?.plans[requestId];
   // Held, so the plan is not parsed again for every delta the chat streams.
-  const setNotice = live?.setNotice;
+  // Said here, over the plan: the chat's own notice is on the screen under it.
+  const { show } = useToast();
   const onLinkBlocked = useCallback(
-    () => setNotice?.(copy.phone.conversations.conversationPlanScreen.thisLinkCannotBeOpened),
-    [setNotice],
+    () => show(copy.phone.conversations.conversationPlanScreen.thisLinkCannotBeOpened, "warn"),
+    [show],
   );
   return (
     <Screen title={(plan && planTitle(plan.plan)) || copy.phone.conversations.conversationPlanScreen.plan} subtitle={live ? <Text numberOfLines={1} style={styles.meta}>{live.effectiveThread.title}</Text> : undefined} onBack={onBack}>
@@ -50,6 +52,8 @@ export function ConversationPlanScreen({
           <MarkdownDocument
             body={planBody(plan.plan) || plan.plan}
             onLinkBlocked={onLinkBlocked}
+            files={live?.files}
+            message={requestId}
           />
         </>
       )}

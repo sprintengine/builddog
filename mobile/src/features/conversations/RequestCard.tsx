@@ -141,7 +141,7 @@ export function PendingCard({
         {onOpenPlan ? null : (
           <View style={styles.planInline}>
             <ScrollView>
-              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={() => {}} />
+              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={pending.id} />
             </ScrollView>
           </View>
         )}
@@ -212,7 +212,7 @@ export function PendingCard({
             return (
               <View key={`${step.index}:${label}`} style={styles.message}>
                 {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
-                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
+                <MarkdownDocument body={label} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={pending.id} />
                 {options.map((option) => {
                   const answer = stringValue(option.label);
                   const selected = (picks[label] ?? []).includes(answer);
