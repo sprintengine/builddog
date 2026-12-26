@@ -201,11 +201,10 @@ test('commandPaletteSearch', async () => {
   // chats in the order the sidebar keeps them — most recently spoken in first —
   // and only a screen's worth of them.
   run('the resting page is the actions, then the chats most recently spoken in, capped', () => {
-    const workspace = (id: string, lastUserMessageAt: number) =>
-      ({ id, lastUserMessageAt, createdAt: 0 }) as unknown as Parameters<typeof composeRestingPage>[1][number]
-    const workspaces = Array.from({ length: RESTING_RECENT_CONVERSATIONS + 3 }, (_, index) =>
-      workspace(`ws-${index}`, index),
-    )
+    const workspaces = Array.from({ length: RESTING_RECENT_CONVERSATIONS + 3 }, (_, index) => ({
+      id: `ws-${index}`,
+      recencyAt: index,
+    }))
     const rows = [
       { id: 'toggle-git', group: 'commands' as const },
       { id: 'new-chat', group: 'actions' as const },
@@ -226,9 +225,9 @@ test('commandPaletteSearch', async () => {
 
   run('a workspace with no switch row is skipped, not blanked', () => {
     const workspaces = [
-      { id: 'hidden', lastUserMessageAt: 9, createdAt: 0 },
-      { id: 'shown', lastUserMessageAt: 1, createdAt: 0 },
-    ] as unknown as Parameters<typeof composeRestingPage>[1]
+      { id: 'hidden', recencyAt: 9 },
+      { id: 'shown', recencyAt: 1 },
+    ]
     const page = composeRestingPage([{ id: workspaceSwitchRowId('shown'), group: 'agents' as const }], workspaces)
     assert.deepEqual(
       page.recent.map((row) => row.id),
