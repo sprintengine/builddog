@@ -116,7 +116,10 @@ export function GroupHeader({
         {title}
       </span>
       {count !== undefined ? (
-        <span className="shrink-0 font-normal tabular-nums text-[color:var(--text-muted)]">{count}</span>
+        // Without the width for both, the count gives way before the name does.
+        <span className="min-w-0 shrink-[1000] truncate font-normal tabular-nums text-[color:var(--text-muted)]">
+          {count}
+        </span>
       ) : null}
       {chip ? <span className="shrink-0">{chip}</span> : null}
 

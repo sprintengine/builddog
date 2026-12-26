@@ -3,6 +3,7 @@ import { renderToStaticMarkup as html } from 'react-dom/server'
 import { expect, test } from 'vitest'
 
 import { Badge } from './Badge'
+import { GroupHeader } from './GroupHeader'
 import { Callout } from './Callout'
 import { CheckRow, DescribedCheckRow } from './CheckRow'
 import { EmptyState } from './EmptyState'
@@ -75,6 +76,10 @@ test('an invalid select has the red edge', () => {
 
 test('long words are cut or kept on one line', () => {
   expect(html(<Badge>Long words</Badge>)).toMatch(/whitespace-nowrap.*<span class="min-w-0 truncate">Long words/)
+  // The count gives way before the name does.
+  expect(
+    html(<GroupHeader title="Changes" count="12 files" expanded onExpandedChange={() => {}} controls="files" />),
+  ).toMatch(/class="min-w-0 shrink-\[1000\] truncate[^"]*">12 files/)
   // Two children, one word: no gap may open inside it.
   expect(html(<Badge>v{2}</Badge>)).toContain('>v2</span>')
   const cell = html(
