@@ -48,6 +48,7 @@ import type { CliAvailability } from '../../shared/electron-api'
 import { compareSemver } from '../../shared/semver'
 import { readProjectInstructions } from './claude-project-instructions'
 import { claudeSlowMcpStart, createSlowMcpServers, mcpServerDigest, mcpServerTimedOut } from './claude-slow-mcp-servers'
+import { startsDraft, writeDraft, type DraftedTool } from './claude-drafted-tools'
 import { keptSchedules, readClaudeSchedules, type ClaudeSchedule } from './claude-schedules'
 import {
   projectCommandsFingerprint,
@@ -3776,6 +3777,9 @@ export function mapSdkMessage(
     // Reply text shown from the stream that no finished message holds yet. A
     // request that dies part way leaves it behind, and the CLI's next attempt
     // writes the reply again from its start (withdrawn, below).
+    // The main chain's tool calls that were announced while Claude writes them,
+    // by call id, until the finished message carries each (claude-drafted-tools.ts).
+    draftedTools?: Map<string, DraftedTool>
     unsettledText?: { turnId: string | undefined; messageId: string | null; text: string; seam: boolean } | null
     // How the session bills, from its init's key source and its account
     // (`reportAccount`): a session that does not bill a plan reports no plan
@@ -3983,6 +3987,38 @@ export function mapSdkMessage(
     state.unsettledText = null
   }
 
+  const drafting = (draft: DraftedTool, input?: Record<string, string>): void => {
+    events.push(
+      eventFor(state, 'tool_started', {
+        turnId: draft.turnId,
+        toolCallId: draft.id,
+        tool: draft.name,
+        toolUseId: draft.id,
+        name: draft.name,
+        kind: inferConversationToolKind(draft.name),
+        ...(input ? { input } : {}),
+        drafting: true,
+      } satisfies ConversationToolStartedPayload),
+    )
+  }
+  // The request ended, or died, with a call half written: it never ran.
+  const stopDraftedTools = (): void => {
+    for (const draft of state.draftedTools?.values() ?? [])
+      // One of a turn that has ended was settled with it.
+      if (draft.turnId === turnId)
+        events.push(
+          eventFor(state, 'tool_output', {
+            turnId: draft.turnId,
+            toolCallId: draft.id,
+            toolUseId: draft.id,
+            output: '',
+            status: 'stopped',
+            isError: false,
+          } satisfies ConversationToolOutputPayload),
+        )
+    state.draftedTools?.clear()
+  }
+
   switch (message.type) {
     // Where the subscription's windows stand, sent whenever that changes. Not
     // a transcript event: the reading is the account's, not the chat's.
@@ -4113,6 +4149,7 @@ export function mapSdkMessage(
       // That is the prompt cache's reading (shared/prompt-cache.ts); the
       // runtime stamps when it goes cold off this event's own time.
       if (streamEvent?.type === 'message_start') {
+        stopDraftedTools()
         state.streamMessageId = readString(asRecord(streamEvent.message)?.id) ?? null
         const requestUsage = asRecord(asRecord(streamEvent.message)?.usage)
         const promptCache = readRequestPromptCache(state, requestUsage)
@@ -4135,6 +4172,23 @@ export function mapSdkMessage(
         if (output !== undefined) state.contextOutputTokens = output
         break
       }
+      if (streamEvent?.type === 'message_stop') {
+        stopDraftedTools()
+        break
+      }
+      if (streamEvent?.type === 'content_block_start') {
+        const block = asRecord(streamEvent.content_block)
+        const id = readString(block?.id)
+        const name = readString(block?.name)
+        if (turnId && block?.type === 'tool_use' && id && name && startsDraft(name)) {
+          withdrawAbandonedText(state.streamMessageId ?? null)
+          const draft: DraftedTool = { id, name, turnId, written: '' }
+          ;(state.draftedTools ??= new Map()).set(id, draft)
+          drafting(draft)
+          state.textSeam = false
+          break
+        }
+      }
       // Each thinking block is its own thought. Back-to-back blocks arrive as
       // one reasoning run, so a block's start is a paragraph break in it rather
       // than the two running together mid-sentence.
@@ -4149,6 +4203,11 @@ export function mapSdkMessage(
         replyText(delta.text, state.streamMessageId ?? null)
         state.streamedText = true
         state.streamedTextMessageId = state.streamMessageId ?? null
+      } else if (delta.type === 'input_json_delta' && typeof delta.partial_json === 'string') {
+        // Blocks are written one after another, so this is the newest one's.
+        const draft = [...(state.draftedTools?.values() ?? [])].at(-1)
+        const input = draft && writeDraft(draft, delta.partial_json)
+        if (input) drafting(draft, input)
       } else if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string' && delta.thinking) {
         events.push(eventFor(state, 'reasoning_delta', { turnId, text: delta.thinking }))
       }
@@ -4217,6 +4276,7 @@ export function mapSdkMessage(
           state.unsettledText = null
         if (block?.type !== 'tool_use' || typeof block.name !== 'string') continue
         if (!parentToolUseId) withdrawAbandonedText(messageId ?? null)
+        if (typeof block.id === 'string') state.draftedTools?.delete(block.id)
         if (block.name === 'Read' && typeof block.id === 'string')
           (state.fileReadToolUseIds ??= new Set()).add(block.id)
         const toolInput = asRecord(block.input) ?? {}
@@ -4388,6 +4448,8 @@ export function mapSdkMessage(
       break
     }
     case 'result': {
+      // The turn's end settles whatever step it left open.
+      state.draftedTools?.clear()
       // A result that answers a local command repeats its output: the one
       // report left when the CLI sent it no other way.
       if (typeof message.local_command === 'string' && typeof message.result === 'string')

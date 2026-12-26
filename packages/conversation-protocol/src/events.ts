@@ -455,6 +455,14 @@ export type ConversationToolStartedPayload = {
   removedLines?: number
   parentToolUseId?: string
   /**
+   * The agent is still writing the call, so nothing has run and the input is
+   * absent or only its head: the file, or the command's first line. The same
+   * call is reported again without this once it is whole, and closes as
+   * `stopped` when the agent never finishes it. What acts on a call, rather
+   * than shows it, waits for that report.
+   */
+  drafting?: boolean
+  /**
    * Set on the tool call that spawns a subagent. It heads a lane whose rows
    * are the tool calls carrying its `toolCallId` as their `parentToolUseId`;
    * its own `tool_output` closes the lane, so the lane's elapsed time is the

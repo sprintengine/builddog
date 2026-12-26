@@ -14,6 +14,8 @@ export type PresentableTool = {
   /** An MCP tool's own title, and its server's name, where the provider names them. */
   displayTitle?: string
   serverName?: string
+  /** The agent is still writing the call, or never finished it (`drafting` on its start): nothing ran. */
+  drafting?: boolean
 }
 export type ToolPresentation = {
   icon: ConversationToolKind
@@ -136,14 +138,18 @@ export function presentToolItem(
   const kind = presentedToolKind(item)
   const input = fields(safe.input)
   const live = safe.status === 'running'
-  const verb = verbs[kind][live ? 1 : 0]
+  const drafting = safe.drafting === true
+  const verb = drafting ? (live ? 'Writing' : 'Didn’t finish') : verbs[kind][live ? 1 : 0]
   const path = read(input, 'path', 'file_path', 'filePath')
   const legacy =
     typeof safe.summary === 'string'
       ? safe.summary.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: `), '')
       : ''
   let title: string
-  switch (kind) {
+  switch (drafting ? 'draft' : kind) {
+    case 'draft':
+      title = `${verb} ${kind === 'command' ? 'a command' : basename(path) || 'a file'}`
+      break
     case 'command': {
       const command = read(input, 'command', 'cmd') || legacy
       const label = labelCommand?.(command) ?? describeCommand(command).label

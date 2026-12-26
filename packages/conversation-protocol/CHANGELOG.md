@@ -17,6 +17,10 @@
   reads it. A handoff carries `fromMachine` when the chat came from another
   machine, and a message's origin can be `chat-transfer`. A reader built before
   them ignores all three.
+- **`drafting` on a `tool_started`.** The agent is still writing the call, a long
+  file or command above all: nothing has run, and the input is absent or only
+  names the file or the command. The same call is reported again without it once
+  it is whole. A reader built before it shows a running step.
 - **`withdraws` on a `content_delta`.** Text at the reply's end that the event
   takes back before it adds its own: a request died part way, and the next
   attempt writes the reply again. `replyTextAfter` reads both. A reader built

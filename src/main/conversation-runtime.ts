@@ -4001,11 +4001,13 @@ export class ConversationRuntime {
     }
     this.sequences.set(path, stamped.seq!)
     if (stamped.type === 'context_compacted' && session.knowledgeTold) session.knowledgeOwed = session.knowledgeTold
-    if (stamped.type === 'tool_started' && session.knowledge) this.markKnowledgeStep(session, stamped)
+    // A call the agent is still writing is only shown: what a call does is
+    // read, and what it may change is saved, once it is whole.
+    const calls = stamped.type === 'tool_started' && stamped.payload?.drafting !== true
+    if (calls && session.knowledge) this.markKnowledgeStep(session, stamped)
     if (stamped.type === 'user_message' || (stamped.type === 'turn_started' && session.checkpointTurnSeq === null))
       session.checkpointTurnSeq = stamped.seq!
-    if (stamped.type === 'tool_started')
-      await this.captureBeforeTool(session, String(stamped.payload?.name ?? stamped.payload?.tool ?? ''))
+    if (calls) await this.captureBeforeTool(session, String(stamped.payload?.name ?? stamped.payload?.tool ?? ''))
     if (ends && session.checkpointCaptured && session.checkpointTurnSeq) {
       const checkpoint = await this.checkpoints.capture(session, session.checkpointTurnSeq, 'post')
       stamped.payload = {
@@ -4192,6 +4194,7 @@ export class ConversationRuntime {
         status: 'running',
         ...(typeof event.payload?.displayTitle === 'string' ? { displayTitle: event.payload.displayTitle } : {}),
         ...(typeof event.payload?.serverName === 'string' ? { serverName: event.payload.serverName } : {}),
+        ...(event.payload?.drafting === true ? { drafting: true } : {}),
       }).title
     // Summarising the conversation is the step, until the summary lands.
     else if (event.type === 'context_compacting') session.currentToolTitle = copy.main.conversationRuntime.compacting
