@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { LegendListRef } from '@legendapp/list/react'
 
+import type { CommandDispatcherKeyEvent } from '../../../commands/commandDispatcher'
+import { isFindNextKey } from '../../find/FindBar'
 import { revealMatch } from '../../../utils/revealMatch'
 import {
   NO_CHAT_FIND_RESULTS,
@@ -32,6 +34,12 @@ export type ChatFind = {
   findNext: () => void
   findPrevious: () => void
   openFind: () => void
+  /**
+   * Primary+G anywhere in the chat while the bar is open goes to the next
+   * match, as it does in the bar's field: a click on what was found takes the
+   * keyboard out of the field. Whether it took the key.
+   */
+  takeKey: (event: CommandDispatcherKeyEvent) => boolean
   close: () => void
   inputRef: RefObject<HTMLInputElement | null>
 }
@@ -327,6 +335,11 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
       findNext: () => step(1),
       findPrevious: () => step(-1),
       openFind,
+      takeKey: (event) => {
+        if (!open || !isFindNextKey(event)) return false
+        step(1)
+        return true
+      },
       close,
       inputRef,
     }),

@@ -454,7 +454,7 @@ import {
   DICTATE_COMMAND,
   type ChatQuoteMemory,
 } from './agentChat/mountedChatViews'
-import { useChatFind } from './agentChat/useChatFind'
+import { useChatFind, type ChatFind } from './agentChat/useChatFind'
 import { FindBar } from '../find/FindBar'
 import { ContextWindowNotice } from './agentChat/ContextWindowNotice'
 import { buildModelGroups } from './agentChat/modelGroups'
@@ -4025,11 +4025,13 @@ function ConversationChatBodyAt({
       .catch(() => undefined)
     return true
   }, [])
+  const findTakesKeyRef = useRef<ChatFind['takeKey']>(() => false)
   const redirectHandlers = useMemo<React.HTMLAttributes<HTMLDivElement>>(
     () => ({
       onKeyDown: (event) => {
-        if (event.defaultPrevented || !shouldRedirectToComposer(event.target)) return
-        if (takeTyping(event.nativeEvent)) event.preventDefault()
+        if (event.defaultPrevented) return
+        if (findTakesKeyRef.current(event)) event.preventDefault()
+        else if (shouldRedirectToComposer(event.target) && takeTyping(event.nativeEvent)) event.preventDefault()
       },
       onPaste: (event) => {
         if (event.defaultPrevented || !shouldRedirectToComposer(event.target)) return
@@ -4047,6 +4049,8 @@ function ConversationChatBodyAt({
     pauseFollowing,
     focusFallback: () => composerRef.current?.focus(),
   })
+  // Playing back, the bar is not drawn.
+  findTakesKeyRef.current = (event) => replay === null && chatFind.takeKey(event)
   const openChatFind = chatFind.openFind
   // Export chat asks this before it offers itself: a chat with no message has
   // nothing to export. Earlier pages not read in yet are messages too.

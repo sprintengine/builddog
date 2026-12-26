@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { clientPlatform } from '../../clientCapabilities'
-import { keydownMatchesKeybindings } from '../../commands/commandDispatcher'
+import { keydownMatchesKeybindings, type CommandDispatcherKeyEvent } from '../../commands/commandDispatcher'
 import type { KeybindingPlatform } from '../../commands/keybindings'
 import { CloseIconButton, IconButton, Input } from '../ui'
 import { copy } from '../../../../shared/copy'
@@ -62,6 +62,15 @@ function keybindingPlatform(): KeybindingPlatform {
   return platform === 'darwin' ? 'darwin' : platform === 'win32' ? 'windows' : 'linux'
 }
 
+/**
+ * Whether a key is the find's "next match", Primary+G. Its partner,
+ * Primary+Shift+G, is not claimed: it toggles the Git panel and carries that
+ * View menu item's accelerator, so Shift+Enter in the field is the way back.
+ */
+export function isFindNextKey(event: CommandDispatcherKeyEvent): boolean {
+  return keydownMatchesKeybindings(event, ['Primary+G'], keybindingPlatform())
+}
+
 export function FindBar({
   label,
   query,
@@ -106,11 +115,7 @@ export function FindBar({
             onClose()
             return
           }
-          // Primary+G is the next match in most finds a person has used. Its
-          // partner, Primary+Shift+G, is not claimed here: it toggles the Git
-          // panel and carries that View menu item's accelerator, so Shift+Enter
-          // is the way back.
-          if (keydownMatchesKeybindings(event, ['Primary+G'], keybindingPlatform())) {
+          if (isFindNextKey(event)) {
             event.preventDefault()
             onNext()
             return
