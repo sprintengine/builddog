@@ -7,7 +7,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, test, vi } from 'vitest'
 
 import { createPluginRegistry } from './plugin-registry'
 import { __resetPluginRegistryForTest, __setPluginRegistryForTest } from './plugin-registry-instance'
-import { INHERITED_CLAUDE_SESSION_ENV_KEYS, withoutInheritedSessionEnv } from './inherited-session-env'
+import {
+  INHERITED_CLAUDE_SESSION_ENV_KEYS,
+  withoutAppImageEnv,
+  withoutInheritedSessionEnv,
+} from './inherited-session-env'
+import { createLoginShellPathResolver } from './login-shell-path'
 import {
   cleanupTerminalStartupScript,
   getPlainShellLaunchConfig,
@@ -132,4 +137,49 @@ test('neither an agent launch nor a plain terminal inherits the markers', () => 
       cleanupTerminalStartupScript(config.startupScriptPath)
     }
   }
+})
+
+test('what an AppImage puts in the app’s own env reaches no terminal or agent', () => {
+  const mount = '/tmp/.mount_BuildDabc123'
+  const image = {
+    APPDIR: mount,
+    APPIMAGE: '/home/dev/Apps/BuildDog.AppImage',
+    ARGV0: './BuildDog.AppImage',
+    OWD: '/home/dev',
+    LD_LIBRARY_PATH: `${mount}/usr/lib:/opt/cuda/lib`,
+    XDG_DATA_DIRS: `${mount}/usr/share/:/usr/local/share:/usr/share`,
+    GSETTINGS_SCHEMA_DIR: `${mount}/usr/share/glib-2.0/schemas`,
+    PATH: `${mount}:${mount}/usr/sbin:/usr/bin:/bin`,
+  }
+  for (const [key, value] of Object.entries(image)) {
+    saved[key] = process.env[key]
+    process.env[key] = value
+  }
+  const env = getTerminalEnv()
+  for (const key of ['APPDIR', 'APPIMAGE', 'ARGV0', 'OWD', 'GSETTINGS_SCHEMA_DIR']) assert.equal(key in env, false, key)
+  assert.equal(env.LD_LIBRARY_PATH, '/opt/cuda/lib')
+  assert.equal(env.XDG_DATA_DIRS, '/usr/local/share:/usr/share')
+  assert.equal(
+    Object.values(env).some((value) => value.includes(mount)),
+    false,
+  )
+  assert.match(env.PATH, /\/usr\/bin/)
+})
+
+test('the login shell that is asked for the PATH does not start from the AppImage’s', async () => {
+  let asked: NodeJS.ProcessEnv = {}
+  const resolver = createLoginShellPathResolver({
+    shell: () => '/bin/bash',
+    run: async (_descriptor, env) => {
+      asked = env
+      return { code: 0, stdout: '', timedOut: false }
+    },
+  })
+  await resolver.resolve({ APPDIR: '/tmp/.mount_x', APPIMAGE: '/a.AppImage', PATH: '/tmp/.mount_x/usr/bin:/usr/bin' })
+  assert.deepEqual(asked, { PATH: '/usr/bin' })
+})
+
+test('a variable called APPDIR that no AppImage set is the person’s', () => {
+  const env = { APPDIR: '/srv/app', PATH: '/srv/app/bin:/usr/bin' }
+  assert.equal(withoutAppImageEnv(env), env)
 })
