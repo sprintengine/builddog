@@ -591,7 +591,7 @@ export function ConversationScreen({
     unreadLanding.current = "spent";
     follow(false);
     scrollRetries.current = 0;
-    list.current?.scrollToIndex({ index, viewPosition: 0, animated: false });
+    list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: UNDER_TITLE, animated: false });
     return true;
   };
   const contentHeight = useRef(0);
@@ -2073,7 +2073,7 @@ export function ConversationScreen({
           onScrollToIndexFailed={({ index, averageItemLength }) => {
             list.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
             if (scrollRetries.current++ >= 3) return;
-            requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0, animated: false }));
+            requestAnimationFrame(() => list.current?.scrollToIndex({ index, viewPosition: 0, viewOffset: UNDER_TITLE, animated: false }));
           }}
           style={landed || !chat.rows.length ? null : styles.landing}
           ListHeaderComponent={
@@ -3124,6 +3124,9 @@ const JumpToLatest = memo(function JumpToLatest({
   );
 });
 
+/** What the floating back button and title take of the transcript's top. */
+const UNDER_TITLE = 40 + space.xs + space.lg;
+
 const createStyles = (theme: Theme) => {
   const { colors, depth } = theme;
   return StyleSheet.create({
@@ -3176,9 +3179,9 @@ const createStyles = (theme: Theme) => {
     },
     blockedText: { ...typography.meta, fontSize: 13.5, color: colors.textDefault },
     // Room at the top for the floating back button and title.
-    underFloat: { paddingTop: 40 + space.xs + space.lg },
+    underFloat: { paddingTop: UNDER_TITLE },
     // A subagent's link to its parent stands under its title, so its first row starts lower.
-    underParentLink: { paddingTop: 40 + space.xs + space.lg + space.xl },
+    underParentLink: { paddingTop: UNDER_TITLE + space.xl },
     landing: { opacity: 0 },
     edgeFade: { position: "absolute", left: 0, right: 0 },
     // Down to just under the title's pill.
