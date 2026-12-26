@@ -577,8 +577,8 @@ function ServerDetail({
           ) : null}
           {action ? (
             <div>
-              <OutlineButton size="xs" onClick={() => onAction(action)} disabled={busy} data-chat-mcp-action={action}>
-                {busy ? <Spinner size={12} label={ACTION_WORD[action]} /> : ACTION_WORD[action]}
+              <OutlineButton size="xs" onClick={() => onAction(action)} busy={busy} data-chat-mcp-action={action}>
+                {ACTION_WORD[action]}
               </OutlineButton>
             </div>
           ) : null}

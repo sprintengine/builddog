@@ -215,7 +215,8 @@ test('PluginsSurface', async () => {
       },
     })
     assert.equal(
-      (installed.match(/<button[^>]*aria-haspopup="menu"[^>]*>Use in agent<\/button>/g) ?? []).length,
+      (installed.match(/<button[^>]*aria-haspopup="menu"[^>]*><span[^>]*>Use in agent<\/span><\/button>/g) ?? [])
+        .length,
       2,
       'two skills, two menu buttons — the page does not guess which was meant',
     )

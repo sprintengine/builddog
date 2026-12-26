@@ -20,7 +20,6 @@ import {
   NewChip,
   OutlineButton,
   RefreshIcon,
-  Spinner,
   Switch,
   Tooltip,
 } from '../ui'
@@ -186,9 +185,9 @@ export function CliModelList({
             {line(now)}
           </p>
         </div>
-        <OutlineButton size="xs" disabled={refreshing} onClick={onRefresh} className="shrink-0">
-          {refreshing ? <Spinner className="icon-sm" /> : <RefreshIcon className="icon-xs" />}
-          {refreshing ? words.refreshing : words.refresh}
+        <OutlineButton size="xs" busy={refreshing} onClick={onRefresh} className="shrink-0">
+          <RefreshIcon className="icon-xs" />
+          {words.refresh}
         </OutlineButton>
       </div>
 
@@ -416,8 +415,7 @@ function NeedsUpdateRow({
       <ModelName id={row.id} label={row.label} />
       <span className="shrink-0 text-meta text-[color:var(--text-muted)]">{words.needsVersion(row.minCliVersion)}</span>
       {onUpdate ? (
-        <OutlineButton size="xs" disabled={running} onClick={onUpdate} aria-label={words.updateFor(name, row.id)}>
-          {running ? <Spinner className="icon-sm" /> : null}
+        <OutlineButton size="xs" busy={running} onClick={onUpdate} aria-label={words.updateFor(name, row.id)}>
           {words.update}
         </OutlineButton>
       ) : null}

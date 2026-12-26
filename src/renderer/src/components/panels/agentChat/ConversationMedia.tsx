@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { StudioError } from '../../../../../../packages/client-runtime/src/public'
 import type { ChatMedia } from '../../../../../shared/links/imageSource'
 import { copy } from '../../../../../shared/copy'
-import { OutlineButton, Spinner } from '../../ui'
+import { OutlineButton } from '../../ui'
 import { PlayGlyph } from '../../ui/TourGlyphs'
 import { useConversationTransport } from './conversationTransport'
 import { useChatFile } from './useLocalImage'
@@ -67,11 +67,10 @@ export function ConversationMedia({ media, alt }: { media: ChatMedia; alt: strin
     <OutlineButton
       aria-label={words.play(name)}
       busy={state === 'loading'}
-      disabled={state === 'loading'}
       onClick={() => void play()}
       className="my-2 max-w-full"
     >
-      {state === 'loading' ? <Spinner /> : <PlayGlyph className="icon-sm shrink-0" />}
+      <PlayGlyph className="icon-sm shrink-0" />
       <span className="min-w-0 truncate">{name}</span>
     </OutlineButton>
   )

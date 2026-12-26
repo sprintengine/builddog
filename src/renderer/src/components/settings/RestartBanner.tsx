@@ -37,7 +37,6 @@ export function RestartBanner({
         <PrimaryButton
           size="xs"
           busy={restarting}
-          disabled={restarting}
           onClick={() => {
             setRestarting(true)
             // A Cancel on the quit question leaves the app running; the

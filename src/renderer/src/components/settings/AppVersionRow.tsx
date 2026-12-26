@@ -164,12 +164,9 @@ export function AppVersionRow({
               size="md"
               onClick={onRestart}
               busy={pending || action === 'installing'}
-              disabled={pending || action === 'installing'}
+              aria-label={pending || action === 'installing' ? copy.settings.appVersionRow.restarting : undefined}
             >
-              {pending || action === 'installing' ? <Spinner className="icon-sm" /> : null}
-              {pending || action === 'installing'
-                ? copy.settings.appVersionRow.restarting
-                : copy.settings.appVersionRow.restartToUpdate}
+              {copy.settings.appVersionRow.restartToUpdate}
             </PrimaryButton>
           ) : action === 'download' ? (
             <PrimaryButton

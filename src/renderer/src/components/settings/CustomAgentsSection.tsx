@@ -25,7 +25,6 @@ import {
   PrimaryButton,
   ProviderRow,
   ProviderStateId,
-  Spinner,
   Textarea,
   useConfirmDialog,
   WorkingMark,
@@ -289,10 +288,10 @@ function UpdateButton({
   return (
     <OutlineButton
       size="xs"
-      disabled={installing !== null}
+      busy={installing === source.agentId}
+      disabled={installing !== null && installing !== source.agentId}
       onClick={() => void onUpdate({ id: source.agentId, name, version: update })}
     >
-      {installing === source.agentId ? <Spinner className="icon-sm" /> : null}
       {words.registry.update}
     </OutlineButton>
   )
