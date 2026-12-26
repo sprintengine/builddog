@@ -76,15 +76,49 @@ test('a word taken out comes back with Undo', async () => {
   expect(api.update).toHaveBeenLastCalledWith({ speech: { dictionary: [{ term: 'Acme', misspellings: [] }] } })
 })
 
-test('the Add button adds the word that was typed', async () => {
-  api.update.mockResolvedValue({})
-  await show(withProvider)
+async function addWord(word: string) {
   const field = host.querySelector<HTMLInputElement>('[aria-label="Add a word or a name"]')!
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'Kestrel')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, word)
     field.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Add"]')!.click())
+}
+const savedWords = () => api.update.mock.lastCall![0].speech.dictionary.map((entry: { term: string }) => entry.term)
+const shownWords = () =>
+  [...host.querySelectorAll<HTMLInputElement>('li input:first-child')].map((each) => each.value).filter(Boolean)
+
+test('a save that failed and is tried again keeps the words saved since', async () => {
+  await show(withProvider)
+  api.update.mockRejectedValueOnce(new Error('connect ETIMEDOUT')).mockResolvedValue({})
+  await addWord('Kestrel')
+  await addWord('Heron')
+  expect(savedWords()).toEqual(['Acme', 'Heron'])
+  await act(async () =>
+    toasts()[0]!
+      .actions!.find((each) => each.label === 'Try again')!
+      .run(),
+  )
+  expect(savedWords()).toEqual(['Acme', 'Heron', 'Kestrel'])
+  expect(shownWords()).toEqual(['Acme', 'Heron', 'Kestrel'])
+})
+
+test('a save that fails after another was asked for takes back its own word alone', async () => {
+  await show(withProvider)
+  let refuse!: (error: Error) => void
+  api.update.mockReturnValueOnce(new Promise((_, reject) => (refuse = reject))).mockResolvedValue({})
+  await addWord('Kestrel')
+  await addWord('Heron')
+  expect(shownWords()).toEqual(['Acme', 'Kestrel', 'Heron'])
+  await act(async () => refuse(new Error('connect ETIMEDOUT')))
+  expect(savedWords()).toEqual(['Acme', 'Heron'])
+  expect(shownWords()).toEqual(['Acme', 'Heron'])
+})
+
+test('the Add button adds the word that was typed', async () => {
+  api.update.mockResolvedValue({})
+  await show(withProvider)
+  await addWord('Kestrel')
   expect(api.update).toHaveBeenLastCalledWith({
     speech: {
       dictionary: [
