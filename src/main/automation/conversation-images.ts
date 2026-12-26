@@ -5,7 +5,7 @@ import { basename, isAbsolute } from 'node:path'
 import type { ConversationImageAttachment } from '../../../packages/conversation-timeline/src/attachments'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_TURN } from '../../shared/conversation-attachments'
 import { copy } from '../../shared/copy'
-import { sniffConversationImage } from './tailnet/tailnet-conversation-images'
+import { sniffConversationImage } from '../../shared/conversation-image-type'
 
 // The pictures an agent sends with a message, through `conversation.send` and
 // `conversation.create`. The agent names image files on this machine by their

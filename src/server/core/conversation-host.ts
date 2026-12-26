@@ -85,11 +85,12 @@ import type { FileSearchResult } from '../../shared/ipc/filesystem'
 import { openConfinedExistingFile } from '../../main/conversation-file-access'
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { distroOfUncPath } from '../../shared/host-paths'
+import { conversationImagePathOf } from '../../main/automation/tailnet/tailnet-conversation-images'
 import {
-  conversationImagePathOf,
+  IMAGE_SNIFF_BYTES,
   sniffConversationImage,
   type ConversationImageMediaType,
-} from '../../main/automation/tailnet/tailnet-conversation-images'
+} from '../../shared/conversation-image-type'
 import { ConversationAttachmentStore } from '../../main/conversation-attachment-store'
 import {
   ATTACHABLE_IMAGE_TYPES,
@@ -1199,7 +1200,9 @@ export function createConversationGatewayHost(
         return { ok: false, message: words.imageUploadReferenceIsUnavailable }
       try {
         const bytes = await readBoundedConversationUpload(upload.path, upload.bytes)
-        read.images.push({ id, name: upload.name, mediaType: upload.mediaType, bytes })
+        // By its contents: the device named it by its file name, which can be wrong.
+        const mediaType = sniffConversationImage(bytes.subarray(0, IMAGE_SNIFF_BYTES)) ?? upload.mediaType
+        read.images.push({ id, name: upload.name, mediaType, bytes })
       } catch {
         return { ok: false, message: words.imageUploadChangedAfterReceipt }
       }
@@ -2099,7 +2102,8 @@ export function createConversationGatewayHost(
       const bytes = Buffer.from(read.dataBase64, 'base64')
       // The store wrote it under the sender's own cap; its first bytes, not its
       // name, say what it is served as.
-      const mediaType = bytes.length <= MAX_ATTACHMENT_BYTES ? sniffConversationImage(bytes.subarray(0, 12)) : null
+      const mediaType =
+        bytes.length <= MAX_ATTACHMENT_BYTES ? sniffConversationImage(bytes.subarray(0, IMAGE_SNIFF_BYTES)) : null
       return mediaType ? { ok: true, mediaType, bytes } : { ok: false, code: 'unknown_image' }
     },
     ...(registry.searchFiles
