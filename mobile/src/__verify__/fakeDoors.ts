@@ -62,7 +62,7 @@ const BOARDS = [
 function doorDocument(doorId: string): string {
   const boards = JSON.stringify(BOARDS);
   const script = `
-var host = window.top, next = 1, pending = {};
+var host = window.parent, next = 1, pending = {};
 var boards = ${boards};
 function post(m) { m.se = 1; host.postMessage(m, '*'); }
 function call(method, params) { var id = next++; post({ kind: 'req', id: id, method: method, params: params }); return new Promise(function (r) { pending[id] = r; }); }

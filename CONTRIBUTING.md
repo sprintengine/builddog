@@ -216,8 +216,17 @@ sections, pane kinds, pages, windows and dialogs from the source,
 and fails for one that no screen covers. Add it to the file for its part of the
 app in `scripts/screens/screens/`, and name what it shows in `covers`;
 `scripts/screens/screens.mjs` says how. A part that a throwaway profile cannot
-reach goes in `scripts/screens/not-pictured.mjs` with the reason. The phone app
-is not walked.
+reach goes in `scripts/screens/not-pictured.mjs` with the reason.
+
+**The phone app has a walk of its own**, `npm run screens` in `mobile/` (after
+`npm ci` there), with the same options and results, so `screens:compare` reads
+it too. It draws the app's own components in Chromium through
+`react-native-web`, over the fixture desktop, at the sizes of an Android phone
+and an iPhone. It needs no simulator, and it cannot show what the system draws:
+the keyboard, alerts, native scrolling and the moves between screens. The
+nightly workflow has a job for it, whose artifact is `phone-screens-changes`. A
+new route needs a screen in `mobile/scripts/screens/screens/`, or a reason in
+`NOT_PICTURED` beside them, and `npm run lint` at the root checks that as well.
 
 ## The design-system rule
 

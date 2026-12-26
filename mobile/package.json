@@ -9,6 +9,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "screens": "node scripts/screens/run.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "node -e \"require('fs').rmSync('.mobile-test-build',{recursive:true,force:true})\" && eslint .",
     "test:mobile": "node -e \"require('fs').rmSync('.mobile-test-build',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node scripts/run-mobile-tests.cjs && node -e \"require('fs').rmSync('.mobile-test-build',{recursive:true,force:true})\"",
@@ -41,11 +42,14 @@
     "react-native-webview": "13.16.1"
   },
   "devDependencies": {
+    "@fontsource/roboto": "^6.0.0",
     "@types/react": "~19.2.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~55.0.1",
     "katex": "0.19.1",
     "mermaid": "13.0.0",
+    "react-dom": "19.2.0",
+    "react-native-web": "^0.21.4",
     "typescript": "~5.9.0"
   },
   "overrides": {
