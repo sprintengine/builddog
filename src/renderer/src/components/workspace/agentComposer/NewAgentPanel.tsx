@@ -1939,7 +1939,14 @@ export default function NewAgentPanel({
               run: () => {
                 const { start, end } = mentionToken.range
                 // At the end, wherever `/` was typed: that is where a schedule's words are read.
-                const before = `${prompt.slice(0, start).trimEnd()} ${prompt.slice(end).trim()}`.trim()
+                // What was typed around it stays, line breaks included; the
+                // white space on its left is not kept a second time on its right.
+                const left = prompt.slice(0, start)
+                const gap = left.slice(left.trimEnd().length)
+                const right = prompt.slice(end)
+                const before = left.trim()
+                  ? (left + (right.startsWith(gap) ? right.slice(gap.length) : right)).trimEnd()
+                  : right.trim()
                 const next = `${before}${before ? ' ' : ''}/schedule `
                 pendingCaretRef.current = next.length
                 setPrompt(next)
