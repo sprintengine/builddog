@@ -53,9 +53,19 @@ function shorten(value: string, maximum = 72, keepEnd = 0) {
   }
   return value.slice(0, Math.max(1, maximum - 1)) + '…'
 }
+// Claude Code's tools for its own conversation, whose names are code: what each
+// did, and what it is doing.
+const PLAIN_ACTIONS: ReadonlyMap<string, readonly [done: string, live: string]> = new Map([
+  ['EnterPlanMode', ['Started planning', 'Starting to plan']],
+  ['ExitPlanMode', ['Proposed a plan', 'Proposing a plan']],
+  ['AskUserQuestion', ['Asked a question', 'Asking a question']],
+])
+
 // Steps with no kind of their own that still say what they did better than
 // their tool's name does.
 function otherTitle(name: string, input: Record<string, unknown>, live: boolean): string {
+  const plain = PLAIN_ACTIONS.get(name)
+  if (plain) return plain[live ? 1 : 0]
   if (name === 'GenerateImage') return live ? 'Generating image' : 'Generated image'
   if (name === 'Sleep') {
     const ms = typeof input.durationMs === 'number' ? input.durationMs : 0
@@ -207,6 +217,8 @@ export function presentToolItem(
 }
 
 export function toolActionVerb(name: string, live: boolean): string {
+  const plain = PLAIN_ACTIONS.get(name)
+  if (plain) return plain[live ? 1 : 0]
   if (name === 'WebSearch') return live ? 'Searching' : 'Searched'
   if (name === 'Skill') return live ? 'Using skill' : 'Used skill'
   const kind = inferConversationToolKind(name)
