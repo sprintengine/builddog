@@ -304,7 +304,14 @@ chosen.
 Two states that both look "off" and mean different things, and neither is
 `disabled`:
 
-- **Busy** — disabled *because the control is working*. An "Open in browser"
+- **`busy` on a labelled button** — a spinner in the label's own ink stands in
+  the label's place. The button keeps its width, its full strength and its tab
+  stop, says `aria-busy`, and takes no second press. Never add a spinner or
+  change the words by hand.
+- **Disabled, filled** — a neutral ground with readable words, on the primary,
+  send and danger buttons alike. Danger has a hover step of its own.
+- **Long label** — one line, cut at the button's edge, whole on hover.
+- **Busy, icon-only** — disabled _because the control is working_. An "Open in browser"
   that has been pressed, a save mid-flight. It announces `aria-busy` and swaps
   the cursor to `wait`, which says *wait* where `not-allowed` says *no*.
 - **Unavailable** — `aria-disabled` rather than `disabled`, so the control keeps

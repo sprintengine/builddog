@@ -6,8 +6,6 @@
 <title>Spinner</title>
 <link rel="stylesheet" href="../../foundations/tokens.css" />
 <link rel="stylesheet" href="component.css" />
-<!-- The overlay's mark is the status-dot component's working mark. -->
-<link rel="stylesheet" href="../status-dot/component.css" />
 <style>
   body {
     margin: 0;
@@ -68,11 +66,14 @@
     </span>
   </div>
 
-  <p class="demo-label">The loading overlay — a panel with no shape to promise yet: the working mark, one sentence.</p>
+  <p class="demo-label">The loading overlay — a panel with no shape to promise yet: the spinner and one sentence.</p>
   <div class="demo-panel">
     <div class="ds-loading-overlay" role="status" aria-live="polite">
       <div class="ds-loading-overlay-body">
-        <span class="ds-status-dot ds-status-dot--working" aria-hidden="true"></span>
+        <svg class="ds-spinner" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.22" />
+          <path d="M8 3a5 5 0 0 1 5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
         <span class="ds-loading-overlay-label">Loading sessions…</span>
       </div>
     </div>
@@ -93,7 +94,10 @@
   <div class="demo-panel">
     <div class="ds-loading-overlay" role="status" aria-live="polite">
       <div class="ds-loading-overlay-body">
-        <span class="ds-status-dot ds-status-dot--working" aria-hidden="true"></span>
+        <svg class="ds-spinner" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="8" r="5" stroke="currentColor" stroke-width="1.5" stroke-opacity="0.22" />
+          <path d="M8 3a5 5 0 0 1 5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
         <span class="ds-loading-overlay-label">Loading sessions…</span>
       </div>
     </div>

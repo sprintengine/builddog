@@ -36,7 +36,7 @@ Three layouts — same parts, same tokens, different geometry:
 - **`--compact`** — a two-column grid of stacked pairs, values at
   `font.weight.medium`. For short stat groups in a dialog or detail header
   — four to six facts, glanceable. Values wrap anywhere
-  (`overflow-wrap: anywhere`) because these cells hold hashes and paths that
+  (`overflow-wrap: anywhere`), as in every layout, because these cells hold hashes and paths that
   have no spaces to break at.
 
 ## States

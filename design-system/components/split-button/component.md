@@ -118,6 +118,7 @@ different target*. Two unrelated actions welded together are two buttons.
   really does open a menu. And the rows of an `alternatives` menu carry no
   check, for the same reason a derived primary's rows do not — no row is "the
   one you chose".
+
 - Keep the menu at two or more rows **of targets**. One alternative target is a plain button — and
   the component holds that rule itself: handed fewer than two targets it draws
   **the primary half alone**, in the group's own chrome, with no chevron and no
@@ -131,6 +132,8 @@ different target*. Two unrelated actions welded together are two buttons.
   back to the first available target when the remembered one is gone.
 
 ## Accessibility
+
+- Each half carries its own two corners, so the inset ring follows them.
 
 - A single-row `alternatives` menu is a real menu: the half keeps
   `aria-haspopup="menu"`, the surface keeps `role="menu"`, and the one row is a

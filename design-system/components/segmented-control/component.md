@@ -88,7 +88,8 @@ retired.
 | Selected | The thumb — `bg.surface-raised` over `shadow.control-thumb` — label at `text.primary`. Exactly one, always. On `--icon-only` the glyph takes the ink lift; the thumb is the same |
 | Unselected | No ground of its own — the well shows through — label at `text.muted` |
 | Hover (unselected) | `bg.hover`, label lifts to `text.primary` |
-| Focus | `focus.ring` outline on the segment, on `:focus-visible` only |
+| No room even alone on its row | The strip scrolls in its own track |
+| Focus | `focus.ring`, drawn inward on the segment, on `:focus-visible` only |
 | Disabled segment | 45% opacity, `not-allowed`; skipped by arrow keys |
 
 There is no empty state. A segmented control renders with a selection and
@@ -130,6 +131,7 @@ are separate steps.
   more legible than two pictures.
 
   If a label needs truncation the control is overloaded.
+
 - Segments get equal visual weight from the strip itself; do not stretch one
   segment wider to make it look primary. If one option is primary, the choice
   is not a segmented control.

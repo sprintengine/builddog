@@ -162,6 +162,7 @@ controls, focus behavior, type, spacing and row states follow this system.
 | Working | The `role="status"` line in the list — "Searching" or "Working" beside the [liveness](../liveness/component.md) working mark. Never beside the query (a note on the field's own line read as part of what was typed), and never a static ellipsis pretending to move |
 | Rest (row) | `text.default` — the sidebar's row ink. The heading above it is the quieter one, not the row |
 | Active option | `bg.selected` with `text.primary` ink — a cursor, moved by the arrows and by the pointer entering a row, never DOM focus |
+| Opening, closing | Arrives as a dialog does, at `motion.duration.fast`, and fades out the same way. Typing never waits for either |
 | Hover (inactive row) | `bg.hover` and `text.primary`, at `motion.duration.fast` |
 | Empty | One line, and it distinguishes *searching* (the working note), *nothing matched*, and *the search failed* — never one "No results" standing in for a failure |
 

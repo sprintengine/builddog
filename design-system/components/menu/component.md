@@ -307,6 +307,11 @@ chat on a chat tab with no message yet reads "No messages yet".
 
 ## Accessibility
 
+- A right-click menu, a button's menu and a flyout arrive and leave alike: a
+  short fade, removed under reduced motion.
+- A ticked row draws its own tick, from `checked`: in the icon's place, or at the
+  far edge when the row has an icon. A caller never adds one.
+
 - The surface is `role="menu"`; items are `role="menuitem"`, or
   `menuitemradio` / `menuitemcheckbox` when they carry a selected state.
 - Focus moves through items with `ArrowUp` / `ArrowDown`, wrapping. `Home` and

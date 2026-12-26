@@ -24,7 +24,7 @@ drift apart again. What is shared is the chrome — nothing about the data model
 |---|---|
 | `Table` | `border-collapse`, `font.size.meta`; `fixed` takes widths from `colgroup` |
 | `Table.Head` | `scope="col"`, `text.muted`, medium weight, `border.default` underline |
-| `Table.Cell` | `numeric` right-aligns and sets tabular figures |
+| `Table.Cell` | `numeric` right-aligns and sets tabular figures; `nowrap` keeps a short name ("mac-mini") on one line |
 | `Table.Row` | `border.subtle` hairline |
 
 **Header cells are sticky by default.** Every one of these tables sits in a

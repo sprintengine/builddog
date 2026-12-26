@@ -38,7 +38,7 @@ restated per host, and four hosts getting the hover rule wrong.
 | Text | `.ds-menu-option-text` | only in the stacked shape |
 | Name | `.ds-menu-option-name` | in the stacked shape — `font.size.body` |
 | Supporting line | `.ds-menu-option-supporting` | no — `font.size.meta`, `text.subtle`, one line |
-| Trailing mark | `.ds-menu-option-mark` | no — the tick, a value, a chevron |
+| Trailing mark | `.ds-menu-option-mark` | no — a value, a chevron. The tick of a picked radio or checkbox row is drawn by the row itself |
 | Stacked shape | `.ds-menu-option--stacked` | no |
 
 Geometry is the menu item's, exactly: `space.xs` block and `space.md` inline

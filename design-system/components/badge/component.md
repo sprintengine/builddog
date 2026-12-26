@@ -130,6 +130,11 @@ is showing names itself with the count in it ("Agents, 2 CLI updates
 available"), the same call the tab strip makes: the count is a named live
 region, and inside the button it would otherwise land in the name twice.
 
+## Long words (2026-12-26)
+
+A pill is one line. A word longer than its place is cut inside the pill, which
+never wraps and never leaves its row.
+
 ## Only a count is a live region (2026-09-02)
 
 The two species announce differently, and this is the part a consumer gets

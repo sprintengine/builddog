@@ -52,6 +52,8 @@ None. One height, one thumb, one accent.
 
 ## Ticks
 
+The ticks at the two ends sit inside the groove's round ends.
+
 By default every stop is a tick, because on a ramp of three to eight named
 stops the ticks are how a person counts what is there. On a long ramp — a
 percentage in steps of five, twenty-odd stops — a tick per stop runs together

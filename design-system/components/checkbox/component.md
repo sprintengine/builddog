@@ -13,6 +13,11 @@ styled-peer control that motivated `FOCUS_RING_PEER_CLASS` — is what this
 entry promotes: one token-backed control with a `radius.chip` box,
 `accent.primary` checked fill, the shared focus ring, and a real `<label>`.
 
+## Beside its label (2026-12-26)
+
+When the label wraps, the box stays on its first line. A pointer anywhere on the
+label strengthens the box's border, because a press there counts.
+
 ## Marker mode (2026-09-08)
 
 The box is a rendered **fact**, not a control: a GFM task-list marker inside

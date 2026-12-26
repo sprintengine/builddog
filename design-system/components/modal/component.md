@@ -133,8 +133,11 @@ empty required field shows no error; the disabled confirm button already says
 | State | Treatment |
 |---|---|
 | Closed | Not in the document |
-| Open | Scrim plus shell, immediately — a modal has **no entrance animation**: the three sanctioned motions are the switch thumb, hover/press, and a popover's entrance, and an interruption should not also perform one |
+| Open | The scrim fades in and the shell rises into place at `motion.duration.normal`. Focus moves in at once and does not wait for it |
+| Closing | Scrim and shell fade out over `motion.duration.fast`. The dialog itself is gone at once, so a key or a press reaches the page behind |
+| Reduced motion | It appears and goes in one frame |
 | Scrolled | The shell scrolls as one piece at `max-height: 92vh`; header and footer scroll with it |
+| Long title, long path | The title is cut and shown whole on hover; the line under it wraps anywhere |
 | Pending (confirm) | Actions disabled, close paths suppressed |
 
 ## Usage

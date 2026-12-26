@@ -108,6 +108,10 @@ changed.
 
 ## Accessibility
 
+- Where the pager has less than 28rem, the numbers give way to the position
+  ("9/20") between the two chevrons; the sentence stays on one line. It goes
+  by its own width, not the window's.
+
 - The root is `<nav>` with a required `aria-label` naming what is being paged
   ("Plugins in BuildDog"), so a page with several lists does not
   present several identical "pagination" landmarks.
