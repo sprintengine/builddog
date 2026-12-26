@@ -7,6 +7,7 @@ import {
   MAX_PEEK_MESSAGE_CHARS,
   MAX_PEEK_MESSAGES,
 } from '../../shared/conversation-peek'
+import { replyTextAfter } from '../../../packages/conversation-protocol/src/public'
 import { capPeekText, collapsePeekText } from './text'
 
 /**
@@ -138,7 +139,7 @@ function transcriptPeek(sessionId: string, events: ConversationEvent[]): Convers
     } else if (event.type === 'content_delta' && typeof event.payload?.text === 'string') {
       assistantId ||= event.id
       assistantAt = event.createdAt
-      assistant += event.payload.text
+      assistant = replyTextAfter(assistant, event.payload)
     } else if (event.type === 'turn_completed' || event.type === 'turn_failed') {
       flushAssistant()
       assistantId = ''

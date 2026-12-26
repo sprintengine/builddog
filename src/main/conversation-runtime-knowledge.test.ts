@@ -199,6 +199,8 @@ test('a step that reads the knowledge folder, or asks its MCP server, is marked 
         { name: 'Read', input: { file_path: 'src/index.ts' } },
         { name: 'Bash', kind: 'command', input: { command: 'cat /Users/dev/notes/README.md' } },
         { name: 'mcp__docs-search__search', kind: 'mcp', input: { query: 'app id' } },
+        // Still being written, so nothing was read yet.
+        { name: 'Bash', kind: 'command', input: { command: 'cat /Users/dev/notes/README.md' }, drafting: true },
       ],
     },
   )
@@ -213,6 +215,7 @@ test('a step that reads the knowledge folder, or asks its MCP server, is marked 
     ['step-1', null],
     ['step-2', { kind: 'read', files: [{ path: '/Users/dev/notes/README.md', name: 'README.md' }] }],
     ['step-3', { kind: 'search' }],
+    ['step-4', null],
   ])
 })
 

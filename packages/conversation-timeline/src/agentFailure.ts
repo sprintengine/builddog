@@ -100,6 +100,22 @@ export function permissionDeniedReason(text: string | undefined): string | undef
   return rest
 }
 
+// "Usage credits required for 1M context · switch models with /model, or…",
+// "Request rejected (429) · Extra usage is required for long context requests."
+const CREDITS_FOR_LONG_CONTEXT =
+  /\b(?:usage credits|extra usage)\b(?: (?:is|are))? required for (?:1M|long)[ -]context\b/i
+
+/**
+ * What Claude Code says when a model's long context is billed apart from the
+ * plan and the account has nothing to pay it with, without the codes in front;
+ * undefined for any other failure. It comes back as a 429, as a spent plan
+ * does, but no wait lifts it: another model does.
+ */
+export function longContextCreditsRefusal(text: string | undefined): string | undefined {
+  if (!text || !CREDITS_FOR_LONG_CONTEXT.test(text)) return undefined
+  return text.replace(/^\s*(?:API Error:\s*)?(?:Request rejected \(429\)\s*·\s*)?/i, '').trim()
+}
+
 /**
  * The words the desktop adds to a failure macOS caused by keeping the CLI out
  * of a protected folder (src/shared/conversation/macosPrivacyFolders.ts says
@@ -112,6 +128,7 @@ export function inferAgentFailure(reason: string | undefined, detail: string | u
   const words = `${reason ?? ''} ${detail ?? ''}`
   if (words.includes(MACOS_PRIVACY_FOLDER_MARK)) return { kind: 'permission_folder', retryable: false }
   if (isUpdateShapedFailure(words)) return { kind: 'cli_outdated', retryable: false }
+  if (longContextCreditsRefusal(words)) return { kind: 'model_unavailable', retryable: false }
   if (permissionDeniedReason(detail) !== undefined || permissionDeniedReason(reason) !== undefined)
     return { kind: 'access_refused', retryable: false }
   if (isAuthShapedFailure(words)) return { kind: 'auth_expired', retryable: false }
@@ -211,13 +228,22 @@ export function presentAgentFailure(
         sentence: 'It is busy right now. Retry in a moment.',
         actions: retry,
       }
-    case 'model_unavailable':
+    case 'model_unavailable': {
+      const credits = longContextCreditsRefusal(input.detail) ?? longContextCreditsRefusal(input.reason)
+      if (credits)
+        return {
+          kind: failure.kind,
+          title: 'This model needs usage credits',
+          sentence: `${agent} says: ${sentenceEnd(credits)} Pick another model for this chat, then retry.`,
+          actions: retry,
+        }
       return {
         kind: failure.kind,
         title: 'This model is not available',
         sentence: 'Pick another model for this chat, then retry.',
         actions: retry,
       }
+    }
     case 'context_full':
       return {
         kind: failure.kind,

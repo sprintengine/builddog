@@ -18,6 +18,7 @@ export function toolPresentationInput(tool: TranscriptToolEntry): PresentableToo
     subagentType: tool.subagentType,
     ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
     ...(tool.serverName ? { serverName: tool.serverName } : {}),
+    ...(tool.drafting ? { drafting: true } : {}),
   }
 }
 

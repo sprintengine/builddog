@@ -325,6 +325,7 @@ function buildRowTool(tool: TranscriptToolEntry): RowTool {
     ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
     ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
     ...(tool.serverName ? { serverName: tool.serverName } : {}),
+    ...(tool.drafting ? { drafting: true } : {}),
     ...(tool.knowledge ? { knowledge: tool.knowledge } : {}),
   }
 }

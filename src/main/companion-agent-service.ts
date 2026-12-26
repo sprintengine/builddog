@@ -50,6 +50,7 @@ import type {
   ConversationStopSessionInput,
 } from '../shared/conversation-runtime'
 import { copy } from '../shared/copy'
+import { replyTextAfter } from '../../packages/conversation-protocol/src/public'
 import { errorMessage } from '../shared/errors'
 
 // What an extension's companion sends its agent: the extensions' prompt hooks
@@ -312,8 +313,7 @@ export function createCompanionAgentService(options: CreateCompanionAgentService
     const collector = entry.activeCollector
     if (collector && event.sessionId === collector.sessionId) {
       if (event.type === 'content_delta') {
-        const text = typeof event.payload?.text === 'string' ? event.payload.text : ''
-        if (text) collector.text += text
+        collector.text = replyTextAfter(collector.text, event.payload)
       } else if (event.type === 'approval_requested') {
         // The run's policy answers the approval so the turn can reach its end:
         // `auto` allows it, `none` denies it, and `ask` leaves it for the

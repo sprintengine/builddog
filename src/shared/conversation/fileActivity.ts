@@ -98,6 +98,8 @@ export function applyFileActivityEvent(
 ): ConversationFileActivity[] | null {
   const payload = asRecord(event.payload) ?? {}
   const at = event.createdAt > 0 ? event.createdAt : Date.now()
+  // A call the agent is still writing touches no file yet.
+  if (event.type === 'tool_started' && payload.drafting === true) return null
   if (event.type === 'tool_started') {
     const id = toolCallId(payload)
     const activity = id

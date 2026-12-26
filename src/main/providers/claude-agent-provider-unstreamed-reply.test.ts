@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 
+import { replyTextAfter } from '../../../packages/conversation-protocol/src/public'
 import { CLAUDE_AGENT_PROVIDER_ID, mapSdkMessage } from './claude-agent-provider'
 
 // The main chain's reply text reaches the chat from its stream. When a
@@ -94,4 +95,56 @@ test('a message the CLI made up for an error is not shown as the reply', () => {
     assistant('msg_limit', [{ type: 'text', text: 'You have hit your limit' }], { error: 'rate_limit' }),
   )
   expect(texts(limited)).toEqual([])
+})
+
+// A request that dies part way leaves the start of a reply in the chat, and
+// the next attempt writes the reply again from its start, under a new id.
+const reply = (events: ReturnType<typeof mapSdkMessage>) =>
+  events
+    .filter((event) => event.type === 'content_delta')
+    .reduce((text, event) => replyTextAfter(text, event.payload), '')
+
+test('a reply tried again takes the place of what the first attempt wrote', () => {
+  for (const unstreamed of [false, true]) {
+    const state = mapperState()
+    const second = unstreamed
+      ? [assistant('msg_2', [{ type: 'text', text: 'Partial and the rest.' }])]
+      : [messageStart('msg_2'), textDelta('Partial '), textDelta('and the rest.')]
+    const events = [
+      messageStart('msg_0'),
+      textDelta('Looking.'),
+      assistant('msg_0', [{ type: 'text', text: 'Looking.' }]),
+      messageStart('msg_1'),
+      textDelta(' Par'),
+      textDelta('tial'),
+      ...second,
+    ].flatMap((message) => mapSdkMessage(state, message))
+    expect(reply(events)).toBe('Looking.Partial and the rest.')
+  }
+})
+
+test('text that a finished message holds stays when the request dies after it', () => {
+  // Claude Code keeps the block and asks the model to go on from there.
+  const state = mapperState()
+  const events = [
+    messageStart('msg_1'),
+    textDelta('First part.'),
+    assistant('msg_1', [{ type: 'text', text: 'First part.' }]),
+    textDelta(' Seco'),
+    messageStart('msg_2'),
+    textDelta(' Second part.'),
+  ].flatMap((message) => mapSdkMessage(state, message))
+  expect(reply(events)).toBe('First part. Second part.')
+})
+
+test('an attempt that goes straight to a tool leaves nothing of the text before it', () => {
+  const state = mapperState()
+  const events = [
+    messageStart('msg_1'),
+    textDelta('Partial'),
+    messageStart('msg_2'),
+    assistant('msg_2', [{ type: 'tool_use', id: 'toolu_1', name: 'Bash', input: {} }]),
+  ].flatMap((message) => mapSdkMessage(state, message))
+  expect(reply(events)).toBe('')
+  expect(events.at(-1)?.type).toBe('tool_started')
 })

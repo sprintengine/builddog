@@ -224,6 +224,7 @@ export function createPullRequestDomain(options: PullRequestDomainOptions): Pull
       if (!toolUseId) return
       const id = `${event.sessionId}\0${toolUseId}`
       if (event.type === 'tool_started') {
+        if (event.payload?.drafting === true) return
         const name = typeof event.payload?.name === 'string' ? event.payload.name : ''
         const input: unknown = event.payload?.input
         if (!isPullRequestCreation({ name, input })) return

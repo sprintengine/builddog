@@ -131,6 +131,10 @@ test('a URL a chat merely saw is not a pull request it opened', async () => {
   // A partial output is not the call's result.
   emit({ type: 'tool_started', payload: { toolUseId: 't7', name: 'Bash', input: { command: 'gh pr create' } } })
   emit({ type: 'tool_output', payload: { toolUseId: 't7', partial: true, output: PR_12 } })
+  // A command that was still being written never ran.
+  const drafted = { toolUseId: 't8', name: 'Bash', input: { command: 'gh pr create' }, drafting: true }
+  emit({ type: 'tool_started', payload: drafted })
+  emit({ type: 'tool_output', payload: { toolUseId: 't8', output: PR_12 } })
   await settled()
   assert.deepEqual(record.forConversation(CHAT), [])
 })

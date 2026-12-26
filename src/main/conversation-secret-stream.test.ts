@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
+import { replyTextAfter } from '../../packages/conversation-protocol/src/public'
 import { createSecretMask } from '../server/agent-secrets/secret-mask'
 import type { ConversationEvent } from '../shared/conversation-runtime'
 import { ConversationSecretStream } from './conversation-secret-stream'
@@ -75,4 +76,19 @@ test('a value inside JSON, an address or a nested input is masked, and a short o
   assert.equal(mask.text(`?k=${encodeURIComponent(VALUE)}`), '?k=[redacted]')
   mask.add('abc')
   assert.equal(mask.text('abc'), 'abc')
+})
+
+test('text that a delta takes back is taken back once, though its own end waits', () => {
+  const { send } = stream()
+  const events = [
+    ...send('content_delta', { turnId: 't', text: `Say ${VALUE} ma` }),
+    ...send('content_delta', { turnId: 't', text: 'Say made', withdraws: `Say ${VALUE} ma` }),
+    ...send('content_delta', { turnId: 't', text: ' it.' }),
+    ...send('turn_completed', { turnId: 't' }),
+  ]
+  const text = events
+    .filter((event) => event.type === 'content_delta')
+    .reduce((said, event) => replyTextAfter(said, event.payload), '')
+  assert.equal(text, 'Say made it.')
+  assert.doesNotMatch(JSON.stringify(events), /93471/u)
 })

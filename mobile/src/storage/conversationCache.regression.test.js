@@ -338,3 +338,19 @@ test("a chat written again and again is read from disk once, and a failed write 
   assert.deepEqual(saved.events.map((item) => item.seq), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
   assert.equal((await store.load("aa")).lastSeq, 12);
 });
+
+test("a retry that takes text back stays an event of its own", () => {
+  const delta = (seq, text, more = {}) => {
+    const next = event(seq, "content_delta", "turn", text);
+    return { ...next, payload: { ...next.payload, ...more } };
+  };
+  const kept = boundedConversationCache({
+    lastSeq: 5,
+    events: [delta(1, "Par"), delta(2, "tial"), delta(3, "Partial", { withdraws: "Partial" }), delta(4, " and"), delta(5, " more")],
+    pending: [],
+  });
+  assert.deepEqual(
+    kept.events.map((entry) => [entry.payload.text, entry.payload.withdraws]),
+    [["Partial", undefined], ["Partial", "Partial"], [" and more", undefined]],
+  );
+});

@@ -55,3 +55,12 @@ test('a Skill step’s verb says it used a skill', () => {
   assert.equal(toolActionVerb('Skill', true), 'Using skill')
   assert.equal(toolActionVerb('Skill', false), 'Used skill')
 })
+
+test('Claude Code’s plan and question steps read as words, not as their tools’ names', () => {
+  const title = (name: string, status: 'running' | 'ok') => presentToolItem({ name, input: {}, status }).title
+  assert.equal(title('ExitPlanMode', 'running'), 'Proposing a plan')
+  assert.equal(title('ExitPlanMode', 'ok'), 'Proposed a plan')
+  assert.equal(title('EnterPlanMode', 'ok'), 'Started planning')
+  assert.equal(title('AskUserQuestion', 'running'), 'Asking a question')
+  assert.equal(toolActionVerb('ExitPlanMode', false), 'Proposed a plan')
+})
