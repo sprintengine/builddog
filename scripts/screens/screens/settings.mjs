@@ -131,8 +131,8 @@ export default [
     covers: ['component:OpenSourceLicences'],
     run: async (ui) => {
       await ui.settings('general')
-      await ui.click('Open-source licences')
-      await ui.waitFor(dialog(ui, 'Open-source licences').locator('pre'))
+      await ui.click('View')
+      await ui.waitFor(dialog(ui, 'Open-source licences').locator('li button').first())
     },
   },
   {
@@ -326,6 +326,13 @@ export default [
     section: 'remote',
     press: 'Pair an app',
     until: (ui) => ui.page.getByPlaceholder('release-bot'),
+    leave: (ui) => ui.click('Cancel'),
+  }),
+  opened({
+    name: 'settings-add-mcp-client',
+    section: 'remote',
+    press: 'Add a client',
+    until: (ui) => ui.page.getByPlaceholder('editor'),
     leave: (ui) => ui.click('Cancel'),
   }),
   opened({

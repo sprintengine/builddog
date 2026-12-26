@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { McpHttpStatus } from '../../../../shared/mcp-http'
-import { ConfirmDialogProvider } from '../ui'
+import { ConfirmActionHost } from '../actions/confirmAction'
 
 const { McpHttpSettings } = await import('./McpHttpSettings')
 
@@ -55,9 +55,10 @@ afterEach(async () => {
 async function render(): Promise<void> {
   await act(async () =>
     root.render(
-      <ConfirmDialogProvider>
+      <>
         <McpHttpSettings />
-      </ConfirmDialogProvider>,
+        <ConfirmActionHost />
+      </>,
     ),
   )
 }
@@ -69,17 +70,21 @@ const button = (name: string): HTMLButtonElement => {
   return found
 }
 
-test('Copy MCP URL names the client, then copies the URL with its token as a client configuration', async () => {
+test('Add a client names it, then shows and copies the URL with its token as a client configuration', async () => {
   await render()
   expect(host.textContent).toContain('Off')
-  await act(async () => button('Copy MCP URL').click())
-  const input = host.querySelector<HTMLInputElement>('input')!
+  await act(async () => button('Add a client').click())
+  const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'editor')
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  await act(async () => button('Copy MCP URL').click())
+  await act(async () => button('Add client').click())
   expect(create).toHaveBeenCalledWith('editor')
+  // Nothing goes on the clipboard until it is asked for.
+  expect(clipboard).not.toHaveBeenCalled()
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('semcp_secret')
+  await act(async () => button('Copy').click())
   const copied = JSON.parse(clipboard.mock.calls[0]![0])
   expect(copied).toEqual({
     mcpServers: {
@@ -90,15 +95,15 @@ test('Copy MCP URL names the client, then copies the URL with its token as a cli
       },
     },
   })
-  expect(host.textContent).toContain('Copied the URL and a token for editor')
+  await act(async () => button('Done').click())
   expect(host.textContent).toContain('http://127.0.0.1:41234/mcp')
-  expect(host.textContent).not.toContain('semcp_secret')
+  expect(document.body.textContent).not.toContain('semcp_secret')
 })
 
 test('the Enter that commits a word in an input method makes no token', async () => {
   await render()
-  await act(async () => button('Copy MCP URL').click())
-  const input = host.querySelector<HTMLInputElement>('input')!
+  await act(async () => button('Add a client').click())
+  const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'へんしゅう')
     input.dispatchEvent(new Event('input', { bubbles: true }))
@@ -120,7 +125,7 @@ test('a client is revoked after asking', async () => {
   )!
   await act(async () => confirm.click())
   expect(revoke).toHaveBeenCalledWith('c1')
-  expect(host.textContent).not.toContain('editor')
+  expect(host.textContent).not.toContain('Not used yet')
 })
 
 test('a web tab lists and revokes the clients, and is not offered a token', async () => {
@@ -131,6 +136,6 @@ test('a web tab lists and revokes the clients, and is not offered a token', asyn
   expect(host.textContent).toContain(
     'Make a new MCP URL in the desktop app, or on the server with studio-server mcp-token --name <client>.',
   )
-  expect(() => button('Copy MCP URL')).toThrow()
+  expect(() => button('Add a client')).toThrow()
   expect(create).not.toHaveBeenCalled()
 })

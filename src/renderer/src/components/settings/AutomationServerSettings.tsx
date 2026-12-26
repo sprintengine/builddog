@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-
 import type { AutomationServerStatus } from '../../../../shared/automation'
 import { STUDIO_MCP_SERVER_NAME } from '../../../../shared/product-identity'
 import { accessApi } from '../../studio/access'
-import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
-import { IconButton, InlineNotice, Tooltip } from '../ui'
-import { CopyIcon } from '../AppIcons'
+import { UnreadableRow } from '../actions/StateRows'
+import { useRead } from '../actions/useRead'
+import { CopyGlyphButton, InlineNotice } from '../ui'
 import { McpHttpSettings } from './McpHttpSettings'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy as appCopy } from '../../../../shared/copy'
@@ -14,23 +12,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 // always-on Studio MCP gateway. Studio agents receive it automatically; the bridge command is
 // retained for external local MCP clients.
 
-/** The gateway's status as main reports it, or null until it answers (or when it cannot). */
-function useAutomationServerStatus(): AutomationServerStatus | null {
-  const [status, setStatus] = useState<AutomationServerStatus | null>(null)
-
-  const refresh = useCallback(async () => {
-    try {
-      setStatus(await accessApi.automationGetStatus())
-    } catch {
-      // Status stays unknown; the diagnostics section does not render.
-    }
-  }, [])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-  return status
-}
+const readStatus = () => accessApi.automationGetStatus()
 
 /**
  * Settings ▸ Advanced: whether the MCP gateway's socket is up, and where it
@@ -38,8 +20,13 @@ function useAutomationServerStatus(): AutomationServerStatus | null {
  * that hosts it.
  */
 export function McpGatewaySocketSettings() {
-  const status = useAutomationServerStatus()
-  if (!status) return null
+  const { value: status, error, reading, retry } = useRead<AutomationServerStatus>(readStatus)
+  if (!status)
+    return error ? (
+      <SettingCard>
+        <UnreadableRow label={STUDIO_MCP_SERVER_NAME} error={error} reading={reading} onRetry={retry} />
+      </SettingCard>
+    ) : null
   return (
     <SettingCard>
       <SettingsRow
@@ -63,10 +50,10 @@ export function McpGatewaySocketSettings() {
 }
 
 export function AutomationServerSettings() {
-  const status = useAutomationServerStatus()
-  if (!status) return null
+  const { value: status, error, reading, retry } = useRead<AutomationServerStatus>(readStatus)
+  if (!status && !error) return null
 
-  const bridgeCommand = status.bridgeScriptPath ? `claude mcp add builddog -- node "${status.bridgeScriptPath}"` : null
+  const bridgeCommand = status?.bridgeScriptPath ? `claude mcp add builddog -- node "${status.bridgeScriptPath}"` : null
 
   // One row, no prose: the command that an outside MCP client needs, behind a
   // copy glyph, since a path nobody can retype is a thing to copy rather than
@@ -82,21 +69,28 @@ export function AutomationServerSettings() {
         rows={
           <>
             {bridgeCommand ? (
-              <SettingsRow label={appCopy.settings.automationServerSettings.bridgeCommand}>
-                <Tooltip content={appCopy.settings.automationServerSettings.copyTheBridgeCommand}>
-                  <IconButton
-                    aria-label={appCopy.settings.automationServerSettings.copyTheBridgeCommand}
-                    onClick={() => void copyToClipboardWithToast(bridgeCommand)}
-                  >
-                    <CopyIcon className="icon-sm" />
-                  </IconButton>
-                </Tooltip>
+              <SettingsRow
+                label={appCopy.settings.automationServerSettings.bridgeCommand}
+                help={appCopy.settings.automationServerSettings.whatTheCommandDoes}
+              >
+                <CopyGlyphButton
+                  text={bridgeCommand}
+                  label={appCopy.settings.automationServerSettings.copyTheBridgeCommand}
+                />
               </SettingsRow>
+            ) : null}
+            {error && !status ? (
+              <UnreadableRow
+                label={appCopy.settings.automationServerSettings.bridgeCommand}
+                error={error}
+                reading={reading}
+                onRetry={retry}
+              />
             ) : null}
           </>
         }
       />
-      {status.lastError ? <InlineNotice tone="error">{status.lastError}</InlineNotice> : null}
+      {status?.lastError ? <InlineNotice tone="error">{status.lastError}</InlineNotice> : null}
     </section>
   )
 }
