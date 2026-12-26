@@ -144,8 +144,8 @@ export default [
       await ui.settings('agents')
       await ui.click('Choose chats…')
       await ui.click('Choose them yourself')
-      await ui.click('Choose sessions in parser-kit')
-      await ui.waitFor(ui.button('Import 2 conversations'))
+      await ui.click('Choose chats in parser-kit')
+      await ui.waitFor(ui.button('Import 2 chats'))
     },
     after: async (ui) => removeSavedSessions(ui.world),
   },
