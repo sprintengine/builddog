@@ -1,4 +1,13 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { isWindowVisible } from '../../utils/windowActivity'
 import { CONTAINED_OVERLAY_ATTR } from './containedOverlay'
 
@@ -161,6 +170,17 @@ export function usePresence(open: boolean): { present: boolean; left: () => void
 /** Lists longer than this change in one frame. */
 const MAX_MOVING_ROWS = 60
 
+/** The keys of the rows that `children` draws, in order, as `useListMotion` asks for them. */
+export function rowKeys(children: ReactNode): string[] {
+  return Children.toArray(children).flatMap((child) =>
+    !isValidElement<{ children?: ReactNode }>(child)
+      ? []
+      : child.type === Fragment
+        ? rowKeys(child.props.children)
+        : [String(child.key)],
+  )
+}
+
 type RowPlace = { top: number; left: number; width: number; height: number }
 
 /**
@@ -169,12 +189,12 @@ type RowPlace = { top: number; left: number; width: number; height: number }
  * that went fades where it stood, and the rest slide to their new places.
  * Nothing plays while the keys stay the same, so a row that only grew does not
  * move the list. `foot` measures from the list's end, for a stack that is held
- * by its foot (the toasts) and moves up when one arrives.
+ * by its foot (the toasts) and moves up when one arrives. `still` turns it off.
  */
 export function useListMotion(
   ref: { current: HTMLElement | null },
   keys: readonly string[],
-  { foot = false }: { foot?: boolean } = {},
+  { foot = false, still = false }: { foot?: boolean; still?: boolean } = {},
 ): void {
   const signature = keys.join('\n')
   const seen = useRef<{ signature: string; rows: Map<HTMLElement, RowPlace> } | null>(null)
@@ -183,7 +203,7 @@ export function useListMotion(
   useLayoutEffect(() => {
     const list = ref.current
     const before = seen.current
-    if (!list || keys.length > MAX_MOVING_ROWS || !motionAllowed()) {
+    if (!list || still || keys.length > MAX_MOVING_ROWS || !motionAllowed()) {
       seen.current = null
       return
     }

@@ -588,7 +588,7 @@ function RunningCard({ facts }: { facts: ChatPillFacts }): JSX.Element | null {
 
 function ScheduledCard({ scheduled }: { scheduled: ChatPillScheduled }): JSX.Element {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col">
       <ScheduledMessageRowList
         messages={scheduled.messages}
         machineName={scheduled.machineName}

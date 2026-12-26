@@ -9,7 +9,7 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { basename } from '../../../utils/paths'
 import { FolderPlusIcon, GitBranchGlyph } from '../../AppIcons'
 import { CardButton } from '../../ui/CardButton'
-import { Chevron } from '../../ui/Disclosure'
+import { Chevron, Disclosure } from '../../ui/Disclosure'
 import { LinkButton } from '../../ui/LinkButton'
 import { RowButton } from '../../ui/RowButton'
 import { SetupCard, SetupGlyphTile, SetupProblem, SetupRow, SetupTick } from '../parts'
@@ -166,26 +166,26 @@ function ProjectsBody() {
             </span>
             <Chevron open={showFound} rest="down" className="size-icon-sm" />
           </RowButton>
-          {showFound
-            ? found.map((folder) => {
-                const on = ticked.includes(folder.folderPath)
-                return (
-                  <SetupRow
-                    key={folder.folderPath}
-                    title={folder.name}
-                    description={
-                      <>
-                        {words.folderDetail(folder.sessions.length, lastUsedPhrase(folder.lastActiveAt, now))}
-                        <span className="ml-3 font-mono">{folder.folderPath}</span>
-                      </>
-                    }
-                    trailing={<SetupTick checked={on} />}
-                    checked={on}
-                    onClick={() => tickFound(folder.folderPath, !on)}
-                  />
-                )
-              })
-            : null}
+          <Disclosure open={showFound} className="setup-row-group">
+            {found.map((folder) => {
+              const on = ticked.includes(folder.folderPath)
+              return (
+                <SetupRow
+                  key={folder.folderPath}
+                  title={folder.name}
+                  description={
+                    <>
+                      {words.folderDetail(folder.sessions.length, lastUsedPhrase(folder.lastActiveAt, now))}
+                      <span className="ml-3 font-mono">{folder.folderPath}</span>
+                    </>
+                  }
+                  trailing={<SetupTick checked={on} />}
+                  checked={on}
+                  onClick={() => tickFound(folder.folderPath, !on)}
+                />
+              )
+            })}
+          </Disclosure>
         </SetupCard>
       ) : null}
     </>

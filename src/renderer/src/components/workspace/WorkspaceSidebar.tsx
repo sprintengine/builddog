@@ -41,6 +41,7 @@ import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { IconButton, InlineNotice, RowButton, StatusDot, Tooltip } from '../ui'
 import { SearchChatsButton } from './sidebar/SearchChatsButton'
+import { MotionList } from '../ui/MotionList'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
@@ -2870,7 +2871,7 @@ function WorkspaceSidebar({
           {...shelf(SCHEDULED_SHELF_KEY)}
         >
           {() => (
-            <>
+            <MotionList>
               {scheduledAgents.map((agent) => (
                 <ScheduledAgentRow
                   key={`scheduled-${agent.id}`}
@@ -2921,7 +2922,7 @@ function WorkspaceSidebar({
                   />
                 )),
               )}
-            </>
+            </MotionList>
           )}
         </ShelfFold>
       </section>
@@ -3866,9 +3867,11 @@ function WorkspaceSidebar({
                   <ModalHeader
                     titleId="ws-type-action-title"
                     title={copy.title}
-                    subtitle={copy.body}
                     onClose={() => setPendingTypeAction(null)}
                   />
+                  <ModalBody>
+                    <p className="text-body leading-5 text-[color:var(--text-default)]">{copy.body}</p>
+                  </ModalBody>
                   <ModalFooter>
                     <ModalButton onClick={() => setPendingTypeAction(null)} disabled={typeActionBusy}>
                       {copy.cancelLabel ?? appCopy.workspace.workspaceSidebar.cancel}
@@ -3920,12 +3923,14 @@ function WorkspaceSidebar({
                   <ModalHeader
                     titleId="ws-forget-title"
                     title={appCopy.workspace.workspaceSidebar.removeProject(folderDisplayName(confirmForget))}
-                    subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
                     onClose={() => setConfirmForget(null)}
                   />
-                  {atWork.length > 0 ? (
-                    <ModalBody>
-                      <InlineNotice tone="warn">
+                  <ModalBody>
+                    <p className="text-body leading-5 text-[color:var(--text-default)]">
+                      {appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
+                    </p>
+                    {atWork.length > 0 ? (
+                      <InlineNotice tone="warn" className="mt-3">
                         {appCopy.workspace.workspaceSidebar.chatsStillWorking(
                           atWork
                             .slice(0, NAMED_WORKING_CHATS)
@@ -3934,8 +3939,8 @@ function WorkspaceSidebar({
                           Math.max(0, atWork.length - NAMED_WORKING_CHATS),
                         )}
                       </InlineNotice>
-                    </ModalBody>
-                  ) : null}
+                    ) : null}
+                  </ModalBody>
                   <ModalFooter>
                     <ModalButton onClick={() => setConfirmForget(null)}>
                       {appCopy.workspace.workspaceSidebar.cancel}

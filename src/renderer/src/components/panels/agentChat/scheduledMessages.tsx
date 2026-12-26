@@ -13,6 +13,7 @@ import type { ScheduledMessage, ScheduledMessageCarries } from '../../../../../s
 import { ScheduleGlyph } from '../../AppIcons'
 import { sendTimeFromNow, sendTimeWords } from '../../workspace/agentComposer/schedule/sendTime'
 import { heldMessageCarries, QueuedMessageRowView, type QueuedMessageRow } from './queuedTurnBubble'
+import { MotionList } from '../../ui/MotionList'
 import { copy } from '../../../../../shared/copy'
 import { formatDateTime } from '../../../utils/clockFormat'
 
@@ -65,7 +66,7 @@ export function ScheduledMessageRowList<Message extends ScheduledMessageView>({
   if (messages.length === 0) return null
   const words = copy.panels.agentChat.scheduledMessages
   return (
-    <>
+    <MotionList className="flex flex-col gap-1">
       {messages.map((message) => {
         const failed = message.failure !== undefined
         const fromNow =
@@ -99,6 +100,6 @@ export function ScheduledMessageRowList<Message extends ScheduledMessageView>({
         }
         return <QueuedMessageRowView key={message.id} row={row} />
       })}
-    </>
+    </MotionList>
   )
 }

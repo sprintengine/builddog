@@ -4297,6 +4297,7 @@ body[data-selection-pane-focused]
  * alone lets any :has() change restyle every descendant. */
 .composer-tray > * + *,
 .composer-tray > [data-tray-rows] > * + *,
+.composer-tray > [data-tray-rows] > [data-tray-list] > * + *,
 .composer-tray > [data-tray-pinned] > * + *,
 .composer-tray > [data-tray-rows]:not(:empty) + [data-tray-pinned] > :first-child {
   border-top: 1px solid var(--border-subtle);
