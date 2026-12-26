@@ -9,7 +9,8 @@ import {
   loadInstalledFontFamilies,
   type InstalledFontFamilies,
 } from '../../utils/localFonts'
-import { CheckIcon, ChevronDownIcon } from '../AppIcons'
+import { ChevronDownIcon } from '../AppIcons'
+import { MenuTick } from '../ui/MenuTick'
 import { Input, MenuOption, Popover, ScrollArea, TriggerButton, LoadingLine } from '../ui'
 import { fontPickerOptions, selectedFontOptionKey, type FontPickerOption } from './fontPickerModel'
 import { isImeKey } from '../../utils/imeKey'
@@ -446,7 +447,7 @@ const FontOptionRow = React.memo(function FontOptionRow({
           {option.kind === 'default' ? copy.settings.fontFamilyPicker.default2 : null}
           {option.kind === 'typed' ? copy.settings.fontFamilyPicker.useThisName : null}
           {mono ? copy.settings.fontFamilyPicker.monospace : null}
-          <CheckIcon className={`icon-xs ${selected ? 'text-[color:var(--accent-primary)]' : 'invisible'}`} />
+          <MenuTick on={selected} />
         </span>
       }
     >
