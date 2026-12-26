@@ -253,10 +253,11 @@ export function ConversationsScreen({
   // The pull's own spinner, only for a pull: a read the list makes by itself
   // shows nothing over the chats, and the first one has the skeleton.
   const [pulled, setPulled] = useState(false);
-  const refreshControl = useRefreshControl(() => {
+  const pull = () => {
     setPulled(true);
     void refresh().finally(() => setPulled(false));
-  }, pulled);
+  };
+  const refreshControl = useRefreshControl(pull, pulled);
 
   // A desktop whose chats are last-known is not polled every few seconds for
   // them: its rows claim no live work, and its reads back off on the slow poll.
@@ -567,6 +568,20 @@ export function ConversationsScreen({
         ListEmptyComponent={
           streamingDesktops && !loaded ? (
             <ChatListSkeleton line={chatRowStyle === "line"} />
+          ) : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
+            // Nothing to list because no desktop answered: said here, in the
+            // empty list, never above chats.
+            <View style={styles.away}>
+              <Text accessibilityRole="alert" style={styles.awayText}>
+                {appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering(sessions.map((each) => each.desktopName))}
+              </Text>
+              <PrimaryButton
+                disabled={pulled}
+                label={pulled ? appCopy.phone.conversations.conversationsScreen.tryingAgain : appCopy.phone.conversations.conversationsScreen.tryAgain}
+                onPress={pull}
+                variant="secondary"
+              />
+            </View>
           ) : (
             <Text style={styles.empty}>
               {!streamingDesktops
@@ -575,11 +590,7 @@ export function ConversationsScreen({
                   ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
                   : stale.length
                     ? null
-                    : failures.length >= streamingDesktops
-                      ? // Nothing to list because no desktop answered: said
-                        // here, in the empty list, never above chats.
-                        appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering
-                      : canStart
+                    : canStart
                       ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
                       : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
             </Text>
@@ -1740,6 +1751,8 @@ const createStyles = (theme: Theme) => {
     sheetLoading: {
       paddingHorizontal: space.lg,
     },
+    away: { alignItems: "flex-start", gap: space.lg, padding: space.lg },
+    awayText: { ...typography.body, color: colors.textPrimary },
     empty: {
       ...typography.meta,
       color: colors.textMuted,

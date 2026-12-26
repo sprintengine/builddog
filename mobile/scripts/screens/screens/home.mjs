@@ -58,7 +58,7 @@ export default [
     group,
     app: 'real',
     keychain: paired(desktop({ deviceId: 'dev_mini', desktopName: 'Mac mini', baseUrl: 'http://mac-mini.tail1234.ts.net:8471' })),
-    shows: /Can’t reach any/,
+    shows: /Can’t reach/,
   },
   { name: 'notices', group: 'Notices', path: '/notices', covers: ['Notices'], shows: 'Biscuit needs you' },
   { name: 'notices-can-wait', group: 'Notices', path: '/notices', opens: 'Biscuit needs you', run: (phone) => phone.tap('Can wait'), shows: 'Can wait 1' },

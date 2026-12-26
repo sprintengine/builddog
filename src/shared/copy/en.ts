@@ -9856,9 +9856,12 @@ export const en = {
         updateBuildDogOnTheDesktop:
           'To read chats here, update BuildDog on the desktop. Then pair again over Tailscale and allow chats.',
         loadingChats: 'Loading chats…',
-        noMachineIsAnswering: 'Can’t reach any of your machines. Pull down to try again.',
+        noMachineIsAnswering: (machines: readonly string[]) =>
+          `Can’t reach ${machines.length > 2 ? 'any of your machines' : machines.join(' or ')}. Check that ${machines.length === 1 ? 'it is' : 'they are'} awake and that Tailscale is on, here and there.`,
+        tryAgain: 'Try again',
+        tryingAgain: 'Trying again…',
         noChatsMatch: (query: string) => `No chats match “${query}”.`,
-        noChatsYetStartOne: 'No chats yet. Start one with New.',
+        noChatsYetStartOne: 'No chats yet. Tap + to start one.',
         noChatsYetStartOne2: 'No chats yet. Start one in BuildDog on your desktop and it appears here.',
         inAWorktree2: 'in a worktree',
         waitingForYourAnswer: 'Waiting for your answer.',
