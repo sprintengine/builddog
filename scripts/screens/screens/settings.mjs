@@ -284,7 +284,7 @@ export default [
     name: 'settings-shortcut-record',
     section: 'shortcuts',
     press: 'Change the Open settings shortcut',
-    until: (ui) => ui.page.getByText('Press keys…'),
+    until: (ui) => ui.page.getByText('Press keys, Esc to cancel'),
   }),
   opened({
     name: 'settings-git-provider',

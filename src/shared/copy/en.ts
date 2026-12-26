@@ -12100,7 +12100,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/KeyboardShortcutsTab.tsx
     keyboardShortcutsTab: {
-      bindingCount: (count: number) => `${count} ${count === 1 ? 'binding' : 'bindings'}`,
+      bindingCount: (count: number) => `${count} ${count === 1 ? 'shortcut' : 'shortcuts'}`,
       resetAllShortcuts: 'Reset all shortcuts?',
       allShortcutsReturnToTheir: 'All shortcuts return to their defaults. This can’t be undone.',
       resetAll: 'Reset all',
@@ -12110,7 +12110,7 @@ export const en = {
       resetAllChanged: (customizedCount: unknown) => `Reset all (${customizedCount} changed)`,
       nothingToReset: 'Nothing to reset',
       resetAllKeyboardShortcutsTo: 'Reset all keyboard shortcuts to defaults',
-      noCommandsMatch: 'No commands match “',
+      noShortcutsMatch: (query: string) => `No shortcut matches “${query}”.`,
       resetTo: (defaultRendered: unknown) => `Reset to ${defaultRendered}`,
       resetToDefault: 'Reset to default',
       resetTheShortcutToDefault: (title: unknown) => `Reset the ${title} shortcut to default`,
@@ -12119,7 +12119,13 @@ export const en = {
       recordingShortcutEscapeToCancel: (title: unknown) => `Recording ${title} shortcut. Escape to cancel`,
       changeTheShortcut: (title: unknown) => `Change the ${title} shortcut`,
       addAShortcutFor: (title: unknown) => `Add a shortcut for ${title}`,
-      pressKeys: 'Press keys…',
+      pressKeys: 'Press keys, Esc to cancel',
+      addAnother: 'Add another shortcut',
+      addAnotherFor: (title: string) => `Add another shortcut for ${title}`,
+      changeOneShortcut: (chord: string, title: string) => `Change ${chord} for ${title}`,
+      usedBy: (chord: string, titles: readonly string[]) =>
+        `${chord} is used by ${titles.join(' and ')}. Replacing takes it away there.`,
+      replace: 'Replace',
       addShortcut: 'Add shortcut',
       or: 'or',
       recordingAShortcutForPress: (title: unknown) => `Recording a shortcut for ${title}. Press Escape to cancel.`,
