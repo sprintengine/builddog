@@ -659,7 +659,7 @@ test('settings that cannot be read are said so, not shown as saved defaults', as
   expect(button(host, 'Try again')).toBeTruthy()
 })
 
-test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB', async () => {
+test('an empty category is left out of the legend, and reads 0 KB in the bar’s label, not 1 KB', async () => {
   const onlyInUse: WorktreeInventory = {
     ...inventory,
     projects: inventory.projects.map((project) => ({
@@ -670,7 +670,8 @@ test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB
   }
   Object.assign(window.api, { getWorktreeInventory: async () => onlyInUse })
   await render()
-  expect(host.textContent).toContain('Unsaved work 0 KB')
+  expect(host.textContent).toMatch(/In use [1-9][\d.]* [KMG]B/)
+  expect(host.textContent).not.toContain('Unsaved work 0 KB')
   expect(host.textContent).not.toContain('1 KB')
   expect(host.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('Ready to reuse 0 KB')
 })

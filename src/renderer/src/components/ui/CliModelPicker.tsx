@@ -147,6 +147,8 @@ export function buildModelRows(
       provider,
       mono: false,
       model: null,
+      // Among the models it leads, the agent's own name does not say what it picks.
+      ...(families.length > 0 ? { note: copy.ui.cliModelPicker.itsDefault } : {}),
     })
     for (const family of families) {
       rows.push({

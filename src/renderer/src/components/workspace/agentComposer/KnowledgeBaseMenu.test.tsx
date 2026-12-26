@@ -156,7 +156,13 @@ test('the "+" row says where the knowledge base is, and slides to the kinds', ()
   const labels = rows().map(
     (entry) => entry.getAttribute('aria-label') ?? entry.textContent?.replace(/~.*$/u, '').trim(),
   )
-  assert.deepEqual(labels, ['Back', 'Folder', 'GitHub repository', 'MCP server', "Don't use a knowledge base"])
+  assert.deepEqual(labels, [
+    'Back',
+    'FolderNotes or documents in a folder',
+    'GitHub repositoryFiles in a repository',
+    'MCP serverNotes or a wiki a server can read',
+    "Don't use a knowledge base",
+  ])
 })
 
 test('a folder is set by clicking it, and the menu closes with no Save', () => {

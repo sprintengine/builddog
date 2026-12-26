@@ -6663,8 +6663,7 @@ export const en = {
       browseSkills: 'Browse skills',
       installedSkillsByScope: 'Installed skills by scope',
       focusAnAgentToSee: 'Click an agent to see its installed skills.',
-      readingInstalledSkills: 'Loading installed skills ',
-      readingInstalledSkills2: 'Loading installed skills…',
+      readingInstalledSkills: 'Loading installed skills…',
       projectSkills: 'Project skills',
       globalSkills: 'Global skills',
       showMore: 'Show more',
@@ -8405,6 +8404,11 @@ export const en = {
         newChat: 'New chat',
         remove: 'Remove',
         remove2: (name: unknown) => `Remove ${name}`,
+        removing: 'Removing…',
+        removeServerTitle: (name: string) => `Remove ${name}?`,
+        removeServerBody:
+          'Your agents can’t use its tools any more. To use it again, add it and any keys it needs again.',
+        couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
         couldNotListInstalledModules2: 'Couldn’t list installed extensions.',
         couldNotListInstalledAgent: 'Couldn’t list installed agent CLIs.',
         couldNotListInstalledSkills: 'Couldn’t list installed skills.',
@@ -12615,7 +12619,7 @@ export const en = {
       couldNotRemoveCatalogue: 'Couldn’t remove the catalogue',
       couldNotRestart: 'Couldn’t restart BuildDog',
       notRunningYet: 'Not running yet.',
-      filterExtensions: 'Search extensions',
+      filterExtensions: 'Filter extensions',
       catalogues: 'Catalogues',
       more: 'More',
       refreshCatalogues: 'Refresh catalogues',
@@ -17772,6 +17776,7 @@ export const en = {
       viaClaudeCode: (label: string) => `${label} · via Claude Code`,
       onClaudeCode: (label: string) => `${label} · Claude Code`,
       notListed: 'Not listed',
+      itsDefault: 'Its default model',
     },
     // src/renderer/src/components/ui/CodeBlock.tsx
     codeBlock: {
@@ -18817,6 +18822,11 @@ export const en = {
       knowledgeBaseMenu: {
         knowledgeBase: 'Knowledge base',
         kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
+        kindsWhat: {
+          folder: 'Notes or documents in a folder',
+          repository: 'Files in a repository',
+          mcp: 'Notes or a wiki a server can read',
+        },
         dontUse: "Don't use a knowledge base",
         recent: 'Recent',
         chooseFolder: 'Choose a folder…',

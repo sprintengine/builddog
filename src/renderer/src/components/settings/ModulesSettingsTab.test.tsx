@@ -362,7 +362,7 @@ const rowNames = () =>
       if (label.startsWith('Show details for ')) return label.slice('Show details for '.length)
       return (first?.textContent ?? li.textContent ?? '').trim()
     })
-const filterButton = () => panel().querySelector<HTMLButtonElement>('button[aria-label^="Search extensions"]')
+const filterButton = () => panel().querySelector<HTMLButtonElement>('button[aria-label^="Filter extensions"]')
 /** Ticks or unticks one box in the filter's menu, and closes the menu again. */
 const toggleFilter = async (label: string) => {
   await click(filterButton())
@@ -389,7 +389,7 @@ test('the page is Extensions: a search with its filter, Install and More, and no
   // The filter's glyph sits inside the search field, at its end.
   const search = panel().querySelector<HTMLInputElement>('input[aria-label="Search extensions"]')!
   expect(search.parentElement?.contains(filterButton())).toBe(true)
-  expect(filterButton()?.getAttribute('aria-label')).toBe('Search extensions')
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions')
   await click(button('Install', panel()))
   const menu = document.querySelector('[role="menu"][aria-label="Install"]')!
   expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual([
@@ -579,7 +579,7 @@ test('the Installed filter keeps to what is installed, and the glyph says that t
   expect(rowNames()).toContain('Notes')
   await toggleFilter('Installed')
   expect(rowNames()).toEqual(['Insights', 'Task Board', 'Tampered', 'Decision Log', 'PR Radar'])
-  expect(filterButton()?.getAttribute('aria-label')).toBe('Search extensions — filters active')
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions — filters active')
   await click(filterButton())
   expect(
     [...document.querySelectorAll('[role="menuitemcheckbox"]')].map((item) => [
@@ -597,7 +597,7 @@ test('the Installed filter keeps to what is installed, and the glyph says that t
   // Off again: the catalogue's row is back, and the glyph is plain.
   await toggleFilter('Installed')
   expect(rowNames()).toContain('Notes')
-  expect(filterButton()?.getAttribute('aria-label')).toBe('Search extensions')
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions')
 })
 
 test('a catalogue turned off hides what it offers and what was installed from it, and nothing else', async () => {
@@ -609,7 +609,7 @@ test('a catalogue turned off hides what it offers and what was installed from it
   expect(rowNames()).toEqual(['PR Radar', 'Decision Log', 'Notes'])
   await toggleFilter('Community')
   expect(rowNames()).toEqual(['Decision Log'])
-  expect(filterButton()?.getAttribute('aria-label')).toBe('Search extensions — filters active')
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions — filters active')
   await toggleFilter('Community')
   expect(rowNames()).toEqual(['PR Radar', 'Decision Log', 'Notes'])
 })
