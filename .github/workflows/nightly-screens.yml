@@ -24,7 +24,8 @@ name: Nightly screens
 # The shared components are pictured beside the screens
 # (scripts/screens/components.mjs), each in its variants and states, and are
 # compared with them. They need no build of the app and no window, so one runner
-# does both sides.
+# does both sides. They are skipped when the screens that are walked are from
+# before the components could be pictured.
 #
 # The phone app has a job of its own: its screens are drawn in Chromium
 # (mobile/scripts/screens/), which takes minutes, so one runner does both sides
@@ -71,6 +72,7 @@ jobs:
       after: ${{ steps.resolve.outputs.after }}
       harness: ${{ steps.resolve.outputs.harness }}
       phone: ${{ steps.resolve.outputs.phone }}
+      components: ${{ steps.resolve.outputs.components }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -121,9 +123,12 @@ jobs:
           for side in "$before" "$after" "$harness"; do
             git cat-file -e "$side:mobile/scripts/screens/run.mjs" 2>/dev/null || phone=false
           done
+          components=$run
+          git cat-file -e "$harness:scripts/screens/components.mjs" 2>/dev/null || components=false
           {
             echo "run=$run"
             echo "phone=$phone"
+            echo "components=$components"
             echo "before=$before"
             echo "after=$after"
             echo "harness=$harness"
@@ -196,7 +201,7 @@ jobs:
   components:
     name: Picture the components
     needs: resolve
-    if: ${{ needs.resolve.outputs.run == 'true' }}
+    if: ${{ needs.resolve.outputs.components == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
