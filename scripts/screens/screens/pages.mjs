@@ -268,7 +268,14 @@ export default [
     run: async (ui) => {
       await ui.settings('remote')
       await ui.click('Pair a device')
+      // Pairing needs remote control, so it asks to turn that on first.
+      await ui.click('Turn on and continue')
       await ui.waitFor(ui.page.getByRole('dialog', { name: 'Pair a device' }))
+    },
+    // Nothing listens for a device once the picture is taken.
+    after: async (ui) => {
+      await ui.dismiss()
+      await ui.page.getByRole('switch', { name: 'Remote control over your tailnet' }).click()
     },
   },
   {

@@ -1196,6 +1196,8 @@ function WorktreeTableRow({
   const isOpen = expanded.has(row.key)
   const install = installAt(installs, row.path)
   const isBusy = busy.has(row.key) || row.state === 'busy'
+  // What the row's second line says, and says whole on hover where the column cuts it.
+  const where = [row.branchNote, usedBySub(row, now)].filter(Boolean).join(' · ')
   const menu: OverflowMenuItem[] = [
     ...(revealable(row.path)
       ? [
@@ -1295,11 +1297,9 @@ function WorktreeTableRow({
           </div>
           <div
             className="mt-0.5 truncate text-meta text-[color:var(--text-subtle)]"
-            title={install?.lastLine ?? undefined}
+            title={install ? (install.lastLine ?? undefined) : where}
           >
-            {install
-              ? WORDS.installingDependencies(install.lastLine ?? install.command)
-              : [row.branchNote, usedBySub(row, now)].filter(Boolean).join(' · ')}
+            {install ? WORDS.installingDependencies(install.lastLine ?? install.command) : where}
           </div>
         </Table.Cell>
         <Table.Cell
