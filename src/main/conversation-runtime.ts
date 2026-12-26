@@ -89,6 +89,7 @@ import {
 import {
   CONVERSATION_SIDE_QUESTION_MAX_ANSWER,
   isStaleConversationSend,
+  replyTextAfter,
   type ConversationSideQuestionPayload,
 } from '../../packages/conversation-protocol/src/public'
 import { chatCliRuntimes } from '../shared/execution-host'
@@ -3895,7 +3896,7 @@ export class ConversationRuntime {
       else if (stamped?.type === 'turn_completed') emitted.completed = true
       else if (stamped?.type === 'turn_failed') emitted.failed = true
       else if (collectText && stamped?.type === 'content_delta' && typeof stamped.payload?.text === 'string')
-        emitted.text += stamped.payload.text
+        emitted.text = replyTextAfter(emitted.text, stamped.payload)
     }
     const emitOptions: EmitOptions = { ...emitting, ahead: count }
     const resolved = await events
@@ -4303,8 +4304,8 @@ export class ConversationRuntime {
     } else if (event.type === 'content_delta' && typeof event.payload?.text === 'string') {
       // The opening is the sidebar's preview; the end is where an agent puts
       // its conclusion, which a launch notice quotes.
-      session.lastAssistantText = ((session.lastAssistantText ?? '') + event.payload.text).slice(0, 240)
-      session.lastAssistantTail = ((session.lastAssistantTail ?? '') + event.payload.text).slice(
+      session.lastAssistantText = replyTextAfter(session.lastAssistantText ?? '', event.payload).slice(0, 240)
+      session.lastAssistantTail = replyTextAfter(session.lastAssistantTail ?? '', event.payload).slice(
         -LAST_ASSISTANT_TAIL_CHARS,
       )
     }

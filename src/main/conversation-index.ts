@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { StudioDatabase } from '../server/db/database'
 import { chatKey, type ChatLogs } from '../server/db/chat-logs'
 import { workspaceStorePath } from './workspace-store'
-import { CONVERSATION_MAX_REPLY_PREVIEW } from '../../packages/conversation-protocol/src/public'
+import { CONVERSATION_MAX_REPLY_PREVIEW, replyTextAfter } from '../../packages/conversation-protocol/src/public'
 import {
   isStudioCompactionReason,
   readConversationMessageOrigin,
@@ -238,7 +238,7 @@ export class ConversationIndex {
             body: quotesToInlineText(text(event.payload?.text)),
           })
         } else if (event.type === 'content_delta')
-          replies.set(turnId, (replies.get(turnId) ?? '') + text(event.payload?.text))
+          replies.set(turnId, replyTextAfter(replies.get(turnId) ?? '', event.payload))
       }
       if (rows.length < FOLD_ROWS) break
     }
@@ -388,7 +388,7 @@ function foldEvent(fold: ThreadFold, event: ConversationEvent): void {
   )
     thread.lastAssistantText = ''
   else if (event.type === 'content_delta' && typeof event.payload?.text === 'string')
-    thread.lastAssistantText = ((thread.lastAssistantText ?? '') + event.payload.text).slice(
+    thread.lastAssistantText = replyTextAfter(thread.lastAssistantText ?? '', event.payload).slice(
       0,
       CONVERSATION_MAX_REPLY_PREVIEW,
     )

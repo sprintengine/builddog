@@ -31,6 +31,10 @@ export const CONVERSATION_EVENT_TYPES = [
   // one without it is the person's.
   'user_message',
   'turn_started',
+  // More of the agent's reply (payload: `turnId`, `text`). `withdraws` is text
+  // of the reply that this event takes back first, from its end: a request
+  // that died part way had written it, and the next attempt writes the reply
+  // again. `replyTextAfter` reads both.
   'content_delta',
   'reasoning_delta',
   'tool_started',
@@ -815,3 +819,17 @@ export type ConversationStreamFrame =
 
 /** Where a follower stands in a conversation's log: the last sequence it holds, and that log's generation. */
 export type ConversationCursor = { afterSeq: number; generation: string }
+
+/**
+ * A reply's text after one more `content_delta`: `text` without what the event
+ * takes back (`withdraws`), then with what it adds. A caller may hold only the
+ * reply's end, so text that the withdrawn part covers whole is dropped too;
+ * one that holds neither keeps what it has.
+ */
+export function replyTextAfter(text: string, payload: Record<string, unknown> | undefined): string {
+  const added = typeof payload?.text === 'string' ? payload.text : ''
+  const withdrawn = typeof payload?.withdraws === 'string' ? payload.withdraws : ''
+  if (!withdrawn) return text + added
+  if (text.endsWith(withdrawn)) return text.slice(0, text.length - withdrawn.length) + added
+  return (withdrawn.endsWith(text) ? '' : text) + added
+}

@@ -2,7 +2,7 @@
 // exchanges a provider is seeded with, where each agent took over, and where a
 // fork cuts. Pure: events in, answers out, no session and no disk.
 
-import type { ConversationStudioMessageReason } from '../../packages/conversation-protocol/src/public'
+import { replyTextAfter, type ConversationStudioMessageReason } from '../../packages/conversation-protocol/src/public'
 import { expandQuotesForAgent } from '../shared/chat-quotes'
 import { referencesForAgent } from '../shared/chat-reference'
 import {
@@ -81,7 +81,7 @@ export function completedHistory(events: ConversationEvent[], options?: { recap?
           : undefined
       assistant = ''
     } else if (event.type === 'content_delta' && typeof event.payload?.text === 'string')
-      assistant += event.payload.text
+      assistant = replyTextAfter(assistant, event.payload)
     else if (
       (event.type === 'turn_completed' || (options?.recap && event.type === 'turn_failed')) &&
       (user !== undefined || options?.recap)

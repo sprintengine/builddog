@@ -119,7 +119,11 @@ export function boundedConversationCache(
       previous.sessionId === event.sessionId &&
       previous.payload?.turnId === event.payload?.turnId &&
       typeof previous.payload?.text === "string" &&
-      typeof event.payload?.text === "string"
+      typeof event.payload?.text === "string" &&
+      // One that takes text back (`withdraws`) says so of the reply as it
+      // stood then, so it stays an event of its own.
+      previous.payload.withdraws === undefined &&
+      event.payload.withdraws === undefined
     ) {
       events[events.length - 1] = {
         ...event,

@@ -17,6 +17,11 @@
   reads it. A handoff carries `fromMachine` when the chat came from another
   machine, and a message's origin can be `chat-transfer`. A reader built before
   them ignores all three.
+- **`withdraws` on a `content_delta`.** Text at the reply's end that the event
+  takes back before it adds its own: a request died part way, and the next
+  attempt writes the reply again. `replyTextAfter` reads both. A reader built
+  before it ignores the member and shows the first part twice, as every reader
+  did.
 - **`agentNotTold` on a `tool_output`.** The name of an agent that finished in the
   background and whose provider does not tell the chat's own agent. The desktop
   sends the chat an `agent-notice` with the result. A reader built before it

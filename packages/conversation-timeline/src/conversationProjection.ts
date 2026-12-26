@@ -29,6 +29,7 @@ import {
   readConversationSideQuestion,
   readConversationSubagentMessage,
   readConversationTransfer,
+  replyTextAfter,
 } from './protocol.js'
 import { parseConversationMentions, type ConversationMentionRef } from './mentions.js'
 import { parseConversationAttachedFiles, type ConversationAttachedFile } from './attachedFiles.js'
@@ -1144,7 +1145,9 @@ export function projectConversation(
         if (turnId) {
           const turn = ensureTurn(turnId)
           closeReasoning(turn, event.createdAt)
-          turn.text += readString(event.payload, 'text', 'delta') ?? ''
+          turn.text = readString(event.payload, 'withdraws')
+            ? replyTextAfter(turn.text, event.payload)
+            : turn.text + (readString(event.payload, 'text', 'delta') ?? '')
         }
         break
       }

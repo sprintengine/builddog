@@ -7,6 +7,7 @@ import {
   isConversationEventType,
   readConversationAgentNotices,
   readConversationMessageOrigin,
+  replyTextAfter,
   type ConversationEvent,
 } from '../src/events'
 import { parseConversationServerFrame, parseConversationWireEvent } from '../src/serverFrames'
@@ -107,4 +108,14 @@ test('a launch notice carries each agent’s news beside its words, and a malfor
     readConversationAgentNotices([{ kind: 'failed', name: 'Builder', reason: 'tests failed', subagent: 'yes' }]),
     [{ kind: 'failed', name: 'Builder', reason: 'tests failed' }],
   )
+})
+
+test('a reply’s text takes back what a delta withdraws, before what it adds', () => {
+  assert.equal(replyTextAfter('Hello', { text: ' there' }), 'Hello there')
+  assert.equal(replyTextAfter('Kept. Par', { text: 'Partial', withdraws: 'Par' }), 'Kept. Partial')
+  assert.equal(replyTextAfter('Kept. Par', { text: '', withdraws: 'Par' }), 'Kept. ')
+  // A caller that holds only the reply's end, all of it taken back.
+  assert.equal(replyTextAfter('rtial', { text: 'New', withdraws: 'Partial' }), 'New')
+  // One that no longer holds the part keeps what it has.
+  assert.equal(replyTextAfter('The opening', { text: '!', withdraws: 'the end' }), 'The opening!')
 })

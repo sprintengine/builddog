@@ -3773,6 +3773,10 @@ export function mapSdkMessage(
     streamMessageId?: string | null
     streamedText?: boolean
     streamedTextMessageId?: string | null
+    // Reply text shown from the stream that no finished message holds yet. A
+    // request that dies part way leaves it behind, and the CLI's next attempt
+    // writes the reply again from its start (withdrawn, below).
+    unsettledText?: { turnId: string | undefined; messageId: string | null; text: string; seam: boolean } | null
     // How the session bills, from its init's key source and its account
     // (`reportAccount`): a session that does not bill a plan reports no plan
     // limits, and none of what it says is taken as one.
@@ -3952,6 +3956,33 @@ export function mapSdkMessage(
     events.push(eventFor(state, 'command_output', { turnId, ...(command ? { command } : {}), output: text }))
   }
 
+  // The main chain's reply text, as the request `messageId` wrote it. When the
+  // text before it came from an attempt that died, it takes that text's place.
+  const abandonedBy = (messageId: string | null) => {
+    const before = state.unsettledText
+    return before && before.turnId === turnId && before.messageId && messageId && before.messageId !== messageId
+      ? before
+      : null
+  }
+  const replyText = (said: string, messageId: string | null): void => {
+    const abandoned = abandonedBy(messageId)
+    const seam = state.textSeam === true || abandoned?.seam === true
+    const text = seam ? `\n\n${said}` : said
+    events.push(eventFor(state, 'content_delta', { turnId, text, ...(abandoned ? { withdraws: abandoned.text } : {}) }))
+    state.textSeam = false
+    const before = state.unsettledText
+    if (before && !abandoned && before.turnId === turnId) before.text += text
+    else state.unsettledText = { turnId, messageId, text, seam }
+  }
+  // The next attempt went straight to a tool: nothing takes the text's place.
+  const withdrawAbandonedText = (messageId: string | null): void => {
+    const abandoned = abandonedBy(messageId)
+    if (!abandoned) return
+    events.push(eventFor(state, 'content_delta', { turnId, text: '', withdraws: abandoned.text }))
+    state.textSeam = abandoned.seam
+    state.unsettledText = null
+  }
+
   switch (message.type) {
     // Where the subscription's windows stand, sent whenever that changes. Not
     // a transcript event: the reading is the account's, not the chat's.
@@ -4115,10 +4146,7 @@ export function mapSdkMessage(
       const delta = asRecord(streamEvent.delta)
       if (!delta) break
       if (delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text) {
-        events.push(
-          eventFor(state, 'content_delta', { turnId, text: state.textSeam ? `\n\n${delta.text}` : delta.text }),
-        )
-        state.textSeam = false
+        replyText(delta.text, state.streamMessageId ?? null)
         state.streamedText = true
         state.streamedTextMessageId = state.streamMessageId ?? null
       } else if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string' && delta.thinking) {
@@ -4166,10 +4194,8 @@ export function mapSdkMessage(
           typeof block.text === 'string' &&
           block.text
         ) {
-          events.push(
-            eventFor(state, 'content_delta', { turnId, text: state.textSeam ? `\n\n${block.text}` : block.text }),
-          )
-          state.textSeam = false
+          replyText(block.text, messageId ?? null)
+          state.unsettledText = null
           continue
         }
         // What an agent says between its steps belongs to its own thread. A
@@ -4186,7 +4212,11 @@ export function mapSdkMessage(
           events.push(eventFor(state, 'subagent_message', payload))
           continue
         }
+        // The message is finished, so its text stays in the conversation.
+        if (!parentToolUseId && !madeUp && block?.type === 'text' && !abandonedBy(messageId ?? null))
+          state.unsettledText = null
         if (block?.type !== 'tool_use' || typeof block.name !== 'string') continue
+        if (!parentToolUseId) withdrawAbandonedText(messageId ?? null)
         if (block.name === 'Read' && typeof block.id === 'string')
           (state.fileReadToolUseIds ??= new Set()).add(block.id)
         const toolInput = asRecord(block.input) ?? {}
