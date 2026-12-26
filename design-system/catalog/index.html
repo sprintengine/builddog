@@ -4090,7 +4090,9 @@ code {
   background: var(--sem-color-bg-well);
   color: var(--sem-syntax-foreground);
   margin-block: var(--sem-space-lg);
-  overflow: hidden;
+  /* Clipped rather than hidden: a hidden box is a scroller of its own, which the
+   * header would stick to instead of the page. */
+  overflow: clip;
 }
 
 /* The header is chrome inside the same surface, set off from the source by a
@@ -4109,6 +4111,20 @@ code {
   color: var(--sem-color-text-muted);
   user-select: none;
 }
+
+/* The header stays in reach while a long block scrolls past, so Copy is always a
+ * press away. It lies over the source then, so it needs an opaque ground, and a
+ * wrong one would show as a band in the card at rest: a surface that knows the
+ * colour under its blocks asks for this (--code-block-header: sticky) and names
+ * the colour (--code-block-ground), and where its top edge is when something
+ * covers it (--code-block-top). Anywhere else the header scrolls with the block. */
+.ds-code-block__header {
+  position: var(--code-block-header, static);
+  top: var(--code-block-top, 0px);
+  z-index: 1;
+  background: var(--code-block-ground, transparent);
+}
+
 .ds-code-block__label {
   display: flex;
   align-items: center;
@@ -30017,7 +30033,7 @@ line 22</code></pre>
 <div class="catalog-doc">
 <h4>Anatomy</h4>
 <p>A card set into the reading flow: <code>bg.well</code> (a translucent tint of the ink, so it separates from the conversation canvas, a panel or a card alike in both modes), a <code>border.subtle</code> hairline and the control radius. Inside it, top to bottom:</p>
-<p>1. <strong>Header</strong> — one row, set off from the source by a <code>border.subtle</code> divider. - _Left:_ the label. A block with a known filename shows the filename in the mono face, led by its file-type glyph, truncated with the full path in a tooltip. Otherwise the language's name in the UI face — TypeScript, Bash, JSON, never the fence's <code>ts</code> / <code>sh</code> / <code>json</code> — led by the file-type glyph when the vocabulary has one for it. No language is &quot;Plain text&quot;; a language nobody has mapped is shown as the fence wrote it. - _Right:_ the actions, all glyphs at <code>icon-xs</code> inside <code>xs</code> icon buttons, in this order: a surface's own actions, Paste into terminal (shell blocks only, see Variants), Show source (drawn blocks only), Wrap lines, Copy code. 2. <strong>Source</strong> — a real <code>&lt;pre&gt;&lt;code&gt;</code>, mono at <code>font.size.body</code>, leading <code>font.line.code</code> (1.6), padded <code>space.md</code> × <code>space.lg</code>. 3. <strong>Fold control</strong> (long blocks only) — a ghost button with the chevron, &quot;Show all N lines&quot; / &quot;Show less&quot;. 4. <strong>Note</strong> — a quiet line under the block: &quot;Highlighting stopped at 2000 lines&quot; past 2000 lines, or the surface's own word on the block, such as why a diagram shows as its source. A surface may give it one action, set after it as a link button behind <code>·</code> (&quot;Retry&quot; when a diagram's renderer did not load).</p>
+<p>1. <strong>Header</strong> — one row, set off from the source by a <code>border.subtle</code> divider. - _Left:_ the label. A block with a known filename shows the filename in the mono face, led by its file-type glyph, truncated with the full path in a tooltip. Otherwise the language's name in the UI face — TypeScript, Bash, JSON, never the fence's <code>ts</code> / <code>sh</code> / <code>json</code> — led by the file-type glyph when the vocabulary has one for it. No language is &quot;Plain text&quot;; a language nobody has mapped is shown as the fence wrote it. - _Right:_ the actions, all glyphs at <code>icon-xs</code> inside <code>xs</code> icon buttons, in this order: a surface's own actions, Paste into terminal (shell blocks only, see Variants), Show source (drawn blocks only), Wrap lines, Copy code. - _While it scrolls:_ in a chat's replies and in a Markdown preview the header sticks to the top until the block's last line has gone by, so Copy stays in reach on a block longer than the window. The source passes under it, so the surface asks for it (<code>--code-block-header: sticky</code>) and names the opaque colour that its blocks stand on (<code>--code-block-ground</code>), and how far down something covers its top edge (<code>--code-block-top</code>; a scroller's own top padding comes off it). 2. <strong>Source</strong> — a real <code>&lt;pre&gt;&lt;code&gt;</code>, mono at <code>font.size.body</code>, leading <code>font.line.code</code> (1.6), padded <code>space.md</code> × <code>space.lg</code>. 3. <strong>Fold control</strong> (long blocks only) — a ghost button with the chevron, &quot;Show all N lines&quot; / &quot;Show less&quot;. 4. <strong>Note</strong> — a quiet line under the block: &quot;Highlighting stopped at 2000 lines&quot; past 2000 lines, or the surface's own word on the block, such as why a diagram shows as its source. A surface may give it one action, set after it as a link button behind <code>·</code> (&quot;Retry&quot; when a diagram's renderer did not load).</p>
 <p>A filename comes from the fence info: <code>title=&quot;src/app.ts&quot;</code>, <code>file=</code> / <code>filename=</code> / <code>path=</code>, or a bare path after the language (<code> </code>`<code>ts src/app.ts </code>). A fence tag that is itself a path (<code> </code>`<code>src/app.ts </code>) is read as the filename, and the language comes from its extension.</p>
 <p><strong>For code that reads the rendered block</strong> (the selection-to-markdown copy): the root carries <code>data-code-block</code> and <code>data-code-language</code> — the highlighter's id when it knows the language, else the fence's own tag lowercased, else empty. The header, the fold control and the note carry <code>data-copy-exclude</code>. The edge fades are masks on the source, not elements, so there is nothing else to exclude.</p>
 <h4>Variants</h4>
@@ -30042,7 +30058,9 @@ line 22</code></pre>
   background: var(--sem-color-bg-well);
   color: var(--sem-syntax-foreground);
   margin-block: var(--sem-space-lg);
-  overflow: hidden;
+  /* Clipped rather than hidden: a hidden box is a scroller of its own, which the
+   * header would stick to instead of the page. */
+  overflow: clip;
 }
 
 /* The header is chrome inside the same surface, set off from the source by a
@@ -30061,6 +30079,20 @@ line 22</code></pre>
   color: var(--sem-color-text-muted);
   user-select: none;
 }
+
+/* The header stays in reach while a long block scrolls past, so Copy is always a
+ * press away. It lies over the source then, so it needs an opaque ground, and a
+ * wrong one would show as a band in the card at rest: a surface that knows the
+ * colour under its blocks asks for this (--code-block-header: sticky) and names
+ * the colour (--code-block-ground), and where its top edge is when something
+ * covers it (--code-block-top). Anywhere else the header scrolls with the block. */
+.ds-code-block__header {
+  position: var(--code-block-header, static);
+  top: var(--code-block-top, 0px);
+  z-index: 1;
+  background: var(--code-block-ground, transparent);
+}
+
 .ds-code-block__label {
   display: flex;
   align-items: center;
