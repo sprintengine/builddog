@@ -2003,6 +2003,30 @@ test('forcing disposal ends a Codex turn still running', async () => {
   expect(f.transports.closed).toBe(1)
 })
 
+test('a turn that a hook of the person’s ended says so, with the reason that the hook gave', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  const completed = (run: Record<string, unknown>) =>
+    f.message({ method: 'hook/completed', params: { threadId: 'native-thread', turnId: 'native-turn', run } })
+  await completed({ eventName: 'stop', status: 'completed', entries: [] })
+  // Blocking a tool or a finish leaves Codex working.
+  await completed({ eventName: 'stop', status: 'blocked', entries: [{ kind: 'feedback', text: 'Run the tests.' }] })
+  await completed({ eventName: 'stop', status: 'stopped', entries: [{ kind: 'stop', text: 'Out of office hours.' }] })
+  await completed({
+    eventName: 'userPromptSubmit',
+    status: 'blocked',
+    entries: [{ kind: 'feedback', text: 'No secrets in prompts.' }],
+  })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  expect(f.events.filter((event) => event.payload?.adapterNote).map((event) => event.payload!.output)).toEqual([
+    'One of your Codex hooks stopped this turn: Out of office hours.',
+    'One of your Codex hooks stopped this turn: No secrets in prompts.',
+  ])
+})
+
 test('a server under the name of one of another kind in the person’s config is left out, and the chat starts', async () => {
   const clash = 'url is not supported for stdio\nin `mcp_servers.notes`\n'
   const refused = `failed to load configuration: ${clash}`

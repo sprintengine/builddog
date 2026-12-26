@@ -1534,6 +1534,21 @@ export function createCodexConversationProvider(
       case 'guardianWarning':
         note(state, text(params.message))
         return
+      // A hook of the person's that ended the turn. Codex completes such a turn
+      // as any other, with less of an answer or none, and only this says why. A
+      // hook that blocks a tool or a finish leaves the turn running.
+      case 'hook/completed': {
+        const run = record(params.run)
+        if (run.status !== 'stopped' && !(run.status === 'blocked' && run.eventName === 'userPromptSubmit')) return
+        const entries = Array.isArray(run.entries) ? run.entries.map(record) : []
+        const reason = entries
+          .filter((entry) => entry.kind === 'stop' || entry.kind === 'feedback')
+          .map((entry) => text(entry.text).trim())
+          .filter(Boolean)
+          .join(' ')
+        note(state, copy.main.providers.codexConversationProvider.aHookStoppedThisTurn(reason))
+        return
+      }
       case 'configWarning':
       case 'deprecationNotice': {
         const details = text(params.details)
