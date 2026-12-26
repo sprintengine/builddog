@@ -62,3 +62,10 @@ test('a name that a branch already has offers no new one', () => {
   expect(branchRows(['token-offsets'], 'token offsets')).toEqual([{ kind: 'branch', name: 'token-offsets' }])
   expect(branchRows(['main', 'maintenance'], 'main').map((row) => row.kind)).toEqual(['branch', 'branch'])
 })
+
+test('the branch of exactly the typed name comes first, then those that start with it, newest first in each', () => {
+  const names = (typed: string) =>
+    branchRows(['fix-main-menu', 'main-2', 'Main', 'main', 'main-1'], typed).map((row) => row.name)
+  expect(names('main')).toEqual(['main', 'Main', 'main-2', 'main-1', 'fix-main-menu'])
+  expect(names('')).toEqual(['fix-main-menu', 'main-2', 'Main', 'main', 'main-1'])
+})
