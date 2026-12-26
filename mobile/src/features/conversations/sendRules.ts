@@ -73,6 +73,8 @@ export function conversationSessionWasLost(result: { ok: boolean; code?: string;
 /** What an answer to a request on a lost session is told: nothing waits for it now. */
 export const LOST_REQUEST_SENTENCE =
   copy.phone.conversations.sendRules.thisRequestEndedWithThe;
+/** Whether a request's refusal was that one. No answer to it can succeed, unlike any other refusal. */
+export const requestIsGone = (refusal: string | undefined): boolean => refusal === LOST_REQUEST_SENTENCE;
 
 /**
  * Line and paragraph separators as one plain line break. The phone's

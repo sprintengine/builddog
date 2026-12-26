@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CircleButton } from "../../components/CircleButton";
+import { ScreenHeader } from "../../components/ScreenHeader";
 import {
   AgentsGlyph,
   BrowserGlyph,
@@ -111,12 +111,19 @@ export function ChatPage({
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const words = copy.phone.conversations.chatPage;
   const [view, setView] = useState<View_>("page");
+  const [heroEnd, setHeroEnd] = useState(Number.POSITIVE_INFINITY);
+  const [titleGone, setTitleGone] = useState(false);
+  const show = (next: View_) => {
+    setTitleGone(false);
+    setView(next);
+  };
   const close = () => {
-    setView("page");
+    show("page");
     onClose();
   };
-  const back = view === "page" ? close : () => setView("page");
+  const back = view === "page" ? close : () => show("page");
   // Changes and Agents are screens of their own: the page closes first, so
   // back from them lands in the chat.
   const leaveFor = (open: (() => void) | undefined) => () => {
@@ -153,25 +160,40 @@ export function ChatPage({
           label: copy.phone.conversations.chatPage.browser,
           meta: activity.browser?.live ? copy.phone.conversations.chatPage.agentHere : urlHost(activity.browser?.url ?? null),
           live: activity.browser?.live ?? false,
-          onPress: () => setView("browser"),
+          onPress: () => show("browser"),
         };
       case "library":
         return {
           label: copy.phone.conversations.chatPage.library,
           meta: plural(activity.sent.length + activity.steps.length, "picture"),
           live: false,
-          onPress: () => setView("library"),
+          onPress: () => show("library"),
         };
     }
   };
 
   return (
     <Modal animationType={reducedMotion ? "none" : "slide"} onDismiss={onDismiss} onRequestClose={back} visible={visible}>
-      <View accessibilityViewIsModal style={[styles.root, { paddingTop: insets.top }]}>
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space["4xl"] }]}>
+      <View accessibilityViewIsModal style={styles.root}>
+        {/* The bar has its own room, so no row scrolls under the back button.
+            The page's title is large below it, and moves up here once that
+            has scrolled away. */}
+        <ScreenHeader
+          backLabel={view === "page" ? words.backToTheChat : words.back}
+          flush={view === "page" && !titleGone}
+          onBack={back}
+          title={view === "page" ? (titleGone ? title : undefined) : words[view]}
+        />
+        <ScrollView
+          // Each view starts at its own top.
+          key={view}
+          onScroll={({ nativeEvent }) => setTitleGone(nativeEvent.contentOffset.y > heroEnd)}
+          scrollEventThrottle={32}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space["4xl"] }]}
+        >
           {view === "page" ? (
             <>
-              <View style={styles.hero}>
+              <View onLayout={({ nativeEvent }) => setHeroEnd(nativeEvent.layout.height - space["2xl"])} style={styles.hero}>
                 <View style={styles.mark}>
                   <CliLogo cli={cli} size={34} />
                 </View>
@@ -232,7 +254,7 @@ export function ChatPage({
                       metaTone={item.tone === "warn" ? "warn" : item.tone === "error" ? "error" : "diff"}
                       onPress={
                         item.view === "usage"
-                          ? () => setView("usage")
+                          ? () => show("usage")
                           : item.onPress
                             ? leaveFor(item.onPress)
                             : undefined
@@ -279,7 +301,6 @@ export function ChatPage({
             </>
           ) : view === "library" ? (
             <>
-              <Text accessibilityRole="header" style={styles.viewTitle}>{copy.phone.conversations.chatPage.library}</Text>
               {activity.sent.length ? (
                 <>
                   <Text style={styles.section}>{copy.phone.conversations.chatPage.fromYou}</Text>
@@ -306,7 +327,6 @@ export function ChatPage({
             </>
           ) : view === "usage" ? (
             <>
-              <Text accessibilityRole="header" style={styles.viewTitle}>{copy.phone.conversations.chatPage.usage}</Text>
               {usage.map((plan) => (
                 <View key={plan.plan}>
                   <Text style={styles.section}>{plan.plan}</Text>
@@ -327,7 +347,6 @@ export function ChatPage({
             </>
           ) : (
             <>
-              <Text accessibilityRole="header" style={styles.viewTitle}>{copy.phone.conversations.chatPage.browser}</Text>
               <Group>
                 <GroupRow
                   first
@@ -340,14 +359,6 @@ export function ChatPage({
             </>
           )}
         </ScrollView>
-        <View style={[styles.float, { top: insets.top + space.xs }]}>
-          <CircleButton
-            icon={<ChevronIcon direction="left" size={iconSize.md} tone="textPrimary" />}
-            label={view === "page" ? copy.phone.conversations.chatPage.backToTheChat : copy.phone.conversations.chatPage.back}
-            onPress={back}
-            variant="floating"
-          />
-        </View>
       </View>
     </Modal>
   );
@@ -428,8 +439,7 @@ const createStyles = (theme: Theme) => {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.bgApp },
     content: { paddingHorizontal: space.xl },
-    float: { position: "absolute", left: space.lg },
-    hero: { alignItems: "center", gap: space.sm, paddingTop: space["4xl"] * 2, paddingBottom: space["2xl"] },
+    hero: { alignItems: "center", gap: space.sm, paddingTop: space.lg, paddingBottom: space["2xl"] },
     mark: {
       width: 72,
       height: 72,
@@ -466,7 +476,6 @@ const createStyles = (theme: Theme) => {
     divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle },
     factLabel: { ...typography.micro, color: colors.textSubtle },
     factValue: { ...typography.meta, color: colors.textDefault },
-    viewTitle: { ...typography.title, color: colors.textPrimary, paddingTop: space["4xl"] * 2, paddingBottom: space.lg },
     section: { ...typography.heading, color: colors.textMuted, marginTop: space.lg, marginBottom: space.sm },
     picture: { marginBottom: space.lg },
     caption: { ...typography.meta, color: colors.textMuted, marginTop: space["2xs"] },

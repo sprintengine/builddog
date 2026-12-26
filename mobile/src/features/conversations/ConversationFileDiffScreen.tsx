@@ -172,7 +172,8 @@ export function UnifiedDiff({ patch, bottomInset }: { patch: string; bottomInset
     // One character of slack: Android lays out "10" a hair wider than two
     // measured advances, and a number that wraps doubles its row's height.
     const number = (gutterDigits(rows) + 1) * advance + space.xs * 2;
-    const sign = advance + space.xs * 2;
+    // The same slack: without it the sign itself was cut to "+…".
+    const sign = advance * 2 + space.xs * 2;
     // Two characters of slack: a sub-point rounding in the measured advance
     // must not wrap the widest line onto a second row.
     const text = (longest + 2) * advance + space.xl;

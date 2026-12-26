@@ -22,6 +22,17 @@ export default [
   { name: 'new-chat-model', group, path: `${path}/model`, shows: 'Kimi K3' },
   { name: 'new-chat-model-list', group, path: `${path}/model`, opens: 'Kimi K3', run: (phone) => phone.tap('Claude Code'), shows: 'Sonnet 5.5' },
   {
+    name: 'new-chat-model-picked',
+    group,
+    path: `${path}/model`,
+    opens: 'Kimi K3',
+    run: async (phone) => {
+      await phone.tap('Claude Code')
+      await phone.tap(/^Opus 5\.5/)
+    },
+    shows: 'Reasoning',
+  },
+  {
     name: 'new-chat-schedule-custom',
     ...from,
     run: async (phone) => {
@@ -36,7 +47,7 @@ export default [
     group,
     path: `${path}/model`,
     opens: 'Kimi K3',
-    run: (phone) => phone.tap('Access'),
+    run: (phone) => phone.tap(/^Access/),
     shows: 'Bypass',
   },
   { name: 'new-chat-starting', group, path: '/starting/dev_verify/command/MBP-M3/Fix%20the%20build%20on%20main', covers: ['StartingChat'], shows: 'Fix the build on main' },

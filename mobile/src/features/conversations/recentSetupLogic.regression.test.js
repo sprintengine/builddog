@@ -67,11 +67,11 @@ test("what is stored is read back, and an access that this build does not know d
   assert.deepEqual(normalizeRecentSetups({ cli: "codex" }), []);
 });
 
-test("a row names the model, and says the window, the reasoning and always the access", () => {
+test("a row names the model, and says the window, the reasoning where one was picked, and always the access", () => {
   assert.deepEqual(rows([setup("claude-code", "opus[1m]", "high", "bypass"), setup("claude-code", "opus", null, "auto"), setup("codex")]), [
     ["Opus", "1M · High · Bypass permissions"],
-    ["Opus", "Auto · Auto access"],
-    ["Codex", "Desktop default"],
+    ["Opus", "Auto access"],
+    ["Codex", "Default access"],
   ]);
 });
 
@@ -88,7 +88,7 @@ test("a setup that the desktop cannot run as it was is left out, and the next on
   ];
   const noBypass = () => [{ id: "manual", label: "Manual" }];
   assert.deepEqual(rows(started, [], noBypass), [
-    ["Opus", "Auto · Manual"],
+    ["Opus", "Manual"],
     ["Haiku", "Low · Manual"],
     ["Aider One", "Manual"],
   ]);
@@ -107,15 +107,15 @@ test("the listed chats fill the free rows, with the effort and access left at th
   ]);
   assert.deepEqual(listed, [setup("claude-code", "opus"), setup("codex", "gpt"), setup("claude-code")]);
   assert.deepEqual(rows([], listed), [
-    ["Opus", "Auto · Desktop default"],
-    ["GPT", "Desktop default"],
-    ["Claude Code", "Auto · Desktop default"],
+    ["Opus", "Default access"],
+    ["GPT", "Default access"],
+    ["Claude Code", "Default access"],
   ]);
   // A model that this phone has started chats with is not listed again without its effort and access.
   assert.deepEqual(rows([setup("claude-code", "opus", "high", "manual")], listed), [
     ["Opus", "High · Manual"],
-    ["GPT", "Desktop default"],
-    ["Claude Code", "Auto · Desktop default"],
+    ["GPT", "Default access"],
+    ["Claude Code", "Default access"],
   ]);
 });
 
@@ -184,5 +184,5 @@ test("the effort is said as the model can run it now", () => {
     fastOffered: true,
   });
   assert.equal(row.setup.effort, "medium");
-  assert.equal(row.detail, "medium · Desktop default");
+  assert.equal(row.detail, "medium · Default access");
 });

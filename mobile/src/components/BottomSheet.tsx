@@ -17,7 +17,7 @@ import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
 import { dragsDown, sheetGoes, sheetOffset } from "./dragAwayLogic";
 import { motionDurations, useReducedMotion } from "./motion";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { space, typography, type Theme } from "../theme/tokens";
+import { space, typography, withAlpha, type Theme } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
 
 const InSheet = createContext(false);
@@ -27,6 +27,9 @@ export const useInSheet = () => useContext(InSheet);
 
 /** How far a sheet's row reaches out past the sheet's own margin, for its fill. */
 export const SHEET_ROW_REACH = space.lg;
+
+/** Less than this below the fold is not a row: the last one shows, and needs no fade. */
+const MORE_SLACK = space["3xl"];
 
 interface BottomSheetProps {
   visible: boolean;
@@ -76,6 +79,15 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, on
   const [, redraw] = useState(0);
   const wanted = useRef(visible);
   wanted.current = visible;
+
+  // Whether rows wait below the fold: they fade there, since a list cut between
+  // two rows reads as one that has ended.
+  const scrolled = useRef({ content: 0, room: 0, at: 0 });
+  const [more, setMore] = useState(false);
+  const measure = (seen: Partial<typeof scrolled.current>) => {
+    const { content, room, at } = Object.assign(scrolled.current, seen);
+    setMore(room > 0 && content - room - at > MORE_SLACK);
+  };
 
   const settle = useCallback(() => {
     if (reducedMotion) offset.setValue(0);
@@ -183,13 +195,20 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, on
               {shown.title}
             </Text>
           </View>
-          <ScrollView
-            contentContainerStyle={styles.body}
-            keyboardShouldPersistTaps="handled"
-            style={styles.bodyScroll}
-          >
-            <InSheet.Provider value>{shown.children}</InSheet.Provider>
-          </ScrollView>
+          <View style={styles.bodyRoom}>
+            <ScrollView
+              contentContainerStyle={styles.body}
+              keyboardShouldPersistTaps="handled"
+              onContentSizeChange={(_width, content) => measure({ content })}
+              onLayout={({ nativeEvent }) => measure({ room: nativeEvent.layout.height })}
+              onScroll={({ nativeEvent }) => measure({ at: nativeEvent.contentOffset.y })}
+              scrollEventThrottle={32}
+              style={styles.bodyScroll}
+            >
+              <InSheet.Provider value>{shown.children}</InSheet.Provider>
+            </ScrollView>
+            {more ? <View pointerEvents="none" style={styles.more} /> : null}
+          </View>
         </Animated.View>
       </KeyboardRoom>
     </Modal>
@@ -209,7 +228,7 @@ const createStyles = ({ colors, depth }: Theme) =>
       justifyContent: "flex-end",
     },
     sheet: {
-      maxHeight: "82%",
+      maxHeight: "88%",
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
       borderWidth: 1,
@@ -238,6 +257,17 @@ const createStyles = ({ colors, depth }: Theme) =>
       letterSpacing: -0.3,
       color: colors.textPrimary,
       paddingBottom: space.lg,
+    },
+    bodyRoom: {
+      flexShrink: 1,
+    },
+    more: {
+      position: "absolute",
+      left: -SHEET_ROW_REACH,
+      right: -SHEET_ROW_REACH,
+      bottom: 0,
+      height: space["4xl"],
+      experimental_backgroundImage: `linear-gradient(${withAlpha(colors.bgSurfaceRaised, 0)}, ${colors.bgSurfaceRaised})`,
     },
     bodyScroll: {
       flexGrow: 0,

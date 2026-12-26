@@ -62,6 +62,7 @@ test("a failure the desktop has seen, a pause, and a wait read as the schedule",
   assert.equal(paused.title, "Morning triage");
   assert.equal(paused.lastFailure, null);
   assert.equal(scheduleStatusLine(paused, false), "Paused · Weekdays at 9:00 AM");
+  assert.equal(scheduleStatusLine(paused, false, true), "Weekdays at 9:00 AM", "the row's end says Paused");
   assert.equal(scheduleStatusLine(waiting, false), "Waiting: Codex is not signed in on mac-mini");
   assert.deepEqual(read.pausedAll, { until: null });
 });

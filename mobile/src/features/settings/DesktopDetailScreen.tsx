@@ -11,6 +11,7 @@ import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
+import { CantReach } from "../../components/StateBlock";
 import { STUDIO_PROTOCOL_VERSION } from "../../../../packages/studio-protocol/src/public";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
@@ -36,6 +37,8 @@ export function DesktopDetailScreen({
   onRemove,
   onSelect,
   onRename,
+  onRetry,
+  retrying,
 }: {
   session: MobileSession | null;
   isActive: boolean;
@@ -49,6 +52,9 @@ export function DesktopDetailScreen({
   onSelect: () => void;
   /** Renames it on this phone only; nothing is sent to the desktop. */
   onRename: (name: string) => void;
+  /** Asks the desktops again whether they answer. */
+  onRetry: () => void;
+  retrying: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
@@ -96,6 +102,9 @@ export function DesktopDetailScreen({
               <PrimaryButton label={words.pairAgain} onPress={onStartPairing} />
             </View>
           </Card>
+        ) : null}
+        {sessionDisplayStatus(session) === "offline" ? (
+          <CantReach names={[session.desktopName]} onRetry={onRetry} retrying={retrying} />
         ) : null}
         <Card variant="list">
           <NameField name={session.desktopName} onRename={onRename} />

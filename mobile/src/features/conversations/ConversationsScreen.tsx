@@ -1,6 +1,21 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, AppState, BackHandler, Easing, Keyboard, Pressable, SectionList, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Animated,
+  AppState,
+  BackHandler,
+  Easing,
+  Keyboard,
+  Pressable,
+  SectionList,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
 
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
@@ -334,7 +349,7 @@ export function ConversationsScreen({
     }, [followChanges, pollAfterChange]),
   );
   // The Connection view's headers name the desktop or machine, so its rows do not.
-  const showDesktop = streamingDesktops > 1 && view !== "connection";
+  const severalDesktops = streamingDesktops > 1 && view !== "connection";
   const lineDetail = chatRowStyle === "line" ? chatLineDetail : null;
   // The line each chat found only by what was said in it shows, by row.
   const saidLines = useMemo(
@@ -350,14 +365,15 @@ export function ConversationsScreen({
   // One line has no room for its machine, so it is named only where two machines
   // list a chat under one title, which would else be two rows alike.
   const twins = useMemo(() => {
-    if (!lineDetail || !showDesktop || lineDetail === "connection" || lineDetail === "both") return NO_TWINS;
+    // Under a project's header the machine is named already.
+    if (!lineDetail || !severalDesktops || view === "project" || lineDetail === "connection" || lineDetail === "both") return NO_TWINS;
     const homes = new Map<string, Set<string>>();
     for (const row of rows) {
       const { title } = chatRowTitle(row);
       homes.set(title, (homes.get(title) ?? new Set()).add(row.deviceId));
     }
     return new Set([...homes].flatMap(([title, on]) => (on.size > 1 ? [title] : [])));
-  }, [lineDetail, rows, showDesktop]);
+  }, [lineDetail, rows, severalDesktops, view]);
   const sections = useMemo<Section[]>(() => {
     const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery) || saidLines.has(rowKey(row)));
     // Sleeping chats leave the list for a Snoozed shelf at its foot, soonest
@@ -551,6 +567,7 @@ export function ConversationsScreen({
     markUnreadOffered(row, { now, openedAt: openedAt[chatOpenedKey(row.deviceId, row.thread.agentId)] ?? null });
 
   const trimmed = deferredQuery.trim();
+  const newButton = useStepsAside();
   return (
     <ScreenFrame
       ground="quiet"
@@ -607,7 +624,9 @@ export function ConversationsScreen({
         contentContainerStyle={canStart ? [content, { paddingBottom: footInset + space["2xl"] + NEW_BUTTON + space.lg }] : content}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+        onScroll={newButton.onScroll}
         onScrollBeginDrag={shutSwipe}
+        scrollEventThrottle={32}
         scrollEnabled={!swiping}
         keyExtractor={rowKey}
         ListEmptyComponent={
@@ -691,7 +710,8 @@ export function ConversationsScreen({
               said={saidLines.get(rowKey(item))}
               settled={section.key === "earlier"}
               showConnection={view !== "connection" || asleep}
-              showDesktop={showDesktop}
+              // A project's header names its machine; the Snoozed shelf has no such header.
+              showDesktop={severalDesktops && (view !== "project" || asleep)}
               showProject={view !== "project" || asleep}
               state={chatRowState(item.thread, {
                 now,
@@ -733,7 +753,10 @@ export function ConversationsScreen({
         style={styles.list}
       />
       {canStart ? (
-        <View pointerEvents="box-none" style={[styles.fab, { bottom: footInset + space["2xl"] }]}>
+        <Animated.View
+          pointerEvents={newButton.away ? "none" : "box-none"}
+          style={[styles.fab, { bottom: footInset + space["2xl"] }, newButton.style]}
+        >
           <CircleButton
             icon={<PlusIcon size={iconSize.lg} tone="buttonInk" />}
             label={appCopy.phone.conversations.conversationsScreen.new}
@@ -741,7 +764,7 @@ export function ConversationsScreen({
             size={NEW_BUTTON}
             variant="primary"
           />
-        </View>
+        </Animated.View>
       ) : null}
       <BottomSheet
         onClose={() => setMenuRow(null)}
@@ -1116,6 +1139,58 @@ function useExpandingSearch(onClosed: () => void) {
 }
 
 /**
+ * The New button steps aside while the list is read downwards, where it covered
+ * a row's time, and is back with the first scroll up and at the list's top. A
+ * screen reader keeps it where it is: it reads nothing that is out of sight.
+ */
+function useStepsAside() {
+  const reducedMotion = useReducedMotion();
+  const [away, setAway] = useState(false);
+  const last = useRef(0);
+  const readAloud = useRef(false);
+  useEffect(() => {
+    const heard = (on: boolean) => {
+      readAloud.current = on;
+      if (on) setAway(false);
+    };
+    void AccessibilityInfo.isScreenReaderEnabled().then(heard, () => undefined);
+    const listening = AccessibilityInfo.addEventListener("screenReaderChanged", heard);
+    return () => listening.remove();
+  }, []);
+  const [aside] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const move = Animated.timing(aside, {
+      toValue: away ? 1 : 0,
+      duration: reducedMotion ? 0 : motionDurations.base,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    move.start();
+    return () => move.stop();
+  }, [aside, away, reducedMotion]);
+  const onScroll = useCallback(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    const { y } = contentOffset;
+    const moved = y - last.current;
+    if (Math.abs(moved) < STEP_ASIDE_AFTER) return;
+    last.current = y;
+    // The last rows end clear of it, and a pull past either end is not reading on.
+    const atEnd = y + layoutMeasurement.height >= contentSize.height - STEP_ASIDE_AFTER;
+    setAway(moved > 0 && y > 0 && !atEnd && !readAloud.current);
+  }, []);
+  return {
+    away,
+    onScroll,
+    style: {
+      opacity: aside.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+      transform: [{ translateY: aside.interpolate({ inputRange: [0, 1], outputRange: [0, NEW_BUTTON] }) }],
+    },
+  };
+}
+/** How far a finger has to move the list before the New button answers it. */
+const STEP_ASIDE_AFTER = 8;
+
+/**
  * One chat as the desktop sidebar draws it. In the recent view, three lines:
  * the project in its hue with the time, the title summary (with the agent's
  * name beside it only where a workspace holds several chats), then the CLI's
@@ -1207,6 +1282,10 @@ const ChatRow = memo(function ChatRow({
   // lists them, and absent from a desktop that does not.
   const machine = showConnection ? chatHostMark(thread.host) : null;
   const pr = pullRequestMark(thread.pullRequests, { includeClosed: false });
+  // Whether a one-line row names a machine or a project besides its title.
+  const leadsConnection = showConnection && (lineDetail === "connection" || lineDetail === "both");
+  const leadsProject = !nameMachine && showProject && !!row.projectName && (lineDetail === "project" || lineDetail === "both");
+  const lineNamed = nameMachine || leadsConnection || leadsProject;
   // The time, or the working mark while it works: at the end of the project
   // line in the recent view, of the title line in the project view.
   const seat = working ? (
@@ -1303,7 +1382,7 @@ const ChatRow = memo(function ChatRow({
       >
         {lineDetail ? (
           <View style={styles.line}>
-            {showConnection && (lineDetail === "connection" || lineDetail === "both") ? (
+            {leadsConnection ? (
               <View style={styles.lineLead}>
                 {machine ? (
                   <MachineGlyph colour={machine.colour} kind={machine.kind} size={iconSize.xs} />
@@ -1315,16 +1394,7 @@ const ChatRow = memo(function ChatRow({
                 </Text>
               </View>
             ) : null}
-            {/* In the project's place: both would leave the title no room. */}
-            {nameMachine ? (
-              <View style={styles.lineLead}>
-                <RemoteMachineGlyph size={iconSize.xs} />
-                <Text numberOfLines={1} style={styles.projectText}>
-                  {row.desktopName}
-                </Text>
-              </View>
-            ) : null}
-            {!nameMachine && showProject && row.projectName && (lineDetail === "project" || lineDetail === "both") ? (
+            {leadsProject ? (
               <View style={styles.lineLead}>
                 {row.projectless ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
                 <Text numberOfLines={1} style={styles.projectText}>
@@ -1338,21 +1408,29 @@ const ChatRow = memo(function ChatRow({
             >
               {title}
             </Text>
+            {/* In the project's place, and after the title: titles start on one
+                edge, and the name is only read to tell two like rows apart. */}
+            {nameMachine ? (
+              <Text numberOfLines={1} style={[styles.projectText, styles.lineMachine]}>
+                {row.desktopName}
+              </Text>
+            ) : null}
             {working ? (
               <WorkingMark size={12} />
-            ) : activity.tone === "warn" ? (
+            ) : activity.tone === "warn" || activity.tone === "failed" ? (
               <View style={styles.lineSeat}>
-                <LifecycleGlyph size={iconSize.xs} state="needs_input" />
-                <Text numberOfLines={1} style={[styles.activity, styles.activityWarn]}>
-                  {activity.text || WORDS.needsYou}
-                </Text>
-              </View>
-            ) : activity.tone === "failed" ? (
-              <View style={styles.lineSeat}>
-                <LifecycleGlyph size={iconSize.xs} state="failed" />
-                <Text numberOfLines={1} style={[styles.activity, styles.activityFailed]}>
-                  {activity.text}
-                </Text>
+                <LifecycleGlyph size={iconSize.xs} state={activity.tone === "warn" ? "needs_input" : "failed"} />
+                {/* Its mark alone beside another name on the line, where the
+                    words left the title two of its own; the row still says
+                    them to a screen reader. */}
+                {lineNamed ? null : (
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.activity, activity.tone === "warn" ? styles.activityWarn : styles.activityFailed]}
+                  >
+                    {activity.text || WORDS.needsYou}
+                  </Text>
+                )}
               </View>
             ) : (
               <Text style={styles.time}>{time}</Text>
@@ -1736,6 +1814,7 @@ const createStyles = (theme: Theme) => {
       maxWidth: "34%",
       minWidth: 0,
     },
+    lineMachine: { flexShrink: 0, maxWidth: "30%" },
     lineSeat: {
       flexDirection: "row",
       alignItems: "center",

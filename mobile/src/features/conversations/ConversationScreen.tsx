@@ -137,6 +137,7 @@ import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
 import { failedMessageAgain, latestFailedRow, ownMessageWaits } from "./failedTurn";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
+import { LOST_REQUEST_SENTENCE, requestIsGone } from "./sendRules";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
 import { SendTimeSheet, SendTimeTag } from "../scheduled/ScheduleSheet";
 import { scheduledMessageStatus } from "../scheduled/scheduledMessages";
@@ -889,9 +890,16 @@ export function ConversationScreen({
     docked.findIndex((item) => item.id === requestId),
   );
   const pending = docked[requestIndex];
+  // The desktop lost the chat's session, and every request in it went too. The
+  // turn went with them, so nothing here works or waits for an answer: words
+  // sent now are a new message. The next turn clears them. A question that no
+  // turn waits on would outlast it, so that one speaks only for itself.
+  const requestsGone = chat.pending.some(
+    (item) => item.entry.blocking !== false && requestIsGone(chat.actionErrors[item.id]),
+  );
   // What words sent now answer: the request on show, else the question that
   // the agent waits on.
-  const wordsAnswer = pending ?? questions.find(declinedWithWords);
+  const wordsAnswer = requestsGone ? undefined : (pending ?? questions.find(declinedWithWords));
   // The dock shows the composer only while nothing else needs the person: a
   // request to answer, a lost link or grant takes its place. The microphone
   // goes off with it, keeping what it heard, rather than listening on behind
@@ -903,7 +911,7 @@ export function ConversationScreen({
   const composerShown =
     canOperate &&
     !transferring &&
-    (!pending || chat.takesDeclines) &&
+    (!pending || chat.takesDeclines || requestsGone) &&
     chat.state !== "revoked" && chat.state !== "blocked" && chat.state !== "unavailable";
   const stopDictation = dictation.stop;
   useEffect(() => {
@@ -1379,14 +1387,14 @@ export function ConversationScreen({
     schedule: chat.holdsScheduled ? { on: sendAt !== null, busy: uploading } : null,
     attach: chatAttach(activeThread, filesOffered, { held: uploads.length + adding.length, max: CONVERSATION_MAX_IMAGES, busy: picking }),
   });
-  const stoppable = chat.busy && !!activeThread.capabilities?.interrupt;
+  const stoppable = chat.busy && !requestsGone && !!activeThread.capabilities?.interrupt;
   // What the send does while a reply runs, and what its long press does.
   const steerable = steerOffered({
     declared: chat.takesSteer,
     chatSteers: activeThread.capabilities?.steer,
     turnBusy: chat.turnBusy,
   });
-  const followUp = followUpAction({ turnBusy: chat.turnBusy, steerable, behavior: followUpBehavior, alternate: false });
+  const followUp = followUpAction({ turnBusy: chat.turnBusy && !requestsGone, steerable, behavior: followUpBehavior, alternate: false });
   const followUpLabel = followUpSendLabel({ action: followUp, steerable, behavior: followUpBehavior });
   // not-copy: Claude is the name of the agent, which stays the same in every language.
   const agentName = /claude/i.test(activeThread.models?.cli ?? activeThread.providerId ?? "")
@@ -1996,7 +2004,8 @@ export function ConversationScreen({
   );
   // The turn's working line at the transcript's foot; in a long-lived
   // agent's chat it stands to the right of the agent.
-  const workingLine = chat.busy ? (
+  const writeMessage = () => messageBox.current?.focus();
+  const workingLine = chat.busy && !requestsGone ? (
     <View style={[styles.working, resident ? styles.paper : null]} accessibilityLiveRegion="polite">
       <WorkingMark label={appCopy.phone.conversations.conversationScreen.working} />
       <Text style={styles.workingText}>
@@ -2311,9 +2320,12 @@ export function ConversationScreen({
                   key={item.id}
                   pending={item}
                   command={command}
-                  enabled={canAct && !chat.pendingActionIds.has(item.id)}
+                  enabled={canAct && !requestsGone && !chat.pendingActionIds.has(item.id)}
                   agentName={agentName}
-                  error={chat.actionErrors[item.id]}
+                  // Said once: on the request over the composer, where there is one.
+                  error={requestsGone ? (pending ? undefined : LOST_REQUEST_SENTENCE) : chat.actionErrors[item.id]}
+                  gone={requestsGone}
+                  onWriteMessage={pending ? undefined : writeMessage}
                   plans={chat.offers.plans}
                   chat={stepChat}
                   files={files}
@@ -2562,9 +2574,11 @@ export function ConversationScreen({
                 <PendingCard
                   pending={item}
                   command={command}
-                  enabled={canAct && !chat.pendingActionIds.has(item.id)}
+                  enabled={canAct && !requestsGone && !chat.pendingActionIds.has(item.id)}
                   agentName={agentName}
-                  error={chat.actionErrors[item.id]}
+                  error={requestsGone ? LOST_REQUEST_SENTENCE : chat.actionErrors[item.id]}
+                  gone={requestsGone}
+                  onWriteMessage={composerShown ? writeMessage : undefined}
                   chat={stepChat}
                   files={files}
                   onLinkBlocked={onLinkBlocked}

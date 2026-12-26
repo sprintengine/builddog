@@ -66,7 +66,7 @@ type ComposerInput = {
  * them the controls. Left to right: the "+" (pictures, where the chat takes
  * them), an open chat's MCP and Skills buttons, a tag for each choice that is
  * not the default, New's model picker
- * (the access lives in its pop-out, as the desktop's engine picker keeps it; an
+ * (the access lives in its sheet, as the desktop's engine picker keeps it; an
  * open chat's model is on its page), the microphone, and a small round send in the accent, or stop while a reply
  * runs. Every control but the send is a raised neutral one. While a reply runs and words
  * are in the box, the send queues or steers them (drawn as which) and a neutral
@@ -130,8 +130,7 @@ export function ChatComposer({
     label: string;
     accessibilityLabel: string;
     onPress?: () => void;
-    /** The host's handle on the button, for the pop-out that stands over it, and whether that is open. */
-    anchor?: RefObject<View | null>;
+    /** Whether its sheet is open. */
     open?: boolean;
     disabled?: boolean;
     /**
@@ -241,7 +240,6 @@ export function ChatComposer({
               disabled={!picker.onPress || picker.disabled}
               hitSlop={touchSlop(CONTROL_SIZE)}
               onPress={picker.onPress}
-              ref={picker.anchor}
               style={({ pressed }) => [styles.picker, picker.compact ? styles.pickerCompact : null, pressed || picker.open ? styles.pressed : null]}
             >
               <CliLogo cli={picker.cli} size={picker.compact ? iconSize.sm : iconSize.xs} />
