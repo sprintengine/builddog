@@ -636,7 +636,8 @@ only the desktop that holds the distribution does. What each server says of itse
 one says where to open it. Tests: `src/renderer/src/components/panels/agentChat/paneTerminalsElsewhere.test.tsx`. Where a chat's terminals run is `paneReachOf` in
 `src/renderer/src/components/panels/agentChat/paneChat.ts`; the client of one Studio's terminals, the window's or
 another environment's (`terminalsOn`), is `src/renderer/src/studio/terminals.ts`; the pane is
-`src/renderer/src/components/panels/PlainTerminalPanel.tsx`, and the folder there is `useChatFolderThere` in
+`src/renderer/src/components/panels/PlainTerminalPanel.tsx` (what a Mac's Option and Command send with the arrows is
+`src/renderer/src/utils/terminalLineEditKeys.ts`), and the folder there is `useChatFolderThere` in
 `src/renderer/src/components/panels/agentChat/paneFolder.ts`. The chat's shells that are already running there,
 opened from any window, that desktop's own included, are read off that server's list (`terminalSessionsStoreOn` in
 `src/renderer/src/hooks/terminalSessionsStore.ts`, `useChatShells` in `paneChat.ts`). They are lines on the chat's
