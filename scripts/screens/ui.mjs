@@ -202,7 +202,7 @@ export function makeUi(app, page, world = null) {
  * that is still loading, would otherwise read as a change in the next run.
  */
 export async function captureWindow(app, page) {
-  await hideAges(page)
+  await page.evaluate(markAges)
   const window = await (APP_OF.get(page) ?? app).browserWindow(page)
   const base64 = await window.evaluate(async (win) => {
     // A capture waits for the window's next frame. A window that draws none
@@ -233,22 +233,26 @@ export async function captureWindow(app, page) {
 
 // How long ago something was, which depends on how long the walk took to get
 // here. The words keep their place and are not drawn (`stopMotion`'s sheet).
-// One that ends a phrase, as in "Working · 12s", is drawn as a fixed time
-// instead: without it the phrase would read as cut short.
-async function hideAges(page) {
-  await page.evaluate(() => {
-    for (const old of document.querySelectorAll('[data-screen-age]')) old.removeAttribute('data-screen-age')
-    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-    while (texts.nextNode()) {
-      if (!/^\s*(now|just now|\d+\s?[smh]( ago)?)\s*$/i.test(texts.currentNode.data)) continue
-      const element = texts.currentNode.parentElement
-      if (!element || element.hasAttribute('data-screen-age-as')) continue
-      if ((element.previousSibling?.data ?? '').endsWith('· ')) {
-        element.style.setProperty('--screen-age-size', getComputedStyle(element).fontSize)
-        element.setAttribute('data-screen-age-as', '8s')
-      } else element.setAttribute('data-screen-age', '')
-    }
-  })
+// A running time that ends a phrase, as in "Working · 12s", is drawn as a fixed
+// one instead: without it the phrase would read as cut short. Every mark is made again on each pass, because a window
+// keeps an element and gives it other words. It runs in the page.
+export function markAges() {
+  for (const old of document.querySelectorAll('[data-screen-age], [data-screen-age-as]')) {
+    old.removeAttribute('data-screen-age')
+    old.removeAttribute('data-screen-age-as')
+    old.style.removeProperty('--screen-age-size')
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (texts.nextNode()) {
+    if (!/^\s*(now|just now|\d+\s?[smh]( ago)?)\s*$/i.test(texts.currentNode.data)) continue
+    const element = texts.currentNode.parentElement
+    if (!element) continue
+    const endsAPhrase = (element.previousSibling?.data ?? '').endsWith('· ')
+    if (endsAPhrase && /^\s*\d+\s?[smh]\s*$/i.test(texts.currentNode.data)) {
+      element.style.setProperty('--screen-age-size', getComputedStyle(element).fontSize)
+      element.setAttribute('data-screen-age-as', '8s')
+    } else element.setAttribute('data-screen-age', '')
+  }
 }
 
 /**
