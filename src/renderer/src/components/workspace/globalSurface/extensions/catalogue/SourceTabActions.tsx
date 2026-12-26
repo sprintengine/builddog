@@ -28,10 +28,11 @@ import { serversUnchangedDuringSync } from '../../../../../../../shared/mcp/serv
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
 import { OutlineButton, OverflowMenu } from '../../../../ui'
 import { skillSourceCommitsUrl } from '../skills/skillsSurfaceModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
 import { isGithubDotComPage } from '../../../../../../../shared/skill-repo'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 /**
  * Whether the overflow offers "Remove source" for this source.
@@ -121,7 +122,7 @@ export function useSourceSync({
         mcpServers: sent,
       })
       if (!result.ok) {
-        onSyncFailed(source, result.message)
+        onSyncFailed(source, plainReason(extensionsFailed.couldNotReadSource, result.message))
         return
       }
       // The servers this source installed, as the sync left them: fresh
@@ -147,7 +148,7 @@ export function useSourceSync({
         mcpMissing: mcp.missing.filter((id) => !stale.has(id)).length,
       })
     } catch (error) {
-      onSyncFailed(source, errorMessage(error))
+      onSyncFailed(source, plainReason(extensionsFailed.couldNotReadSource, error))
     } finally {
       setSyncingId(null)
     }
@@ -183,14 +184,14 @@ export function SourceTabActions({
     try {
       onCheckReport(source, sourceUpdateCheckLine(await agentSkillsApi.skillsCheckSourceUpdates(), source.id))
     } catch (error) {
-      onFailed(source, errorMessage(error))
+      onFailed(source, plainReason(extensionsFailed.couldNotReadSource, error))
     }
   }
 
   const remove = async (): Promise<void> => {
     const result = await agentSkillsApi.skillsRemoveSource({ sourceId: source.id })
     if (!result.ok) {
-      onFailed(source, result.message)
+      onFailed(source, plainReason(extensionsFailed.couldNotReadSource, result.message))
       return
     }
     onRemoved()

@@ -14,6 +14,8 @@ import type { ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import { STUDIO_EXTENSION_HOST_CAPABILITY } from '../../../../../packages/studio-protocol/src/public'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useToastStore } from '../../store/toastStore'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import { ModulesSettingsTab } from './ModulesSettingsTab'
 import { DevFolderApprovalHost } from './DevFolderApprovalHost'
@@ -213,7 +215,14 @@ async function mount(element: React.ReactElement): Promise<void> {
   document.body.appendChild(host)
   const created = createRoot(host)
   root = created
-  await act(async () => created.render(<ConfirmDialogProvider>{element}</ConfirmDialogProvider>))
+  await act(async () =>
+    created.render(
+      <ConfirmDialogProvider>
+        {element}
+        <ConfirmActionHost />
+      </ConfirmDialogProvider>,
+    ),
+  )
   await settle()
 }
 

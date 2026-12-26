@@ -6,7 +6,6 @@
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
 
 import type { ScanResult, SkillSource } from '../../../../../../../shared/skills'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { copy } from '../../../../../../../shared/copy'
 import { GhostButton, InlineNotice, Spinner } from '../../../../ui'
 import { sourceDisplayName, summarizeSyncRun, type SkillScanLoad } from '../skills/skillsSurfaceModel'
@@ -29,6 +28,8 @@ import { SourceStatusLine } from './SourceStatusLine'
 import { sourceStatus, type SourceStatusInput } from './sourceStatus'
 import { SourceTabActions, useSourceSync, type SourceSync } from './SourceTabActions'
 import { openGitHubSettings } from './useGitHubToken'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 const words = copy.workspace.globalSurface.extensions.catalogue.sourceCatalogue
 
@@ -67,8 +68,9 @@ export type SourceCatalogueProps = {
 /** What the last action did, on the source it happened on ({@link NO_SOURCE} for the Installed tab). */
 export type SourceReport = { sourceId: string; tone: 'info' | 'warn' | 'error'; text: string }
 
-/** What an action answers with: what to say it did, or why it did not. */
-export type SourceActionResult = { ok: true; text: string; tone?: 'info' | 'warn' } | { ok: false; message: string }
+/** What an action answers with: what to say it did, or why it did not (`say` puts the plain reason in a sentence). */
+export type SourceActionResult =
+  { ok: true; text: string; tone?: 'info' | 'warn' } | { ok: false; message: string; say?: (reason: string) => string }
 
 /** Each source's count for its tab, honest about one that is still loading or failed. */
 export function countSources(
@@ -205,11 +207,15 @@ export function useSourceCatalogue(
         setReport(
           result.ok
             ? { sourceId, tone: result.tone ?? 'info', text: result.text }
-            : { sourceId, tone: 'error', text: result.message },
+            : {
+                sourceId,
+                tone: 'error',
+                text: (result.say ?? String)(plainReason(extensionsFailed.couldNotReadSource, result.message)),
+              },
         )
         return result.ok
       } catch (error) {
-        setReport({ sourceId, tone: 'error', text: errorMessage(error) })
+        setReport({ sourceId, tone: 'error', text: plainReason(extensionsFailed.couldNotReadSource, error) })
         return false
       } finally {
         setBusy(null)

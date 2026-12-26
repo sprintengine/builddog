@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState, type JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { plainError, type PlainError } from '../../utils/plainError'
+import { orThrow, reportFailure } from '../../utils/reportFailure'
 
 import type {
   StudioCatalogueEntryView,
@@ -56,9 +58,13 @@ function CatalogueImage({
   const [src, setSrc] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    void api.image(catalogue, image.path, image.sha256).then((url) => {
-      if (live) setSrc(url)
-    })
+    void api.image(catalogue, image.path, image.sha256).then(
+      (url) => {
+        if (live) setSrc(url)
+      },
+      // A picture that cannot be read is left out; what it is of stands beside it in words.
+      () => undefined,
+    )
     return () => {
       live = false
     }
@@ -164,25 +170,44 @@ function ListingRow({
   )
 }
 
-/** One line in the list about the catalogues: one that could not be read, or a release that could not be fetched. */
-export function CatalogueNoticeRow({ tone, children }: { tone: 'warn' | 'error'; children: React.ReactNode }) {
-  return (
-    <li
-      className={`px-4 py-2.5 text-meta leading-4 ${
-        tone === 'error' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--tone-warn)]'
-      }`}
-    >
-      {children}
-    </li>
+/**
+ * The catalogues that could not be read, as one notice above the list: which,
+ * why, and Try again. A line for each repeated one reason, in the words of the
+ * network stack, among the extensions.
+ */
+export function CatalogueTroubles({
+  catalogues,
+  readError,
+  reading,
+  onRetry,
+}: {
+  catalogues: readonly StudioCatalogueView[]
+  /** Why the list of catalogues itself could not be read. */
+  readError: PlainError | null
+  reading: boolean
+  onRetry: () => void
+}): JSX.Element | null {
+  const words = copy.settings.extensionCatalogueBrowse
+  const broken = catalogues.filter((catalogue) => catalogue.error && !catalogue.unread)
+  if (broken.length === 0 && !readError) return null
+  const reasons = [...(readError ? [readError] : []), ...broken.map((catalogue) => plainError(catalogue.error))]
+  const kept = broken.some((catalogue) => catalogue.entries.length > 0)
+  const detail = [readError?.detail, ...broken.map((catalogue) => `${catalogue.name}: ${catalogue.error}`)].filter(
+    Boolean,
   )
-}
-
-/** The line that says a catalogue could not be read, or null when there is nothing to say. */
-export function catalogueTrouble(catalogue: StudioCatalogueView): string | null {
-  if (!catalogue.error || catalogue.unread) return null
-  return catalogue.entries.length > 0
-    ? copy.settings.extensionCatalogueBrowse.couldNotBeReadNow(catalogue.name, catalogue.error)
-    : copy.settings.extensionCatalogueBrowse.couldNotBeRead(catalogue.name, catalogue.error)
+  return (
+    <InlineNotice
+      tone="warn"
+      title={broken.length === 1 && !readError ? words.couldNotLoad(broken[0]!.name) : words.couldNotLoadTheCatalogues}
+      hint={`${[...new Set(reasons.map((reason) => reason.text))].join(' ')}${kept ? ` ${words.lastSavedList}` : ''}`}
+      detail={detail.join('\n')}
+      action={
+        <OutlineButton size="xs" busy={reading} disabled={reading} onClick={onRetry}>
+          {reading ? copy.actions.checking : copy.actions.tryAgain}
+        </OutlineButton>
+      }
+    />
+  )
 }
 
 /**
@@ -208,32 +233,28 @@ export function CatalogueListingRows({
   const api = useContext(ExtensionCatalogueApiContext)
   // The row pressed, while its release is read and installed.
   const [pressed, setPressed] = useState<string | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
   // The row shows a release; the install is pinned to the release that the
   // catalogue lists when Install is pressed. Should those differ, the
   // extension's page opens instead, so the person sees what is offered now.
   const install = async (catalogue: string, listing: StudioCatalogueListing) => {
     if (!onInstall) return
     setPressed(listing.id)
-    setFailure(null)
-    const answer = await api.entry(catalogue, listing.id)
-    if (!answer.ok) {
+    try {
+      const { entry } = orThrow(await api.entry(catalogue, listing.id)) as { entry: StudioCatalogueEntryView }
+      if (entry.version !== listing.version) {
+        onOpen(catalogue, listing.id)
+        return
+      }
+      await onInstall(installSourceOf(catalogue, entry))
+    } catch (error) {
+      reportFailure(copy.settings.extensionCatalogueBrowse.couldNotInstall(listing.name), error)
+    } finally {
       setPressed(null)
-      setFailure(answer.message)
-      return
     }
-    if (answer.entry.version !== listing.version) {
-      setPressed(null)
-      onOpen(catalogue, listing.id)
-      return
-    }
-    await onInstall(installSourceOf(catalogue, answer.entry))
-    setPressed(null)
   }
 
   return (
     <>
-      {failure ? <CatalogueNoticeRow tone="error">{failure}</CatalogueNoticeRow> : null}
       {listings.map(({ catalogue, listing }) => (
         <ListingRow
           key={`${catalogue}:${listing.id}`}
@@ -267,14 +288,17 @@ export function ExtensionCataloguePage({
   onUpdate: ((id: string, version: string) => void) | null
 }): JSX.Element {
   const [entry, setEntry] = useState<StudioCatalogueEntryView | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
+  const [failure, setFailure] = useState<PlainError | null>(null)
   const api = useContext(ExtensionCatalogueApiContext)
   const load = useCallback(async () => {
-    const answer = await api.entry(catalogue, id)
-    if (answer.ok) {
+    try {
+      const answer = await api.entry(catalogue, id)
+      if (!answer.ok) throw new Error(answer.message)
       setEntry(answer.entry)
       setFailure(null)
-    } else setFailure(answer.message)
+    } catch (error) {
+      setFailure(plainError(error))
+    }
   }, [api, catalogue, id])
   // Read again when it opens, and once an install or update on it settles.
   useEffect(() => setEntry(null), [catalogue, id])
@@ -291,7 +315,23 @@ export function ExtensionCataloguePage({
     return (
       <div className="space-y-3">
         {back}
-        <InlineNotice tone="error">{failure}</InlineNotice>
+        <InlineNotice
+          tone="error"
+          title={copy.settings.extensionCatalogueBrowse.couldNotLoadItsPage}
+          hint={failure.text}
+          detail={failure.detail}
+          action={
+            <OutlineButton
+              size="xs"
+              onClick={() => {
+                setFailure(null)
+                void load()
+              }}
+            >
+              {copy.actions.tryAgain}
+            </OutlineButton>
+          }
+        />
       </div>
     )
   if (!entry)

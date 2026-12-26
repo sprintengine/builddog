@@ -31,9 +31,10 @@ import {
   resolveSkillLink,
   stripSkillFrontmatter,
 } from './skillsSurfaceModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 type SkillFileRead = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; content: string }
 
@@ -263,7 +264,7 @@ function useSkillFile(
       .then((result) => {
         if (cancelled) return
         if (!result.ok) {
-          setRead({ status: 'error', message: result.message })
+          setRead({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSkill, result.message) })
           return
         }
         cache.current.set(key, result.content)
@@ -271,7 +272,7 @@ function useSkillFile(
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setRead({ status: 'error', message: errorMessage(error) })
+        setRead({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSkill, error) })
       })
     return () => {
       cancelled = true

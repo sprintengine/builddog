@@ -86,7 +86,7 @@ function ExtensionsBody() {
     catalogues.catalogues.length === 0 ||
     catalogues.catalogues.every((catalogue) => catalogue.unread)
   if (choices.length === 0 && catalogues.error && !catalogues.loading)
-    return <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(catalogues.error)}</SetupProblem>
+    return <SetupProblem onRetry={catalogues.refresh}>{words.couldNotRead(catalogues.error.text)}</SetupProblem>
   if (choices.length === 0 && reading) return <SetupNote>{words.reading}</SetupNote>
 
   if (choices.length === 0) {

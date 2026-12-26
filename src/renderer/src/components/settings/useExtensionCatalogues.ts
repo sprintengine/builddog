@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainError, type PlainError } from '../../utils/plainError'
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
+import { orThrow } from '../../utils/reportFailure'
 import { extensionCatalogueApi, type ExtensionCatalogueApi } from '../../studio/extensionCatalogue'
 import { windowCatalogueLifecycle, type ModuleLifecycleClient } from '../../studio/moduleLifecycle'
 
@@ -17,7 +18,7 @@ export function useExtensionCatalogues(
 ) {
   const [catalogues, setCatalogues] = useState<StudioCatalogueView[]>([])
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PlainError | null>(null)
   const [ownLifecycle] = useState(() => windowCatalogueLifecycle())
   const lifecycle = far ? far.lifecycle : ownLifecycle
   const api = far ? far.api : extensionCatalogueApi
@@ -33,7 +34,7 @@ export function useExtensionCatalogues(
         setCatalogues(listed)
         setError(null)
       } catch (caught) {
-        if (fetchedFor.current === api) setError(errorMessage(caught))
+        if (fetchedFor.current === api) setError(plainError(caught))
       } finally {
         setLoading(false)
       }
@@ -62,10 +63,9 @@ export function useExtensionCatalogues(
   const remove = useCallback(
     async (url: string) => {
       if (!lifecycle) return
-      const answer = await lifecycle.removeCatalogue(url)
-      // Refused, nothing changed, and reading the list again would clear why.
-      if (!answer.ok) setError(answer.message)
-      else await load(false)
+      // Throws why when it is refused, for the question that is still open to say.
+      orThrow(await lifecycle.removeCatalogue(url))
+      await load(false)
     },
     [lifecycle, load],
   )

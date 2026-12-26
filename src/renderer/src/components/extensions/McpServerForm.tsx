@@ -2,7 +2,6 @@ import React, { useId, useState } from 'react'
 
 import type { McpServerInput, McpServerValue } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 import type { McpServerConfig } from '../../../../shared/electron-api'
 import { shownArgumentLine } from '../../../../shared/mcp/argument-line'
 import { isWslHostId } from '../../../../shared/execution-host'
@@ -11,6 +10,8 @@ import { useExecutionHosts } from '../../hooks/useExecutionHosts'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { Checkbox, CloseIconButton, Field, GhostButton, InlineNotice, Input, OutlineButton, PrimaryButton } from '../ui'
+import { plainReason } from '../../utils/reportFailure'
+import { extensionsFailed } from './extensionsFailed'
 
 // The one form for an MCP server of the person's, to add it and to change it
 // (Extensions ▸ MCP servers). A web address in its first box makes it a server
@@ -93,9 +94,9 @@ export function McpServerForm({
     try {
       const result = await agentSettingsApi.mcpServersSave(input)
       if (result.ok) return onClose()
-      setProblem(result.message)
+      setProblem(plainReason(extensionsFailed.couldNotSaveMcpServer, result.message))
     } catch (error) {
-      setProblem(errorMessage(error))
+      setProblem(plainReason(extensionsFailed.couldNotSaveMcpServer, error))
     }
     setSaving(false)
   }

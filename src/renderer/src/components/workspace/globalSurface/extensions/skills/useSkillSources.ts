@@ -12,8 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { InstalledPluginRecord } from '../../../../../../../shared/electron-api'
 import type { ScanResult, SkillRepoTransport, SkillSource } from '../../../../../../../shared/skills'
 import type { SkillScanLoad, SkillSourcesLoad } from './skillsSurfaceModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 type InstalledSkillsRead =
   { status: 'loading' } | { status: 'unavailable' } | { status: 'error'; message: string } | { status: 'ready' }
@@ -91,12 +92,17 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
         if (!mounted.current) return
         setScans((current) => ({
           ...current,
-          [sourceId]: result.ok ? { status: 'ready', scan: result.scan } : { status: 'error', message: result.message },
+          [sourceId]: result.ok
+            ? { status: 'ready', scan: result.scan }
+            : { status: 'error', message: plainReason(extensionsFailed.couldNotReadSource, result.message) },
         }))
       })
       .catch((error: unknown) => {
         if (!mounted.current) return
-        setScans((current) => ({ ...current, [sourceId]: { status: 'error', message: errorMessage(error) } }))
+        setScans((current) => ({
+          ...current,
+          [sourceId]: { status: 'error', message: plainReason(extensionsFailed.couldNotReadSource, error) },
+        }))
       })
   }, [])
 
@@ -135,7 +141,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       .then((result) => {
         if (cancelled) return
         if (!result.ok) {
-          setSourcesLoad({ status: 'error', message: result.message })
+          setSourcesLoad({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSource, result.message) })
           return
         }
         setSources(result.sources)
@@ -156,7 +162,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setSourcesLoad({ status: 'error', message: errorMessage(error) })
+        setSourcesLoad({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSource, error) })
       })
     return () => {
       cancelled = true
@@ -178,7 +184,10 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       .then((result) => {
         if (cancelled) return
         if (!result.ok) {
-          setInstalledPluginsRead({ status: 'error', message: result.message })
+          setInstalledPluginsRead({
+            status: 'error',
+            message: plainReason(extensionsFailed.couldNotReadSource, result.message),
+          })
           return
         }
         setInstalledPlugins(result.plugins)
@@ -186,7 +195,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setInstalledPluginsRead({ status: 'error', message: errorMessage(error) })
+        setInstalledPluginsRead({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSource, error) })
       })
     return () => {
       cancelled = true
@@ -203,7 +212,10 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       .then((result) => {
         if (cancelled) return
         if (!result.ok) {
-          setInstalledRead({ status: 'error', message: result.message })
+          setInstalledRead({
+            status: 'error',
+            message: plainReason(extensionsFailed.couldNotReadSource, result.message),
+          })
           return
         }
         setInstalledDirNames(
@@ -213,7 +225,7 @@ export function useSkillSources(workspaceRoot: string | null): SkillSourcesState
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setInstalledRead({ status: 'error', message: errorMessage(error) })
+        setInstalledRead({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSource, error) })
       })
     return () => {
       cancelled = true

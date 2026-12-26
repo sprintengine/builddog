@@ -47,10 +47,11 @@ import {
   type SkillSearchIntent,
   type SkillSearchScheduler,
 } from './discoverModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
 import { CatalogueLoadingLine } from '../catalogue/SourceCatalogue'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 type DiscoverTab = 'starred' | 'search'
 
@@ -101,7 +102,7 @@ export function SkillsDiscover({
       setHits({ status: 'ready', query: terms, result })
     } catch (error) {
       if (!mounted.current || awaiting.current !== terms) return
-      setHits({ status: 'error', message: errorMessage(error) })
+      setHits({ status: 'error', message: plainReason(extensionsFailed.couldNotSearchSkills, error) })
     }
   }, [])
 
@@ -128,7 +129,7 @@ export function SkillsDiscover({
       setRepos({ status: 'ready', query: '', result })
     } catch (error) {
       if (!mounted.current) return
-      setRepos({ status: 'error', message: errorMessage(error) })
+      setRepos({ status: 'error', message: plainReason(extensionsFailed.couldNotSearchSkills, error) })
     }
   }, [])
 

@@ -36,6 +36,16 @@ export function reportFailure(title: string, error: unknown, again?: () => void)
   })
 }
 
+/**
+ * Why something failed, in plain words, for a line that a screen draws itself.
+ * The raw words go to the log under `title`, since that line has no room for them.
+ */
+export function plainReason(title: string, error: unknown): string {
+  const failure = plainError(error)
+  logFailure(title, failure)
+  return failure.text
+}
+
 /** The toast for something that worked and shows nowhere else on the page. */
 export function reportDone(title: string, description?: string): void {
   showToast({ tone: 'good', title, ...(description ? { description } : {}) })

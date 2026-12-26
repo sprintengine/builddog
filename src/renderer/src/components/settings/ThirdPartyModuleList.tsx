@@ -167,26 +167,16 @@ export function ExtensionListRow({
 
   const menuItems: OverflowMenuItem[] = [
     { id: 'details', label: appCopy.settings.thirdPartyModuleList.details, onSelect: () => onDetailsOpenChange(true) },
-    ...(approved
+    // Its switch is on the row, so the menu does not have it again.
+    ...(reviewable
       ? [
           {
-            id: 'toggle',
-            label: enabled
-              ? appCopy.settings.thirdPartyModuleList.turnOff
-              : appCopy.settings.thirdPartyModuleList.turnOn,
-            disabled: pending || !manages,
-            onSelect: () => actions.onSetEnabled(id, !enabled),
+            id: 'review',
+            label: appCopy.settings.thirdPartyModuleList.reviewAndApprove,
+            onSelect: () => actions.onReview(module),
           },
         ]
-      : reviewable
-        ? [
-            {
-              id: 'review',
-              label: appCopy.settings.thirdPartyModuleList.reviewAndApprove,
-              onSelect: () => actions.onReview(module),
-            },
-          ]
-        : []),
+      : []),
     ...(actions.onReveal
       ? [
           {
@@ -196,7 +186,10 @@ export function ExtensionListRow({
           },
         ]
       : []),
-    { id: 'copy', label: appCopy.settings.thirdPartyModuleList.copyId, onSelect: () => actions.onCopyId(module) },
+    // Its id is what the person building it writes in its manifest and its code.
+    ...(module.development
+      ? [{ id: 'copy', label: appCopy.settings.thirdPartyModuleList.copyId, onSelect: () => actions.onCopyId(module) }]
+      : []),
     ...(actions.onUninstall ? [{ kind: 'separator' as const, id: 'sep' }] : []),
     ...(actions.onUninstall
       ? [

@@ -36,9 +36,10 @@ import { addedRepoKeys } from './discoverModel'
 import { SkillsDiscover } from './SkillsDiscover'
 import { pluralSkills } from './skillsSurfaceModel'
 import { isImeKey } from '../../../../../utils/imeKey'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy as appCopy } from '../../../../../../../shared/copy'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 type AddPhase =
   | { kind: 'idle' }
@@ -111,7 +112,7 @@ export function AddSkillSourceModal({
       // refusing it, which is what a user who pastes it twice means.
       const result = await agentSkillsApi.skillsAddSource({ repo: value, replace: true })
       if (!result.ok) {
-        setPhase({ kind: 'failed', message: result.message })
+        setPhase({ kind: 'failed', message: plainReason(extensionsFailed.couldNotReadSource, result.message) })
         return
       }
       setPhase({
@@ -122,7 +123,7 @@ export function AddSkillSourceModal({
       })
       onAdded(result.source, result.scan)
     } catch (error) {
-      setPhase({ kind: 'failed', message: errorMessage(error) })
+      setPhase({ kind: 'failed', message: plainReason(extensionsFailed.couldNotReadSource, error) })
     }
   }
 
@@ -131,7 +132,7 @@ export function AddSkillSourceModal({
     const result = await agentSkillsApi.skillsRemoveSource({ sourceId })
     setRemoving(false)
     if (!result.ok) {
-      setPhase({ kind: 'failed', message: result.message })
+      setPhase({ kind: 'failed', message: plainReason(extensionsFailed.couldNotReadSource, result.message) })
       return
     }
     onRemoved()
