@@ -4,7 +4,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const here = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src/features/conversations");
-const { failedMessageAgain, failureWords, latestFailedRow } = require(path.join(here, "failedTurn.js"));
+const { failedMessageAgain, failureWords, latestFailedRow, ownMessageWaits } = require(path.join(here, "failedTurn.js"));
 
 const user = (id, text, extra = {}) => ({ kind: "message", id, role: "user", text, at: 1, ...extra });
 const failed = (id, actions = ["retry"]) => ({
@@ -37,4 +37,10 @@ test("a reason nothing recognised is said on the card, unless it reads as code",
     sentence: "It is busy.",
     detail: "API error 529 overloaded",
   });
+});
+
+test("a message on its way answers the failed turn, and a refused one does not", () => {
+  assert.equal(ownMessageWaits([]), false);
+  assert.equal(ownMessageWaits([{ failed: "Turned away." }]), false);
+  assert.equal(ownMessageWaits([{ failed: "Turned away." }, {}]), true);
 });

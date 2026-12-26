@@ -134,7 +134,7 @@ import { type FailedTurnAgain, type PhoneChatSignIn, ChatSignIn, type StepDetail
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey } from "./conversationListLogic";
 import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
-import { failedMessageAgain, latestFailedRow } from "./failedTurn";
+import { failedMessageAgain, latestFailedRow, ownMessageWaits } from "./failedTurn";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
@@ -1864,16 +1864,26 @@ export function ConversationScreen({
     };
   }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, inSubagent, thread.workspaceId, thread.agentId]);
   // The chat's latest failed turn, while nothing has come after it: its card
-  // carries the ways on. The button goes as it is pressed, since the message
-  // then stands at the foot, on its way; it comes back if that was refused.
+  // carries the ways on. The buttons go as one is pressed, since the message
+  // then stands at the foot, on its way, and they stay away while it does,
+  // however the chat was opened; they come back if it could not be queued.
   const failedRow = useMemo(() => (chat.turnBusy ? null : latestFailedRow(chat.rows)), [chat.rows, chat.turnBusy]);
-  const [retriedRow, setRetriedRow] = useState<string | null>(null);
-  const failedId = failedRow && !chatSignIn && failedRow.id !== retriedRow ? failedRow.id : null;
+  const [answeredRow, setAnsweredRow] = useState<string | null>(null);
+  const failedId = failedRow && !chatSignIn && failedRow.id !== answeredRow && !ownMessageWaits(chat.optimistic) ? failedRow.id : null;
   const failedActions = failedRow?.failure.actions.join(" ") ?? "";
   const retryable = failedId !== null && failedMessageAgain(chat.rows, failedId, inSubagent) !== null;
   const againNow = useRef({ compact: () => {}, retry: () => {} });
   againNow.current = {
-    compact,
+    compact: () => answerFailure("/compact"),
+  const answerFailure = (message: string) => {
+    if (!failedId) return;
+    setAnsweredRow(failedId);
+    queue(message, []).catch((error: unknown) => {
+      if (!mounted.current) return;
+      setAnsweredRow(null);
+      chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
+    });
+  };
     retry: () => {
       const next = failedId ? failedMessageAgain(chat.rows, failedId, inSubagent) : null;
       if (!failedId || !next) return;
@@ -1883,12 +1893,7 @@ export function ConversationScreen({
         messageBox.current?.focus();
         return;
       }
-      setRetriedRow(failedId);
-      queue(next.send, []).catch((error: unknown) => {
-        if (!mounted.current) return;
-        setRetriedRow(null);
-        chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
-      });
+      answerFailure(next.send);
     },
   };
   const failedAgain = useMemo((): FailedTurnAgain | undefined => {
