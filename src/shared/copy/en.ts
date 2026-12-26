@@ -19853,9 +19853,13 @@ export const en = {
               skills + servers === 0
                 ? 'You can install it again from here.'
                 : `This removes ${[
-                    ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'}`] : []),
-                    ...(servers > 0 ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'}`] : []),
-                  ].join(' and ')}. You can install it again from here.`,
+                    ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'} from this project`] : []),
+                    ...(servers > 0
+                      ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'} from your chats in every project`]
+                      : []),
+                  ].join(' and ')}. ${
+                    skills > 0 ? 'Changes you made to its files go with it. ' : ''
+                  }You can install it again from here.`,
             couldNotRemovePlugin: (name: string) => `Couldn’t remove ${name}`,
             tryAgain: 'Try again',
             readingTheMarketplace: 'Loading the marketplace…',
