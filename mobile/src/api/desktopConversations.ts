@@ -48,6 +48,7 @@ import {
   uploadedAgain,
   uploadSource,
   uploadsNeedAnother,
+  uploadsSpent,
   type UploadPurpose,
 } from "../features/conversations/uploadSources";
 import { REAL_BACKGROUND_MS } from "../components/appForeground";
@@ -240,6 +241,8 @@ export interface ConversationApi {
   uploadImage(input: { uri: string; name: string; mediaType: string }, onProgress?: UploadProgress): Promise<string>;
   /** A file of any type for the chat's next message (`conversation-message-files`, up to 25 MB). */
   uploadFile(input: { uri: string; name: string; mediaType: string }, onProgress?: UploadProgress): Promise<string>;
+  /** Uploads that no message will carry after all, so that the desktop need not keep room for them. Silent: they go by themselves later. */
+  discardUploads(uploadIds: string[]): void;
   /**
    * One of a chat's pictures as a file in the phone's cache, read once from
    * the desktop (`conversation.picture`) and from the cache after that: a
@@ -451,6 +454,12 @@ export function createDesktopConversationsApi(
     open: (key, afterSeq, handlers, options) => openStream({ key, afterSeq, handlers, options, studio, now, target }),
     uploadImage: async (file, onProgress) => upload(await studio(), file, "picture", now(), onProgress),
     uploadFile: async (file, onProgress) => upload(await studio(), file, "attachment", now(), onProgress),
+    discardUploads: (uploadIds) => {
+      if (!uploadIds.length) return;
+      void studio()
+        .then((client) => client.request("uploads.discard", { uploadIds }))
+        .catch(() => undefined);
+    },
     picture: (ref) => picture(target, studio, ref),
     fileView: (ref) => fileView(studio, ref),
     linkedFile: (path) => linkedFile(studio, path),
@@ -660,6 +669,9 @@ function openStream(input: {
   // Sends uploaded again already, by the client that it was done on: once each,
   // so that a chat that is itself gone is not asked for over and over.
   const restaged = new Map<string, number>();
+  // Sends whose old uploads could not be made again: offered with the ones
+  // that they name, since the desktop may still have them.
+  const asNamed = new Set<string>();
   let synchronized = false;
   let busy = options?.initiallyBusy ?? false;
   let activeSendId: string | null = null;
@@ -750,9 +762,11 @@ function openStream(input: {
   /**
    * A send's photos and files uploaded again from this phone, then the send
    * offered with the new ones under the id it always had. False where there is
-   * nothing to upload from, or it was done on this connection before.
+   * nothing to upload from, or it was done on this connection before. Done
+   * `early`, before the desktop has said that it let go of them, a failure is
+   * not the message's: it goes with the uploads that it names.
    */
-  const restage = (commandId: string): boolean => {
+  const restage = (commandId: string, early = false): boolean => {
     const uploadIds = waitingSend(commandId)?.uploadIds;
     if (!uploadIds?.length || !client || restaged.get(commandId) === clientGeneration) return false;
     const sources = uploadIds.map(uploadSource);
@@ -776,6 +790,11 @@ function openStream(input: {
         else if (!unanswered(error.code)) problem = error.message;
       }
       if (closed) return;
+      if (problem && early) {
+        problem = null;
+        asNamed.add(commandId);
+        restaged.delete(commandId);
+      }
       restaging.delete(commandId);
       if (activeSendId === commandId) activeSendId = null;
       const command = waitingSend(commandId);
@@ -801,7 +820,11 @@ function openStream(input: {
   };
   /** A send goes, or first has what it carries uploaded again where the desktop has let go of it by now. */
   const offerSend = (commandId: string, command: Send): boolean =>
-    (command.uploadIds?.length && uploadsNeedAnother(command.uploadIds, now()) && restage(commandId)) || offer(commandId, command);
+    (command.uploadIds?.length &&
+      !asNamed.has(commandId) &&
+      uploadsNeedAnother(command.uploadIds, now()) &&
+      restage(commandId, !uploadsSpent(command.uploadIds))) ||
+    offer(commandId, command);
 
   const flushSend = () => {
     if (!synchronized || busy || activeSendId || sendRetryTimer || !client) return;

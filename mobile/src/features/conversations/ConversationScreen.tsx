@@ -1086,6 +1086,7 @@ export function ConversationScreen({
         return;
       }
       returnToBox(words);
+      apiNow.current?.discardUploads(uploads.map((upload) => upload.id));
       setUploads([]);
       setSendAt(at > Date.now() ? at : defaultSendAt(Date.now()));
     });
@@ -1132,7 +1133,7 @@ export function ConversationScreen({
         if (entry.file) rememberSentFile(id, entry.picked.name);
         else rememberSentPhoto(id, entry.picked.uri);
         // Taken out of the box while it went: the message does not carry it.
-        if (!mounted.current || !addingNow.current.some((each) => each.key === key)) return;
+        if (!mounted.current || !addingNow.current.some((each) => each.key === key)) return api.discardUploads([id]);
         changeAdding((held) => addingGone(held, key));
         setUploads((held) => [...held, { id, name: entry.picked.name, ...(entry.file ? { file: true as const } : {}) }]);
       } catch (error) {
@@ -2698,7 +2699,10 @@ export function ConversationScreen({
                       key: upload.id,
                       name: upload.name,
                       ...(upload.file ? { file: true } : { uri: sentPhotoUri(upload.id) }),
-                      onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
+                      onRemove: () => {
+                        setUploads((previous) => previous.filter((item) => item.id !== upload.id));
+                        apiNow.current?.discardUploads([upload.id]);
+                      },
                     })),
                     ...adding.map((each) => ({
                       key: each.key,

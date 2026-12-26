@@ -318,11 +318,14 @@ picture over 5 MB is refused before it is uploaded, since the desktop would
 refuse it. A picture goes up in pieces on the chat's own socket
 (`uploads.begin`, then `uploads.append`, each read from the file as it goes),
 and the send names the upload. A desktop keeps an upload that no message has
-carried only for minutes, and less once its connection is gone, so the phone
-remembers where each came from (`uploadSources.ts`): one that is too old, or
-that the desktop says it no longer has, is uploaded again from the phone and
-the message goes once more under the same command id. Only when the phone has
-lost the file too is the message not sent, and it says to attach it again.
+carried for an hour, whether or not the phone stays connected, so the phone
+remembers where each came from (`uploadSources.ts`): one that is close to that
+age, or that the desktop says it no longer has, is uploaded again from the
+phone and the message goes under the same command id. When an old one cannot be
+uploaded again, the message goes with the one that the desktop may still have.
+Only when both have lost it is the message not sent, and it says to attach it
+again. Taking a photo or a file out of the box lets the desktop drop it at once
+(`uploads.discard`).
 
 **Choose photos** opens the library for several at once, on New and in a chat:
 as many as the message still has room for (sixteen uploads a send, photos and
