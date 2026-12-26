@@ -146,10 +146,13 @@ export function nextRunWords(nextRunAt: number | null, now: number): string | nu
   return `${at.getDate()} ${month}`;
 }
 
-/** The line under a row's title: what is true of the schedule now. */
-export function scheduleStatusLine(agent: PhoneScheduledAgent, pausedAll: boolean): string {
+/**
+ * The line under a row's title: what is true of the schedule now. `pausedSaid`
+ * where the row's end says Paused already, so that the line does not say it again.
+ */
+export function scheduleStatusLine(agent: PhoneScheduledAgent, pausedAll: boolean, pausedSaid = false): string {
   if (agent.lastFailure) return copy.phone.api.scheduledAgents.lastRunFailed(agent.lastFailure);
-  if (agent.paused) return copy.phone.api.scheduledAgents.paused(agent.scheduleWords);
+  if (agent.paused) return pausedSaid ? agent.scheduleWords : copy.phone.api.scheduledAgents.paused(agent.scheduleWords);
   if (pausedAll) return copy.phone.api.scheduledAgents.pausedWithEveryScheduledAgent(agent.scheduleWords);
   // Its times pass without a run until the desktop has what it lacks.
   if (agent.waiting) return copy.phone.api.scheduledAgents.waiting(agent.waiting);

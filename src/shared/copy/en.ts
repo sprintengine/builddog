@@ -10905,7 +10905,7 @@ export const en = {
         paste: 'Paste',
         nothingToPaste: 'There’s no link to paste. Copy the one under the QR code first.',
         pairedWith: (desktop: string) => `Paired with ${desktop}`,
-        builddogTailnetPair: 'builddog-tailnet://pair?…',
+        builddogTailnetPair: 'Pairing link',
         scanStudioSCode: 'Scan the desktop’s code',
         pairing: 'Pairing…',
         pairPhone: 'Pair phone',

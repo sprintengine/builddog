@@ -183,8 +183,10 @@ export function DesktopRoute({
           onBack();
         }}
         onRename={(name) => renameSession(deviceId, name)}
+        onRetry={refreshFleet}
         onSelect={() => selectSession(deviceId)}
         onStartPairing={onStartPairing}
+        retrying={isFleetRefreshing}
         session={sessions.find((candidate) => candidate.deviceId === deviceId) ?? null}
       />
     );
