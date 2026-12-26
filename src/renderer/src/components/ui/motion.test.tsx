@@ -140,6 +140,40 @@ test('a list fades the row that left and does nothing on a render that changes n
   expect(animate.mock.contexts.at(-1)).toHaveProperty('textContent', 'c')
 })
 
+test('a render that changes no row reads no place', () => {
+  const reads = vi.spyOn(dom.window.HTMLElement.prototype, 'offsetTop', 'get')
+  act(() => root.render(<List ids={['a', 'b']} />))
+  expect(reads).toHaveBeenCalled()
+  reads.mockClear()
+  act(() => root.render(<List ids={['a', 'b']} />))
+  expect(reads).not.toHaveBeenCalled()
+})
+
+test('a row slides from where it stood after the list was last resized', () => {
+  let resized = (): void => {}
+  const anyGlobal = globalThis as unknown as Record<string, unknown>
+  anyGlobal.ResizeObserver = class {
+    constructor(callback: () => void) {
+      resized = callback
+    }
+    observe(): void {}
+    disconnect(): void {}
+  }
+  try {
+    let height = 10
+    vi.spyOn(dom.window.HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.parentElement ? Array.from(this.parentElement.children).indexOf(this) * height : 0
+    })
+    act(() => root.render(<List ids={['a', 'b']} />))
+    height = 30
+    resized()
+    act(() => root.render(<List ids={['b']} />))
+    expect(animate).toHaveBeenCalledWith([{ transform: 'translateY(30px)' }, { transform: 'none' }], expect.anything())
+  } finally {
+    delete anyGlobal.ResizeObserver
+  }
+})
+
 test('the rows of a list card move, past a fragment and a missing row, and those of a card of settings do not', () => {
   const card = (as: 'ul' | 'div', ids: string[]): React.JSX.Element => {
     const Row = as === 'ul' ? 'li' : 'div'
