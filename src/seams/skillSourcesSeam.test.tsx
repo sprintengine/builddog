@@ -707,7 +707,7 @@ test('skillSourcesSeam', async () => {
     for (const path of ['SKILL.md', 'LOGIC.md', 'UI.md', 'agents/openai.yaml']) {
       assert.ok(markup().includes(`>${path}<`), `${path} reached the reader's file list`)
     }
-    assert.ok(markup().includes('>Entry<'), 'and SKILL.md is marked as the one an agent reads first')
+    assert.ok(markup().includes('>Starts here<'), 'and SKILL.md is marked as the one an agent reads first')
 
     // The entry document's own bytes, rendered: its two relative links point at
     // files this skill actually ships, so both are live targets in the reader.

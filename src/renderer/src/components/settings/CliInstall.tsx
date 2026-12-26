@@ -4,6 +4,7 @@ import { agentSignInName } from '../../../../../packages/client-runtime/src/publ
 import type { CliInstallMethodInfo } from '../../../../shared/electron-api'
 import { LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { copy } from '../../../../shared/copy'
+import { readWindowAgentSignIns } from '../../studio/agentSetupImport'
 import { plainError } from '../../utils/plainError'
 import { plainReason } from '../../utils/reportFailure'
 import { tellingFailureLine } from '../../../../shared/cli-update-failure'
@@ -13,6 +14,7 @@ import { RadioGroup } from '../ui/RadioGroup'
 import { PasteCode, useAgentSignIns } from './agentSignIns'
 import { LogDetails, RunYourself, useLatestOutputLine } from './cliRunParts'
 import {
+  cliInstalls,
   installerName,
   preferredMethod,
   sentenceCase,
@@ -106,7 +108,7 @@ export function CliInstallStatus({
   if (run?.status === 'installing') return <Installing name={name} run={run} />
   if (run?.status === 'failed') return <Failed cli={cli} name={name} hostId={hostId} run={run} />
   if (run?.status === 'installed' && offerSignIn && Date.now() - run.finishedAt < FRESH_MS)
-    return <Ready cli={cli} name={name} version={run.version} here={hostId === LOCAL_HOST_ID} />
+    return <Ready cli={cli} name={name} run={run} hostId={hostId} />
   return null
 }
 
@@ -165,6 +167,7 @@ const WORTH_REPEATING: ReadonlySet<CliInstallWhy> = new Set([
   'certificate',
   'disk_full',
   'timed_out',
+  'could_not_look',
   'no_answer',
 ])
 
@@ -176,10 +179,12 @@ function Failed({
 }: Required<ForCli> & { name: string; run: Extract<CliInstallRun, { status: 'failed' }> }) {
   const installs = useCliInstalls()
   const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState<string | null>(null)
   const plainLog = useAnsiPlainText(run.log)
   // The installer's own last words, where no reason was recognised in them.
-  const itSaid = run.why === 'failed' || run.why === 'does_not_start' ? tellingFailureLine(run.log) : null
-  const why = run.why === 'missing_tool' && run.detail ? run.detail : words.why[run.why]
+  const itSaid =
+    (run.why === 'failed' && !run.detail) || run.why === 'does_not_start' ? tellingFailureLine(run.log) : null
+  const why = run.detail ?? words.why[run.why]
   const start = (installer: CliInstaller | null) => {
     if (installer) installs.choose(cli, installer.id, hostId)
     void installs.install(cli, { hostId })
@@ -187,11 +192,18 @@ function Failed({
   const other = run.others[0]
   const again = run.why === 'no_installer' ? null : { label: words.tryAgain, installer: run.installer }
   const next = other ? { label: words.tryWith(other.name), installer: other } : null
-  const offers = (WORTH_REPEATING.has(run.why) ? [again, next] : [next, again]).filter((offer) => offer !== null)
+  // A failure with its own sentence, such as an update that is still running, is not about the installer.
+  const repeat = WORTH_REPEATING.has(run.why) || (run.why === 'failed' && run.detail !== null)
+  const offers = (repeat ? [again, next] : [next, again]).filter((offer) => offer !== null)
   const check = async () => {
     setChecking(true)
-    await installs.check(cli, hostId)
+    setChecked(null)
+    const answer = await installs.check(cli, hostId)
     setChecking(false)
+    if (answer.found === 'nothing') setChecked(words.stillNotFound)
+    if (answer.found === 'does_not_start') setChecked(words.stillDoesNotStart)
+    if (answer.found === 'could_not_look')
+      setChecked(words.couldNotCheck(plainReason(words.couldNotCheck('').trim(), answer.reason)))
   }
   return (
     <InlineNotice
@@ -227,14 +239,32 @@ function Failed({
           <RunYourself command={run.installer.command} label={words.copyCommand(name)} />
         </div>
       ) : null}
+      {checked ? <p className="text-meta text-[color:var(--text-muted)]">{checked}</p> : null}
     </InlineNotice>
   )
 }
 
 /** An agent that was just installed, with its sign-in, which is what it needs next. */
-function Ready({ cli, name, version, here }: { cli: string; name: string; version: string | null; here: boolean }) {
-  const [signedIn, setSignedIn] = useState(false)
-  const signIns = useAgentSignIns(() => setSignedIn(true))
+function Ready({
+  cli,
+  name,
+  hostId,
+  run,
+}: Required<ForCli> & { name: string; run: Extract<CliInstallRun, { status: 'installed' }> }) {
+  const { version, signedIn } = run
+  const here = hostId === LOCAL_HOST_ID
+  const signIns = useAgentSignIns(() => cliInstalls.signedIn(cli, hostId))
+  // An agent that is installed again may still be signed in from before.
+  useEffect(() => {
+    if (!here || signedIn) return
+    readWindowAgentSignIns().then(
+      (known) => {
+        if (known[cli]) cliInstalls.signedIn(cli, hostId)
+      },
+      // Not known, so the row offers the sign-in.
+      () => undefined,
+    )
+  }, [cli, hostId, here, signedIn])
   const flow = signIns.flows[cli]
   const signInWords = copy.setup.signIn
   // The sign-in runs on this computer, so a WSL machine's agent is signed in to from a chat there.

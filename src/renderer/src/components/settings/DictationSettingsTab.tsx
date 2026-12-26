@@ -10,12 +10,14 @@
 // A provider choice shows only when there are several to choose between, and
 // polish only when the provider in use can polish.
 
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import type { StudioSpeechProvider, StudioSpeechStatus } from '../../../../../packages/studio-protocol/src/speech'
 import {
+  applySpeechSettingsPatch,
   effectiveSpeechSettings,
   normalizeSpeechDictionary,
+  type EffectiveSpeechSettings,
   type SpeechDictionaryEntry,
   type SpeechSettings,
 } from '../../../../shared/speech/settings'
@@ -86,33 +88,77 @@ const COMMON_LANGUAGES = [
 // The value that the language select gives to "let the provider decide".
 const ANY_LANGUAGE = ''
 
-const readSpeechSettings = async () =>
-  effectiveSpeechSettings((await agentSettingsApi.launchSettingsGet()).settings.speech)
+/** One change, worked out from the settings as they stand when it is made. */
+type Change = (now: EffectiveSpeechSettings) => Partial<SpeechSettings>
 
-export function DictationSettingsTab({ onOpenExtensions }: { onOpenExtensions: () => void }): JSX.Element {
-  const { served, status } = useWindowSpeechStatus()
-  const read = useRead(served ? readSpeechSettings : undefined)
-  const { set } = read
-  const action = useAction()
+const changed = (now: EffectiveSpeechSettings, change: Change): EffectiveSpeechSettings =>
+  effectiveSpeechSettings(applySpeechSettingsPatch(now, change(now)))
+
+/**
+ * The settings, and the way to change them. A save replaces the whole
+ * dictionary, so saves go one at a time and each works its change out from what
+ * was saved last. One that fails and is tried again later then takes nothing
+ * saved since with it. The page shows what is saved with the changes still
+ * under way on top.
+ */
+function useSpeechSettings(served: boolean) {
+  const saved = useRef<EffectiveSpeechSettings | null>(null)
+  const underWay = useRef<Change[]>([])
+  const last = useRef<Promise<unknown>>(Promise.resolve())
   const saves = useRef(0)
+  const action = useAction()
+  const withChanges = useCallback(
+    (settings: EffectiveSpeechSettings) => underWay.current.reduce(changed, (saved.current = settings)),
+    [],
+  )
+  const readSettings = useCallback(
+    async () => withChanges(effectiveSpeechSettings((await agentSettingsApi.launchSettingsGet()).settings.speech)),
+    [withChanges],
+  )
+  const read = useRead(served ? readSettings : undefined)
+  const { set } = read
 
   useEffect(() => {
     if (!served) return undefined
-    return agentSettingsApi.onLaunchSettingsChanged((record) => set(effectiveSpeechSettings(record.settings.speech)))
-  }, [served, set])
+    return agentSettingsApi.onLaunchSettingsChanged((record) =>
+      set(withChanges(effectiveSpeechSettings(record.settings.speech))),
+    )
+  }, [served, set, withChanges])
 
-  const settings = read.value
-  const update = (patch: Partial<SpeechSettings>) => {
-    if (!settings) return
+  const update = (change: Change) => {
+    const show = () => saved.current && set(withChanges(saved.current))
+    const settle = () => {
+      underWay.current = underWay.current.filter((each) => each !== change)
+      show()
+    }
     void action.run({
       // Each its own: a second word added while the first is being saved is saved too.
       key: `save:${(saves.current += 1)}`,
       failed: words.settingsWereNotSaved,
-      apply: () => set(effectiveSpeechSettings({ ...settings, ...patch })),
-      act: () => agentSettingsApi.launchSettingsUpdate({ speech: patch }),
-      undo: () => set(settings),
+      apply: () => {
+        underWay.current = [...underWay.current, change]
+        show()
+      },
+      act: () => {
+        const save = last.current.then(async () => {
+          const patch = change(saved.current!)
+          await agentSettingsApi.launchSettingsUpdate({ speech: patch })
+          saved.current = effectiveSpeechSettings(applySpeechSettingsPatch(saved.current!, patch))
+        })
+        last.current = save.catch(() => undefined)
+        return save
+      },
+      done: settle,
+      undo: settle,
     })
   }
+  return { read, update }
+}
+
+export function DictationSettingsTab({ onOpenExtensions }: { onOpenExtensions: () => void }): JSX.Element {
+  const { served, status } = useWindowSpeechStatus()
+  const { read, update } = useSpeechSettings(served)
+  const settings = read.value
   // Nothing on the page does anything until something can turn speech into
   // text. The words that a person added before stay in view, to be kept or taken out.
   const noProvider = status !== null && status.providers.length === 0
@@ -146,25 +192,28 @@ export function DictationSettingsTab({ onOpenExtensions }: { onOpenExtensions: (
           ) : (
             <SettingCard>
               {status.providers.length > 1 ? (
-                <ProviderRow status={status} onChange={(provider) => update({ provider })} />
+                <ProviderRow status={status} onChange={(provider) => update(() => ({ provider }))} />
               ) : null}
               {status.polish.available ? (
                 <SettingToggle
                   label={words.polish}
                   description={words.polishHelp}
                   enabled={settings.polish}
-                  onChange={(polish) => update({ polish })}
+                  onChange={(polish) => update(() => ({ polish }))}
                 />
               ) : null}
               <LanguageRow
                 provider={providerInUse(status)}
                 language={settings.language}
-                onChange={(language) => update({ language })}
+                onChange={(language) => update(() => ({ language }))}
               />
             </SettingCard>
           )}
           {!noProvider || settings.dictionary.length > 0 ? (
-            <Dictionary entries={settings.dictionary} onChange={(dictionary) => update({ dictionary })} />
+            <Dictionary
+              entries={settings.dictionary}
+              onChange={(edit) => update((now) => ({ dictionary: normalizeSpeechDictionary(edit(now.dictionary)) }))}
+            />
           ) : null}
         </>
       )}
@@ -255,6 +304,44 @@ const splitMisspellings = (text: string): string[] =>
 
 const joinMisspellings = (misspellings: readonly string[]): string => misspellings.join(', ')
 
+type DictionaryEdit = (entries: readonly SpeechDictionaryEntry[]) => SpeechDictionaryEntry[]
+
+// The edits name a term and not its place, because the list may have changed
+// by the time that one is made again.
+
+/** An entry added, or its misspellings with those of the entry that the term has already. */
+const withEntry =
+  (entry: SpeechDictionaryEntry): DictionaryEdit =>
+  (entries) =>
+    entries.some((each) => each.term === entry.term)
+      ? entries.map((each) =>
+          each.term === entry.term
+            ? { term: each.term, misspellings: [...each.misspellings, ...entry.misspellings] }
+            : each,
+        )
+      : [...entries, entry]
+
+/** The entry of `term` changed to this one, in its place. */
+const withEntryInPlace =
+  (term: string, entry: SpeechDictionaryEntry): DictionaryEdit =>
+  (entries) =>
+    entries.some((each) => each.term === term)
+      ? entries.map((each) => (each.term === term ? entry : each))
+      : withEntry(entry)(entries)
+
+const withoutTerm =
+  (term: string): DictionaryEdit =>
+  (entries) =>
+    entries.filter((each) => each.term !== term)
+
+/** An entry that was taken out, back where it was. */
+const withEntryBack =
+  (index: number, entry: SpeechDictionaryEntry): DictionaryEdit =>
+  (entries) => {
+    const others = withoutTerm(entry.term)(entries)
+    return [...others.slice(0, index), entry, ...others.slice(index)]
+  }
+
 /**
  * The dictionary: a row for each term, with the ways that it is misheard
  * beside it, and an empty row at the end that adds a term. A field is saved
@@ -265,25 +352,11 @@ function Dictionary({
   onChange,
 }: {
   entries: readonly SpeechDictionaryEntry[]
-  onChange: (entries: SpeechDictionaryEntry[]) => void
+  onChange: (edit: DictionaryEdit) => void
 }): JSX.Element {
-  const save = (next: SpeechDictionaryEntry[]) => onChange(normalizeSpeechDictionary(next))
-  const replace = (index: number, entry: SpeechDictionaryEntry | null) =>
-    save(entry ? entries.map((each, at) => (at === index ? entry : each)) : entries.filter((_, at) => at !== index))
-  const add = (entry: SpeechDictionaryEntry) => {
-    const known = entries.findIndex((each) => each.term === entry.term)
-    if (known < 0) save([...entries, entry])
-    else {
-      const before = entries[known]!
-      replace(known, { term: before.term, misspellings: [...before.misspellings, ...entry.misspellings] })
-    }
-  }
-  // Read when Undo is pressed, which is after the list that this render drew has changed.
-  const now = useRef(entries)
-  now.current = entries
   const remove = (index: number) => {
     const taken = entries[index]!
-    replace(index, null)
+    onChange(withoutTerm(taken.term))
     showToast({
       tone: 'neutral',
       title: words.removed(taken.term),
@@ -291,14 +364,7 @@ function Dictionary({
         {
           id: 'undo',
           label: words.undo,
-          run: () =>
-            onChange(
-              normalizeSpeechDictionary([
-                ...now.current.slice(0, index),
-                taken,
-                ...now.current.slice(index).filter((entry) => entry.term !== taken.term),
-              ]),
-            ),
+          run: () => onChange(withEntryBack(index, taken)),
         },
       ],
     })
@@ -311,11 +377,11 @@ function Dictionary({
           <DictionaryRow
             key={entry.term}
             entry={entry}
-            onChange={(next) => (next ? replace(index, next) : remove(index))}
+            onChange={(next) => (next ? onChange(withEntryInPlace(entry.term, next)) : remove(index))}
             onRemove={() => remove(index)}
           />
         ))}
-        <NewTermRow onAdd={add} />
+        <NewTermRow onAdd={(entry) => onChange(withEntry(entry))} />
       </SettingCard>
     </section>
   )

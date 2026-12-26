@@ -369,13 +369,15 @@ export function createSkillsService(
         // Re-adding a repository already in the list carries its cached scan
         // in, so the linked plugins it already read are not read again.
         const { source, scan } = await scanGithubSource(ref, id, context, await store.getScan(id))
+        // Looked up again: the read takes a while, and the same source may have been added meanwhile.
+        const created = !mergedIntoBuiltin && !(await store.getSource(id))
         await store.putSource(source, scan)
         skillSourceLog('source-add', {
           id,
           outcome: mergedIntoBuiltin ? 'merged-into-builtin' : 'added',
           skills: scan.skills.length,
         })
-        return mergedIntoBuiltin ? { ok: true, source, scan, mergedIntoBuiltin: true } : { ok: true, source, scan }
+        return { ok: true, source, scan, created, ...(mergedIntoBuiltin ? { mergedIntoBuiltin: true } : {}) }
       } catch (error) {
         const message = errorMessage(error)
         skillSourceLog('source-add', { id, outcome: 'failed', message })
@@ -425,8 +427,9 @@ export function createSkillsService(
           commitSha: '',
           scannedAt: new Date().toISOString(),
         }
+        const created = !(await store.getSource(id))
         await store.putSource(source, scan)
-        return { ok: true, source, scan }
+        return { ok: true, source, scan, created }
       } catch (error) {
         return { ok: false, message: errorMessage(error) }
       }

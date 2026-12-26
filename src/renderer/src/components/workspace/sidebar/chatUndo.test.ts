@@ -62,6 +62,18 @@ test('each new action shows the toast afresh, so it stays five seconds after the
   expect(toasts()[0]?.id).not.toBe(first)
 })
 
+test('a toast whose count goes down keeps the time that it had', () => {
+  vi.stubGlobal('window', { localStorage: { getItem: () => null, setItem: () => {} } })
+  recordUndoable('settle', { chat: 'a', restore: () => {} })
+  recordUndoable('settle', { chat: 'b', restore: () => {} })
+  const before = toasts()[0]!
+  expect(before.autoDismissMs).toBeGreaterThan(5000)
+  asked.listener?.('a', 'rest')
+  expect(titles()).toEqual(['Settled 1 chat'])
+  expect(toasts()[0]!.autoDismissMs).toBe(before.autoDismissMs)
+  vi.unstubAllGlobals()
+})
+
 test('a newer change to a chat cancels the undo of an older one', () => {
   const restored: string[] = []
   recordUndoable('snooze', { chat: 'a', restore: () => restored.push('a') })

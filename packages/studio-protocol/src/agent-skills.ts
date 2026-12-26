@@ -156,6 +156,8 @@ export type SkillAddSourceResult =
       ok: true
       source: SkillSource
       scan: ScanResult
+      /** This add put the source in the list. False when it was there already and was read again. */
+      created: boolean
       /**
        * The pasted repository IS one of the always-present sources
        * (`anthropics/claude-plugins-official`, `sprintengine/studio-releases`),

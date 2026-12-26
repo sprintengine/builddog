@@ -98,11 +98,11 @@ added, waits for it, in New chat and in a chat (`src/renderer/src/components/pan
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `composerEditing.test.ts`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`, `src/renderer/src/utils/markdownDirection.test.tsx`,
 `src/renderer/src/components/panels/agentChat/useAttachmentHold.test.tsx`.
-**A picture or file on its way up from the phone** (it shows at once with how far it has got, and turns into Retry with
+**A picture or file on its way up from the phone** (it shows at once with how far it has got, and turns into Try again with
 the reason when it fails): `mobile/src/features/conversations/addingUploads.ts`, drawn by `ComposerAttachments.tsx`; what the
 phone's own settings refuse is `needsSettings.ts`, which offers Open Settings. Tests:
 `mobile/src/features/conversations/addingUploads.regression.test.js`.
-**A failed reply on the phone** (Retry, or Compact or Sign in where that is what fixes it):
+**A failed reply on the phone** (Try again, or Compact or Sign in where that is what fixes it):
 `mobile/src/features/conversations/failedTurn.ts`. Tests: `mobile/src/features/conversations/failedTurn.regression.test.js`.
 **What a permission asks for, on the phone** (a plain sentence first, the raw request behind Details):
 `mobile/src/features/conversations/requestFacts.ts`, drawn by `RequestCard.tsx`. Tests:
@@ -162,7 +162,7 @@ record of use and insertion are `packages/conversation-timeline/src/chatSkills.t
 
 **The MCP button** (beside the composer's "+"; the MCP servers a chat's agent has, the connected ones counted, in
 the warning tone while one failed or waits on a sign-in; its card lists each server's state in words and, for the one selected, its tools with read-only and destructive marked and the skills its plugin
-brings, with Sign in or Retry where the chat's CLI can): `src/renderer/src/components/panels/agentChat/chatMcp.tsx` on
+brings, with Sign in or Try again where the chat's CLI can): `src/renderer/src/components/panels/agentChat/chatMcp.tsx` on
 the pills' card, wired in `AgentChatView.tsx`. The servers come from `agentCapabilities.resolve` for a chat here and
 `workspaces.extensions` for one on a paired machine, named by the chat so that machine reads where the chat runs (its
 worktree when it has one, `src/server/workspaces/studio-workspace-reads.ts`), both answered from `src/main/mcp-server-status/registry.ts`,
@@ -808,7 +808,7 @@ connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automat
 The window's connection to each machine is `src/renderer/src/studio/environmentStudio.ts`: how soon a dead line is
 replaced, and `wakeEnvironmentStudio`, by which a connection tries again at once when the window is seen again, the
 computer wakes (`sendComputerWoke` in `src/main/ipc/window-ipc.ts`), the machine is found answering, or the person
-presses Reconnect or Retry (`retryEnvironmentRoute` in `src/renderer/src/hooks/useEnvironments.ts`). Tests:
+presses Reconnect or Try again (`retryEnvironmentRoute` in `src/renderer/src/hooks/useEnvironments.ts`). Tests:
 `src/renderer/src/studio/environmentStudio.stall.test.ts`. How long something has run is counted on the clock of the
 machine that it runs on (`StudioClient.clockOffset`, measured by `server.ping`): `src/renderer/src/studio/serverClock.ts`
 for a chat view and a sidebar row, and `mobile/src/features/conversations/desktopClock.ts` on the phone. Tests:
@@ -1490,7 +1490,7 @@ chat sends a schedule's pictures and files up first in the same way (`scheduleRu
 In the window: the sidebar's Scheduled section (`src/renderer/src/components/workspace/sidebar/ScheduledAgentRow.tsx`) and
 the page of all of them, with each one's next run, last run and reason
 (`src/renderer/src/components/workspace/scheduled/ScheduledAgentsPage.tsx`, `ScheduledAgentsPage.test.tsx`), which share
-their acts in `scheduledAgentActs.ts` beside it. On the phone, `mobile/src/features/scheduled/ScheduledAgentsScreen.tsx`.
+their acts in `scheduledAgentActs.ts` beside it (`scheduledAgentActs.test.ts`). On the phone, `mobile/src/features/scheduled/ScheduledAgentsScreen.tsx`.
 Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
 `src/server/core/studio-scheduled-agents.test.ts`, `mobile/src/api/scheduledAgents.regression.test.js`,
 `mobile/src/features/conversations/composerOptions.regression.test.js`.
@@ -2169,7 +2169,7 @@ time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), 
 `src/main/forge-cli-install.test.ts`, `src/main/forge-repositories.test.ts`,
 `src/server/machine/machine-sign-in.test.ts`.
 
-**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area; the sidebar
+**Settings** (a page: its sections take the sidebar under Back to chats, and the section fills the main area; the sidebar
 is always shown there, even when the person has hidden it, which `WorkspaceManager.tsx` decides):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
@@ -2353,7 +2353,7 @@ command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.te
 `mobile/src/features/conversations/chatSignInLogic.regression.test.js`.
 
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
-search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
+search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Try again, and
 Browse plugins and skills): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
 `extensionsPageModel.ts`, the page's and the catalogue's ids in
 `src/renderer/src/components/workspace/extensionsPage.ts`, the extension rows in `extensionDoorRows.ts`, their counts in

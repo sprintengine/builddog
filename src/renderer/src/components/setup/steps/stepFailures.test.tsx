@@ -166,6 +166,17 @@ test('phone: a code that could not be made says why, and Try again makes one', a
   expect(host.textContent).toContain('Copy the link instead')
 })
 
+test('phone: remote access that is on and could not start says why', async () => {
+  tailnet.tailnetGetStatus.mockResolvedValue({
+    ...OFFLINE_STATUS,
+    enabled: true,
+    tailnetAddress: '100.64.0.1',
+    lastError: 'Port 4790 is used by another program.',
+  })
+  await show((await import('./phone')).step)
+  expect(host.textContent).toContain('Port 4790 is used by another program.')
+})
+
 test('phone: with no Tailscale it offers it, and carries on once it runs', async () => {
   vi.useFakeTimers()
   try {

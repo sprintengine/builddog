@@ -74,7 +74,7 @@ import { extensionIconProps, pluginArtwork, sourceArtwork, type ExtensionArtwork
 import type { CatalogueCount } from '../catalogue/catalogueTabs'
 import { searchAcrossSources } from '../catalogue/catalogueSearch'
 import { useGitHubTokenConfigured } from '../catalogue/useGitHubToken'
-import { PluginDetailPane } from './PluginDetailPane'
+import { PluginDetailPane, pressedIn } from './PluginDetailPane'
 import {
   countPluginUpdates,
   derivePluginInstallAvailability,
@@ -323,9 +323,9 @@ export function PluginsCatalogue({
     source: SkillSource,
     plugin: ScannedPlugin,
     selection: { skillIds?: string[]; mcpServerIds?: string[] },
-    busyKey: string,
+    control: string,
   ): Promise<void> =>
-    actInWorkspace(source, busyKey, async (workspaceRoot) => {
+    actInWorkspace(source, pressedIn(plugin.id, control), async (workspaceRoot) => {
       const result = await agentSkillsApi.skillsInstallPlugin({
         sourceId: source.id,
         pluginId: plugin.id,
@@ -362,8 +362,8 @@ export function PluginsCatalogue({
     })
   }
 
-  const removePluginSkill = (source: SkillSource, skillId: string): Promise<void> =>
-    actInWorkspace(source, `skill:${skillId}`, async (workspaceRoot) => {
+  const removePluginSkill = (source: SkillSource, pluginId: string, skillId: string): Promise<void> =>
+    actInWorkspace(source, pressedIn(pluginId, `skill:${skillId}`), async (workspaceRoot) => {
       const dirName = skillDirName(skillId)
       const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName })
       return result.ok ? { ok: true, text: words.removed(dirName) } : result
@@ -371,10 +371,11 @@ export function PluginsCatalogue({
 
   const removePluginMcp = (
     source: SkillSource,
+    openPluginId: string,
     record: InstalledPluginRecord | null,
     mcpServerId: string,
   ): Promise<void> =>
-    actInWorkspace(source, `mcp:${mcpServerId}`, async (workspaceRoot) => {
+    actInWorkspace(source, pressedIn(openPluginId, `mcp:${mcpServerId}`), async (workspaceRoot) => {
       let removed = [mcpServerId]
       if (record) {
         const { sourceId, pluginId } = record
@@ -794,11 +795,11 @@ export function PluginsCatalogue({
       onInstallSkill={(skillId) =>
         void installPluginItems(openSource, openPlugin, { skillIds: [skillId] }, `skill:${skillId}`)
       }
-      onRemoveSkill={(skillId) => void removePluginSkill(openSource, skillId)}
+      onRemoveSkill={(skillId) => void removePluginSkill(openSource, openPlugin.id, skillId)}
       onInstallMcp={(serverId) =>
         void installPluginItems(openSource, openPlugin, { mcpServerIds: [serverId] }, `mcp:${serverId}`)
       }
-      onRemoveMcp={(serverId) => void removePluginMcp(openSource, openInstallRecord, serverId)}
+      onRemoveMcp={(serverId) => void removePluginMcp(openSource, openPlugin.id, openInstallRecord, serverId)}
       onInstall={(selection) => void installPluginItems(openSource, openPlugin, selection, 'install')}
       report={report?.sourceId === openSource.id ? report : null}
       onUpdateInstalled={() => {

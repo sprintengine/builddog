@@ -105,7 +105,7 @@ test('the toast an import ends with says what it made and what it could not', ()
   })
   assert.deepEqual(describeImportResult({ ok: true, imported: [], skipped: 0, failed: [failure] }), {
     tone: 'error',
-    title: "Couldn't import 1 chat.",
+    title: 'Couldn’t import 1 chat.',
     description: 'Add caching: Disk full.',
   })
   assert.equal(

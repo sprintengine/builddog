@@ -56,6 +56,8 @@ type Runtime = Partial<CliRuntimeSettings> | undefined
 
 export type AgentSettingsApi = {
   cliDetect(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
+  /** Look as an install does when it ends: where installers put things too, and whether it starts. */
+  cliDetectAfterInstall(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
   cliInstallMethods(cli: AgentCli, runtime?: Runtime): Promise<CliInstallMethodInfo[]>
   cliInstall(input: CliInstallInput, runtime?: Runtime): Promise<CliInstallResult>
   /** Stop an install that runs. Its own answer then says `cancelled`. */
@@ -127,6 +129,8 @@ export { windowHasStudio } from './windowStudioClient'
 
 export const agentSettingsApi: AgentSettingsApi = {
   cliDetect: (cli, runtime) => runtimes.call('cliRuntimes.detect', { cli, ...target(runtime) }),
+  cliDetectAfterInstall: (cli, runtime) =>
+    runtimes.call('cliRuntimes.detect', { cli, ...target(runtime), afterInstall: true }),
   cliInstallMethods: async (cli, runtime) =>
     (await runtimes.call('cliRuntimes.installMethods', { cli, ...target(runtime) })).methods,
   cliInstall: (input, runtime) =>

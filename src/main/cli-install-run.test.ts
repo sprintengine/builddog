@@ -26,7 +26,8 @@ vi.mock('./managed-runtime', async (original) => ({
   ensureManagedRuntimeShims: () => (own.npm ? { shimDir: shims, prefixBinDir: join(world, 'own-bin') } : null),
 }))
 
-const { cliInstallMethods, installCli, invalidateLoginShellPath } = await import('./cli-runtime-install')
+const { cliInstallMethods, detectCliAfterInstall, installCli, invalidateLoginShellPath } =
+  await import('./cli-runtime-install')
 
 function program(folder: string, name: string, body: string): void {
   mkdirSync(folder, { recursive: true })
@@ -94,6 +95,16 @@ onPosix('a program that does not start is not called installed', async () => {
   const result = await installCli(npm, undefined)
   assert.deepEqual([result.installed, result.problem], [false, 'old_node'])
   assert.match(result.log, /Unexpected token/)
+})
+
+onPosix('looking again finds what the person installed off the PATH, and says when it does not start', async () => {
+  const folder = join(home, '.local', 'bin')
+  program(folder, 'claude', 'echo "SyntaxError: Unexpected token ?" >&2; exit 1')
+  const broken = await detectCliAfterInstall('claude-code')
+  assert.deepEqual([broken.installed, broken.doesNotStart], [false, true])
+  program(folder, 'claude', 'echo 2.1.0')
+  const works = await detectCliAfterInstall('claude-code')
+  assert.deepEqual([works.installed, works.version, works.resolvedPath], [true, '2.1.0', join(folder, 'claude')])
 })
 
 onPosix('an npm that may not write its folder is followed by the app’s own', async () => {

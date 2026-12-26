@@ -91,10 +91,8 @@ function publish(): void {
   }
 }
 
-/** Show the group's toast afresh, so it stays about five seconds from now, under a new id. */
-function showToastFor(group: UndoGroup): void {
-  const previous = group.toastId
-  group.toastId = `chat-undo:${++shows}`
+/** Draw the group's toast under the id that it has. */
+function drawToast(group: UndoGroup): void {
   useToastStore.getState().showToast({
     id: group.toastId,
     tone: 'neutral',
@@ -103,6 +101,13 @@ function showToastFor(group: UndoGroup): void {
     ...(group.explained ? { autoDismissMs: EXPLAINED_MS } : {}),
     actions: [{ id: 'undo', label: copy.workspace.sidebar.chatUndo.undo, run: () => undoGroup(group) }],
   })
+}
+
+/** Show the group's toast afresh, so it stays about five seconds from now, under a new id. */
+function showToastFor(group: UndoGroup): void {
+  const previous = group.toastId
+  group.toastId = `chat-undo:${++shows}`
+  drawToast(group)
   if (previous) useToastStore.getState().dismissToast(previous)
 }
 
@@ -129,14 +134,7 @@ function cancelOlder(chat: string, ask: ChatAsk): void {
   for (const group of groups) {
     if (group.entries.length === 0) useToastStore.getState().dismissToast(group.toastId)
     // The count changes in place; the toast keeps its clock.
-    else
-      useToastStore.getState().showToast({
-        id: group.toastId,
-        tone: 'neutral',
-        title: REPORT[group.kind](group.entries.length),
-        ...(group.explained ? { description: copy.workspace.sidebar.chatUndo.whereSettledChatsAre } : {}),
-        actions: [{ id: 'undo', label: copy.workspace.sidebar.chatUndo.undo, run: () => undoGroup(group) }],
-      })
+    else drawToast(group)
   }
   groups = groups.filter((group) => group.entries.length > 0)
   publish()

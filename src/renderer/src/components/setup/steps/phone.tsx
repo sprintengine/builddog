@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { plainError } from '../../../utils/plainError'
 import { plainReason } from '../../../utils/reportFailure'
 import { LoadingLine } from '../../ui'
 import { encodeQrCode } from '../../../../../shared/qr-code'
@@ -131,6 +132,13 @@ function PhoneBody() {
         <SetupCard>
           <SetupRow
             title={error ?? (readiness.state === 'off' ? words.off : words.notListening)}
+            // Why it isn't listening, such as a port that something else uses.
+            description={
+              !error && readiness.state === 'not-listening' && status?.lastError
+                ? plainError(status.lastError).text
+                : undefined
+            }
+            wrap
             trailing={
               <SetupSmallButton busy={busy} onClick={turnOn}>
                 {readiness.state === 'off' ? words.turnOn : words.tryAgain}

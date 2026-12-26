@@ -644,8 +644,9 @@ export const en = {
       overTheLastMinute: 'It didn’t keep growing over the last minute.',
       busy: 'BuildDog is working hard',
       whyBusy: 'It has been busy for 10 seconds without a break. If it feels slow, copy a bug report.',
-      notBusy: 'BuildDog isn’t slowing your computer down',
-      processorShare: (percent: number) => `It uses ${percent}% of one processor core.`,
+      notBusy: 'BuildDog’s own windows are running smoothly',
+      processorShare: (percent: number) =>
+        `They use ${percent}% of one processor core. Agents and terminals aren’t counted.`,
       terminals: (count: number) =>
         count === 0
           ? 'No terminals are running'
@@ -1181,10 +1182,10 @@ export const en = {
       connecting: (called: unknown) => `Connecting to ${called}… Your messages will send once it connects.`,
       offline: (called: unknown) => `Can't reach ${called}. Your messages will send once it reconnects.`,
       notConnected: (called: unknown) =>
-        `${called} isn't connected. Your messages will wait until you connect it in Settings › Machines.`,
+        `${called} isn’t connected. Your messages will wait until you connect it in Settings › Machines.`,
       signedOut: (called: unknown) =>
-        `${called} didn't accept this device. Reconnect or pair again in Settings › Machines.`,
-      forgotten: (called: unknown) => `${called} was removed from Settings › Machines, so this chat can't reconnect.`,
+        `${called} didn’t accept this device. Reconnect or pair again in Settings › Machines.`,
+      forgotten: (called: unknown) => `${called} was removed from Settings › Machines, so this chat can’t reconnect.`,
       containerStopped: "This chat's container is stopped while you're not using it. Send a message to start it again.",
       containerStarting: "Starting this chat's container… Your message will send once it's ready.",
     },
@@ -2196,7 +2197,7 @@ export const en = {
           `${name} has an MCP server that runs from the plugin's own folder, and BuildDog couldn't read that folder from ${origin}.`,
         noSkillCouldBeCopied: 'Couldn’t copy any of the skills.',
         runsWhichIsNotOn: (name: unknown, command: unknown) =>
-          `${name} needs \`${command}\`, which isn't installed on this machine. It won't start until you install that.`,
+          `${name} needs \`${command}\`, which isn’t installed on this machine. It won’t start until you install that.`,
         itsRepository: 'its repository',
         theBuildDogMarketplaceWhichShips: 'the BuildDog marketplace, which doesn’t include plugin folders',
         itsSource: 'its source',
@@ -3519,7 +3520,7 @@ export const en = {
     // src/main/git-branch-actions.ts
     gitBranchActions: {
       pullFailedChangesStashed: (message: string | null) =>
-        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash, but they couldn't be put back cleanly. Find them under Stashes.`,
+        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash, but they couldn’t be put back cleanly. Find them under Stashes.`,
       pullStoppedOnConflictsChangesStashed: (message: string | null) =>
         `${message ?? 'The merge stopped on conflicts.'}\n\nYour uncommitted changes are safe in the Git stash. Once the conflicts are resolved, put them back from Stashes.`,
       pushStopped: 'Push stopped. If it had already reached the remote, Fetch will show it.',
@@ -6637,7 +6638,7 @@ export const en = {
       thoseConversationsAreAlreadyChats: 'Those chats are already here.',
       failed: (count: number) => `${count} chat${count === 1 ? '' : 's'} failed. `,
       importedConversations: (count: number) => `Imported ${count} chat${count === 1 ? '' : 's'}.`,
-      couldNotImportConversations: (count: number) => `Couldn't import ${count} chat${count === 1 ? '' : 's'}.`,
+      couldNotImportConversations: (count: number) => `Couldn’t import ${count} chat${count === 1 ? '' : 's'}.`,
       conversations: (count: number) => (count === 1 ? 'One chat' : `${count} chats`),
       noConversations: 'No chats',
       countAndSize: (count: string, size: string) => `${count}, ${size}`,
@@ -8616,7 +8617,7 @@ export const en = {
       changeRowMenu: {
         newChangelist: 'New changelist…',
         changelist: 'Changelist',
-        deleteChangelist: (name: string) => `Delete “${name}”`,
+        deleteChangelist: (name: string) => `Delete “${name}”…`,
         editChangelist: (name: string) => `Edit “${name}”…`,
         newChangesGoHere: (name: string) => `Put new changes in “${name}”`,
         active: (name: unknown) => `${name} (new changes go here)`,
@@ -8783,7 +8784,7 @@ export const en = {
       mergeInto: (label: unknown, currentBranch: unknown) => `Merge ${label} into ${currentBranch}`,
       rebaseOntoThisCommit: (currentBranch: unknown) => `Rebase ${currentBranch} onto this commit`,
       rebaseOnto: (currentBranch: unknown, label: unknown) => `Rebase ${currentBranch} onto ${label}`,
-      cherryPickInto: (currentBranch: unknown) => `Copy this commit onto ${currentBranch} (cherry-pick)`,
+      cherryPickInto: (currentBranch: unknown) => `Copy this commit onto ${currentBranch} (cherry-pick)…`,
       revertThisCommit: 'Undo this commit with a new one (revert)…',
       resetToHere: (currentBranch: string, how: string) => `Move ${currentBranch} back here, ${how}…`,
       checkoutThisCommit: 'Check out this commit…',
@@ -9572,7 +9573,6 @@ export const en = {
         cantOpen: (name: string) => `Couldn’t open ${name}`,
         tryAgain: 'Try again',
         chooseAnother: 'Choose another folder',
-        onDesktop: (name: string) => `On ${name}`,
         startAChatHere: 'Start a chat here',
         makeTheProjectHere: 'Make the project here',
         repository: (name: string) => `${name}, a repository`,
@@ -10199,10 +10199,7 @@ export const en = {
         snoozed2: (count: unknown, value: unknown) => `Snoozed, ${count} ${value}`,
         updateBuildDogOnTheDesktop: 'Update BuildDog on the desktop. Then pair again over Tailscale and allow chats.',
         loadingChats: 'Loading chats…',
-        noMachineIsAnswering: (machines: readonly string[]) =>
-          `Can’t reach ${machines.length > 2 ? 'any of your machines' : machines.join(' or ')}. Check that ${machines.length === 1 ? 'it is' : 'they are'} awake and that Tailscale is on, here and there.`,
         tryAgain: 'Try again',
-        tryingAgain: 'Trying again…',
         noChatsMatch: (query: string) => `No chats match “${query}”`,
         noChatNamesMatch: (query: string) => `No chat names match “${query}”`,
         messagesNotSearched: 'Couldn’t search the messages. Check that your desktop is on and connected.',
@@ -12111,6 +12108,7 @@ export const en = {
         does_not_start: 'The installer finished, but the program it installed doesn’t start.',
         failed: 'The installer stopped with an error.',
         no_installer: 'BuildDog has no installer for this kind of computer.',
+        could_not_look: 'BuildDog couldn’t look up the installers.',
         no_answer: 'BuildDog lost touch with the installer, so it may still be running. Wait a moment, then try again.',
       },
       needsTool: (installer: string, tool: string) => `${installer} needs ${tool}, which isn’t on this computer.`,
@@ -12119,6 +12117,9 @@ export const en = {
       copyCommand: (name: string) => `Copy the command that installs ${name}`,
       checkAgain: 'Check again',
       checking: 'Checking…',
+      stillNotFound: 'BuildDog looked again and still can’t find it.',
+      stillDoesNotStart: 'BuildDog checked again, and it still doesn’t start.',
+      couldNotCheck: (why: string) => `BuildDog couldn’t check for it. ${why}`,
       // The choice of installer.
       options: 'Options',
       optionsFor: (name: string) => `Choose how to install ${name}`,
@@ -13015,7 +13016,7 @@ export const en = {
       checkingTheToken: 'Checking…',
       clearTheToken: 'Clear the GitHub token?',
       clearTheTokenBody:
-        'BuildDog can’t list or clone your private repositories until you add one again. The token itself keeps working on GitHub until you delete it there.',
+        'BuildDog stops using this token to list and clone your private repositories. The token itself keeps working on GitHub until you delete it there.',
       clearing: 'Clearing…',
       couldNotSaveTheGitHub: 'Couldn’t save the GitHub token',
       savedTokenClearedGitHubImports:
@@ -13756,7 +13757,6 @@ export const en = {
       notInstalled: 'Not installed',
       checking: 'Checking if it’s installed…',
       couldNotCheck: 'Couldn’t check if it’s installed',
-      installingName: (name: string) => `Installing ${name}`,
       keepsGoing: 'You can go on to the next step. The install keeps going.',
       signInNext: (version: string | null) =>
         version
@@ -15756,7 +15756,7 @@ export const en = {
     tailnetMesh: {
       notPaired: 'That machine isn’t paired with this one.',
       thatIsNotAPairing:
-        "That isn't a pairing link. Copy the whole link from the other machine's Settings › Remote access.",
+        'That isn’t a pairing link. Copy the whole link from the other machine’s Settings › Remote access.',
       thisMachineHasNoName: 'This machine needs a name before it can pair. Give it one and try again.',
       declinedTheRequest: (machineName: unknown) => `${machineName} declined the request.`,
       theRequestLapsedBeforeAnyone: 'Nobody answered the request in time.',
@@ -19874,9 +19874,13 @@ export const en = {
               skills + servers === 0
                 ? 'You can install it again from here.'
                 : `This removes ${[
-                    ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'}`] : []),
-                    ...(servers > 0 ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'}`] : []),
-                  ].join(' and ')}. You can install it again from here.`,
+                    ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'} from this project`] : []),
+                    ...(servers > 0
+                      ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'} from your chats in every project`]
+                      : []),
+                  ].join(' and ')}. ${
+                    skills > 0 ? 'Changes you made to its files go with it. ' : ''
+                  }You can install it again from here.`,
             couldNotRemovePlugin: (name: string) => `Couldn’t remove ${name}`,
             tryAgain: 'Try again',
             readingTheMarketplace: 'Loading the marketplace…',
@@ -20774,10 +20778,8 @@ export const en = {
         snoozeUntil: 'Snooze until',
         moveToProject: 'Move to project',
         continueOnAnotherMachine: 'Continue on another machine',
-        noOtherMachineHasIt: 'Project not found there',
         findAProject: 'Search projects',
         noProjectMatches: 'No projects match',
-        noOtherProject: 'No other project',
         inAWorktree: 'In a worktree',
         elsewhere: 'Not here',
         autoSettle: 'Auto-settle',
@@ -20869,7 +20871,7 @@ export const en = {
         scheduledAgentActions: (title: unknown) => `Scheduled agent actions: ${title}`,
         open: 'Open',
         runNow: 'Run now',
-        deleteSchedule: 'Delete schedule',
+        deleteSchedule: 'Delete schedule…',
         runInProgress: 'Run in progress',
         runWaitingOnYou: 'Run needs you',
         lastRunFailed: (failure: unknown) => `Last run failed: ${failure}`,
@@ -21061,7 +21063,7 @@ export const en = {
         couldNotCheck: (name: unknown) => `Couldn’t check ${name}`,
         disconnected: (name: unknown) => `${name} disconnected`,
         revokeInThatMachineS: (deviceName: unknown) =>
-          `To end this device's access, revoke “${deviceName}” in Settings › Remote access on that machine.`,
+          `To end this device’s access, revoke “${deviceName}” in Settings › Remote access on that machine.`,
         couldNotDisconnect: (name: unknown) => `Couldn’t disconnect ${name}`,
         notConnectedToTailscale: 'Not connected to Tailscale',
         answering: 'Connected',
@@ -21312,9 +21314,10 @@ export const en = {
         paused: 'Paused',
         resumed: 'Resumed',
         deleteTitle: (title: string) => `Delete the schedule “${title}”?`,
-        deleteBody: 'It won’t run again. The chats that it started stay.',
+        deleteBody: 'It won’t run again, and you can’t undo this. The chats it started are kept.',
         deleteSchedule: 'Delete schedule',
         deleting: 'Deleting…',
+        deleted: 'Schedule deleted',
         couldNotDelete: (title: string) => `Couldn’t delete the schedule “${title}”`,
       },
       page: {
@@ -21328,7 +21331,7 @@ export const en = {
         edit: 'Edit',
         pause: 'Pause',
         resume: 'Resume',
-        deleteSchedule: 'Delete schedule',
+        deleteSchedule: 'Delete schedule…',
         nextRun: (when: string) => `Next run ${when}`,
         noMoreRuns: 'No more runs',
         pausedWithTheOthers: 'Paused with all the others',
@@ -21480,7 +21483,6 @@ export const en = {
       mainCannotBeRemoved: 'Remove (not the main folder)',
       cancel: 'Cancel',
       createWorktree: 'Create worktree',
-      loadingWorktrees: 'Loading worktrees…',
       loadingWorktrees2: 'Loading worktrees…',
       noWorktreesReportedByGit: 'Git found no worktrees.',
       removeFromTheWorktreePool: 'Remove this spare worktree…',

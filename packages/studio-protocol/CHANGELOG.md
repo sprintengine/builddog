@@ -24,6 +24,17 @@ with the `actionId` that a push, fetch or pull may carry, `create` on
   read or saved it. When the file holds something else, nothing is written and
   the answer's `failureStep` is `reload`, a new value beside `pull`.
 
+### Added (whether an add created the skill source)
+
+- `skillSources.add` and `skillSources.addLocal` answer `created`: whether the
+  source was put in the list by this call, or was there and was read again.
+
+### Added (looking for an agent CLI as an install does)
+
+- `cliRuntimes.detect` takes `afterInstall`: it also looks in the folders that
+  installers use, and runs the program to see that it starts. One that does not
+  is answered `installed: false` with `doesNotStart: true`.
+
 ### Added (a chat whose background agents outlast its turn)
 
 - `StudioChatAttention.backgroundWork`: the chat still has background agents,

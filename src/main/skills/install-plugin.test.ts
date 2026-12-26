@@ -20,6 +20,7 @@ import {
   selectPluginItems,
   uninstallPlugin,
 } from './install-plugin'
+import { pluginDirectoryPath } from './plugin-directory'
 import { mcpServerConfigFromScanned } from '../../shared/mcp/server-from-scanned'
 import { mergeInstalledPluginRecord } from './plugin-install-store'
 import { test } from 'vitest'
@@ -268,6 +269,54 @@ test('install-plugin', async () => {
     assert.equal(existsSync(join(workspace, CLAUDE_SETTINGS_RELATIVE_PATH)), false)
   }
 
+  /** Installed servers run out of the plugin's folder, so an install that fails must leave one that was there. */
+  async function aFailedInstallKeepsTheFolderOfAnEarlierOne(): Promise<void> {
+    const server = {
+      ...plugin().components.mcpServers[0]!,
+      id: 'local',
+      transport: 'stdio' as const,
+      command: 'node',
+      args: ['${CLAUDE_PLUGIN_ROOT}/server.js'],
+      url: '',
+      headers: {},
+    }
+    const pack = plugin({
+      components: {
+        ...emptyPluginComponents(),
+        skills: [skill('plugins/security-guidance/skills/review')],
+        mcpServers: [server],
+      },
+    })
+    const install = (workspaceRoot: string, selection: { skillIds?: string[]; mcpServerIds?: string[] }) =>
+      installPlugin({
+        workspaceRoot,
+        sourceId: 'github:acme/plugin',
+        marketplaceName: '',
+        marketplaceRepo: 'acme/plugin',
+        plugin: pack,
+        ...selection,
+        harnesses: ['claude'],
+        commitSha: 'abc',
+        readSkillFile: async () => {
+          throw new Error('The disk is full.')
+        },
+        pluginFiles: [{ path: 'server.js', size: 1 }],
+        readPluginFile: async () => Buffer.from('x'),
+        mcpClients: [],
+      })
+    const everything = { skillIds: [pack.components.skills[0]!.id], mcpServerIds: ['local'] }
+
+    const workspace = await mkdtemp(join(tmpdir(), 'builddog-plugin-install-'))
+    const first = await install(workspace, { mcpServerIds: ['local'] })
+    assert.ok(first.ok)
+    assert.equal((await install(workspace, everything)).ok, false)
+    assert.ok(existsSync(join(first.pluginRoot, 'server.js')), 'the server that was installed can still start')
+
+    const empty = await mkdtemp(join(tmpdir(), 'builddog-plugin-install-'))
+    assert.equal((await install(empty, everything)).ok, false)
+    assert.equal(existsSync(pluginDirectoryPath(empty, pack.id)), false, 'a folder that this install made goes with it')
+  }
+
   async function nothingToInstallIsSaidNotHidden(): Promise<void> {
     const workspace = await mkdtemp(join(tmpdir(), 'builddog-plugin-install-'))
     // Hooks only, no marketplace, no Claude: nothing any harness here can use.
@@ -491,6 +540,7 @@ test('install-plugin', async () => {
     await theAppsOwnPluginIsNeverInstalledTwice()
     await pluginOnlyRepositoryCopiesSkillsToClaudeToo()
     await nothingToInstallIsSaidNotHidden()
+    await aFailedInstallKeepsTheFolderOfAnEarlierOne()
     await installedServersCarryTheirSource()
     aPluginIsACatalogueOfItems()
     await aFilteredInstallCopiesOnlyTheChosenSkill()

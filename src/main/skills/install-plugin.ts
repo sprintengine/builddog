@@ -247,6 +247,9 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
   let pluginRoot = ''
   let pluginDirName = ''
   let pluginFileCount = 0
+  // A folder that was there before belongs to an install that is there already,
+  // whose servers run from it, so a refusal of this one leaves it.
+  let createdDirectory = false
   if (pluginNeedsOwnFiles(plugin)) {
     const files = options.pluginFiles ?? []
     const readPluginFile = options.readPluginFile
@@ -267,6 +270,7 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
     pluginRoot = copied.root
     pluginDirName = copied.dirName
     pluginFileCount = copied.fileCount
+    createdDirectory = !copied.replaced
   }
 
   for (const harness of options.harnesses) {
@@ -324,12 +328,14 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
     // sweep an install that failed on its skills would leave a plugin root
     // sitting in the workspace with no receipt naming it and nothing that would
     // ever remove it.
+    const sweep = () =>
+      createdDirectory ? uninstallPluginDirectory({ workspaceRoot: options.workspaceRoot, pluginId: plugin.id }) : null
     if (plugin.components.skills.length > 0 && warnings.length > 0) {
-      await sweepPluginDirectory(options.workspaceRoot, plugin.id, pluginDirName)
+      await sweep()
       return { ok: false, message: warnings[0] }
     }
     if (plugin.components.mcpServers.length === 0) {
-      await sweepPluginDirectory(options.workspaceRoot, plugin.id, pluginDirName)
+      await sweep()
       return {
         ok: false,
         message: copy.main.skills.installPlugin.hasNothingTheAgentClisCanUse(
@@ -420,12 +426,6 @@ function missingRuntimeWarnings(servers: readonly McpServerConfig[], exists: (co
     warnings.push(copy.main.skills.installPlugin.runsWhichIsNotOn(server.name, command))
   }
   return warnings
-}
-
-/** Undo the directory copy when a later step turns the install into a refusal. */
-async function sweepPluginDirectory(workspaceRoot: string, pluginId: string, dirName: string): Promise<void> {
-  if (dirName === '') return
-  await uninstallPluginDirectory({ workspaceRoot, pluginId })
 }
 
 /** Where a plugin's bytes come from, for a sentence about not being able to read them. */

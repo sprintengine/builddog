@@ -7,11 +7,11 @@ import type {
   CliInstallResult,
 } from '../../../../shared/electron-api'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 import { emptyExecutionHostSettings, isWslHostId, LOCAL_HOST_ID } from '../../../../shared/execution-host'
 import type { ExecutionHostId } from '../../../../shared/execution-host'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { plainReason } from '../../utils/reportFailure'
 import { cliRuntimeOnMachine } from '../workspace/newWorkspace/cliRuntimeOptions'
 
 // The installs of agent CLIs that this window started, one for each CLI on each
@@ -29,7 +29,7 @@ const words = copy.settings.cliInstall
 export type CliInstaller = { id: string; name: string; command: string }
 
 /** Why an install failed: what the server read, or one of this window's own reasons. */
-export type CliInstallWhy = CliInstallProblem | 'no_installer' | 'no_answer'
+export type CliInstallWhy = CliInstallProblem | 'no_installer' | 'could_not_look' | 'no_answer'
 
 export type CliInstallRun =
   | {
@@ -43,11 +43,11 @@ export type CliInstallRun =
       lastOutputAt: number
       stopping: boolean
     }
-  | { status: 'installed'; version: string | null; finishedAt: number }
+  | { status: 'installed'; version: string | null; finishedAt: number; signedIn: boolean }
   | {
       status: 'failed'
       why: CliInstallWhy
-      /** The sentence for a tool that is missing, or what a lost connection said. */
+      /** The sentence to say instead of the one for `why`, where something said more. */
       detail: string | null
       installer: CliInstaller | null
       /** The other installers that can run here, the recommended one first. */
@@ -75,10 +75,15 @@ export function preferredMethod(methods: readonly CliInstallMethodInfo[]): CliIn
   return able.find((method) => method.recommended) ?? able[0] ?? null
 }
 
+/** What a look for a CLI found, and why it could not look when it could not. */
+export type CliInstallCheck =
+  { found: 'installed' | 'nothing' | 'does_not_start' } | { found: 'could_not_look'; reason: unknown }
+
 type CliInstallsDeps = {
   methods(cli: string, hostId: ExecutionHostId): Promise<CliInstallMethodInfo[]>
   install(cli: string, methodId: string, hostId: ExecutionHostId): Promise<CliInstallResult>
   cancel(cli: string, hostId: ExecutionHostId): Promise<void>
+  /** Look for it as an install does when it ends. */
   detect(cli: string, hostId: ExecutionHostId): Promise<CliDetectResult>
   follow(cli: string, hostId: ExecutionHostId, onChunk: (chunk: string) => void): () => void
   /** Keep what an install found: the path it put the CLI at, and the fresh availability. */
@@ -145,6 +150,7 @@ export function createCliInstalls(deps: CliInstallsDeps) {
       put(key, running)
     }
     let unfollow = () => {}
+    let started = false
     try {
       const methods = await deps.methods(cli, hostId)
       if (stopAsked.has(key)) return put(key, null)
@@ -172,6 +178,7 @@ export function createCliInstalls(deps: CliInstallsDeps) {
         pending += chunk
         timer ??= setTimeout(flush, OUTPUT_FLUSH_MS)
       })
+      started = true
       const result = await deps.install(cli, method.id, hostId)
       flush()
       if (result.cancelled) return put(key, null)
@@ -180,10 +187,11 @@ export function createCliInstalls(deps: CliInstallsDeps) {
         return fail(result.problem ?? 'failed', result.problem ? null : result.error, result.log || running.log)
       }
       deps.installed(cli, hostId, result)
-      put(key, { status: 'installed', version: result.version, finishedAt: Date.now() })
+      put(key, { status: 'installed', version: result.version, finishedAt: Date.now(), signedIn: false })
     } catch (error) {
       flush()
-      fail('no_answer', errorMessage(error), running.log)
+      if (started) fail('no_answer', null, running.log)
+      else fail('could_not_look', words.couldNotLook(plainReason(words.couldNotLook('').trim(), error)))
     } finally {
       unfollow()
       if (timer) clearTimeout(timer)
@@ -208,14 +216,35 @@ export function createCliInstalls(deps: CliInstallsDeps) {
         if (still?.status === 'installing') put(key, { ...still, stopping: false })
       }
     },
-    /** Look for a CLI again, for a person who ran the command themselves. True once it is there. */
-    async check(cli: string, hostId: ExecutionHostId = LOCAL_HOST_ID): Promise<boolean> {
+    /** Look for a CLI again, for a person who ran the command themselves. */
+    async check(cli: string, hostId: ExecutionHostId = LOCAL_HOST_ID): Promise<CliInstallCheck> {
       const key = keyOf(cli, hostId)
-      const found = await deps.detect(cli, hostId).catch(() => null)
-      if (!found?.installed || runs.get(key)?.status === 'installing') return false
-      deps.installed(cli, hostId, found)
-      put(key, { status: 'installed', version: found.version, finishedAt: Date.now() })
-      return true
+      let result: CliDetectResult
+      try {
+        result = await deps.detect(cli, hostId)
+      } catch (error) {
+        return { found: 'could_not_look', reason: error }
+      }
+      const run = runs.get(key)
+      if (result.doesNotStart) {
+        // It may have failed for another reason before the person installed it themselves.
+        if (run?.status === 'failed') put(key, { ...run, why: 'does_not_start', detail: null })
+        return { found: 'does_not_start' }
+      }
+      if (!result.installed) {
+        return result.error ? { found: 'could_not_look', reason: result.error } : { found: 'nothing' }
+      }
+      if (run?.status !== 'installing') {
+        deps.installed(cli, hostId, result)
+        put(key, { status: 'installed', version: result.version, finishedAt: Date.now(), signedIn: false })
+      }
+      return { found: 'installed' }
+    },
+    /** Remember that the person signed in to a CLI that was just installed, for when its row is drawn again. */
+    signedIn(cli: string, hostId: ExecutionHostId = LOCAL_HOST_ID): void {
+      const key = keyOf(cli, hostId)
+      const run = runs.get(key)
+      if (run?.status === 'installed') put(key, { ...run, signedIn: true })
     },
     /** Use this installer the next time that the CLI is installed on that machine. */
     choose(cli: string, methodId: string, hostId: ExecutionHostId = LOCAL_HOST_ID): void {
@@ -252,7 +281,7 @@ export const cliInstalls = createCliInstalls({
   methods: (cli, hostId) => agentSettingsApi.cliInstallMethods(cli, runtimeOn(cli, hostId)),
   install: (cli, methodId, hostId) => agentSettingsApi.cliInstall({ cli, methodId }, runtimeOn(cli, hostId)),
   cancel: (cli, hostId) => agentSettingsApi.cliCancelInstall(cli, runtimeOn(cli, hostId)),
-  detect: (cli, hostId) => agentSettingsApi.cliDetect(cli, runtimeOn(cli, hostId)),
+  detect: (cli, hostId) => agentSettingsApi.cliDetectAfterInstall(cli, runtimeOn(cli, hostId)),
   follow: (cli, hostId, onChunk) => agentSettingsApi.onCliInstallOutput(cli, onChunk, hostId),
   installed: (cli, hostId, result) => {
     const store = useWorkspaceStore.getState()

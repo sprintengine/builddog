@@ -1386,9 +1386,10 @@ a chat whether a window there has it open or not and on the project's own
 header, opens that desktop's New chat on this machine and the project the
 chat stands in, where the pairing may start a chat here
 (`conversation:operate`); the chat is started with `conversation.create` as
-any New chat on a paired machine is. Reveal folder and Close workspace are
-about a workspace on the desktop doing the asking, and are not offered for a
-chat no window there has open. A machine whose BuildDog does not serve
+any New chat on a paired machine is. Reveal in Finder (Show in Explorer on
+Windows) and Close workspace are about a workspace on the desktop doing the
+asking: for a chat no window there has open, the first is shown off, saying
+why, and the second is not offered. A machine whose BuildDog does not serve
 `chat-lifecycle` (an older build) offers none of the four, and is asked to
 update.
 

@@ -9,6 +9,15 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CliInstallMethodInfo, CliInstallResult } from '../../../../shared/electron-api'
 
 vi.mock('../../studio/agentSettings', () => import('../../studio/agentSettings.double'))
+const signIns = vi.hoisted(() => ({ known: {} as Record<string, boolean | null> }))
+vi.mock('../../studio/agentSetupImport', () => ({ readWindowAgentSignIns: async () => signIns.known }))
+const forge = vi.hoisted(() => ({
+  startAgentSignIn: vi.fn(),
+  waitForForgeSignIn: vi.fn(),
+  cancelForgeSignIn: vi.fn(async () => undefined),
+  pasteSignInCode: vi.fn(),
+}))
+vi.mock('../../studio/forgeSetup', () => forge)
 const { agentSettingsDouble, resetAgentSettingsDouble } = await import('../../studio/agentSettings.double')
 const { CliInstallButton, CliInstallOptions, CliInstallStatus, shortVersion, shownInstall } =
   await import('./CliInstall')
@@ -44,6 +53,7 @@ const ran: string[] = []
 beforeEach(async () => {
   resetAgentSettingsDouble()
   ran.length = 0
+  signIns.known = {}
   Object.assign(agentSettingsDouble, {
     cliInstallMethods: async () => [method('official', true), method('npm', false)],
     cliInstall: (input: { methodId: string }) => {
@@ -116,6 +126,65 @@ test('an installer that cannot work here leads with the other one, which then ru
 test('a reason that was not recognised quotes the installer', async () => {
   await fail({ problem: 'failed', log: 'error: the widget is missing\n' })
   expect(host.textContent).toContain('It said: the widget is missing')
+})
+
+test('checking again says that it still cannot find it', async () => {
+  await fail({ problem: 'no_permission' })
+  await press('Check again')
+  expect(host.textContent).toContain('still can’t find it')
+})
+
+test('an update that is already running is given as the reason, with the same installer to try again', async () => {
+  await fail({ error: 'It is already being updated on this machine.' })
+  expect(host.textContent).toContain('already being updated')
+  expect(host.textContent).not.toContain('stopped with an error')
+  const offers = [...host.querySelectorAll('button')].map((each) => each.textContent)
+  expect(offers.indexOf('Try again')).toBeLessThan(offers.findIndex((offer) => offer?.startsWith('Try with')))
+})
+
+const showWithSignIn = () =>
+  act(async () =>
+    root.render(<CliInstallStatus key={Math.random()} cli="claude-code" name="Claude Code" offerSignIn />),
+  )
+const installed = () => failure({ ok: true, installed: true, version: '2.1.0', error: null })
+
+test('a row that is drawn again still says that the person signed in', async () => {
+  await press('Install')
+  await act(async () => end(installed()))
+  forge.startAgentSignIn.mockResolvedValue({ ok: true, id: 's1', url: 'https://example.com', code: null, paste: false })
+  forge.waitForForgeSignIn.mockResolvedValue({ ok: true })
+  await showWithSignIn()
+  await press('Sign in')
+  expect(host.textContent).toContain('signed in to Claude Code')
+  await showWithSignIn()
+  expect(host.textContent).toContain('signed in to Claude Code')
+  expect(button('Sign in')).toBeUndefined()
+})
+
+test('an agent that was signed in before it was installed again is not asked to sign in', async () => {
+  await press('Install')
+  await act(async () => end(installed()))
+  signIns.known = { 'claude-code': true }
+  await showWithSignIn()
+  expect(button('Sign in')).toBeUndefined()
+})
+
+test('a code that could not be sent ends the login that waited for it', async () => {
+  await press('Install')
+  await act(async () => end(installed()))
+  forge.startAgentSignIn.mockResolvedValue({ ok: true, id: 's2', url: 'https://example.com', code: null, paste: true })
+  forge.waitForForgeSignIn.mockReturnValue(new Promise(() => undefined))
+  forge.pasteSignInCode.mockRejectedValue(new Error('connect ETIMEDOUT'))
+  await showWithSignIn()
+  await press('Sign in')
+  const box = host.querySelector('input')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'abc')
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  expect(forge.cancelForgeSignIn).toHaveBeenCalledWith('s2')
+  expect(button('Try again')).toBeTruthy()
 })
 
 test('the options name each installer and show the command of the one that is picked', async () => {

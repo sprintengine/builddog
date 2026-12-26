@@ -834,19 +834,25 @@ async function runAndDetect(input: {
 // installer that never ends would keep its row installing until the app quit.
 const INSTALL_TIMEOUT_MS = 15 * 60_000
 
+/** What an install runs with. `directories` is its PATH, where this app sets it. */
+type InstallEnvironment = { env: Record<string, string> | undefined; directories: string[] | null }
+
 /** How one install command is run: its script, its descriptor and its environment. */
-type InstallRun = {
-  script: string
-  descriptor: SpawnDescriptor
-  env: Record<string, string> | undefined
-  directories: string[] | null
-}
+type InstallRun = InstallEnvironment & { script: string; descriptor: SpawnDescriptor }
 
 /**
  * On macOS and Linux an install runs with what the person's own terminal has:
  * their PATH, their proxy and their certificates. `ownNpm` puts the app's npm,
  * which installs into a folder of its own, in front of theirs.
  */
+async function installEnvironment(target: PluginInstallPlatform, ownNpm = false): Promise<InstallEnvironment> {
+  if (target === 'win32' || target === 'wsl') return { env: managedInstallEnv() ?? undefined, directories: null }
+  const { env, directories } = await updateEnvironment()
+  const shims = ownNpm ? ensureManagedRuntimeShims(currentRuntimeEnv()) : null
+  const path = shims ? [shims.shimDir, shims.prefixBinDir, ...directories] : directories
+  return { env: { ...env, PATH: path.join(':') }, directories: path }
+}
+
 async function installRun(
   shell: string,
   target: PluginInstallPlatform,
@@ -859,19 +865,10 @@ async function installRun(
   // not-copy: a line of a shell script
   const script = isPosixTarget(target) ? `(set -o pipefail) 2>/dev/null && set -o pipefail\n${shell}` : shell
   const descriptor = buildInstallDescriptor({ shell: script, target, distro })
-  if (target === 'win32' || target === 'wsl') {
-    return { script, descriptor, env: managedInstallEnv() ?? undefined, directories: null }
-  }
-  const { env, directories } = await updateEnvironment()
-  const shims = ownNpm ? ensureManagedRuntimeShims(currentRuntimeEnv()) : null
-  const path = shims ? [shims.shimDir, shims.prefixBinDir, ...directories] : directories
-  return {
-    script,
-    // Not a login shell: its profiles would put their own folders in front again.
-    descriptor: { ...descriptor, args: ['-c', script] },
-    env: { ...env, PATH: path.join(':') },
-    directories: path,
-  }
+  const environment = await installEnvironment(target, ownNpm)
+  if (!environment.directories) return { script, descriptor, ...environment }
+  // Not a login shell: its profiles would put their own folders in front again.
+  return { script, descriptor: { ...descriptor, args: ['-c', script] }, ...environment }
 }
 
 /**
@@ -893,7 +890,7 @@ async function startsAfterInstall(
   manifest: PluginManifest,
   resolvedPath: string,
   hostId: string | null | undefined,
-  run: InstallRun,
+  run: InstallEnvironment,
 ): Promise<{ starts: boolean; printed: string }> {
   const args = manifest.detect?.versionArgs ?? ['--version']
   const outcome = run.directories
@@ -903,6 +900,44 @@ async function startsAfterInstall(
     starts: outcome.code === 0 || outcome.timedOut,
     printed: [outcome.stdout, outcome.stderr].filter((text) => text.trim()).join('\n'),
   }
+}
+
+/** The CLI that an install left, and whether it starts; null for one that is not there. */
+async function findInstalled(
+  manifest: PluginManifest,
+  cli: AgentCli,
+  runtime: Partial<CliRuntimeSettings> | undefined,
+  run: InstallEnvironment,
+): Promise<{ found: CliDetectResult; start: { starts: boolean; printed: string } | null }> {
+  const lookIn = withInstallFolders(run.env ?? process.env, manifest.binary)
+  const found = await detectCli(cli, runtime, lookIn, { force: true })
+  const start =
+    found.installed && found.resolvedPath
+      ? await startsAfterInstall(manifest, found.resolvedPath, runtime?.hostId, run)
+      : null
+  return { found, start }
+}
+
+/**
+ * Look for a CLI as an install does when it ends, for a person who ran the
+ * command themselves: in the same folders, on a freshly asked PATH, and only
+ * one that starts counts as installed.
+ */
+export async function detectCliAfterInstall(
+  cli: AgentCli,
+  runtime?: Partial<CliRuntimeSettings>,
+): Promise<CliDetectResult> {
+  const manifest = getPluginManifest(cli)
+  if (!manifest || isCustomAgentCli(cli)) return detectCli(cli, runtime)
+  invalidateLoginShellPath()
+  const target = resolveInstallPlatform(process.platform, runtime?.hostId)
+  let { found, start } = await findInstalled(manifest, cli, runtime, await installEnvironment(target))
+  // One that the app's own npm installed may need the app's own Node to start.
+  if (start?.starts !== true && isPosixTarget(target) && target !== 'wsl') {
+    const own = await findInstalled(manifest, cli, runtime, await installEnvironment(target, true))
+    if (own.start?.starts) ({ found, start } = own)
+  }
+  return start?.starts === false ? { ...found, installed: false, version: null, doesNotStart: true } : found
 }
 
 export async function installCli(
@@ -977,12 +1012,7 @@ export async function installCli(
   // exit while still placing the binary (e.g. PATH advisories). Against a
   // freshly asked login PATH, since an installer may have just added to it.
   invalidateLoginShellPath()
-  const lookIn = withInstallFolders(run.env ?? process.env, manifest.binary)
-  const found = await detectCli(input.cli, runtime, lookIn, { force: true })
-  const start =
-    found.installed && found.resolvedPath
-      ? await startsAfterInstall(manifest, found.resolvedPath, runtime?.hostId, run)
-      : null
+  const { found, start } = await findInstalled(manifest, input.cli, runtime, run)
   const doesNotStart = start?.starts === false
   if (doesNotStart && start.printed) capture(`\n${start.printed}\n`)
   const error = outcome.timedOut

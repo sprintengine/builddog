@@ -55,7 +55,7 @@ import {
 import { EditorDiskNotice, overwriteOnDiskConfirmation, type EditorDiskNoticeState } from './editor/EditorDiskNotice'
 import { filesApi } from '../../studio/files'
 import { editorFilesApi, isServerDocument } from '../../utils/serverDocuments'
-import { saveOpenEditorFile } from '../../utils/editorFileSave'
+import { saveOpenEditorFile, type EditorFileSave } from '../../utils/editorFileSave'
 import {
   TEXT_EDITOR_VIEW,
   chooseEditorView,
@@ -376,9 +376,14 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
       const pathToSave = filePath ?? view?.editorState.activeFilePath
       const file = view?.editorState.openFiles.find((f) => f.path === pathToSave)
       if (!file) return
-      const saved = await saveOpenEditorFile(workspaceId, file, (name) =>
-        confirmRef.current(overwriteOnDiskConfirmation(name)),
-      )
+      let saved: EditorFileSave
+      try {
+        saved = await saveOpenEditorFile(workspaceId, file, (name) =>
+          confirmRef.current(overwriteOnDiskConfirmation(name)),
+        )
+      } catch (error) {
+        saved = { kind: 'refused', message: errorMessage(error) }
+      }
       if (saved.kind === 'nothing') return
       if (saved.kind === 'kept-disk') {
         setDiskNotice({ path: file.path, kind: 'changed', content: saved.content })

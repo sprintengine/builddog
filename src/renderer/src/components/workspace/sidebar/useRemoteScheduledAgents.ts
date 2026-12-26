@@ -75,23 +75,20 @@ function publishRemoteScheduledMachines(machines: readonly RemoteScheduledMachin
   for (const listener of publishedListeners) listener()
 }
 
-// How the Scheduled section reads one machine's list again.
-let readMachineAgain: ((route: string) => void) | null = null
-
-/**
- * Read one machine's schedules again now, by its route: after something was
- * done to one there. The machine's own push says it too; this read is for a
- * push that is missed, which would leave the row as it was until the next slow read.
- */
-export function refreshRemoteScheduledMachine(route: string): void {
-  readMachineAgain?.(route)
-}
-
 function subscribePublishedMachines(listener: () => void): () => void {
   publishedListeners.add(listener)
   return () => {
     publishedListeners.delete(listener)
   }
+}
+
+// The Scheduled section holds the lists, and a change is asked for from the
+// page of every scheduled agent too, so its read is published with them.
+let publishedRead: ((route: string) => void) | null = null
+
+/** Read one machine's list again now, by its route. */
+export function refreshRemoteScheduledAgents(route: string): void {
+  publishedRead?.(route)
 }
 
 /**
@@ -147,7 +144,7 @@ export function useRemoteScheduledAgents({
   enabled: boolean
   /** The machines to list (`useEnvironments`, less any whose route is switched off here). */
   environments: readonly EnvironmentEntry[]
-}): { machines: RemoteScheduledMachine[] } {
+}): RemoteScheduledMachine[] {
   const [lists, setLists] = useState<
     ReadonlyMap<string, { agents: ScheduledAgentView[]; pausedAll: ScheduledAgentsPause | null; operate: boolean }>
   >(() => new Map())
@@ -263,10 +260,10 @@ export function useRemoteScheduledAgents({
   )
   useEffect(() => publishRemoteScheduledMachines(machines), [machines])
   useEffect(() => {
-    readMachineAgain = read
+    publishedRead = read
     return () => {
-      if (readMachineAgain === read) readMachineAgain = null
+      if (publishedRead === read) publishedRead = null
     }
   }, [read])
-  return { machines }
+  return machines
 }

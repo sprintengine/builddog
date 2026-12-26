@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { emptyPluginComponents, type ScannedPlugin, type SkillSource } from '../../../../../../../shared/skills'
-import { PluginDetailPane, type PluginDetailPaneProps } from './PluginDetailPane'
+import { PluginDetailPane, pressedIn, type PluginDetailPaneProps } from './PluginDetailPane'
 import { test } from 'vitest'
 
 test('PluginsSurface', async () => {
@@ -137,9 +137,11 @@ test('PluginsSurface', async () => {
     assert.ok(pane({ report: done }).includes('1 MCP server added'))
     // A failure stands beside what was pressed: under the row, or over the footer's buttons.
     const failed = { sourceId: SOURCE.id, text: 'The disk is full.', tone: 'error' as const, again: () => {} }
-    const onRow = pane({ plugin: stripe, report: { ...failed, key: 'mcp:stripe' } })
+    const onRow = pane({ plugin: stripe, report: { ...failed, key: pressedIn('stripe', 'mcp:stripe') } })
     assert.match(onRow, /<li(?:(?!<\/li>)[\s\S])*The disk is full\.(?:(?!<\/li>)[\s\S])*Try again/)
-    const onButton = pane({ plugin: stripe, report: { ...failed, key: 'install' } })
+    const onButton = pane({ plugin: stripe, report: { ...failed, key: pressedIn('stripe', 'install') } })
+    const another = pane({ plugin: stripe, report: { ...failed, key: pressedIn('linear', 'install') } })
+    assert.equal(another.includes('The disk is full.'), false, 'another plugin’s failure is not this one’s')
     assert.ok(onButton.indexOf('The disk is full.') > onButton.lastIndexOf('</li>'))
   })
 

@@ -92,7 +92,8 @@ export function useAgentSignIns(onDone: (cli: string) => void) {
       // A sign-in that has just ended takes no code. Its own answer says how it ended.
       if (!(await pasteSignInCode(id, code.trim()))) showPasted(false)
     } catch (error) {
-      running.current.delete(cli)
+      // Another try starts a login of its own, so this one is ended rather than left waiting.
+      cancel(cli)
       put(cli, { kind: 'failed', message: plainReason(FAILED, error) })
     }
   }

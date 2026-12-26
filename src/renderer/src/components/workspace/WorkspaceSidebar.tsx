@@ -1217,7 +1217,7 @@ function WorkspaceSidebar({
         : environments,
     [environments, remoteLink],
   )
-  const remoteScheduled = useRemoteScheduledAgents({
+  const remoteScheduledMachines = useRemoteScheduledAgents({
     enabled: scheduledAgentsEnabled,
     environments: scheduledEnvironments,
   })
@@ -2842,7 +2842,7 @@ function WorkspaceSidebar({
   // until resumed); while it holds, a line under the fold says so with Resume,
   // folded or not, since it is about every schedule and not about a row.
   const renderScheduledSection = () => {
-    const remoteCount = remoteScheduled.machines.reduce((count, machine) => count + machine.agents.length, 0)
+    const remoteCount = remoteScheduledMachines.reduce((count, machine) => count + machine.agents.length, 0)
     if (scheduledAgents.length === 0 && remoteCount === 0) return null
     return (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.scheduledAgents}>
@@ -2890,7 +2890,7 @@ function WorkspaceSidebar({
               machine's mark, driven over there. It opens in the same editor
               this computer's open in, and saves there. The pause of them all
               is that machine's, said on each of its rows. */}
-              {remoteScheduled.machines.flatMap((machine) =>
+              {remoteScheduledMachines.flatMap((machine) =>
                 machine.agents.map((agent) => (
                   <ScheduledAgentRow
                     key={`scheduled-${machine.route}-${agent.id}`}

@@ -114,14 +114,21 @@ test('no installer, none that can run, and a lost connection are each said', asy
     },
   }).installs
   await lost.install('muse')
-  const told = [none, unable, lost].map((installs) => {
+  const unread = harness({
+    methods: async () => {
+      throw new Error('The server is not answering.')
+    },
+  }).installs
+  await unread.install('muse')
+  const told = [none, unable, lost, unread].map((installs) => {
     const run = installs.get('muse')
     return run?.status === 'failed' ? [run.why, run.detail] : null
   })
   assert.deepEqual(told, [
     ['no_installer', null],
     ['missing_tool', 'The official installer needs curl, which isn’t on this computer.'],
-    ['no_answer', 'the server is not answering'],
+    ['no_answer', null],
+    ['could_not_look', 'BuildDog couldn’t look up the installers. The server is not answering.'],
   ])
 })
 
@@ -165,9 +172,21 @@ test('a stop that did not get through offers itself again', async () => {
 test('checking again finds what the person installed themselves', async () => {
   const { installs, kept } = harness({ install: async () => failed({ problem: 'no_permission' }) })
   await installs.install('codex')
-  assert.equal(await installs.check('codex'), true)
+  assert.deepEqual(await installs.check('codex'), { found: 'installed' })
   assert.equal(installs.get('codex')?.status, 'installed')
   assert.deepEqual(kept, ['codex@local'])
+})
+
+test('checking again keeps the failure of a program that is there and does not start', async () => {
+  const { installs, kept } = harness({
+    install: async () => failed({ problem: 'does_not_start' }),
+    detect: async (cli) => ({ ...failed(), cli, binary: cli, hostId: 'local', doesNotStart: true }),
+  })
+  await installs.install('codex')
+  assert.deepEqual(await installs.check('codex'), { found: 'does_not_start' })
+  const run = installs.get('codex')
+  assert.equal(run?.status === 'failed' && run.why, 'does_not_start')
+  assert.deepEqual(kept, [])
 })
 
 test('an installer is named without the notes of its label', () => {
