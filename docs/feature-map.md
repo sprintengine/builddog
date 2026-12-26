@@ -20,7 +20,8 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 ## Chats and conversations
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
-the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the height the list guesses for a row
+the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
+folds by `src/shared/user-message-fold.ts`, on the phone in `mobile/src/features/conversations/SentWordsFold.tsx`), the height the list guesses for a row
 that is not drawn yet by the classes in `src/renderer/src/components/panels/agentChat/transcriptRowSize.ts`
 (`transcriptRowSize.test.ts`), the projection and
 folds in `packages/conversation-timeline/src/` (`conversationProjection.ts`, `turnFolds.ts`). Runtime:
@@ -51,7 +52,9 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 larger by `pictureViewer.tsx`; a video or a sound in `ConversationMedia.tsx`; a step's screenshots and a running
 command's output, which follows its newest line, in
 `src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. A web link is `WebLink.tsx` there and
-`mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
+`mobile/src/components/document/SiteMark.tsx` on the phone. The phone finds the web addresses in a
+person's own message with `mobile/src/features/conversations/webLinks.ts`, and zooms a picture on Android in
+`mobile/src/features/conversations/ZoomablePicture.tsx`. What a link or a picture names is read by
 `src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
 `ReplyFiles.tsx`, with `ReplyMedia.tsx` for a video or a sound; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
 `src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. The desktop keeps the
@@ -92,7 +95,8 @@ Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `d
 server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
 (`sendQueuedNow`, `moveQueued`, and `resumeQueued` after a person's Stop held the queue) and `studio-scheduled-messages.ts`; the desktop's rows are
 `src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx`, with the queue of a window whose server cannot
-hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts`, and its side question is
+hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts` (a photo that waited too long is
+uploaded again from `mobile/src/features/conversations/uploadSources.ts`), and its side question is
 `mobile/src/features/conversations/sideQuestion.ts`. Tests: `src/server/core/conversation-host.queue.test.ts`,
 `src/main/scheduled-messages/scheduled-messages.test.ts`, `mobile/src/features/conversations/queuedSends.regression.test.js`.
 **Copying a sent picture** (a right-click on a picture in a message copies it; Copy message carries the message's
@@ -176,7 +180,8 @@ skip it, and it stays in the transcript once it is answered): the card is `Trans
 `src/renderer/src/components/panels/AgentChatView.tsx` and `src/renderer/src/components/panels/agentChat/LaneChatView.tsx`;
 the answered one is `src/renderer/src/components/panels/agentChat/answeredQuestion.tsx`, which reads the answer with
 `packages/conversation-timeline/src/answeredQuestion.ts`, as the phone does
-(`mobile/src/features/conversations/TranscriptRow.tsx`, `RequestCard.tsx`, `questionStepLogic.ts`). Words reach the agent through
+(`mobile/src/features/conversations/TranscriptRow.tsx`, `RequestCard.tsx`, `questionStepLogic.ts`). An answer half
+written on the phone is kept by `mobile/src/features/conversations/requestDrafts.ts`. Words reach the agent through
 `declines` on a send (`src/main/conversation-runtime.ts`). Tests:
 `src/renderer/src/components/panels/agentChat/pendingDock.test.tsx`,
 `src/renderer/src/components/panels/agentChat/answeredQuestion.test.tsx`,
