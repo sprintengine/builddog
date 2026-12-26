@@ -723,8 +723,11 @@ export type PersonSettings = {
 // ── Methods ─────────────────────────────────────────────────────────────────
 
 export type StudioAgentSettingsMethodMap = {
-  /** Probe one CLI on one machine; the Studio's shared answer takes the result on. */
-  /** `afterInstall` looks as an install does when it ends: in the folders that installers use too, and whether it starts. */
+  /**
+   * Probe one CLI on one machine; the Studio's shared answer takes the result
+   * on. `afterInstall` looks as an install does when it ends: in the folders
+   * that installers use too, and whether it starts.
+   */
   'cliRuntimes.detect': {
     params: { cli: AgentCli; runtime?: CliRuntimeTarget; afterInstall?: boolean }
     result: CliDetectResult

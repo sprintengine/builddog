@@ -1485,7 +1485,7 @@ chat sends a schedule's pictures and files up first in the same way (`scheduleRu
 In the window: the sidebar's Scheduled section (`src/renderer/src/components/workspace/sidebar/ScheduledAgentRow.tsx`) and
 the page of all of them, with each one's next run, last run and reason
 (`src/renderer/src/components/workspace/scheduled/ScheduledAgentsPage.tsx`, `ScheduledAgentsPage.test.tsx`), which share
-their acts in `scheduledAgentActs.ts` beside it. On the phone, `mobile/src/features/scheduled/ScheduledAgentsScreen.tsx`.
+their acts in `scheduledAgentActs.ts` beside it (`scheduledAgentActs.test.ts`). On the phone, `mobile/src/features/scheduled/ScheduledAgentsScreen.tsx`.
 Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
 `src/server/core/studio-scheduled-agents.test.ts`, `mobile/src/api/scheduledAgents.regression.test.js`,
 `mobile/src/features/conversations/composerOptions.regression.test.js`.
