@@ -713,11 +713,11 @@ test('Copy path on a Windows worktree copies it with backslashes, not as git pri
     ...inventory,
     projects: [{ ...project, worktrees: [{ ...project.worktrees[0]!, path: 'C:/code/by-hand' }] }],
   }
-  Object.assign(window.api, { getWorktreeInventory: async () => windows })
   const copied: string[] = []
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true,
-    value: { writeText: async (text: string) => void copied.push(text) },
+  // Through the app's own bridge: its window is refused the browser's clipboard.
+  Object.assign(window.api, {
+    getWorktreeInventory: async () => windows,
+    clipboardWriteText: async (text: string) => void copied.push(text),
   })
   await render()
   await click(button(rowNamed('by-hand')!, 'More for by-hand'))

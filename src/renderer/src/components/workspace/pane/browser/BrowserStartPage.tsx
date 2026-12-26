@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 
 import type { LocalServer } from '../../../../../../shared/browser'
 import { showToast } from '../../../../store/toastStore'
+import { copyToClipboardWithToast } from '../../../../utils/copyToClipboardWithToast'
 import { useWindowActive } from '../../../../utils/windowActivity'
 import { EmptyState, IconButton, RowButton } from '../../../ui'
 import { useTailnetShares } from './useTailnetShares'
@@ -140,13 +141,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
                     <IconButton
                       size="3xs"
                       aria-label={appCopy.workspace.pane.browser.browserStartPage.copyTheTailnetLinkFor(server.port)}
-                      onClick={() => {
-                        void navigator.clipboard.writeText(sharedUrl)
-                        showToast({
-                          tone: 'good',
-                          title: appCopy.workspace.pane.browser.browserStartPage.tailnetLinkCopied,
-                        })
-                      }}
+                      onClick={() => void copyToClipboardWithToast(sharedUrl)}
                     >
                       <StrokeGlyph d={COPY} />
                     </IconButton>

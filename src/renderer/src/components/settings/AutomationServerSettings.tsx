@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { AutomationServerStatus } from '../../../../shared/automation'
 import { STUDIO_MCP_SERVER_NAME } from '../../../../shared/product-identity'
 import { accessApi } from '../../studio/access'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { IconButton, InlineNotice, Tooltip } from '../ui'
 import { CopyIcon } from '../AppIcons'
 import { McpHttpSettings } from './McpHttpSettings'
@@ -85,7 +86,7 @@ export function AutomationServerSettings() {
                 <Tooltip content={appCopy.settings.automationServerSettings.copyTheBridgeCommand}>
                   <IconButton
                     aria-label={appCopy.settings.automationServerSettings.copyTheBridgeCommand}
-                    onClick={() => void window.api.clipboardWriteText(bridgeCommand)}
+                    onClick={() => void copyToClipboardWithToast(bridgeCommand)}
                   >
                     <CopyIcon className="icon-sm" />
                   </IconButton>

@@ -18,6 +18,7 @@ import {
 } from '../../../../shared/ipc/worktree-pool'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { ChevronDownIcon } from '../AppIcons'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { clipboardPath, samePath } from '../../utils/paths'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import {
@@ -1063,7 +1064,7 @@ function ProjectCard({
             <GhostButton
               size="xs"
               className="shrink-0 whitespace-nowrap"
-              onClick={() => void navigator.clipboard?.writeText(project.containerPath ?? project.repoRoot)}
+              onClick={() => void copyToClipboardWithToast(clipboardPath(project.containerPath ?? project.repoRoot))}
             >
               {appCopy.settings.worktreesSettingsTab.copyPath}
             </GhostButton>
@@ -1191,7 +1192,7 @@ function WorktreeTableRow({
     {
       id: 'copy',
       label: appCopy.settings.worktreesSettingsTab.copyPath,
-      onSelect: () => void navigator.clipboard?.writeText(clipboardPath(row.path)),
+      onSelect: () => void copyToClipboardWithToast(clipboardPath(row.path)),
     },
   ]
   if (row.state === 'ready') {

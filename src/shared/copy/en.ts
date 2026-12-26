@@ -19521,7 +19521,6 @@ export const en = {
           localServers: 'Local servers',
           onTailnet: 'On tailnet',
           copyTheTailnetLinkFor: (port: unknown) => `Copy the Tailscale link for localhost:${port}`,
-          tailnetLinkCopied: 'Tailnet link copied',
           stopSharingLocalhostOnThe: (port: unknown) => `Stop sharing localhost:${port} on your Tailscale network`,
           shareLocalhostOnTheTailnet: (port: unknown) => `Share localhost:${port} on your Tailscale network`,
           localhostIsOffTheTailnet: (port: unknown) => `localhost:${port} is no longer shared`,

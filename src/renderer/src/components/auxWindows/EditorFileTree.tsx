@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState, type JSX } from 'react'
 
 import { useGitStatus } from '../../hooks/useGitStatus'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { isPathOrChild } from '../../utils/paths'
 import { changedFileEntries, splitTreePath, type FileTreeEntry } from '../../utils/fileTreeEntries'
 import { FileTreeFolderIcon, FileTreePinnedRow } from '../ui/FileTree'
@@ -105,7 +106,7 @@ export function EditorFileTree({
         {
           id: 'copy-path',
           label: appCopy.auxWindows.editorFileTree.copyPath,
-          onSelect: () => void window.api.clipboardWriteText(activePath),
+          onSelect: () => void copyToClipboardWithToast(activePath),
         },
       ]
     : []
