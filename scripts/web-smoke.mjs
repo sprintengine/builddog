@@ -107,7 +107,7 @@ const ASK_STUDIO = `async (method, params) => {
     socket.onopen = resolve
     socket.onerror = reject
   })
-  socket.send(JSON.stringify({ t: 'hello', protocolVersion: 1, client: { name: 'web-smoke' }, auth: { token: 'web-session-cookie' } }))
+  socket.send(JSON.stringify({ t: 'hello', protocolVersion: 2, client: { name: 'web-smoke' }, auth: { token: 'web-session-cookie' } }))
   await next((frame) => frame.t === 'welcome')
   socket.send(JSON.stringify({ t: 'req', id: 'q1', method, params }))
   const answer = await next((frame) => frame.t === 'res' && frame.id === 'q1')

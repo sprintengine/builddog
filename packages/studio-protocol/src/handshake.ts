@@ -7,9 +7,9 @@
 // the welcome unchanged (`welcome.conversation`).
 
 /** The envelope, handshake and method table this package describes. */
-export const STUDIO_PROTOCOL_VERSION = 1
+export const STUDIO_PROTOCOL_VERSION = 2
 /** The oldest version a Studio built from this package still serves. */
-export const STUDIO_PROTOCOL_MIN_SUPPORTED = 1
+export const STUDIO_PROTOCOL_MIN_SUPPORTED = 2
 
 /** Follow, list and drive conversations: the `conversation.*` reads, commands and the session stream. */
 export const STUDIO_CONVERSATIONS_CAPABILITY = 'conversations' as const

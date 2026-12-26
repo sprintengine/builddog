@@ -475,7 +475,7 @@ grants on every frame.
 ```
 
 - `STUDIO_PROTOCOL_VERSION` is an integer that a BuildDog accepts only as its own
-  (`STUDIO_PROTOCOL_MIN_SUPPORTED` equals it; both are 1 today), a peer on any
+  (`STUDIO_PROTOCOL_MIN_SUPPORTED` equals it; both are 2 today), a peer on any
   other version refused at the handshake by an error that names both numbers — the policy in `docs/compatibility.md`,
   which gains a row for this wire. The conversation protocol's own version and
   capability list nest inside, unchanged, in `welcome.conversation`.

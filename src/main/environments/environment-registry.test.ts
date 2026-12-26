@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
+import { STUDIO_PROTOCOL_WINDOW } from '../../../packages/studio-protocol/src/handshake'
 import { formatEnvironmentRoute, type EnvironmentDescriptor } from '../../../packages/studio-protocol/src/environment'
 import { meshEnvironmentSource, sshEnvironmentSource, wslEnvironmentSources } from '../../shared/environment-keys'
 import { emptyExecutionHostSettings, wslHostId } from '../../shared/execution-host'
@@ -53,8 +54,7 @@ function descriptor(environmentId: string, displayName: string): EnvironmentDesc
     kind: 'wsl',
     displayName,
     serverVersion: '0.40.0',
-    protocolVersion: 1,
-    minProtocolVersion: 1,
+    ...STUDIO_PROTOCOL_WINDOW,
     capabilities: ['conversations'],
   }
 }
@@ -334,8 +334,6 @@ test("each machine's compatibility is read from the window its server last said,
   }
   assert.deepEqual(stored.environments[BOX], { window: { protocolVersion: 99, minProtocolVersion: 98 } })
   // The server updated: the next window heard is the one that counts.
-  again.report('ssh', [
-    { route: { kind: 'ssh', machine: 'box' }, connection: up, window: { protocolVersion: 1, minProtocolVersion: 1 } },
-  ])
+  again.report('ssh', [{ route: { kind: 'ssh', machine: 'box' }, connection: up, window: STUDIO_PROTOCOL_WINDOW }])
   assert.equal(again.get(BOX)?.compatibility, 'compatible')
 })

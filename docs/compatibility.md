@@ -957,7 +957,9 @@ id — around the conversation contract, which it depends on and re-exports rath
 than copies: a stream's frames are the conversation lane's own server frames,
 and a command's params are read by the lane's own validator.
 
-`STUDIO_PROTOCOL_VERSION` is 1, and a peer on any other version is refused;
+`STUDIO_PROTOCOL_VERSION` is 2 (since 2026-12-26, when an install method that
+cannot run began to say what it `needs`, and a git branch's `ahead` to count the
+commits that no remote has), and a peer on any other version is refused;
 `checkStudioProtocolVersion` refuses it at the
 handshake, naming both numbers, and the server answers that refusal as `bye {
 code: 'unsupported_protocol_version' }`, or, to a client that asked to be kept,
@@ -971,8 +973,7 @@ unchanged. A client reads what a chat may offer off the welcome alone
 offered where the BuildDog serves the method behind it and the grant reaches
 that method, never by `grant.owner`, and a chat on the client's own machine is
 read the same way as any other. A method or topic that machines may differ in
-serving is a capability. Client tools are one such capability within version
-1: `client-tools` adds the `tools.*` methods and stream, the server frames
+serving is a capability. Client tools are one such capability: `client-tools` adds the `tools.*` methods and stream, the server frames
 `call` and `cancel`, and the client frames `reply` and `progress`. A BuildDog
 sends `call` only to a connection that offered a toolset, and the SDK sends
 `reply` only to a BuildDog that advertised the capability, so neither end is

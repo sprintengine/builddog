@@ -171,8 +171,10 @@ test('an incompatible frame names the side behind this client, judged from its v
     const parsed = parseStudioServerFrame({ ...incompatible, ...frame })
     return parsed?.t === 'incompatible' ? parsed.compatibility : null
   }
-  // A Studio needing protocol 2 or newer is ahead of this build, whatever it wrote.
-  assert.equal(side({ compatibility: 'server-outdated' }), 'client-outdated')
+  // A Studio needing a newer protocol is ahead of this build, whatever it wrote.
+  const newer = STUDIO_PROTOCOL_WINDOW.protocolVersion + 1
+  const ahead = { protocolVersion: newer, minProtocolVersion: newer }
+  assert.equal(side({ ...ahead, compatibility: 'server-outdated' }), 'client-outdated')
   // Versions this build speaks (a frame meant for another client): the Studio's word stands,
   // and a word this client does not know is read as its own to update.
   const ours = { protocolVersion: STUDIO_PROTOCOL_WINDOW.protocolVersion, minProtocolVersion: 1 }

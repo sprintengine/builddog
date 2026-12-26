@@ -225,48 +225,48 @@ contract, so a missing handler, a wrong result or an undeclared refusal does
 not compile either. A client calls through `StudioRequest`, or the call per
 method `createStudioRpcClient` builds from the same table.
 
-| Method                             | Scope    | Takes                                                    | Answers                                          |
-| ---------------------------------- | -------- | -------------------------------------------------------- | ------------------------------------------------ |
-| `server.info`                      | any      | —                                                        | the welcome, without its pairing                 |
-| `server.ping`                      | any      | —                                                        | `{ at }`, at once: the line is alive             |
-| `conversation.list`                | read     | —                                                        | `{ conversations: ConversationThread[] }`        |
-| `conversation.create`              | create   | `ConversationCreateRequest` + `commandId`                | `{ conversation }`                               |
-| `conversation.send`                | operate  | `key`, `commandId`, the contract's `send` members        | `{ notice? }`, when the turn ends                |
-| `conversation.interrupt`           | operate  | `key`, `commandId`                                       | `{}`                                             |
-| `conversation.resolveApproval`     | operate  | `key`, `commandId`, `requestId`, `decision`              | `{}`                                             |
-| `conversation.answerQuestion`      | operate  | `key`, `commandId`, `requestId`, `answers`               | `{}`                                             |
-| `conversation.resolvePlan`         | operate  | `key`, `commandId`, `requestId`, `decision`              | `{}`                                             |
-| `conversation.setPermissionPreset` | operate  | `key`, `commandId`, `preset`, `permissionMode?`          | `{ permissionPreset, permissionMode?, notice? }` |
-| `conversation.setModel`            | operate  | `key`, `commandId`, `modelId`                            | `{ modelId, notice? }`                           |
-| `conversation.cancelQueued`        | operate  | `key`, `commandId`, `queuedId`                           | `{}`                                             |
-| `conversation.sendQueuedNow`       | operate  | `key`, `commandId`, `queuedId`                           | `{}`                                             |
-| `conversation.moveQueued`          | operate  | `key`, `commandId`, `queuedId`, `beforeId?`              | `{}`                                             |
-| `conversation.resumeQueued`        | operate  | `key`, `commandId`                                       | `{}`                                             |
-| `conversation.stopSubagent`        | operate  | `key`, `commandId`, `toolUseId`                          | `{}`                                             |
-| `conversation.messageSubagent`     | operate  | `key`, `commandId`, `toolUseId`, `message`               | `{}`                                             | Passes the person's words to one agent, through the chat's model. |
-| `conversation.setFastMode`         | operate  | `key`, `commandId`, `on`                                 | `{ notice? }`                                    |
-| `conversation.setReasoningEffort`  | operate  | `key`, `commandId`, `effort?`                            | `{ notice? }`                                    |
-| `conversation.mcpServerAction`     | operate  | `key`, `commandId`, `serverId`, `action`, `callbackUrl?` | `{ authUrl?, takesCallbackUrl? }`                |
-| `conversation.restartSession`      | operate  | `key`, `commandId`                                       | `{ notice? }`                                    |
-| `conversation.scheduleSend`        | operate  | `key`, `commandId`, `message`, `sendAt`                  | `{}`, once it is kept                            |
-| `conversation.sendScheduledNow`    | operate  | `key`, `commandId`, `scheduledId`                        | `{}`                                             |
-| `conversation.cancelScheduled`     | operate  | `key`, `commandId`, `scheduledId`                        | `{}`                                             |
-| `conversation.usageLimitResume`    | operate  | `key`, `commandId`, `action`, `always?`                  | `{}`                                             |
-| `conversation.stop`                | operate  | `key`, `commandId`                                       | `{}`                                             |
-| `conversation.fork`                | create   | `key`, `commandId`, `newAgentId`, the point              | `{ ok: true, address, name }`                    |
-| `conversation.loadEarlier`         | read     | `key`, `beforeCursor`, `turnLimit?`                      | `{ page }`                                       |
-| `conversation.toolDetail`          | read     | `key`, `toolUseId`                                       | `{ detail }`                                     |
-| `conversation.event`               | read     | `key`, `seq`, `id`                                       | `{ event }`                                      |
-| `conversation.turnDiff`            | read     | `key`, `turnSeq`, `path?`                                | `{ diff, patch?, … }`                            |
-| `update.status`                    | any      | —                                                        | `StudioUpdateStatus`: how it is updated          |
-| `update.start`                     | maintain | `commandId`, `targetVersion?`                            | `{ accepted, method: 'self', targetVersion }`    |
-| `chatTransfer.begin`               | operate  | `commandId`, `workspaceId`, `agentId`, `to`              | `{ transferId, bytes, cli, name, again }`        |
-| `chatTransfer.read`                | operate  | `transferId`, `offset`                                   | `{ dataBase64 }`                                 |
-| `chatTransfer.finish`              | operate  | `transferId`, `commandId`, `to`                          | `{}`                                             |
-| `chatTransfer.cancel`              | operate  | `commandId`, `workspaceId`, `agentId`                    | `{}`                                             |
-| `chatTransfer.check`               | create   | `transferId`, `cli?`                                     | `{ arrived, refused?, name }`                    |
-| `chatTransfer.receive`             | create   | `transferId`, `commandId`, `offset`, `dataBase64`        | `{ received }`                                   |
-| `chatTransfer.arrive`              | create   | `transferId`, `commandId`, `bytes`, `workspaceId`, `from`| `{ workspaceId, agentId, branch, … }`            |
+| Method                             | Scope    | Takes                                                     | Answers                                          |
+| ---------------------------------- | -------- | --------------------------------------------------------- | ------------------------------------------------ |
+| `server.info`                      | any      | —                                                         | the welcome, without its pairing                 |
+| `server.ping`                      | any      | —                                                         | `{ at }`, at once: the line is alive             |
+| `conversation.list`                | read     | —                                                         | `{ conversations: ConversationThread[] }`        |
+| `conversation.create`              | create   | `ConversationCreateRequest` + `commandId`                 | `{ conversation }`                               |
+| `conversation.send`                | operate  | `key`, `commandId`, the contract's `send` members         | `{ notice? }`, when the turn ends                |
+| `conversation.interrupt`           | operate  | `key`, `commandId`                                        | `{}`                                             |
+| `conversation.resolveApproval`     | operate  | `key`, `commandId`, `requestId`, `decision`               | `{}`                                             |
+| `conversation.answerQuestion`      | operate  | `key`, `commandId`, `requestId`, `answers`                | `{}`                                             |
+| `conversation.resolvePlan`         | operate  | `key`, `commandId`, `requestId`, `decision`               | `{}`                                             |
+| `conversation.setPermissionPreset` | operate  | `key`, `commandId`, `preset`, `permissionMode?`           | `{ permissionPreset, permissionMode?, notice? }` |
+| `conversation.setModel`            | operate  | `key`, `commandId`, `modelId`                             | `{ modelId, notice? }`                           |
+| `conversation.cancelQueued`        | operate  | `key`, `commandId`, `queuedId`                            | `{}`                                             |
+| `conversation.sendQueuedNow`       | operate  | `key`, `commandId`, `queuedId`                            | `{}`                                             |
+| `conversation.moveQueued`          | operate  | `key`, `commandId`, `queuedId`, `beforeId?`               | `{}`                                             |
+| `conversation.resumeQueued`        | operate  | `key`, `commandId`                                        | `{}`                                             |
+| `conversation.stopSubagent`        | operate  | `key`, `commandId`, `toolUseId`                           | `{}`                                             |
+| `conversation.messageSubagent`     | operate  | `key`, `commandId`, `toolUseId`, `message`                | `{}`                                             | Passes the person's words to one agent, through the chat's model. |
+| `conversation.setFastMode`         | operate  | `key`, `commandId`, `on`                                  | `{ notice? }`                                    |
+| `conversation.setReasoningEffort`  | operate  | `key`, `commandId`, `effort?`                             | `{ notice? }`                                    |
+| `conversation.mcpServerAction`     | operate  | `key`, `commandId`, `serverId`, `action`, `callbackUrl?`  | `{ authUrl?, takesCallbackUrl? }`                |
+| `conversation.restartSession`      | operate  | `key`, `commandId`                                        | `{ notice? }`                                    |
+| `conversation.scheduleSend`        | operate  | `key`, `commandId`, `message`, `sendAt`                   | `{}`, once it is kept                            |
+| `conversation.sendScheduledNow`    | operate  | `key`, `commandId`, `scheduledId`                         | `{}`                                             |
+| `conversation.cancelScheduled`     | operate  | `key`, `commandId`, `scheduledId`                         | `{}`                                             |
+| `conversation.usageLimitResume`    | operate  | `key`, `commandId`, `action`, `always?`                   | `{}`                                             |
+| `conversation.stop`                | operate  | `key`, `commandId`                                        | `{}`                                             |
+| `conversation.fork`                | create   | `key`, `commandId`, `newAgentId`, the point               | `{ ok: true, address, name }`                    |
+| `conversation.loadEarlier`         | read     | `key`, `beforeCursor`, `turnLimit?`                       | `{ page }`                                       |
+| `conversation.toolDetail`          | read     | `key`, `toolUseId`                                        | `{ detail }`                                     |
+| `conversation.event`               | read     | `key`, `seq`, `id`                                        | `{ event }`                                      |
+| `conversation.turnDiff`            | read     | `key`, `turnSeq`, `path?`                                 | `{ diff, patch?, … }`                            |
+| `update.status`                    | any      | —                                                         | `StudioUpdateStatus`: how it is updated          |
+| `update.start`                     | maintain | `commandId`, `targetVersion?`                             | `{ accepted, method: 'self', targetVersion }`    |
+| `chatTransfer.begin`               | operate  | `commandId`, `workspaceId`, `agentId`, `to`               | `{ transferId, bytes, cli, name, again }`        |
+| `chatTransfer.read`                | operate  | `transferId`, `offset`                                    | `{ dataBase64 }`                                 |
+| `chatTransfer.finish`              | operate  | `transferId`, `commandId`, `to`                           | `{}`                                             |
+| `chatTransfer.cancel`              | operate  | `commandId`, `workspaceId`, `agentId`                     | `{}`                                             |
+| `chatTransfer.check`               | create   | `transferId`, `cli?`                                      | `{ arrived, refused?, name }`                    |
+| `chatTransfer.receive`             | create   | `transferId`, `commandId`, `offset`, `dataBase64`         | `{ received }`                                   |
+| `chatTransfer.arrive`              | create   | `transferId`, `commandId`, `bytes`, `workspaceId`, `from` | `{ workspaceId, agentId, branch, … }`            |
 
 `conversation.fork` (`conversation-fork`) forks a chat at a reply
 (`side: 'assistant'`, `turnId`) or before one of the person's messages
@@ -362,7 +362,7 @@ connection stays open.
 
 ## Versioning
 
-`STUDIO_PROTOCOL_VERSION` is 1, and so is the oldest version a BuildDog still
+`STUDIO_PROTOCOL_VERSION` is 2, and so is the oldest version a BuildDog still
 serves (`STUDIO_PROTOCOL_MIN_SUPPORTED`): a peer outside that window is
 refused at the handshake by an error naming both numbers. Features are asked about by capability (`studioPeerSupports`),
 never by version: `conversations`, `conversation-create`, `local-pairing`,

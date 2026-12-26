@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Changed (protocol version 2)
+
+`STUDIO_PROTOCOL_VERSION` and `STUDIO_PROTOCOL_MIN_SUPPORTED` are 2, so a peer
+on version 1 is refused with both versions named. What changed shape or meaning:
+
+- `CliInstallMethodInfo.needs`, the tool that is missing, replaces
+  `unavailableReason`, which was a sentence.
+- `GitBranchSnapshot.ahead` also counts the commits of a branch that has no
+  upstream, when they are on no remote. `GitBranchSnapshot.unpublished` and
+  `StudioCreatePullRequestState.commits` are new and always there.
+
+New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
+(`CLI_INSTALL_PROBLEMS`) and `.cancelled`, `git.workingChats`, `git.stopAction`
+with the `actionId` that a push, fetch or pull may carry, `create` on
+`git.switchBranch`, and `residents.computer.check`.
+
 ### Added (a chat whose background agents outlast its turn)
 
 - `StudioChatAttention.backgroundWork`: the chat still has background agents,
