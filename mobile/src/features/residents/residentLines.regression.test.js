@@ -74,7 +74,7 @@ test("a home machine that can't take a new one says why", () => {
   assert.deepEqual(at({ residents: null }), ["refused", "mini"]);
   assert.equal(at({ residents: null, home: undefined, reach: "asking" }), null);
   assert.deepEqual(placeOf([air]), ["away", "env-mini"], "this phone is not paired with it");
-  assert.equal(lines.noNewResidentLine({ state: "away", name: "mini" }), "Can't reach mini. New dog bots are made there.");
+  assert.equal(lines.noNewResidentLine({ state: "away", name: "mini" }), "Can’t reach mini. New dog bots are made there.");
   assert.equal(lines.noNewResidentLine({ state: "ready", name: "mini" }), null);
 });
 

@@ -35,7 +35,7 @@ test("the kinds, with where it is beside its kind, and Don't use once one is set
       ["page", "Folder", "~/notes/studio-knowledge"],
       ["page", "GitHub repository", null],
       ["page", "MCP server", null],
-      ["pick", "Don't use a knowledge base", null],
+      ["pick", "Don’t use a knowledge base", null],
     ],
   );
   assert.equal(rows[3].choice, null);

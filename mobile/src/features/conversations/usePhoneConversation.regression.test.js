@@ -624,7 +624,7 @@ test("a refused model switch says why and leaves the model where it was", async 
   });
   const result = await switching;
   assert.equal(result.ok, false);
-  assert.match(result.message, /That model isn't available for this chat on the desktop\./);
+  assert.match(result.message, /That model isn’t available for this chat on the desktop\./);
   assert.equal(h.render().effectiveThread.modelId, "model-a");
   assert.equal(h.render().notice, "", "the refusal belongs to the model control, not the banner");
   h.unmount();

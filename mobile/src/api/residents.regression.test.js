@@ -235,6 +235,6 @@ test("a chat that the container does not list yet is said so, not opened", async
   assert.equal((await api.readResidentThread(container, thread, studio)).ok, true);
   const missing = await api.readResidentThread(container, { workspaceId: "w1", agentId: "a2" }, studio);
   assert.equal(missing.ok, false);
-  assert.match(missing.message, /isn't ready yet/);
+  assert.match(missing.message, /isn’t ready yet/);
   release();
 });

@@ -425,7 +425,7 @@ test("New offers a chat only where the desktop's Studio lets this pairing drive 
   );
   assert.match(
     chatLaunchAvailability({ ...offers, follow: false, operate: false }, { machineName: "mac-mini" }).reason,
-    /^This phone can't use chats on mac-mini/,
+    /^This phone can’t use chats on mac-mini/,
   );
   // Before the desktop has said anything, nothing is refused: the create itself says what went wrong.
   assert.deepEqual(chatLaunchAvailability({ said: false, follow: false, operate: false }, { machineName: "" }), { available: true });

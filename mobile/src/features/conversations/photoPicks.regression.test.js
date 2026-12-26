@@ -102,7 +102,7 @@ test("each photo joins the tray as it uploads, in order, and a failure keeps the
     (uploaded) => added.push(uploaded.id),
   );
   assert.deepEqual(added, ["id-a.jpg", "id-c.jpg"]);
-  assert.equal(problem, "b.jpg didn't upload: The desktop didn’t accept the image.");
+  assert.equal(problem, "b.jpg didn’t upload: The desktop didn’t accept the image.");
 });
 
 test("uploads go one at a time, never together", async () => {
