@@ -71,6 +71,10 @@ export type AgentPhaseEvent = {
   // title there (null for a workspace that no list shows, which is never
   // announced). Absent on this desktop's own chats and terminals.
   machineChat?: { environmentId: string; title: string | null }
+  // A chat that still has work of its own going whatever its phase says: the
+  // background agents its turn left running, or a monitor that will wake it.
+  // The computer stays awake for it, and its turn's end is held until it is done.
+  backgroundWork?: boolean
 }
 
 export type AgentPhaseListener = (event: AgentPhaseEvent) => void | Promise<void>

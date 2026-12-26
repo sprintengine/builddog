@@ -18,6 +18,7 @@ import { createStudioGateway, type StudioGateway } from './core/studio-gateway'
 import { createStudioRpc } from './core/studio-rpc'
 import { serverPlaceOf, type ServerPlace } from './core/server-place'
 import { createStudioChatBackend } from '../main/studio-rpc/studio-chat-backend'
+import { conversationSessionReader } from '../main/conversation-attention'
 import { createChatAttentionFeed, listedChatTitle } from './rpc/studio-chat-attention'
 import { createConversationService } from '../main/conversation-service'
 import { knownFolders, workspaceFolders } from './files/known-folders'
@@ -403,6 +404,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
         // The desktop that holds this server raises its banners and badge for these chats from it.
         onAttention: createChatAttentionFeed({
           onEvent: (listener) => core.conversations.onEvent(listener),
+          sessionOf: conversationSessionReader(core.conversations),
           titleOf: (workspaceId) =>
             listedChatTitle(core.workspaceSyncService.getSnapshot().state.workspaces, workspaceId),
         }),

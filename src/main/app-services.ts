@@ -732,7 +732,7 @@ export function createAppServices(
     },
     isEnabled: () => keepAwakeStore.isEnabled(),
     // The live word on each terminal agent, by its pty and hook state. A chat
-    // runs in the server: it is held only by its own events (and the stale cap).
+    // runs in a server, which says every few minutes that it still works.
     liveWorking: () => {
       const terminals = shellTerminals.list().filter((session) => session.kind === 'agent')
       return (workspaceId, agentId) => {

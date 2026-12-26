@@ -90,6 +90,7 @@ export function machineChatPhase(payload: unknown, environmentId: string): Agent
     turnFailure: said.turnFailure === true,
     ts: typeof said.ts === 'number' && Number.isFinite(said.ts) ? said.ts : Date.now(),
     pendingWakeupAt: null,
+    ...(said.backgroundWork === true ? { backgroundWork: true } : {}),
     machineChat: { environmentId, title: typeof said.title === 'string' ? said.title : null },
   }
 }

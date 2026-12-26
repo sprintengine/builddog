@@ -355,7 +355,8 @@ test('a question waits while the author is working or blocked on a prompt, and g
   assert.equal(h.writes.length, 1, 'sent on the turn end')
   const afterSend = await h.service.status('ws-1', tour.id)
   assert.equal(afterSend.ok && afterSend.status.asks[0].state, 'sent')
-  h.service.onAgentPhase(phase({}))
+  // Its turn is over, so it has answered, though background agents hold back the chat's own finish.
+  h.service.onAgentPhase(phase({ event: 'turn_completed', turnEnd: false, backgroundWork: true }))
   const answered = await h.service.status('ws-1', tour.id)
   assert.equal(answered.ok && answered.status.asks[0].state, 'answered')
 })

@@ -6,6 +6,7 @@ import type { StudioRpcService } from '../../main/studio-rpc/studio-rpc-service'
 import type { StudioCore } from '../core/studio-core'
 import type { StudioGateway } from '../core/studio-gateway'
 import { knownFolders, workspaceFolders } from '../files/known-folders'
+import { conversationSessionReader } from '../../main/conversation-attention'
 import { createChatAttentionFeed, listedChatTitle } from '../rpc/studio-chat-attention'
 
 // The chat surface the Studio server serves every client, set up in one place
@@ -58,6 +59,7 @@ export function provideServerChat(deps: ServerChatDeps): ServerChatHandles {
       // Every chat's phase as it moves, as every server serves it (`studio-chat-attention.ts`).
       onAttention: createChatAttentionFeed({
         onEvent: (listener) => core.conversations.onEvent(listener),
+        sessionOf: conversationSessionReader(core.conversations),
         titleOf: (workspaceId) =>
           listedChatTitle(core.workspaceSyncService.getSnapshot().state.workspaces, workspaceId),
       }),

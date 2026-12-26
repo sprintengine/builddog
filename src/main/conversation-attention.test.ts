@@ -1,9 +1,24 @@
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { ShellNotice } from '../server/shell-bridge/shell-bridge'
-import type { ConversationEvent, ConversationEventType } from '../shared/conversation-runtime'
+import type {
+  ConversationEvent,
+  ConversationEventType,
+  ConversationSessionSummary,
+} from '../shared/conversation-runtime'
 import { createAgentAttention } from './agent-attention'
 import { createAgentNotifier } from './agent-notifications'
-import { createConversationAttentionListener } from './conversation-attention'
+import type { AgentPhaseEvent } from '../shared/agent-runtime'
+import { createAgentKeepAwake, STALE_AGENT_MS } from './agent-keep-awake'
+import {
+  createConversationAttentionListener,
+  FOLLOW_UP_WAIT_MS,
+  SILENT_CHAT_MS,
+  STILL_WORKING_EVERY_MS,
+} from './conversation-attention'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 function harness(platform = 'darwin', focused = false) {
   const bounces: number[] = []
@@ -36,8 +51,15 @@ function harness(platform = 'darwin', focused = false) {
     chatLabel: () => ({ title: 'Chat' }),
     show: (notice) => notices.push(notice),
   })
+  const keepAwake = createAgentKeepAwake({ blocker: { start: () => 1, stop: () => undefined }, isEnabled: () => true })
+  const phases: AgentPhaseEvent[] = []
+  /** What the live session says beside its events. */
+  const session: Partial<ConversationSessionSummary> = { status: 'ready', phase: 'completed' }
   const listener = createConversationAttentionListener({
+    sessionOf: () => session as ConversationSessionSummary,
     onAgentPhase: (event) => {
+      phases.push(event)
+      keepAwake.onAgentPhase(event)
       attention.onAgentPhase(event)
       notifier.onAgentPhase(event)
     },
@@ -57,7 +79,7 @@ function harness(platform = 'darwin', focused = false) {
       createdAt: seq,
     } satisfies ConversationEvent)
   }
-  return { attention, listener, send, bounces, badges, flashes, raised, notices }
+  return { attention, listener, send, bounces, badges, flashes, raised, notices, keepAwake, phases, session }
 }
 
 test('background conversation completion uses passive OS attention without raising a window', () => {
@@ -159,7 +181,7 @@ test('a turn a steered message ended is not a completion, and a card raised as i
   expect(h.bounces).toEqual([1, 1])
 })
 
-test('a conversation is remembered only while an approval it raised is outstanding', () => {
+test('a conversation is remembered only while it works or an approval it raised is outstanding', () => {
   const h = harness()
   // A whole turn, then one Settle interrupted while it waited on a card: Settle
   // sends no session_closed, so nothing may be left behind by either.
@@ -167,11 +189,11 @@ test('a conversation is remembered only while an approval it raised is outstandi
   h.send('user_message')
   h.send('turn_started')
   h.send('tool_started')
-  expect(h.listener.trackedSessions()).toBe(0)
+  expect(h.listener.trackedSessions()).toBe(1)
   h.send('approval_requested', { requestId: 'a' }, 'settled')
-  expect(h.listener.trackedSessions()).toBe(1)
+  expect(h.listener.trackedSessions()).toBe(2)
   h.send('user_message', undefined, 'settled')
-  expect(h.listener.trackedSessions()).toBe(1)
+  expect(h.listener.trackedSessions()).toBe(2)
   h.send('turn_failed', { reason: 'interrupted' }, 'settled')
   h.send('turn_completed')
   expect(h.listener.trackedSessions()).toBe(0)
@@ -183,10 +205,130 @@ test('a conversation is remembered only while an approval it raised is outstandi
   expect(h.bounces).toEqual([1, 1, 1])
 })
 
-test("a background agent's step after its turn ended neither clears the turn's notice nor reads as working", () => {
+test('a turn that finishes over background agents is announced once, after the turn that reads what they said', () => {
+  vi.useFakeTimers()
   const h = harness()
   h.send('user_message', { turnId: 'turn-1' })
+  h.session.backgroundAgents = 1
+  h.send('subagent_status', { toolUseId: 'toolu_bg', status: 'running', background: true })
   h.send('turn_completed', { turnId: 'turn-1' })
+  h.send('tool_started', { parentToolUseId: 'toolu_bg', name: 'Edit' })
+  expect(h.notices).toEqual([])
+  expect(h.attention.pendingCount()).toBe(0)
+  expect(h.keepAwake.isHolding()).toBe(true)
+
+  h.session.backgroundAgents = 0
+  h.send('subagent_status', { toolUseId: 'toolu_bg', status: 'completed' })
+  vi.advanceTimersByTime(FOLLOW_UP_WAIT_MS - 1)
+  h.send('turn_started', { turnId: 'turn-2' })
+  vi.advanceTimersByTime(FOLLOW_UP_WAIT_MS * 2)
+  expect(h.notices).toEqual([])
+  h.send('turn_completed', { turnId: 'turn-2' })
+  expect(h.notices.map((notice) => notice.body)).toEqual(['Finished.'])
+  expect(h.bounces).toEqual([1])
+  expect(h.keepAwake.isHolding()).toBe(false)
+  expect(h.listener.trackedSessions()).toBe(0)
+})
+
+test('when no turn follows the last background agent, the finish is announced after it', () => {
+  vi.useFakeTimers()
+  const h = harness()
+  h.send('turn_started')
+  h.session.backgroundTasks = [{ taskId: 't1', kind: 'monitor' }]
+  h.send('session_updated', { backgroundTasks: h.session.backgroundTasks })
+  h.send('turn_completed')
+  h.session.backgroundTasks = undefined
+  h.send('session_updated', { backgroundTasks: [] })
+  expect(h.notices).toEqual([])
+  vi.advanceTimersByTime(FOLLOW_UP_WAIT_MS)
+  expect(h.notices.map((notice) => notice.body)).toEqual(['Finished.'])
+  expect(h.keepAwake.isHolding()).toBe(false)
+  expect(h.listener.trackedSessions()).toBe(0)
+})
+
+test('a server the agent left running holds nothing back', () => {
+  const h = harness()
+  h.send('turn_started')
+  h.session.backgroundTasks = [{ taskId: 't1', kind: 'command' }]
+  h.send('session_updated', { backgroundTasks: h.session.backgroundTasks })
+  h.send('turn_completed')
+  expect(h.notices).toHaveLength(1)
+  expect(h.keepAwake.isHolding()).toBe(false)
+})
+
+test('over background agents, a failure and a question are said at once, and the computer stays awake', () => {
+  vi.useFakeTimers()
+  const h = harness()
+  h.session.backgroundAgents = 1
+  h.send('turn_started')
+  h.send('approval_requested', { requestId: 'a' })
+  h.send('subagent_status', { toolUseId: 'toolu_bg', status: 'running', background: true })
+  expect(h.notices.map((notice) => notice.body)).toEqual(['Waiting for you.'])
+  expect(h.keepAwake.isHolding()).toBe(true)
+  h.send('turn_failed', { reason: 'provider_error' })
+  expect(h.notices.map((notice) => notice.body)).toEqual(['Waiting for you.', 'Stopped with an error.'])
+  expect(h.keepAwake.isHolding()).toBe(true)
+  h.session.backgroundAgents = 0
+  h.send('subagent_status', { toolUseId: 'toolu_bg', status: 'completed' })
+  vi.advanceTimersByTime(FOLLOW_UP_WAIT_MS)
+  expect(h.notices).toHaveLength(2)
+  expect(h.keepAwake.isHolding()).toBe(false)
+})
+
+test('a chat settled while its background agents work is not announced as finished', () => {
+  vi.useFakeTimers()
+  const h = harness()
+  h.session.backgroundAgents = 1
+  h.send('turn_started')
+  h.send('turn_completed')
+  h.session.backgroundAgents = 0
+  h.session.status = 'stopped'
+  vi.advanceTimersByTime(STILL_WORKING_EVERY_MS)
+  expect(h.notices).toEqual([])
+  expect(h.keepAwake.isHolding()).toBe(false)
+  expect(h.listener.trackedSessions()).toBe(0)
+})
+
+test('a turn on one long silent step keeps the computer awake, until it has been silent for hours', () => {
+  vi.useFakeTimers()
+  const h = harness()
+  h.session.status = 'active'
+  h.session.phase = 'running'
+  h.send('turn_started')
+  h.send('tool_started')
+  vi.advanceTimersByTime(STALE_AGENT_MS * 2)
+  h.keepAwake.check()
+  expect(h.keepAwake.isHolding()).toBe(true)
+  // Output counts as being heard from, whatever else it says.
+  vi.advanceTimersByTime(SILENT_CHAT_MS / 2)
+  h.send('tool_output', { partial: true })
+  vi.advanceTimersByTime(SILENT_CHAT_MS / 2)
+  h.keepAwake.check()
+  expect(h.keepAwake.isHolding()).toBe(true)
+  vi.advanceTimersByTime(SILENT_CHAT_MS)
+  expect(h.keepAwake.isHolding()).toBe(false)
+  expect(h.notices).toEqual([])
+})
+
+test('a turn whose session has gone without an end is let go at the next check', () => {
+  vi.useFakeTimers()
+  const h = harness()
+  h.session.status = 'active'
+  h.session.phase = 'running'
+  h.send('turn_started')
+  h.session.status = 'ready'
+  h.session.phase = 'idle'
+  vi.advanceTimersByTime(STILL_WORKING_EVERY_MS)
+  expect(h.keepAwake.isHolding()).toBe(false)
+  expect(h.notices).toEqual([])
+  expect(h.listener.trackedSessions()).toBe(0)
+})
+
+test("a background agent's step after its turn failed neither clears the turn's notice nor reads as working", () => {
+  const h = harness()
+  h.session.backgroundAgents = 1
+  h.send('user_message', { turnId: 'turn-1' })
+  h.send('turn_failed', { turnId: 'turn-1' })
   expect(h.attention.pendingCount()).toBe(1)
   h.send('tool_started', { parentToolUseId: 'toolu_bg', name: 'Edit' })
   h.send('tool_output', { parentToolUseId: 'toolu_bg', toolUseId: 'child_1' })

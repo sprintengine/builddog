@@ -734,7 +734,9 @@ export function createTourService(deps: TourServiceDeps) {
         dirty = true
       } else if (event.phase === 'idle') {
         for (const entry of waiting) {
-          if (entry.state === 'sent' && event.turnEnd) {
+          // A turn that left background agents working has answered too: only its announcement waits for them.
+          const answered = event.turnEnd || (event.backgroundWork === true && event.event === 'turn_completed')
+          if (entry.state === 'sent' && answered) {
             entry.state = 'answered'
             dirty = true
           }
