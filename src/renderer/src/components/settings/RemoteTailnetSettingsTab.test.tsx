@@ -38,7 +38,8 @@ test('RemoteTailnetSettingsTab', async () => {
   anyGlobal.IS_REACT_ACT_ENVIRONMENT = true
 
   const bridge = {
-    forgetCalls: [] as Array<{ deviceId?: string; connectionId?: string }>,
+    forgetCalls: [] as Array<{ deviceIds?: string[]; connectionId?: string }>,
+    revokeCalls: [] as string[],
     scopeCalls: [] as Array<{ deviceId: string; scopes: string[] }>,
     offerCalls: [] as string[][],
     enabledCalls: [] as boolean[],
@@ -132,14 +133,18 @@ test('RemoteTailnetSettingsTab', async () => {
       return Promise.resolve({ token: 'mcpair_x', scopes, expiresAt: '2026-10-10T12:00:00.000Z', pairingUrl: null })
     },
     tailnetCancelPairing: () => Promise.resolve(STATUS),
-    tailnetForgetMachine: (input: { deviceId?: string; connectionId?: string }) => {
+    tailnetForgetMachine: (input: { deviceIds?: string[]; connectionId?: string }) => {
       bridge.forgetCalls.push(input)
       return Promise.resolve({
         status: STATUS,
         connections: [],
-        revokedDeviceId: input.deviceId ?? null,
+        revokedDeviceIds: input.deviceIds ?? [],
         forgottenConnectionId: null,
       })
+    },
+    tailnetRevokeDevice: (deviceId: string) => {
+      bridge.revokeCalls.push(deviceId)
+      return Promise.resolve(STATUS)
     },
     tailnetUpdateDeviceScopes: (deviceId: string, scopes: string[]) => {
       bridge.scopeCalls.push({ deviceId, scopes })
@@ -231,7 +236,7 @@ test('RemoteTailnetSettingsTab', async () => {
       )
     assert.equal(listed('Who has access').length, 1, 'the paired desktop alone')
     assert.equal(listed('Your machines').length, 2, 'this machine and the phone to pair')
-    assert.match(markup, /Can start agents in your projects/, 'what it may do, in words')
+    assert.match(markup, /Can change your projects and scheduled agents/, 'what it may do, in words')
 
     // The subtractions, each of which was its own row or section before.
     assert.doesNotMatch(markup, /Pairing notifications/, 'the notifications switch is gone from the UI')
@@ -296,7 +301,7 @@ test('RemoteTailnetSettingsTab', async () => {
     unmount()
   })
 
-  run('machine:operate is given and taken back on its own line, and Grant keeps it', async () => {
+  run('machine:operate is given and taken back on its own line', async () => {
     const openScopes = async (host: HTMLElement, count: RegExp) => {
       const trigger = buttonNamed(host, count)
       assert.ok(trigger, 'the count is a button')
@@ -323,24 +328,15 @@ test('RemoteTailnetSettingsTab', async () => {
     })
     unmount()
 
-    // Granted: the line carries Take back, which removes it alone, and the
-    // one-click Grant fills in the families without dropping it.
+    // Granted: the line carries Take back, which removes it alone.
     DEVICE.scopes = [...held, 'machine:operate']
     ;({ host, unmount } = await mount())
     surface = await openScopes(host, /^3 permissions$/)
     assert.equal(surface?.querySelector('button[aria-label="Grant Operate this machine"]'), null)
     await click(surface?.querySelector('button[aria-label="Take back Operate this machine"]'))
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, held)
-    await click(
-      [...(surface?.querySelectorAll('button') ?? [])].find((button) => (button.textContent ?? '').trim() === 'Grant'),
-    )
-    assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, [
-      'workspace:read',
-      'workspace:operate',
-      'conversation:read',
-      'conversation:operate',
-      'machine:operate',
-    ])
+    // It carries what the others name, so there is nothing beside it to grant.
+    assert.doesNotMatch(surface?.textContent ?? '', /Not allowed|Grant/)
     DEVICE.scopes = held
     unmount()
   })
@@ -361,9 +357,74 @@ test('RemoteTailnetSettingsTab', async () => {
     })
     // Both ids go in every time: a row that revoked only the inbound device left
     // the outbound credential live, and the machine kept answering.
-    assert.deepEqual(bridge.forgetCalls.at(-1), { deviceId: 'tnd_1', connectionId: undefined })
+    assert.deepEqual(bridge.forgetCalls.at(-1), { deviceIds: ['tnd_1'], connectionId: undefined })
     unmount()
   })
+
+  run(
+    'Remove access takes what its question names: an MCP client alone, or a computer with all that is on it',
+    async () => {
+      const api = (dom.window as unknown as { api: { tailnetGetStatus: () => Promise<unknown> } }).api
+      const read = api.tailnetGetStatus
+      const client = { ...DEVICE, boundNode: 'nDesk', origin: { kind: 'oauth', by: null } }
+      api.tailnetGetStatus = () =>
+        Promise.resolve({
+          ...STATUS,
+          devices: [
+            { ...DEVICE, boundNode: 'nDesk' },
+            // The same desktop, introduced by another machine: it can do more than the first says.
+            { ...DEVICE, id: 'tnd_2', boundNode: 'nDesk', scopes: ['machine:operate'], lastSeenAt: null },
+            { ...client, id: 'tnd_editor', name: 'editor' },
+            { ...client, id: 'tnd_cli', name: 'cli' },
+            {
+              ...client,
+              id: 'tnd_other',
+              name: 'elsewhere',
+              boundNode: 'nOther',
+              lastPeerNode: 'other.example.ts.net',
+            },
+          ],
+        })
+      const { host, unmount } = await mount()
+      const dialog = () => dom.window.document.body.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]')
+      const row = host.querySelector('[data-machine="desktop-a1b2c3d.example.ts.net"]')
+      assert.match(
+        row?.textContent ?? '',
+        /Can do everything here that you can/,
+        'what its two devices may do together',
+      )
+      assert.equal(host.querySelectorAll('ul[aria-label="Who has access"] [data-machine]').length, 1)
+
+      await act(async () => buttonNamed(host, /^Remove access for editor$/)?.click())
+      assert.match(dialog()?.textContent ?? '', /Nothing else on its computer loses access\./)
+      await act(async () => buttonNamed(dialog()!, /^Remove access$/)?.click())
+      assert.deepEqual(bridge.revokeCalls, ['tnd_editor'])
+      const forgotten = bridge.forgetCalls.length
+
+      await act(async () => buttonNamed(host, /^Remove access for DESKTOP-A1B2C3D$/)?.click())
+      const question = dialog()?.textContent ?? ''
+      assert.match(question, /The MCP clients on it are signed out too: editor and cli\./)
+      assert.match(question, /other machines of yours cut it off as well/)
+      assert.doesNotMatch(question, /elsewhere/)
+      await act(async () => buttonNamed(dialog()!, /^Remove access$/)?.click())
+      assert.equal(bridge.forgetCalls.length, forgotten + 1)
+      assert.deepEqual(bridge.forgetCalls.at(-1)?.deviceIds, ['tnd_1', 'tnd_2'])
+
+      // Taking a scope back takes it from each, and gives none of them another.
+      await act(async () => buttonNamed(host, /^3 permissions$/)?.click())
+      await act(async () =>
+        dom.window.document.body
+          .querySelector<HTMLElement>('button[aria-label="Take back Operate this machine"]')
+          ?.click(),
+      )
+      assert.deepEqual(bridge.scopeCalls.slice(-2), [
+        { deviceId: 'tnd_1', scopes: DEVICE.scopes },
+        { deviceId: 'tnd_2', scopes: [] },
+      ])
+      api.tailnetGetStatus = read
+      unmount()
+    },
+  )
 
   run('turning remote access off names who is cut off, and does nothing until told to', async () => {
     const { host, unmount } = await mount()
@@ -387,6 +448,12 @@ test('RemoteTailnetSettingsTab', async () => {
     const { host, unmount } = await mount()
     assert.match(host.textContent ?? '', /Remote control from your other devices/)
     assert.doesNotMatch(host.textContent ?? '', /ECONNREFUSED/)
+    // Nor does the list say that nobody has access, which it has not been told.
+    assert.doesNotMatch(host.textContent ?? '', /Nobody but you/)
+    assert.match(
+      host.querySelector('ul[aria-label="Who has access"]')?.textContent ?? '',
+      /Paired devices and their MCP clients.*Try again/,
+    )
     api.tailnetGetStatus = read
     await act(async () => {
       buttonNamed(host, /^Try again$/)?.click()

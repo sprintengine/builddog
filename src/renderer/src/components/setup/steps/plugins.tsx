@@ -93,11 +93,13 @@ function PluginsBody() {
   }
 
   const add = async (row: SetupPluginRow): Promise<void> => {
-    const workspaceRoot = projectRoot ?? (await addFolder())
-    if (!workspaceRoot) return
+    // Busy from the press on, while the folder is asked for too: a second
+    // press would open a second dialog, and install twice.
     setBusy(rowKey(row))
     setProblem(null)
     try {
+      const workspaceRoot = projectRoot ?? (await addFolder())
+      if (!workspaceRoot) return
       let plugin = row.plugin
       // A plugin that the catalogue only listed is read whole first, as the dialog does.
       if (!pluginReadWhole(plugin)) {

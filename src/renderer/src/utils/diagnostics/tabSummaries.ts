@@ -18,7 +18,12 @@ const FRAMES_TO_JUDGE = 60
 /** A pause this long is felt as the window not answering; a shorter one goes by. */
 const FELT_PAUSE_MS = 200
 
-export function speedSummary(frames: FrameStatsSummary, pauses: LongTaskSummary): TabSummary {
+/** How far back the pauses are counted, which is only as far as they were watched for. */
+export const PAUSES_WINDOW_MS = 60_000
+
+/** `watchedMs`: how long pauses have been watched for. One from before then is not known of, so it is not denied. */
+export function speedSummary(frames: FrameStatsSummary, pauses: LongTaskSummary, watchedMs: number): TabSummary {
+  const since = pausesSince(watchedMs)
   const longest = Math.round(pauses.maxMs ?? 0)
   if (longest >= FELT_PAUSE_MS)
     return { state: 'attention', title: words.windowStopped(seconds(longest)), detail: words.whatToDoWhenSlow }
@@ -28,8 +33,13 @@ export function speedSummary(frames: FrameStatsSummary, pauses: LongTaskSummary)
   return {
     state: 'fine',
     title: words.smooth,
-    detail: pauses.count > 0 ? words.shortPauses(pauses.count) : words.noPauses,
+    detail: pauses.count > 0 ? words.shortPauses(pauses.count, since) : words.noPauses(since),
   }
+}
+
+/** "in the last minute", once a whole minute has been watched. */
+function pausesSince(watchedMs: number): string {
+  return watchedMs >= PAUSES_WINDOW_MS ? words.inTheLastMinute : words.sinceYouOpenedThis
 }
 
 /** "0.3 seconds": a pause as a person counts it. */

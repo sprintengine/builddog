@@ -177,7 +177,7 @@ export async function connectToStudio(options: ConnectToStudioOptions): Promise<
   if (!auth)
     throw new StudioError(
       'unauthorized',
-      'No token, and no pairing code. Pair this app in BuildDog’s Settings → Agents → Local apps.',
+      'No token, and no pairing code. Pair this app in BuildDog’s Settings → Remote access → Add → Pair an app.',
     )
   return connect({
     ...rest,

@@ -1,4 +1,9 @@
-import { TAILNET_FAMILY_SCOPES, TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
+import {
+  TAILNET_FAMILY_SCOPES,
+  TAILNET_SCOPES,
+  tailnetDeviceIsOwners,
+  type TailnetScope,
+} from '../../../../shared/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The permission vocabulary a person actually chooses from, DOM-free.
@@ -65,17 +70,49 @@ export function scopeTitle(scope: TailnetScope): string {
   return SCOPE_ROWS.find((row) => row.scope === scope)?.title ?? scope
 }
 
-/** What a set of scopes lets another machine do here, as one sentence; the scopes one by one are behind the row's link. */
+/**
+ * What a set of scopes lets another machine do here, as one sentence; the
+ * scopes one by one are behind the row's link. It says what the scopes carry
+ * (`TAILNET_SCOPE_PERMISSIONS`), not which are held: `machine:operate` carries
+ * every permission but `access:manage` by itself, and is all that an
+ * introduced device holds.
+ */
 export function accessInWords(scopes: readonly TailnetScope[]): string {
   const words = appCopy.remote.scopePickerModel
+  if (tailnetDeviceIsOwners(scopes)) return words.canDoWhatYouCan
   const has = (scope: TailnetScope) => scopes.includes(scope)
-  if (TAILNET_SCOPES.every(has)) return words.canDoWhatYouCan
-  const can = [
-    has('conversation:operate') ? words.useYourChats : has('conversation:read') ? words.readYourChats : null,
-    has('workspace:operate') ? words.startAgents : has('workspace:read') ? words.seeYourFiles : null,
-    has('machine:operate') ? words.runCommands : null,
-  ].filter((each): each is string => each !== null)
-  return can.length > 0 ? words.can(can) : words.canDoNothingYet
+  return canDo([
+    ...(has('conversation:operate') ? [words.useYourChats] : has('conversation:read') ? [words.readYourChats] : []),
+    ...(has('workspace:operate') ? [words.changeProjects] : has('workspace:read') ? [words.seeProjects] : []),
+  ])
+}
+
+/**
+ * The same for an MCP client. It reaches BuildDog's tools and nothing else, and
+ * a scope carries fewer tools than it does screens: a client that may read
+ * chats is served no tool that reads one (tailnet-device-mcp-reach.test.ts).
+ */
+export function clientAccessInWords(scopes: readonly TailnetScope[]): string {
+  const words = appCopy.remote.scopePickerModel
+  if (tailnetDeviceIsOwners(scopes)) return words.clientCanUseTheTools
+  const has = (scope: TailnetScope) => scopes.includes(scope)
+  return canDo([
+    ...(has('conversation:operate')
+      ? [words.clientStartsChats, words.clientOpensPullRequests]
+      : has('conversation:read')
+        ? [words.clientSeesPullRequests]
+        : []),
+    ...(has('workspace:operate')
+      ? [words.clientSeesProjects, words.clientAddsWorkspaces, words.clientOpensFiles, words.clientUsesExtensions]
+      : has('workspace:read')
+        ? [words.clientSeesProjects]
+        : []),
+  ])
+}
+
+function canDo(what: readonly string[]): string {
+  const words = appCopy.remote.scopePickerModel
+  return what.length > 0 ? words.can(what) : words.canDoNothingYet
 }
 
 export type ScopePreset = 'read-only' | 'standard'
@@ -101,7 +138,7 @@ export const GRANT_SCOPES: readonly TailnetScope[] = TAILNET_FAMILY_SCOPES
 
 /** Whether the one-click Grant would widen a device that holds these scopes. */
 export function grantWidens(scopes: readonly TailnetScope[]): boolean {
-  return GRANT_SCOPES.some((scope) => !scopes.includes(scope))
+  return !tailnetDeviceIsOwners(scopes) && GRANT_SCOPES.some((scope) => !scopes.includes(scope))
 }
 
 const PRESET_SCOPES: Record<ScopePreset, readonly TailnetScope[]> = {
@@ -150,9 +187,11 @@ export function toggleScope(scopes: readonly TailnetScope[], scope: TailnetScope
 
 /**
  * The scopes NOT in a set, in vocabulary order — what the machine row's popover
- * lists under "Not granted".
+ * lists under "Not granted". `machine:operate` carries what the others name, so
+ * nothing is missing beside it.
  */
 export function missingScopes(scopes: readonly TailnetScope[]): TailnetScope[] {
+  if (tailnetDeviceIsOwners(scopes)) return []
   const held = new Set(scopes)
   return TAILNET_SCOPES.filter((scope) => !held.has(scope))
 }
@@ -167,7 +206,7 @@ export function missingScopes(scopes: readonly TailnetScope[]): TailnetScope[] {
  */
 export function conversationGapNote(scopes: readonly TailnetScope[]): string | null {
   const held = new Set(scopes)
-  if (held.has('conversation:operate')) return null
+  if (held.has('conversation:operate') || tailnetDeviceIsOwners(scopes)) return null
   if (held.has('conversation:read')) return appCopy.remote.scopePickerModel.itCanReadChatsHere
   return appCopy.remote.scopePickerModel.itCantSeeChatsHere
 }

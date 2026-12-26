@@ -1,6 +1,9 @@
 import React, { useRef, useState, type JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import type { PlainError } from '../../utils/plainError'
+import { UnreadableRow, WaitingLine } from '../actions/StateRows'
+import type { Read } from '../actions/useRead'
 import { ChevronDownIcon } from '../AppIcons'
 import { GhostButton, MenuItem, OutlineButton, Popover, SettingCard, roveMenuFocus } from '../ui'
 import { MENU_LIST_CLASS } from '../ui/menuClasses'
@@ -16,11 +19,30 @@ const words = copy.settings.accessList
 
 /** One kind of access, as the page puts it in the list. */
 export type AccessSource = {
+  /**
+   * How reading it stands. The list says who has access, so it may say that
+   * nobody does only once every kind has answered.
+   */
+  read: AccessRead
   /** Its rows: `<li>`s, each with a key. */
   rows: JSX.Element[]
   add: AccessAdd[]
   /** Dialogs, and what went wrong with this kind alone. */
   beside?: React.ReactNode
+}
+
+export type AccessRead =
+  | { state: 'read' | 'reading' }
+  | { state: 'failed'; label: string; error: PlainError; reading: boolean; onRetry: () => void }
+
+/** Where a kind's read stands. What was read once stays shown when a later read fails, and a client that has no such kind has its answer. */
+export function accessRead(
+  label: string,
+  { value, error, reading, retry }: Pick<Read<unknown>, 'value' | 'error' | 'reading' | 'retry'>,
+): AccessRead {
+  if (value !== undefined) return { state: 'read' }
+  if (error) return { state: 'failed', label, error, reading, onRetry: retry }
+  return { state: reading ? 'reading' : 'read' }
 }
 
 export type AccessAdd = {
@@ -34,32 +56,49 @@ export type AccessAdd = {
 
 export function AccessList({
   title = words.whoHasAccess,
+  nobody = words.onlyYou,
   sources,
   children,
 }: {
   title?: string
+  /** What an empty list says, once all of it has been read. */
+  nobody?: string
   sources: AccessSource[]
   /** Between the heading and the list: a pairing that is under way. */
   children?: React.ReactNode
 }) {
   const rows = sources.flatMap((source) => source.rows)
   const add = sources.flatMap((source) => source.add)
+  const unread = sources.flatMap(({ read }) => (read.state === 'failed' ? [read] : []))
+  const reading = sources.some(({ read }) => read.state === 'reading')
+  const whole = !reading && unread.length === 0
   return (
     <section className="space-y-2">
       <SettingsSectionTitle
-        count={rows.length || undefined}
+        // A count is of the whole list, or it is not said.
+        count={(whole && rows.length) || undefined}
         action={add.length > 0 ? <AddMenu items={add} /> : undefined}
       >
         {title}
       </SettingsSectionTitle>
       {children}
-      {rows.length > 0 ? (
+      {rows.length > 0 || !whole ? (
         <SettingCard as="ul" ariaLabel={title}>
           {rows}
+          {unread.map((read) => (
+            <li key={`unread-${read.label}`}>
+              <UnreadableRow label={read.label} error={read.error} reading={read.reading} onRetry={read.onRetry} />
+            </li>
+          ))}
+          {reading ? (
+            <li key="reading" className="px-4 py-3">
+              <WaitingLine label={words.checking} />
+            </li>
+          ) : null}
         </SettingCard>
       ) : (
         <SettingCard>
-          <SettingsRow label={words.onlyYou} help={add.length > 0 ? words.whatAddDoes : undefined}>
+          <SettingsRow label={nobody} help={add.length > 0 ? words.whatAddDoes : undefined}>
             {null}
           </SettingsRow>
         </SettingCard>

@@ -21,11 +21,10 @@ and no secret ends up pasted into a chat.
   but cannot finish signing in. HTTPS needs HTTPS certificates turned on for
   your tailnet (Tailscale admin console → DNS → HTTPS Certificates).
 
-## Get the MCP URL
+## Copy the address for your other machines
 
 The **Address for your other machines** row in **Settings → Remote access**
-shows the URL with
-a copy button. With HTTPS on it looks like this:
+shows the URL with a copy button. With HTTPS on it looks like this:
 
 ```text
 https://mac-mini.example.ts.net/tailnet/v1/mcp
@@ -72,8 +71,8 @@ The agent opens a sign-in page served by BuildDog. The page names the agent and
 where its access goes, and shows a six-digit code. The page has nothing to
 press: only the BuildDog window can let the agent in.
 
-In BuildDog, a card appears in the Remote popover and in **Settings → Remote**
-(and a notification, if no BuildDog window is focused):
+In BuildDog, a card appears in the Remote popover and in **Settings → Remote
+access** (and a notification, if no BuildDog window is focused):
 **"<agent> wants access to this BuildDog"**. Check two things on it:
 
 - **Sign-in page opened on**: the machine whose browser opened the page, as
@@ -133,19 +132,25 @@ the MCP endpoint only:
   processes renew at once. That renewal gets the same answer the first one
   got.
 
-## Revoke an agent or change what it may do
+## Remove access, or change what an agent may do
 
 Signed-in agents are listed under **Settings → Remote access → Who has access**, with the
 machine they connect from and when their sign-in ends.
 
 - **Remove access** cuts an agent off at once. Its next request is refused, and so
   is its next renewal. A tool call it had already started runs to its end.
+  It takes away that agent's access and nothing else: the computer it runs on,
+  and any other agent there, keep theirs. An agent that is signed in to another
+  of your machines too is removed there, on that machine.
+- **Remove access** on a computer cuts off everything on it, the agents that
+  signed in from there included, here and on your other machines. BuildDog names
+  those agents before you confirm.
 - The scope link on its row changes what it may do. The change applies to its
   next request.
 - **Forget**, on the **Forget earlier MCP clients** row, makes every agent register again
   before its next sign-in. A registration lives in the client ID the agent
-  holds, so resetting is the only way to take back ones already handed out.
-  Agents that are already signed in keep working until you revoke them.
+  holds, so forgetting them is the only way to take back ones already handed out.
+  Agents that are already signed in keep working until you remove their access.
 
 ## Plain HTTP and other names
 
@@ -177,7 +182,7 @@ ends it.
 
 Phones, other copies of BuildDog and the stdio bridge
 (`resources/automation/mcp-stdio-bridge.mjs pair`) keep pairing as before:
-with a pairing link from **Settings → Remote**, or by asking to pair and having
+with a pairing link from **Settings → Remote access**, or by asking to pair and having
 the code typed here. A pairing code is used once, for
 `POST /tailnet/v1/pair`, which returns a device token. It is not itself a
 token: an agent that sends one as `Authorization: Bearer` is told so and how

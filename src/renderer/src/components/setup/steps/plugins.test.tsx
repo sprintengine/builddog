@@ -92,6 +92,16 @@ test('Add with no project asks for the folder and adds the plugin there', async 
   expect(added.install).toHaveBeenCalledWith(expect.objectContaining({ workspaceRoot: '/Users/dev/harbour' }))
 })
 
+test('a second Add while the folder is being chosen asks for nothing and installs nothing twice', async () => {
+  let choose!: (path: string) => void
+  openDir.mockReturnValue(new Promise((resolve) => (choose = resolve)))
+  await press('Add Review')
+  await press('Add Review')
+  expect(openDir).toHaveBeenCalledTimes(1)
+  await act(async () => choose('/Users/dev/harbour'))
+  expect(added.install).toHaveBeenCalledTimes(1)
+})
+
 test('Add with no project and no folder chosen adds nothing', async () => {
   openDir.mockResolvedValue(null)
   await press('Add Review')

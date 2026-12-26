@@ -55,7 +55,7 @@ export type TailnetApi = {
    * here, and forget the credential this machine holds there. An id already
    * gone is not an error; the result says which halves were ended.
    */
-  tailnetForgetMachine(input: { deviceId?: string; connectionId?: string }): Promise<TailnetForgetMachineResult>
+  tailnetForgetMachine(input: { deviceIds?: string[]; connectionId?: string }): Promise<TailnetForgetMachineResult>
   /** Answer a pairing request with the scopes chosen here and the six digits on the asker's screen. */
   tailnetApprovePairRequest(id: string, scopes: TailnetScope[], code: string): Promise<TailnetApprovePairRequestView>
   tailnetDenyPairRequest(id: string): Promise<TailnetRemoteStatus>
@@ -104,7 +104,7 @@ export const tailnetApi: TailnetApi = {
   tailnetResetMcpRegistrations: () => act('tailnet.resetMcpRegistrations', {}),
   tailnetForgetMachine: (input) =>
     act('tailnet.forgetMachine', {
-      ...(input.deviceId ? { deviceId: input.deviceId } : {}),
+      ...(input.deviceIds?.length ? { deviceIds: input.deviceIds } : {}),
       ...(input.connectionId ? { connectionId: input.connectionId } : {}),
     }),
   tailnetApprovePairRequest: (id, scopes, code) => act('tailnet.approvePairRequest', { id, scopes, code }),

@@ -6,6 +6,7 @@ import type { LongTaskSummary } from './longTaskStore'
 import { chatsSummary, processGroups, speedSummary } from './tabSummaries'
 
 const MB = 1024 * 1024
+const MINUTE = 60_000
 const frames = (fps: number | null, frameCount = 300): FrameStatsSummary => ({
   windowMs: 5000,
   frameCount,
@@ -26,24 +27,31 @@ const pauses = (count: number, maxMs: number | null): LongTaskSummary => ({
 })
 
 test('speed says that all is well, and does not raise a pause too short to feel', () => {
-  expect(speedSummary(frames(60), pauses(0, null))).toMatchObject({
+  expect(speedSummary(frames(60), pauses(0, null), MINUTE)).toMatchObject({
     state: 'fine',
     detail: 'It hasn’t paused in the last minute.',
   })
-  expect(speedSummary(frames(60), pauses(2, 90))).toMatchObject({
+  expect(speedSummary(frames(60), pauses(2, 90), MINUTE)).toMatchObject({
     state: 'fine',
     detail: 'It paused 2 times in the last minute, each too briefly to notice.',
   })
 })
 
+test('speed does not deny a pause from before it was watching', () => {
+  expect(speedSummary(frames(60), pauses(0, null), 1500).detail).toBe('It hasn’t paused since you opened this.')
+  expect(speedSummary(frames(60), pauses(1, 90), 59_000).detail).toBe(
+    'It paused once since you opened this, too briefly to notice.',
+  )
+})
+
 test('speed waits for enough frames, and names a stutter and a long stop with what to do', () => {
-  expect(speedSummary(frames(12, 10), pauses(0, null)).state).toBe('measuring')
-  expect(speedSummary(frames(null, 0), pauses(0, null)).state).toBe('measuring')
-  const jerky = speedSummary(frames(31), pauses(0, null))
+  expect(speedSummary(frames(12, 10), pauses(0, null), MINUTE).state).toBe('measuring')
+  expect(speedSummary(frames(null, 0), pauses(0, null), MINUTE).state).toBe('measuring')
+  const jerky = speedSummary(frames(31), pauses(0, null), MINUTE)
   expect(jerky.state).toBe('attention')
   expect(jerky.detail).toMatch(/Close chats and apps/)
   // A stop that was felt is known before the frames are.
-  expect(speedSummary(frames(null, 0), pauses(1, 1300))).toMatchObject({
+  expect(speedSummary(frames(null, 0), pauses(1, 1300), MINUTE)).toMatchObject({
     state: 'attention',
     title: 'The window stopped answering for 1.3 seconds',
   })

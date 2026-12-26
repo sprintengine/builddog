@@ -127,6 +127,26 @@ test('the Enter that commits a word in an input method makes no token', async ()
   expect(create).toHaveBeenCalledWith('へんしゅう')
 })
 
+test('an empty list says that there are none here, and only once it has been read', async () => {
+  let answer!: (next: McpHttpStatus) => void
+  const read = vi.fn(() => new Promise<McpHttpStatus>((resolve) => (answer = resolve)))
+  Object.assign(window.api, { mcpHttpStatus: read })
+  await render()
+  expect(host.textContent).toContain('Checking who has access…')
+  expect(host.textContent).not.toContain('No MCP clients')
+  await act(async () => answer(off))
+  // Not that nobody else has access: this tab lists browsers that do.
+  expect(host.textContent).toContain('No MCP clients on this computer')
+  expect(host.textContent).not.toContain('Nobody but you')
+})
+
+test('clients that cannot be read are said to be unread, not absent', async () => {
+  Object.assign(window.api, { mcpHttpStatus: vi.fn(async () => Promise.reject(new Error('gone'))) })
+  await render()
+  expect(host.querySelector('ul')?.textContent).toMatch(/MCP clients on this computer.*Try again/)
+  expect(host.textContent).not.toContain('No MCP clients')
+})
+
 test('a client is revoked after asking', async () => {
   status = on
   await render()

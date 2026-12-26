@@ -1,4 +1,4 @@
-import type { TailnetDevice, TailnetScope } from './tailnet'
+import { normalizeTailnetScopes, type TailnetDevice, type TailnetScope } from './tailnet'
 import type { MeshConnection } from './tailnet-mesh'
 import type { TailnetPeer } from './tailnet-peers'
 import { copy } from './copy'
@@ -44,11 +44,20 @@ export type TailnetMachine = {
   live: boolean
   lastSeenAt: string | null
   /**
-   * The device THIS machine granted it: what it may do here. Null when it has
-   * never paired in. `introducedBy` names the machine that introduced it,
-   * when another of the owner's machines did rather than a person here.
+   * What THIS machine granted it. Null when it has never paired in. A computer
+   * may hold several devices here (paired twice, or by hand and by an
+   * introduction): `scopes` is what they may do together, which is what the
+   * computer may do, and `devices` is each of them, the one seen last first.
+   * `nodes` is the Tailscale nodes that they are bound to. `introducedBy` names
+   * the machine that introduced it, when another of the owner's machines did
+   * and nobody paired it here.
    */
-  inbound: { deviceId: string; scopes: TailnetScope[]; introducedBy?: string } | null
+  inbound: {
+    devices: Array<{ id: string; scopes: TailnetScope[] }>
+    scopes: TailnetScope[]
+    nodes: string[]
+    introducedBy?: string
+  } | null
   /** The credential this machine holds for it: what we may do there. Null when we have never paired out. */
   outbound: { connectionId: string; scopes: TailnetScope[] } | null
 }
@@ -97,7 +106,8 @@ export function normalizeNodeName(value: string | null | undefined): string | nu
 type Draft = {
   key: string
   peer: TailnetPeer | null
-  device: TailnetDevice | null
+  /** Every device of this computer, the one seen last first. */
+  devices: TailnetDevice[]
   connection: MeshConnection | null
   /** Only for the self row synthesised when the scan saw nothing. */
   fallbackSelf: { name: string; os: string | null } | null
@@ -124,7 +134,7 @@ export function mergeMachines(input: MergeMachinesInput): TailnetMachine[] {
   const draftFor = (key: string): Draft => {
     const existing = drafts.get(key)
     if (existing) return existing
-    const created: Draft = { key, peer: null, device: null, connection: null, fallbackSelf: null }
+    const created: Draft = { key, peer: null, devices: [], connection: null, fallbackSelf: null }
     drafts.set(key, created)
     return created
   }
@@ -141,16 +151,23 @@ export function mergeMachines(input: MergeMachinesInput): TailnetMachine[] {
   // request or by whoever granted it; the first is the better answer when both
   // exist, because it is what the transport proved rather than what a label
   // said. An unmatched key makes its own row: a device that has never connected
-  // is still a pairing a person may want to revoke.
-  for (const device of input.devices) {
-    // An introduced device's `by` is the machine that introduced it, not the device's own machine.
-    const grantedBy = device.origin.kind === 'introduced' ? null : device.origin.by
-    const key = normalizeNodeName(device.lastPeerNode) ?? normalizeNodeName(grantedBy) ?? `device:${device.id}`
-    const draft = draftFor(key)
-    // Two devices for one machine (paired twice) collapse to one row, keeping
-    // the one seen most recently: the row can only offer one Revoke, and the
-    // live credential is the one that matters.
-    if (!draft.device || isNewer(device.lastSeenAt, draft.device.lastSeenAt)) draft.device = device
+  // is still a pairing a person may want to revoke. Two devices bound to one
+  // node are one computer whatever each was last called, so they share a
+  // row: the one that Tailscale names the node by now, else the one seen last.
+  const devices = [...input.devices].sort((left, right) => compareSeen(right.lastSeenAt, left.lastSeenAt))
+  const nameOfNode = new Map<string, string>()
+  for (const peer of input.peers) {
+    const name = normalizeNodeName(peer.dnsName)
+    if (name) nameOfNode.set(peer.id, name)
+  }
+  for (const device of devices) {
+    const name = namedNode(device)
+    if (device.boundNode && name && !nameOfNode.has(device.boundNode)) nameOfNode.set(device.boundNode, name)
+  }
+  for (const device of devices) {
+    const node = device.boundNode
+    const key = (node && nameOfNode.get(node)) ?? namedNode(device) ?? (node ? `node:${node}` : `device:${device.id}`)
+    draftFor(key).devices.push(device)
   }
 
   for (const connection of input.connections) {
@@ -198,10 +215,16 @@ function orderBand(machine: TailnetMachine): number {
 }
 
 function toMachine(draft: Draft, nowMs: number): TailnetMachine {
-  const { peer, device, connection, fallbackSelf } = draft
-  const introducedBy = device?.origin.kind === 'introduced' ? device.origin.by : null
+  const { peer, devices, connection, fallbackSelf } = draft
+  const device = devices[0]
+  const introducedBy = devices.every((each) => each.origin.kind === 'introduced') ? device?.origin.by : null
   const inbound = device
-    ? { deviceId: device.id, scopes: [...device.scopes], ...(introducedBy ? { introducedBy } : {}) }
+    ? {
+        devices: devices.map((each) => ({ id: each.id, scopes: [...each.scopes] })),
+        scopes: normalizeTailnetScopes(devices.flatMap((each) => each.scopes)),
+        nodes: [...new Set(devices.flatMap((each) => each.boundNode ?? []))],
+        ...(introducedBy ? { introducedBy } : {}),
+      }
     : null
   const outbound = connection ? { connectionId: connection.id, scopes: [...connection.scopes] } : null
   // Precedence, not recency: what a device told us about itself beats what the
@@ -241,6 +264,24 @@ function seenMs(iso: string | null): number {
 
 function isNewer(candidate: string | null, current: string | null): boolean {
   return seenMs(candidate) > seenMs(current)
+}
+
+/** Which was seen first; two never seen are level, where a subtraction would answer NaN. */
+function compareSeen(left: string | null, right: string | null): number {
+  return isNewer(left, right) ? 1 : isNewer(right, left) ? -1 : 0
+}
+
+/**
+ * The node name that a device's own record gives its computer. Only a request
+ * and a reverse pairing are granted by the machine itself: `by` is the machine
+ * that introduced an introduced device, and an agent's own name on a code that
+ * the agent made, which would put two computers on one row.
+ */
+function namedNode(device: TailnetDevice): string | null {
+  const { kind, by } = device.origin
+  return (
+    normalizeNodeName(device.lastPeerNode) ?? (kind === 'approval' || kind === 'reverse' ? normalizeNodeName(by) : null)
+  )
 }
 
 const MINUTE_MS = 60 * 1000

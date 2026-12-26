@@ -167,7 +167,7 @@ describe('tailnetRows', () => {
 
 describe('pairing a machine from its row', () => {
   const studio = { product: 'x', transportVersion: 1, protocolVersions: [] }
-  const reverseHalf = { deviceId: 'tnd_1', scopes: [] }
+  const reverseHalf = { devices: [{ id: 'tnd_1', scopes: [] }], scopes: [], nodes: [] }
 
   function request(patch: Partial<MeshPairRequestView> = {}): MeshPairRequestView {
     return {
@@ -201,7 +201,7 @@ describe('pairing a machine from its row', () => {
     const rows = tailnetRows({
       machines: [
         machine('mac-mini', { studio: true, inbound: reverseHalf }),
-        machine('100.64.0.9', { key: 'device:tnd_2', online: false, inbound: { deviceId: 'tnd_2', scopes: [] } }),
+        machine('100.64.0.9', { key: 'device:tnd_2', online: false, inbound: reverseHalf }),
       ],
       scan: scanOf([peer('mac-mini', { studio })]),
       sshMachines: [],

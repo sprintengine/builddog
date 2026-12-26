@@ -1527,6 +1527,9 @@ stream, withdrawing an offer, declining, revoking, forgetting, MCP
 registrations, the shares and unsharing, the machines this one drives. Both
 streams deliver the state as it stands on subscribing (an event of kind
 `current`) and then each change, so a client that reconnects is current again.
+`.revokeDevice` and `.forgetMachine` (by `deviceIds` since 2026-12-26) take a
+computer's access whole, every device bound to its Tailscale node (`boundNode`)
+with it, and tell the owner's other machines; an MCP client goes alone.
 An approval from a window is the only one that may let an MCP client's OAuth
 sign-in in. `remote:open-requested` stays, the shell's push that opens
 the Remote popover.

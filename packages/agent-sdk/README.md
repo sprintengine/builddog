@@ -30,9 +30,9 @@ for await (const frame of chat.events()) {
 
 ## Pairing
 
-BuildDog admits only apps a person paired. In BuildDog, open **Settings → Agents →
-Local apps → Pair an app**, name the app, choose what it may do, and the
-loosest permission preset its chats may run on. BuildDog shows a one-time
+BuildDog admits only apps a person paired. In BuildDog, open **Settings → Remote access →
+Add → Pair an app**, name the app, choose what it may do, and the loosest
+permission preset its chats may run on. BuildDog shows a one-time
 pairing code, valid for ten minutes. The app's first connection presents the
 code and is answered with a token, once: keep it (`tokenFile` does, `0600` in a
 `0700` directory) and present it from then on. BuildDog keeps only the token's

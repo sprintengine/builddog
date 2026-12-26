@@ -10,7 +10,7 @@ import { UnreadableRow } from '../actions/StateRows'
 import { useRead } from '../actions/useRead'
 import { CopyGlyphButton, InlineNotice } from '../ui'
 import { McpGlyph } from '../ui/CapabilityGlyphs'
-import { AccessRow, RemoveAccessButton, type AccessSource } from './AccessList'
+import { AccessRow, RemoveAccessButton, accessRead, type AccessSource } from './AccessList'
 import { AddMcpClientDialog } from './AddMcpClientDialog'
 import { SettingsRow } from './SettingsAtoms'
 
@@ -31,8 +31,10 @@ export function useMcpHttpClients(): AccessSource & { address: JSX.Element | nul
   const { value: status, error, reading, retry, set: setStatus } = useRead<McpHttpStatus>(readStatus)
   const [adding, setAdding] = useState(false)
 
+  const read = accessRead(copy.settings.accessList.mcpClients, { value: status, error, reading, retry })
   if (!status)
     return {
+      read,
       rows: [],
       add: [],
       address: error ? (
@@ -44,6 +46,7 @@ export function useMcpHttpClients(): AccessSource & { address: JSX.Element | nul
 
   const now = Date.now()
   return {
+    read,
     rows: status.clients.map((client) => (
       <AccessRow
         key={`http-${client.id}`}

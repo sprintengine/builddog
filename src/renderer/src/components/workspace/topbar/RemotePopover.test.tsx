@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import { RemotePopover, deviceLivenessText } from './RemotePopover'
 import { remoteGlyphState, remoteGlyphToneClass, remoteGlyphTooltip } from './remoteGlyph'
+import { ConfirmActionHost } from '../../actions/confirmAction'
 import { shortMachineName } from '../../remote/machineRowModel'
 import type { TailnetPresence } from './useTailnetPresence'
 import { useToastStore } from '../../../store/toastStore'
@@ -51,9 +52,8 @@ test('RemotePopover', async () => {
 
   // The bridge, with hooks a test can hold open or make fail.
   const bridge = {
-    revokeCalls: [] as string[],
-    revokeResolve: null as null | (() => void),
-    revokeFail: null as null | Error,
+    removeCalls: [] as Array<string[] | undefined>,
+    removeFail: null as null | Error,
     approveResult: { ok: true } as {
       ok: boolean
       code?: string
@@ -67,12 +67,9 @@ test('RemotePopover', async () => {
     forgetCalls: [] as string[],
   }
   ;(dom.window as unknown as { api: unknown }).api = {
-    tailnetRevokeDevice: (deviceId: string) => {
-      bridge.revokeCalls.push(deviceId)
-      if (bridge.revokeFail) return Promise.reject(bridge.revokeFail)
-      return new Promise<void>((resolve) => {
-        bridge.revokeResolve = resolve
-      })
+    tailnetForgetMachine: ({ deviceIds }: { deviceIds?: string[] }) => {
+      bridge.removeCalls.push(deviceIds)
+      return bridge.removeFail ? Promise.reject(bridge.removeFail) : Promise.resolve({})
     },
     tailnetApprovePairRequest: (id: string, scopes: string[], code: string) => {
       bridge.approveCalls.push({ id, scopes, code })
@@ -440,8 +437,8 @@ test('RemotePopover', async () => {
       assert.ok(connectedGlyph, 'the connected device is announced on its glyph')
       assert.match(connectedGlyph?.innerHTML ?? '', /--tone-good/, 'and the glyph is green')
       assert.ok(
-        buttonLabelled(mounted, /^Revoke BuildDog Android$/),
-        'a red X revokes the device — the word is in its name and tooltip',
+        buttonLabelled(mounted, /^Remove access for BuildDog Android$/),
+        'a red X removes its access — the words are in its name and tooltip',
       )
       // The card: the proven node and the declared name, each labelled.
       assert.match(markup, /sam-macbook-air/)
@@ -575,36 +572,40 @@ test('RemotePopover', async () => {
     unmount()
   })
 
-  run('Revoke is busy while pending, and a failure lands as an error toast', async () => {
-    act(() => {
-      useToastStore.setState({ toasts: [] })
-    })
-    bridge.revokeCalls.length = 0
-    const mounted = mount(popover(presence({ live: { revision: 1, devices: [device()] } })))
-    const revoke = buttonLabelled(mounted, /^Revoke/)
-    assert.ok(revoke && !revoke.disabled)
-    click(revoke)
-    assert.deepEqual(bridge.revokeCalls, ['d1'])
-    assert.ok(buttonLabelled(mounted, /^Revoke/)?.disabled, 'busy and disabled while main answers')
-    // A second click while pending must not fire a second revoke.
-    click(buttonLabelled(mounted, /^Revoke/))
-    assert.deepEqual(bridge.revokeCalls, ['d1'])
-    await act(async () => {
-      bridge.revokeResolve?.()
-      await Promise.resolve()
-    })
+  run('Remove access asks, naming the MCP clients that go too, and says why when it fails', async () => {
+    const paired = {
+      name: 'BuildDog Android',
+      scopes: [],
+      createdAt: new Date(0).toISOString(),
+      lastSeenAt: null,
+      lastPeerNode: null,
+      boundNode: 'nPhone',
+    }
+    const devices = [
+      { ...paired, id: 'd1', origin: { kind: 'code' as const, by: null } },
+      { ...paired, id: 'd2', name: 'pocket-client', origin: { kind: 'oauth' as const, by: 'pocket-client' } },
+      { ...paired, id: 'd3', name: 'editor', boundNode: 'nDesk', origin: { kind: 'oauth' as const, by: 'editor' } },
+    ]
+    const mounted = mount(
+      <>
+        {popover(presence({ status: status({ devices }), live: { revision: 1, devices: [device()] } }))}
+        <ConfirmActionHost />
+      </>,
+    )
+    const dialog = () => dom.window.document.body.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]')
+    click(buttonLabelled(mounted, /^Remove access for BuildDog Android$/))
+    assert.deepEqual(bridge.removeCalls, [], 'nothing before the answer')
+    assert.match(dialog()?.textContent ?? '', /The MCP client on it is signed out too: pocket-client\./)
+    assert.doesNotMatch(dialog()?.textContent ?? '', /editor/)
+    bridge.removeFail = new Error('IPC went away')
+    click(buttonNamed(dialog()!, /^Remove access$/))
     await flush()
-    assert.ok(buttonLabelled(mounted, /^Revoke/) && !buttonLabelled(mounted, /^Revoke/)?.disabled, 'idle again')
-    assert.equal(useToastStore.getState().toasts.length, 0, 'success is quiet — the push channel removes the row')
-
-    bridge.revokeFail = new Error('IPC went away')
-    click(buttonLabelled(mounted, /^Revoke/))
+    assert.deepEqual(bridge.removeCalls, [['d1']])
+    assert.match(dialog()?.textContent ?? '', /Couldn’t remove access for BuildDog Android/)
+    bridge.removeFail = null
+    click(buttonNamed(dialog()!, /^Try again$/))
     await flush()
-    const toast = useToastStore.getState().toasts[0]
-    assert.equal(toast?.tone, 'error')
-    assert.match(toast?.title ?? '', /Couldn’t revoke BuildDog Android/)
-    assert.equal(toast?.description, 'IPC went away')
-    bridge.revokeFail = null
+    assert.equal(dialog(), null, 'the question closes once it is done')
     unmount()
   })
 
@@ -680,7 +681,7 @@ test('RemotePopover', async () => {
     assert.match(toast?.title ?? '', /Sam’s MacBook Air disconnected/)
     assert.match(
       toast?.description ?? '',
-      /revoke “mini” in Settings › Remote access on that machine/,
+      /remove access for “mini” in Settings › Remote access on that machine/,
       'the grant over there is theirs to end',
     )
     unmount()

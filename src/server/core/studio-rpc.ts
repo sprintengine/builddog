@@ -257,14 +257,11 @@ export function createStudioRpc(
     tailnet: createStudioTailnetDomain(
       gateway,
       shares,
-      (deviceId) => {
-        // A revoke made here is written into the shared list by the tailnet node
-        // that the device is bound to, which every machine can match to its own
-        // pairing for the device, and told to every machine that is on.
-        const found = gateway.tailnetIntroductionOf(deviceId)
-        const node = found?.node?.stableNodeId
-        if (!node || !sharedPlaces) return
-        void sharedPlaces.record('revoke', node, { spread: true, name: found.device.name })
+      (node, name) => {
+        // A computer removed here is written into the shared list by its tailnet
+        // node, which every machine can match to its own pairing for it, and
+        // told to every machine that is on.
+        void sharedPlaces?.record('revoke', node, { spread: true, name })
       },
       kept?.removed,
     ),
@@ -516,8 +513,8 @@ function createDesktopHomeMachine(
 export function createStudioTailnetDomain(
   gateway: StudioGateway,
   shares: TailnetShareService,
-  /** Told before a device is revoked here, while it is still listed. */
-  beforeRevoke?: (deviceId: string) => void,
+  /** Told each computer that the person removes here, by its tailnet node. Never told of an MCP client, which goes alone. */
+  onComputerRemoved?: (node: string, name: string) => void,
   /** Where a machine that the person removes here is remembered, so that no introduction brings it back. */
   removedPlaces?: Pick<RemovedPlaces, 'remember'>,
 ): StudioTailnetDomain {
@@ -537,6 +534,25 @@ export function createStudioTailnetDomain(
     if (environmentId) void removedPlaces?.remember(environmentId)
     return result
   }
+  // Taking access away here. An MCP client goes alone: the computer that it
+  // signed in from may be paired as well, and that is not what was asked. A
+  // computer or a phone goes with everything on it, or a client that signed in
+  // from it would still be let in after the person had cut the computer off.
+  const revoke = (ids: readonly string[]): string[] => {
+    const gone = new Set<string>()
+    for (const id of ids) {
+      const found = gateway.tailnetIntroductionOf(id)
+      if (!found) continue
+      const node = found.device.origin.kind === 'oauth' ? null : found.node?.stableNodeId
+      gateway.revokeTailnetDevice(id)
+      gone.add(id)
+      if (!node) continue
+      // One made in this same millisecond is on the computer too.
+      for (const other of gateway.revokeTailnetNode(node, Date.now() + 1)) gone.add(other)
+      onComputerRemoved?.(node, found.device.name)
+    }
+    return [...gone]
+  }
   return {
     status: () => gateway.getTailnetStatus(),
     liveState: () => gateway.getTailnetLiveState(),
@@ -549,14 +565,19 @@ export function createStudioTailnetDomain(
     approvePairRequest: (input) => gateway.approveTailnetPairRequest({ ...input, via: 'window' }),
     denyPairRequest: (id, via) => gateway.denyTailnetPairRequest(id, via),
     revokeDevice: (id) => {
-      beforeRevoke?.(id)
-      return gateway.revokeTailnetDevice(id)
+      revoke([id])
+      return gateway.getTailnetStatus()
     },
     updateDeviceScopes: (id, scopes) => gateway.updateTailnetDeviceScopes(id, scopes),
-    // Forgetting a machine revokes the device that it holds here, as Revoke does.
-    forgetMachine: (input) => {
-      if (typeof input.deviceId === 'string') beforeRevoke?.(input.deviceId)
-      return removing(input.connectionId, () => gateway.forgetTailnetMachine(input))
+    // Forgetting a machine revokes the devices that it holds here, as Remove
+    // access does. Inbound first, so that nothing comes in through the pairing
+    // while its other half is ended.
+    forgetMachine: ({ deviceIds, connectionId }) => {
+      const revokedDeviceIds = revoke(deviceIds ?? [])
+      const { connections, forgottenConnectionId } = removing(connectionId, () =>
+        gateway.forgetTailnetMachine({ connectionId }),
+      )
+      return { connections, forgottenConnectionId, revokedDeviceIds, status: gateway.getTailnetStatus() }
     },
     resetMcpRegistrations: () => gateway.resetTailnetMcpRegistrations(),
     peers: () => gateway.listTailnetPeers(),

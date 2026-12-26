@@ -81,6 +81,12 @@ export type TailnetDevice = {
   lastSeenAt: string | null
   /** Tailscale node name resolved at the last request; null when whois was unavailable. */
   lastPeerNode: string | null
+  /**
+   * The stable id of the Tailscale node that the device is bound to: two
+   * devices with one id are on one computer, whatever it is called. Absent
+   * until its first call that whois can name binds it.
+   */
+  boundNode?: string
   origin: TailnetDeviceOrigin
   /**
    * When an MCP client's OAuth sign-in ends (origin `oauth`): 30 days after it
@@ -628,6 +634,8 @@ export type MeshForgetMachineResult = {
 }
 
 /** The same, plus the fresh listener status the inbound revoke produced. */
-export type TailnetForgetMachineResult = MeshForgetMachineResult & {
+export type TailnetForgetMachineResult = Omit<MeshForgetMachineResult, 'revokedDeviceId'> & {
+  /** Every device here that went with the machine, its MCP clients included. */
+  revokedDeviceIds: string[]
   status: TailnetRemoteStatus
 }

@@ -106,7 +106,11 @@ export function LocalMcpAccess() {
   const clients = useMcpHttpClients()
   return (
     <>
-      <AccessList title={appCopy.settings.accessList.mcpClients} sources={[clients]} />
+      <AccessList
+        title={appCopy.settings.accessList.mcpClients}
+        nobody={appCopy.settings.accessList.noMcpClients}
+        sources={[clients]}
+      />
       <ConnectMcpClient address={clients.address} />
     </>
   )

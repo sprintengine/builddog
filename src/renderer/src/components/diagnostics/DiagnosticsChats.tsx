@@ -3,6 +3,7 @@ import React from 'react'
 import { copy } from '../../../../shared/copy'
 import type { WorkspaceDiagnosticsRollup } from '../../utils/diagnostics/aggregateDiagnostics'
 import { formatBytes } from '../../utils/diagnostics/formatDiagnosticsReport'
+import type { RunningChat } from '../../utils/diagnostics/runningChats'
 import { chatsSummary } from '../../utils/diagnostics/tabSummaries'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../utils/relativeTime'
 import { EmptyState } from '../ui'
@@ -10,16 +11,6 @@ import { Table } from '../ui/Table'
 import { ROW_CLASS, Td, Th, Verdict, WarnMetric } from './diagnosticsParts'
 
 const words = copy.diagnostics.diagnosticsContent
-
-export type RunningChat = {
-  id: string
-  name: string
-  /** Null where this computer cannot say. */
-  memoryBytes: number | null
-  openedAt: number | null
-  /** What this window knows of the chat's terminals; null when it has none. */
-  terminals: WorkspaceDiagnosticsRollup | null
-}
 
 /** The chats that run something now, with the memory each one takes. */
 export function DiagnosticsChats({ chats, now }: { chats: RunningChat[]; now: number }) {

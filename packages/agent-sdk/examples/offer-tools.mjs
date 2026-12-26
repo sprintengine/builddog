@@ -1,7 +1,7 @@
 // Give Studio's agents tools that run in this program, then start a chat that
 // uses them.
 //
-// Pair the script once: Studio → Settings → Agents → Local apps → Pair an app,
+// Pair the script once: Studio → Settings → Remote access → Add → Pair an app,
 // with "Start chats" and "Give agents tools from this app". Then:
 //
 //   STUDIO_PAIRING_CODE=sepair_… node offer-tools.mjs <workspace id>

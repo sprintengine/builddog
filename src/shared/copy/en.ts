@@ -669,11 +669,13 @@ export const en = {
       takesASecond: 'This takes a few seconds.',
       notSmooth: 'The window isn’t drawing smoothly',
       smooth: 'The window is running smoothly',
-      noPauses: 'It hasn’t paused in the last minute.',
-      shortPauses: (count: number) =>
+      inTheLastMinute: 'in the last minute',
+      sinceYouOpenedThis: 'since you opened this',
+      noPauses: (since: string) => `It hasn’t paused ${since}.`,
+      shortPauses: (count: number, since: string) =>
         count === 1
-          ? 'It paused once in the last minute, too briefly to notice.'
-          : `It paused ${count} times in the last minute, each too briefly to notice.`,
+          ? `It paused once ${since}, too briefly to notice.`
+          : `It paused ${count} times ${since}, each too briefly to notice.`,
       chatsRunning: (count: number) => (count === 1 ? '1 chat is running' : `${count} chats are running`),
       chatsUse: (size: string) =>
         `Their agents and terminals use ${size} of memory. If you’re short of it, close the ones at the top.`,
@@ -723,6 +725,7 @@ export const en = {
       lately: 'Last 5 seconds',
       pauses: 'Pauses',
       lastMinute: 'Last minute',
+      sinceOpened: 'Since you opened this',
       longestPause: 'Longest pause',
       none: 'None',
       eachPicture: 'How long each frame took',
@@ -3921,7 +3924,7 @@ export const en = {
           theRequestBodyIsNot: 'The request body is not valid.',
           theRegistrationIsNotValid: 'The registration is not valid JSON.',
           thisBuildDogDoesNotAnswer2:
-            'That address doesn’t work for this BuildDog. Use the MCP URL from Settings › Remote access, and start the sign-in again from your MCP client.',
+            'That address doesn’t work for this BuildDog. Use the address for your other machines from Settings › Remote access, and start the sign-in again from your MCP client.',
         },
         // src/main/automation/tailnet/tailnet-oauth.ts
         tailnetOauth: {
@@ -11565,6 +11568,9 @@ export const en = {
       unpair: 'Unpair',
       unpairOf: (name: string) => `Unpair ${name}`,
       onlyYouReachIt: 'You can use it from here. It has no access to this computer.',
+      youReachIt: 'You can use it from here.',
+      onlyItsClientsReachHere: (count: number) =>
+        `You can use it from here. Only the MCP ${count === 1 ? 'client' : 'clients'} on it can use this computer.`,
       pair: 'Pair',
       scopesGrantedTo: (name: unknown) => `What ${name} can do here`,
       grantedScopes: 'What it can do here',
@@ -11668,24 +11674,32 @@ export const en = {
     // src/renderer/src/components/remote/scopePickerModel.ts
     scopePickerModel: {
       viewWorkspaces: 'View workspaces',
-      workspacesAgentsBranchesAndFiles: 'Workspaces, agents, branches and files.',
+      workspacesAgentsBranchesAndFiles: 'Workspaces, agents, branches and scheduled agents.',
       operateWorkspaces: 'Operate workspaces',
-      launchAgentsAndOpenWorkspaces: 'Launch agents and open workspaces.',
+      launchAgentsAndOpenWorkspaces: 'Add workspaces, and change and run scheduled agents.',
       viewConversations: 'View conversations',
       readChatTranscriptsToolDetails: 'Read chat transcripts, tool details and diffs.',
       operateConversations: 'Operate conversations',
-      sendMessagesStopTurnsAnswer: 'Send messages, stop agents, and answer approvals and questions.',
+      sendMessagesStopTurnsAnswer: 'Start chats, send messages, stop agents, and answer approvals and questions.',
       itCanReadChatsHere: 'It can read chats here but not send to them.',
       itCantSeeChatsHere: "It can't see chats here.",
       operateThisMachine: 'Operate this machine',
       canDoWhatYouCan: 'Can do everything here that you can, except manage who has access',
       can: (what: readonly string[]) =>
-        `Can ${what.length < 2 ? what.join('') : `${what.slice(0, -1).join(', ')} and ${what.at(-1)}`}`,
-      useYourChats: 'use your chats',
-      readYourChats: 'read your chats',
-      startAgents: 'start agents in your projects',
-      seeYourFiles: 'see your projects and files',
-      runCommands: 'run commands and change files',
+        `Can ${what.length < 2 ? what.join('') : `${what.slice(0, -1).join(', ')}, and ${what.at(-1)}`}`,
+      useYourChats: 'use your chats and extensions',
+      readYourChats: 'read your chats and extensions',
+      changeProjects: 'change your projects and scheduled agents',
+      seeProjects: 'see your projects and scheduled agents',
+      clientCanUseTheTools:
+        'Can use nearly every tool your agents have, so it can run commands and change files. It can’t manage who has access.',
+      clientStartsChats: 'start and move chats',
+      clientOpensPullRequests: 'open their pull requests',
+      clientSeesPullRequests: 'see your chats’ pull requests',
+      clientAddsWorkspaces: 'add workspaces',
+      clientOpensFiles: 'open files on your screen',
+      clientUsesExtensions: 'use your extensions’ tools',
+      clientSeesProjects: 'see your projects and agents',
       canDoNothingYet: 'Can’t do anything yet',
       runCommandsAndChangeFiles:
         'Run commands and change files, just as you can on this machine. This device can’t manage pairing.',
@@ -11695,10 +11709,13 @@ export const en = {
     // src/renderer/src/components/settings/AccessList.tsx
     accessList: {
       whoHasAccess: 'Who has access',
-      mcpClients: 'MCP clients',
+      mcpClients: 'MCP clients on this computer',
       add: 'Add',
       addAccess: 'Add access',
       onlyYou: 'Nobody but you',
+      noMcpClients: 'No MCP clients on this computer',
+      checking: 'Checking who has access…',
+      devices: 'Paired devices and their MCP clients',
       whatAddDoes: 'Add a phone, a computer, an app or an MCP client, and it shows here with what it may do.',
     },
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
@@ -12629,7 +12646,6 @@ export const en = {
       chatsUpTo: (ceiling: unknown) => `chats up to ${ceiling}`,
       waitingToPair: 'Waiting to pair',
       theCodeExpires: (expiresIn: unknown) => `the code expires ${expiresIn}`,
-      whenAScriptOrApp: 'Scripts and apps built with @builddog/agent-sdk show here once you pair them.',
       giveItToTheApp: 'Give this pairing code to the app. It works once, for ten minutes, and won’t be shown again.',
     },
     // src/renderer/src/components/settings/MachineGhRow.tsx
@@ -12733,7 +12749,7 @@ export const en = {
       whatItIs: 'For an MCP client that runs here and takes an address. Each one you add gets a token of its own.',
       addAClient: 'Add an MCP client on this computer',
       kind: 'MCP client on this computer',
-      may: 'Can use the same BuildDog tools as your agents',
+      may: 'Can use the same BuildDog tools as your agents: it can run commands, change files and let other devices in',
       client: 'Client name',
       cancel: 'Cancel',
       add: 'Add client',
@@ -12958,15 +12974,30 @@ export const en = {
       couldNotCancel: 'Couldn’t cancel the pairing code',
       couldNotPairByLink: 'Couldn’t pair with that link',
       pairing: 'Pairing…',
-      revokeMachineBody: (name: string, inbound: boolean, outbound: boolean) =>
+      revokeMachineBody: (
+        name: string,
+        inbound: { clients: readonly string[]; elsewhere: boolean } | null,
+        outbound: boolean,
+      ) =>
         [
           inbound ? `${name} can’t see or use this machine any more.` : null,
+          inbound && inbound.clients.length > 0
+            ? `${inbound.clients.length === 1 ? 'The MCP client on it is' : 'The MCP clients on it are'} signed out too: ${new Intl.ListFormat('en').format(inbound.clients)}.`
+            : null,
+          inbound?.elsewhere
+            ? 'Any other machines of yours cut it off as well, with the MCP clients on it, once they’re on.'
+            : null,
           outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
           'To undo this, pair again.',
         ]
           .filter(Boolean)
           .join(' '),
-      revokeClientBody: 'It’s signed out now, and can’t use your chats or workspaces until you let it sign in again.',
+      revokeClientBody:
+        'It’s signed out of this machine now, and can’t use it until you let it sign in again. Nothing else on its computer loses access.',
+      unpairTitle: (name: string) => `Unpair ${name}?`,
+      unpairing: 'Unpairing…',
+      couldNotUnpair: (name: string) => `Couldn’t unpair ${name}`,
+      unpaired: (name: string) => `${name} is unpaired`,
       cutOffEverywhere: (name: string) =>
         `Your other machines follow when they’re on. To cut it off everywhere at once, remove ${name} from your Tailscale network.`,
       couldNotChangeWhatMayDo: (name: string) => `Couldn’t change what ${name} can do`,
@@ -21186,14 +21217,12 @@ export const en = {
         notConnectedToTailscaleNothing: 'Connect to Tailscale to find machines',
         addAMachine: 'Add a machine…',
         remoteSettings: 'Remote settings',
-        couldNotRevoke: (deviceName: unknown) => `Couldn’t revoke ${deviceName}`,
         connected: 'Connected',
-        revokeMustPairAgain: (shortMachineName: unknown) => `Revoke ${shortMachineName} (must pair again)`,
-        revoke: (deviceName: unknown) => `Revoke ${deviceName}`,
+        removeAccessFor: (name: string) => `Remove access for ${name}…`,
         couldNotCheck: (name: unknown) => `Couldn’t check ${name}`,
         disconnected: (name: unknown) => `${name} disconnected`,
         revokeInThatMachineS: (deviceName: unknown) =>
-          `To end this device’s access, revoke “${deviceName}” in Settings › Remote access on that machine.`,
+          `To end this device’s access, remove access for “${deviceName}” in Settings › Remote access on that machine.`,
         couldNotDisconnect: (name: unknown) => `Couldn’t disconnect ${name}`,
         notConnectedToTailscale: 'Not connected to Tailscale',
         answering: 'Connected',

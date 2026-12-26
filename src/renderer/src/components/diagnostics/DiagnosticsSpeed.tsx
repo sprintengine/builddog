@@ -3,7 +3,7 @@ import React from 'react'
 import { copy } from '../../../../shared/copy'
 import type { FrameStatsSummary } from '../../utils/diagnostics/frameStatsStore'
 import type { LongTaskSummary } from '../../utils/diagnostics/longTaskStore'
-import { seconds, speedSummary } from '../../utils/diagnostics/tabSummaries'
+import { PAUSES_WINDOW_MS, seconds, speedSummary } from '../../utils/diagnostics/tabSummaries'
 import { Section, Tile, Tiles, Verdict } from './diagnosticsParts'
 import { Sparkline } from './Sparkline'
 
@@ -16,13 +16,17 @@ const FRAME_REACH_MS = [0, 66] as const
 export function DiagnosticsSpeed({
   frames,
   pauses,
+  watchedMs,
   durations,
 }: {
   frames: FrameStatsSummary
   pauses: LongTaskSummary
+  /** How long pauses have been watched for. */
+  watchedMs: number
   durations: number[]
 }) {
-  const summary = speedSummary(frames, pauses)
+  const summary = speedSummary(frames, pauses, watchedMs)
+  const lately = watchedMs >= PAUSES_WINDOW_MS ? words.lastMinute : words.sinceOpened
   return (
     <>
       <Verdict {...summary} />
@@ -33,11 +37,11 @@ export function DiagnosticsSpeed({
           note={words.whatIsSmooth}
         />
         <Tile label={words.slowPictures} value={`${frames.longFramePercent}%`} note={words.lately} />
-        <Tile label={words.pauses} value={String(pauses.count)} note={words.lastMinute} />
+        <Tile label={words.pauses} value={String(pauses.count)} note={lately} />
         <Tile
           label={words.longestPause}
           value={pauses.maxMs === null ? words.none : seconds(pauses.maxMs)}
-          note={words.lastMinute}
+          note={lately}
         />
       </Tiles>
       <Section title={words.eachPicture}>

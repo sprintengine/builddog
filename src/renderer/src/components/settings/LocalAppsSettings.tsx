@@ -10,16 +10,14 @@ import { accessApi } from '../../studio/access'
 import { formatRelativeMsAgo, relativeFromNow } from '../../utils/relativeTime'
 import { reportDone } from '../../utils/reportFailure'
 import { confirmRevoke } from '../actions/confirmRevoke'
-import { UnreadableRow } from '../actions/StateRows'
 import { useAction } from '../actions/useAction'
 import { useRead } from '../actions/useRead'
 import { Field, GhostButton, InlineNotice, Select } from '../ui'
 import { TerminalPromptGlyph } from '../ui/CodeBlockGlyphs'
 import { PRESET_CHIP_LABEL } from '../workspace/agentComposer/agentSpawnShared'
-import { AccessRow, RemoveAccessButton, type AccessSource } from './AccessList'
+import { AccessRow, RemoveAccessButton, accessRead, type AccessSource } from './AccessList'
 import { REACH_ITEMS, scopeWords } from './localAppsModel'
 import { PairAppDialog } from './PairAppDialog'
-import { SettingCard } from './SettingsAtoms'
 
 // Settings → Remote access: the applications on this machine paired with
 // Studio's owner socket (the Studio RPC that @builddog/agent-sdk speaks), for
@@ -86,16 +84,8 @@ export function useLocalApps(): AccessSource {
     return () => clearInterval(timer)
   }, [status?.offers.length])
 
-  if (!status)
-    return {
-      rows: [],
-      add: [],
-      beside: unreadable ? (
-        <SettingCard>
-          <UnreadableRow label={words.localApps} error={unreadable} reading={reading} onRetry={retry} />
-        </SettingCard>
-      ) : null,
-    }
+  const read = accessRead(words.localApps, { value: status, error: unreadable, reading, retry })
+  if (!status) return { read, rows: [], add: [] }
 
   // Pairing and revoking belong to the Studio serving the socket. Another one
   // on the same profile (a second dev build) would write the same store under
@@ -180,6 +170,7 @@ export function useLocalApps(): AccessSource {
   ))
 
   return {
+    read,
     rows: [...rows, ...offers],
     add: [
       {

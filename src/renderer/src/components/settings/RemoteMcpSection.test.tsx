@@ -138,7 +138,7 @@ test('a client that signed in says what it may do, where it is, when it ends, an
   )
   try {
     const text = host.querySelector('[data-mcp-client="tnd_oauth"]')?.textContent ?? ''
-    assert.match(text, /Can read your chats and see your projects and files/u)
+    assert.match(text, /Can see your chats’ pull requests, and see your projects and agents/u)
     assert.match(text, /on dev-macbook-air\.example\.ts\.net/u)
     assert.match(text, /2 permissions/u)
     assert.match(text, /Ends in 28 days/u)

@@ -5,7 +5,7 @@ import { relativeSeen } from '../../../../shared/tailnet-machines'
 import { CopyGlyphButton, GhostButton, LinkButton, OutlineButton, Popover, PrimaryButton } from '../ui'
 import { McpGlyph } from '../ui/CapabilityGlyphs'
 import { ScopePicker } from '../remote/ScopePicker'
-import { accessInWords } from '../remote/scopePickerModel'
+import { clientAccessInWords } from '../remote/scopePickerModel'
 import { AccessRow, RemoveAccessButton } from './AccessList'
 import { SettingsRow, SettingToggle } from './SettingsAtoms'
 import { mcpHttpsHelp, mcpUrlHelp, signInEnds } from './tailnetPanelModel'
@@ -138,7 +138,7 @@ export function McpClientRow({
       data-mcp-client={device.id}
       glyph={<McpGlyph className="size-icon-md" />}
       name={device.name}
-      may={accessInWords(device.scopes)}
+      may={clientAccessInWords(device.scopes)}
       facts={facts}
       actions={<RemoveAccessButton name={device.name} disabled={busy} onClick={onRevoke} />}
     />

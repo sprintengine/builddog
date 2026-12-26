@@ -102,7 +102,7 @@ function stub() {
     revokeDevice: () => did('revokeDevice', status()),
     updateDeviceScopes: () => did('updateDeviceScopes', status()),
     forgetMachine: () =>
-      did('forgetMachine', { connections: [], revokedDeviceId: null, forgottenConnectionId: null, status: status() }),
+      did('forgetMachine', { connections: [], revokedDeviceIds: [], forgottenConnectionId: null, status: status() }),
     resetMcpRegistrations: () => did('resetMcpRegistrations', status()),
     peers: async () => ({ tailscaleAvailable: true, unavailableReason: null, probedPort: 7777, peers: [] }),
     shares: async () => shares,
@@ -212,7 +212,7 @@ const CALLS: Record<keyof typeof STUDIO_TAILNET_METHODS, Record<string, unknown>
   'tailnet.denyPairRequest': { commandId: 't6', id: 'q1' },
   'tailnet.revokeDevice': { commandId: 't7', id: 'd1' },
   'tailnet.updateDeviceScopes': { commandId: 't8', id: 'd1', scopes: ['workspace:read'] },
-  'tailnet.forgetMachine': { commandId: 't9', deviceId: 'd1' },
+  'tailnet.forgetMachine': { commandId: 't9', deviceIds: ['d1'] },
   'tailnet.resetMcpRegistrations': { commandId: 't10' },
   'tailnet.peers': {},
   'tailnet.shares': {},
@@ -390,6 +390,66 @@ test('the server’s composition answers a window’s approval as the window’s
   await window.request('tailnet.denyPairRequest', { commandId: 'd1', id: 'q1' })
   await tab.request('tailnet.denyPairRequest', { commandId: 'd2', id: 'q1' })
   assert.deepEqual(declines, ['window', 'tool'])
+})
+
+test('removing an MCP client takes that client alone, and removing a computer everything on it', async () => {
+  const listed = [
+    { id: 'laptop', name: 'dev-macbook-air', kind: 'approval', node: 'nLaptop' },
+    { id: 'laptop-again', name: 'dev-macbook-air', kind: 'introduced', node: 'nLaptop' },
+    { id: 'editor', name: 'editor', kind: 'oauth', node: 'nLaptop' },
+    { id: 'cli', name: 'cli', kind: 'oauth', node: 'nLaptop' },
+    { id: 'phone', name: 'android-phone', kind: 'code', node: 'nPhone' },
+    { id: 'old', name: 'build-box', kind: 'unknown', node: null },
+  ]
+  let left = [...listed]
+  const told: string[][] = []
+  const forgot: unknown[] = []
+  const gateway = {
+    tailnetIntroductionOf: (id: string) => {
+      const found = left.find((device) => device.id === id)
+      return found
+        ? {
+            device: { id, name: found.name, origin: { kind: found.kind, by: null } },
+            node: found.node ? { stableNodeId: found.node, name: null, loginName: null } : null,
+          }
+        : null
+    },
+    revokeTailnetDevice: (id: string) => {
+      left = left.filter((device) => device.id !== id)
+    },
+    revokeTailnetNode: (node: string) => {
+      const gone = left.filter((device) => device.node === node)
+      left = left.filter((device) => device.node !== node)
+      return gone.map((device) => device.id)
+    },
+    forgetTailnetMachine: (input: unknown) => {
+      forgot.push(input)
+      return { connections: [], revokedDeviceId: null, forgottenConnectionId: null }
+    },
+    getTailnetStatus: () => ({ devices: left }),
+    mesh: () => ({ listConnections: () => [] }),
+  } as unknown as StudioGateway
+  const domain = createStudioTailnetDomain(gateway, {} as TailnetShareService, (node, name) => told.push([node, name]))
+  const ids = () => left.map((device) => device.id)
+
+  domain.revokeDevice('editor')
+  assert.deepEqual(ids(), ['laptop', 'laptop-again', 'cli', 'phone', 'old'], 'its computer and its neighbour stay')
+  assert.deepEqual(told, [], 'and no other machine is told to cut that computer off')
+
+  // One that no node is known of goes by itself.
+  assert.deepEqual(domain.forgetMachine({ deviceIds: ['old'] }).revokedDeviceIds, ['old'])
+  assert.deepEqual(told, [])
+
+  const gone = domain.forgetMachine({ deviceIds: ['laptop', 'laptop-again'], connectionId: 'c1' })
+  assert.deepEqual([...gone.revokedDeviceIds].sort(), ['cli', 'laptop', 'laptop-again'])
+  assert.deepEqual(ids(), ['phone'])
+  assert.deepEqual(gone.status.devices, left, 'the answer already shows them gone')
+  assert.deepEqual(told, [['nLaptop', 'dev-macbook-air']], 'the other machines are told once')
+  assert.deepEqual(forgot.at(-1), { connectionId: 'c1' })
+
+  left = [...listed]
+  domain.revokeDevice('laptop')
+  assert.deepEqual(ids(), ['phone', 'old'], 'the popover’s remove is the same')
 })
 
 test('with remote control switched off by a managed policy, a window is refused whatever turns it on, pairs or shares, and may still turn it off', async () => {
