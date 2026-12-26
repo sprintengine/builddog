@@ -270,7 +270,7 @@ test('a save that fails says so and keeps the edits in the editor', async () => 
   } finally {
     api.writefile = previousWrite
   }
-  assert.match(notice() ?? '', /aren’t saved yet/u)
+  assert.match(notice() ?? '', /aren’t saved yet[\s\S]*isn’t allowed to open that file/u, 'with the reason')
   assert.equal(editor.disposed, false, 'the editor stays open')
   assert.equal(unsavedMark(), true)
   // The way out is on the notice, and the toolbar's Save goes once it lands.

@@ -652,10 +652,11 @@ test('turning it off asks first when worktrees were kept for their ignored files
 
 test('settings that cannot be read are said so, not shown as saved defaults', async () => {
   Object.assign((window as unknown as { api: object }).api, {
-    getWorktreePoolSettings: () => Promise.reject(new Error('settings file unreadable')),
+    getWorktreePoolSettings: () => Promise.reject(new Error('The settings file is damaged.')),
   })
   await render()
   expect(host.querySelector('[role="combobox"][aria-label="Disk limit"]')).toBeNull()
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The settings file is damaged.')
   expect(button(host, 'Try again')).toBeTruthy()
 })
 
