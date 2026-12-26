@@ -96,9 +96,12 @@ export type GitApi = {
   unstageGitPaths(repoRoot: string, paths: string[]): Promise<GitCommandResult>
   revertGitPaths(repoRoot: string, paths: string[]): Promise<GitCommandResult>
   commitGitChanges(repoRoot: string, message: string): Promise<GitCommandResult>
-  pushGitBranch(repoRoot: string): Promise<GitCommandResult>
-  fetchGitRemotes(repoRoot: string): Promise<GitCommandResult>
-  pullGitBranchWithStash(repoRoot: string): Promise<GitCommandResult>
+  /** `actionId` names the push, fetch or pull for `stopGitAction`. */
+  pushGitBranch(repoRoot: string, actionId?: string): Promise<GitCommandResult>
+  fetchGitRemotes(repoRoot: string, actionId?: string): Promise<GitCommandResult>
+  pullGitBranchWithStash(repoRoot: string, actionId?: string): Promise<GitCommandResult>
+  /** False when the action has finished, or is past where it can be stopped. */
+  stopGitAction(repoRoot: string, actionId: string): Promise<boolean>
   switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult>
   mergeGitRef(repoRoot: string, ref: string): Promise<GitCommandResult>
   rebaseGitBranch(repoRoot: string, ontoRef: string): Promise<GitCommandResult>
@@ -249,9 +252,11 @@ export const gitApi: GitApi = {
   unstageGitPaths: (repoRoot, paths) => act('git.unstage', { repoRoot, paths }),
   revertGitPaths: (repoRoot, paths) => act('git.revertPaths', { repoRoot, paths }),
   commitGitChanges: (repoRoot, message) => act('git.commit', { repoRoot, message }),
-  pushGitBranch: (repoRoot) => act('git.push', { repoRoot }),
-  fetchGitRemotes: (repoRoot) => act('git.fetch', { repoRoot }),
-  pullGitBranchWithStash: (repoRoot) => act('git.pullWithStash', { repoRoot }),
+  pushGitBranch: (repoRoot, actionId) => act('git.push', { repoRoot, ...(actionId ? { actionId } : {}) }),
+  fetchGitRemotes: (repoRoot, actionId) => act('git.fetch', { repoRoot, ...(actionId ? { actionId } : {}) }),
+  pullGitBranchWithStash: (repoRoot, actionId) =>
+    act('git.pullWithStash', { repoRoot, ...(actionId ? { actionId } : {}) }),
+  stopGitAction: async (repoRoot, actionId) => (await act('git.stopAction', { repoRoot, actionId })).stopping,
   switchGitBranch: (repoRoot, branch) => act('git.switchBranch', { repoRoot, branch }),
   mergeGitRef: (repoRoot, ref) => act('git.mergeRef', { repoRoot, ref }),
   rebaseGitBranch: (repoRoot, onto) => act('git.rebase', { repoRoot, onto }),

@@ -520,6 +520,8 @@ export type GitCommandResult = {
    * says so in words rather than as git's exit status.
    */
   stoppedOnConflicts?: boolean
+  /** The person stopped it (`git.stopAction`) before it finished. */
+  stopped?: boolean
 }
 
 export type GitWorktreeEntry = {

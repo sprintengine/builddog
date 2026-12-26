@@ -87,6 +87,7 @@ import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { randomId } from '../../../../shared/random-id'
 import { usePaneFolder } from './agentChat/paneFolder'
 
 /** How long a success line stays under the panel before it clears. */
@@ -289,7 +290,8 @@ function resultMessage(result: GitCommandResult, fallback: string): GitPanelMess
 
   // Stopping on conflicts is what a conflicting merge does; the conflict state
   // below it carries Continue and Abort, so this is news, not an alarm.
-  if (result.stoppedOnConflicts && result.message) return { tone: 'neutral', text: result.message }
+  // Stopping at the person's own Stop is no alarm either.
+  if ((result.stoppedOnConflicts || result.stopped) && result.message) return { tone: 'neutral', text: result.message }
   return { tone: 'error', text: result.message || result.stderr.trim() || appCopy.panels.gitPanel.gitCommandFailed }
 }
 
@@ -405,6 +407,12 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     ),
   )
   const [busy, setBusy] = useState<string | null>(null)
+  // The push, fetch or pull under way, which the person may stop: it waits on
+  // a remote, a sign-in or the repository's own checks, and the pane is held
+  // until it ends.
+  const [stoppable, setStoppable] = useState<{ repoRoot: string; actionId: string; asked: boolean } | null>(null)
+  const stoppableRef = useRef(stoppable)
+  stoppableRef.current = stoppable
   const [activeView, setActiveView] = useState<GitPanelView>(() => initialGitPanelState?.activeView ?? 'changes')
   const dialog = useConfirmDialog()
   const refreshAllInFlightRef = useRef(false)
@@ -827,6 +835,47 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       return null
     } finally {
       setBusy(null)
+    }
+  }
+
+  const runRemoteAction = async (
+    label: string,
+    action: (repoRoot: string, actionId: string) => Promise<GitCommandResult>,
+    success: string,
+  ): Promise<GitCommandResult | null> => {
+    if (busy || !repoRoot) return null
+    const actionId = randomId()
+    setStoppable({ repoRoot, actionId, asked: false })
+    return runAction(
+      label,
+      async () => {
+        try {
+          return await action(repoRoot, actionId)
+        } finally {
+          setStoppable(null)
+        }
+      },
+      success,
+    )
+  }
+
+  const stopRemoteAction = async () => {
+    if (!stoppable || stoppable.asked) return
+    const { repoRoot: root, actionId } = stoppable
+    const running = () => stoppableRef.current?.actionId === actionId
+    setStoppable({ ...stoppable, asked: true })
+    setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.stopping })
+    try {
+      if (await gitApi.stopGitAction(root, actionId)) return
+      // Finished already, and its own result is about to say so; or a pull
+      // that is changing files, which is let finish.
+      if (!running()) return
+      setStoppable(null)
+      setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.tooLateToStop })
+    } catch (error) {
+      if (!running()) return
+      setStoppable({ repoRoot: root, actionId, asked: false })
+      setMessage({ tone: 'error', text: errorMessage(error) })
     }
   }
 
@@ -1562,9 +1611,9 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handlePush = async () => {
     if (!repoRoot) return
-    const result = await runAction(
+    const result = await runRemoteAction(
       appCopy.panels.gitPanel.pushing,
-      () => gitApi.pushGitBranch(repoRoot),
+      gitApi.pushGitBranch,
       appCopy.panels.gitPanel.pushingBranch,
     )
     if (result?.ok) setMessage({ tone: 'success', text: pushedCommitMessage(result) })
@@ -1572,18 +1621,18 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleFetch = async () => {
     if (!repoRoot) return
-    await runAction(
+    await runRemoteAction(
       appCopy.panels.gitPanel.fetching,
-      () => gitApi.fetchGitRemotes(repoRoot),
+      gitApi.fetchGitRemotes,
       appCopy.panels.gitPanel.fetchedRemotes,
     )
   }
 
   const handlePull = async () => {
     if (!repoRoot) return
-    await runAction(
+    await runRemoteAction(
       appCopy.panels.gitPanel.pulling,
-      () => gitApi.pullGitBranchWithStash(repoRoot),
+      gitApi.pullGitBranchWithStash,
       appCopy.panels.gitPanel.pulledBranchAndReappliedLocal,
     )
   }
@@ -2718,7 +2767,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         <div className="shrink-0 px-3 pb-3 pt-2">
           <div
             role={message.tone === 'error' ? 'alert' : 'status'}
-            className={`max-h-24 overflow-y-auto rounded-md px-2.5 py-2 text-micro [overflow-wrap:anywhere] ${
+            className={`flex max-h-24 items-start gap-2 overflow-y-auto rounded-md px-2.5 py-2 text-micro [overflow-wrap:anywhere] ${
               message.tone === 'error'
                 ? 'border border-[color:var(--tone-error)] bg-[color:var(--tone-error-soft)] text-[color:var(--tone-error)]'
                 : message.tone === 'success'
@@ -2726,7 +2775,13 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
                   : 'bg-[color:var(--bg-hover)] text-[color:var(--text-muted)]'
             }`}
           >
-            {message.text}
+            {/* A failed push carries git's own lines under the reason. */}
+            <span className="min-w-0 flex-1 whitespace-pre-wrap">{message.text}</span>
+            {stoppable ? (
+              <GhostButton size="xs" onClick={() => void stopRemoteAction()} disabled={stoppable.asked}>
+                {appCopy.panels.gitPanel.stop}
+              </GhostButton>
+            ) : null}
           </div>
         </div>
       ) : null}

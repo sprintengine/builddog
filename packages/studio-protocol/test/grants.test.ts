@@ -233,6 +233,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'git.push',
   'git.fetch',
   'git.pullWithStash',
+  'git.stopAction',
   // The worktrees agents run in.
   'git.pruneWorktrees',
   'git.unlockAgentWorktree',

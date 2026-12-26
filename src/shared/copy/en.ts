@@ -3435,7 +3435,12 @@ export const en = {
     // src/main/git-branch-actions.ts
     gitBranchActions: {
       pullFailedChangesStashed: (message: string | null) =>
-        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash. They weren't put back because the pull didn't finish.`,
+        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash, but they couldn't be put back cleanly. Find them under Stashes.`,
+      pullStoppedOnConflictsChangesStashed: (message: string | null) =>
+        `${message ?? 'The merge stopped on conflicts.'}\n\nYour uncommitted changes are safe in the Git stash. Once the conflicts are resolved, put them back from Stashes.`,
+      pushStopped: 'Push stopped. If it had already reached the remote, Fetch will show it.',
+      fetchStopped: 'Fetch stopped.',
+      pullStopped: 'Pull stopped. Your files haven’t changed.',
       stashReapplyDidNotFinish: (message: string | null) =>
         `${message ?? 'Git reapplied the stash with conflicts.'}\n\nThe pull finished, but your stashed changes couldn't be put back cleanly. Resolve any conflicts in your files. If there are conflicts, Git also keeps your changes in the stash.`,
       refNamesCannotStartWithDash: (kind: 'branch' | 'tag') =>
@@ -4507,6 +4512,26 @@ export const en = {
       gitExitedWithCode: (code: unknown) => `git exited with code ${code}.`,
       gitWasStopped: 'git was stopped.',
       gitCommandFailed: 'Git command failed.',
+    },
+    // src/main/git-remote-failure.ts
+    gitRemoteFailure: {
+      remoteHasNewerCommits: 'The remote has commits that you don’t have yet. Pull first, then push again.',
+      branchIsProtected:
+        'This branch is protected on the remote, so you can’t push to it directly. Push to another branch and open a pull request.',
+      remoteRefused: 'The remote refused this push. Its reason is below.',
+      unknownHost:
+        'This computer hasn’t connected to that server before, or the server’s key has changed. Run git fetch once in a terminal to check the key, then try again.',
+      notAllowed: (pushing: boolean) =>
+        `The account that Git is signed in with here isn’t allowed to ${pushing ? 'push to' : 'read'} this repository. Sign in with another account, or ask its owner for access.`,
+      signIn:
+        'Git couldn’t sign in to the remote. Sign in on the computer this repository is on (for GitHub, run gh auth login in a terminal), then try again.',
+      notFound:
+        'The remote has no such repository, or the account that Git is signed in with here can’t see it. Check its address, or sign in with another account.',
+      noRemote:
+        'This repository has no remote to talk to. Add one in a terminal with git remote add origin, followed by its address.',
+      unreachable: 'Couldn’t reach the remote. Check your connection, then try again.',
+      hookRefused:
+        'A check that this repository runs before each push refused it. Fix what it says below, then push again.',
     },
     // src/main/git-worktree-list.ts
     gitWorktreeList: {
@@ -8599,6 +8624,9 @@ export const en = {
     },
     // src/renderer/src/components/panels/GitPanel.tsx
     gitPanel: {
+      stop: 'Stop',
+      stopping: 'Stopping…',
+      tooLateToStop: 'It’s too late to stop: Git is already updating your files. It will finish in a moment.',
       missing: 'Missing',
       prunable: 'Prunable',
       locked: 'Locked',

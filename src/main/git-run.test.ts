@@ -309,3 +309,13 @@ test("a Claude chat on This PC in a distribution's folder starts with that folde
   assert.equal(env.GIT_CONFIG_VALUE_0, '%(prefix)///wsl.localhost/Ubuntu/home/dev/app')
   assert.equal(claudeLocalChildEnv({ PATH: '/usr/bin' }, null, '/Users/dev/app', 'darwin').GIT_CONFIG_COUNT, undefined)
 })
+
+test.skipIf(process.platform === 'win32')('a git that misses its deadline is ended with what it started', async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'builddog-git-group-'))
+  await runGitCommand(repo, ['init', '-q'])
+  // An alias is a shell under git, as a hook or a transport helper is.
+  const started = Date.now()
+  const result = await runGitCommand(repo, ['-c', 'alias.hang=!sleep 20 & wait', 'hang'], undefined, { timeoutMs: 300 })
+  assert.equal(result.timedOut, true)
+  assert.ok(Date.now() - started < 10_000, 'the answer does not wait for the shell it left')
+})

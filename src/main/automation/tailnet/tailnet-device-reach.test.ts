@@ -643,6 +643,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'git.push',
           'git.fetch',
           'git.pullWithStash',
+          'git.stopAction',
           'git.switchBranch',
           'git.mergeRef',
           'git.rebase',
