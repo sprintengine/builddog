@@ -63,7 +63,7 @@ export const en = {
     close: 'Close',
     checkAgain: 'Check again',
     checking: 'Checking…',
-    couldNotRead: 'Couldn’t read this setting.',
+    couldNotRead: 'Couldn’t load this.',
     revoke: 'Revoke',
     revoking: 'Revoking…',
     revokeTitle: (name: string) => `Revoke access for ${name}?`,
@@ -933,7 +933,6 @@ export const en = {
       turnOn: 'Turn on',
       working: 'Working',
       finishSigningIn: 'Go to your browser to finish signing in.',
-      thatDidNotWork: 'That didn’t work.',
       useServer: (name: unknown) => `Use ${name}`,
     },
     // src/renderer/src/components/extensions/McpServerForm.tsx
@@ -12310,7 +12309,6 @@ export const en = {
       pasteIntoItsSettings:
         'Paste this into the client’s MCP settings. It holds the address and a token that works only for this client. You won’t see the token again.',
       copyTheSettings: 'Copy',
-      address: 'Address',
       copyTheAddress: 'Copy the address',
       makeANewMCPURL: 'Make a new MCP URL in the desktop app, or on the server with',
       studioServerMcpTokenName: 'studio-server mcp-token --name <client>',
@@ -12573,7 +12571,7 @@ export const en = {
       clear: 'Clear log…',
       clearTitle: 'Clear the log?',
       clearBody: (count: number) =>
-        `${count === 1 ? 'Its 1 entry goes' : `All ${count} entries go`} for good. The log files on disk stay.`,
+        `${count === 1 ? 'Its 1 entry goes' : `Its ${count} entries go`} for good. The log files on disk stay.`,
       clearConfirm: 'Clear log',
       clearing: 'Clearing…',
       couldNotClear: 'Couldn’t clear the log',
@@ -12904,8 +12902,6 @@ export const en = {
       approved: 'Approved',
       noSpecialAccess: 'No special access.',
       details: 'Details',
-      turnOff: 'Turn off',
-      turnOn: 'Turn on',
       reviewAndApprove: 'Review and approve',
       copyId: 'Copy id',
       uninstall: 'Uninstall',

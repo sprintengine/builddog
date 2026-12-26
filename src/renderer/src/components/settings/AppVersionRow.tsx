@@ -201,8 +201,10 @@ export function AppVersionRow({
  * version of the server that it is open on, once that server has said it.
  */
 export function ServerVersionRow(): React.JSX.Element | null {
-  const version = useEnvironments().find((entry) => entry.routes.some((route) => route.kind === 'local'))?.descriptor
-    ?.serverVersion
+  const own = useEnvironments().find(
+    (entry) => entry.routes.some((route) => route.kind === 'local'), // chat-locality-allow: the version of the tab's own server
+  )
+  const version = own?.descriptor?.serverVersion
   if (!version) return null
   return <SettingRow label={copy.settings.appVersionRow.serverVersion}>{version}</SettingRow>
 }

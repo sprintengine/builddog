@@ -15,10 +15,12 @@ export const NOT_PICTURED = {
     'Its dialog opens for a skills plugin in the signed index, and the index that we publish lists agent CLIs only.',
   'component:WorkspaceManager':
     'It draws only a dialog given to registerModalSurface, and nothing in the app calls that.',
+  'component:MachineDiagnosticsDialog': NO_MACHINE,
   'menu:MachineRow': NO_MACHINE,
   'menu:MachineMarkPicker': NO_MACHINE,
   'menu:MachineScopePicker': NO_MACHINE,
   'menu:RemoteProjectPicker': NO_MACHINE,
+  'menu:RemoteTailnetSettingsTab': 'Pairing waits for Tailscale, and the walk’s computer does not run it.',
   'menu:RemoteMcpSection': 'It lists clients that signed in over the tailnet, and the walk has no real one.',
   'menu:ContainerChip': 'It is drawn once a chat has a container, which takes minutes to make.',
   'menu:ResidentRoutines': NO_COMPUTER,

@@ -36,6 +36,7 @@ import {
   PrimaryButton,
   Select,
   type SelectItem,
+  Tooltip,
 } from '../ui'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle, SettingToggle } from './SettingsAtoms'
 
@@ -426,18 +427,19 @@ function NewTermRow({ onAdd }: { onAdd: (entry: SpeechDictionaryEntry) => void }
         }}
       />
       {/* At the end of the row, where the rows above have their remove button. */}
-      <IconButton
-        aria-label={words.add}
-        title={words.add}
-        size="sm"
-        disabled={!term.trim()}
-        onClick={() => {
-          commit()
-          termField.current?.focus()
-        }}
-      >
-        <ComposerPlusGlyph className="icon-sm" />
-      </IconButton>
+      <Tooltip content={words.add}>
+        <IconButton
+          aria-label={words.add}
+          size="sm"
+          disabled={!term.trim()}
+          onClick={() => {
+            commit()
+            termField.current?.focus()
+          }}
+        >
+          <ComposerPlusGlyph className="icon-sm" />
+        </IconButton>
+      </Tooltip>
     </li>
   )
 }

@@ -574,6 +574,8 @@ function KeybindingCell({
         size="sm"
         align="end"
         armed={recording}
+        // The window's own shortcuts let go of the keys meanwhile (keyTargetGate.ts).
+        data-records-keys={recording ? '' : undefined}
         aria-pressed={recording}
         aria-describedby={recording ? liveId : undefined}
         aria-label={

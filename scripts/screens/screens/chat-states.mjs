@@ -69,7 +69,7 @@ const optionsPage = (name, item, until) => ({
 const withClaude = {
   engine: 'Claude Code',
   before: (ui) => useClaudeCommand(ui, STAND_IN_CLAUDE, STAND_IN_CLAUDE),
-  after: (ui) => useClaudeCommand(ui, 'claude', 'find claude on PATH'),
+  after: (ui) => useClaudeCommand(ui, 'claude', 'Couldn’t find claude'),
 }
 
 const PLAN_MESSAGE = '!plan the start offsets'

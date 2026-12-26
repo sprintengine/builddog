@@ -48,7 +48,11 @@ export function RemoteMcpSection({
     <section className="space-y-2">
       <SettingsSectionTitle count={clients.length}>{copy.settings.remoteMcpSection.mCPClients}</SettingsSectionTitle>
       <SettingCard>
-        <SettingsRow label={copy.settings.remoteMcpSection.mCPURL} help={mcpUrlHelp(mcp) ?? undefined} stacked>
+        <SettingsRow
+          label={copy.settings.remoteMcpSection.mCPURL}
+          help={mcpUrlHelp(mcp) ?? undefined}
+          stacked={Boolean(url)}
+        >
           {url ? (
             <div className="flex min-w-0 items-center gap-1.5">
               <code className="min-w-0 flex-1 select-all truncate font-mono text-meta text-[color:var(--text-default)]">

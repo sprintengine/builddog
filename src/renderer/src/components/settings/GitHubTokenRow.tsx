@@ -182,7 +182,11 @@ export function GitHubTokenRow() {
           {failure.text}
         </p>
       ) : null}
-      {inputVisible ? <LinkButton onClick={() => openLink(NEW_TOKEN_PAGE)}>{words.createAToken}</LinkButton> : null}
+      {inputVisible ? (
+        <div className="px-3">
+          <LinkButton onClick={() => openLink(NEW_TOKEN_PAGE)}>{words.createAToken}</LinkButton>
+        </div>
+      ) : null}
 
       {/* The cadence, said where the token that decides it lives, and only when
           it is slower than hourly: on the API fallback, without a token, plugin

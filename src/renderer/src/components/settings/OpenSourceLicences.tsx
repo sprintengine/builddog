@@ -51,7 +51,7 @@ export function packageNotices(text: string): PackageNotice[] {
           name,
           version,
           // What a package says instead of naming a licence: its own terms are in the notice.
-          licence: /^SEE LICENSE/u.test(licence) ? words.ownTerms : licence,
+          licence: licence.startsWith('SEE LICENSE') ? words.ownTerms : licence,
           text: part.slice(part.indexOf('\n') + 1).trim(),
         },
       ]
@@ -120,7 +120,7 @@ function OpenSourceLicencesDialog({ onClose }: { onClose: () => void }): React.J
                     <span className="ml-auto shrink-0 text-[color:var(--text-muted)]">{each.licence}</span>
                   </RowButton>
                   {open ? (
-                    <pre className="mb-2 ml-7 whitespace-pre-wrap break-words font-mono text-meta text-[color:var(--text-muted)]">
+                    <pre className="mb-2 ml-6 whitespace-pre-wrap break-words font-mono text-meta text-[color:var(--text-muted)]">
                       {each.text}
                     </pre>
                   ) : null}

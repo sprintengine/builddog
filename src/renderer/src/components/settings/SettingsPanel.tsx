@@ -761,7 +761,9 @@ export default function SettingsPanel({
       const slash = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey
       if (!find && !slash) return
       if (event.target.closest('[aria-modal="true"]')) return
-      if (slash && event.target.closest('input, textarea, select, [contenteditable]')) return
+      // not-copy: a selector.
+      const typing = event.target.closest('input, textarea, select, [contenteditable]')
+      if (slash && typing) return
       const field = searchFieldRef.current?.querySelector('input')
       if (!field) return
       event.preventDefault()

@@ -5,6 +5,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { isShortcutRecorderTarget } from '../../commands/keyTargetGate'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import { KeyboardShortcutsTab } from './KeyboardShortcutsTab'
@@ -69,4 +70,10 @@ test('another key joins the ones a command has, and a new one replaces only the 
 
   await record(/^Change F9 for Open settings$/, { key: 'F10' })
   expect(keybindings().overrides['app.settings.open']).toEqual([first, 'f10'])
+})
+
+test('the window lets go of the keys only while a row records', async () => {
+  expect(isShortcutRecorderTarget(button('Change the Open settings shortcut'))).toBe(false)
+  await press('Change the Open settings shortcut')
+  expect(isShortcutRecorderTarget(button(/^Recording/))).toBe(true)
 })

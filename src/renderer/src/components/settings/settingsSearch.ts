@@ -332,6 +332,7 @@ function rowOf(start: HTMLElement, root: HTMLElement): HTMLElement {
   return row
 }
 
+// not-copy: a selector.
 const CONTROLS = 'button, input, select, textarea, a[href], [tabindex="0"]'
 
 /**

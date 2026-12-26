@@ -178,6 +178,15 @@ export function shellTakesChordFrom(
 }
 
 /**
+ * Whether the press goes to a shortcut that is being recorded. The recorder
+ * has to hear every key, and first of all the ones that a command holds: with
+ * ⌘K taken here, recording it opened the palette instead.
+ */
+export function isShortcutRecorderTarget(target: EventTarget | null | undefined): boolean {
+  return target instanceof Element && target.closest('[data-records-keys]') !== null
+}
+
+/**
  * What the shell does with a press that matched a command: runs it, leaves the
  * key to the surface it was pressed in, or swallows it.
  *
