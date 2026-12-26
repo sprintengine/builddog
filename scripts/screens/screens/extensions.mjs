@@ -12,11 +12,11 @@ async function addRepository(ui) {
   // Installing is offered for the project of the chat that is open.
   await ui.openChat('reply')
   await ui.click('Extensions')
-  await ui.click('Browse catalogue')
+  await ui.click('Browse plugins and skills')
   await ui.click('Add source')
   await ui.page.getByRole('menuitem', { name: 'Add skill source from GitHub…' }).click()
   const form = dialog(ui, 'Add a source from a git repository')
-  await form.getByRole('textbox', { name: 'Repository' }).fill(PLUGIN_REPOSITORY)
+  await form.getByRole('textbox', { name: 'Repository address' }).fill(PLUGIN_REPOSITORY)
   await form.getByRole('button', { name: 'Add', exact: true }).click()
   await ui.waitFor(form.getByRole('button', { name: 'Done' }))
 }

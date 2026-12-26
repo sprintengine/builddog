@@ -564,7 +564,7 @@ test('extensionsCatalogue', async () => {
     // ── The three views are one page ────────────────────────────────────────────
 
     await run('Plugins names itself on the chrome row and its search reads every source', () => {
-      assert.equal(title(), 'Plugins')
+      assert.equal(title(), 'Extensions›Plugins')
       const search = container.querySelector('input[type="search"]')
       assert.ok(search, 'the search field is in the bar, beside the name')
       assert.equal(
@@ -871,7 +871,7 @@ test('extensionsCatalogue', async () => {
     await openView('skills')
 
     await run('Skills is the same page, and its tab row is the same tab row', () => {
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.deepEqual(tabNames(), ['Installed', 'BuildDog', 'acme/skills', 'acme/hub'])
       assert.ok(container.querySelector('button[aria-label="Add source"]'), 'the plus is here too')
     })
@@ -1030,7 +1030,7 @@ test('extensionsCatalogue', async () => {
 
     await run('and a switch between Plugins and Skills', async () => {
       await openView('skills')
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.equal(searchInput().value, 'read one')
       assert.ok(text().includes('Nothing matches “read one”'), 'the Skills view searched every source for it')
       assert.ok(text().includes('Searched all 3 sources'))
@@ -1099,7 +1099,7 @@ test('extensionsCatalogue', async () => {
         dispatchExtensionsSurfaceTarget({ view: 'plugins', sourceId: HUB_SOURCE.id, pluginId: 'read-one' })
       })
       await settle()
-      assert.equal(title(), 'Plugins')
+      assert.equal(title(), 'Extensions›Plugins')
       assert.equal(tabNamed('acme/hub')?.getAttribute('aria-selected'), 'true')
       assert.equal(searchInput().value, '', 'a link that names a place clears the search standing in front of it')
       assert.equal(dialog()?.querySelector('#plugin-detail-title')?.textContent, 'Read one')
@@ -1134,7 +1134,7 @@ test('extensionsCatalogue', async () => {
         dispatchExtensionsSurfaceTarget({ view: 'skills', sourceId: 'github:gone/gone', skillId: 'skills/x' })
       })
       await settle()
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.equal(dialog(), null)
       assert.ok(text().includes('isn’t in your list any more'))
       assert.ok(

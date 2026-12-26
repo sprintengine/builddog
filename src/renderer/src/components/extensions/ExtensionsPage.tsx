@@ -59,7 +59,7 @@ import { extensionsFailed } from './extensionsFailed'
 // replaces the Extensions drawer, the Extensions home and the catalogue
 // pop-up with one page:
 //
-//   - a search field, and Browse catalogue beside it, which opens the plugins
+//   - a search field, and Browse plugins and skills beside it, which opens the plugins
 //     and skills catalogue in the same main area;
 //   - five filters: All, Extensions, Plugins, MCP servers, Skills;
 //   - what is installed, kind by kind: each extension with Open, each MCP
@@ -81,11 +81,12 @@ const FILTER_LABEL: Record<ExtensionsFilter, string> = {
   skills: copy.skills,
 }
 
-const EMPTY_LINE: Record<ExtensionsKind, string> = {
-  extensions: copy.noExtensions,
-  plugins: copy.noPlugins,
-  mcp: copy.noMcpServers,
-  skills: copy.noSkills,
+/** What each kind is, for a person who has none of it yet. */
+const ABOUT: Record<ExtensionsKind, string> = {
+  extensions: copy.aboutExtensions,
+  plugins: copy.aboutPlugins,
+  mcp: copy.aboutMcpServers,
+  skills: copy.aboutSkills,
 }
 
 const ROW_ICON_SIZE = 30
@@ -113,6 +114,7 @@ export default function ExtensionsPage(): JSX.Element {
   const setFilter = useWorkspaceStore((s) => s.setExtensionsPageFilter)
   const setQuery = useWorkspaceStore((s) => s.setExtensionsPageQuery)
   const openGlobalSurface = useWorkspaceStore((s) => s.openGlobalSurface)
+  const openSettings = useWorkspaceStore((s) => s.openSettingsOverlay)
   // The project on this machine that the plugins and skills are read in: the
   // chat beside the page, when it has a folder here.
   const hasProject = useWorkspaceStore((s) => Boolean(selectActiveWorkspace(s)?.folderPath))
@@ -131,7 +133,7 @@ export default function ExtensionsPage(): JSX.Element {
   )
 
   // The catalogue's own news (a source with updates, a skill that did not
-  // install) is read when the catalogue opens on it, so Browse catalogue is
+  // install) is read when the catalogue opens on it, so Browse plugins and skills is
   // where it is counted.
   const pluginNews = badges.plugins?.count ?? 0
   const skillNews = badges.skills?.count ?? 0
@@ -145,8 +147,33 @@ export default function ExtensionsPage(): JSX.Element {
     }
     openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
   }
-  const emptyLine = (kind: ExtensionsKind): string =>
-    kind === 'plugins' && !hasProject ? copy.noProjectForPlugins : EMPTY_LINE[kind]
+  // A kind with nothing in it says what it is, and has the way to get one beside it.
+  const emptySection = (kind: ExtensionsKind): JSX.Element => {
+    const needsProject = (kind === 'plugins' || kind === 'skills') && !hasProject
+    const browse =
+      kind === 'extensions'
+        ? { label: copy.browseExtensions, open: () => openSettings({ initialTab: 'modules' }) }
+        : kind === 'mcp'
+          ? null
+          : {
+              label: kind === 'plugins' ? copy.browsePlugins : copy.browseSkills,
+              open: () => openCatalogueAt({ view: CATALOGUE_VIEWS[kind] }, openGlobalSurface),
+            }
+    return (
+      <SettingCard>
+        <div className="flex items-center gap-4 px-4 py-3">
+          <p className="m-0 min-w-0 flex-1 text-meta text-[color:var(--text-muted)]">
+            {ABOUT[kind]} {needsProject ? copy.noProject : null}
+          </p>
+          {browse ? (
+            <OutlineButton size="sm" onClick={browse.open}>
+              {browse.label}
+            </OutlineButton>
+          ) : null}
+        </div>
+      </SettingCard>
+    )
+  }
 
   const sectionAction = (kind: ExtensionsKind): React.ReactNode => {
     if (kind === 'extensions') {
@@ -206,7 +233,7 @@ export default function ExtensionsPage(): JSX.Element {
                 onClick={() => setFilter(option)}
               >
                 {FILTER_LABEL[option]}
-                {option === 'all' ? null : (
+                {option === 'all' || view.counts[option] === 0 ? null : (
                   <span className="tabular-nums font-mono text-micro text-[color:var(--text-subtle)]">
                     {view.counts[option]}
                   </span>
@@ -224,7 +251,7 @@ export default function ExtensionsPage(): JSX.Element {
               <section key={section.kind} aria-label={FILTER_LABEL[section.kind]} className="space-y-2">
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    <ConnectorSectionHeading label={FILTER_LABEL[section.kind]} count={section.total} />
+                    <ConnectorSectionHeading label={FILTER_LABEL[section.kind]} count={section.total || undefined} />
                   </div>
                   {sectionAction(section.kind)}
                 </div>
@@ -241,10 +268,13 @@ export default function ExtensionsPage(): JSX.Element {
                       </li>
                     ))}
                   </SettingCard>
+                ) : query.trim() ? (
+                  // Said once, above, when nothing of any kind matches.
+                  view.nothingMatches ? null : (
+                    <p className="m-0 text-meta text-[color:var(--text-muted)]">{copy.nothingMatches(query.trim())}</p>
+                  )
                 ) : (
-                  <p className="m-0 text-meta text-[color:var(--text-muted)]">
-                    {query.trim() ? copy.nothingMatches(query.trim()) : emptyLine(section.kind)}
-                  </p>
+                  emptySection(section.kind)
                 )}
                 {section.more > 0 ? (
                   <LinkButton onClick={() => setFilter(section.kind)}>{copy.showAll(section.total)}</LinkButton>

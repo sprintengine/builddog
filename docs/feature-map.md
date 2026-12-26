@@ -2331,7 +2331,7 @@ command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.te
 
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
 search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
-Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
+Browse plugins and skills): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
 `extensionsPageModel.ts`, the page's and the catalogue's ids in
 `src/renderer/src/components/workspace/extensionsPage.ts`, the extension rows in `extensionDoorRows.ts`, their counts in
 `useExtensionsBadges.ts`; what a chat lends the page about its MCP servers in

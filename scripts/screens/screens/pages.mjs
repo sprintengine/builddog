@@ -120,7 +120,7 @@ export default [
     run: async (ui) => {
       await ui.home()
       await ui.click('Extensions')
-      await ui.click('Browse catalogue')
+      await ui.click('Browse plugins and skills')
       await ui.wait(1500)
     },
   },

@@ -1362,7 +1362,7 @@ export default function WorkspaceManager() {
   // door (globalSurface/surfaceBackNav.ts) — never NavHistory, which would walk
   // to wherever the operator happened to be before instead of out of the door.
   // A page that another page opened as part of itself (the catalogue, from
-  // the Extensions page's Browse catalogue) leaves for that page instead of
+  // the Extensions page's Browse plugins and skills) leaves for that page instead of
   // the chat. Which page the open one was opened from is tracked here, beside
   // the store, because only a change of page says it.
   const shownSurfaceRef = useRef<string | null>(activeGlobalSurface)

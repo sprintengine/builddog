@@ -4,7 +4,7 @@ import type { RegisteredGlobalSurface } from '../../modules/renderer-host'
 //
 // Extensions is one page in the main area. The rail's Extensions glyph opens
 // it, and the sidebar keeps the chats beside it. The page lists what is
-// installed under five filters, and its "Browse catalogue" opens the plugins
+// installed under five filters, and its "Browse plugins and skills" opens the plugins
 // and skills catalogue in the same main area. There is no drawer in the
 // sidebar any more and no landing page of tiles, and the catalogue is never a
 // pop-up.
@@ -21,7 +21,7 @@ import type { RegisteredGlobalSurface } from '../../modules/renderer-host'
 export const EXTENSIONS_PAGE_SURFACE_ID = 'extensions-home'
 
 /**
- * The plugins and skills catalogue, which the page's "Browse catalogue" opens.
+ * The plugins and skills catalogue, which the page's "Browse plugins and skills" opens.
  * The agent runtime module registers it, and it opens in the main area like
  * every other page (owner, 2026-12-03: no pop-up windows).
  */

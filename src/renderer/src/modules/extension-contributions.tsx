@@ -16,7 +16,7 @@ import { normalizeKeybinding } from '../commands/keybindings'
 import { keybindingProblem } from '../../../../packages/extension-sdk/src/extension-manifest'
 import { ExtensionSettingsForm } from '../components/extensions/ExtensionSettingsForm'
 import { ExtensionSurfaceMount } from '../components/extensions/ExtensionSurfaceMount'
-import { ExtensionDoorPage } from '../components/extensions/ExtensionDoorPage'
+import { ExtensionDoorPage, PlainDoorPage } from '../components/extensions/ExtensionDoorPage'
 import { JoinedFrameDoor } from '../components/extensions/JoinedFrameDoor'
 import { joinsFrameDoor } from './joined-frame-doors'
 import { GhostButton, IconButton, Tooltip } from '../components/ui'
@@ -345,7 +345,11 @@ function registerContributions(
               )
             }
           : function ExtensionDoor() {
-              return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
+              return (
+                <PlainDoorPage extensionName={extension.name} title={door.title}>
+                  <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
+                </PlainDoorPage>
+              )
             },
     })
   })
