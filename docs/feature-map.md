@@ -1153,6 +1153,8 @@ saved with its layout (`updateLayout` in `src/renderer/src/store/slices/layoutSl
 
 **Editor pane** (and `editor.open`): `src/renderer/src/components/panels/EditorPanel.tsx`,
 its right-click menu, which the editor window shares: `src/renderer/src/components/panels/editor/CodeEditorMenu.tsx`,
+a Markdown file drawn a part at a time, there, in the editor window and in a Document tab:
+`src/renderer/src/components/panels/editor/MarkdownPreview.tsx` and its test `src/renderer/src/components/panels/editor/MarkdownPreview.test.tsx`,
 `src/main/automation/editor-tools.ts`. Saving an open file, for ⌘S and before a file with unsaved edits pops out:
 `src/renderer/src/utils/editorFileSave.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
 `src/main/automation/editor-tools.test.ts`.

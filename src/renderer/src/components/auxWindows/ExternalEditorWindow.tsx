@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MonacoEditor from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
 import { detectLanguage } from '../../utils/files'
@@ -14,8 +14,7 @@ import type { EditorRange } from '../../../../shared/editor-reveal'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
 import { CodeEditorMenu, codeEditorMenuAt, type CodeEditorMenuAt } from '../panels/editor/CodeEditorMenu'
-import { renderMarkdown } from '../../utils/markdown'
-import { maskMarkdownFrontmatter } from '../../utils/markdownFrontmatter'
+import { MarkdownPreview, markdownPreviewParts, type MarkdownPreviewPart } from '../panels/editor/MarkdownPreview'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
 import { TITLE_BAR_HEIGHT, TRAFFIC_LIGHT_INSET } from '../workspace/AppTitleBar'
 import { WindowCloseButton } from '../workspace/WindowControls'
@@ -70,7 +69,6 @@ import { canOpenAnyFile, pickAnyFile } from '../../utils/openAnyFile'
 // Match EditorPanel: above this size the rendered preview is disabled and the
 // file falls back to the Monaco source view so a huge document can't hang the
 // markdown renderer.
-const MARKDOWN_PREVIEW_MAX_CHARS = 2 * 1024 * 1024
 
 // This window has no workspace shell, so its reveal landings share one key.
 const EXTERNAL_WINDOW_LANDING_SCOPE = 'external-editor'
@@ -357,9 +355,10 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   const activeBuffer = activePath ? buffers[activePath] : undefined
   const activeTextBuffer = activeBuffer && !activeBuffer.loading && activeBuffer.kind === 'text' ? activeBuffer : null
   const isMarkdown = activeTab ? detectLanguage(activeTab.name) === 'markdown' : false
-  const markdownPreviewTooLarge =
-    isMarkdown && !!activeTextBuffer && activeTextBuffer.value.length > MARKDOWN_PREVIEW_MAX_CHARS
-  const showPreview = isMarkdown && !!activeTextBuffer && markdownMode === 'preview' && !markdownPreviewTooLarge
+  const previewText = isMarkdown && markdownMode === 'preview' ? (activeTextBuffer?.value ?? null) : null
+  const previewParts = useMemo(() => (previewText === null ? null : markdownPreviewParts(previewText)), [previewText])
+  const markdownPreviewTooLarge = previewText !== null && previewParts === null
+  const showPreview = previewParts !== null
 
   // Land on the rendered preview each time a markdown file becomes active, so
   // opening one shows the formatted document rather than the last source view.
@@ -810,7 +809,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
             activeBuffer,
             activePath,
             setBuffers,
-            showPreview,
+            previewParts,
             monacoTheme,
             codeFontFamily,
             (editor) => {
@@ -860,7 +859,7 @@ function renderBody(
   buffer: FileBuffer | undefined,
   activePath: string | null,
   setBuffers: React.Dispatch<React.SetStateAction<Record<string, FileBuffer>>>,
-  showPreview: boolean,
+  previewParts: MarkdownPreviewPart[] | null,
   monacoTheme: 'vs' | 'vs-dark',
   codeFontFamily: string,
   onEditorMount?: (editor: Monaco.editor.IStandaloneCodeEditor) => void,
@@ -901,10 +900,12 @@ function renderBody(
       </div>
     )
   }
-  if (showPreview) {
+  if (previewParts) {
     return (
-      <div className="h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
-        <div className="mx-auto max-w-4xl">{renderMarkdown(maskMarkdownFrontmatter(buffer.value))}</div>
+      <div className="markdown-file-preview h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
+        <div className="mx-auto max-w-4xl">
+          <MarkdownPreview key={activePath} parts={previewParts} />
+        </div>
       </div>
     )
   }

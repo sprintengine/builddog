@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import type { WorkspacePaneTab } from '../../../../../../shared/workspace'
-import { renderMarkdown } from '../../../../utils/markdown'
-import { maskMarkdownFrontmatter } from '../../../../utils/markdownFrontmatter'
+import { MarkdownPreview, markdownPreviewParts } from '../../../panels/editor/MarkdownPreview'
 import { basename } from '../../../../utils/paths'
 import { CopyGlyphButton, InlineNotice, PanelHeader, Spinner } from '../../../ui'
 import { filesApi } from '../../../../studio/files'
@@ -16,8 +15,6 @@ import { copy } from '../../../../../../shared/copy'
 // The file is read again whenever the tab comes to the front. An agent's own
 // plan file moves on while it keeps planning, and the tab shows what is on
 // disk now rather than what was there when it opened.
-
-const MARKDOWN_PREVIEW_MAX_CHARS = 2 * 1024 * 1024
 
 type DocumentRead = { path: string; content: string } | { path: string; error: string }
 
@@ -49,6 +46,7 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
   const title = tab.title?.trim() || basename(path)
   const current = read?.path === path ? read : null
   const content = current && 'content' in current ? current.content : null
+  const parts = useMemo(() => (content === null ? null : markdownPreviewParts(content)), [content])
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-surface)]">
@@ -77,10 +75,13 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-6 [scrollbar-gutter:stable]">
+        <div
+          data-ground="surface"
+          className="markdown-file-preview min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-6 [scrollbar-gutter:stable]"
+        >
           <div className="mx-auto max-w-4xl">
-            {current.content.length <= MARKDOWN_PREVIEW_MAX_CHARS ? (
-              renderMarkdown(maskMarkdownFrontmatter(current.content))
+            {parts ? (
+              <MarkdownPreview key={path} parts={parts} />
             ) : (
               <pre className="whitespace-pre-wrap break-words font-mono text-body leading-5 text-[color:var(--text-default)]">
                 {current.content}

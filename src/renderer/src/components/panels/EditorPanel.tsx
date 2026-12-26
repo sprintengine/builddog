@@ -9,8 +9,7 @@ import { getGitEntry, normalizePathKey, useGitStatus } from '../../hooks/useGitS
 import { useAgentFileTrail } from './useAgentFileTrail'
 import { getGitLineChanges, type GitLineChange } from '../../utils/gitDiff'
 import { CodeEditorMenu, codeEditorMenuAt, type CodeEditorMenuAt } from './editor/CodeEditorMenu'
-import { renderMarkdown } from '../../utils/markdown'
-import { maskMarkdownFrontmatter } from '../../utils/markdownFrontmatter'
+import { MarkdownPreview, markdownPreviewParts } from './editor/MarkdownPreview'
 import { isImageFile } from '../../utils/files'
 import { basename, isPathOrChild, trimPath, workspaceRelativePath } from '../../utils/paths'
 import {
@@ -107,7 +106,6 @@ type MonacoApi = Parameters<OnMount>[1]
 const GIT_DECORATION_DEBOUNCE_MS = 200
 const GIT_DECORATION_MAX_CHARS = 600_000
 const GIT_DECORATION_MAX_LINES = 8_000
-const MARKDOWN_PREVIEW_MAX_CHARS = 2 * 1024 * 1024
 
 // What the editor's right-click menu needs to know, sampled at open time —
 // selection and tab count can both change while the menu is up.
@@ -224,8 +222,13 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   const unregisterEditorRef = useRef<(() => void) | null>(null)
   const pendingFocusRef = useRef<{ filePath?: string; line?: number; column?: number } | null>(null)
   const isMarkdown = activeFile?.language === 'markdown'
-  const markdownPreviewTooLarge = isMarkdown && activeContent.length > MARKDOWN_PREVIEW_MAX_CHARS
-  const showPreview = isMarkdown && markdownMode === 'preview' && !markdownPreviewTooLarge
+  const previewWanted = isMarkdown && markdownMode === 'preview'
+  const previewParts = useMemo(
+    () => (previewWanted ? markdownPreviewParts(activeContent) : null),
+    [activeContent, previewWanted],
+  )
+  const markdownPreviewTooLarge = previewWanted && previewParts === null
+  const showPreview = previewParts !== null
   const canRestoreMissingActiveFile = Boolean(
     filePath && !activeFile && folderPath && isPathOrChild(filePath, trimPath(folderPath)),
   )
@@ -243,17 +246,6 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
 
     return detailedLineChanges(gitBaseContent.content, activeContent)
   }, [activeContent, activeFile?.path, gitBaseContent, showPreview])
-  // The same element while the text and its line changes are, so a re-render
-  // for anything else (a git status refresh, a menu opening) does not parse
-  // and lay out the whole document again.
-  const markdownPreview = useMemo(
-    () =>
-      showPreview
-        ? renderMarkdown(maskMarkdownFrontmatter(activeContent), { lineChanges: previewGitLineChanges })
-        : null,
-    [activeContent, previewGitLineChanges, showPreview],
-  )
-
   useEffect(() => {
     if (filePath) setActiveFile(workspaceId, filePath)
   }, [filePath, setActiveFile, workspaceId])
@@ -875,8 +867,8 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
             {markdownModeToggle}
           </div>
         ) : null}
-        {showPreview ? (
-          <div className="h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
+        {previewParts ? (
+          <div className="markdown-file-preview h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
             {/* The mode toggle floats over this same `relative` box at `top-3`
                 and is a `size-control-xs` (26px) IconButton, so it occupies
                 y 12 → 38 — past the 32px `pt-8` inset the prose starts at. The
@@ -886,7 +878,9 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
                 tall. It reads from the same token the button's height does,
                 which is what keeps the two in step if the control ramp moves. */}
             <div aria-hidden="true" className="h-control-xs" />
-            <div className="max-w-4xl mx-auto">{markdownPreview}</div>
+            <div className="max-w-4xl mx-auto">
+              <MarkdownPreview key={activeFile.path} parts={previewParts} lineChanges={previewGitLineChanges} />
+            </div>
           </div>
         ) : (
           <div className="h-full" onContextMenu={openEditorContextMenu}>
