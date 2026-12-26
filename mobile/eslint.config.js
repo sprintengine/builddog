@@ -22,5 +22,12 @@ module.exports = defineConfig([
       ".grok/skills/**",
       ".opencode/skills/**",
     ],
-  }
+  },
+  {
+    // The pictures' walk drives a browser with the root package's Playwright
+    // (scripts/screens/run.mjs says to install both). The phone's own gate
+    // installs only the phone's packages, so it cannot find it there.
+    files: ["scripts/screens/**/*.mjs"],
+    rules: { "import/no-unresolved": ["error", { ignore: ["^playwright-core$"] }] },
+  },
 ]);
