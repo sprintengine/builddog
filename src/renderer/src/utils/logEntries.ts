@@ -36,6 +36,7 @@ const SOURCE_NAME: Record<DiagnosticSource, string> = {
   marketplace: copy.utils.logEntries.sourcePlugins,
   models: copy.utils.logEntries.sourceModels,
   module: copy.utils.logEntries.sourceExtension,
+  settings: copy.utils.logEntries.sourceSettings,
   terminal: copy.utils.logEntries.sourceTerminal,
   update: copy.utils.logEntries.sourceUpdates,
   workspace: copy.utils.logEntries.sourceChats,
@@ -74,6 +75,15 @@ export function logEntryCopyText(entry: DiagnosticLogEntry): string {
     .join('\n')
 }
 
+// Entries whose toast is already up, with a better answer on it than the log: a
+// setting that would not change offers Try again there. They are filed so that
+// the raw words can be found later, and not told a second time.
+const toldAlready = new Set<string>()
+
+export function markLogEntryTold(entryId: string): void {
+  toldAlready.add(entryId)
+}
+
 /** Every entry shown, newest first, a blank line apart. */
 export function logCopyAllText(entries: readonly DiagnosticLogEntry[]): string {
   return entries.map(logEntryCopyText).join('\n\n')
@@ -83,7 +93,7 @@ export function logCopyAllText(entries: readonly DiagnosticLogEntry[]): string {
  * The toast for a failure that just reached the log, or null when it needs
  * none. Only errors: a warning is something to read later, and the Log has it.
  *
- * Two errors stay quiet. One about an agent of the chat on screen, because
+ * Three errors stay quiet. One whose own toast is up (`markLogEntryTold`). One about an agent of the chat on screen, because
  * that chat already shows it where it happened (a turn that failed, a terminal
  * that exited), and a toast would say it twice. And a first message that never
  * reached its agent, which has a toast of its own that says where the message
@@ -106,6 +116,7 @@ export function failureToastFor(
 ): ShowToastInput | null {
   if (entry.level !== 'error') return null
   if (entry.returnedPrompt !== undefined) return null
+  if (toldAlready.delete(entry.id)) return null
   if (entry.agentId && entry.workspaceId && entry.workspaceId === context.onScreenWorkspaceId) return null
   const id = failureToastId(entry)
   return {

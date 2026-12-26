@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './assets/index.css'
+import { ConfirmActionHost } from './components/actions/confirmAction'
 import { ConfirmDialogProvider } from './components/ui'
 import { SshPromptDialogHost } from './components/environments/SshPromptDialog'
 import { DevFolderApprovalHost } from './components/settings/DevFolderApprovalHost'
@@ -176,7 +177,10 @@ function signalBootComplete(): void {
 function renderRoot(children: React.ReactNode): void {
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <RootErrorBoundary>
-      <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+      <ConfirmDialogProvider>
+        {children}
+        <ConfirmActionHost />
+      </ConfirmDialogProvider>
     </RootErrorBoundary>,
   )
 }

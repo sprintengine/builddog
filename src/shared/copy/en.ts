@@ -56,6 +56,15 @@ function namesOf(names: readonly string[], count: number): string {
 }
 
 export const en = {
+  // src/renderer/src/components/actions/
+  actions: {
+    tryAgain: 'Try again',
+    cancel: 'Cancel',
+    close: 'Close',
+    checkAgain: 'Check again',
+    checking: 'Checking…',
+    couldNotRead: 'Couldn’t read this setting.',
+  },
   appUpdate: {
     check: 'Check for updates',
     checking: 'Checking for updates…',
@@ -17964,6 +17973,7 @@ export const en = {
       sourceExtension: 'Extension',
       sourceTerminal: 'Terminal',
       sourceUpdates: 'Updates',
+      sourceSettings: 'Settings',
       sourceChats: 'Chats',
     },
     // src/renderer/src/utils/notificationActions.ts
@@ -18149,6 +18159,25 @@ export const en = {
         warning: 'Warning',
         caution: 'Caution',
       },
+    },
+    // src/renderer/src/utils/plainError.ts
+    plainError: {
+      certificate:
+        'This computer doesn’t trust the site’s certificate. A company network, a VPN or a security app can cause this.',
+      notFoundOnline: 'Couldn’t find the server. Check your internet connection and the address.',
+      offline: 'Couldn’t get online. Check your internet connection.',
+      unreachable: 'Couldn’t reach that machine. Check that it’s on and connected to the network.',
+      refused: 'Nothing answered there. It may be turned off or still starting.',
+      tookTooLong: 'It took too long to answer.',
+      dropped: 'The connection was cut off before it finished.',
+      signIn: 'The sign-in was refused. Sign in again, then try once more.',
+      notAllowed: 'BuildDog isn’t allowed to open that file or folder. Check its permissions.',
+      diskFull: 'The disk is full. Free up some space.',
+      portTaken: 'Another program is already using that port.',
+      missingFile: 'A file or folder it needs isn’t there.',
+      inUse: 'Another program is using that file.',
+      missingProgram: (name: string) => `BuildDog can’t find ${name}. Check that it’s installed.`,
+      unknown: 'Something went wrong.',
     },
     // src/renderer/src/utils/relativeTime.ts
     relativeTime: {
