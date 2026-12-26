@@ -595,3 +595,44 @@ test('an Enter pressed before the file search answers waits for it: it picks wha
     await menu.unmount()
   }
 })
+
+test('@ lists the files opened last and names each kind; with none it says how to find one, or that none match', async () => {
+  rows.chats = [
+    { key: 'chat:1', mark: { kind: 'chat' }, label: 'Fix login', markdown: '[@Fix login](x)' },
+  ] as ReferenceRow[]
+  const menu = await mountCommandPicker()
+  const { act } = await import('react')
+  Object.assign((menu.dom.window as unknown as { api: object }).api, {
+    cancelFileSearch: async () => undefined,
+    searchFiles: async () => ({
+      ok: true,
+      results: [],
+      truncated: false,
+      engine: 'ripgrep',
+      elapsedMs: 0,
+      resultCount: 0,
+    }),
+  })
+  const text = () => menu.dom.window.document.body.textContent ?? ''
+  try {
+    await menu.render('see @')
+    expect(text()).toContain('FilesType to find a file')
+    expect(text()).toContain('ChatsFix login')
+    expect(menu.options()).toHaveLength(1)
+
+    await menu.render('see @fix')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(text()).toContain('No matching files')
+    expect(text()).toContain('ChatsFix login')
+
+    rememberFileVisit('/Users/dev/project/src/main.ts', 50)
+    await menu.render('see @')
+    expect(menu.options().map((row) => row.textContent)).toEqual(['src/main.ts', 'Fix login'])
+    expect(text()).not.toContain('Type to find a file')
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onPickMention).toHaveBeenCalledWith({ path: 'src/main.ts', kind: 'file' }, { start: 4, end: 5 })
+  } finally {
+    await menu.unmount()
+    rows.chats = []
+  }
+})
