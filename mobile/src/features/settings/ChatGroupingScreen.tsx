@@ -1,7 +1,7 @@
 import { ScrollView } from "react-native";
 
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
-import { SettingsCard, SettingsChoice } from "../../components/SettingsRow";
+import { SettingsCard, SettingsGroupLabel, SettingsChoice } from "../../components/SettingsRow";
 import { space } from "../../theme/tokens";
 import {
   CHAT_GROUPING_LABEL,
@@ -63,6 +63,7 @@ export function ChatGroupingScreen({
   return (
     <ScreenFrame backLabel={copy.phone.settings.chatGroupingScreen.backToSettings} onBack={onBack} title={copy.phone.settings.chatGroupingScreen.chatList}>
       <ScrollView contentContainerStyle={contentStyle}>
+        <SettingsGroupLabel>{copy.phone.settings.chatGroupingScreen.order}</SettingsGroupLabel>
         <SettingsCard>
           {CHAT_GROUPINGS.map((option) => (
             <SettingsChoice
@@ -74,6 +75,7 @@ export function ChatGroupingScreen({
             />
           ))}
         </SettingsCard>
+        <SettingsGroupLabel>{copy.phone.settings.chatGroupingScreen.rowSize}</SettingsGroupLabel>
         <SettingsCard>
           {CHAT_ROW_STYLES.map((option) => (
             <SettingsChoice
@@ -86,6 +88,8 @@ export function ChatGroupingScreen({
           ))}
         </SettingsCard>
         {rowStyle === "line" ? (
+          <>
+          <SettingsGroupLabel>{copy.phone.settings.chatGroupingScreen.besideTheTitle}</SettingsGroupLabel>
           <SettingsCard>
             {CHAT_LINE_DETAILS.map((option) => (
               <SettingsChoice
@@ -97,6 +101,7 @@ export function ChatGroupingScreen({
               />
             ))}
           </SettingsCard>
+          </>
         ) : null}
       </ScrollView>
     </ScreenFrame>

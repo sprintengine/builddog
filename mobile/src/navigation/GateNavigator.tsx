@@ -23,7 +23,7 @@ const Stack = createNativeStackNavigator<GateStackParamList>();
  */
 export function GateNavigator() {
   const reducedMotion = useReducedMotion();
-  const { session, sessions, removeSession } = useSessionData();
+  const { session, sessions, removeSession, connectSession } = useSessionData();
 
   return (
     <Stack.Navigator screenOptions={stackScreenOptions(reducedMotion)}>
@@ -33,6 +33,7 @@ export function GateNavigator() {
         <Stack.Screen name="SessionStatus">
           {({ navigation }) => (
             <SessionStatusScreen
+              onRetry={() => connectSession(session)}
               desktopCount={sessions.length}
               onDisconnect={() => removeSession(session.deviceId)}
               // not-copy: this is a route name that the navigator matches, and no person reads it.

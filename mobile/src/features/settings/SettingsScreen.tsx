@@ -90,6 +90,8 @@ export function SettingsScreen({
   const contentStyle = useListContentStyle(space.sm);
   const refreshControl = useRefreshControl(onRefreshFleet, isFleetRefreshing);
   const { preference, resolvedTheme } = useThemePreference();
+  // A desktop that turned this phone away waits for the person: said here, not two screens in.
+  const needPairing = sessions.filter((session) => session.status === "revoked" || session.status === "stale").length;
   const chatList =
     chatRowStyle === "line"
       ? appCopy.phone.settings.settingsScreen.groupingOnOneLine(CHAT_GROUPING_LABEL[chatGrouping])
@@ -106,7 +108,12 @@ export function SettingsScreen({
             icon={<RemoteMachineGlyph size={iconSize.md} />}
             onPress={onOpenDesktops}
             title={appCopy.phone.settings.settingsScreen.pairedDesktops}
-            value={String(sessions.length)}
+            {...(needPairing
+              ? {
+                  value: appCopy.phone.settings.settingsScreen.needsPairing(needPairing, sessions.length),
+                  valueTone: "warn" as const,
+                }
+              : { value: String(sessions.length) })}
           />
           {onOpenWeb ? (
             <SettingsRow

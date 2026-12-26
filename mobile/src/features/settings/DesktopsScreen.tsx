@@ -1,12 +1,16 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import type { SharedPlaces } from "../../../../packages/studio-protocol/src/public";
 import type { MobileSession } from "../../api/types";
 import { Card, CardRow, StatusDot } from "../../components/Card";
+import { ConfirmSheet } from "../../components/ConfirmSheet";
+import { StateBlock } from "../../components/StateBlock";
+import { iconSize, RemoteMachineGlyph } from "../../components/glyphs";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { space, typography, type Theme } from "../../theme/tokens";
+import { space } from "../../theme/tokens";
 import { desktopStatus, desktopStatusDotTone, orderSessionsForFleet } from "../fleet/fleetLogic";
 import { copy } from "../../../../src/shared/copy";
 import { addedByWords, placeSentence, withAddedBy } from "../../../../src/shared/place-states";
@@ -55,11 +59,10 @@ export function DesktopsScreen({
   const places = phonePlaceViews(sharedPlaces, sessions);
   const learned = places.filter((view) => view.here.kind !== "known");
   const words = copy.phone.settings.desktopsScreen;
-  const askToForget = (place: { id: string; name: string }) =>
-    Alert.alert(words.forgetPlace(place.name), words.itLeavesEveryDevice, [
-      { text: words.cancel, style: "cancel" },
-      { text: words.forget, style: "destructive", onPress: () => onForgetPlace?.(place.id) },
-    ]);
+  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null);
+  // Kept while the sheet leaves, so that its question does not blank on the way out.
+  const asked = useRef(asking);
+  if (asking) asked.current = asking;
   const addedBy = (session: MobileSession) =>
     addedByWords(places.find((view) => view.place.id === session.environmentId));
 
@@ -67,9 +70,11 @@ export function DesktopsScreen({
     <ScreenFrame backLabel={copy.phone.settings.desktopsScreen.backToSettings} count={sessions.length} onBack={onBack} title={copy.phone.settings.desktopsScreen.pairedDesktops}>
       <ScrollView contentContainerStyle={contentStyle} refreshControl={refreshControl}>
         {ordered.length === 0 ? (
-          <Card>
-            <Text style={styles.notice}>{copy.phone.settings.desktopsScreen.noDesktopsArePairedWith}</Text>
-          </Card>
+          <StateBlock
+            icon={<RemoteMachineGlyph size={iconSize.md} />}
+            title={words.noDesktopsArePairedWith}
+            action={{ label: words.pairADesktop, onPress: onStartPairing }}
+          />
         ) : (
           <Card variant="list">
             {ordered.map((item, index) => {
@@ -102,33 +107,36 @@ export function DesktopsScreen({
                   key={view.place.id}
                   leading={<StatusDot tone="neutral" />}
                   meta={sentence}
-                  {...(onForgetPlace ? { onPress: () => askToForget(view.place) } : {})}
+                  {...(onForgetPlace ? { onPress: () => setAsking({ id: view.place.id, name: view.place.name }) } : {})}
                   title={view.place.name}
                 />
               );
             })}
           </Card>
         ) : null}
-        <View style={styles.action}>
-          <PrimaryButton
-            label={sessions.length > 0 ? copy.phone.settings.desktopsScreen.pairAnotherDesktop : copy.phone.settings.desktopsScreen.pairADesktop}
-            onPress={onStartPairing}
-            variant="secondary"
-          />
-        </View>
+        {ordered.length ? (
+          <View style={styles.action}>
+            <PrimaryButton label={words.pairAnotherDesktop} onPress={onStartPairing} variant="secondary" />
+          </View>
+        ) : null}
       </ScrollView>
+      <ConfirmSheet
+        body={words.itLeavesEveryDevice}
+        confirm={words.forget}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking) onForgetPlace?.(asking.id);
+          setAsking(null);
+        }}
+        title={words.forgetPlace(asked.current?.name ?? "")}
+        visible={asking !== null}
+      />
     </ScreenFrame>
   );
 }
 
-const createStyles = ({ colors }: Theme) =>
+const createStyles = () =>
   StyleSheet.create({
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      paddingVertical: space.sm,
-      textAlign: "center",
-    },
     action: {
       paddingTop: space.sm,
     },

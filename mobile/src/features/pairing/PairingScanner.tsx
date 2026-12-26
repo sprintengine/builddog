@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { haptics } from "../../components/haptics";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, type Theme, typography, fontWeight } from "../../theme/tokens";
@@ -90,6 +91,7 @@ export function PairingScanner({
           // ends the scan; anything else is said in the hint and the viewfinder
           // stays up, since it may be a code they did not mean to scan.
           if (!isPairingDeepLink(data)) {
+            if (!wrongCode) haptics.warning();
             setWrongCode(true);
             return;
           }

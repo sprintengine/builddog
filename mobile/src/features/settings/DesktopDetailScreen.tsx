@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { describePairingGrant } from "../../api/pairingGrant";
 import type { MobileSession } from "../../api/types";
 import { Card, StatusDot } from "../../components/Card";
+import { ConfirmSheet } from "../../components/ConfirmSheet";
+import { ChevronIcon, iconSize, PencilIcon } from "../../components/glyphs";
+import { SettingsGroupLabel } from "../../components/SettingsRow";
+import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
@@ -20,11 +24,9 @@ import { copy } from "../../../../src/shared/copy";
 /**
  * One paired desktop: the diagnostics, and the controls that end the pairing.
  *
- * This is where the old Settings root's first screen went. It is the same
- * information — endpoint, this phone's device id, last seen, protocol, scopes
- * — and the same three destructive actions; what changed is that they now sit
- * under the desktop they describe instead of greeting everyone who opens
- * Settings.
+ * How it stands and what can be done come first; the address, the version and
+ * the grant, which only a bug report needs, wait behind Details for support.
+ * Forgetting asks first: getting back needs a new code from the desktop.
  */
 export function DesktopDetailScreen({
   session,
@@ -50,6 +52,10 @@ export function DesktopDetailScreen({
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
+  const words = copy.phone.settings.desktopDetailScreen;
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
+  const handoff = useSheetHandoff();
 
   if (!session) {
     return (
@@ -65,6 +71,7 @@ export function DesktopDetailScreen({
 
   const status = desktopStatus(session);
   const isRevoked = sessionDisplayStatus(session) === "revoked";
+  const needsPairing = isRevoked || sessionDisplayStatus(session) === "stale";
 
   return (
     <ScreenFrame
@@ -80,27 +87,64 @@ export function DesktopDetailScreen({
       title={session.desktopName}
     >
       <ScrollView contentContainerStyle={contentStyle}>
+        {needsPairing ? (
+          <Card>
+            <View style={styles.again}>
+              <Text accessibilityRole="alert" style={styles.againText}>
+                {isRevoked ? words.removedThisPhone(session.desktopName) : words.sessionEnded(session.desktopName)}
+              </Text>
+              <PrimaryButton label={words.pairAgain} onPress={onStartPairing} />
+            </View>
+          </Card>
+        ) : null}
         <Card variant="list">
           <NameField name={session.desktopName} onRename={onRename} />
-          <Field label={copy.phone.settings.desktopDetailScreen.endpoint} mono value={session.baseUrl} />
-          <Field label={copy.phone.settings.desktopDetailScreen.lastSeen} value={formatTimestamp(session.lastSeenAt ?? session.pairedAt)} />
-          <Field label={copy.phone.settings.desktopDetailScreen.protocol} value={copy.phone.settings.desktopDetailScreen.protocolVersionAndScopes(STUDIO_PROTOCOL_VERSION, describePairingGrant(session))} />
-          <Field label={copy.phone.settings.desktopDetailScreen.storage} value={copy.phone.settings.desktopDetailScreen.encryptedOnThisDevice} />
+          <Field label={words.lastSeen} value={formatTimestamp(session.lastSeenAt ?? session.pairedAt)} />
+        </Card>
+        {!isActive && !needsPairing ? (
+          <PrimaryButton label={words.useThisDesktop} onPress={onSelect} variant="secondary" />
+        ) : null}
+
+        {!needsPairing ? <DesktopAgentSetup session={session} /> : null}
+        {!needsPairing ? <DesktopHomeMachine session={session} /> : null}
+        {!needsPairing ? <DesktopBrowserTabs session={session} /> : null}
+
+        <SettingsGroupLabel>{words.support}</SettingsGroupLabel>
+        <Card variant="list">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: detailsOpen }}
+            onPress={() => setDetailsOpen((open) => !open)}
+            style={({ pressed }) => [styles.disclosure, pressed ? styles.pressed : null]}
+          >
+            <Text style={styles.disclosureText}>{words.detailsForSupport}</Text>
+            <ChevronIcon direction={detailsOpen ? "up" : "down"} size={iconSize.sm} tone="textSubtle" />
+          </Pressable>
+          {detailsOpen ? (
+            <>
+              <Field label={words.endpoint} mono value={session.baseUrl} />
+              <Field label={words.protocol} value={words.protocolVersionAndScopes(STUDIO_PROTOCOL_VERSION, describePairingGrant(session))} />
+              <Field label={words.storage} value={words.encryptedOnThisDevice} />
+            </>
+          ) : null}
         </Card>
 
-        {!isRevoked ? <DesktopAgentSetup session={session} /> : null}
-        {!isRevoked ? <DesktopHomeMachine session={session} /> : null}
-        {!isRevoked ? <DesktopBrowserTabs session={session} /> : null}
-
         <View style={styles.actions}>
-          {!isActive && !isRevoked ? (
-            <PrimaryButton label={copy.phone.settings.desktopDetailScreen.useThisDesktop} onPress={onSelect} variant="secondary" />
-          ) : null}
-          <PrimaryButton label={copy.phone.settings.desktopDetailScreen.pairAnotherDesktop} onPress={onStartPairing} variant="secondary" />
-          <PrimaryButton label={copy.phone.settings.desktopDetailScreen.forgetThisDesktop} onPress={onForget} variant="danger" />
+          <PrimaryButton label={words.forgetThisDesktop} onPress={() => setForgetting(true)} variant="danger" />
         </View>
-        <Text style={styles.foot}>{copy.phone.settings.desktopDetailScreen.removesThisDesktopFromThis}</Text>
       </ScrollView>
+      <ConfirmSheet
+        body={words.removesThisDesktopFromThis}
+        confirm={words.forget}
+        onCancel={() => setForgetting(false)}
+        onConfirm={() => {
+          setForgetting(false);
+          handoff.after(onForget);
+        }}
+        onDismiss={handoff.onDismiss}
+        title={words.forgetQuestion(session.desktopName)}
+        visible={forgetting}
+      />
     </ScreenFrame>
   );
 }
@@ -124,6 +168,7 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
   return (
     <View style={styles.nameField}>
       <Text style={styles.fieldLabel}>{copy.phone.settings.desktopDetailScreen.name}</Text>
+      <View style={styles.nameLine}>
       <TextInput
         accessibilityHint={copy.phone.settings.desktopDetailScreen.yourDevicesShowThisName}
         accessibilityLabel={copy.phone.settings.desktopDetailScreen.desktopName}
@@ -140,6 +185,8 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
         style={styles.nameInput}
         value={draft ?? name}
       />
+      <PencilIcon size={iconSize.sm} tone="textSubtle" />
+      </View>
     </View>
   );
 }
@@ -179,7 +226,21 @@ const createStyles = ({ colors }: Theme) =>
       paddingHorizontal: space.xl,
       paddingVertical: space.lg,
     },
+    nameLine: { flexDirection: "row", alignItems: "center", gap: space.md },
+    again: { gap: space.lg },
+    againText: { ...typography.body, color: colors.textDefault },
+    disclosure: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      minHeight: 56,
+      paddingHorizontal: space.xl,
+    },
+    disclosureText: { ...typography.body, color: colors.textPrimary },
+    pressed: { backgroundColor: colors.bgHover },
     nameInput: {
+      flex: 1,
+      minWidth: 0,
       ...typography.body,
       fontWeight: fontWeight.medium,
       color: colors.textPrimary,
@@ -204,12 +265,6 @@ const createStyles = ({ colors }: Theme) =>
     actions: {
       gap: space.md,
       paddingTop: space.lg,
-    },
-    foot: {
-      ...typography.meta,
-      color: colors.textSubtle,
-      textAlign: "center",
-      paddingTop: space.sm,
     },
     notice: {
       ...typography.meta,
