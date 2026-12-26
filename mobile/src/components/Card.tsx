@@ -61,6 +61,7 @@ export function CardRow({
   first = false,
   disabled = false,
   titleNumberOfLines = 1,
+  metaNumberOfLines = 1,
 }: {
   title: ReactNode;
   meta?: ReactNode;
@@ -78,6 +79,7 @@ export function CardRow({
   first?: boolean;
   disabled?: boolean;
   titleNumberOfLines?: number;
+  metaNumberOfLines?: number;
 }) {
   const styles = useThemedStyles(createStyles);
   const { focused, focusProps } = useFocusRing();
@@ -95,7 +97,7 @@ export function CardRow({
         )}
         {meta ? (
           typeof meta === "string" ? (
-            <Text numberOfLines={1} style={styles.meta}>
+            <Text numberOfLines={metaNumberOfLines} style={styles.meta}>
               {meta}
             </Text>
           ) : (

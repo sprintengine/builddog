@@ -176,6 +176,8 @@ export function ScheduledAgentsScreen({
                       accessibilityLabel={copy.phone.scheduled.scheduledAgentsScreen.in(agent.title, agent.projectName, scheduleStatusLine(agent, pausedAll))}
                       first={index === 0}
                       key={agent.id}
+                      // Room for why the last run failed.
+                      metaNumberOfLines={3}
                       meta={`${agent.projectName} · ${scheduleStatusLine(agent, pausedAll)}`}
                       onPress={operable ? () => setPicked({ desktop, agent }) : undefined}
                       title={agent.title}
