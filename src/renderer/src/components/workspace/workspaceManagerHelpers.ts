@@ -43,7 +43,7 @@ export type SessionStatusInfo = {
 }
 
 // Hook phases that mean the agent is actively doing work (not waiting, not done).
-const WORKING_AGENT_PHASES: ReadonlySet<AgentPhase> = new Set(['starting', 'thinking', 'tool_use'])
+const WORKING_AGENT_PHASES: ReadonlySet<AgentPhase> = new Set(['thinking', 'tool_use'])
 
 // Attention-first ordering for session rows: things that need the user come
 // first, idle last.

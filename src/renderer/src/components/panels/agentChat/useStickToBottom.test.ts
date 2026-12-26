@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest'
-import { isNearConversationEnd, settleDisclosureResize } from './useStickToBottom'
+import type { LegendListRef } from '@legendapp/list/react'
+import { expect, test, vi } from 'vitest'
+import { isNearConversationEnd, scrollLandingIntoView, settleDisclosureResize } from './useStickToBottom'
 
 test('follow-end threshold keeps scrollback independent from incoming output', () => {
   expect(isNearConversationEnd(0, 300, 600)).toBe(true)
@@ -49,4 +50,17 @@ test('a toggle in scrollback puts the row back and leaves the reader there', () 
 test('a toggle in scrollback does not start following, even one that ends at the end', () => {
   const { row, scroller } = transcript(600)
   expect(settleDisclosureResize(row, 600, scroller, false)).toBe(false)
+})
+
+test('a match under the find bar is scrolled clear of it, and one below it is left alone', () => {
+  const box = (top: number, bottom: number) =>
+    ({ getBoundingClientRect: () => ({ top, bottom, height: bottom - top }) }) as unknown as Element
+  const scrollToOffset = vi.fn()
+  const view = { ...box(0, 600), scrollTop: 400 }
+  const list = { getScrollableNode: () => view, scrollToOffset } as unknown as LegendListRef
+  const bar = box(40, 90)
+  scrollLandingIntoView(list, box(110, 130), bar)
+  expect(scrollToOffset).not.toHaveBeenCalled()
+  scrollLandingIntoView(list, box(70, 88), bar)
+  expect(scrollToOffset).toHaveBeenCalledWith({ offset: 400 + 70 - 200, animated: false })
 })

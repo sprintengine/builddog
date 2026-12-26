@@ -4,7 +4,7 @@ import type { TailnetScope } from '../../../../shared/tailnet'
 import type { TailnetMachine } from '../../../../shared/tailnet-machines'
 import { relativeSeen } from '../../../../shared/tailnet-machines'
 import { GhostButton, LinkButton, MicroChip, OutlineButton, Popover, SettingCard, deviceGlyphFor } from '../ui'
-import { conversationGapNote, grantWidens, missingScopes, scopeTitle } from './scopePickerModel'
+import { accessInWords, conversationGapNote, grantWidens, missingScopes, scopeTitle } from './scopePickerModel'
 import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
 import { MachineNameField } from './MachineNameField'
@@ -66,6 +66,8 @@ export function MachineRow({
   onOperate,
   busy = false,
   waiting = null,
+  accessRead = true,
+  clients = 0,
 }: {
   machine: TailnetMachine
   now: number
@@ -83,6 +85,10 @@ export function MachineRow({
    * beside the machine it is for rather than at the foot of the page.
    */
   waiting?: React.ReactNode
+  /** Whether it is known who is let in here. Until then the row does not say that this machine is not. */
+  accessRead?: boolean
+  /** The MCP clients that signed in here from it: rows of their own, with access of their own. */
+  clients?: number
 }) {
   const [scopesOpen, setScopesOpen] = React.useState(false)
   const Glyph = deviceGlyphFor({ os: machine.os, hostName: machine.name })
@@ -137,7 +143,9 @@ export function MachineRow({
         {appCopy.remote.machineRow.live}
       </span>,
     )
-  } else if (!machine.isSelf && seen.short) {
+  } else if (!machine.isSelf && seen.short && !(route.route === 'unavailable' && machine.online)) {
+    // Not beside why it can't be paired while it is on: "Turn on Remote access
+    // on that machine · now" reads as an order.
     // The token is tiny on purpose — it must not compete with the name — and
     // the whole phrase rides the `title`, which is also what a screen reader
     // gets: "3d" is not a thing anyone can read out loud.
@@ -174,6 +182,17 @@ export function MachineRow({
           )}
           {machine.isSelf ? <MicroChip>{appCopy.remote.machineRow.thisDevice}</MicroChip> : null}
         </div>
+        {paired ? (
+          <span className={`text-meta ${dim ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-default)]'}`}>
+            {machine.inbound
+              ? accessInWords(machine.inbound.scopes)
+              : !accessRead
+                ? appCopy.remote.machineRow.youReachIt
+                : clients > 0
+                  ? appCopy.remote.machineRow.onlyItsClientsReachHere(clients)
+                  : appCopy.remote.machineRow.onlyYouReachIt}
+          </span>
+        ) : null}
         {supporting.length > 0 ? (
           <div
             className={[
@@ -196,9 +215,21 @@ export function MachineRow({
         {waiting}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        {machine.isSelf || waiting ? null : paired ? (
-          <GhostButton size="xs" tone="danger" busy={busy} onClick={() => onRevoke(machine)}>
-            {appCopy.remote.machineRow.revoke}
+        {machine.isSelf || (waiting && !machine.inbound) ? null : paired ? (
+          <GhostButton
+            size="xs"
+            tone="danger"
+            busy={busy}
+            // Which of its two halves there are to end is not known yet.
+            disabled={busy || !accessRead}
+            onClick={() => onRevoke(machine)}
+            aria-label={
+              machine.inbound
+                ? appCopy.actions.removeAccessOf(machine.name)
+                : appCopy.remote.machineRow.unpairOf(machine.name)
+            }
+          >
+            {machine.inbound ? appCopy.actions.revoke : appCopy.remote.machineRow.unpair}
           </GhostButton>
         ) : (
           // Dead rather than absent for a machine that is asleep or runs no

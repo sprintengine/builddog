@@ -89,10 +89,10 @@ test("a paired browser's last-seen time moves on while the panel stays open", as
   const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
   try {
     await mount({ webDevicesStatus: async () => status })
-    expect(host?.textContent).toContain('last seen 30 seconds ago')
+    expect(host?.textContent).toContain('last seen just now')
     now += 90_000
     await act(async () => vi.advanceTimersByTime(30_000))
-    expect(host?.textContent).toContain('last seen 2 minutes ago')
+    expect(host?.textContent).toContain('last seen 2m ago')
   } finally {
     clock.mockRestore()
     vi.useRealTimers()

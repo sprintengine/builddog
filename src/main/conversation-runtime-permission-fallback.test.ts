@@ -248,7 +248,7 @@ test('a turn that fails after it has started is not sent again', async () => {
 })
 
 test('a message the runtime turned away itself is not sent again with no flag', async () => {
-  // Sent again under No flag, a command refused for loosening the mode would
+  // Sent again under Own settings, a command refused for loosening the mode would
   // go through: the guard depends on the mode the retry drops.
   const chat = await start({ turn: 'refused-here' }, 'manual')
   assert.ok(chat.started.ok)
@@ -279,13 +279,13 @@ test('a mode picked while the turn was starting is kept when that turn fails', a
   const sent = await chat.runtime.sendTurn({ sessionId: chat.started.session.sessionId, message: 'go' })
 
   assert.ok(sent.ok)
-  assert.equal(sent.session.permissionPreset, 'manual', 'not put back to Bypass, nor dropped to No flag')
+  assert.equal(sent.session.permissionPreset, 'manual', 'not put back to Bypass, nor dropped to Own settings')
   assert.deepEqual(chat.provider.presets, ['manual'])
   assert.deepEqual(chat.provider.turns, ['bypass'])
 })
 
 test('a turn that fails for a reason that is not the setting keeps its mode and is not sent again', async () => {
-  // Retried under No flag, a cold start that timed out would likely work the
+  // Retried under Own settings, a cold start that timed out would likely work the
   // second time, and leave the chat on the CLI's own default for good.
   const chat = await start({ turn: 'transient' }, 'manual')
   assert.ok(chat.started.ok)
@@ -334,7 +334,7 @@ test('a session whose provider marks its refusal of the preset final is never st
 // Through the real Antigravity provider: a chat asked for Manual or Auto, as a
 // person whose default preset is Manual asks for every new chat, fails in
 // plain words, and agy is never started under its own mode in its place.
-test('an Antigravity chat asked for Manual or Auto fails and says what to choose, rather than running on No flag', async () => {
+test('an Antigravity chat asked for Manual or Auto fails and says what to choose, rather than running on Own settings', async () => {
   for (const permissionPreset of ['manual', 'auto'] as const) {
     const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-permission-final-'))
     roots.add(workspaceRoot)

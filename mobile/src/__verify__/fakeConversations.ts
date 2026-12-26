@@ -24,7 +24,7 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 //          refused, the next never gets past 62%) and whose phone has no
 //          camera to give
 //   offline  the settled chat, whose desktop has gone
-//   plan-refused  the plan's chat, whose desktop refuses every answer
+//   plan-refused  the plan's chat, whose desktop lost the chat, so no answer reaches it
 //   queued-failed  the turn at work, with a message the desktop held from an
 //          earlier turn that the chat refused when its turn came
 //
@@ -1369,7 +1369,7 @@ export const fakeConversationsApi: ConversationApi = {
         const commandId = suppliedId ?? `fixture-command-${++counter}`;
         queueMicrotask(() => {
           if (asked === "plan-refused" && (command.kind === "resolvePlan" || command.kind === "resolveApproval")) {
-            handlers.onFrame({ type: "commandResult", commandId, ok: false, message: "The agent stopped before it got your answer. Send it a message to carry on." });
+            handlers.onFrame({ type: "commandResult", commandId, ok: false, code: "session_not_found", message: "Conversation session is invalid." });
             return;
           }
           if (command.kind === "resolveApproval" || command.kind === "answerQuestion" || command.kind === "resolvePlan") {

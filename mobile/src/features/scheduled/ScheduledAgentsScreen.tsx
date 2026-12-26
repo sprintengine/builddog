@@ -230,7 +230,7 @@ export function ScheduledAgentsScreen({
                       key={agent.id}
                       // Room for why the last run failed.
                       metaNumberOfLines={3}
-                      meta={`${agent.projectName} · ${scheduleStatusLine(agent, pausedAll)}`}
+                      meta={`${agent.projectName} · ${scheduleStatusLine(agent, pausedAll, !busy)}`}
                       onPress={operable && !busy ? () => setPicked({ desktop, agent }) : undefined}
                       title={agent.title}
                       trailing={busy ? (busy === "run" ? words.startingIt : words.saving) : (next ?? undefined)}

@@ -103,7 +103,7 @@ export function customAgentProfile(cli: string, draft?: CustomAgent): AcpProfile
     presets: { bypass: {} },
     unsupported: refusals,
     // A chat asked to be Manual is never started looser. One on Auto may start
-    // on No flag, and says so, since Auto is also the app's default.
+    // on Own settings, and says so, since Auto is also the app's default.
     unsupportedIsFinal: {
       manual: copy.server.acpConversationProvider.chooseAnotherPermissionPreset(refusals.manual, ''),
     },

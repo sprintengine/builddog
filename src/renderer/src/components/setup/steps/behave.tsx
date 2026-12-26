@@ -16,7 +16,9 @@ import './behave.css'
 // behaviour), when an agent asks before it acts (the app-wide permission
 // preset that a CLI nobody chose for starts on), and whether a new chat gets
 // a worktree of its own. Each shows the app's own setting as picked, and only
-// what the person changes is written, on Continue.
+// what the person changes is written, on Continue. The sentence promises three
+// choices, so all three show at once in setup's small window: an answer is one
+// line, and what the picked one means is under it.
 
 const words = copy.setup.behave
 
@@ -51,9 +53,10 @@ function BehaveBody() {
   })
 
   return (
-    <>
+    <div className="setup-behave">
       <SetupQuestion>{words.followUpQuestion}</SetupQuestion>
       <SetupPick<FollowUpBehavior>
+        brief
         ariaLabel={words.followUpQuestion}
         value={shownFollowUp}
         onChange={setFollowUp}
@@ -74,6 +77,7 @@ function BehaveBody() {
       />
       <SetupQuestion>{words.permissionQuestion}</SetupQuestion>
       <SetupPick<SetupPermissionPreset>
+        brief
         ariaLabel={words.permissionQuestion}
         value={shownPreset}
         onChange={setPresetPick}
@@ -92,7 +96,7 @@ function BehaveBody() {
           onClick={() => setWorktree(!shownWorktree)}
         />
       </SetupCard>
-    </>
+    </div>
   )
 }
 

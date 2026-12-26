@@ -86,11 +86,23 @@ body:has(> .setup-surface) {
   z-index: 1;
 }
 
+/* The window's own buttons stand on the painting itself: in ink by day, and in
+ * cream over the dusk and the night, where ink could not be seen. */
 .setup-caption {
   position: absolute;
   top: 0;
   right: 0;
   z-index: 2;
+  display: flex;
+  height: var(--sem-space-4xl);
+  --text-muted: var(--brand-ink);
+}
+
+.setup-caption[data-scene='dusk'],
+.setup-caption[data-scene='night'] {
+  --text-muted: var(--brand-cream);
+  --text-strong: var(--brand-cream);
+  --bg-hover: color-mix(in srgb, var(--brand-cream) 18%, transparent);
 }
 
 /* ── The paintings ── */
@@ -231,7 +243,12 @@ body:has(> .setup-surface) {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--sem-space-xl) var(--sem-space-3xl) var(--sem-space-sm);
+  /* The scrollbar's room is always kept, inside the padding, so that the cards
+     end on the same line as Continue whether the step scrolls or not. */
+  --setup-scrollbar: 10px;
+  scrollbar-gutter: stable;
+  padding: var(--sem-space-xl) calc(var(--sem-space-3xl) - var(--setup-scrollbar)) var(--sem-space-sm)
+    var(--sem-space-3xl);
 }
 
 /* Whatever a step stacks in its body is kept apart by one gap. */
@@ -348,6 +365,24 @@ body:has(> .setup-surface) {
   gap: var(--sem-space-3xs);
   padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
+}
+
+/* An icon that leads a tile stands clear of the title under it. */
+.setup-option > .setup-glyph-tile:first-child {
+  margin-bottom: var(--sem-space-sm);
+}
+
+/* Answers of one line each, and under them what the picked one means. */
+.setup-pick-brief .setup-option {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sem-space-md);
+  padding-block: var(--sem-space-sm);
+}
+
+.setup-pick-brief .setup-pick-meaning {
+  margin: var(--sem-space-xs) 0 0;
 }
 
 .setup-option .setup-row-description,

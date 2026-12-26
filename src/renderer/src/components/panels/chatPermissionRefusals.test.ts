@@ -31,7 +31,7 @@ test('a preset the provider does not list is dimmed', () => {
   })
 })
 
-test('a paired machine that reads Manual and Auto as No flag is not offered either', () => {
+test('a paired machine that reads Manual and Auto as Own settings is not offered either', () => {
   assert.deepEqual(
     chatPermissionRefusals({ cli: 'codex', allowed: undefined, permissionModes: false, machineName: 'mac-mini' }),
     {

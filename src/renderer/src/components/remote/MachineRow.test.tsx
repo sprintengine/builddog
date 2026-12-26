@@ -143,7 +143,7 @@ test('a phone and a machine that is not paired cannot be renamed', () => {
     key: 'android-phone',
     name: 'android-phone',
     outbound: null,
-    inbound: { deviceId: 'd1', scopes: [] },
+    inbound: { devices: [], nodes: [], scopes: [] },
   })
   expect(machineRowNameRef(phone)).toBeNull()
   expect(machineRowNameRef(machine({ outbound: null }))).toBeNull()
@@ -153,8 +153,17 @@ test('a phone and a machine that is not paired cannot be renamed', () => {
 })
 
 test('a device that another machine introduced says which machine did', () => {
-  draw(machine({ inbound: { deviceId: 'd1', scopes: ['machine:operate'], introducedBy: 'desk' } }))
+  draw(machine({ inbound: { devices: [], nodes: [], scopes: ['machine:operate'], introducedBy: 'desk' } }))
   expect(host.textContent).toContain('Introduced by desk')
-  draw(machine({ inbound: { deviceId: 'd1', scopes: ['machine:operate'] } }))
+  draw(machine({ inbound: { devices: [], nodes: [], scopes: ['machine:operate'] } }))
   expect(host.textContent).not.toContain('Introduced by')
+})
+
+test('a machine that is on but cannot be paired says why, with no "now" after it', () => {
+  const row = { live: false, studio: false, outbound: null, lastSeenAt: '1969-12-31T23:59:59Z' }
+  draw(machine(row))
+  expect(host.textContent).toContain('Turn on Remote access on that machine')
+  expect(host.textContent).not.toMatch(/now/u)
+  draw(machine({ ...row, online: false }))
+  expect(host.textContent).toMatch(/now/u)
 })

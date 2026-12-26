@@ -161,10 +161,11 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
                 if (errorMessage) setErrorMessage(null);
               }}
               placeholder={appCopy.phone.pairing.pairingScreen.builddogTailnetPair}
-              style={styles.pairingInput}
+              style={[styles.pairingInput, pairingInput ? styles.pairingLink : null]}
               value={pairingInput}
             />
-            {pairingInput ? null : (
+            {/* Beside a wrong link too, where it puts the copied one in its place. */}
+            {parsed.ok ? null : (
               <PrimaryButton label={appCopy.phone.pairing.pairingScreen.paste} onPress={() => void paste()} variant="secondary" />
             )}
           </View>
@@ -245,8 +246,9 @@ const createStyles = (theme: Theme) => {
       marginTop: space.xl,
     },
     linkRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    pairingInput: { flex: 1, minWidth: 0 },
     // Mono so a pasted link reads as the machine string it is.
-    pairingInput: { flex: 1, minWidth: 0, fontFamily: monoFontFamily },
+    pairingLink: { fontFamily: monoFontFamily },
     confirmOrigin: {
       ...typography.meta,
       color: colors.textPrimary,

@@ -7,6 +7,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { copy } from '../../../../../shared/copy'
 import { useFirstRunSetup } from '../firstRunSetup'
 import { SetupFrameContext, type SetupContinueHandler, type SetupStep } from '../setupStep'
 
@@ -200,6 +201,48 @@ test('machines: a look that failed says so in place of looking for ever', async 
   tailnet.tailnetListPeers.mockResolvedValue({ peers: [], unavailableReason: null })
   await act(async () => button('Try again').click())
   expect(button('Turn on')).toBeTruthy()
+})
+
+test('machines: Install and Pair are told apart only where a computer offers them', async () => {
+  tailnet.tailnetGetStatus.mockResolvedValue({ ...OFFLINE_STATUS, tailnetAddress: '100.64.0.1' })
+  tailnet.tailnetListPeers.mockResolvedValue({ peers: [], unavailableReason: null })
+  const before = window.api
+  const suggested: string[] = []
+  Object.assign(window, {
+    api: {
+      ...before,
+      containersEnabled: true,
+      sshEnvironmentSuggestions: async () => suggested,
+      sshEnvironmentsList: async () => [],
+      onSshEnvironmentEvent: () => () => undefined,
+    },
+  })
+  try {
+    const { step } = await import('./machines')
+    await show(step)
+    expect(host.textContent).toContain(copy.setup.machines.addNote)
+    expect(host.textContent).not.toContain(copy.setup.machines.note)
+    suggested.push('build-box')
+    await act(async () => root.render(null))
+    await show(step)
+    expect(host.textContent).toContain('build-box')
+    expect(host.textContent).toContain(copy.setup.machines.note)
+  } finally {
+    Object.assign(window, { api: before })
+  }
+})
+
+test('behave: every question is one row of answers, and only the picked one is explained', async () => {
+  await show((await import('./behave')).step)
+  const meanings = () => [...host.querySelectorAll('.setup-pick-meaning')].map((each) => each.textContent)
+  const before = meanings()
+  expect(before).toHaveLength(2)
+  const other = [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+    (each) => each.getAttribute('aria-checked') === 'false',
+  )!
+  await act(async () => other.click())
+  expect(meanings()).not.toEqual(before)
+  expect(meanings()).toContain(other.getAttribute('aria-description'))
 })
 
 test('clone: a sign-in can be cancelled by a person who closed the page', async () => {

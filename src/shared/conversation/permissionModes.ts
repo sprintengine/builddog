@@ -108,7 +108,7 @@ const PERMISSION_MODE_NAMES: Record<ConversationPermissionPreset, string> = {
 // variant", "expected one of") beside a word that names the setting (the
 // flag, the mode, an approval policy or sandbox). Anything else — a timeout, a
 // dropped connection, a CLI that died for its own reasons — is not the
-// setting's, and retrying it under No flag would only trade the person's mode
+// setting's, and retrying it under Own settings would only trade the person's mode
 // for the CLI's own default, which may be to ask about nothing.
 const REFUSAL_WORDS =
   /\b(?:unknown|unrecogni[sz]ed|unexpected|invalid|unsupported|not (?:a )?(?:valid|supported|allowed)|no such|(?:must be|expected) one of|possible values)\b/iu
@@ -142,7 +142,7 @@ export function cliStderrSummary(stderrTail: string): string {
 /**
  * What a chat says when its runtime would not start under the mode it was
  * given and it was started again with no permission setting, so the person
- * learns why the chip reads No flag and what that means for what it asks.
+ * learns why the chip reads Own settings and what that means for what it asks.
  */
 export function permissionFallbackNotice(runtime: string, from: ConversationPermissionPreset, error: string): string {
   const reason = error.trim().split('\n')[0]?.trim() ?? ''

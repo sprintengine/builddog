@@ -330,7 +330,7 @@ export function MachineBoardGlyph({ className }: IconProps) {
 
 // The permission-preset vocabulary,
 // a set that reads at a glance and is drawn ONCE: a quiet dial for the CLI's
-// own default, a closed lock for Manual, a spark for Auto, an open lock for
+// own default, a closed lock for Manual, a spark for Auto, a bolt for
 // Bypass. The chat composer's permission pill and the shared preset menu both
 // draw from here, so one preset is one glyph everywhere rather than a 14-grid
 // twin in one file and a 16-grid twin in another. 16-grid, `currentColor`,
@@ -384,12 +384,12 @@ export function RuleShieldGlyph({ className }: IconProps) {
   )
 }
 
-// An open shackle, the twin of LockGlyph: the agent is NOT stopping to ask.
-export function UnlockedGlyph({ className }: IconProps) {
+// A bolt: the agent runs straight through and never stops to ask. Not an open
+// lock: at this size that is the same drawing as Manual's, for the opposite.
+export function BoltGlyph({ className }: IconProps) {
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className}>
-      <rect x="3.5" y="7" width="9" height="6" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M10.5 7V5.4a2.5 2.5 0 0 0-4.9-.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M9 2 3.8 9H8l-1 5 5.2-7H8l1-5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
     </svg>
   )
 }

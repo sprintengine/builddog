@@ -141,3 +141,22 @@ test('a message that did not go stays in the box, with why above it', async () =
   expect(box().value).toBe('Use the blue ones')
   expect(host.querySelector('[data-tray-warning-area]')?.textContent).toContain('mac-mini is offline.')
 })
+
+test('an agent at work with no step to show yet says that what it finds will come here', async () => {
+  chat.events = [chat.events[0]!]
+  await open()
+  expect(host.textContent).toContain('No steps to show yet. What it finds will appear here.')
+  await act(async () => root.unmount())
+  chat.events = [
+    ...chat.events,
+    event(2, 'tool_started', {
+      turnId: 't1',
+      toolUseId: 'toolu_read',
+      parentToolUseId: 'toolu_agent',
+      name: 'Read',
+      input: { file_path: 'a.ts' },
+    }),
+  ]
+  await open()
+  expect(host.textContent).not.toContain('No steps to show yet')
+})

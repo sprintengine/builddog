@@ -104,6 +104,11 @@ const anything = new Proxy(function () {}, {
   construct: () => anything,
 });
 
+const noScreenReader = {
+  isScreenReaderEnabled: () => Promise.resolve(false),
+  addEventListener: () => ({ remove: () => undefined }),
+};
+
 /**
  * Loads `file` under a hook runner. `stubs(name)` answers an import the test
  * cares about; the rest come from the test build, or are `anything`.
@@ -160,7 +165,7 @@ function load(file, { stubs, appState, clock, globals = {}, exportAlso }) {
   };
   const reactNative = new Proxy(
     {},
-    { get: (_target, key) => (key === "AppState" ? appState : anything) },
+    { get: (_target, key) => (key === "AppState" ? appState : key === "AccessibilityInfo" ? noScreenReader : anything) },
   );
   const module = { exports: {} };
   vm.runInNewContext(

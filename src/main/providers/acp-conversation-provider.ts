@@ -147,7 +147,7 @@ export type AcpProfile = {
   unsupported?: Partial<Record<EnforcedPreset, string>>
   // Set for an `unsupported` preset that would be unsafe to run as anything else:
   // a chat asked for one fails with these words and is marked so that the
-  // runtime never starts it again under No flag (`permissionRefusedFinal`).
+  // runtime never starts it again under Own settings (`permissionRefusedFinal`).
   // Without them, a refusal is marked `permissionRefused`, and the runtime may
   // start the chat again with no flag and say so.
   unsupportedIsFinal?: Partial<Record<EnforcedPreset, string>>
@@ -438,7 +438,7 @@ export const ACP_PROFILES: AcpProfile[] = [
       bypass: { argv: ['acp', '--process-per-session', '--dangerously-skip-permissions'] },
     },
     unsupported: conversationPermissionPresetRefusals('antigravity'),
-    // No flag is agy's own startup mode, which the modes page says is auto
+    // Own settings is agy's own startup mode, which the modes page says is auto
     // wherever auto is available, so falling back to it from Manual would
     // run looser than the person asked for.
     unsupportedIsFinal: {

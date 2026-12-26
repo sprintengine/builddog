@@ -137,6 +137,9 @@ export function NoticesScreen({
         {loaded && !noneAnswered && unanswered.length > 0 ? (
           <Text style={styles.footnote}>{copy.phone.notices.noticesScreen.notHeardFrom(unanswered)}</Text>
         ) : null}
+        {loaded && !noneAnswered && machines.size > 0 ? (
+          <Text style={styles.footnote}>{copy.phone.notices.noticesScreen.onlyWhileOpen}</Text>
+        ) : null}
       </ScrollView>
     </ScreenFrame>
   );

@@ -492,7 +492,7 @@ export function permissionLabel(preset: ConversationThread["permissionPreset"]):
 /**
  * The presets the permission sheet offers for a chat: all four where the
  * desktop runs them (cut to the ones the chat's provider lists, else to the
- * ones its CLI's chat runs), Bypass and No flag where it does not, and always
+ * ones its CLI's chat runs), Bypass and Own settings where it does not, and always
  * the one the chat is on now.
  */
 export function permissionChoices(offers: Pick<PhoneChatOffers, "permissionModes">, thread: ConversationThread) {

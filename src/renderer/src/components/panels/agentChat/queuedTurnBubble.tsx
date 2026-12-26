@@ -9,6 +9,7 @@ import React, { useState } from 'react'
 import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { attachmentCountLabel, AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { CloseIconButton, GhostButton, LinkButton, Tooltip, TruncatedText } from '../../ui'
+import { MotionList } from '../../ui/MotionList'
 import { ComposerTrayRow } from './composerTray'
 import { quotesToInlineText } from '../../../../../shared/chat-quotes'
 import { copy } from '../../../../../shared/copy'
@@ -151,54 +152,58 @@ export function QueuedMessageRows({
     setDragging(null)
     setDropAt(null)
   }
-  return rows.map((row, index) => (
-    <div
-      key={row.id}
-      data-queued-id={row.id}
-      draggable={movable}
-      className={`relative ${dragging === row.id ? 'opacity-45' : ''}`}
-      {...(movable
-        ? {
-            onDragStart: (event: React.DragEvent) => {
-              event.dataTransfer.effectAllowed = 'move'
-              event.dataTransfer.setData(QUEUED_DRAG_MIME, row.id)
-              setDragging(row.id)
-            },
-            onDragEnd: endDrag,
-            onDragOver: (event: React.DragEvent) => {
-              if (dragging === null) return
-              event.preventDefault()
-              event.stopPropagation()
-              const bounds = event.currentTarget.getBoundingClientRect()
-              setDropAt(event.clientY < bounds.top + bounds.height / 2 ? index : index + 1)
-            },
-            onDrop: (event: React.DragEvent) => {
-              if (dragging === null) return
-              event.preventDefault()
-              event.stopPropagation()
-              if (dropAt !== null) move(dragging, dropAt)
-              endDrag()
-            },
-            onKeyDown: (event: React.KeyboardEvent) => {
-              if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
-              event.preventDefault()
-              event.stopPropagation()
-              move(row.id, event.key === 'ArrowUp' ? index - 1 : index + 2)
-            },
-          }
-        : {})}
-    >
-      {dragging !== null && (dropAt === index || (dropAt === rows.length && index === rows.length - 1)) ? (
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 h-0.5 bg-[color:var(--accent-primary)] ${
-            dropAt === index ? 'top-0' : 'bottom-0'
-          }`}
-        />
-      ) : null}
-      <QueuedMessageRowView row={row} shortcutLabel={shortcutLabel} movable={movable} />
-    </div>
-  ))
+  return (
+    <MotionList data-tray-list="">
+      {rows.map((row, index) => (
+        <div
+          key={row.id}
+          data-queued-id={row.id}
+          draggable={movable}
+          className={`relative ${dragging === row.id ? 'opacity-45' : ''}`}
+          {...(movable
+            ? {
+                onDragStart: (event: React.DragEvent) => {
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData(QUEUED_DRAG_MIME, row.id)
+                  setDragging(row.id)
+                },
+                onDragEnd: endDrag,
+                onDragOver: (event: React.DragEvent) => {
+                  if (dragging === null) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  const bounds = event.currentTarget.getBoundingClientRect()
+                  setDropAt(event.clientY < bounds.top + bounds.height / 2 ? index : index + 1)
+                },
+                onDrop: (event: React.DragEvent) => {
+                  if (dragging === null) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  if (dropAt !== null) move(dragging, dropAt)
+                  endDrag()
+                },
+                onKeyDown: (event: React.KeyboardEvent) => {
+                  if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+                  event.preventDefault()
+                  event.stopPropagation()
+                  move(row.id, event.key === 'ArrowUp' ? index - 1 : index + 2)
+                },
+              }
+            : {})}
+        >
+          {dragging !== null && (dropAt === index || (dropAt === rows.length && index === rows.length - 1)) ? (
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-x-0 h-0.5 bg-[color:var(--accent-primary)] ${
+                dropAt === index ? 'top-0' : 'bottom-0'
+              }`}
+            />
+          ) : null}
+          <QueuedMessageRowView row={row} shortcutLabel={shortcutLabel} movable={movable} />
+        </div>
+      ))}
+    </MotionList>
+  )
 }
 
 /** One message that waits to be sent, whatever it waits for: a queued one, and a scheduled one (`scheduledMessages.tsx`). */

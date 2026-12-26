@@ -73,6 +73,21 @@ export function conversationSessionWasLost(result: { ok: boolean; code?: string;
 /** What an answer to a request on a lost session is told: nothing waits for it now. */
 export const LOST_REQUEST_SENTENCE =
   copy.phone.conversations.sendRules.thisRequestEndedWithThe;
+/** Whether a request's refusal was that one. No answer to it can succeed, unlike any other refusal. */
+export const requestIsGone = (refusal: string | undefined): boolean => refusal === LOST_REQUEST_SENTENCE;
+
+/**
+ * The requests that went with the chat's session, by id: every one that a turn
+ * waits on, once an answer to any of them found the session gone. A question that
+ * no turn waits on outlasts it, so it can still be answered.
+ */
+export function goneRequests(
+  pending: readonly { id: string; entry: { blocking?: boolean } }[],
+  refusals: Readonly<Record<string, string | undefined>>,
+): ReadonlySet<string> {
+  const waitedOn = pending.filter((item) => item.entry.blocking !== false);
+  return new Set(waitedOn.some((item) => requestIsGone(refusals[item.id])) ? waitedOn.map((item) => item.id) : []);
+}
 
 /**
  * Line and paragraph separators as one plain line break. The phone's

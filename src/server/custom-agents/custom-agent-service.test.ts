@@ -241,7 +241,7 @@ test('a chat runs it with its arguments and variables, and answers what it asks 
   assert.equal(await reply(bypass.session.sessionId, 'write it'), 'yes')
 })
 
-test('Manual is refused for good, and Auto starts on No flag and says so', async () => {
+test('Manual is refused for good, and Auto starts on Own settings and says so', async () => {
   await service.save(tiny())
   const manual = await chat('manual')
   assert.equal(manual.ok, false)

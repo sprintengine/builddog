@@ -106,16 +106,25 @@ export type StudioTailnetMethodMap = {
   }
   /** Decline a request. */
   'tailnet.denyPairRequest': { params: Commanded<{ id: string }>; result: TailnetRemoteStatus }
-  /** Revoke a paired device. */
+  /**
+   * Take away a device's access. A computer or a phone loses all of it: every
+   * device bound to the same Tailscale node goes too, the MCP clients that
+   * signed in from there included, and the owner's other machines are told. An
+   * MCP client (origin `oauth`) goes alone, and only here.
+   */
   'tailnet.revokeDevice': { params: Commanded<{ id: string }>; result: TailnetRemoteStatus }
   /** Replace a paired device's scopes. */
   'tailnet.updateDeviceScopes': {
     params: Commanded<{ id: string; scopes: TailnetScope[] }>
     result: TailnetRemoteStatus
   }
-  /** End a pairing both ways: the device that machine holds here, and this machine's connection there. */
+  /**
+   * End a pairing both ways: the devices that machine holds here, with
+   * everything else on it as `tailnet.revokeDevice` does, and this machine's
+   * connection there.
+   */
   'tailnet.forgetMachine': {
-    params: Commanded<{ deviceId?: string; connectionId?: string }>
+    params: Commanded<{ deviceIds?: string[]; connectionId?: string }>
     result: TailnetForgetMachineResult
   }
   /** Forget every MCP client registration; signed-in clients stay until revoked. */
@@ -190,15 +199,23 @@ const widened = commanded((value): StudioParsed<{ id: string; scopes: TailnetSco
   if (!cleanId(value.id)) return refuse('"id" names the device.')
   return scopes(value.scopes) ? studioParams({ id: value.id, scopes: value.scopes }) : refuse(SCOPES)
 })
-const forgotten = commanded((value): StudioParsed<{ deviceId?: string; connectionId?: string }> => {
-  if (value.deviceId !== undefined && !cleanId(value.deviceId))
-    return refuse('"deviceId" names that machine’s device here.')
+const forgotten = commanded((value): StudioParsed<{ deviceIds?: string[]; connectionId?: string }> => {
+  if (
+    value.deviceIds !== undefined &&
+    !(
+      Array.isArray(value.deviceIds) &&
+      value.deviceIds.length > 0 &&
+      value.deviceIds.length <= 256 &&
+      value.deviceIds.every(cleanId)
+    )
+  )
+    return refuse('"deviceIds" lists that machine’s devices here.')
   if (value.connectionId !== undefined && !cleanId(value.connectionId))
     return refuse('"connectionId" names this machine’s connection there.')
-  if (value.deviceId === undefined && value.connectionId === undefined)
-    return refuse('Name the machine’s "deviceId" here, its "connectionId" there, or both.')
+  if (value.deviceIds === undefined && value.connectionId === undefined)
+    return refuse('Name the machine’s "deviceIds" here, its "connectionId" there, or both.')
   return studioParams({
-    ...(value.deviceId !== undefined ? { deviceId: value.deviceId as string } : {}),
+    ...(value.deviceIds !== undefined ? { deviceIds: value.deviceIds as string[] } : {}),
     ...(value.connectionId !== undefined ? { connectionId: value.connectionId as string } : {}),
   })
 })

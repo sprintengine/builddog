@@ -189,14 +189,24 @@ const AGENT_LINE_CLASS =
 const AGENT_NAME_CLASS = 'min-w-0 truncate group-data-narrow/lane:flex-1'
 const LANE_SIZES: SizeAttributes = { 'data-narrow': ({ width }) => width < 320 }
 
-/** How an agent is doing: working and for how long, or how it ended. */
-export function LaneStatus({ lane }: { lane: TranscriptToolEntry }): JSX.Element {
+/**
+ * How an agent is doing: working and for how long, or how it ended. With
+ * `saysNow`, what it is doing now too, for a place with no line of its own for it.
+ */
+export function LaneStatus({ lane, saysNow = false }: { lane: TranscriptToolEntry; saysNow?: boolean }): JSX.Element {
+  const now = saysNow ? laneNow(lane) : undefined
   if (lane.status === 'running')
     return (
       <span className="text-[color:var(--accent-primary)]">
         {copy.panels.agentChat.subagentStatus.working}
         {lane.startedAt !== undefined ? ' · ' : ''}
         {lane.startedAt !== undefined ? <LiveElapsed startedAt={lane.startedAt} /> : null}
+        {now ? (
+          <span className="text-[color:var(--text-muted)] group-data-narrow/band:hidden">
+            {' · '}
+            {now}
+          </span>
+        ) : null}
       </span>
     )
   return (

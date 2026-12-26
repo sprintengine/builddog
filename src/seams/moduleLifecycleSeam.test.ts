@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 import { afterAll, test, vi } from 'vitest'
 
+import { TEMP_REMOVAL } from '../../tests/temp-folders'
+
 import { connectToStudio } from '../../packages/agent-sdk/src/node'
 import type { StudioClient } from '../../packages/client-runtime/src/public'
 import type { ModuleMethodContracts } from '../../packages/extension-sdk/src/methods'
@@ -85,7 +87,9 @@ mkdirSync(project, { recursive: true })
 const cleanups: Array<() => unknown> = []
 afterAll(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
-  rmSync(scratch, { recursive: true, force: true })
+  // An extension's last log lines are written after its worker is told to end,
+  // so the folder can refill while it is being removed.
+  rmSync(scratch, TEMP_REMOVAL)
 })
 
 /** A folder install's key: `local.<id>`. */

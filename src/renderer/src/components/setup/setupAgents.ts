@@ -19,10 +19,15 @@ export const COMMON_AGENTS: readonly string[] = ['claude-code', 'codex', 'antigr
  * already on this computer. An agent that runs another one's command against
  * another provider (`hostedVia`) reads as installed whenever that command is,
  * so being installed does not bring it forward.
+ *
+ * `ready` is the agents that were found as the step opened. They lead, so that
+ * the small setup window shows what a person has already. It does not follow
+ * the installs of the step itself: a row does not move under the pointer.
  */
 export function splitAgentRows(
   entries: readonly PluginCatalogEntry[],
   availability: Readonly<Partial<AgentCliAvailabilityMap>>,
+  ready: readonly string[] = [],
 ): { first: PluginCatalogEntry[]; rest: PluginCatalogEntry[] } {
   const agents = entries.filter((entry) => entry.id !== NOT_AN_AGENT)
   const rank = (id: string) => {
@@ -33,7 +38,7 @@ export function splitAgentRows(
     .filter(
       (entry) => COMMON_AGENTS.includes(entry.id) || (!entry.hostedVia && availability[entry.id]?.installed === true),
     )
-    .sort((a, b) => rank(a.id) - rank(b.id))
+    .sort((a, b) => Number(ready.includes(b.id)) - Number(ready.includes(a.id)) || rank(a.id) - rank(b.id))
   const rest = agents.filter((entry) => !first.includes(entry))
   return { first, rest }
 }

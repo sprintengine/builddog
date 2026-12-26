@@ -54,9 +54,10 @@ export const REACH_ITEMS: Array<{ value: StudioLocalAppToolReach; label: string 
   { value: 'all', label: copy.settings.localAppsSettings.everyChatAndTerminalAgent },
 ]
 
-/** "Read chats, Drive chats": a paired app's permissions, in the dialog's own words. */
+/** "read chats and start chats": a paired app's permissions, in the dialog's own words. */
 export function scopeWords(scopes: readonly StudioScope[]): string {
-  return SCOPE_ROWS.filter((row) => scopes.includes(row.scope))
-    .map((row) => row.title)
-    .join(', ')
+  const titles = SCOPE_ROWS.filter((row) => scopes.includes(row.scope)).map(
+    (row) => row.title.charAt(0).toLowerCase() + row.title.slice(1),
+  )
+  return new Intl.ListFormat('en').format(titles)
 }

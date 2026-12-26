@@ -35,12 +35,13 @@ import {
 import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRepositoryIdentities'
 import { FolderIdentityIcon } from './FolderIdentityIcon'
 import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
-import { getRendererHost, selectModuleEnabled } from '../../modules'
+import { selectModuleEnabled } from '../../modules'
 import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { IconButton, InlineNotice, RowButton, StatusDot, Tooltip } from '../ui'
 import { SearchChatsButton } from './sidebar/SearchChatsButton'
+import { MotionList } from '../ui/MotionList'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
@@ -577,19 +578,13 @@ function WorkspaceSidebar({
     rowGitSummariesRef.current = next
     return next
   }, [workspaces, sessionsByWorkspaceId, gitSummaries])
-  // A door-routed full-page surface owns the card region (global-surfaces epic
-  // 1704). While one is active no project row is "current" — the door row carries
-  // the selection instead, so the sidebar shows exactly one selected thing. This
-  // resolves + module-gates the active surface exactly as WorkspaceManager does
-  // for the mount, so the two agree: a stale id whose surface is unregistered or
-  // whose module was disabled falls back to the workspace (region shows it, and a
-  // project row re-selects) rather than leaving nothing selected.
-  const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
-  const globalSurfaceActive = useMemo(() => {
-    if (!activeGlobalSurface) return false
-    const entry = getRendererHost().getGlobalSurface(activeGlobalSurface)
-    return entry !== undefined && selectModuleEnabled(moduleOverrides, entry.moduleId)
-  }, [activeGlobalSurface, moduleOverrides])
+  // A full page owns the card region, so while one is open no chat row is
+  // "current" and the chat under it counts as unseen. Any open id is a page:
+  // WorkspaceManager draws the app's own (Extensions, Scheduled agents, Usage,
+  // Settings), a module's, or for one whose module is gone the page that says
+  // so. Asking the module registry alone missed the app's own pages, and left
+  // the covered chat selected and its finished mark cleared with nobody looking.
+  const globalSurfaceActive = useWorkspaceStore((s) => Boolean(s.activeGlobalSurface))
   // The chat a person can see: the window's own, unless New chat or a door
   // covers it. A chat started with ⌘⏎ is not it, and neither is the one under
   // New chat while the person types the next task: each is stamped as seen,
@@ -2870,7 +2865,7 @@ function WorkspaceSidebar({
           {...shelf(SCHEDULED_SHELF_KEY)}
         >
           {() => (
-            <>
+            <MotionList>
               {scheduledAgents.map((agent) => (
                 <ScheduledAgentRow
                   key={`scheduled-${agent.id}`}
@@ -2921,7 +2916,7 @@ function WorkspaceSidebar({
                   />
                 )),
               )}
-            </>
+            </MotionList>
           )}
         </ShelfFold>
       </section>
@@ -3866,9 +3861,11 @@ function WorkspaceSidebar({
                   <ModalHeader
                     titleId="ws-type-action-title"
                     title={copy.title}
-                    subtitle={copy.body}
                     onClose={() => setPendingTypeAction(null)}
                   />
+                  <ModalBody>
+                    <p className="text-body leading-5 text-[color:var(--text-default)]">{copy.body}</p>
+                  </ModalBody>
                   <ModalFooter>
                     <ModalButton onClick={() => setPendingTypeAction(null)} disabled={typeActionBusy}>
                       {copy.cancelLabel ?? appCopy.workspace.workspaceSidebar.cancel}
@@ -3920,12 +3917,14 @@ function WorkspaceSidebar({
                   <ModalHeader
                     titleId="ws-forget-title"
                     title={appCopy.workspace.workspaceSidebar.removeProject(folderDisplayName(confirmForget))}
-                    subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
                     onClose={() => setConfirmForget(null)}
                   />
-                  {atWork.length > 0 ? (
-                    <ModalBody>
-                      <InlineNotice tone="warn">
+                  <ModalBody>
+                    <p className="text-body leading-5 text-[color:var(--text-default)]">
+                      {appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
+                    </p>
+                    {atWork.length > 0 ? (
+                      <InlineNotice tone="warn" className="mt-3">
                         {appCopy.workspace.workspaceSidebar.chatsStillWorking(
                           atWork
                             .slice(0, NAMED_WORKING_CHATS)
@@ -3934,8 +3933,8 @@ function WorkspaceSidebar({
                           Math.max(0, atWork.length - NAMED_WORKING_CHATS),
                         )}
                       </InlineNotice>
-                    </ModalBody>
-                  ) : null}
+                    ) : null}
+                  </ModalBody>
                   <ModalFooter>
                     <ModalButton onClick={() => setConfirmForget(null)}>
                       {appCopy.workspace.workspaceSidebar.cancel}

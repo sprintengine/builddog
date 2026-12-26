@@ -1,5 +1,6 @@
 import { JSDOM } from 'jsdom'
 import { expect, test, vi } from 'vitest'
+import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { FileSearchEntry, FileSearchResult } from '../../../../../shared/ipc/filesystem'
 import { fileMentionCandidates } from './composerContextPicker'
 import type { ComposerKeyEvent } from './ComposerField'
@@ -218,7 +219,7 @@ const COMMANDS: CommandMenuInput['commands'] = [
   { name: 'deploy', description: 'Ship the current branch', source: 'skill' },
 ]
 
-async function mountCommandPicker() {
+async function mountCommandPicker(skills: WorkspaceSkill[] | Promise<WorkspaceSkill[]> = []) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://localhost', pretendToBeVisual: true })
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const globals = {
@@ -230,15 +231,19 @@ async function mountCommandPicker() {
     MutationObserver: dom.window.MutationObserver,
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+    // jsdom has none, and the skill list looks its highlighted row up by id.
+    CSS: { escape: (value: string) => value },
     IS_REACT_ACT_ENVIRONMENT: true,
   }
   Object.assign(globalThis, globals)
-  Object.assign(dom.window, { api: { workspaceSkillsList: async () => ({ ok: true, skills: [] }) } })
+  Object.assign(dom.window, { api: { workspaceSkillsList: async () => ({ ok: true, skills: await skills }) } })
+  dom.window.HTMLElement.prototype.scrollIntoView = () => undefined
   installStudioLoopback(dom.window as unknown as { api: Record<string, unknown> })
   const { act, createElement } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { useComposerContextPicker } = await import('./composerContextPicker')
   const onPickCommand = vi.fn()
+  const onPickSkill = vi.fn()
   const onPickReference = vi.fn()
   const onOpen = vi.fn()
   const onPickMention = vi.fn()
@@ -252,7 +257,7 @@ async function mountCommandPicker() {
       caret: draft.length,
       skillsEnabled: true,
       commandMenu: commands ? { commands: COMMANDS, status, onOpen } : null,
-      onPickSkill: () => undefined,
+      onPickSkill,
       onPickMention,
       onSend,
       chat: { chatId: 'ws-1', agentId: 'agent-1' },
@@ -292,6 +297,7 @@ async function mountCommandPicker() {
     key,
     options,
     highlighted,
+    onPickSkill,
     onPickCommand,
     onPickReference,
     onPickMention,
@@ -329,15 +335,65 @@ test('/ opens the command menu where the chat has one, and stays literal where i
   }
 })
 
-test('$ still opens the skill picker, and the command menu names it in its footer', async () => {
+test('$ still opens the skill picker', async () => {
   const menu = await mountCommandPicker()
   try {
-    await menu.render('/')
-    expect(menu.dom.window.document.body.textContent).toContain('Type $ to pick a BuildDog skill.')
     await menu.render('please use $rev')
     expect(menu.picker().trigger?.kind).toBe('skill')
     expect(menu.dom.window.document.querySelector('[role="menu"][aria-label="Use a skill"]')).not.toBeNull()
     expect(menu.options()).toHaveLength(0)
+  } finally {
+    await menu.unmount()
+  }
+})
+
+test('/ lists the skills after the commands: one is attached, and Browse opens them all on $', async () => {
+  const review: WorkspaceSkill = {
+    id: 'design-review',
+    name: 'Design review',
+    source: 'custom',
+    harnesses: [],
+    installState: 'installed',
+  }
+  const menu = await mountCommandPicker([review, { ...review, id: 'pdf', name: 'Pdf', installState: 'available' }])
+  try {
+    await menu.render('/')
+    expect(
+      menu
+        .options()
+        .map((row) => row.textContent)
+        .slice(-2),
+    ).toEqual(['Design review', 'Browse one skill to install'])
+    await menu.key('ArrowUp')
+    await menu.key('Enter')
+    expect(menu.onPickCommand).toHaveBeenCalledWith(expect.objectContaining({ insertText: '$' }), { start: 0, end: 1 })
+    await menu.render('$')
+    expect(menu.dom.window.document.body.textContent).toContain('Pdf')
+    await menu.render('see /design')
+    await menu.key('Enter')
+    expect(menu.onPickSkill).toHaveBeenCalledWith(expect.objectContaining({ id: 'design-review' }), {
+      start: 4,
+      end: 11,
+    })
+  } finally {
+    await menu.unmount()
+  }
+})
+
+test('skills that land in the open menu leave the highlight on its row', async () => {
+  let answer = (_skills: WorkspaceSkill[]): void => {}
+  const menu = await mountCommandPicker(new Promise((resolve) => (answer = resolve)))
+  try {
+    await menu.render('/de')
+    const { act } = await import('react')
+    // "Choose the model" and /deploy: the second one is highlighted.
+    await menu.key('ArrowDown')
+    const chosen = menu.highlighted()!.textContent
+    await act(async () =>
+      answer([{ id: 'de', name: 'De', source: 'custom', harnesses: [], installState: 'installed' }]),
+    )
+    await vi.waitFor(() => expect(menu.options()[0]!.textContent).toBe('De'))
+    expect(menu.highlighted()?.textContent).toBe(chosen)
   } finally {
     await menu.unmount()
   }

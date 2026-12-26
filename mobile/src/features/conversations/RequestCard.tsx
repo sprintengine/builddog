@@ -71,6 +71,8 @@ export function PendingCard({
   files,
   onLinkBlocked,
   onFieldTouch,
+  gone = false,
+  onWriteMessage,
 }: {
   /** The chat it is in, which its half-written answer is kept under. */
   chat: string;
@@ -79,6 +81,10 @@ export function PendingCard({
   onLinkBlocked: () => void;
   /** A finger went down in an answer's field. */
   onFieldTouch?: () => void;
+  /** Nothing waits for the answer any more (`requestIsGone`), so none is offered. */
+  gone?: boolean;
+  /** Goes to the message box, which is the way on from a request that is gone. */
+  onWriteMessage?: () => void;
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
   enabled: boolean;
@@ -154,14 +160,17 @@ export function PendingCard({
       {error}
     </Text>
   ) : null;
+  const writeMessage = onWriteMessage ? <PrimaryButton label={words.writeAMessage} onPress={onWriteMessage} /> : null;
   // A plan is read on its own page; the dock only asks for the decision.
   if (p.requestKind === "plan")
     return (
       <View style={styles.requestCard}>
         <RequestHead pager={pager} title={appCopy.phone.conversations.conversationScreen.reviewThePlan} />
-        <Text style={styles.requestText}>
-          {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
-        </Text>
+        {gone ? null : (
+          <Text style={styles.requestText}>
+            {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
+          </Text>
+        )}
         {p.originAgentId ? (
           <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
         ) : null}
@@ -173,6 +182,12 @@ export function PendingCard({
           </View>
         )}
         {failure}
+        {gone ? (
+          <View style={styles.requestAnswers}>
+            {writeMessage}
+            {onOpenPlan ? <PrimaryButton label={words.openPlan} variant="secondary" onPress={onOpenPlan} /> : null}
+          </View>
+        ) : (
         <View style={styles.requestAnswers}>
           <PrimaryButton
             label={words.approvePlan}
@@ -197,6 +212,7 @@ export function PendingCard({
             </View>
           </View>
         </View>
+        )}
       </View>
     );
   return (
@@ -214,7 +230,8 @@ export function PendingCard({
       <ScrollView
         ref={scroll}
         scrollEnabled={p.requestKind !== "question"}
-        style={p.requestKind === "question" ? null : styles.requestBody} contentContainerStyle={styles.requestBodyContent} keyboardShouldPersistTaps="handled">
+        style={p.requestKind === "question" ? null : styles.requestBody}
+        contentContainerStyle={[styles.requestBodyContent, gone ? styles.requestBodyGone : null]} keyboardShouldPersistTaps="handled">
       {/* A question's summary is one of its questions, which the part below
           already says; above a later part it named the first part instead. */}
       {p.requestKind === "question" ? null : (
@@ -339,7 +356,9 @@ export function PendingCard({
       ) : null}
       </ScrollView>
       {failure}
-      {p.requestKind === "question" ? (
+      {gone ? (
+        writeMessage
+      ) : p.requestKind === "question" ? (
           <View style={styles.requestPair}>
             {step.back ? (
               <PrimaryButton
@@ -464,6 +483,7 @@ const createStyles = (theme: Theme) => {
     requestText: { ...typography.body, color: colors.textDefault },
     requestBody: { flexGrow: 0, maxHeight: 220 },
     requestBodyContent: { gap: space.md },
+    requestBodyGone: { opacity: 0.5 },
     requestAnswers: { gap: space.sm },
     requestPair: { flexDirection: "row", gap: space.sm },
     planInline: { maxHeight: 240 },

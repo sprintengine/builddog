@@ -10,19 +10,19 @@ import { accessApi } from '../../studio/access'
 import { formatRelativeMsAgo, relativeFromNow } from '../../utils/relativeTime'
 import { reportDone } from '../../utils/reportFailure'
 import { confirmRevoke } from '../actions/confirmRevoke'
-import { UnreadableRow } from '../actions/StateRows'
 import { useAction } from '../actions/useAction'
 import { useRead } from '../actions/useRead'
-import { Field, GhostButton, InlineNotice, OutlineButton, Select } from '../ui'
+import { Field, GhostButton, InlineNotice, Select } from '../ui'
+import { TerminalPromptGlyph } from '../ui/CodeBlockGlyphs'
 import { PRESET_CHIP_LABEL } from '../workspace/agentComposer/agentSpawnShared'
+import { AccessRow, RemoveAccessButton, accessRead, type AccessSource } from './AccessList'
 import { REACH_ITEMS, scopeWords } from './localAppsModel'
 import { PairAppDialog } from './PairAppDialog'
-import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 
-// Settings → Agents, under the MCP gateway: the applications on this machine
-// paired with Studio's owner socket (the Studio RPC that @builddog/agent-sdk
-// speaks). Each row says what the app may do — its scopes, and the loosest
-// preset its chats may run on — and whether it is connected, and revokes it.
+// Settings → Remote access: the applications on this machine paired with
+// Studio's owner socket (the Studio RPC that @builddog/agent-sdk speaks), for
+// the page's one list of who has access. Each row says what the app may do — its scopes, and the loosest
+// preset its chats may run on — and whether it is connected, and takes its access away.
 // Pairing mints a one-time code the app presents once; the code is shown here
 // that once and is never readable again.
 
@@ -47,7 +47,7 @@ function toolsetsLine(toolsets: StudioLocalAppToolset[]): string {
 /** One keyed function, so that a read that fails can be asked for again. */
 const readStatus = () => accessApi.studioLocalAppsStatus()
 
-export function LocalAppsSettings() {
+export function useLocalApps(): AccessSource {
   const {
     value: status,
     error: unreadable,
@@ -84,17 +84,9 @@ export function LocalAppsSettings() {
     return () => clearInterval(timer)
   }, [status?.offers.length])
 
-  if (!status)
-    return unreadable ? (
-      <section className="space-y-3 pt-2">
-        <SettingsSectionTitle>{words.localApps}</SettingsSectionTitle>
-        <SettingCard>
-          <UnreadableRow label={words.localApps} error={unreadable} reading={reading} onRetry={retry} />
-        </SettingCard>
-      </section>
-    ) : null
+  const read = accessRead(words.localApps, { value: status, error: unreadable, reading, retry })
+  if (!status) return { read, rows: [], add: [] }
 
-  const empty = status.apps.length === 0 && status.offers.length === 0
   // Pairing and revoking belong to the Studio serving the socket. Another one
   // on the same profile (a second dev build) would write the same store under
   // it, so here they are shown and not offered.
@@ -107,118 +99,113 @@ export function LocalAppsSettings() {
       act: async () => setStatus(await accessApi.studioLocalAppsRevoke(id)),
     })
 
-  return (
-    <section className="space-y-3 pt-2">
-      <SettingsSectionTitle
-        action={
-          <OutlineButton
-            size="sm"
-            disabled={!status.running}
-            onClick={() => {
-              setMinted(null)
-              setPairing(true)
-            }}
-          >
-            {words.pairAnApp}
-          </OutlineButton>
+  const rows = status.apps.map((app) => {
+    const seen = app.connected
+      ? words.connected
+      : app.lastSeenAt
+        ? words.lastSeen(formatRelativeMsAgo(Date.parse(app.lastSeenAt), now))
+        : words.notConnectedYet
+    return (
+      <AccessRow
+        key={`app-${app.id}`}
+        glyph={<TerminalPromptGlyph className="size-icon-md" />}
+        name={app.name}
+        may={words.may(scopeWords(app.scopes))}
+        facts={[words.kind, seen, words.chatsUpTo(PRESET_CHIP_LABEL[app.ceiling])]}
+        actions={
+          <RemoveAccessButton name={app.name} disabled={!status.running} onClick={() => revoke(app.id, app.name)} />
         }
       >
-        {words.localApps}
-      </SettingsSectionTitle>
-      <SettingCard>
-        {status.apps.map((app) => {
-          const seen = app.connected
-            ? words.connected
-            : app.lastSeenAt
-              ? words.lastSeen(formatRelativeMsAgo(Date.parse(app.lastSeenAt), now))
-              : words.notConnectedYet
-          return (
-            <SettingsRow
-              key={app.id}
-              label={app.name}
-              help={words.chatsUpTo(seen, PRESET_CHIP_LABEL[app.ceiling])}
-              stacked
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-meta text-[color:var(--text-muted)]">{words.may(scopeWords(app.scopes))}</p>
-                <GhostButton tone="danger" disabled={!status.running} onClick={() => revoke(app.id, app.name)}>
-                  {words.revoke2}
-                </GhostButton>
-              </div>
-              {app.scopes.includes('tools:offer') ? (
-                <div className="mt-2 space-y-2">
-                  <p className="whitespace-pre-line text-meta text-[color:var(--text-muted)]">
-                    {app.toolsets.length > 0 ? toolsetsLine(app.toolsets) : words.hasNotOfferedAnyTools}
-                  </p>
-                  <Field label={words.itsToolsReach}>
-                    <Select
-                      ariaLabel={words.whichAgentsSToolsReach(app.name)}
-                      items={REACH_ITEMS}
-                      value={app.toolReach}
-                      disabled={!status.running || action.busy(`reach:${app.id}`)}
-                      onChange={(reach) =>
-                        void action.run({
-                          key: `reach:${app.id}`,
-                          failed: words.couldNotChange(app.name),
-                          act: () => accessApi.studioLocalAppsSetReach(app.id, reach),
-                          done: setStatus,
-                        })
-                      }
-                    />
-                  </Field>
-                </div>
-              ) : null}
-            </SettingsRow>
-          )
-        })}
-        {status.offers.map((offer) => (
-          <SettingsRow
-            key={offer.id}
-            label={offer.name}
-            help={words.waitingToPairTheCode(relativeFromNow(Date.parse(offer.expiresAt), now))}
-          >
-            <GhostButton
-              busy={action.busy(`offer:${offer.id}`)}
-              disabled={action.busy(`offer:${offer.id}`)}
-              onClick={() =>
-                void action.run({
-                  key: `offer:${offer.id}`,
-                  failed: words.couldNotCancel,
-                  act: () => accessApi.studioLocalAppsCancelOffer(offer.id),
-                  done: setStatus,
-                })
-              }
-            >
-              {words.cancel}
-            </GhostButton>
-          </SettingsRow>
-        ))}
-        {empty ? (
-          <SettingsRow label={words.noAppsArePaired} help={words.whenAScriptOrApp}>
-            <span className="text-body text-[color:var(--text-muted)]">{status.running ? words.ready : words.off}</span>
-          </SettingsRow>
+        {app.scopes.includes('tools:offer') ? (
+          <div className="space-y-2">
+            <p className="whitespace-pre-line text-meta text-[color:var(--text-muted)]">
+              {app.toolsets.length > 0 ? toolsetsLine(app.toolsets) : words.hasNotOfferedAnyTools}
+            </p>
+            <Field label={words.itsToolsReach}>
+              <Select
+                ariaLabel={words.whichAgentsSToolsReach(app.name)}
+                items={REACH_ITEMS}
+                value={app.toolReach}
+                disabled={!status.running || action.busy(`reach:${app.id}`)}
+                onChange={(reach) =>
+                  void action.run({
+                    key: `reach:${app.id}`,
+                    failed: words.couldNotChange(app.name),
+                    act: () => accessApi.studioLocalAppsSetReach(app.id, reach),
+                    done: setStatus,
+                  })
+                }
+              />
+            </Field>
+          </div>
         ) : null}
-      </SettingCard>
+      </AccessRow>
+    )
+  })
+  const offers = status.offers.map((offer) => (
+    <AccessRow
+      key={`offer-${offer.id}`}
+      glyph={<TerminalPromptGlyph className="size-icon-md" />}
+      name={offer.name}
+      may={words.waitingToPair}
+      facts={[words.kind, words.theCodeExpires(relativeFromNow(Date.parse(offer.expiresAt), now))]}
+      actions={
+        <GhostButton
+          size="xs"
+          busy={action.busy(`offer:${offer.id}`)}
+          disabled={action.busy(`offer:${offer.id}`)}
+          onClick={() =>
+            void action.run({
+              key: `offer:${offer.id}`,
+              failed: words.couldNotCancel,
+              act: () => accessApi.studioLocalAppsCancelOffer(offer.id),
+              done: setStatus,
+            })
+          }
+        >
+          {words.cancel}
+        </GhostButton>
+      }
+    />
+  ))
 
-      {status.lastError ? (
-        <InlineNotice noAction="control-beside" tone="error">
-          {elsewhere ? words.pairAndRevokeAppsFrom(status.lastError) : status.lastError}
-        </InlineNotice>
-      ) : null}
-      {pairing ? (
-        <PairAppDialog
-          minted={minted}
-          onMinted={(view) => {
-            setMinted(view)
-            setStatus(view.status)
-            setNow(Date.now())
-          }}
-          onClose={() => {
-            setPairing(false)
-            setMinted(null)
-          }}
-        />
-      ) : null}
-    </section>
-  )
+  return {
+    read,
+    rows: [...rows, ...offers],
+    add: [
+      {
+        id: 'app',
+        label: words.pairAnApp,
+        icon: <TerminalPromptGlyph className="icon-sm" />,
+        onSelect: () => {
+          setMinted(null)
+          setPairing(true)
+        },
+        ...(status.running ? {} : { held: words.off }),
+      },
+    ],
+    beside: (
+      <>
+        {status.lastError ? (
+          <InlineNotice noAction="control-beside" tone="error">
+            {elsewhere ? words.pairAndRevokeAppsFrom(status.lastError) : status.lastError}
+          </InlineNotice>
+        ) : null}
+        {pairing ? (
+          <PairAppDialog
+            minted={minted}
+            onMinted={(view) => {
+              setMinted(view)
+              setStatus(view.status)
+              setNow(Date.now())
+            }}
+            onClose={() => {
+              setPairing(false)
+              setMinted(null)
+            }}
+          />
+        ) : null}
+      </>
+    ),
+  }
 }

@@ -31,10 +31,13 @@
 import { useCallback, type RefCallback, type RefObject } from 'react'
 import type React from 'react'
 
-/** Above the first row: the gap, then whatever the head holds (Load earlier). */
+/**
+ * Above the first row: the gap, and room for an open find bar
+ * (`--find-clearance`, `useChatFind`), then whatever the head holds (Load earlier).
+ */
 export function TranscriptHead({ children }: { children?: React.ReactNode }): React.JSX.Element {
   return (
-    <div data-transcript-head="" className="pt-[calc(var(--band-clearance,0px)+1rem)]">
+    <div data-transcript-head="" className="pt-[calc(var(--band-clearance,0px)+var(--find-clearance,0px)+1rem)]">
       {children}
     </div>
   )

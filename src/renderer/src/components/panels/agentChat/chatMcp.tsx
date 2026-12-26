@@ -45,7 +45,7 @@ import {
   ChatPill,
   ChatPillCard,
   ChatToolButton,
-  Input,
+  InboxSearchInput,
   LinkButton,
   MicroChip,
   OutlineButton,
@@ -362,23 +362,24 @@ export function ChatMcpCard({
         title={words.mcp}
         columns
         search={
-          <Input
-            ref={inputRef}
-            size="sm"
-            aria-label={words.search}
+          <InboxSearchInput
+            inputRef={inputRef}
+            ariaLabel={words.search}
             placeholder={words.search}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (isImeKey(event)) return
-              if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && matches.length) {
-                event.preventDefault()
-                const at = selected ? matches.indexOf(selected) : -1
-                const delta = event.key === 'ArrowDown' ? 1 : -1
-                setSelectedId(matches[(at + delta + matches.length) % matches.length].server.id)
-              }
+            onChange={setQuery}
+            inputProps={{
+              onKeyDown: (event) => {
+                if (isImeKey(event)) return
+                if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && matches.length) {
+                  event.preventDefault()
+                  const at = selected ? matches.indexOf(selected) : -1
+                  const delta = event.key === 'ArrowDown' ? 1 : -1
+                  setSelectedId(matches[(at + delta + matches.length) % matches.length].server.id)
+                }
+              },
+              'data-chat-mcp-search': '',
             }}
-            data-chat-mcp-search=""
           />
         }
         extra={

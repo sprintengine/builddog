@@ -13,6 +13,8 @@ import { join } from 'node:path'
 import { closeFreshApps, openFreshApp, worldOf } from '../ui.mjs'
 
 const CLI = 'Claude Code'
+/** An agent far down setup's list, whose installer is a `curl` too. */
+const LOW_CLI = 'Cursor'
 
 /** What the stand-in `curl` does: hand over a script that never ends, fail, or hand over one that installs. */
 const CURL = {
@@ -37,13 +39,13 @@ function plantCurl(bin, how) {
 /** What shows that an install is in the state that its picture is of. */
 const REACHED = {
   running: (page) => page.getByText('Downloading version 2.1.0').first(),
-  offline: (page) => page.getByText(`${CLI} didn’t install`),
+  offline: (page, cli) => page.getByText(`${cli} didn’t install`),
   working: (page) => page.getByText(/2\.1\.0 is installed/).first(),
 }
 
-async function installAndWait(page, how) {
-  await page.getByRole('button', { name: `Install ${CLI}`, exact: true }).click()
-  await REACHED[how](page).waitFor({ timeout: 20_000 })
+async function installAndWait(page, how, cli = CLI) {
+  await page.getByRole('button', { name: `Install ${cli}`, exact: true }).click()
+  await REACHED[how](page, cli).waitFor({ timeout: 20_000 })
   await page.mouse.move(2, 400)
 }
 
@@ -79,7 +81,7 @@ async function goOnTo(page, headline) {
   await wanted.waitFor()
 }
 
-const subStep = (name, parent, tile, headline) => ({
+const subStep = (name, parent, tile, headline, settled = null) => ({
   name: `setup-${name}`,
   group: 'First run',
   run: async (ui) => {
@@ -88,6 +90,7 @@ const subStep = (name, parent, tile, headline) => ({
     await page.locator('.setup-surface').getByRole('button', { name: tile }).click()
     await page.getByRole('heading', { name: headline }).waitFor()
     await page.waitForTimeout(3000)
+    if (settled) await settled(page)
     return page
   },
   after: closeFreshApps,
@@ -113,6 +116,18 @@ export default [
   setup('running', 'running'),
   setup('failed', 'offline'),
   setup('done', 'working'),
+  // A row under the fold: what failed has to come into view by itself.
+  {
+    name: 'setup-install-failed-low',
+    group: 'First run',
+    run: async (ui) => {
+      const page = await setupAgentsStep(ui, 'install-failed-low', 'offline')
+      await installAndWait(page, 'offline', LOW_CLI)
+      await page.waitForTimeout(600)
+      return page
+    },
+    after: closeFreshApps,
+  },
   {
     name: 'setup-install-options',
     group: 'First run',
@@ -140,7 +155,13 @@ export default [
   subStep('machines', 'Build your pack.', /^Other computers/, 'Reach your other computers.'),
   subStep('phone', 'Build your pack.', /^Your phone/, 'Take it with you.'),
   subStep('extensions', 'Build your pack.', /^Extensions/, 'Build your dev environment.'),
-  subStep('plugins', 'Build your pack.', /^Connectors and plugins/, 'Plug in your tools.'),
+  subStep('plugins', 'Build your pack.', /^Connectors and plugins/, 'Plug in your tools.', (page) =>
+    // The catalogue is read from the network, and a slow one is pictured as it is.
+    page
+      .getByRole('status', { name: 'Loading plugins…' })
+      .waitFor({ state: 'hidden', timeout: 60_000 })
+      .catch(() => undefined),
+  ),
   {
     name: 'first-run-install-failed',
     group: 'First run',

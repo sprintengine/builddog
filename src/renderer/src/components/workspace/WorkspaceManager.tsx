@@ -58,6 +58,7 @@ import {
   resolveSurfaceModel,
   resolveTemplateAgentCli,
   selectAgentCliCatalog,
+  labelForCliRuntime,
 } from './newWorkspace/cliRuntimeOptions'
 import { AGENTS_SETTINGS_TAB } from './cliInstallRoute'
 import { resumeCapabilitiesForCli, subscribePluginCatalogRefreshOnFocus } from '../../store/slices/pluginsSlice'
@@ -91,7 +92,7 @@ import { useFollowWindowEnvironments } from '../../hooks/useFollowWindowEnvironm
 import { recencyEqual, stableRecord, stableSet, type RowRecency } from './stableRowSlices'
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { newAgentId, newAgentIdSuffix } from '../../../../shared/agent-ids'
-import { nextNewChatName } from '../../../../shared/workspace-title'
+import { nextNewChatName, terminalAgentChatName } from '../../../../shared/workspace-title'
 import { combinedAgentActivity, conversationFinishedAt, conversationLastInputAt } from './sidebar/conversationLines'
 import type {
   AgentCli,
@@ -402,6 +403,7 @@ import { AppUpdateRailButton } from './AppUpdateRailButton'
 import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cliUpdateToast'
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
+import { usePaintingOnScreen } from '../residents/paintingOnScreen'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { useCliVersionChecks } from '../settings/useCliVersionChecks'
 import { useManagedPolicy } from '../../studio/managedPolicy'
@@ -1174,6 +1176,7 @@ export default function WorkspaceManager() {
   // (surfaceView.ts). The navigation history reads it so a multi-view door is
   // as many history locations as it has views.
   const activeSurfaceView = useSurfaceView(activeGlobalSurface ?? '')
+  const paintingOnScreen = usePaintingOnScreen()
   const activeGlobalSurfaceEntry = useMemo(() => {
     if (!activeGlobalSurface) return null
     // The Extensions page resolves from the app, never the registry: it is
@@ -1617,6 +1620,7 @@ export default function WorkspaceManager() {
     { folderPath, worktree, background, pendingWorktree }: NewChatStart,
     seedAgent: SoloChatSeed,
     templateAgentCli?: AgentCli,
+    nameFor: (namesInFolder: string[]) => string = nextNewChatName,
   ): WorkspaceId | null => {
     if (!SOLO_CHAT_TEMPLATE) {
       publishDiagnosticSync({
@@ -1636,9 +1640,10 @@ export default function WorkspaceManager() {
       return null
     }
     const createdId = addWorkspace(SOLO_CHAT_TEMPLATE, {
-      name: nextNewChatName(
+      name: nameFor(
         workspaces.filter((workspace) => workspace.folderPath === folderPath).map((workspace) => workspace.name),
       ),
+      titleOpen: true,
       folderPath,
       windowId: workspaceWindowId,
       templateAgentCli,
@@ -1707,6 +1712,13 @@ export default function WorkspaceManager() {
         },
       },
       templateAgentCli,
+      (namesInFolder) =>
+        terminalAgentChatName({
+          prompt: start.startupPrompt,
+          agent: labelForCliRuntime(templateAgentCli),
+          folderPath: start.worktree?.repoRoot ?? start.folderPath,
+          namesInFolder,
+        }),
     )
     // Remember an explicit pick as the app-wide default CLI: a New chat is the
     // app's own agent, so the CLI it was started on is the answer every surface
@@ -5489,7 +5501,7 @@ export default function WorkspaceManager() {
           since the split chrome has no full-width bar to host them. */}
         {captionButtons ? (
           <div
-            data-window-controls={activeGlobalSurface === RESIDENTS_SURFACE_ID ? 'on-painting' : undefined}
+            data-window-controls={paintingOnScreen ? 'on-painting' : undefined}
             className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center"
           >
             <WindowControls isMaximized={windowState.isMaximized} />
@@ -5523,6 +5535,7 @@ export default function WorkspaceManager() {
             workspaceWindowId={workspaceWindowId}
             workspaces={visibleWorkspaces}
             activeWorkspaceId={windowActiveWorkspaceId}
+            residentWorkspaceIds={residentWorkspaceIds}
             activeScopes={activeCommandScopes}
             commandAvailability={commandAvailability}
             moduleCommandContext={moduleCommandContext}

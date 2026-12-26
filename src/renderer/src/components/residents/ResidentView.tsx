@@ -235,7 +235,7 @@ function Plate({ children }: { children: React.ReactNode }): JSX.Element {
 /**
  * Why it did not open, then Try again, and before that what to do about Docker
  * when Docker is why. A build that can't make the computer says only that, and
- * offers no try.
+ * offers a look for a newer one, since another try would end the same way.
  */
 function WhyAndAgain({
   desktop,
@@ -248,7 +248,13 @@ function WhyAndAgain({
 }): JSX.Element | null {
   const { value: problem, reading } = useComputerCheck(desktop)
   if (reading && problem === undefined) return null
-  if (problem && !problem.canFix) return <span>{problem.words}</span>
+  if (problem && !problem.canFix)
+    return (
+      <>
+        <span>{problem.words}</span>
+        <ComputerProblemActions desktop={desktop} problem={problem} checking={false} onCheck={onOpen} />
+      </>
+    )
   return (
     <>
       {/* A reason can carry a path with no space to break at. */}

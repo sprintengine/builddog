@@ -958,6 +958,18 @@ test('workspacesSlice', async () => {
   })
   assert.equal(nameOf(buttonNamedId), 'Chat 63')
   assert.notEqual(lockedOf(buttonNamedId), true, 'an app-minted "Chat N" name starts unlocked')
+
+  // A terminal agent's chat is named after its agent and folder, which is still
+  // the app's name: the first prompt its hooks report names it.
+  const agentNamedId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {
+    name: 'OpenCode in parser-kit',
+    titleOpen: true,
+    folderPath: '/Users/example/parser-kit',
+    background: true,
+  })
+  assert.notEqual(lockedOf(agentNamedId), true)
+  useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(agentNamedId, 'migrate the settings store')
+  assert.equal(nameOf(agentNamedId), 'Migrate the settings store')
   useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(buttonNamedId, 'have a look at all the chat titles')
   assert.equal(nameOf(buttonNamedId), 'Have a look at all…', 'the first prompt names a button-created chat')
   assert.equal(lockedOf(buttonNamedId), true)

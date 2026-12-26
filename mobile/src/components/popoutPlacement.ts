@@ -11,10 +11,6 @@ export const POPOUT_MARGIN = 12;
 export const POPOUT_MAX_HEIGHT = 440;
 /** Below this height the top scrolls with the rows. */
 const HEAD_STAYS_FROM = 240;
-/** The room for three rows. With less than that over it, the foot scrolls with the rows. */
-const ROWS_ROOM = 156;
-/** The room for two rows: a foot that stays put may grow until no more than that is left. */
-const ROWS_ROOM_KEPT = 108;
 
 export type PopoutRect = { x: number; y: number; width: number; height: number };
 
@@ -48,21 +44,7 @@ export function placePopout(input: {
   };
 }
 
-/**
- * Which of the pop-out's top and foot stay put while its rows scroll. The foot
- * does while the rows have enough room over it. One that already stays put is
- * given more leeway, so that a switch in it that makes it taller does not send
- * it away from under the finger.
- */
-export function popoutParts(input: {
-  maxHeight: number;
-  headHeight: number;
-  footHeight: number;
-  /** A top with a field in it never joins the scroll. */
-  headHasField: boolean;
-  footStayed: boolean;
-}): { headStays: boolean; footStays: boolean } {
-  const headStays = input.headHasField || input.maxHeight >= HEAD_STAYS_FROM;
-  const room = input.maxHeight - (headStays ? input.headHeight : 0) - input.footHeight;
-  return { headStays, footStays: room >= (input.footStayed ? ROWS_ROOM_KEPT : ROWS_ROOM) };
+/** Whether the pop-out's top stays put while its rows scroll: in a low one it scrolls with them. */
+export function popoutHeadStays(maxHeight: number): boolean {
+  return maxHeight >= HEAD_STAYS_FROM;
 }

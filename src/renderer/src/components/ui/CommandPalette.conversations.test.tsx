@@ -217,7 +217,12 @@ afterEach(async () => {
 
 async function render(
   initialScope: PaletteScope = 'conversations',
-  options: { workspaces?: Workspace[]; onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null } = {},
+  options: {
+    workspaces?: Workspace[]
+    onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null
+    /** The chats whose agent has a process. */
+    running?: readonly string[]
+  } = {},
 ) {
   await act(async () =>
     root.render(
@@ -230,6 +235,7 @@ async function render(
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={options.workspaces ?? workspaces}
         activeWorkspaceId={'ws-1' as WorkspaceId}
+        residentWorkspaceIds={new Set(options.running)}
         activeScopes={[]}
         commandAvailability={{} as CommandAvailabilityContext}
         moduleCommandContext={{} as ModuleCommandContext}
@@ -470,4 +476,38 @@ test('at rest it lists only the chats with a living process', async () => {
   const rows = [...recent.querySelectorAll('[role="option"]')]
   expect(rows).toHaveLength(1)
   expect(rows[0]!.textContent).toContain('Fix open issues')
+})
+
+test('at rest a chat whose agent runs with no terminal is listed, and a busy one on another machine', async () => {
+  const far = (id: string, title: string, activity: string) => ({
+    ...localRow(workspaces[0]!),
+    key: `env-mini:${id}`,
+    address: `env-mini:${id}`,
+    route: 'paired-mini',
+    environmentId: 'env-mini',
+    machineName: 'mac-mini',
+    title,
+    workspaceId: id,
+    recencyAt: Date.now(),
+    activity,
+  })
+  fixtures.environmentRows = [
+    ...localRows(),
+    far('busy', 'Working on the mini', 'working'),
+    far('rest', 'Resting on the mini', 'idle'),
+  ]
+  await render('all', { running: ['ws-3'], workspaces: workspaces.map((each) => ({ ...each, createdAt: 1 })) })
+  const recent = host.querySelector('[role="group"][aria-label="Recent chats"]')!
+  const rows = [...recent.querySelectorAll('[role="option"]')].map((option) => option.textContent)
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toContain('Working on the mini')
+  expect(rows[1]).toContain('Forecast page')
+})
+
+test('every command on the Actions tab is listed, and leads with a mark', async () => {
+  await render('actions')
+  const commands = host.querySelector('[role="group"][aria-label="Commands"]')!
+  const rows = [...commands.querySelectorAll('[role="option"]')]
+  expect(rows.length).toBeGreaterThan(6)
+  expect(rows.filter((option) => !option.querySelector('svg')).map((option) => option.textContent)).toEqual([])
 })

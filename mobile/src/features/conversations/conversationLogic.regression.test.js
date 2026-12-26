@@ -335,7 +335,7 @@ test("the header names the CLI and model, and the permission chip names the pres
   assert.equal(cliModelLabel({ modelId: "default", models }), "Claude Code · default model");
   assert.equal(cliModelLabel({ modelId: "default" }), "");
   assert.equal(permissionLabel("bypass"), "Bypass");
-  assert.equal(permissionLabel("none"), "No flag");
+  assert.equal(permissionLabel("none"), "Own settings");
   assert.equal(permissionLabel("manual"), "Manual");
   assert.equal(permissionLabel("auto"), "Auto");
 });

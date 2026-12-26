@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { LegendListRef } from '@legendapp/list/react'
 
 import type { CommandDispatcherKeyEvent } from '../../../commands/commandDispatcher'
@@ -65,6 +65,9 @@ const QUERY_DEBOUNCE_MS = 120
 // A reply streams a token at a time, and every token is a new set of rows. The
 // count keeps up at this pace rather than at the stream's.
 const RECOUNT_THROTTLE_MS = 300
+
+const findBarOf = (field: HTMLElement | null): HTMLElement | null =>
+  field?.closest<HTMLElement>('[role="search"]') ?? null
 
 type Current = { match: ChatFindMatch | null; index: number; query: string }
 const NO_CURRENT: Current = { match: null, index: -1, query: '' }
@@ -135,7 +138,7 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
 
   const bringIntoView = useCallback(() => {
     const { range, element } = paintedCurrentRef.current
-    scrollLandingIntoView(latest.current.listRef.current, range ?? element)
+    scrollLandingIntoView(latest.current.listRef.current, range ?? element, findBarOf(inputRef.current))
   }, [])
 
   const paint = useCallback(() => {
@@ -299,6 +302,35 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
     setOpen(true)
     setFocusRequest((count) => count + 1)
   }, [])
+
+  // The transcript's head keeps room for the open bar, as its foot does for the
+  // pills: scrolled to the very top there is nothing further to scroll, so
+  // without it a match in the first message could only be read under the bar.
+  // A reader further down stays on the lines they were reading: the list keeps
+  // them there itself as its head changes size, so nothing is scrolled here for
+  // the bar to open: a second scroll moved the text by the bar's height.
+  useLayoutEffect(() => {
+    const transcript = latest.current.transcriptRef.current
+    const bar = findBarOf(inputRef.current)
+    if (!open || !transcript || !bar) return
+    const room = Math.ceil(bar.offsetHeight)
+    transcript.style.setProperty('--find-clearance', `${room}px`)
+    return () => {
+      const scroller = latest.current.listRef.current?.getScrollableNode()
+      const place = Math.max(0, (scroller?.scrollTop ?? 0) - room)
+      transcript.style.removeProperty('--find-clearance')
+      if (!scroller || typeof ResizeObserver === 'undefined') return
+      // Near the end the browser moves the reader too, since the transcript is
+      // now too short for where they were, and the list then moves them again.
+      // The list hears of its head's size as this does, just before, so what is
+      // set here is what is painted.
+      const settled = new ResizeObserver(() => {
+        settled.disconnect()
+        scroller.scrollTop = place
+      })
+      settled.observe(scroller)
+    }
+  }, [open])
 
   // Focus and select-all once the bar is committed: pressing the shortcut
   // again with the bar already open is how a person restarts a search, so the

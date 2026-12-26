@@ -4,19 +4,35 @@
  * drops in at the end of the work; steering, it drops in straight away. Only
  * the picked answer moves. */
 
+/* Tight enough that the small window holds all three questions with no scroll. */
+.setup-behave > * + * {
+  margin-top: var(--sem-space-xs);
+}
+
+.setup-behave > * + .setup-question,
+.setup-behave > * + .setup-card {
+  margin-top: var(--sem-space-md);
+}
+
+.setup-behave .setup-question {
+  font-size: var(--sem-font-size-body);
+}
+
 .setup-behave-demo {
+  --work-top: 7px;
+  --message-width: 12px;
   position: relative;
   display: block;
-  width: 100%;
-  height: calc(var(--sem-space-3xl) + var(--sem-space-md));
-  margin-bottom: var(--sem-space-sm);
+  flex: none;
+  width: 64px;
+  height: 19px;
 }
 
 .setup-behave-demo i,
 .setup-behave-demo b {
   position: absolute;
-  top: calc(var(--sem-space-lg) + 1px);
-  height: var(--sem-space-sm);
+  top: var(--work-top);
+  height: 5px;
   border-radius: var(--sem-radius-chip);
 }
 
@@ -28,8 +44,13 @@
 
 .setup-behave-demo b {
   left: 30%;
-  width: calc(var(--sem-space-3xl) + var(--sem-space-3xs));
+  width: var(--message-width);
   background: var(--brand-orange);
+}
+
+/* At rest too, each answer's picture is its own: the end of the work, or the middle of it. */
+.setup-behave-demo[data-behavior='queue'] b {
+  left: calc(100% - var(--message-width));
 }
 
 .setup-option[aria-checked='true'] .setup-behave-demo[data-behavior='queue'] b {
@@ -55,8 +76,8 @@
   }
   85%,
   100% {
-    left: calc(100% - var(--sem-space-3xl) - var(--sem-space-3xs));
-    top: calc(var(--sem-space-lg) + 1px);
+    left: calc(100% - var(--message-width));
+    top: var(--work-top);
     opacity: 1;
   }
 }
@@ -76,7 +97,7 @@
   40%,
   100% {
     left: 30%;
-    top: calc(var(--sem-space-lg) + 1px);
+    top: var(--work-top);
     opacity: 1;
   }
 }

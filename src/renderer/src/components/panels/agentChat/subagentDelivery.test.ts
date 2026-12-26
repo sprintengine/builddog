@@ -59,7 +59,7 @@ test('a chat that has not said what it can do gets the bar, and is not called in
 })
 
 test('a pairing that may only follow gets the bar', () => {
-  expect(laneDelivery(lane(), { ...facts, operate: false }).kind).toBe('bar')
+  expect(laneDelivery(lane(), { ...facts, operate: false })).toMatchObject({ kind: 'bar', readOnly: true })
 })
 
 test('a message reads as passed on until the parent’s call says it was refused', () => {

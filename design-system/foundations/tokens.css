@@ -210,7 +210,7 @@
   --sem-focus-ring-offset: 2px;
   --sem-focus-ring: 2px solid var(--sem-color-border-focus);
   --sem-glass-blur: 12px;
-  --sem-glass-opacity: 0.8;
+  --sem-glass-opacity: 0.95;
   --sem-glass-saturation: 1.14;
   --sem-tinted-wash: 0.02;
   --sem-z-parked: -1;
@@ -304,6 +304,7 @@
   --sem-shadow-control-thumb: 0 1px 2px rgba(0, 0, 0, 0.4);
   --sem-opacity-dimmed: 0.38;
   --sem-glass-blur: 16px;
+  --sem-glass-opacity: 0.8;
   --sem-glass-saturation: 1.08;
   --sem-tinted-wash: 0.014;
 }

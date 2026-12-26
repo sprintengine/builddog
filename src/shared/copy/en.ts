@@ -64,10 +64,11 @@ export const en = {
     checkAgain: 'Check again',
     checking: 'Checking…',
     couldNotRead: 'Couldn’t load this.',
-    revoke: 'Revoke',
-    revoking: 'Revoking…',
-    revokeTitle: (name: string) => `Revoke access for ${name}?`,
-    couldNotRevoke: (name: string) => `Couldn’t revoke access for ${name}`,
+    revoke: 'Remove access',
+    revoking: 'Removing…',
+    revokeTitle: (name: string) => `Remove access for ${name}?`,
+    removeAccessOf: (name: string) => `Remove access for ${name}`,
+    couldNotRevoke: (name: string) => `Couldn’t remove access for ${name}`,
     revoked: (name: string) => `${name} no longer has access`,
     extensionsFailed: {
       couldNotReadSource: 'Something from a source of extensions didn’t work',
@@ -470,8 +471,12 @@ export const en = {
       terminals: 'Terminals',
       workspaces: 'Chats',
       subsystems: 'Internals',
+      forDevelopers: 'For BuildDog’s developers',
+      whatInternalsAre:
+        'Raw figures, named as the code names them. You don’t need any of this. Copy for a bug report includes most of it.',
+      memorySamples: 'Memory samples',
       performanceDiagnostics: 'Performance diagnostics',
-      whatThisIs: 'How BuildDog is running on this computer. The figures behind it are on the other tabs.',
+      whatThisIs: 'How BuildDog is running on this computer.',
       copyForABugReport: 'Copy for a bug report',
       unnamedChat: 'A chat without a name',
       muchSavedOutput: 'Much saved output',
@@ -482,7 +487,8 @@ export const en = {
       live: 'Running',
       runtimeVisible: 'On screen',
       hiddenVisible: 'Drawn while hidden',
-      largestReplay: 'Most saved output',
+      mostInOne: (size: string) => `${size} in the largest`,
+      worthALook: 'Worth a look',
       diagnosticsSections: 'Diagnostics sections',
       estimatedUtilization: (round: unknown) => `computer at ${round}%`,
       justNow: 'just now',
@@ -496,7 +502,6 @@ export const en = {
       threads: 'Threads',
       fDs: 'Open files',
       processMetricsUnavailable: 'Reading the processes…',
-      memoryTrend: 'Memory over time',
       reportedProcessMemory2: <T>(total: T) => ['BuildDog and its programs ', total] as const,
       rendererJSHeap: (bytes: string) => `page memory ${bytes}`,
       estimatedSystemUtilization: <T>(percent: T, used: string, total: string) =>
@@ -508,10 +513,6 @@ export const en = {
       growth: <T>(seconds: number, rate: T) => [`Growth over ${seconds} s: `, rate] as const,
       rSSIsGrowing: 'Memory use keeps growing',
       peakThisSessionReportedMemory: (bytes: string) => `Most this session: ${bytes}`,
-      vsBaseline: (ago: string) => `Since the mark (${ago || 'just now'}):`,
-      total: (change: string) => `all ${change}`,
-      renderer: (change: string) => `windows ${change}`,
-      heap: (change: string) => `page memory ${change}`,
       longTasksMainThreadStalls: (seconds: number) => `Moments the window froze (over 50 ms, last ${seconds} s)`,
       longTasksRecorded: 'The window froze',
       count: <T>(count: T) => ['Count ', count] as const,
@@ -542,19 +543,19 @@ export const en = {
       limit: 'Limit',
       tier: 'Kept for',
       runtimeVisibleButWorkspaceIs: 'Drawn although its chat is hidden',
-      noTerminalSessions: 'No terminals are open.',
       reapedTerminals: (count: unknown) => `Terminals closed for you (${count})`,
       reaped: 'Closed',
       reason: 'Reason',
       idleUnseen: 'Unused for',
-      nothingReapedYetThisSession: 'None since BuildDog started. Terminals that nobody uses are closed after a while.',
-      workspaces2: (count: unknown) => `Chats with terminals (${count})`,
       active: 'Busy',
-      idle: 'Idle',
       hiddenVis: 'Drawn while hidden',
       liveFor: 'Open for',
       terminalsVisibleWhileTheWorkspace: 'Terminals drawn while the chat is hidden',
-      noWorkspaceTerminals: 'No chat has a terminal running.',
+      noTerminalsRunning: 'No terminal is running',
+      whenATerminalShows: 'A terminal shows here, with what it keeps in memory, while it’s running.',
+      noChatsRunning: 'No chat is running',
+      whenAChatShows: 'A chat shows here, with the memory it uses, while its agent or a terminal is running.',
+      underAMinute: 'under 1m',
       terminalSubsystem: 'Terminal subsystem',
       scrollback: <T>(instances: T, lines: string, bytes: string) =>
         ['Scrollback: ', instances, ` instances · ${lines} lines · ~${bytes} est.`] as const,
@@ -599,10 +600,7 @@ export const en = {
       hiddenWrites: (bytes: string) => `hidden ${bytes}/s`,
       visibleWrites: (bytes: string) => `visible ${bytes}/s`,
       now: 'now',
-      clearBaseline: 'Clear the mark',
-      markBaseline: 'Compare from now',
       copied: 'Copied',
-      copy: 'Copy',
       replayOver: (size: string) => `Over ${size} of saved output`,
       main: 'BuildDog',
       renderer2: 'Window',
@@ -622,6 +620,7 @@ export const en = {
     diagnosticsOverview: {
       looking: 'Looking at how BuildDog is running…',
       runningWell: 'Everything is running well',
+      fineSoFar: 'Everything looks fine so far',
       worthALook: (count: number) => (count === 1 ? 'One thing is worth a look' : `${count} things are worth a look`),
       needsALook: 'Worth a look',
       fine: 'Fine',
@@ -660,6 +659,78 @@ export const en = {
           : `${count} terminals have been idle for over 6 hours`,
       closeTheOnes: 'Close the ones you don’t need. The Terminals tab lists them.',
     },
+    // src/renderer/src/utils/diagnostics/tabSummaries.ts
+    tabSummaries: {
+      seconds: (count: string) => (count === '1.0' ? '1 second' : `${count} seconds`),
+      windowStopped: (long: string) => `The window stopped answering for ${long}`,
+      whatToDoWhenSlow:
+        'Close chats and apps that you don’t need. If it keeps happening, copy a bug report and restart BuildDog.',
+      measuringSpeed: 'Watching how the window keeps up…',
+      takesASecond: 'This takes a few seconds.',
+      notSmooth: 'The window isn’t drawing smoothly',
+      smooth: 'The window is running smoothly',
+      inTheLastMinute: 'in the last minute',
+      sinceYouOpenedThis: 'since you opened this',
+      noPauses: (since: string) => `It hasn’t paused ${since}.`,
+      shortPauses: (count: number, since: string) =>
+        count === 1
+          ? `It paused once ${since}, too briefly to notice.`
+          : `It paused ${count} times ${since}, each too briefly to notice.`,
+      chatsRunning: (count: number) => (count === 1 ? '1 chat is running' : `${count} chats are running`),
+      chatsUse: (size: string) =>
+        `Their agents and terminals use ${size} of memory. If you’re short of it, close the ones at the top.`,
+      chatsRunAgents: 'Each one has an agent or a terminal at work.',
+      jobs: {
+        app: 'BuildDog itself',
+        windows: 'BuildDog’s windows',
+        drawing: 'Drawing the windows',
+        server: 'BuildDog’s server, which runs your chats',
+        network: 'Network connections',
+        helpers: 'BuildDog’s helpers',
+        agents: 'Agents',
+        agentTools: 'Tools that agents run',
+        terminals: 'Terminals and command shells',
+        git: 'Git',
+        otherPrograms: 'Other programs that chats run',
+      },
+    },
+    // src/renderer/src/components/diagnostics/DiagnosticsMemory.tsx
+    diagnosticsMemory: {
+      measuring: 'Measuring memory…',
+      builddog: 'BuildDog uses',
+      most: 'Most since it opened',
+      computer: 'This computer',
+      usedOf: (used: string, total: string) => `${used} of ${total}`,
+      free: 'Free',
+      whatUsesIt: 'What uses it',
+      part: 'Part',
+      programs: 'Programs',
+      processor: 'Processor',
+      memory: 'Memory',
+      overTime: 'Over time',
+      overTimeChart: 'The memory BuildDog used over the last few minutes',
+      compareFromNow: 'Compare from now',
+      stopComparing: 'Stop comparing',
+      whatComparingDoes: 'Compare from now shows how much memory something you do next takes.',
+      sinceTheMark: (when: string, change: string) => `Since you pressed Compare, ${when}: ${change}`,
+      noChange: 'no change',
+      more: (size: string) => `${size} more`,
+      less: (size: string) => `${size} less`,
+    },
+    // src/renderer/src/components/diagnostics/DiagnosticsSpeed.tsx
+    diagnosticsSpeed: {
+      picturesASecond: 'Frames a second',
+      whatIsSmooth: 'Over 50 looks smooth',
+      slowPictures: 'Slow frames',
+      lately: 'Last 5 seconds',
+      pauses: 'Pauses',
+      lastMinute: 'Last minute',
+      sinceOpened: 'Since you opened this',
+      longestPause: 'Longest pause',
+      none: 'None',
+      eachPicture: 'How long each frame took',
+      howToReadIt: 'A flat line is smooth. A spike is a moment when the window stuttered.',
+    },
     // src/renderer/src/components/diagnostics/DiagnosticsOverlay.tsx
     diagnosticsOverlay: {
       couldNotOpenAWindow: 'Couldn’t open the window',
@@ -684,7 +755,8 @@ export const en = {
     // The line under a name in the list.
     needsYou: (reason: string) => `Needs you: ${reason}`,
     needsYouPlain: 'Needs you',
-    stopped: 'Something went wrong',
+    stopped: 'Stopped. Open to see why',
+    cannotRunNow: 'Can’t run right now',
     notStarted: 'Not started yet',
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: (name: string) =>
@@ -703,6 +775,11 @@ export const en = {
     checkingDocker: 'Checking for Docker…',
     cannotRunOn: (computer: string | null) => `Dog bots can’t run on ${computer ?? 'this computer'} yet`,
     worksInAContainer: 'A dog bot works in a container, apart from your own files.',
+    // Where only another version of BuildDog could help.
+    newestAlready: 'You already have the newest version. Dog bots may work in a later one.',
+    newerIsReady: (version: string | null) =>
+      version ? `BuildDog ${version} is ready for you.` : 'A newer version is ready for you.',
+    getTheUpdate: 'Get the update',
     setUpDocker: 'Set up Docker',
     // The maker.
     whatItIs: 'A dog bot is a helper that keeps working for you, with its own chat, browser and routines.',
@@ -2392,7 +2469,7 @@ export const en = {
     },
     // src/main/plugin-render.ts
     pluginRender: {
-      noFlag: 'No flag',
+      noFlag: 'Own settings',
     },
     environments: {
       container: {
@@ -2466,8 +2543,7 @@ export const en = {
           // Read in the middle of a sentence, such as "BuildDog couldn't reach the dog bots' computer".
           label: "the dog bots' computer",
           off: 'Dog bots are off. Turn them on in Settings › Dog bots.',
-          thisBuildCannot:
-            'This version of BuildDog can’t make the computer that dog bots work on. Install the latest version.',
+          thisBuildCannot: 'Dog bots don’t work in this version of BuildDog. A newer version may fix that.',
           offByPolicy: "Your organization doesn't allow dog bots on this computer.",
           asleep: "The dog bots' computer is asleep. Open a dog bot to wake it.",
           notDeletedHere: "The dog bots' computer is deleted in Settings › Dog bots.",
@@ -2615,8 +2691,7 @@ export const en = {
         },
         // src/main/environments/ssh/ssh-environment.ts
         sshEnvironment: {
-          minutesAgo: (minutes: number) =>
-            minutes <= 0 ? 'just now' : minutes === 1 ? '1 min ago' : `${minutes} min ago`,
+          minutesAgo: (minutes: number) => (minutes <= 0 ? 'just now' : `${minutes}m ago`),
           didNotFinishConnectingIn: (label: string, minutes: number, seconds: number) =>
             `${label} didn't finish connecting in ${minutes >= 2 ? `${minutes} minutes` : minutes === 1 ? 'a minute' : `${seconds} seconds`}. Check its diagnostics.`,
           disconnectedFrom: (label: string, lastReached: string | null, reason: string) =>
@@ -3849,7 +3924,7 @@ export const en = {
           theRequestBodyIsNot: 'The request body is not valid.',
           theRegistrationIsNotValid: 'The registration is not valid JSON.',
           thisBuildDogDoesNotAnswer2:
-            'That address doesn’t work for this BuildDog. Use the MCP URL from Settings › Remote access, and start the sign-in again from your MCP client.',
+            'That address doesn’t work for this BuildDog. Use the address for your other machines from Settings › Remote access, and start the sign-in again from your MCP client.',
         },
         // src/main/automation/tailnet/tailnet-oauth.ts
         tailnetOauth: {
@@ -5321,7 +5396,7 @@ export const en = {
       nightlyOffByPolicy: (organization: string) =>
         `${organization} manages BuildDog on this computer and allows only stable updates.`,
       anUpdateIsBeingInstalled: 'An update is being installed.',
-      updateChecksAreOnlyAvailable: 'Update checks are only available in packaged builds.',
+      updateChecksAreOnlyAvailable: 'This copy of BuildDog was built from source, so it can’t check for updates.',
       buildDogIsAvailable: (version: unknown) => `BuildDog ${version} is available.`,
       noDownloadedUpdateIsReady: 'There is no update ready to install.',
       restartingToInstallUpdate: 'Restarting to install update.',
@@ -5336,7 +5411,7 @@ export const en = {
       updateCheckFailed: 'Update check failed.',
       noUpdateCheckIsRunning: 'No update check is running.',
       unableToCheckForUpdates: 'Couldn’t check for updates.',
-      updateDownloadsAreOnlyAvailable: 'Update downloads are only available in packaged builds.',
+      updateDownloadsAreOnlyAvailable: 'This copy of BuildDog was built from source, so it can’t download updates.',
       unableToDownloadUpdate: 'Couldn’t download the update.',
       updateServerStoppedAnswering: 'The update server stopped answering. Check your connection and try again.',
       couldNotTellWhereBuildDog: 'BuildDog couldn’t find its own install folder, so the update wasn’t installed.',
@@ -7435,6 +7510,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {
+        nothingToShowYet: 'No steps to show yet. What it finds will appear here.',
         readingTheChat: 'Loading the chat…',
         couldnTReadThisChat: "Couldn't read this chat.",
         conversation: (name: unknown) => `${name} conversation`,
@@ -7778,7 +7854,6 @@ export const en = {
         sendsItAsTyped: '”. ⏎ sends it as typed.',
         reportedNoCommands: ' reported no commands',
         commands: 'Commands',
-        forStudioSkills: 'Type $ to pick a BuildDog skill.',
         custom: 'Custom',
         skill: 'Skill',
       },
@@ -7849,7 +7924,7 @@ export const en = {
         askParentToResume: (parent: unknown) => `Ask ${parent} to resume it, or start it again from there.`,
         resumeFromParent: 'Ask the chat that started it to resume it, or start it again from there.',
         openParent: (parent: unknown) => `Open ${parent}`,
-        toReachThisSubagentSpeak: 'To message this subagent, use ',
+        messageWhoStartedIt: 'Message the chat that started it instead.',
         goBack: 'Go back',
         goTo: (parentName: unknown) => `Go to ${parentName}`,
         subagent: 'Subagent',
@@ -8718,7 +8793,7 @@ export const en = {
         groupBy3: 'Group by',
         active: (name: unknown) => `${name} (active)`,
         changelist: 'Changelist',
-        directory: 'Directory',
+        directory: 'Folder',
         none: 'None',
       },
       // src/renderer/src/components/panels/git/commitMessageDraft.ts
@@ -9950,7 +10025,7 @@ export const en = {
         cameFrom: (machine: string) => `The chat came here from ${machine}`,
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
-        noFlag: 'No flag',
+        noFlag: 'Own settings',
         defaultModel2: 'Default model',
       },
       // mobile/src/features/conversations/conversationParts.tsx
@@ -10049,6 +10124,7 @@ export const en = {
         skipAndSend: 'Skip and send',
         sendingSkipsTheQuestion: 'Send a message to skip the question',
         skipped: 'Skipped',
+        writeAMessage: 'Write a message',
         sendingDeclinesThePlan: 'Sending this declines the plan',
         sendingDeclinesTheRequest: 'Sending this declines the request',
         toReachThisSubagentSpeak: (parent: string) => `To message this subagent, use ${parent}.`,
@@ -10246,14 +10322,15 @@ export const en = {
         editsGoThroughCommandsAnd: 'Edits files without asking. Asks before commands and everything else.',
         bypassPermissions: 'Bypass permissions',
         skipsEveryPromptTrustedRepos: 'Never asks. Only use it in projects you trust.',
-        noFlag: 'No flag',
-        noFlagTheCLIS: 'Uses the CLI’s own settings.',
+        noFlag: 'Agent’s own settings',
+        noFlagChip: 'Own settings',
+        noFlagTheCLIS: 'Asks as often as you set in the agent itself.',
         bypass: 'Bypass',
       },
       // mobile/src/features/conversations/recentSetupLogic.ts
       recentSetups: {
         autoAccess: 'Auto access',
-        defaultAccess: 'Desktop default',
+        defaultAccess: 'Default access',
       },
       // mobile/src/features/conversations/modelPickerLogic.ts
       modelPickerLogic: {
@@ -10279,6 +10356,7 @@ export const en = {
         reasoningEffort: 'Reasoning effort',
         noModelsMatch: 'No models match',
         noModelsHereYet: 'No models here yet.',
+        ownModel: 'Its default model',
       },
       // mobile/src/features/conversations/NewChatScreen.tsx
       newChatScreen: {
@@ -10314,7 +10392,9 @@ export const en = {
         describeATaskIn: (projectName: unknown) => `Describe a task in ${projectName}`,
         access: (label: unknown) => `Access, ${label}`,
         desktopDefault: 'Desktop default',
-        desktopDefaultModel: 'The desktop uses the CLI and model it used last.',
+        desktopDefaultModel: 'Whatever the desktop used last.',
+        desktopDefaultAccess: 'Whatever the desktop is set to.',
+        recentSetups: 'Recent',
         agentAndModel: 'Agent and model',
         access2: 'Access',
         scheduledOn: (desktop: string, schedule: string | undefined) =>
@@ -10867,6 +10947,7 @@ export const en = {
         needsYouBody: 'A chat that has a question for you, or wants to run something, shows here.',
         canWaitBody: 'A chat that finishes while you’re away shows here.',
         fromMachines: (count: number) => `From ${count} machines`,
+        onlyWhileOpen: 'BuildDog can’t alert you while it’s closed. Open it to see what’s waiting.',
         nothingIsWaitingOnYou: 'Nothing is waiting on you',
         nothingNewSinceYouLast: 'Nothing new since you last looked',
       },
@@ -10900,7 +10981,7 @@ export const en = {
         paste: 'Paste',
         nothingToPaste: 'There’s no link to paste. Copy the one under the QR code first.',
         pairedWith: (desktop: string) => `Paired with ${desktop}`,
-        builddogTailnetPair: 'builddog-tailnet://pair?…',
+        builddogTailnetPair: 'Pairing link',
         scanStudioSCode: 'Scan the desktop’s code',
         pairing: 'Pairing…',
         pairPhone: 'Pair phone',
@@ -11485,7 +11566,12 @@ export const en = {
       live: 'Live',
       introducedBy: (machine: string) => `Introduced by ${machine}`,
       thisDevice: 'This device',
-      revoke: 'Revoke',
+      unpair: 'Unpair',
+      unpairOf: (name: string) => `Unpair ${name}`,
+      onlyYouReachIt: 'You can use it from here. It has no access to this computer.',
+      youReachIt: 'You can use it from here.',
+      onlyItsClientsReachHere: (count: number) =>
+        `You can use it from here. Only the MCP ${count === 1 ? 'client' : 'clients'} on it can use this computer.`,
       pair: 'Pair',
       scopesGrantedTo: (name: unknown) => `What ${name} can do here`,
       grantedScopes: 'What it can do here',
@@ -11589,21 +11675,50 @@ export const en = {
     // src/renderer/src/components/remote/scopePickerModel.ts
     scopePickerModel: {
       viewWorkspaces: 'View workspaces',
-      workspacesAgentsBranchesAndFiles: 'Workspaces, agents, branches and files.',
+      workspacesAgentsBranchesAndFiles: 'Workspaces, agents, branches and scheduled agents.',
       operateWorkspaces: 'Operate workspaces',
-      launchAgentsAndOpenWorkspaces: 'Launch agents and open workspaces.',
+      launchAgentsAndOpenWorkspaces: 'Add workspaces, and change and run scheduled agents.',
       viewConversations: 'View conversations',
       readChatTranscriptsToolDetails: 'Read chat transcripts, tool details and diffs.',
       operateConversations: 'Operate conversations',
-      sendMessagesStopTurnsAnswer: 'Send messages, stop agents, and answer approvals and questions.',
+      sendMessagesStopTurnsAnswer: 'Start chats, send messages, stop agents, and answer approvals and questions.',
       itCanReadChatsHere: 'It can read chats here but not send to them.',
       itCantSeeChatsHere: "It can't see chats here.",
       operateThisMachine: 'Operate this machine',
+      canDoWhatYouCan: 'Can do everything here that you can, except manage who has access',
+      can: (what: readonly string[]) =>
+        `Can ${what.length < 2 ? what.join('') : `${what.slice(0, -1).join(', ')}, and ${what.at(-1)}`}`,
+      useYourChats: 'use your chats and extensions',
+      readYourChats: 'read your chats and extensions',
+      changeProjects: 'change your projects and scheduled agents',
+      seeProjects: 'see your projects and scheduled agents',
+      clientCanUseTheTools:
+        'Can use nearly every tool your agents have, so it can run commands and change files. It can’t manage who has access.',
+      clientStartsChats: 'start and move chats',
+      clientOpensPullRequests: 'open their pull requests',
+      clientSeesPullRequests: 'see your chats’ pull requests',
+      clientAddsWorkspaces: 'add workspaces',
+      clientOpensFiles: 'open files on your screen',
+      clientUsesExtensions: 'use your extensions’ tools',
+      clientSeesProjects: 'see your projects and agents',
+      canDoNothingYet: 'Can’t do anything yet',
       runCommandsAndChangeFiles:
         'Run commands and change files, just as you can on this machine. This device can’t manage pairing.',
     },
   },
   settings: {
+    // src/renderer/src/components/settings/AccessList.tsx
+    accessList: {
+      whoHasAccess: 'Who has access',
+      mcpClients: 'MCP clients on this computer',
+      add: 'Add',
+      addAccess: 'Add access',
+      onlyYou: 'Nobody but you',
+      noMcpClients: 'No MCP clients on this computer',
+      checking: 'Checking who has access…',
+      devices: 'Paired devices and their MCP clients',
+      whatAddDoes: 'Add a phone, a computer, an app or an MCP client, and it shows here with what it may do.',
+    },
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
     residentsSettingsTab: {
       needDocker: 'Docker isn’t installed',
@@ -11953,9 +12068,9 @@ export const en = {
     },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
     automationServerSettings: {
-      automation: 'Automation',
-      bridgeCommand: 'Bridge command',
-      copyTheBridgeCommand: 'Copy the bridge command',
+      automation: 'Connect an MCP client',
+      bridgeCommand: 'Command for Claude Code',
+      copyTheBridgeCommand: 'Copy the command for Claude Code',
       whatTheCommandDoes: 'Run it once in a terminal to give Claude Code BuildDog’s tools.',
       alwaysOn: 'Always on',
       whereAgentsReachIt: 'How agents on this machine use BuildDog’s tools.',
@@ -12497,12 +12612,11 @@ export const en = {
       theChatsItStarts: 'The chats it starts',
       everyChatAndTerminalAgent: 'Every chat and terminal agent here',
       itSDisconnectedAtOnce: 'This app will be disconnected right away. Pair it again to give it access.',
-      revoke2: 'Revoke',
-      localApps: 'Local apps',
+      localApps: 'Apps on this computer',
+      kind: 'App on this computer',
       itsToolsReach: 'Its tools work in',
       whichAgentsSToolsReach: (name: unknown) => `Which agents can use ${name}'s tools`,
       cancel: 'Cancel',
-      noAppsArePaired: 'No apps are paired',
       pairingCodeFor: (name: unknown) => `Pairing code for ${name}`,
       copyThePairingCode: 'Copy the pairing code',
       pairAnApp: 'Pair an app',
@@ -12514,26 +12628,25 @@ export const en = {
       makingPairingCode: 'Making…',
       done: 'Done',
       appIsPaired: (name: string) => `${name} is paired`,
-      may: (what: string) => (what ? `May: ${what}` : 'May do nothing yet'),
+      may: (what: string) => (what ? `Can ${what}` : 'Can’t do anything yet'),
       couldNotChange: (name: string) => `Couldn’t change where ${name}'s tools work`,
       couldNotCancel: 'Couldn’t cancel the pairing',
       couldntMakeAPairingCode: 'Couldn’t make a pairing code',
       hasNotOfferedAnyTools: 'Hasn’t added any tools yet.',
-      ready: 'Ready',
       off: 'Off',
       releaseBot: 'release-bot',
       pairAndRevokeAppsFrom: (lastError: unknown) =>
-        `${lastError} If another copy of BuildDog is running, pair and revoke apps there.`,
+        `${lastError} If another copy of BuildDog is running, add and remove apps there.`,
       offered: 'available',
       reconnecting: 'reconnecting',
       notOfferedNow: 'not available now',
       toolCount: (count: number) => (count === 1 ? '1 tool' : `${count} tools`),
-      lastSeen: (when: string) => `Last seen ${when}`,
+      lastSeen: (when: string) => `last seen ${when}`,
       connected: 'Connected',
-      notConnectedYet: 'Not connected yet',
-      chatsUpTo: (seen: unknown, ceiling: unknown) => `${seen} · chats up to ${ceiling}`,
-      waitingToPairTheCode: (expiresIn: unknown) => `Waiting to pair · the code expires ${expiresIn}`,
-      whenAScriptOrApp: 'Scripts and apps built with @builddog/agent-sdk show here once you pair them.',
+      notConnectedYet: 'not connected yet',
+      chatsUpTo: (ceiling: unknown) => `chats up to ${ceiling}`,
+      waitingToPair: 'Waiting to pair',
+      theCodeExpires: (expiresIn: unknown) => `the code expires ${expiresIn}`,
       giveItToTheApp: 'Give this pairing code to the app. It works once, for ten minutes, and won’t be shown again.',
     },
     // src/renderer/src/components/settings/MachineGhRow.tsx
@@ -12633,10 +12746,11 @@ export const en = {
     // src/renderer/src/components/settings/McpHttpSettings.tsx
     mcpHttpSettings: {
       itsTokenStopsWorkingNow: 'It loses access right away. To let it in again, add it as a new client.',
-      revoke2: 'Revoke',
-      mCPOverHTTP: 'MCP over HTTP',
-      whatItIs: 'An address for an MCP client on this machine. Each client you add gets its own token.',
-      addAClient: 'Add a client',
+      address: 'Address on this computer',
+      whatItIs: 'For an MCP client that runs here and takes an address. Each one you add gets a token of its own.',
+      addAClient: 'Add an MCP client on this computer',
+      kind: 'MCP client on this computer',
+      may: 'Can use the same BuildDog tools as your agents: it can run commands, change files and let other devices in',
       client: 'Client name',
       cancel: 'Cancel',
       add: 'Add client',
@@ -12652,8 +12766,8 @@ export const en = {
       couldNotAdd: 'Couldn’t add the client',
       off: 'Off',
       editor: 'editor',
-      lastUsed: (when: unknown) => `Last used ${when}`,
-      notUsedYet: 'Not used yet',
+      lastUsed: (when: unknown) => `last used ${when}`,
+      notUsedYet: 'not used yet',
     },
     // src/renderer/src/components/settings/modelDiscoveryLine.ts
     modelDiscoveryLine: {
@@ -12797,31 +12911,31 @@ export const en = {
     },
     // src/renderer/src/components/settings/RemoteMcpSection.tsx
     remoteMcpSection: {
-      mCPClients: 'MCP clients',
-      mCPURL: 'MCP URL',
-      copyTheMCPURL: 'Copy the MCP URL',
-      hTTPSWithTailscaleServe: 'HTTPS with Tailscale Serve',
-      clientRegistrations: 'Client registrations',
-      whatResetDoes: 'Reset makes clients introduce themselves again. Signed-in clients keep their access.',
-      reset: 'Reset',
+      mCPURL: 'Address for your other machines',
+      copyTheMCPURL: 'Copy the address for your other machines',
+      hTTPSWithTailscaleServe: 'Secure address (HTTPS)',
+      whatHttpsIsFor: 'Most MCP clients on other machines need it to sign in. Tailscale sets it up.',
+      clientRegistrations: 'Forget earlier MCP clients',
+      whatResetDoes: 'They introduce themselves again at their next sign-in. The ones signed in now keep their access.',
+      reset: 'Forget',
+      kind: 'MCP client',
+      lastSeen: (short: string) => (short === 'now' ? 'last seen just now' : `last seen ${short} ago`),
       whatMayDo: (name: unknown) => `What ${name} may do`,
       cancel: 'Cancel',
       save: 'Save',
-      revoke: 'Revoke',
-      on: (lastPeerNode: unknown) => `On ${lastPeerNode}`,
-      notUsedYet: 'Not used yet',
+      on: (lastPeerNode: unknown) => `on ${lastPeerNode}`,
+      notUsedYet: 'not used yet',
       scopes: (count: number) => (count === 1 ? '1 permission' : `${count} permissions`),
-      needsRemoteControlOn: 'Needs remote control on',
+      needsRemoteControlOn: 'Needs remote control',
     },
     // src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx
     remoteTailnetSettingsTab: {
       pairedWith: (machineName: string) => `Paired with ${machineName}`,
-      remoteControlOverYourTailnet: 'Remote control over your tailnet',
+      remoteControlOverYourTailnet: 'Remote control from your other devices',
       cancel: 'Cancel',
       pairADevice: 'Pair a device',
-      moreWaysToPair: 'More ways to pair',
       pasteAPairingLink: 'Paste a pairing link',
-      machines: 'Machines',
+      machines: 'Your machines',
       builddogTailnetPair: 'builddog-tailnet://pair?…',
       pairingLink: 'Pairing link',
       pair: 'Pair',
@@ -12861,27 +12975,42 @@ export const en = {
       couldNotCancel: 'Couldn’t cancel the pairing code',
       couldNotPairByLink: 'Couldn’t pair with that link',
       pairing: 'Pairing…',
-      revokeMachineBody: (name: string, inbound: boolean, outbound: boolean) =>
+      revokeMachineBody: (
+        name: string,
+        inbound: { clients: readonly string[]; elsewhere: boolean } | null,
+        outbound: boolean,
+      ) =>
         [
           inbound ? `${name} can’t see or use this machine any more.` : null,
+          inbound && inbound.clients.length > 0
+            ? `${inbound.clients.length === 1 ? 'The MCP client on it is' : 'The MCP clients on it are'} signed out too: ${new Intl.ListFormat('en').format(inbound.clients)}.`
+            : null,
+          inbound?.elsewhere
+            ? 'Any other machines of yours cut it off as well, with the MCP clients on it, once they’re on.'
+            : null,
           outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
           'To undo this, pair again.',
         ]
           .filter(Boolean)
           .join(' '),
-      revokeClientBody: 'It’s signed out now, and can’t use your chats or workspaces until you let it sign in again.',
+      revokeClientBody:
+        'It’s signed out of this machine now, and can’t use it until you let it sign in again. Nothing else on its computer loses access.',
+      unpairTitle: (name: string) => `Unpair ${name}?`,
+      unpairing: 'Unpairing…',
+      couldNotUnpair: (name: string) => `Couldn’t unpair ${name}`,
+      unpaired: (name: string) => `${name} is unpaired`,
       cutOffEverywhere: (name: string) =>
         `Your other machines follow when they’re on. To cut it off everywhere at once, remove ${name} from your Tailscale network.`,
       couldNotChangeWhatMayDo: (name: string) => `Couldn’t change what ${name} can do`,
       couldNotTurnOnHttps: 'Couldn’t turn on HTTPS',
       couldNotTurnOffHttps: 'Couldn’t turn off HTTPS',
-      reset: 'Reset',
-      resetting: 'Resetting…',
-      resetTitle: 'Reset client registrations?',
+      reset: 'Forget',
+      resetting: 'Forgetting…',
+      resetTitle: 'Forget earlier MCP clients?',
       resetBody:
-        'Every MCP client has to register again the next time it signs in. Clients that are signed in now keep their access.',
-      couldNotReset: 'Couldn’t reset the registrations',
-      registrationsReset: 'Client registrations reset',
+        'Every MCP client on another machine has to introduce itself again the next time it signs in. The ones signed in now keep their access.',
+      couldNotReset: 'Couldn’t forget earlier MCP clients',
+      registrationsReset: 'Earlier MCP clients forgotten',
       couldNotLook: 'Couldn’t look for other machines.',
       tailscaleIsNotHere: 'Tailscale isn’t running on this machine',
       whatTailscaleDoes: 'It joins your devices into one private network. Install it, sign in, and come back here.',
@@ -12889,7 +13018,8 @@ export const en = {
       revokedOn: (name: unknown, held: readonly string[], waiting: readonly string[]) => {
         const and = (names: readonly string[]) =>
           names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-        const done = held.length > 0 ? `${name} is revoked here and on ${and(held)}.` : `${name} is revoked here.`
+        const done =
+          held.length > 0 ? `${name} lost its access here and on ${and(held)}.` : `${name} lost its access here.`
         return `${done} ${and(waiting)} will follow when ${waiting.length === 1 ? 'it is' : 'they are'} on.`
       },
       needsTailscale: 'Needs Tailscale',
@@ -13212,8 +13342,8 @@ export const en = {
       aCodeIsAlreadyActive: (expiry: unknown) =>
         `You already have a code (${expiry}). Create a new one if you’ve lost it.`,
       thisRequestLapsedBeforeIt: 'This request ran out of time.',
-      turnOnRemoteControlTo: 'Turn on remote control to get the URL for your MCP client.',
-      mostMCPClientsCanFinish: 'Most MCP clients need HTTPS to sign in, so turn it on below.',
+      turnOnRemoteControlTo: 'For an MCP client on another machine. Turn on remote control to get it.',
+      mostMCPClientsCanFinish: 'Most MCP clients need the secure address to sign in, so turn it on below.',
       askingTailscaleToPublishIt: 'Setting it up in Tailscale…',
       tailscaleDidNotPublishIt: 'Tailscale couldn’t set it up.',
       signInEnded: 'Sign-in ended',
@@ -13730,7 +13860,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/agentSetup.tsx
     agentSetup: {
       headline: ['Start from', 'your setup.'],
-      sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
+      sentence: 'Your agents keep instructions and tools on this computer. Choose which ones BuildDog uses.',
       couldNotApply: (why: string) => `BuildDog couldn’t set up your agents. ${why}`,
       couldNotRead: (why: string) => `BuildDog couldn’t read your agents’ setup. ${why}`,
       reading: 'Loading your agents’ setup…',
@@ -13962,7 +14092,10 @@ export const en = {
       add: 'Add',
       byHand: 'Or add a machine by hand, as user@host',
       byHandLabel: 'Add a machine by its SSH address',
-      note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
+      // Under the machines, while a row has one of the two buttons.
+      note: 'Install puts BuildDog’s server on that computer over SSH. Pair links to a BuildDog that is already running there.',
+      // Before any machine is listed, when the field is all that there is.
+      addNote: 'Add connects over SSH and puts BuildDog’s server there for you.',
       didNotWork: 'That didn’t work.',
     },
 
@@ -13982,8 +14115,8 @@ export const en = {
       turnOn: 'Turn it on',
       looking: 'Checking if your phone can reach this computer…',
       makingCode: 'Making a code for your phone…',
-      noTailscale: 'Your phone reaches this computer through Tailscale, which isn’t running here.',
-      noTailscaleNext: 'Open Tailscale and sign in, or get it first. This page will continue on its own.',
+      noTailscale: 'Tailscale is not running on this computer',
+      noTailscaleNext: 'Open it and sign in, or get it first. This page will continue on its own.',
       notListening: 'Remote access is on, but it couldn’t start.',
       tryAgain: 'Try again',
       paired: (name: string) => `${name} is paired with this computer.`,
@@ -13998,7 +14131,8 @@ export const en = {
       summary: 'Add panels and tools to the app.',
       nothingYet: 'There are no extensions to add yet.',
       reading: 'Loading extensions…',
-      couldNotRead: (message: string) => `Couldn’t load extensions. ${message}`,
+      couldNotRead: (message: string) =>
+        `Couldn’t load extensions. ${message} You can also add them later from Extensions.`,
       couldNotInstall: (name: string, message: string) => `Couldn’t install ${name}. ${message}`,
       installing: (name: string) => `Installing ${name}…`,
       pressDoneAgain: 'Press Done to try again.',
@@ -14009,6 +14143,24 @@ export const en = {
     plugins: {
       headline: ['Plug in', 'your tools.'],
       sentence: 'Plugins let your agents read and work in the tools you already use.',
+      // The popular plugins' own names, where the catalogue gives only an id in small letters.
+      names: {
+        github: 'GitHub',
+        vercel: 'Vercel',
+        figma: 'Figma',
+        supabase: 'Supabase',
+        slack: 'Slack',
+        atlassian: 'Atlassian',
+        stripe: 'Stripe',
+        notion: 'Notion',
+        linear: 'Linear',
+        gitlab: 'GitLab',
+        sentry: 'Sentry',
+        datadog: 'Datadog',
+        firebase: 'Firebase',
+        cloudflare: 'Cloudflare',
+        posthog: 'PostHog',
+      } as Readonly<Record<string, string>>,
       name: 'Connectors and plugins',
       summary: 'Give agents your issue tracker, docs and data.',
       search: 'Search every plugin',
@@ -14017,8 +14169,12 @@ export const en = {
       addName: (name: string) => `Add ${name}`,
       noMatch: 'No plugins match',
       reading: 'Loading plugins…',
-      couldNotRead: (message: string) => `Couldn’t load plugins. ${message}`,
-      needsProject: 'Plugins belong to a project, so add a project first.',
+      couldNotRead: (message: string) =>
+        `Couldn’t load plugins. ${message} You can also add them later from Extensions.`,
+      needsProject: 'Choose a project first',
+      needsProjectWhy: 'A plugin is added to a folder that your agents work in.',
+      addFolder: 'Add a folder',
+      addsTo: (project: string) => `Plugins are added to ${project}.`,
       couldNotAdd: (name: string, message: string) => `Couldn’t add ${name}. ${message}`,
     },
 
@@ -14144,6 +14300,10 @@ export const en = {
     agentState: {
       untitledChat: 'Untitled chat',
       newAgent: 'New agent',
+    },
+    // src/shared/workspace-title.ts
+    workspaceTitle: {
+      agentInFolder: (agent: string, folder: string) => `${agent} in ${folder}`,
     },
     // src/shared/app-theme.ts
     appTheme: {
@@ -14364,7 +14524,7 @@ export const en = {
         bypassPermissions: 'Bypass permissions',
         auto: 'Auto',
         manual: 'Manual',
-        noFlag: 'No flag',
+        noFlag: 'Own settings',
         bypassPermissionsMode: 'Bypass permissions mode',
         autoMode: 'Auto mode',
         modeNamed: (mode: string) => `${mode} mode`,
@@ -15935,7 +16095,7 @@ export const en = {
       antigravityTooOld: (found: string, minimum: string) =>
         `Antigravity ${found} is older than ${minimum}, the first version that BuildDog's chats work with. Run agy update in a terminal, then send your message again.`,
       antigravityPresetRefused:
-        "Antigravity chats can't run in Manual or Auto yet. Choose No flag, which runs agy in its own mode, or Bypass.",
+        "Antigravity chats can't run in Manual or Auto yet. Choose Own settings, which runs agy in its own mode, or Bypass.",
       couldNotBeStartedFrom: (agent: string, command: string, reason: string | undefined) =>
         `${agent} couldn't start from ${command}: ${reason ?? 'the process did not start.'}`,
       // Followed by the agent's own way to sign in, such as "Run agent login in a terminal."
@@ -17057,7 +17217,7 @@ export const en = {
         gaveAgentsTools: (clientName: string, tools: number) =>
           `${clientName} gave agents ${tools === 1 ? 'a tool' : `${tools} tools`}`,
         agentsCanNowCallIts: (title: unknown) =>
-          `Agents can now use its ${title} tools. See them, or revoke the app, in Settings › Local apps.`,
+          `Agents can now use its ${title} tools. See them, or remove the app, in Settings › Remote access.`,
         noChatOn: (chatId: unknown, where: unknown) => `No chat "${chatId}" on ${where}.`,
         theSubAgentHasNo: 'The sub-agent’s folder is no longer on this machine.',
         theSubAgentDidNot: 'The sub-agent didn’t accept the task.',
@@ -17089,7 +17249,7 @@ export const en = {
           `${agent} has no permission setting as strict as this chat’s, so the chat stays with its agent.`,
         thatAgentRunsAt: (agent: string, permission: string) =>
           `${agent} doesn’t have this chat’s permission setting, so the chat now runs at ${permission}, which is stricter.`,
-        presetNames: { manual: 'Manual', none: 'No flag', auto: 'Auto', bypass: 'Bypass permissions' },
+        presetNames: { manual: 'Manual', none: 'Own settings', auto: 'Auto', bypass: 'Bypass permissions' },
         thisConversationProviderCannotChange: 'This agent can’t change models in the middle of a chat.',
         thisDesktopKeepsNoFast: 'You can’t turn on Fast for chats on this desktop.',
         thisModelHasNoFast: 'This model has no Fast speed.',
@@ -17964,7 +18124,7 @@ export const en = {
       newChatIn: (folderDisplayName: unknown) => `New chat in ${folderDisplayName}`,
       newChat: 'New chat',
       goToFile: 'Go to file',
-      openFile: 'Open file…',
+      openFile: 'Open a file from this computer…',
       searchProjectContents: 'Search project contents',
       openSettings: 'Open settings',
       openRemoteConnections: 'Open remote access',
@@ -18128,6 +18288,8 @@ export const en = {
       unableToListWorkspaceSkills: 'Couldn’t load workspace skills.',
       noSkillsMatch: (query: unknown) => `No skills match “${query}”`,
       noSkillsYet: 'No skills yet',
+      skills: 'Skills',
+      noneYetAddSome: 'None yet. You can add some in Extensions.',
       builtIn: 'Built-in',
       custom: 'Custom',
       plugin: 'Plugin',
@@ -18962,12 +19124,12 @@ export const en = {
         editsTheWorkspaceFreelyCommands: 'Edits files freely. Asks before commands and web',
         bypassPermissions: 'Bypass permissions',
         neverAsksUseOnlyIn: 'Never asks. Use only in repos you trust',
-        noFlag: 'No flag',
-        usesTheCLISConfigured: 'Uses the CLI’s own permission settings',
+        noFlag: 'Own settings',
+        usesTheCLISConfigured: 'Uses the permissions set in the agent itself',
         asksBeforeEveryEditAnd: 'Asks before every edit and command.',
         editsGoThroughCommandsAnd: 'Edits files freely. Asks before commands and the rest.',
         skipEveryPromptTrustedRepos: 'Never asks. Use only in repos you trust.',
-        theCLIsDefaultNoPermission: 'Uses the CLI’s own permission settings.',
+        theCLIsDefaultNoPermission: 'Uses the permissions set in the agent itself.',
         bypass: 'Bypass',
       },
       // src/renderer/src/components/workspace/agentComposer/recentSetups.ts
@@ -19737,7 +19899,8 @@ export const en = {
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/sourceStatus.ts
           sourceStatus: {
-            pluginsNotRead: (unread: unknown, total: unknown) => `${unread} of ${total} plugins couldn't be read`,
+            pluginsNotRead: (unread: number) =>
+              unread === 1 ? "1 plugin couldn't be read" : `${unread} plugins couldn't be read`,
             pluginsReadSoFar: (read: unknown, total: unknown) => `${read} of ${total} plugins read so far`,
             bundledCopy: 'Showing the copy bundled with this app',
             bundledCopyWhy: "The repository couldn't be read, so this list may be out of date.",
@@ -21056,14 +21219,12 @@ export const en = {
         notConnectedToTailscaleNothing: 'Connect to Tailscale to find machines',
         addAMachine: 'Add a machine…',
         remoteSettings: 'Remote settings',
-        couldNotRevoke: (deviceName: unknown) => `Couldn’t revoke ${deviceName}`,
         connected: 'Connected',
-        revokeMustPairAgain: (shortMachineName: unknown) => `Revoke ${shortMachineName} (must pair again)`,
-        revoke: (deviceName: unknown) => `Revoke ${deviceName}`,
+        removeAccessFor: (name: string) => `Remove access for ${name}…`,
         couldNotCheck: (name: unknown) => `Couldn’t check ${name}`,
         disconnected: (name: unknown) => `${name} disconnected`,
         revokeInThatMachineS: (deviceName: unknown) =>
-          `To end this device’s access, revoke “${deviceName}” in Settings › Remote access on that machine.`,
+          `To end this device’s access, remove access for “${deviceName}” in Settings › Remote access on that machine.`,
         couldNotDisconnect: (name: unknown) => `Couldn’t disconnect ${name}`,
         notConnectedToTailscale: 'Not connected to Tailscale',
         answering: 'Connected',

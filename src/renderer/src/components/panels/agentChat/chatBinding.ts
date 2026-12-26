@@ -121,7 +121,7 @@ export type ChatBinding = {
     parentAgentId: string
     parentName: string
     onGoToParent: () => void
-    /** Why it cannot take a message from this view, where it cannot: the bar is drawn for the box. */
+    /** Why this pairing, which may only read, cannot message it: the bar is drawn for the box. */
     blocked?: string
     /** Set while its task waits for its CLI to be signed in; its server carries on with it once it is. */
     signedOut?: Pick<StudioSubagent, 'cli' | 'failure' | 'error'>

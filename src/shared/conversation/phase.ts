@@ -89,7 +89,16 @@ export function conversationSessionWorking(summary: ConversationSessionSummary):
  * Whether an agent terminal is mid-turn, in a process still there to run it:
  * a stamp of `working` outlives a pty that was suspended or killed mid-turn,
  * so it counts only while the process is alive.
+ *
+ * One launched with a message that it has not started on yet counts too, since
+ * ending it would lose the message. One that has been asked nothing sits idle at
+ * an empty prompt and does not. The window's Settle and Snooze and the server's
+ * both ask this, so a button is never offered that the server then refuses.
  */
-export function terminalAgentWorking(session: { processAlive: boolean; activity?: { kind: string } }): boolean {
-  return session.processAlive && session.activity?.kind === 'working'
+export function terminalAgentWorking(session: {
+  processAlive: boolean
+  activity?: { kind: string }
+  firstMessagePending?: boolean
+}): boolean {
+  return session.processAlive && (session.activity?.kind === 'working' || session.firstMessagePending === true)
 }

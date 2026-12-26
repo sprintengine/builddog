@@ -46,7 +46,7 @@ import {
   ChatPill,
   ChatPillCard,
   ChatToolButton,
-  Input,
+  InboxSearchInput,
   LinkButton,
   RowButton,
   SkillMark,
@@ -348,33 +348,34 @@ export function ChatSkillsCard({
         ariaLabel={words.cardLabel}
         title={words.skills}
         search={
-          <Input
-            ref={inputRef}
-            size="sm"
-            role="combobox"
-            aria-label={words.search(skills.length)}
-            aria-expanded
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+          <InboxSearchInput
+            inputRef={inputRef}
+            ariaLabel={words.search(skills.length)}
             placeholder={words.search(skills.length)}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (isImeKey(event)) return
-              if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && flat.length) {
-                event.preventDefault()
-                const delta = event.key === 'ArrowDown' ? 1 : -1
-                setKeyed(true)
-                setHighlight(
-                  active < 0 ? (delta > 0 ? 0 : flat.length - 1) : (active + delta + flat.length) % flat.length,
-                )
-              } else if (event.key === 'Enter' && active >= 0) {
-                event.preventDefault()
-                onPick(flat[active])
-              }
+            onChange={setQuery}
+            inputProps={{
+              role: 'combobox',
+              'aria-expanded': true,
+              'aria-controls': listId,
+              'aria-autocomplete': 'list',
+              'aria-activedescendant': active >= 0 ? optionId(active) : undefined,
+              onKeyDown: (event) => {
+                if (isImeKey(event)) return
+                if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && flat.length) {
+                  event.preventDefault()
+                  const delta = event.key === 'ArrowDown' ? 1 : -1
+                  setKeyed(true)
+                  setHighlight(
+                    active < 0 ? (delta > 0 ? 0 : flat.length - 1) : (active + delta + flat.length) % flat.length,
+                  )
+                } else if (event.key === 'Enter' && active >= 0) {
+                  event.preventDefault()
+                  onPick(flat[active])
+                }
+              },
+              'data-chat-skills-search': '',
             }}
-            data-chat-skills-search=""
           />
         }
         extra={

@@ -202,7 +202,7 @@ export function makeUi(app, page, world = null) {
  * that is still loading, would otherwise read as a change in the next run.
  */
 export async function captureWindow(app, page) {
-  await hideAges(page)
+  await page.evaluate(markAges)
   const window = await (APP_OF.get(page) ?? app).browserWindow(page)
   const base64 = await window.evaluate(async (win) => {
     // A capture waits for the window's next frame. A window that draws none
@@ -233,15 +233,26 @@ export async function captureWindow(app, page) {
 
 // How long ago something was, which depends on how long the walk took to get
 // here. The words keep their place and are not drawn (`stopMotion`'s sheet).
-async function hideAges(page) {
-  await page.evaluate(() => {
-    for (const old of document.querySelectorAll('[data-screen-age]')) old.removeAttribute('data-screen-age')
-    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-    while (texts.nextNode()) {
-      if (/^\s*(now|just now|\d+\s?[smh]( ago)?)\s*$/i.test(texts.currentNode.data))
-        texts.currentNode.parentElement?.setAttribute('data-screen-age', '')
-    }
-  })
+// A running time that ends a phrase, as in "Working · 12s", is drawn as a fixed
+// one instead: without it the phrase would read as cut short. Every mark is made again on each pass, because a window
+// keeps an element and gives it other words. It runs in the page.
+export function markAges() {
+  for (const old of document.querySelectorAll('[data-screen-age], [data-screen-age-as]')) {
+    old.removeAttribute('data-screen-age')
+    old.removeAttribute('data-screen-age-as')
+    old.style.removeProperty('--screen-age-size')
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (texts.nextNode()) {
+    if (!/^\s*(now|just now|\d+\s?[smh]( ago)?)\s*$/i.test(texts.currentNode.data)) continue
+    const element = texts.currentNode.parentElement
+    if (!element) continue
+    const endsAPhrase = (element.previousSibling?.data ?? '').endsWith('· ')
+    if (endsAPhrase && /^\s*\d+\s?[smh]\s*$/i.test(texts.currentNode.data)) {
+      element.style.setProperty('--screen-age-size', getComputedStyle(element).fontSize)
+      element.setAttribute('data-screen-age-as', '8s')
+    } else element.setAttribute('data-screen-age', '')
+  }
 }
 
 /**
@@ -259,6 +270,9 @@ export async function stopMotion(page) {
         'transition-delay:0s!important;caret-color:transparent!important}' +
         '.cm-cursor{visibility:hidden!important}' +
         '[data-screen-age]{color:transparent!important}' +
+        // A running time in the middle of a line is drawn as one fixed time.
+        '[data-screen-age-as]{font-size:0!important}' +
+        '[data-screen-age-as]::after{content:attr(data-screen-age-as);font-size:var(--screen-age-size)}' +
         // The live graphs in Diagnostics, whose line depends on the moment.
         'svg[role="img"]>polyline{visibility:hidden!important}',
     )
@@ -349,12 +363,20 @@ export async function openFreshApp(ui, { name, plant, heading, firstRun = false 
   await page.getByRole('heading', { name: heading }).waitFor({ timeout: 60_000 })
   // The app places its own window as it starts, so the size is set after that.
   const main = await ui.app.browserWindow(ui.page)
-  const [width, height] = await main.evaluate((window) => window.getContentSize())
+  const [shownWidth, shownHeight] = await main.evaluate((window) => window.getContentSize())
+  // Setup opens in a window of its own size, smaller than the app's smallest,
+  // so its small picture is at that one and its large picture is of a window
+  // that the person made larger.
+  const [width, height] = firstRun && shownWidth < SETUP_ENLARGED_FROM ? SETUP_SIZE : [shownWidth, shownHeight]
   await setWindowSize(app, width, height)
   await page.mouse.move(width - 4, Math.round(height / 2))
   await page.waitForTimeout(800)
   return page
 }
+
+/** `FIRST_RUN_SETUP_WINDOW_SIZE` (src/main/first-run-setup-window.ts). */
+const SETUP_SIZE = [700, 470]
+const SETUP_ENLARGED_FROM = 1200
 
 const freshApps = []
 

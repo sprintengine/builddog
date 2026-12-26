@@ -100,18 +100,17 @@
   translate: 0 -50%;
   border-radius: var(--sem-radius-pill);
   background: var(--sem-color-text-on-accent);
-  box-shadow: inset 0 0 0 1px var(--sem-color-border-subtle);
+  box-shadow:
+    inset 0 0 0 1px var(--sem-color-border-strong),
+    var(--sem-shadow-control-thumb);
   transition: left var(--sem-motion-duration-normal) var(--sem-motion-ease-standard);
 }
 
-/* At the leading stop nothing is filled, so the thumb is resting on the
-   neutral track and takes a neutral ink instead — the switch's rule that the
-   thumb follows the surface under it, stated for the one position where that
-   surface changes. `text.muted` rather than `text.primary`: the leading stop
-   is the ramp at rest, and the switch's full-strength off-thumb made the
-   quietest state on the control the loudest thing on it. */
-.ds-slider[data-at-start='true'] .ds-slider-thumb {
-  background: var(--sem-color-text-muted);
+/* The one part a person drags is a light knob in both modes and at every stop.
+   In dark the accent's own foreground is near black, the colour of the groove,
+   and a knob in it read as a gap in the track. */
+[data-mode='dark'] .ds-slider-thumb {
+  background: var(--sem-color-text-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -43,6 +43,8 @@ type ComposerTrayRowProps = {
   onDismiss?: () => void;
   /** Internal slot populated by `ComposerTray` when multiple alerts share the warning area. */
   switcher?: ReactNode;
+  /** Set by `ComposerTray` on its first row, which leaves room for the minimise button over it. */
+  underMinimise?: boolean;
   children: ReactNode;
 };
 
@@ -170,7 +172,7 @@ export function ComposerTray({
     ) : undefined;
 
   return (
-    <View style={[styles.tray, minimise ? styles.trayMinimisable : null]}>
+    <View style={styles.tray}>
       {minimise ? (
         <View style={styles.minimiseSlot}>
           <MinimiseButton
@@ -182,7 +184,7 @@ export function ComposerTray({
       ) : null}
       {active ? (
         <View>
-          {cloneElement(active.element, { switcher })}
+          {cloneElement(active.element, { switcher, underMinimise: !!minimise })}
           {dropdownOpen ? (
             <View accessibilityLabel={copy.phone.conversations.composerTray.activeNotices} style={styles.dropdown}>
               {alerts.map((entry) => {
@@ -229,7 +231,9 @@ export function ComposerTray({
       ) : null}
       {others.map((row, index) => (
         <View key={row.key ?? index} style={active || index > 0 ? styles.divided : undefined}>
-          {row}
+          {minimise && !active && index === 0 && row.type === ComposerTrayRow
+            ? cloneElement(row as ReactElement<ComposerTrayRowProps>, { underMinimise: true })
+            : row}
         </View>
       ))}
     </View>
@@ -247,18 +251,29 @@ export function ComposerTrayRow({
   actions,
   onDismiss,
   switcher,
+  underMinimise = false,
   children,
 }: ComposerTrayRowProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   // A sentence too long for one line beside its action takes the row's whole
   // width, with the action under it: beside it, it wrapped into a thin column.
-  const under = typeof children === "string" && children.length > BESIDE_MAX && actions ? actions : null;
+  const long = typeof children === "string" && children.length > BESIDE_MAX && !!actions;
+  const under = long ? (
+    <>
+      {actions}
+      {switcher}
+    </>
+  ) : null;
   return (
     <View
       accessibilityLiveRegion="polite"
       accessibilityRole={tone === "error" ? "alert" : undefined}
-      style={[styles.row, tone === "warn" ? styles.warn : tone === "error" ? styles.error : null]}
+      style={[
+        styles.row,
+        underMinimise ? styles.rowUnderMinimise : null,
+        tone === "warn" ? styles.warn : tone === "error" ? styles.error : null,
+      ]}
     >
       <View style={styles.glyph}>
         {glyph ? (
@@ -277,10 +292,10 @@ export function ComposerTrayRow({
       ) : (
         <View style={styles.body}>{children}</View>
       )}
-      {(actions && !under) || switcher || onDismiss ? (
+      {(!under && (actions || switcher)) || onDismiss ? (
         <View style={styles.actions}>
           {under ? null : actions}
-          {switcher}
+          {under ? null : switcher}
           {onDismiss ? (
             <Pressable
               accessibilityLabel={copy.phone.conversations.composerTray.dismiss}
@@ -340,8 +355,6 @@ const createStyles = ({ colors }: Theme) =>
       borderColor: colors.cardRing,
       backgroundColor: colors.bgSurface,
     },
-    // Room on the right for the round minimise button over the first row.
-    trayMinimisable: { paddingRight: MINIMISE_BUTTON_SIZE + space.sm },
     minimiseSlot: { position: "absolute", top: space["2xs"], right: space["2xs"], zIndex: 1 },
     divided: {
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -355,12 +368,14 @@ const createStyles = ({ colors }: Theme) =>
       paddingRight: space.md,
       paddingVertical: space.sm,
     },
+    // In the row, not the tray, so that the row's tone reaches the tray's edge.
+    rowUnderMinimise: { paddingRight: MINIMISE_BUTTON_SIZE + space.sm },
     warn: { backgroundColor: colors.toneWarnSoft },
     error: { backgroundColor: colors.toneErrorSoft },
     glyph: { height: 20, justifyContent: "center" },
     text: { ...typography.meta, color: colors.textDefault, flex: 1, minWidth: 0 },
     words: { ...typography.meta, color: colors.textDefault },
-    under: { flexDirection: "row", gap: space.md, paddingTop: space.xs, marginLeft: -space["2xs"] },
+    under: { flexDirection: "row", alignItems: "center", gap: space.md, paddingTop: space.xs, marginLeft: -space["2xs"] },
     body: { flex: 1, minWidth: 0 },
     actions: { flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 0, minHeight: 20 },
     action: { paddingHorizontal: space["2xs"], borderRadius: radius.control },

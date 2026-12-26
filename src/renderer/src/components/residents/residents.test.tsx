@@ -15,7 +15,9 @@ import { readyEnvironmentForSend } from '../../studio/chatContainers'
 import { useEnvironmentReach } from '../../hooks/useEnvironmentReach'
 import { useFollowWindowEnvironments } from '../../hooks/useFollowWindowEnvironments'
 import { fakePairedStudios, type PairedStudiosDouble } from '../../studio/environmentStudio.double'
+import { useAppUpdateStore } from '../../store/appUpdateStore'
 import { useToastStore } from '../../store/toastStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { ConfirmDialogProvider } from '../ui'
 import { configureWindowStudio } from '../../studio/windowStudioClient'
 import { isResidentsEnvironment, residentHomeOf } from '../../studio/residents'
@@ -26,6 +28,7 @@ import { CONTAINER, homeAt, LOOK, OWN, PAIRED, residentOf, snapshotOf, viewOf } 
 import { noNewOneWords } from './ResidentsList'
 import ResidentsPage from './ResidentsPage'
 import { ResidentsRailButton } from './ResidentsRailButton'
+import { usePaintingOnScreen } from './paintingOnScreen'
 import { goToResidentOfLink, goToResidentsPlace } from './residentsPlace'
 
 // The pages of the long-lived agents, over doubles of the protocol: this
@@ -415,18 +418,76 @@ test('a desktop that cannot run one says so before the maker, and what to do abo
   expect(named('Create')).toHaveLength(1)
 })
 
-test('a build that can never run one offers no other try, before the maker or on a page that did not open', async () => {
+test('a build that can never run one looks for a newer one, before the maker and on a page that did not open', async () => {
   studio.answers['residents.computer.check'] = () => ({ problem: { words: 'This version can’t.', canFix: false } })
   studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+  const updateCheck = vi.fn(async () => ({ ok: true, state: { status: 'not_available', packaged: true }, message: '' }))
+  Object.assign(window.api, { updateCheck })
   await show()
   expect(host.textContent).toContain('This version can’t.')
   expect(named('Check again')).toHaveLength(0)
+  await press('Check for updates')
+  expect(updateCheck).toHaveBeenCalledTimes(1)
+  expect(host.textContent).toContain('You already have the newest version.')
+
+  // A newer one is fetched in Settings, where its download shows.
+  updateCheck.mockResolvedValue({
+    ok: true,
+    state: { status: 'available', packaged: true, updateVersion: '0.7.0' } as never,
+    message: '',
+  })
+  await press('Check for updates')
+  expect(host.textContent).toContain('BuildDog 0.7.0 is ready for you.')
+  expect(named('Check for updates')).toHaveLength(0)
+  await press('Get the update')
+  expect(useWorkspaceStore.getState().settingsOverlay).toMatchObject({ initialTab: 'general' })
+
   studio.answers['residents.open'] = () => Promise.reject(new Error('It could not be made.'))
   await push('residents.changed', snapshotOf({ residents: [residentOf({ chat: null })] }))
   await settle()
-  // One reason, not two: the check's says what can be done, which here is nothing.
+  // One reason, not two, and no other try, which would end the same way.
   expect(host.textContent).toMatch(/Couldn['’]t open BiscuitThis version can’t\./)
   expect(named('Try again')).toHaveLength(0)
+  expect(named('Get the update')).toHaveLength(1)
+  useAppUpdateStore.setState({ state: null })
+})
+
+test('a look for a newer version that is refused says why', async () => {
+  studio.answers['residents.computer.check'] = () => ({ problem: { words: 'This version can’t.', canFix: false } })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+  Object.assign(window.api, {
+    updateCheck: async () => ({
+      ok: false,
+      state: { status: 'error', packaged: true },
+      message: 'Your organization turned updates off.',
+    }),
+  })
+  await show()
+  await press('Check for updates')
+  expect(host.textContent).toContain('Your organization turned updates off.')
+  expect(host.textContent).not.toContain('You already have the newest version.')
+  useAppUpdateStore.setState({ state: null })
+})
+
+test('the window buttons get a ground only while a painting is on screen', async () => {
+  const seen: boolean[] = []
+  function Buttons() {
+    seen.push(usePaintingOnScreen())
+    return null
+  }
+  studio.answers['residents.computer.check'] = () => ({ problem: { words: 'This version can’t.', canFix: false } })
+  studio.answers['residents.list'] = () => snapshotOf({ residents: [] })
+  const page = (
+    <>
+      <Buttons />
+      <ResidentsPage onPick={() => undefined} />
+    </>
+  )
+  await show(page)
+  expect(seen.at(-1)).toBe(false)
+  await push('residents.changed', snapshotOf({ residents: [residentOf()] }))
+  await settle()
+  expect(seen.at(-1)).toBe(true)
 })
 
 test('Create with no name says that it needs one and goes to the field', async () => {

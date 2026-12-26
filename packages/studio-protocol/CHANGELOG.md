@@ -12,6 +12,10 @@ on version 1 is refused with both versions named. What changed shape or meaning:
 - `GitBranchSnapshot.ahead` also counts the commits of a branch that has no
   upstream, when they are on no remote. `GitBranchSnapshot.unpublished` and
   `StudioCreatePullRequestState.commits` are new and always there.
+- `tailnet.forgetMachine` takes `deviceIds`, every device of the machine, in
+  place of `deviceId`, and answers `revokedDeviceIds`. It and
+  `tailnet.revokeDevice` take everything bound to that computer's Tailscale
+  node (`TailnetDevice.boundNode`, new), and an MCP client alone.
 
 New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 (`CLI_INSTALL_PROBLEMS`) and `.cancelled`, `git.workingChats`, `git.stopAction`

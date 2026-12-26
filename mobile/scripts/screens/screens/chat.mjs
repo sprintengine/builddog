@@ -75,7 +75,7 @@ export default [
       await phone.tap('Next request')
       await phone.tap('Approve plan')
     },
-    shows: /The agent stopped before/,
+    shows: 'Write a message',
   },
   { name: 'chat-settled', group, path, env: settled, shows: 'View changed files' },
   { name: 'chat-asking', group, path, env: asking, shows: 'Permission needed' },

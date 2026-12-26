@@ -209,7 +209,7 @@ function LaneBody({
               crumbs={crumbs}
               name={name}
               facts={facts}
-              status={lane ? <LaneStatus lane={lane} /> : undefined}
+              status={lane ? <LaneStatus lane={lane} saysNow /> : undefined}
               action={stopShown && lane && !boxShown ? <StopAgentButton laneId={lane.id} stop={stop} /> : null}
               onCrumb={onCrumb}
             />
@@ -382,6 +382,13 @@ function LaneConversation({
             <SentNote row={row} outcomes={outcomes} />
           </div>
         ))}
+        {/* A CLI that reports none of its agent's steps leaves nothing here but
+            "Thinking" until the end, so this says when there will be more. */}
+        {running && !lane.children?.length && !lane.messages?.length ? (
+          <p className="pl-0.5 text-meta text-[color:var(--text-subtle)]">
+            {copy.panels.agentChat.laneChatView.nothingToShowYet}
+          </p>
+        ) : null}
         <div data-transcript-foot="">
           {questionAsked ? (
             <TranscriptQuestions
@@ -443,7 +450,12 @@ function LaneConversation({
             onRefusal={setSendRefusal}
           />
         ) : (
-          <SubagentBlockedBar why={delivery.why} parentName={parentName} onGoToParent={onBack} />
+          <SubagentBlockedBar
+            why={delivery.why}
+            readOnly={delivery.readOnly}
+            parentName={parentName}
+            onGoToParent={onBack}
+          />
         )}
       </div>
     </>

@@ -14,6 +14,7 @@ const ConversationPeekCard = React.lazy(() =>
   import('./ConversationPeekCard').then((m) => ({ default: m.ConversationPeekCard })),
 )
 
+import { clearOfFirstLines } from '../../utils/diagnostics/terminalInstanceRegistry'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { copy } from '../../../../shared/copy'
 
@@ -109,8 +110,12 @@ export function AgentTabIdentityPopover({
   // shell never flashes at 0,0 before positioning.
   const anchor = useCallback(() => {
     const rect = tabButtonRef.current?.getBoundingClientRect()
-    if (rect) setPoint({ x: rect.left, y: rect.bottom + ANCHOR_GAP })
-  }, [])
+    if (!rect) return
+    // A terminal has no margin at its top, so a card right under the tab would
+    // lie on the first lines of an agent that has only just started.
+    const clear = sessionId ? clearOfFirstLines(sessionId, rect.left) : null
+    setPoint({ x: rect.left, y: Math.max(rect.bottom, clear ?? 0) + ANCHOR_GAP })
+  }, [sessionId])
 
   const { openNow, openSoon, closeSoon, closeNow } = hover
   const revealNow = useCallback(() => {

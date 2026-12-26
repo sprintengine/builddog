@@ -215,7 +215,7 @@ export type PermissionPreset = ConversationPermissionPreset;
 
 /**
  * The four permission presets in the desktop's own words, in the order its
- * menu lists them: strictest first, and No flag, which asks whatever the CLI
+ * menu lists them: strictest first, and Own settings, which asks whatever the CLI
  * is configured to, last. `chip` is the chip-width name the desktop uses.
  */
 export const PERMISSION_PRESET_OPTIONS: readonly {
@@ -227,7 +227,7 @@ export const PERMISSION_PRESET_OPTIONS: readonly {
   { id: "manual", label: copy.phone.conversations.launchLogic.manual, chip: copy.phone.conversations.launchLogic.manual, hint: copy.phone.conversations.launchLogic.asksBeforeEveryEditAnd },
   { id: "auto", label: copy.phone.conversations.launchLogic.auto, chip: copy.phone.conversations.launchLogic.auto, hint: copy.phone.conversations.launchLogic.editsGoThroughCommandsAnd },
   { id: "bypass", label: copy.phone.conversations.launchLogic.bypassPermissions, chip: copy.phone.conversations.launchLogic.bypass, hint: copy.phone.conversations.launchLogic.skipsEveryPromptTrustedRepos },
-  { id: "none", label: copy.phone.conversations.launchLogic.noFlag, chip: copy.phone.conversations.launchLogic.noFlag, hint: copy.phone.conversations.launchLogic.noFlagTheCLIS },
+  { id: "none", label: copy.phone.conversations.launchLogic.noFlag, chip: copy.phone.conversations.launchLogic.noFlagChip, hint: copy.phone.conversations.launchLogic.noFlagTheCLIS },
 ];
 
 /**
@@ -274,7 +274,7 @@ export function chatThreadCli(
  * A desktop that declares `conversation-permission-modes` runs all four, cut
  * to the ones the CLI (or the chat's provider) says it can run when it says,
  * and otherwise to the ones that CLI's chat is known to run. One that does
- * not runs only Bypass and No flag, and reads Manual or Auto as No flag, so
+ * not runs only Bypass and Own settings, and reads Manual or Auto as those, so
  * only those two are offered there: offering a mode the chat would never run
  * is the bug this exists to prevent. The preset a chat already runs under is
  * always offered, so the menu can say where it stands.

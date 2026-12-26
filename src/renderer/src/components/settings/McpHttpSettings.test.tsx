@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { McpHttpStatus } from '../../../../shared/mcp-http'
 import { ConfirmActionHost } from '../actions/confirmAction'
 
-const { McpHttpSettings } = await import('./McpHttpSettings')
+const { LocalMcpAccess } = await import('./AutomationServerSettings')
 
 const off: McpHttpStatus = { running: false, url: null, clients: [], lastError: null }
 const on: McpHttpStatus = {
@@ -36,6 +36,12 @@ beforeEach(() => {
   create.mockClear()
   Object.assign(window, {
     api: {
+      automationGetStatus: vi.fn(async () => ({
+        running: true,
+        socketPath: null,
+        bridgeScriptPath: null,
+        lastError: null,
+      })),
       mcpHttpStatus: vi.fn(async () => status),
       mcpHttpCreate: create,
       mcpHttpRevoke: revoke,
@@ -56,7 +62,7 @@ async function render(): Promise<void> {
   await act(async () =>
     root.render(
       <>
-        <McpHttpSettings />
+        <LocalMcpAccess />
         <ConfirmActionHost />
       </>,
     ),
@@ -70,10 +76,15 @@ const button = (name: string): HTMLButtonElement => {
   return found
 }
 
+const add = async (): Promise<void> => {
+  await act(async () => button('Add').click())
+  await act(async () => button('Add an MCP client on this computer').click())
+}
+
 test('Add a client names it, then shows and copies the URL with its token as a client configuration', async () => {
   await render()
   expect(host.textContent).toContain('Off')
-  await act(async () => button('Add a client').click())
+  await add()
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'editor')
@@ -102,7 +113,7 @@ test('Add a client names it, then shows and copies the URL with its token as a c
 
 test('the Enter that commits a word in an input method makes no token', async () => {
   await render()
-  await act(async () => button('Add a client').click())
+  await add()
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'へんしゅう')
@@ -116,12 +127,32 @@ test('the Enter that commits a word in an input method makes no token', async ()
   expect(create).toHaveBeenCalledWith('へんしゅう')
 })
 
+test('an empty list says that there are none here, and only once it has been read', async () => {
+  let answer!: (next: McpHttpStatus) => void
+  const read = vi.fn(() => new Promise<McpHttpStatus>((resolve) => (answer = resolve)))
+  Object.assign(window.api, { mcpHttpStatus: read })
+  await render()
+  expect(host.textContent).toContain('Checking who has access…')
+  expect(host.textContent).not.toContain('No MCP clients')
+  await act(async () => answer(off))
+  // Not that nobody else has access: this tab lists browsers that do.
+  expect(host.textContent).toContain('No MCP clients on this computer')
+  expect(host.textContent).not.toContain('Nobody but you')
+})
+
+test('clients that cannot be read are said to be unread, not absent', async () => {
+  Object.assign(window.api, { mcpHttpStatus: vi.fn(async () => Promise.reject(new Error('gone'))) })
+  await render()
+  expect(host.querySelector('ul')?.textContent).toMatch(/MCP clients on this computer.*Try again/)
+  expect(host.textContent).not.toContain('No MCP clients')
+})
+
 test('a client is revoked after asking', async () => {
   status = on
   await render()
-  await act(async () => button('Revoke').click())
+  await act(async () => button('Remove access').click())
   const confirm = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-    (candidate) => candidate.textContent?.trim() === 'Revoke',
+    (candidate) => candidate.textContent?.trim() === 'Remove access',
   )!
   await act(async () => confirm.click())
   expect(revoke).toHaveBeenCalledWith('c1')
@@ -136,6 +167,6 @@ test('a web tab lists and revokes the clients, and is not offered a token', asyn
   expect(host.textContent).toContain(
     'Make a new MCP URL in the desktop app, or on the server with studio-server mcp-token --name <client>.',
   )
-  expect(() => button('Add a client')).toThrow()
+  expect(() => button('Add')).toThrow()
   expect(create).not.toHaveBeenCalled()
 })

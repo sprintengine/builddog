@@ -67,7 +67,9 @@ function Harness({ rows }: { rows: readonly ConversationTimelineRow[] }) {
   return (
     <div ref={shellRef} data-chat-pane="">
       <div ref={transcriptRef} id="transcript" tabIndex={0} />
-      <input ref={find.inputRef} value={find.query} onChange={(event) => find!.setQuery(event.target.value)} />
+      <div role="search">
+        <input ref={find.inputRef} value={find.query} onChange={(event) => find!.setQuery(event.target.value)} />
+      </div>
     </div>
   )
 }
@@ -236,4 +238,37 @@ test('Primary+G steps from anywhere in the chat, only while the bar is open and 
   // The Git panel's key, and a plain letter, are not the find's.
   expect(find!.takeKey({ ...next, shiftKey: true })).toBe(false)
   expect(find!.takeKey({ ...next, ctrlKey: false })).toBe(false)
+})
+
+test('the open bar has room of its own above the first message, and the text is moved once', async () => {
+  let resized = (): void => {}
+  const anyGlobal = globalThis as unknown as Record<string, unknown>
+  anyGlobal.ResizeObserver = class {
+    constructor(callback: () => void) {
+      resized = callback
+    }
+    observe(): void {}
+    disconnect(): void {}
+  }
+  try {
+    await mount(rows)
+    scroller = document.createElement('div')
+    scroller.scrollTop = 300
+    const bar = host!.querySelector<HTMLElement>('[role="search"]')!
+    Object.defineProperty(bar, 'offsetHeight', { value: 34 })
+    const transcript = host!.querySelector<HTMLElement>('#transcript')!
+    await act(async () => find!.openFind())
+    expect(transcript.style.getPropertyValue('--find-clearance')).toBe('34px')
+    // The list moves the reader by the room its head took, and nothing else does.
+    expect(scroller.scrollTop).toBe(300)
+    scroller.scrollTop = 334
+    await act(async () => find!.close())
+    expect(transcript.style.getPropertyValue('--find-clearance')).toBe('')
+    // At the end, the browser and the list both moved the reader back.
+    scroller.scrollTop = 266
+    resized()
+    expect(scroller.scrollTop).toBe(300)
+  } finally {
+    delete anyGlobal.ResizeObserver
+  }
 })

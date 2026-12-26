@@ -25,7 +25,7 @@ test('a machine a Studio answers on is asked to pair', () => {
 
 test('this machine and a paired one offer no pairing', () => {
   assert.deepEqual(pairRoute(machine({ isSelf: true })), { route: 'none' })
-  assert.deepEqual(pairRoute(machine({ inbound: { deviceId: 'tnd_1', scopes: [] } })), { route: 'none' })
+  assert.deepEqual(pairRoute(machine({ inbound: { devices: [], scopes: [], nodes: [] } })), { route: 'none' })
   assert.deepEqual(pairRoute(machine({ outbound: { connectionId: 'tnc_1', scopes: [] } })), { route: 'none' })
 })
 

@@ -90,6 +90,9 @@ export type TerminalSession = {
   // exit path stamp `stalled`/`exited`/`failed`. Never derived from output
   // timing. Absent for plain terminals. See agent-state.ts.
   agentState?: AgentState
+  // The launch carried a first message, on the command line or to be typed in,
+  // and no hook has reported a turn yet. See the snapshot field.
+  firstMessagePending?: boolean
   // The last prompt the person submitted to this session, from the reporter's
   // `UserPromptSubmit` frame. Drives the terminal tab's hover preview ("what was
   // I working on here?") and names a new chat after its first real prompt.
@@ -338,8 +341,10 @@ export function createInitialAgentState(kind: TerminalKind, startedAt: number): 
   return kind === 'agent' ? { phase: 'starting', since: startedAt, source: 'lifecycle' } : undefined
 }
 
-export function createInitialTerminalActivity(startedAt: number): SessionActivity {
-  return { kind: 'working', since: startedAt }
+// An agent is born at rest: only its hooks can say that a turn runs. A plain
+// shell is born printing its prompt, which is what `working` means for one.
+export function createInitialTerminalActivity(kind: TerminalKind, startedAt: number): SessionActivity {
+  return { kind: kind === 'agent' ? 'idle' : 'working', since: startedAt }
 }
 
 export function transitionTerminalActivity(session: TerminalSession, next: SessionActivity): boolean {
@@ -1083,6 +1088,7 @@ export function getTerminalSnapshotBase(session: TerminalSession): TerminalSessi
     // watchdog and pty lifecycle). Nothing is guessed from output timing, and
     // plain terminals carry none.
     agentState: session.agentState,
+    ...(session.firstMessagePending ? { firstMessagePending: true as const } : {}),
     lastPrompt: session.lastPrompt,
     activeSubagents: session.backgroundWork ?? 0,
     // The status-line forwarder's reading, or null for a session whose CLI has

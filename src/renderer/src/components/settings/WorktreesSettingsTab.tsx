@@ -35,6 +35,7 @@ import {
   FrontTruncatedText,
   IconButton,
   InlineNotice,
+  InboxSearchInput,
   Input,
   OverflowMenu,
   RefreshIcon,
@@ -872,15 +873,14 @@ export function WorktreesSettingsTab({
             { value: 'other', label: WORDS.notInThePool2(counts.other) },
           ]}
         />
-        <Input
-          size="sm"
-          aria-label={WORDS.filterWorktrees}
-          placeholder={WORDS.filterByBranchChatOr}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          fullWidth={false}
-          className="min-w-48 flex-1"
-        />
+        <div className="flex min-w-48 flex-1">
+          <InboxSearchInput
+            ariaLabel={WORDS.filterWorktrees}
+            placeholder={WORDS.filterByBranchChatOr}
+            value={query}
+            onChange={setQuery}
+          />
+        </div>
       </div>
 
       {!inventory && !loadError ? (
@@ -1296,7 +1296,7 @@ function WorktreeTableRow({
             )}
           </div>
           <div
-            className="mt-0.5 truncate text-meta text-[color:var(--text-subtle)]"
+            className={`mt-0.5 text-meta text-[color:var(--text-subtle)] ${install ? 'truncate' : 'line-clamp-2'}`}
             title={install ? (install.lastLine ?? undefined) : where}
           >
             {install ? WORDS.installingDependencies(install.lastLine ?? install.command) : where}

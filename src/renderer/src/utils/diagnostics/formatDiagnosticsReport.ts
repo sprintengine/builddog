@@ -10,12 +10,13 @@ import type { IpcThroughput } from './ipcThroughputStore'
 import type { TerminalThroughput } from './terminalThroughputStore'
 import type { ScrollbackFootprint } from './terminalInstanceRegistry'
 
+/** An amount of memory as a person says it: in the units that a computer's own is shown in. */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
-  const units = ['B', 'KiB', 'MiB', 'GiB']
+  const units = ['B', 'KB', 'MB', 'GB']
   let value = bytes
   let unit = 0
-  // Rounded first, so just under a unit reads 1.0 MiB, not 1024 KiB.
+  // Rounded first, so just under a unit reads 1.0 MB, not 1024 KB.
   while (Math.round(value) >= 1024 && unit < units.length - 1) {
     value /= 1024
     unit += 1
@@ -55,7 +56,7 @@ function msWindow(ms: number | null): string {
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
 }
 
-// Signed binary-unit delta, e.g. "+1.2 MiB" / "−300 KiB" / "0 B".
+// Signed delta, e.g. "+1.2 MB" / "−300 KB" / "0 B".
 function signedBytes(bytes: number): string {
   if (bytes === 0) return '0 B'
   return `${bytes > 0 ? '+' : '−'}${formatBytes(Math.abs(bytes))}`

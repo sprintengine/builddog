@@ -106,12 +106,16 @@ export function StashGlyph({ className = 'icon-sm' }: GlyphProps): JSX.Element {
   )
 }
 
-/** Grouping options for the changes list: the target. */
+/** Grouping options for the changes list: two groups, each a name with a row set in under it. */
 export function GroupByGlyph({ className = 'icon-sm' }: GlyphProps): JSX.Element {
   return (
     <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <circle cx="8" cy="8" r="5.25" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <path
+        d="M2.5 3.25h6M6 6.25h7.5M2.5 9.75h6M6 12.75h7.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
     </svg>
   )
 }

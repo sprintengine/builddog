@@ -160,9 +160,9 @@ keep the pairing.
 ## Pairing with BuildDog
 
 1. On the computer, open BuildDog's **Settings** (⌘, on macOS) and go to
-   **Remote**. Turn on **Remote control over your tailnet** (it needs Tailscale
-   running).
-2. Click **Pair a device**. If BuildDog offers a **Pair with** choice, pick
+   **Remote access**. Turn on **Remote control from your other devices** (it
+   needs Tailscale running).
+2. Under **Who has access**, click **Add**, then **Pair a device**. If BuildDog offers a **Pair with** choice, pick
    **A phone or another device — make a link**, choose what the phone may do,
    and click **Create link**. BuildDog shows a QR code and a
    `builddog-tailnet://pair?…` link.
@@ -174,7 +174,7 @@ keep the pairing.
 The link is single-use and expires; possession of it is the credential, so
 share it only with your own devices. Pair more desktops from the phone's
 Settings (**Pair another desktop**), and cut a phone off at any time with
-**Revoke** on its row in BuildDog's **Remote** page.
+**Remove access** on its row in BuildDog's **Remote access** page.
 
 ## Tests and checks
 

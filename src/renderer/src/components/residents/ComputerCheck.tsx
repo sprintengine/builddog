@@ -1,11 +1,16 @@
-import { useCallback, type JSX } from 'react'
+import { useCallback, useState, type JSX } from 'react'
 
 import type { ResidentComputerCheck } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { clientSupports } from '../../clientCapabilities'
+import { useAppUpdateStore } from '../../store/appUpdateStore'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { ownDesktopName, residentsApi } from '../../studio/residents'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useAction } from '../actions/useAction'
 import { useRead, type Read } from '../actions/useRead'
+import { DogGlyph } from '../dog/DogGlyph'
+import { appVersionRowAction } from '../settings/AppVersionRow'
 import { EmptyState, OutlineButton, PrimaryButton } from '../ui'
 
 const words = copy.residents
@@ -22,7 +27,14 @@ export function useComputerCheck({ route, name }: EnvironmentTarget): Read<Compu
   return useRead(read)
 }
 
-/** What a person can do about it: set Docker up where that is this computer, and look again. */
+/** The computer that the person sits at runs this window's app, so what can be done about it is done here. */
+const isHere = (desktop: EnvironmentTarget): boolean =>
+  desktop.route === WINDOW_STUDIO_ROUTE && ownDesktopName() === null
+
+/**
+ * What a person can do about it: set Docker up where that is this computer, and
+ * look again, or get a newer BuildDog where this version is what stands in the way.
+ */
 export function ComputerProblemActions({
   desktop,
   problem,
@@ -35,20 +47,74 @@ export function ComputerProblemActions({
   onCheck: () => void
 }): JSX.Element | null {
   const openSettings = useWorkspaceStore((state) => state.openSettingsOverlay)
-  if (!problem.canFix) return null
-  // Settings › Machines sets Docker up on the computer that the person sits at, and on no other.
-  const here = desktop.route === WINDOW_STUDIO_ROUTE && ownDesktopName() === null
+  const here = isHere(desktop)
+  // Another computer's app is updated there, and a browser tab has none to update.
+  if (!problem.canFix) return here && clientSupports('window-controls') ? <GetNewerVersion /> : null
   return (
     <>
       <OutlineButton size="md" onClick={onCheck} busy={checking}>
         {checking ? copy.actions.checking : copy.actions.checkAgain}
       </OutlineButton>
+      {/* Settings › Machines sets Docker up on the computer that the person sits at, and on no other. */}
       {here ? (
         <PrimaryButton size="md" onClick={() => openSettings({ initialTab: 'machines' })}>
           {words.setUpDocker}
         </PrimaryButton>
       ) : null}
     </>
+  )
+}
+
+/**
+ * Looks for a newer BuildDog in place and says what it found. A version that
+ * is there is fetched in Settings › General, where its download is shown.
+ */
+function GetNewerVersion(): JSX.Element {
+  const openSettings = useWorkspaceStore((state) => state.openSettingsOverlay)
+  const update = useAppUpdateStore((store) => store.state)
+  const action = useAction()
+  const [checked, setChecked] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const checking = action.busy('check') || update?.status === 'checking'
+  const next = update ? appVersionRowAction(update) : 'check'
+  const found = update?.status === 'downloading' || ['download', 'restart', 'updateNow', 'installing'].includes(next)
+  const check = (): void => {
+    void action.run({
+      key: 'check',
+      failed: copy.settings.appVersionRow.couldNotCheck,
+      // A check that is refused answers with its reason, which is said below and not in a toast.
+      act: async () => ({ answer: await window.api.updateCheck() }),
+      done: ({ answer }) => {
+        useAppUpdateStore.getState().setState(answer.state)
+        setRefusal(answer.ok ? null : answer.message)
+        setChecked(true)
+      },
+    })
+  }
+  const said = found
+    ? words.newerIsReady(update?.updateVersion ?? null)
+    : checked && !checking
+      ? (refusal ?? words.newestAlready)
+      : null
+  return (
+    <span className="flex flex-col items-[inherit] gap-3">
+      {said ? (
+        <span role="status" className="max-w-[46ch] text-meta leading-5 text-[color:var(--text-muted)]">
+          {said}
+        </span>
+      ) : null}
+      <span>
+        {found ? (
+          <PrimaryButton size="md" onClick={() => openSettings({ initialTab: 'general' })}>
+            {words.getTheUpdate}
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton size="md" busy={checking} onClick={check}>
+            {checking ? copy.settings.appVersionRow.checking : copy.settings.appVersionRow.checkForUpdates}
+          </PrimaryButton>
+        )}
+      </span>
+    </span>
   )
 }
 
@@ -66,11 +132,19 @@ export function NoComputerPage({
   return (
     <div className="flex h-full items-center justify-center bg-[color:var(--bg-surface)]">
       <EmptyState
+        glyph={<DogGlyph className="icon-lg" />}
         title={words.cannotRunOn(name ?? ownDesktopName())}
         body={
-          <>
-            {words.worksInAContainer} {check.value.words}
-          </>
+          check.value.canFix ? (
+            <>
+              {words.worksInAContainer} {check.value.words}
+            </>
+          ) : (
+            // The first thing that a person reads of dog bots, so it says what they are too.
+            <>
+              {words.whatItIs} {check.value.words}
+            </>
+          )
         }
         action={
           <ComputerProblemActions

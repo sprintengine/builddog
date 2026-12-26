@@ -132,6 +132,7 @@ export type StudioTerminalView = {
   suspended?: boolean
   activity?: { kind: string }
   agentState?: { phase?: string }
+  firstMessagePending?: boolean
   lastTurnEndedAt?: number | null
   agentRecord?: { cliPermissionPreset?: unknown }
   cwd?: string
@@ -447,6 +448,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
       suspended: session.suspended,
       activity: session.activity,
       agentState: session.agentState,
+      firstMessagePending: session.firstMessagePending,
       lastTurnEndedAt: session.lastTurnEndedAt ?? null,
       agentRecord: session.agentRecord,
       ...(session.cwd ? { cwd: session.cwd } : {}),

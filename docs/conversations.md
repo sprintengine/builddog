@@ -55,7 +55,7 @@ Cursor's Default, Auto-review and Run Everything; Grok's Default, Accept edits,
 Auto, Don't ask and Always approve; OpenCode's Ask, Allow edits and
 Auto-approve. Only modes the CLI really has are listed, from its plugin manifest
 (`permissionPresets`, where each mode carries its label, a one-line summary and
-a tooltip). A **No flag** row (Cursor calls it Default, OpenCode Your rules)
+a tooltip). An **Own settings** row (Cursor calls it Default, OpenCode Your rules)
 passes no permission setting at all.
 
 Under the names, every mode sits at one of four levels, and the app reasons
@@ -69,7 +69,7 @@ manifest). A level a caller names runs the CLI's own mode for it.
 | **Auto**                                 | The default. The CLI's own auto mode where it has one: a classifier (Claude Code, Grok) or a reviewer (Codex, Cursor) runs what it judges safe. Elsewhere it reads and edits files inside the workspace without asking, and asks before commands, web access and anything outside it. In a chat it also calls MCP tools unasked, bar the gateway tools that start another agent or workspace. Accept edits and Codex's Default sit here too. |
 | **Manual**                               | Asks before every action that changes something or reaches out: each edit, command, web request and MCP tool. Reading, searching and listing inside the workspace do not ask, since a card for every file read would stop a chat from getting anywhere. Don't ask sits here: it never asks, and refuses what the person's own rules do not allow.                                                                                            |
 | **Bypass permissions** (Codex: **YOLO**) | Never asks: the CLI's own skip-every-prompt setting.                                                                                                                                                                                                                                                                                                                                                                                         |
-| **No flag**                              | Passes no permission setting at all, so the CLI runs on its own configured default. That can mean asking, or not.                                                                                                                                                                                                                                                                                                                            |
+| **Own settings**                         | Passes no permission setting at all, so the CLI runs on its own configured default. That can mean asking, or not.                                                                                                                                                                                                                                                                                                                            |
 
 Auto is what an agent starts on when nobody chose (owner request 2026-10-01;
 Bypass before then): it neither asks about everything nor skips every check. A
@@ -117,7 +117,7 @@ a mode it refuses, such as Cursor's Manual), it is started again with no
 permission setting. That covers the session's start, and a turn that fails
 before it has done anything, which is where a runtime that spawns its child per
 message (Claude Code) or takes its policy per turn (Codex) shows the failure.
-The failed attempt is dropped, the chip reads No flag, and a warning over the
+The failed attempt is dropped, the chip reads Own settings, and a warning over the
 chat box names the mode that failed and the runtime's error. The agent record
 keeps the person's choice, so the next start tries it again. A runtime that
 fails with no flag as well keeps its mode and reports its first failure. A
@@ -395,17 +395,17 @@ commands an agent advertises (`available_commands_update`) are in the chat's
 `/` menu and are sent as the message's text. Studio's `/model` opens the picker,
 unless the agent advertises a `/model` of its own, which is then sent to it.
 
-Each mode reaches each chat runtime its own way. No flag sends none of these.
+Each mode reaches each chat runtime its own way. Own settings sends none of these.
 
-| Runtime     | Bypass                                    | Auto                                                                                                                     | Manual                                                                                     | Mid-conversation change                                                                                            |
-| ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Claude Code | SDK `bypassPermissions`                   | SDK `auto` (its classifier)                                                                                              | SDK `default`, plus a hook that sends every non-read tool to a card                        | Live over the SDK's `setPermissionMode`, mid-reply included; No flag respawns the child (resumed) at the next turn |
-| Codex       | Asks nothing (see below), full access     | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                                         | Rides the next `turn/start`; No flag restarts the app-server before the next turn                                  |
-| Cursor      | `--force`                                 | `--auto-review` (its classifier)                                                                                         | Not offered: Cursor edits files without asking                                             | Launch flag: the child is replaced at the end of the running turn                                                  |
-| Grok        | `--always-approve`                        | `--permission-mode auto` (its classifier)                                                                                | `--permission-mode default`                                                                | Launch flag, as Cursor; its own `/always-approve` and `/auto` commands are refused under a stricter mode           |
-| OpenCode    | `OPENCODE_PERMISSION` allowing everything | A rule set asking for everything but reads, listings and edits                                                           | The same rule set asking for edits too                                                     | Launch environment, as Cursor                                                                                      |
-| Kimi Code   | Its `auto` session mode (Never Ask)       | Its `yolo` session mode (Ask When Needed: dangerous commands, sensitive files and the git directory still ask)           | Not offered: Kimi Code edits files in a git project without asking                         | Its ACP session mode, set before every turn and live mid-reply; no new process                                     |
-| Antigravity | `--dangerously-skip-permissions`          | Not offered: which of its session modes matches Auto is not confirmed yet                                                | Not offered: that its `default` session mode asks before every change is not confirmed yet | Launch flag, as Cursor                                                                                             |
+| Runtime     | Bypass                                    | Auto                                                                                                                     | Manual                                                                                     | Mid-conversation change                                                                                                 |
+| ----------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Claude Code | SDK `bypassPermissions`                   | SDK `auto` (its classifier)                                                                                              | SDK `default`, plus a hook that sends every non-read tool to a card                        | Live over the SDK's `setPermissionMode`, mid-reply included; Own settings respawns the child (resumed) at the next turn |
+| Codex       | Asks nothing (see below), full access     | `on-request` in the `workspaceWrite` sandbox, no network, reviewed by its auto-review (`approvalsReviewer: auto_review`) | `untrusted` in a read-only sandbox                                                         | Rides the next `turn/start`; Own settings restarts the app-server before the next turn                                  |
+| Cursor      | `--force`                                 | `--auto-review` (its classifier)                                                                                         | Not offered: Cursor edits files without asking                                             | Launch flag: the child is replaced at the end of the running turn                                                       |
+| Grok        | `--always-approve`                        | `--permission-mode auto` (its classifier)                                                                                | `--permission-mode default`                                                                | Launch flag, as Cursor; its own `/always-approve` and `/auto` commands are refused under a stricter mode                |
+| OpenCode    | `OPENCODE_PERMISSION` allowing everything | A rule set asking for everything but reads, listings and edits                                                           | The same rule set asking for edits too                                                     | Launch environment, as Cursor                                                                                           |
+| Kimi Code   | Its `auto` session mode (Never Ask)       | Its `yolo` session mode (Ask When Needed: dangerous commands, sensitive files and the git directory still ask)           | Not offered: Kimi Code edits files in a git project without asking                         | Its ACP session mode, set before every turn and live mid-reply; no new process                                          |
+| Antigravity | `--dangerously-skip-permissions`          | Not offered: which of its session modes matches Auto is not confirmed yet                                                | Not offered: that its `default` session mode asks before every change is not confirmed yet | Launch flag, as Cursor                                                                                                  |
 
 A CLI's other modes reach a chat the same ways: Claude Code's Accept edits and
 Don't ask as SDK `acceptEdits` and `dontAsk` (Don't ask adds no card of its
@@ -424,7 +424,7 @@ one of Kimi's own ACP session modes. Read off Kimi Code 0.42.0's permission
 policies, its `yolo` is the Ask When Needed of `kimi --yolo` and its `auto` the
 Never Ask of `kimi --auto`, the other way round from the descriptions its ACP
 server gives them. Its menu lists the modes its terminal manifest names (Auto,
-which is Never Ask, at Bypass, and No flag); Auto runs `yolo` for a caller that
+which is Never Ask, at Bypass, and Own settings); Auto runs `yolo` for a caller that
 names it.
 
 A chat reopens an agent's session with `session/load`, or with `session/resume`
@@ -514,8 +514,8 @@ session modes, set before every turn as Kimi Code's are, but the ids that
 `agy acp` gives them, and whether its `default` mode asks before every change
 under a chat, are not confirmed yet. Until they are, a chat refuses both rather
 than run something looser under the preset's name. That refusal is final: the
-chat fails and says to choose No flag, which is agy's own mode, or Bypass, and it
-is never started again under No flag in place of the preset, as a Cursor chat
+chat fails and says to choose Own settings, which is agy's own mode, or Bypass, and it
+is never started again under Own settings in place of the preset, as a Cursor chat
 asked for Manual is. The runtime already refuses
 a turn whose preset names a session mode that the agent does not offer. Its child runs with
 `AGY_CLI_DISABLE_AUTO_UPDATE=true`, is refused at the handshake when it reports a version older than
@@ -704,10 +704,10 @@ already. An agent from it is started and saved in the same way.
   keeps the saved one. A variable that decides which code a process loads
   (`PATH`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`) cannot be set.
 - **Permissions.** The protocol has no way to make an agent ask first, so such
-  an agent runs on No flag, where its own settings decide what it asks, or on
-  Bypass, where BuildDog approves what it asks. Manual is refused with the
-  reason. A chat that starts on Auto because the app's default is Auto runs on
-  No flag, and the chat says so.
+  an agent runs on Own settings, where the CLI's configuration decides what it
+  asks, or on Bypass, where BuildDog approves what it asks. Manual is refused with
+  the reason. A chat that starts on Auto because the app's default is Auto runs on
+  Own settings, and the chat says so.
 - **Signing in.** When the agent answers that nobody is signed in, the chat shows
   the agent's own words for how to sign in. Where the agent names a sign-in for
   a terminal, the chat on the agent's own machine has a button that opens it. An
@@ -790,7 +790,7 @@ this machine's own windows do; nothing in it is specific to a phone.
 - **What a remote command can do.** A device with `conversation:operate` drives
   a chat exactly as the host can, preset included: it can send to a chat in
   Bypass, and switch a chat between any of the modes the host runs (all four on
-  a host that advertises `conversation-permission-modes`, Bypass and No flag on
+  a host that advertises `conversation-permission-modes`, Bypass and Own settings on
   one that does not, which is never sent Manual or Auto). A conversation a
   remote send resumes starts under the preset it was left on. A permanent
   approval rule, which outlives the conversation, it chooses as the host's

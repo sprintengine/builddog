@@ -2624,13 +2624,13 @@ test('a chat on a machine that runs only two presets dims the other two, and a p
     await chat.act(async () => chip!.click())
     const rows = Array.from(chat.document.querySelectorAll<HTMLButtonElement>('[data-preset-option="true"]'))
     expect(rows).toHaveLength(4)
-    // An older machine reads Manual and Auto as No flag, so neither is offered
-    // as if it would hold, and each says why. Strictest first, No flag last.
+    // An older machine reads Manual and Auto as Own settings, so neither is offered
+    // as if it would hold, and each says why. Strictest first, Own settings last.
     expect(rows.map((row) => row.disabled)).toEqual([true, true, false, false])
     expect(rows[0]!.textContent).toContain('mac-mini needs a newer version of BuildDog for this.')
     await chat.act(async () => rows[3]!.click())
     expect(chat.far['conversation.setPermissionPreset']).toHaveBeenCalledExactlyOnceWith({ key: ref, preset: 'none' })
-    await permissionsSettleOn(chat, 'Permissions: No flag')
+    await permissionsSettleOn(chat, 'Permissions: Own settings')
   } finally {
     await chat.unmount()
   }
@@ -2672,7 +2672,7 @@ test("a permission card's Allow and switch allows that request first, then moves
     await chat.act(async () => menu!.click())
     const row = (label: string) =>
       Array.from(chat.document.querySelectorAll('button')).find((item) => item.textContent?.trim() === label)
-    // Looser than No flag, and runnable there: Auto and Bypass.
+    // Looser than Own settings, and runnable there: Auto and Bypass.
     expect(row('Allow and switch to Auto')).toBeDefined()
     await chat.act(async () => row('Allow and switch to Bypass permissions')!.click())
     expect(chat.far['conversation.resolveApproval']).toHaveBeenCalledExactlyOnceWith({
@@ -2704,7 +2704,7 @@ test('a refused allow leaves the chat on the mode it was on', async () => {
     await chat.act(async () => row!.click())
     expect(chat.far['conversation.setPermissionPreset']).not.toHaveBeenCalled()
     expect(chat.host.textContent).toContain('This request has already been answered.')
-    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: No flag')
+    expect((await permissionsChip(chat))?.getAttribute('aria-label')).toBe('Permissions: Own settings')
   } finally {
     await chat.unmount()
   }
@@ -3051,7 +3051,7 @@ const claudeModes = [
   { id: 'acceptEdits', label: 'Accept edits', level: 'auto' },
   { id: 'auto', label: 'Auto', level: 'auto' },
   { id: 'bypass', label: 'Bypass permissions', level: 'bypass' },
-  { id: 'none', label: 'No flag', level: 'none' },
+  { id: 'none', label: 'Own settings', level: 'none' },
 ]
 
 async function withClaudeModes(run: () => Promise<void>) {
@@ -4018,6 +4018,8 @@ test('a pairing that may only read has no box in a sub-agent over there, only th
     await chat.act(async () => panelRow(chat.host, 'Reviewer')!.click())
     const bar = chat.host.querySelector('[data-subagent-blocked]')
     expect(bar?.textContent).toContain('lets you read this chat on mac-mini, but not send messages')
+    // Nor can the chat that started it be messaged from here.
+    expect(bar?.textContent).not.toContain('Message the chat that started it')
     await chat.act(async () => bar!.querySelector('button')!.click())
     expect(chat.host.querySelector('[data-subagent-header]')).toBeNull()
   } finally {

@@ -9,14 +9,18 @@ import { selectActiveWorkspace } from '../../../store/windowChatViews'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { installChosenPlugin } from '../../panels/agentChat/pluginOffer/installChosenPlugin'
 import { initialSelection, pluginReadWhole } from '../../panels/agentChat/pluginOffer/pluginOfferModel'
-import { Input, LoadingLine } from '../../ui'
+import { basename } from '../../../utils/paths'
+import { FolderPlusIcon } from '../../AppIcons'
+import { InboxSearchInput, SkeletonRows } from '../../ui'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { orderCatalogueSources } from '../../workspace/globalSurface/extensions/catalogue/catalogueTabs'
 import { extensionIconProps, pluginArtwork } from '../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import { useSkillSources } from '../../workspace/globalSurface/extensions/skills/useSkillSources'
 import { setupPluginRows, type SetupPluginRow } from '../packSetupModel'
-import { SetupCard, SetupNote, SetupOk, SetupProblem, SetupRow, SetupSmallButton } from '../parts'
-import type { SetupStep } from '../setupStep'
+import { SetupCard, SetupGlyphTile, SetupNote, SetupOk, SetupProblem, SetupRow, SetupSmallButton } from '../parts'
+import { SETUP_NEW_CHAT_WORKTREE_KEY } from '../setupBehave'
+import { addSetupProjects } from '../setupProjects'
+import { useSetupState, type SetupStep } from '../setupStep'
 
 // The plugins sub-step of the pack: one search over every plugin in the
 // plugin catalogues that the app reads (Anthropic's official one and the
@@ -36,18 +40,19 @@ function rowKey(row: Pick<SetupPluginRow, 'sourceId' | 'pluginId'>): string {
 function PluginsBody() {
   // A project that setup added has no chat yet, so the app's recent folders
   // are read too: that list is what makes a folder a project.
-  const workspaceRoot = useWorkspaceStore(
+  const projectRoot = useWorkspaceStore(
     (state) =>
       selectActiveWorkspace(state)?.folderPath ??
       state.workspaces.find((workspace) => workspace.folderPath)?.folderPath ??
       state.appSettings.recentWorkspaceFolders[0] ??
       null,
   )
-  const sources = useSkillSources(workspaceRoot)
+  const sources = useSkillSources(projectRoot)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set())
   const [problem, setProblem] = useState<string | null>(null)
+  const [newChatWorktree] = useSetupState<boolean | null>(SETUP_NEW_CHAT_WORKTREE_KEY, null)
 
   // A catalogue is read one at a time (useSkillSources), so ask for the next
   // one only when the last has answered: Anthropic's first, because the
@@ -73,11 +78,28 @@ function PluginsBody() {
     [query, sources.installedPlugins, sources.scans, sources.sources],
   )
 
+  // With no project yet, the folder is asked for here, in place of a way back
+  // through setup to the step that adds them.
+  const addFolder = async (): Promise<string | null> => {
+    setProblem(null)
+    try {
+      const path = await window.api.openDir()
+      if (path) addSetupProjects([path], newChatWorktree)
+      return path
+    } catch (error) {
+      setProblem(copy.setup.projects.addFolderFailed(plainReason(words.addFolder, error)))
+      return null
+    }
+  }
+
   const add = async (row: SetupPluginRow): Promise<void> => {
-    if (!workspaceRoot) return
+    // Busy from the press on, while the folder is asked for too: a second
+    // press would open a second dialog, and install twice.
     setBusy(rowKey(row))
     setProblem(null)
     try {
+      const workspaceRoot = projectRoot ?? (await addFolder())
+      if (!workspaceRoot) return
       let plugin = row.plugin
       // A plugin that the catalogue only listed is read whole first, as the dialog does.
       if (!pluginReadWhole(plugin)) {
@@ -113,14 +135,31 @@ function PluginsBody() {
 
   return (
     <>
-      <Input
-        size="md"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder={words.search}
-        aria-label={words.search}
-      />
-      {!workspaceRoot ? <SetupNote>{words.needsProject}</SetupNote> : null}
+      <div className="flex">
+        <InboxSearchInput
+          size="md"
+          value={query}
+          onChange={setQuery}
+          placeholder={words.search}
+          ariaLabel={words.search}
+        />
+      </div>
+      {projectRoot ? (
+        <SetupNote>{words.addsTo(basename(projectRoot) || projectRoot)}</SetupNote>
+      ) : (
+        <SetupCard>
+          <SetupRow
+            glyph={
+              <SetupGlyphTile>
+                <FolderPlusIcon />
+              </SetupGlyphTile>
+            }
+            title={words.needsProject}
+            description={words.needsProjectWhy}
+            trailing={<SetupSmallButton onClick={() => void addFolder()}>{words.addFolder}</SetupSmallButton>}
+          />
+        </SetupCard>
+      )}
       {problem ? <SetupProblem>{problem}</SetupProblem> : null}
       {rows.length > 0 ? (
         <SetupCard>
@@ -145,7 +184,7 @@ function PluginsBody() {
                     <SetupSmallButton
                       quiet
                       busy={busy === key}
-                      disabled={(busy !== null && busy !== key) || !workspaceRoot}
+                      disabled={busy !== null && busy !== key}
                       aria-label={words.addName(row.name)}
                       onClick={() => void add(row)}
                     >
@@ -168,7 +207,9 @@ function PluginsBody() {
           {words.couldNotRead(plainError(failure).text)}
         </SetupProblem>
       ) : reading ? (
-        <LoadingLine label={words.reading} />
+        <SetupCard>
+          <SkeletonRows count={3} twoLine leading label={words.reading} />
+        </SetupCard>
       ) : searching ? (
         <SetupNote>{words.noMatch}</SetupNote>
       ) : null}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -24,8 +24,8 @@ import './agents.css'
 // One that is on this computer says its version and wears a tick, and one of
 // those is the default that a new chat starts with. One that is not has
 // Install, which installs it in its row and shows there what the installer
-// says, and Options, which says which installer that is. The common agents come
-// first and the rest wait behind one row.
+// says, and Options, which says which installer that is. The agents that are
+// here already come first, then the common ones, and the rest wait behind one row.
 //
 // What is installed comes from the availability check that the app runs at
 // boot (the same answer that Settings ▸ Agents draws), so the step probes
@@ -52,9 +52,17 @@ function AgentsBody() {
   const [pickedDefault, setPickedDefault] = useSetupState<string | null>('agents.default', null)
   const [showAll, setShowAll] = useSetupState('agents.showAll', false)
 
+  // Held from the first answer on, as the order of the rows must not follow an install.
+  const [ready, setReady] = useSetupState<string[] | null>('agents.ready', null)
+  const answered = availabilityStatus === 'ready' && ready === null
+  useEffect(() => {
+    if (!answered) return
+    setReady(entries.map((entry) => entry.id).filter((id) => availability[id]?.installed && !installOf(id)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the first answer is in
+  }, [answered])
   const { first, rest } = useMemo(
-    () => splitAgentRows(orderInstalledPlugins(entries), availability),
-    [entries, availability],
+    () => splitAgentRows(orderInstalledPlugins(entries), availability, ready ?? []),
+    [entries, availability, ready],
   )
   const rows = [...first, ...rest].map((entry) => {
     const state = resolveCliProviderState(availability[entry.id], availabilityStatus)

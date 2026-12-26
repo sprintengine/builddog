@@ -40,7 +40,7 @@ test('terminal-session', async () => {
   void main()
 
   function main(): void {
-    assertSpawnSnapshotStartsWorking()
+    assertSpawnSnapshotStartsAtRest()
     assertOutputWhileWorkingUpdatesRecencyWithoutStateTransition()
     assertSilenceAndLaterOutputTransitionBetweenIdleAndWorking()
     assertInputRecordsRecencyWithoutChangingActivity()
@@ -422,18 +422,22 @@ test('terminal-session', async () => {
     assert.equal(getTerminalSnapshot(withoutTurnEnd).lastTurnEndedAt, null)
   }
 
-  function assertSpawnSnapshotStartsWorking(): void {
+  function assertSpawnSnapshotStartsAtRest(): void {
     const session = createSession({ startedAt: 100 })
     const snapshot = getTerminalSnapshot(session)
 
     assert.equal(snapshot.processAlive, true)
     assert.equal(snapshot.lastOutputAt, 100)
     assert.equal(snapshot.lastInputAt, null)
-    assert.deepEqual(snapshot.activity, { kind: 'working', since: 100 })
+    // Nothing has said that a turn runs, so an agent at its prompt is not working.
+    assert.deepEqual(snapshot.activity, { kind: 'idle', since: 100 })
+    // A plain shell is born printing its prompt.
+    assert.deepEqual(createInitialTerminalActivity('terminal', 100), { kind: 'working', since: 100 })
   }
 
   function assertOutputWhileWorkingUpdatesRecencyWithoutStateTransition(): void {
     const session = createSession({ startedAt: 100 })
+    session.activity = { kind: 'working', since: 100 }
 
     appendTerminalOutput(session, 'first output', 150)
     // Output advances recency; the activity transition is the runtime's call
@@ -446,6 +450,7 @@ test('terminal-session', async () => {
 
   function assertSilenceAndLaterOutputTransitionBetweenIdleAndWorking(): void {
     const session = createSession({ startedAt: 100 })
+    session.activity = { kind: 'working', since: 100 }
 
     assert.equal(transitionTerminalActivity(session, { kind: 'idle', since: 3_200 }), true)
     assert.deepEqual(session.activity, { kind: 'idle', since: 3_200 })
@@ -482,7 +487,7 @@ test('terminal-session', async () => {
     assert.equal(session.lastInputAt, 300, 'though it is still input')
     recordTerminalInput(session, 310, '\x1b[A')
     assert.equal(session.lastKeyInputAt, 310, 'an arrow key is a key')
-    assert.deepEqual(session.activity, { kind: 'working', since: 100 })
+    assert.deepEqual(session.activity, { kind: 'idle', since: 100 })
   }
 
   function assertExitAndFailureClassificationClearTimers(): void {
@@ -538,6 +543,7 @@ test('terminal-session', async () => {
       },
     })
     const session = createSession({ startedAt: 100 })
+    session.activity = { kind: 'working', since: 100 }
     recordTerminalInput(session, 125)
 
     for (const next of [
@@ -577,7 +583,7 @@ test('terminal-session', async () => {
         ['session_1', 'working', 'idle', 100, 125, undefined, undefined],
         ['session_1', 'idle', 'working', 100, 125, undefined, undefined],
         ['session_1', 'working', 'exited', 100, 125, 0, undefined],
-        ['session_1', 'working', 'failed', 500, null, 1, 'spawn failed'],
+        ['session_1', 'idle', 'failed', 500, null, 1, 'spawn failed'],
       ],
     )
   }
@@ -841,7 +847,7 @@ test('terminal-session', async () => {
       exitedAt: null,
       isDisposed: false,
       idleTimer: input.idleTimer,
-      activity: createInitialTerminalActivity(input.startedAt),
+      activity: createInitialTerminalActivity('agent', input.startedAt),
       output: new TerminalReplayBuffer(),
       kind: 'agent',
       workspaceId: 'workspace_1',

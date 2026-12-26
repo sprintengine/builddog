@@ -3,7 +3,7 @@ import { useState, type JSX, type ReactNode } from 'react'
 import type { Resident } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { ownDesktopName, residentsApi, type ResidentDesktop, type ResidentHome } from '../../studio/residents'
-import { ContextMenu, MenuItem, RowButton, useConfirmDialog } from '../ui'
+import { ContextMenu, MenuDivider, MenuItem, RowButton, useConfirmDialog } from '../ui'
 import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
 import { residentProblem } from './ResidentBrowser'
 import { ResidentFigure, residentClip } from './ResidentFigure'
@@ -13,9 +13,13 @@ const words = copy.residents
 const FACE = 36
 
 /** The one line under a name: what it needs of the person first, else the start of its last message. */
-export function residentLine(resident: Pick<Resident, 'state' | 'needs' | 'lastLine'>): string {
+export function residentLine(
+  resident: Pick<Resident, 'state' | 'needs' | 'lastLine'>,
+  /** The computer that they share did not start, which is why it stopped. */
+  computerFailed = false,
+): string {
   if (resident.state === 'needs-you') return resident.needs ? words.needsYou(resident.needs) : words.needsYouPlain
-  if (resident.state === 'failed') return words.stopped
+  if (resident.state === 'failed') return computerFailed ? words.cannotRunNow : words.stopped
   return resident.lastLine ?? words.notStarted
 }
 
@@ -84,7 +88,7 @@ export function ResidentsList({
           key={`${route}:${resident.id}`}
           name={resident.name}
           computer={route === home.target?.route ? undefined : (desktop.name ?? ownDesktopName() ?? words.thisComputer)}
-          line={residentLine(resident)}
+          line={residentLine(resident, desktop.snapshot.computer.problem !== null)}
           strong={resident.unread || resident.state === 'needs-you'}
           selected={selected}
           onClick={() => go({ kind: 'resident', route, id: resident.id })}
@@ -133,6 +137,7 @@ export function ResidentsList({
           >
             {words.routines}
           </MenuItem>
+          <MenuDivider />
           <MenuItem
             variant="danger"
             onClick={() => {

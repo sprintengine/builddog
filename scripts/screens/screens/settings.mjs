@@ -52,14 +52,16 @@ const toEnd = (ui) =>
     longest?.scrollTo(0, longest.scrollHeight)
   })
 
-/** A menu, a picker or a form that opens from a button of a section. */
+/** A menu, a picker or a form that opens from a button of a section, or from a row of the menu that it opens. */
 const opened = ({ section, press, until, leave, ...screen }) => ({
   group: 'Settings',
   ...screen,
   run: async (ui) => {
     await ui.settings(section)
     if (section === 'modules') await ui.wait(2500)
-    await ui.click(press)
+    const [button, row] = [press].flat()
+    await ui.click(button)
+    if (row) await menuItem(ui, row).click()
     await ui.waitFor(until(ui))
     // A form that opened below the window's edge.
     await until(ui).first().scrollIntoViewIfNeeded()
@@ -316,17 +318,18 @@ export default [
     until: (ui) => menuItem(ui, 'Agent CLIs on this machine'),
   }),
   opened({
-    name: 'settings-pair-menu',
-    needs: 'tailnet',
+    // Every way to let something in, from the one list of who has access.
+    name: 'settings-access-menu',
+    covers: ['menu:AccessList'],
     section: 'remote',
-    press: 'More ways to pair',
-    until: (ui) => menuItem(ui, 'Paste a pairing link'),
+    press: 'Add',
+    until: (ui) => menuItem(ui, 'Pair an app'),
   }),
   opened({
     name: 'settings-pair-app',
     covers: ['component:PairAppDialog'],
     section: 'remote',
-    press: 'Pair an app',
+    press: ['Add', 'Pair an app'],
     until: (ui) => ui.page.getByPlaceholder('release-bot'),
     leave: (ui) => ui.click('Cancel'),
   }),
@@ -334,10 +337,36 @@ export default [
     name: 'settings-add-mcp-client',
     covers: ['component:AddMcpClientDialog'],
     section: 'remote',
-    press: 'Add a client',
+    press: ['Add', 'Add an MCP client on this computer'],
     until: (ui) => ui.page.getByPlaceholder('editor'),
     leave: (ui) => ui.click('Cancel'),
   }),
+  {
+    // Two that are let in, each with what it may do and the way to take it back.
+    name: 'settings-access-list',
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.settings('remote')
+      await ui.click('Add')
+      await menuItem(ui, 'Add an MCP client on this computer').click()
+      await ui.page.getByPlaceholder('editor').fill('editor')
+      await ui.click('Add client')
+      await ui.click('Done')
+      await ui.click('Add')
+      await menuItem(ui, 'Pair an app').click()
+      await ui.page.getByPlaceholder('release-bot').fill('release-bot')
+      await ui.click('Make pairing code')
+      await ui.click('Done')
+      await ui.waitFor(ui.page.getByText('Waiting to pair'))
+      await ui.moveMouseAway()
+    },
+    after: async (ui) => {
+      await ui.click('Cancel')
+      await ui.click('Remove access for editor')
+      await ui.page.getByRole('dialog').getByRole('button', { name: 'Remove access' }).click()
+      await ui.waitFor(ui.page.getByText('Nobody but you'))
+    },
+  },
   opened({
     name: 'settings-log-menu',
     covers: ['menu:LogSettingsTab'],

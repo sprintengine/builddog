@@ -8,6 +8,9 @@ const {
 const {
   conversationSendProblem,
   conversationSessionWasLost,
+  LOST_REQUEST_SENTENCE,
+  goneRequests,
+  requestIsGone,
   heldSendLanded,
   plainLineBreaks,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/sendRules.js");
@@ -57,4 +60,21 @@ test("a lost session is read from its code, or from the runtime's own sentence w
   assert.equal(conversationSessionWasLost({ ok: false, message: "Conversation session is invalid." }), true);
   assert.equal(conversationSessionWasLost({ ok: false, code: "busy", message: "Conversation session is invalid." }), false);
   assert.equal(conversationSessionWasLost({ ok: true }), false);
+});
+
+test("only a request that was lost with its session is past answering", () => {
+  assert.equal(requestIsGone(LOST_REQUEST_SENTENCE), true);
+  assert.equal(requestIsGone("You can only allow this one time. It can’t be remembered."), false, "another answer can still go through");
+  assert.equal(requestIsGone(undefined), false);
+});
+
+test("a lost session takes the requests a turn waits on, and leaves a question that no turn waits on", () => {
+  const pending = [
+    { id: "ask", entry: {} },
+    { id: "plan", entry: { blocking: true } },
+    { id: "aside", entry: { blocking: false } },
+  ];
+  assert.deepEqual([...goneRequests(pending, { ask: LOST_REQUEST_SENTENCE })], ["ask", "plan"]);
+  assert.deepEqual([...goneRequests(pending, {})], []);
+  assert.deepEqual([...goneRequests(pending, { aside: LOST_REQUEST_SENTENCE })], [], "that one speaks only for itself");
 });

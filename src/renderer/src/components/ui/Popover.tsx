@@ -39,6 +39,12 @@ type PopoverProps = {
   renderTrigger: (args: PopoverTriggerArgs) => React.ReactNode
   children: React.ReactNode
   placement?: PopoverPlacement
+  /**
+   * The card the trigger sits in, as a selector for its ancestor. Where the
+   * trigger is the last thing in that card, the surface opens off the card's
+   * edge instead of lying over it.
+   */
+  clearOf?: string
   className?: string
   surfaceClassName?: string
   surfaceAs?: PopoverSurfaceElement
@@ -87,8 +93,23 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, max))
 }
 
+// How far a trigger may be from its card's edge and still be the last thing in
+// it: the card's own padding.
+const CARD_PADDING = 24
+
+type AnchorRect = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right' | 'width'>
+
+/** The trigger's rect, reaching to its card's edge where that edge is only padding away. */
+function anchorRectWithin(trigger: AnchorRect, card: AnchorRect | undefined): AnchorRect {
+  if (!card) return trigger
+  const top = card.top <= trigger.top && trigger.top - card.top <= CARD_PADDING ? card.top : trigger.top
+  const bottom =
+    card.bottom >= trigger.bottom && card.bottom - trigger.bottom <= CARD_PADDING ? card.bottom : trigger.bottom
+  return { top, bottom, left: trigger.left, right: trigger.right, width: trigger.width }
+}
+
 function computeSurfacePosition(
-  trigger: DOMRect,
+  trigger: AnchorRect,
   surfaceWidth: number,
   surfaceHeight: number,
   placement: PopoverPlacement,
@@ -241,6 +262,7 @@ export function Popover({
   renderTrigger,
   children,
   placement = 'bottom-start',
+  clearOf,
   className,
   surfaceClassName,
   surfaceAs = 'div',
@@ -315,7 +337,8 @@ export function Popover({
       const anchor = triggerRef.current ?? containerRef.current
       const surface = surfaceRef.current
       if (!anchor || !surface) return
-      const triggerRect = anchor.getBoundingClientRect()
+      const card = clearOf ? anchor.closest(clearOf)?.getBoundingClientRect() : undefined
+      const triggerRect = anchorRectWithin(anchor.getBoundingClientRect(), card)
       setPosition(computeSurfacePosition(triggerRect, surface.offsetWidth, surface.offsetHeight, placement))
     }
     // The surface scrolls its own content when it is taller than the viewport;
@@ -340,7 +363,7 @@ export function Popover({
       window.removeEventListener('scroll', onScroll, true)
       resizes?.disconnect()
     }
-  }, [open, placement])
+  }, [open, placement, clearOf])
 
   useEffect(() => {
     if (!open) return

@@ -1,6 +1,5 @@
 import React, { useId, useMemo, useState } from 'react'
 
-import { ChevronDownIcon } from '../AppIcons'
 import { useRead } from '../actions/useRead'
 import {
   EmptyState,
@@ -12,6 +11,7 @@ import {
   ScrollArea,
   SettingRow,
 } from '../ui'
+import { Chevron, Disclosure } from '../ui/Disclosure'
 import { Modal, ModalHeader } from '../ui/Modal'
 import { copy } from '../../../../shared/copy'
 
@@ -112,18 +112,16 @@ function OpenSourceLicencesDialog({ onClose }: { onClose: () => void }): React.J
                     onClick={() => setOpenName(open ? null : key)}
                     className="flex w-full items-center gap-3 px-2 py-2 text-body"
                   >
-                    <ChevronDownIcon
-                      className={`icon-xs shrink-0 text-[color:var(--text-subtle)] ${open ? '' : '-rotate-90'}`}
-                    />
+                    <Chevron open={open} className="icon-xs text-[color:var(--text-subtle)]" />
                     <span className="min-w-0 truncate text-[color:var(--text-strong)]">{each.name}</span>
                     <span className="shrink-0 tabular-nums text-[color:var(--text-subtle)]">{each.version}</span>
                     <span className="ml-auto shrink-0 text-[color:var(--text-muted)]">{each.licence}</span>
                   </RowButton>
-                  {open ? (
+                  <Disclosure open={open}>
                     <pre className="mb-2 ml-6 whitespace-pre-wrap break-words font-mono text-meta text-[color:var(--text-muted)]">
                       {each.text}
                     </pre>
-                  ) : null}
+                  </Disclosure>
                 </li>
               )
             })}

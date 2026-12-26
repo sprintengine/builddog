@@ -50,7 +50,13 @@ let say: (chunk: string) => void
 let end: (result: CliInstallResult) => void
 const ran: string[] = []
 
+const scrolledTo = vi.fn()
+
 beforeEach(async () => {
+  scrolledTo.mockReset()
+  HTMLElement.prototype.scrollIntoView = function () {
+    scrolledTo(this.textContent)
+  }
   resetAgentSettingsDouble()
   ran.length = 0
   signIns.known = {}
@@ -112,6 +118,17 @@ test('a failure says why in words, and a network that was down leads with anothe
   const offers = [...host.querySelectorAll('button')].map((each) => each.textContent)
   expect(offers.indexOf('Try again')).toBeLessThan(offers.indexOf('Try with npm'))
   expect(host.textContent).toContain('run official')
+})
+
+test('a failure comes into view as it happens, and not when a page opens on an old one', async () => {
+  await fail({ problem: 'no_connection' })
+  expect(scrolledTo).toHaveBeenCalledTimes(1)
+  // The whole of it, with the way to try again.
+  expect(scrolledTo.mock.calls[0]![0]).toContain('Try again')
+  await act(async () => root.render(null))
+  await act(async () => root.render(<CliInstallStatus cli="claude-code" name="Claude Code" />))
+  expect(host.querySelector('[role="alert"]')).toBeTruthy()
+  expect(scrolledTo).toHaveBeenCalledTimes(1)
 })
 
 test('an installer that cannot work here leads with the other one, which then runs', async () => {

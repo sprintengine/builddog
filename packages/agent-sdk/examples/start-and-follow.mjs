@@ -1,6 +1,6 @@
 // Start a chat in a workspace and follow its first turn, answering what it asks.
 //
-// Pair the script once: Studio → Settings → Agents → Local apps → Pair an app,
+// Pair the script once: Studio → Settings → Remote access → Add → Pair an app,
 // with "Read chats", "Drive chats" and "Start chats". Then:
 //
 //   STUDIO_PAIRING_CODE=sepair_… node start-and-follow.mjs <workspace id> "Summarise the README"

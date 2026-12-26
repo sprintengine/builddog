@@ -2231,7 +2231,7 @@ export class ConversationRuntime {
    * the child a runtime starts for a turn (Claude Code's first message, a
    * relaunch after a mode change) or the turn itself (Codex's approval policy)
    * is where a setting the CLI no longer takes shows up. The retry's events
-   * replace the failed attempt's, and the chat says why its mode is No flag
+   * replace the failed attempt's, and the chat says why its mode is Own settings
    * now. A retry that fails too puts the mode back and the first failure
    * stands, as it would have without the retry: that was not the setting.
    */
@@ -2272,7 +2272,7 @@ export class ConversationRuntime {
       // A message the runtime turned away itself (`refused`) never reached a
       // CLI, so it says nothing about the flag — and a guard that depends on
       // the mode, like refusing a typed command that loosens it, must not be
-      // retried under No flag, where it lets the command through.
+      // retried under Own settings, where it lets the command through.
       if (
         !started &&
         next.value.type === 'turn_failed' &&
@@ -2289,9 +2289,9 @@ export class ConversationRuntime {
     if (!failure) return
     await first.return?.()
     // A mode the person picked while the turn was starting is theirs: the
-    // failure was under the old one, and neither No flag nor the old mode put
+    // failure was under the old one, and neither Own settings nor the old mode put
     // back after a failed retry may replace it. Nor is a turn held to a limit
-    // below full access handed to the agent again under No flag, which leaves
+    // below full access handed to the agent again under Own settings, which leaves
     // the agent to its own configuration.
     if (
       session.permissionPreset !== preset ||
@@ -2311,7 +2311,7 @@ export class ConversationRuntime {
     }
     session.permissionPreset = 'none'
     delete session.permissionMode
-    // Still on the No flag set here, or moved on by the person since.
+    // Still on the Own settings set here, or moved on by the person since.
     const untouched = () => session.permissionPreset === 'none' && session.permissionMode === undefined
     const notice = () =>
       this.eventForSession(session, 'session_updated', {
@@ -7060,12 +7060,12 @@ async function* fromArray(events: ConversationEvent[]): AsyncIterable<Conversati
 // started or sent with: the provider says so (`permissionRefused`), or its
 // message does (`looksLikePermissionSettingRefusal`), and the provider has not
 // marked the refusal final (`permissionRefusedFinal`). Only then is a retry
-// with no flag worth it. A timeout or a crash retried under No flag could
+// with no flag worth it. A timeout or a crash retried under Own settings could
 // work by luck and leave the chat on the CLI's own default, which may skip
 // every prompt, while blaming a flag that was never the problem.
 function isPermissionSettingRefusal(failure: unknown): boolean {
   // A refusal the provider marks final is a preset that it cannot honour
-  // safely (Antigravity's Manual): No flag would be looser, so it is never
+  // safely (Antigravity's Manual): Own settings would be looser, so it is never
   // retried, whatever its words say.
   if (isRecord(failure) && failure.permissionRefusedFinal === true) return false
   if (isRecord(failure) && isRecord(failure.payload) && failure.payload.permissionRefusedFinal === true) return false

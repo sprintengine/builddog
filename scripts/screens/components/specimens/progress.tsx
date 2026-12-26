@@ -7,6 +7,7 @@ import { Meter } from '@renderer/components/ui/Meter'
 import { OutlineButton } from '@renderer/components/ui/Buttons'
 import { SearchGlyph } from '@renderer/components/ui/CommonGlyphs'
 import { Skeleton, SkeletonRows } from '@renderer/components/ui/Skeleton'
+import { NoSkillsNote } from '@renderer/components/ui/SkillPickerPopover'
 import { Spinner } from '@renderer/components/ui/Spinner'
 import { StackedProgress } from '@renderer/components/ui/StackedProgress'
 import { SuspenseFallback } from '@renderer/components/ui/SuspenseFallback'
@@ -99,7 +100,7 @@ export const specimens: Specimen[] = [
   },
   {
     name: 'EmptyState',
-    covers: ['EmptyState'],
+    covers: ['EmptyState', 'NoSkillsNote'],
     cells: {
       pane: within(360, () => (
         <EmptyState
@@ -112,6 +113,7 @@ export const specimens: Specimen[] = [
       'pane, no glyph': within(360, () => <EmptyState title="No chats yet" body="Start one and it shows here." />),
       'list, one line': within(240, () => <EmptyState density="list" title="This folder is empty" />),
       menu: within(220, () => <EmptyState density="menu" title="No projects match" />),
+      'skills in a menu': within(320, () => <NoSkillsNote />),
       list: within(240, () => <EmptyState density="list" title="Nothing found" body="Try other words." />),
       'long text in a narrow place': within(200, () => <EmptyState title={LONG} body={LONG} />),
     },
