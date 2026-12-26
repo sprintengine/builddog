@@ -192,12 +192,12 @@ async function readSpanHunks(
 async function updateLists(
   userDataDir: string,
   repoRoot: string,
-  mutate: (lists: Changelist[]) => Changelist[],
+  mutate: (lists: Changelist[], changedPaths: string[] | null) => Changelist[],
 ): Promise<Changelist[]> {
   return withStore(repoRoot, async () => {
     const stored = await readStoredLists(userDataDir, repoRoot)
-    const mutated = mutate(stored)
     const changedPaths = await readChangedPaths(repoRoot).catch(() => null)
+    const mutated = mutate(stored, changedPaths)
     // A repository git cannot read (mid-checkout, a missing worktree) must not
     // prune every path out of every list — the lists are kept exactly as they
     // were and the next successful read reconciles them.
@@ -229,6 +229,11 @@ async function updateLists(
  * The agent's own list, made if it is not there. `activate` is the launch's to
  * pass (decision of record: launching an agent makes its list active, so edits
  * that bypass the reporter hook are adopted into it).
+ *
+ * What is already changed when the agent starts is not its work: it goes to the
+ * list that was active until now, before this one takes over. Nothing else need
+ * have read the lists since those files changed, so without this the person's
+ * own uncommitted files would be filed under an agent that touched none of them.
  */
 export function ensureOwnedChangelist(
   userDataDir: string,
@@ -236,7 +241,9 @@ export function ensureOwnedChangelist(
   owner: ChangelistOwner,
   options?: { activate?: boolean },
 ): Promise<Changelist[]> {
-  return updateLists(userDataDir, repoRoot, (lists) => createOwnedChangelist(lists, owner, options))
+  return updateLists(userDataDir, repoRoot, (lists, changedPaths) =>
+    createOwnedChangelist(changedPaths ? reconcileChangelists(lists, changedPaths) : lists, owner, options),
+  )
 }
 
 /**

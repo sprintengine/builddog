@@ -4,7 +4,8 @@ import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, Text
 import { BottomSheet } from "../../components/BottomSheet";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { SearchField } from "../../components/SearchField";
-import { iconSize } from "../../components/glyphs";
+import { ChevronIcon, iconSize } from "../../components/glyphs";
+import { StateBlock } from "../../components/StateBlock";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { hitTargetMin, radius, space, typography, type Theme } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
@@ -23,7 +24,7 @@ import {
 import { SkillChip, type Skill } from "./ChatSkillsSheet";
 import { ToolKindGlyph } from "./toolGlyphs";
 import { STUDIO_SERVER } from "./chatActivity";
-import { nextMcpRead, phoneOffersMcpSignIn, type McpRead, type McpSignIn } from "./chatMcpLogic";
+import { mcpBrokenFirst, nextMcpRead, phoneOffersMcpSignIn, type McpRead, type McpSignIn } from "./chatMcpLogic";
 import type { WorkspacesApi } from "../../api/tailnetWorkspaces";
 
 // The MCP pill's sheet on the phone: the desktop's MCP card
@@ -93,6 +94,7 @@ export function ChatMcpSheet({
   actions,
   signIn,
   onSignedIn,
+  onReread,
 }: {
   visible: boolean;
   read: McpRead;
@@ -109,18 +111,26 @@ export function ChatMcpSheet({
   signIn?: McpSignIn;
   /** A sign-in was finished: the servers are worth reading again. */
   onSignedIn: () => void;
+  /** Ask the desktop again, after a read that failed. */
+  onReread: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  // Said on the server's own row: a toast would show behind this sheet.
+  const [signedInTo, setSignedInTo] = useState<string | null>(null);
   const servers = useMemo(() => (read.state === "ready" ? (mcpPillOf(read.servers)?.servers ?? []) : []), [read]);
-  const matches = useMemo(() => mcpServersMatching(servers, query, (server) => shownName(server.id)), [servers, query]);
+  const matches = useMemo(
+    () => mcpBrokenFirst(mcpServersMatching(servers, query, (server) => shownName(server.id))),
+    [servers, query],
+  );
   // The first server opens by itself, as the desktop's card selects it; a search opens every match.
   const opened = (id: string, index: number) => (query.trim() ? true : openId === null ? index === 0 : openId === id);
   const reset = () => {
     setQuery("");
     setOpenId(null);
+    setSignedInTo(null);
   };
   const close = () => {
     reset();
@@ -136,14 +146,17 @@ export function ChatMcpSheet({
     server.status === "needs-auth" ? colors.toneWarn : server.status === "failed" ? colors.toneError : colors.textSubtle;
   return (
     <BottomSheet visible={visible} onClose={close} title={words.mcp}>
-      <SearchField value={query} onChangeText={setQuery} placeholder={words.search} />
+      <Text style={styles.meta}>{words.whatTheyAre}</Text>
+      {servers.length > 0 ? <SearchField value={query} onChangeText={setQuery} placeholder={words.search} /> : null}
       {read.state === "loading" || read.state === "idle" ? (
         <View style={styles.status}>
           <ActivityIndicator color={colors.textSubtle} />
           <Text style={styles.statusText}>{words.reading}</Text>
         </View>
       ) : null}
-      {read.state === "failed" ? <Text style={styles.failed}>{words.couldNotRead(read.message)}</Text> : null}
+      {read.state === "failed" ? (
+        <StateBlock action={{ label: words.tryAgain, onPress: onReread }} failed title={words.couldNotRead(read.message)} />
+      ) : null}
       {read.state === "ready" && matches.length === 0 ? (
         <Text style={styles.statusText}>{query.trim() ? words.noMatch(query.trim()) : words.none}</Text>
       ) : null}
@@ -177,9 +190,23 @@ export function ChatMcpSheet({
                   </Text>
                 ) : null}
               </View>
+              <ChevronIcon direction={open ? "down" : "right"} size={iconSize.sm} tone="textSubtle" />
             </Pressable>
-            {open && signIn && phoneOffersMcpSignIn(server, actions) ? (
-              <SignInToServer serverId={server.id} signIn={signIn} onSignedIn={onSignedIn} />
+            {/* On the row itself, opened or not: it is what the server is waiting for. */}
+            {signIn && phoneOffersMcpSignIn(server, actions) ? (
+              <SignInToServer
+                serverId={server.id}
+                signIn={signIn}
+                onSignedIn={() => {
+                  setSignedInTo(server.id);
+                  onSignedIn();
+                }}
+              />
+            ) : null}
+            {signedInTo === server.id ? (
+              <Text accessibilityLiveRegion="polite" style={styles.signedIn}>
+                {words.signedIn(shownName(server.id))}
+              </Text>
             ) : null}
             {open ? (
               <ServerDetail
@@ -187,6 +214,7 @@ export function ChatMcpSheet({
                 tools={tools}
                 query={query.trim()}
                 reported={reported}
+                signsInHere={Boolean(signIn) && phoneOffersMcpSignIn(server, actions)}
                 skills={skills}
                 onPickSkill={pickSkill}
               />
@@ -248,7 +276,8 @@ function SignInToServer({
   return (
     <View style={styles.signIn}>
       <PrimaryButton
-        label={words.signIn}
+        busy={busy && !asksAddress}
+        label={busy && !asksAddress ? words.opening : words.signIn}
         accessibilityLabel={words.signInTo(shownName(serverId))}
         variant="secondary"
         disabled={busy}
@@ -270,7 +299,11 @@ function SignInToServer({
             style={[styles.address, { color: colors.textPrimary }]}
             value={address}
           />
-          <PrimaryButton label={words.finish} disabled={busy || !address.trim()} onPress={() => void finish()} />
+          <PrimaryButton
+            busy={busy}
+            label={busy ? words.finishing : words.finish}
+            disabled={!address.trim()}
+            onPress={() => void finish()} />
         </>
       ) : null}
       {endsElsewhere ? <Text style={styles.meta}>{words.finishOnItsMachine}</Text> : null}
@@ -288,6 +321,7 @@ function ServerDetail({
   tools,
   query,
   reported,
+  signsInHere,
   skills,
   onPickSkill,
 }: {
@@ -295,6 +329,8 @@ function ServerDetail({
   tools: readonly ChatMcpTool[];
   query: string;
   reported: boolean;
+  /** Its row has a Sign in of its own; else the words say where to do it. */
+  signsInHere: boolean;
   skills: readonly Skill[];
   onPickSkill?: (skill: Skill) => void;
 }) {
@@ -307,6 +343,8 @@ function ServerDetail({
     const said =
       server.status === "failed"
         ? (server.error ?? null)
+        : server.status === "needs-auth" && !signsInHere
+          ? words.signInOnItsMachine
         : !server.status && !reported
           ? words.toolsNotListed
           : null;
@@ -320,6 +358,7 @@ function ServerDetail({
   return (
     <View style={styles.detail}>
       {plugin ? <Text style={styles.meta}>{words.fromPlugin(plugin)}</Text> : null}
+      {server.error ? <Text style={styles.said}>{server.error}</Text> : null}
       {pluginSkills.length > 0 ? (
         <View style={styles.section}>
           <View style={styles.chips}>
@@ -371,6 +410,7 @@ function createStyles(theme: Theme) {
     meta: { ...typography.meta, color: colors.textSubtle },
     detail: { paddingLeft: 28 + space.md, gap: space.xs, paddingBottom: space.sm },
     signIn: { paddingLeft: 28 + space.md, gap: space.sm, paddingBottom: space.sm },
+    signedIn: { ...typography.meta, color: colors.toneGood, paddingLeft: 28 + space.md, paddingBottom: space.sm },
     signInError: { ...typography.meta, color: colors.toneError },
     address: {
       ...typography.body,
@@ -396,6 +436,5 @@ function createStyles(theme: Theme) {
     },
     status: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingVertical: space.md },
     statusText: { ...typography.meta, color: colors.textMuted, paddingVertical: space.md },
-    failed: { ...typography.meta, color: colors.toneError, paddingVertical: space.md },
   });
 }

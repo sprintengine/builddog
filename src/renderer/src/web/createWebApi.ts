@@ -9,6 +9,7 @@ import { refuse } from './unsupported'
 import { randomId } from '../../../shared/random-id'
 import { webStudioTicket } from './webStudio'
 import { uploadFilesToServer } from './webUploads'
+import { holdTabFile, readHeldTabFile } from '../utils/heldTabFiles'
 import { copy as appCopy } from '../../../shared/copy'
 
 // A web tab's `window.api` (phase 9 spec, 3.2): typed `ElectronApi`, with no
@@ -130,6 +131,9 @@ const browserEmptyStates = {
   setAgentBrowserTools: async () => null,
   getAgentNotifications: async () => null,
   setAgentNotifications: async () => null,
+  testAgentNotification: async () => ({ shown: false }),
+  getFinishedTurnNotifications: async () => null,
+  setFinishedTurnNotifications: async () => null,
   // Nor a machine of its own to keep awake: the desktop's agents are the desktop's.
   getKeepAwake: async () => null,
   setKeepAwake: async () => null,
@@ -169,6 +173,10 @@ export function createWebApi(): ElectronApi {
     // A browser has no path for a dropped file; its bytes are what crosses.
     getPathForFile: () => '',
     uploadFiles: (files) => uploadFilesToServer(files),
+    // For a chat on another machine the tab keeps the file, and its bytes go
+    // to that machine with the message.
+    attachFile: (file) => holdTabFile(file as File),
+    readAttachedFile: readHeldTabFile,
     // The server's folders, in an in-app dialog, where the desktop shows the OS picker.
     openDir: (options) => pickServerFolder((input) => browseServerFolders(input), options?.defaultPath),
 

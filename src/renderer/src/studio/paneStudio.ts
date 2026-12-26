@@ -72,6 +72,14 @@ const PATH_MEMBERS: ReadonlySet<string> = new Set([
 /** How long one ask of a machine waits: a search or a commit there takes as long as here. */
 const MACHINE_ASK_MS = 120_000
 
+/**
+ * How long a push, fetch or pull there is waited for. A large push over a slow
+ * line, or the repository's own checks before it, take many minutes; the
+ * person has a Stop beside it, so the wait is not what ends one that hangs.
+ */
+const REMOTE_GIT_ASK_MS = 60 * 60_000
+const REMOTE_GIT: ReadonlySet<StudioMethod> = new Set(['git.push', 'git.fetch', 'git.pullWithStash'])
+
 const ABSOLUTE = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u
 const DRIVE = /^[A-Za-z]:[\\/]/u
 
@@ -212,7 +220,7 @@ async function askStudioWhere<M extends StudioMethod>(
       )
       return machinePanePathsOut(spelling, answer) as StudioMethodResult<M>
     },
-    { timeoutMs: MACHINE_ASK_MS },
+    { timeoutMs: REMOTE_GIT.has(method) ? REMOTE_GIT_ASK_MS : MACHINE_ASK_MS },
   )
 }
 

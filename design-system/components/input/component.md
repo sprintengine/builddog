@@ -33,8 +33,8 @@ began by cancelling four things the field chrome had decided.
 - **`--quiet`** — transparent ground, a `border.subtle` hairline, and **no hover
   lift**. For a field inside an already-grounded floating surface: a filter box
   at the head of a popover, a search inside a menu. There the field ground reads
-  as a second panel nested in the first — the card-in-a-card *Hairlines carry the
-  structure* rejects — and a border moving on hover inside a surface that already
+  as a second panel nested in the first — the card-in-a-card _Hairlines carry the
+  structure_ rejects — and a border moving on hover inside a surface that already
   has one reads as the surface itself changing.
 - **`--seamless`** — **no box at all**: no border, no ground, no radius, and no
   focus indicator of its own. The visible box is the **wrapper**
@@ -48,6 +48,7 @@ began by cancelling four things the field chrome had decided.
 
   Never ship one without a wrapper that lights up. A seamless field alone has no
   focus indicator, which is a defect rather than a style.
+
 - **`--inline`** — the title edited **in place**. Quiet at rest, revealing the
   field chrome on hover or focus, so the head of a page reads as a heading rather
   than as a form field wearing one, and the name is still one click away. It
@@ -62,7 +63,7 @@ a select and a button sharing a row all sit on it. `md` is the overlay step.
 **`xs` (`size.control.xs`, 26px)** was added on 2026-09-08 for the dense numeric
 or mono box in a toolbar of 26px icon buttons — a viewport width, a browser
 address bar — where a 32px field is the tallest thing in the row. It is a ramp
-step being *used*, not a height being invented, and the type drops with it to
+step being _used_, not a height being invented, and the type drops with it to
 `font.size.meta`, which is what makes the cursor and its inset fit. It is not a
 licence to shrink a labelled form field, which stays at `sm`.
 
@@ -80,7 +81,7 @@ are the same field at two lengths.
 - **`--composer`** — `seamless` for the multiline case, plus content sizing: the
   box grows with what is typed, between the caller's bounds. A variant of its own
   rather than a flag on `seamless`, because a single-line field that
-  content-sized would grow *sideways*, and the two must not be reachable by one
+  content-sized would grow _sideways_, and the two must not be reachable by one
   name. The chat composer is its one surface: the wrapping composer material
   draws the border, the ground and the elevation, and takes the ring keyed to the
   textarea's own focus, while the ref, the row count and the paste, context-menu
@@ -128,7 +129,7 @@ Reconciled against `src/renderer/src/components/ui/Input.tsx`. **The shipped
 behaviour wins on both counts**, and the States section above now describes it.
 
 - **No focus border swap.** The spec moved the border to `accent.primary` on
-  focus *as well as* drawing the ring. Two signals for one state, and the
+  focus _as well as_ drawing the ring. Two signals for one state, and the
   border one is the weaker: it is a 1px hue change on a control that already
   has a 2px ring around it, and it spends the accent on a state that is not a
   choice the person made. Every other focusable control in the system — button,

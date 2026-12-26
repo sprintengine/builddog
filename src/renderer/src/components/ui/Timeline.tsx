@@ -32,6 +32,7 @@ import {
 } from '../../../../shared/timeline-layout'
 import { formatElapsedMs, LiveElapsed } from '../panels/agentChat/liveElapsed'
 import { IconButton } from './Buttons'
+import { Chevron } from './Disclosure'
 import { DiffStatPill } from './DiffStatPill'
 import { LifecycleGlyph } from './LifecycleGlyph'
 import { WorkingMark } from './WorkingMark'
@@ -686,20 +687,7 @@ function Item({
           aria-label={open ? words.collapse(item.title) : words.expand(item.title)}
           className="-mx-1.5 -my-0.5 shrink-0"
         >
-          <svg
-            viewBox="0 0 12 12"
-            aria-hidden="true"
-            className={`icon-xs transition-transform ${open ? 'rotate-90' : ''}`}
-            fill="none"
-          >
-            <path
-              d="M4.25 2.5 7.75 6l-3.5 3.5"
-              stroke="currentColor"
-              strokeWidth="1.35"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Chevron open={open} />
         </IconButton>
       ) : null}
       {beside && mark ? (

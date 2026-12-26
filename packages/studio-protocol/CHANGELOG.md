@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Changed (protocol version 2)
+
+`STUDIO_PROTOCOL_VERSION` and `STUDIO_PROTOCOL_MIN_SUPPORTED` are 2, so a peer
+on version 1 is refused with both versions named. What changed shape or meaning:
+
+- `CliInstallMethodInfo.needs`, the tool that is missing, replaces
+  `unavailableReason`, which was a sentence.
+- `GitBranchSnapshot.ahead` also counts the commits of a branch that has no
+  upstream, when they are on no remote. `GitBranchSnapshot.unpublished` and
+  `StudioCreatePullRequestState.commits` are new and always there.
+
+New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
+(`CLI_INSTALL_PROBLEMS`) and `.cancelled`, `git.workingChats`, `git.stopAction`
+with the `actionId` that a push, fetch or pull may carry, `create` on
+`git.switchBranch`, and `residents.computer.check`.
+
+### Added (a conflict's answer never overwrites a newer conflict)
+
+- `git.resolveConflict` takes `replaces`, the file's text as the window last
+  read or saved it. When the file holds something else, nothing is written and
+  the answer's `failureStep` is `reload`, a new value beside `pull`.
+
+### Added (whether an add created the skill source)
+
+- `skillSources.add` and `skillSources.addLocal` answer `created`: whether the
+  source was put in the list by this call, or was there and was read again.
+
+### Added (looking for an agent CLI as an install does)
+
+- `cliRuntimes.detect` takes `afterInstall`: it also looks in the folders that
+  installers use, and runs the program to see that it starts. One that does not
+  is answered `installed: false` with `doesNotStart: true`.
+
+### Added (a chat whose background agents outlast its turn)
+
+- `StudioChatAttention.backgroundWork`: the chat still has background agents,
+  or a monitor that will wake it, at work. Its turn's end (`turnEnd`) is pushed
+  once they are done. A chat that still works is pushed again every few minutes.
+
 ### Added (keep worktrees that have ignored files)
 
 - `WorktreePoolSettings.keepIgnoredFiles`: a pool worktree with ignored files

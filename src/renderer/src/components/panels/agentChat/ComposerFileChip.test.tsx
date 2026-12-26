@@ -18,6 +18,9 @@ const openAttachedFile = vi.fn(async (path: string) => {
 })
 const showItemInFolder = vi.fn(async () => undefined)
 
+const readImageDataUrl = vi.hoisted(() => vi.fn(async (_path: string) => 'data:image/png;base64,BBBB'))
+vi.mock('../../../studio/files', () => ({ filesApi: { readImageDataUrl } }))
+
 let root: Root | null = null
 let host: HTMLElement | null = null
 
@@ -179,4 +182,27 @@ test('a path this computer did not attach is a card that only reveals', async ()
   await mount(['/Users/dev/Desktop/brief.pdf'])
   await act(async () => release())
   expect(card('Reveal in Finder: brief.pdf')).not.toBeNull()
+})
+
+test('a picture attached by its path is the thumbnail a picture is anywhere else, and only its corner removes it', async () => {
+  const path = '/Users/dev/Desktop/shot.png'
+  answers[path] = { kind: 'file', thumbnailDataUrl: 'data:image/png;base64,AAAA', openable: true }
+  const onRemoveFile = await mount([path])
+  await act(async () => release())
+  const picture = card('Open shot.png')
+  expect(picture?.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+  expect(picture?.textContent, 'no name beside it').toBe('')
+  await act(async () => picture!.click())
+  expect(openAttachedFile).toHaveBeenCalledWith(path)
+  expect(onRemoveFile).not.toHaveBeenCalled()
+  await act(async () => card('Remove shot.png')!.click())
+  expect(onRemoveFile).toHaveBeenCalledWith(path)
+})
+
+test('a staged picture that the system draws no thumbnail of is read and drawn itself', async () => {
+  const path = '/home/dev/shot.png'
+  answers[path] = { kind: 'file', thumbnailDataUrl: null, openable: true }
+  await mount([path])
+  await act(async () => release())
+  expect(card('Open shot.png')?.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,BBBB')
 })

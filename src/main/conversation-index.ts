@@ -2,8 +2,9 @@ import { join } from 'node:path'
 
 import type { StudioDatabase } from '../server/db/database'
 import { chatKey, type ChatLogs } from '../server/db/chat-logs'
+import { searchEntryStatement } from '../server/db/chat-search'
 import { workspaceStorePath } from './workspace-store'
-import { CONVERSATION_MAX_REPLY_PREVIEW } from '../../packages/conversation-protocol/src/public'
+import { CONVERSATION_MAX_REPLY_PREVIEW, replyTextAfter } from '../../packages/conversation-protocol/src/public'
 import {
   isStudioCompactionReason,
   readConversationMessageOrigin,
@@ -18,6 +19,7 @@ import type {
 } from '../shared/conversation-index'
 import { firstMessageWords } from '../shared/agent-state'
 import { quotesToInlineText } from '../shared/chat-quotes'
+import { holdsEveryWord, readSearch, searchSnippet } from '../shared/text-search'
 import { copy } from '../shared/copy'
 
 // A chat's list of agents, their rows for the chat list, and search over what
@@ -58,8 +60,10 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const FOLD_ROWS = 512
 const MAX_HITS = 200
-// Search rows a query too short for the trigram index reads at a time.
-const SHORT_QUERY_PAGE = 256
+// Messages a search reads at a time.
+const SEARCH_PAGE = 256
+// Letters it matches before it lets other work run.
+const MATCH_AT_ONCE = 256 * 1024
 
 export class ConversationIndex {
   private queues = new Map<string, Promise<unknown>>()
@@ -112,54 +116,58 @@ export class ConversationIndex {
     input: ConversationSearchInput,
     options: { signal?: AbortSignal; onBatch?: (hits: ConversationSearchHit[]) => void } = {},
   ): Promise<ConversationSearchHit[]> {
-    const query = input.query.trim().toLowerCase().slice(0, 500)
+    const query = input.query.slice(0, 500)
+    const { words } = readSearch(query)
     requireWorkspace(input)
-    if (!query) return []
+    if (words.length === 0) return []
     // What came since the last listing is indexed first.
     await this.serialized(input, async () => {
       for (const log of await this.logsOf(input)) await this.catchUp(input, log)
     })
     options.signal?.throwIfAborted()
     const chat = chatOf(input)
-    // A trigram index finds three characters or more. A shorter query reads
-    // the chat's rows a page at a time, in the order hits are given, matched
-    // below with the same case folding as every hit is, until the hits are
-    // enough.
-    const pages =
-      [...query].length >= 3
-        ? (async function* (database: StudioDatabase) {
-            yield await database.all<Doc>(
-              `SELECT d.agent_id, d.turn_id, d.kind, d.seq, d.origin, d.body FROM chat_search
-               JOIN chat_search_docs d ON d.id = chat_search.rowid
-               WHERE chat_search MATCH ? AND d.chat_key = ? ORDER BY d.agent_id, d.seq, d.kind DESC LIMIT ?`,
-              [`"${query.replace(/"/g, '""')}"`, chat, MAX_HITS],
-            )
-          })(this.database)
-        : (async function* (database: StudioDatabase) {
-            const ids = await database.all<{ id: number }>(
-              'SELECT id FROM chat_search_docs WHERE chat_key = ? ORDER BY agent_id, seq, kind DESC',
-              [chat],
-            )
-            for (let at = 0; at < ids.length; at += SHORT_QUERY_PAGE) {
-              const page = ids.slice(at, at + SHORT_QUERY_PAGE).map((row) => row.id)
-              const rows = await database.all<Doc & { id: number }>(
-                `SELECT id, agent_id, turn_id, kind, seq, origin, body FROM chat_search_docs
-                 WHERE id IN (${page.map(() => '?').join(', ')})`,
-                page,
-              )
-              const byId = new Map(rows.map((row) => [row.id, row]))
-              yield page.flatMap((id) => byId.get(id) ?? [])
-            }
-          })(this.database)
+    // The index names the messages that hold every word of three characters or
+    // more, the shortest a trigram finds; with none that long, every message
+    // is named, as is one that the index does not have yet (`chat-search.ts`). The named are read a page at a time, in the order hits are
+    // given, and matched below in full, short words and phrases included,
+    // until the hits are enough.
+    const indexed = [...new Set(words.flatMap((word) => word.split(' ')))].filter((word) => [...word].length >= 3)
+    const ids = indexed.length
+      ? await this.database.all<{ id: number }>(
+          `SELECT id FROM chat_search_docs WHERE chat_key = ? AND (
+             id IN (SELECT rowid FROM chat_search WHERE chat_search MATCH ?)
+             OR id <= (SELECT next FROM chat_search_fill)
+           ) ORDER BY agent_id, seq, kind DESC`,
+          [chat, indexed.map((word) => `"${word.replace(/"/g, '""')}"`).join(' AND ')],
+        )
+      : await this.database.all<{ id: number }>(
+          'SELECT id FROM chat_search_docs WHERE chat_key = ? ORDER BY agent_id, seq, kind DESC',
+          [chat],
+        )
     const hits: ConversationSearchHit[] = []
     const pending: ConversationSearchHit[] = []
-    for await (const rows of pages) {
+    let matched = 0
+    for (let at = 0; at < ids.length && hits.length < MAX_HITS; at += SEARCH_PAGE) {
+      const page = ids.slice(at, at + SEARCH_PAGE).map((row) => row.id)
+      const rows = await this.database.all<Doc & { id: number }>(
+        `SELECT id, agent_id, turn_id, kind, seq, origin, body FROM chat_search_docs
+         WHERE id IN (${page.map(() => '?').join(', ')})`,
+        page,
+      )
       options.signal?.throwIfAborted()
-      for (const row of rows) {
+      const byId = new Map(rows.map((row) => [row.id, row]))
+      for (const id of page) {
         if (hits.length >= MAX_HITS) break
-        const offset = row.body.toLowerCase().indexOf(query)
-        if (offset < 0) continue
-        const snippet = `${offset > 80 ? '…' : ''}${row.body.slice(Math.max(0, offset - 80), offset + query.length + 100)}${row.body.length > offset + query.length + 100 ? '…' : ''}`
+        const row = byId.get(id)
+        // The server answers everyone else between long messages.
+        if (row && (matched += row.body.length) > MATCH_AT_ONCE) {
+          matched = 0
+          await new Promise((resolve) => setImmediate(resolve))
+          options.signal?.throwIfAborted()
+        }
+        if (!row || !holdsEveryWord(row.body, query)) continue
+        const snippet = searchSnippet(row.body, query)
+        if (snippet === null) continue
         const hit: ConversationSearchHit = {
           agentId: row.agent_id,
           seq: row.seq,
@@ -174,7 +182,6 @@ export class ConversationIndex {
           options.signal?.throwIfAborted()
         }
       }
-      if (hits.length >= MAX_HITS) break
     }
     if (pending.length) options.onBatch?.(pending)
     return hits
@@ -238,7 +245,7 @@ export class ConversationIndex {
             body: quotesToInlineText(text(event.payload?.text)),
           })
         } else if (event.type === 'content_delta')
-          replies.set(turnId, (replies.get(turnId) ?? '') + text(event.payload?.text))
+          replies.set(turnId, replyTextAfter(replies.get(turnId) ?? '', event.payload))
       }
       if (rows.length < FOLD_ROWS) break
     }
@@ -269,13 +276,17 @@ export class ConversationIndex {
     await this.database.transaction(async (tx) => {
       // Deleted meanwhile (a fork or an import that could not be saved): it gets no row back.
       if (!(await tx.get('SELECT 1 FROM chat_logs WHERE log_key = ?', [log]))) return
-      for (const doc of docs.values())
-        await tx.run(
+      for (const doc of docs.values()) {
+        const row = await tx.get<{ id: number }>(
           `INSERT INTO chat_search_docs (log_key, chat_key, agent_id, turn_id, kind, seq, origin, body)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (log_key, turn_id, kind) DO UPDATE SET seq = excluded.seq, origin = excluded.origin, body = excluded.body`,
+           ON CONFLICT (log_key, turn_id, kind) DO UPDATE SET seq = excluded.seq, origin = excluded.origin, body = excluded.body
+           RETURNING id`,
           [log, chat, doc.agent_id, doc.turn_id, doc.kind, doc.seq, doc.origin, doc.body],
         )
+        const entry = searchEntryStatement(row!.id, doc.body)
+        await tx.run(entry.sql, entry.params)
+      }
       await tx.run(
         `INSERT INTO chat_threads (log_key, chat_key, folded_seq, thread, fold) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (log_key) DO UPDATE SET folded_seq = excluded.folded_seq, thread = excluded.thread, fold = excluded.fold`,
@@ -388,7 +399,7 @@ function foldEvent(fold: ThreadFold, event: ConversationEvent): void {
   )
     thread.lastAssistantText = ''
   else if (event.type === 'content_delta' && typeof event.payload?.text === 'string')
-    thread.lastAssistantText = ((thread.lastAssistantText ?? '') + event.payload.text).slice(
+    thread.lastAssistantText = replyTextAfter(thread.lastAssistantText ?? '', event.payload).slice(
       0,
       CONVERSATION_MAX_REPLY_PREVIEW,
     )

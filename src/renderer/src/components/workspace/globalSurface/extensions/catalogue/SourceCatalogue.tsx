@@ -3,12 +3,21 @@
 // the last action did. `useSourceCatalogue` holds that state, and
 // `SourceCatalogueView` draws the page around whatever each view lists.
 
-import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react'
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type JSX,
+} from 'react'
 
 import type { ScanResult, SkillSource } from '../../../../../../../shared/skills'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { copy } from '../../../../../../../shared/copy'
-import { GhostButton, InlineNotice, Spinner } from '../../../../ui'
+import { GhostButton, InlineNotice, MenuNotice, RetryButton, SkeletonRows } from '../../../../ui'
+import { confirmAction, type ConfirmedAct } from '../../../../actions/confirmAction'
 import { sourceDisplayName, summarizeSyncRun, type SkillScanLoad } from '../skills/skillsSurfaceModel'
 import type { SkillSourcesState } from '../skills/useSkillSources'
 import { CatalogueHead, CatalogueSurface, type CatalogueAddMenu, type CatalogueSection } from './CatalogueSurface'
@@ -29,6 +38,8 @@ import { SourceStatusLine } from './SourceStatusLine'
 import { sourceStatus, type SourceStatusInput } from './sourceStatus'
 import { SourceTabActions, useSourceSync, type SourceSync } from './SourceTabActions'
 import { openGitHubSettings } from './useGitHubToken'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 const words = copy.workspace.globalSurface.extensions.catalogue.sourceCatalogue
 
@@ -65,10 +76,19 @@ export type SourceCatalogueProps = {
 }
 
 /** What the last action did, on the source it happened on ({@link NO_SOURCE} for the Installed tab). */
-export type SourceReport = { sourceId: string; tone: 'info' | 'warn' | 'error'; text: string }
+export type SourceReport = {
+  sourceId: string
+  tone: 'info' | 'warn' | 'error'
+  text: string
+  /** The control that was pressed. A failure is drawn beside that control while it shows, else at the head of the list. */
+  key?: string | null
+  /** Do it again. */
+  again?: () => void
+}
 
-/** What an action answers with: what to say it did, or why it did not. */
-export type SourceActionResult = { ok: true; text: string; tone?: 'info' | 'warn' } | { ok: false; message: string }
+/** What an action answers with: what to say it did, or why it did not (`say` puts the plain reason in a sentence). */
+export type SourceActionResult =
+  { ok: true; text: string; tone?: 'info' | 'warn' } | { ok: false; message: string; say?: (reason: string) => string }
 
 /** Each source's count for its tab, honest about one that is still loading or failed. */
 export function countSources(
@@ -106,6 +126,12 @@ export type SourceCatalogue = {
   busy: string | null
   /** Runs one action and reports it on its source. Says whether it worked. */
   act: (sourceId: string, busyKey: string | null, action: () => Promise<SourceActionResult>) => Promise<boolean>
+  /** Asks, takes something away on a yes, and says that it is gone. A failure stays in the question, with Try again. */
+  remove: (
+    sourceId: string,
+    question: Pick<ConfirmedAct, 'title' | 'body' | 'failed'>,
+    action: () => Promise<SourceActionResult>,
+  ) => Promise<boolean>
   sync: SourceSync
   landingNotice: string | null
   dismissLandingNotice: () => void
@@ -200,22 +226,46 @@ export function useSourceCatalogue(
     async (sourceId, busyKey, action) => {
       setBusy(busyKey)
       setReport(null)
+      const pressed = { sourceId, key: busyKey, again: () => void act(sourceId, busyKey, action) }
       try {
         const result = await action()
         setReport(
           result.ok
             ? { sourceId, tone: result.tone ?? 'info', text: result.text }
-            : { sourceId, tone: 'error', text: result.message },
+            : {
+                ...pressed,
+                tone: 'error',
+                text: (result.say ?? String)(plainReason(extensionsFailed.couldNotReadSource, result.message)),
+              },
         )
         return result.ok
       } catch (error) {
-        setReport({ sourceId, tone: 'error', text: errorMessage(error) })
+        setReport({ ...pressed, tone: 'error', text: plainReason(extensionsFailed.couldNotReadSource, error) })
         return false
       } finally {
         setBusy(null)
         refreshInstalled()
       }
     },
+    [refreshInstalled],
+  )
+
+  const remove = useCallback<SourceCatalogue['remove']>(
+    (sourceId, question, action) =>
+      confirmAction({
+        ...question,
+        confirmLabel: words.remove,
+        pendingLabel: words.removing,
+        act: async () => {
+          try {
+            const result = await action()
+            if (result.ok) setReport({ sourceId, tone: result.tone ?? 'info', text: result.text })
+            return result
+          } finally {
+            refreshInstalled()
+          }
+        },
+      }),
     [refreshInstalled],
   )
 
@@ -236,11 +286,15 @@ export function useSourceCatalogue(
     setReport,
     busy,
     act,
+    remove,
     sync,
     landingNotice,
     dismissLandingNotice: () => setLandingNotice(null),
   }
 }
+
+/** Tells the view that a failure is drawn beside the control that was pressed (+1), or no longer is (-1). */
+const DrawnBesideContext = createContext<(change: 1 | -1) => void>(() => undefined)
 
 export function SourceCatalogueView<T>({
   catalogue,
@@ -285,6 +339,10 @@ export function SourceCatalogueView<T>({
 }): JSX.Element {
   const { page, tabId, activeSource, activeScan, searching, report, setReport, sync } = catalogue
   const { sources, onSelectTab } = page
+  // The control that failed may be gone, such as a plugin's dialog that was
+  // closed while it installed. The list says it then.
+  const [drawnBeside, setDrawnBeside] = useState(0)
+  const countDrawn = useCallback((change: 1 | -1) => setDrawnBeside((count) => count + change), [])
 
   // A report belongs to the source it happened on, or to none for a removal on
   // the Installed tab. Under a search the rows of every source are on screen,
@@ -374,79 +432,115 @@ export function SourceCatalogueView<T>({
   })()
 
   return (
-    <CatalogueSurface<T>
-      title={title}
-      tabs={catalogue.tabs}
-      activeTabId={tabId}
-      onSelectTab={(next) => {
-        onLeaveTab()
-        onSelectTab(next)
-      }}
-      query={page.query}
-      onQueryChange={page.onQueryChange}
-      add={page.add}
-      head={head}
-      notices={
-        <>
-          {catalogue.landingNotice ? (
-            <InlineNotice
-              tone="warn"
-              action={<GhostButton onClick={catalogue.dismissLandingNotice}>{words.dismiss}</GhostButton>}
-            >
-              {catalogue.landingNotice}
-            </InlineNotice>
-          ) : null}
-          {shown?.tone === 'error' ? (
-            <InlineNotice tone="error" title={words.thatDidNotComplete} hint={shown.text} />
-          ) : null}
-          {/* What the last action on this source did, and whether its listing
+    <DrawnBesideContext.Provider value={countDrawn}>
+      <CatalogueSurface<T>
+        title={title}
+        tabs={catalogue.tabs}
+        activeTabId={tabId}
+        onSelectTab={(next) => {
+          onLeaveTab()
+          onSelectTab(next)
+        }}
+        query={page.query}
+        onQueryChange={page.onQueryChange}
+        add={page.add}
+        head={head}
+        notices={
+          <>
+            {catalogue.landingNotice ? (
+              <InlineNotice
+                tone="warn"
+                action={<GhostButton onClick={catalogue.dismissLandingNotice}>{words.dismiss}</GhostButton>}
+              >
+                {catalogue.landingNotice}
+              </InlineNotice>
+            ) : null}
+            {shown?.tone === 'error' && drawnBeside === 0 ? (
+              <InlineNotice
+                tone="error"
+                title={words.thatDidNotComplete}
+                hint={shown.text}
+                action={
+                  shown.again ? (
+                    <RetryButton onClick={shown.again} />
+                  ) : (
+                    <GhostButton onClick={() => setReport(null)}>{words.dismiss}</GhostButton>
+                  )
+                }
+              />
+            ) : null}
+            {/* What the last action on this source did, and whether its listing
               is short of the repository: one line under the head. */}
-          <SourceStatusLine
-            status={status}
-            syncing={activeSource !== null && sync.syncingId === activeSource.id}
-            onRetry={() => {
-              if (activeSource) void sync.run(activeSource)
-            }}
-            onOpenGitHubSettings={openGitHubSettings}
-          />
-          {/* A search that did not cover every source says which it left out
-              and why, rather than reading as a complete answer. */}
-          {unreadLine ? <InlineNotice tone="warn">{unreadLine}</InlineNotice> : null}
-          {page.addNotice ? (
-            <InlineNotice
-              tone="error"
-              title={words.thatSourceWasNotAdded}
-              hint={page.addNotice}
-              action={<GhostButton onClick={page.onDismissAddNotice}>{words.dismiss}</GhostButton>}
+            <SourceStatusLine
+              status={status}
+              syncing={activeSource !== null && sync.syncingId === activeSource.id}
+              onRetry={() => {
+                if (activeSource) void sync.run(activeSource)
+              }}
+              onOpenGitHubSettings={openGitHubSettings}
             />
-          ) : null}
-          {notices}
-        </>
-      }
-      body={body}
-      sections={
-        crossSearch
-          ? crossSearch.sections.map(({ source, ...section }) => ({
-              ...section,
-              leading: source ? (
-                <SourceAvatar source={source} monogram={catalogueMonogram(source)} size={SECTION_AVATAR_SIZE} />
-              ) : undefined,
-            }))
-          : sections
-      }
-      renderRow={renderRow}
-      rowKey={rowKey}
-      noun={catalogue.noun}
-      detail={detail}
-    />
+            {/* A search that did not cover every source says which it left out
+              and why, rather than reading as a complete answer. */}
+            {unreadLine ? <InlineNotice tone="warn">{unreadLine}</InlineNotice> : null}
+            {page.addNotice ? (
+              <InlineNotice
+                tone="error"
+                title={words.thatSourceWasNotAdded}
+                hint={page.addNotice}
+                action={<GhostButton onClick={page.onDismissAddNotice}>{words.dismiss}</GhostButton>}
+              />
+            ) : null}
+            {notices}
+          </>
+        }
+        body={body}
+        sections={
+          crossSearch
+            ? crossSearch.sections.map(({ source, ...section }) => ({
+                ...section,
+                leading: source ? (
+                  <SourceAvatar source={source} monogram={catalogueMonogram(source)} size={SECTION_AVATAR_SIZE} />
+                ) : undefined,
+              }))
+            : sections
+        }
+        renderRow={renderRow}
+        rowKey={rowKey}
+        noun={catalogue.noun}
+        detail={detail}
+      />
+    </DrawnBesideContext.Provider>
+  )
+}
+
+/** Why the control above it did not do what was asked, with Try again. Null when the last failure was another control's. */
+export function PressedFailure({
+  report,
+  sourceId,
+  pressed,
+  className,
+}: {
+  report: SourceReport | null
+  sourceId: string
+  /** The key that the control started its action with. */
+  pressed: string
+  className?: string
+}): JSX.Element | null {
+  const mine = report?.tone === 'error' && report.sourceId === sourceId && report.key === pressed
+  const countDrawn = useContext(DrawnBesideContext)
+  useLayoutEffect(() => {
+    if (!mine) return
+    countDrawn(1)
+    return () => countDrawn(-1)
+  }, [mine, countDrawn])
+  if (!mine) return null
+  return (
+    <MenuNotice onRetry={report.again} className={className}>
+      {report.text}
+    </MenuNotice>
   )
 }
 
 export function CatalogueLoadingLine({ label }: { label: string }): JSX.Element {
-  return (
-    <div className="flex items-center gap-2 py-8 text-body text-[color:var(--text-muted)]">
-      <Spinner size={14} />
-      {label}
-    </div>
-  )
+  return <SkeletonRows label={label} count={6} twoLine leading className="-mx-4" />
 }

@@ -13,6 +13,7 @@ import { plainLineBreaks } from "../features/conversations/sendRules";
 import { commandIdFor } from "./commandId";
 import { desktopStudio, type DesktopStudioOptions } from "./desktopStudio";
 import { copy } from "../../../src/shared/copy";
+import { trimMessageText } from "../../../src/shared/conversation/messageText";
 
 // Starting a chat on a paired desktop: `conversation.create` on the desktop's
 // Studio protocol (desktopStudio.ts). The desktop starts a new chat in the
@@ -137,7 +138,7 @@ export function buildConversationCreateArgs(input: CreateConversationInput): Con
     : folder
       ? { folder }
       : { workspaceId: input.workspaceId.trim() };
-  const prompt = input.prompt === undefined ? "" : plainLineBreaks(input.prompt).trim();
+  const prompt = input.prompt === undefined ? "" : trimMessageText(plainLineBreaks(input.prompt));
   if (prompt) args.prompt = prompt;
   if (input.cli?.trim()) args.cli = input.cli.trim();
   if (input.cliModel?.trim()) args.model = input.cliModel.trim();

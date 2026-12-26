@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
@@ -10,8 +10,9 @@ import {
   type ResidentHome,
 } from '../../studio/residents'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { EmptyState, PrimaryButton } from '../ui'
+import { EmptyState, LoadingOverlay, PrimaryButton } from '../ui'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
+import { NoComputerPage, useComputerCheck } from './ComputerCheck'
 import { ResidentMaker } from './ResidentMaker'
 import { noNewOneWords, ResidentsList } from './ResidentsList'
 import { ResidentView } from './ResidentView'
@@ -102,6 +103,9 @@ function NewOne({ home }: { home: ResidentHome }): JSX.Element | null {
   const unknown = home.state === 'asking' && !home.target
   const kept = opened && (unknown || home.target?.route === opened.route) ? opened : null
   const desktop = home.state === 'ready' ? home.target : kept
+  // A maker that is open is never taken away by a later answer about Docker.
+  if (desktop && !opened)
+    return <BeforeMaker key={desktop.route} desktop={desktop} name={home.name} onClear={() => setOpened(desktop)} />
   if (desktop && desktop.route !== opened?.route) setOpened(desktop)
   if (desktop)
     return (
@@ -111,6 +115,27 @@ function NewOne({ home }: { home: ResidentHome }): JSX.Element | null {
       />
     )
   return home.state === 'asking' ? null : <NoNewOne home={home} />
+}
+
+/** Asked before anything is designed: whether a dog bot could run there. */
+function BeforeMaker({
+  desktop,
+  name,
+  onClear,
+}: {
+  desktop: EnvironmentTarget
+  name: string | null
+  onClear: () => void
+}): JSX.Element {
+  const check = useComputerCheck(desktop)
+  const { value: problem, reading } = check
+  const clear = !reading && !problem
+  useEffect(() => {
+    if (clear) onClear()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the answer is in
+  }, [clear])
+  if (problem) return <NoComputerPage desktop={desktop} name={name} check={{ ...check, value: problem }} />
+  return <LoadingOverlay label={words.checkingDocker} />
 }
 
 function NoNewOne({ home }: { home: ResidentHome }): JSX.Element {

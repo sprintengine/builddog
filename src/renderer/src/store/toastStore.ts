@@ -32,7 +32,8 @@ import type { Tone } from '../components/ui/tokens'
 // and "Snoozed 1 chat" after a Settle or a Snooze carry one too (Undo;
 // workspace/sidebar/chatUndo.ts). The home machine has two: what its copy
 // replaced (Reveal in Finder, or Copy backup path) and the one suggestion to
-// choose one (Choose), both in workspace/useHomeMachineToasts.ts. Every other
+// choose one (Choose), both in workspace/useHomeMachineToasts.ts. A clone whose
+// menu closed has Cancel (workspace/agentComposer/cloneToast.ts). Every other
 // toast stays button-free; the design-system toast spec names every consumer.
 type ToastAction = {
   id: string

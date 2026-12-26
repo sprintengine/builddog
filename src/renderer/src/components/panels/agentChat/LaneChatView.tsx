@@ -2,7 +2,7 @@ import { useChatAddress } from './chatMemory'
 import { chatMemoryKey } from './chatMemoryKeys'
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { GhostButton, InlineNotice, SendButton, SendGlyph, Spinner } from '../../ui'
+import { GhostButton, InlineNotice, SendButton, SendGlyph, LoadingLine } from '../../ui'
 import { COMPOSER_SURFACE_CLASS, FOCUS_RING_INSET_CLASS, FOCUS_RING_WITHIN_EDITOR_CLASS } from '../../ui/tokens'
 import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -49,6 +49,7 @@ import { isWorkflowAgentLane, WorkflowAgentComposer } from './workflowBoard'
 import type { SubagentView } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
+import { isImeKey } from '../../../utils/imeKey'
 
 // An agent a chat's CLI spawned, read as a chat of its own: what it was asked,
 // its steps and words, and what it reported, drawn by the chat's own timeline
@@ -87,7 +88,7 @@ export function LaneChatView(props: LaneViewProps): React.JSX.Element {
   )
 }
 
-// What the chat's provider can do where the chat holds no session to say: after
+// What the chat's provider can do where no session of the chat says so: after
 // a restart a chat has none until it is sent something, and its finished agents
 // can still be reached then.
 function useProviderRelays(providerId: string, needed: boolean): boolean | undefined {
@@ -153,11 +154,14 @@ function LaneBody({
         : null,
     [stopEnabled, sessionId, ownerSession?.capabilities?.stopSubagent, transport],
   )
-  const listedRelays = useProviderRelays(providerId, ownerSession === undefined)
+  // A session that says what it can do leaves out what it cannot (Codex and the
+  // ACP agents pass no messages on): that is a no, not a chat at rest.
+  const can = ownerSession?.capabilities
+  const listedRelays = useProviderRelays(providerId, !can)
   const delivery = lane
     ? laneDelivery(lane, {
         operate: transport.capabilities.operate,
-        providerRelays: ownerSession?.capabilities?.messageSubagent ?? listedRelays,
+        providerRelays: can ? can.messageSubagent === true : listedRelays,
         transportRelays: transport.capabilities.agentMessages && typeof transport.messageSubagent === 'function',
         harnessName: cli ? harnessName(cli) : copy.panels.agentChat.laneChatView.thisHarness,
         ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
@@ -230,15 +234,14 @@ function LaneBody({
             ) : (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-meta text-[color:var(--text-muted)]">
                 {!session.hydrated && !session.error ? (
-                  <span className="flex items-center gap-2" role="status">
-                    <Spinner />
-                    {copy.panels.agentChat.laneChatView.readingTheChat}
-                  </span>
+                  <LoadingLine place="bare" label={copy.panels.agentChat.laneChatView.readingTheChat} />
                 ) : session.error ? (
                   <InlineNotice
                     tone="error"
                     title={copy.panels.agentChat.laneChatView.couldnTReadThisChat}
+                    hint={copy.ui.retryButton.triesItself}
                     detail={session.error}
+                    noAction="retries-itself"
                   />
                 ) : session.hasMore ? (
                   <GhostButton
@@ -363,7 +366,7 @@ function LaneConversation({
         tabIndex={-1}
         role="log"
         aria-label={copy.panels.agentChat.laneChatView.conversation(name)}
-        className={`chat-column-gutter min-h-0 flex-1 overflow-y-auto pb-6 pt-[calc(var(--band-clearance,0px)+1rem)] focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
+        className={`chat-column-gutter min-h-0 flex-1 overflow-y-auto pb-6 pt-[calc(var(--band-clearance,0px)+1rem)] [--code-block-top:-1rem]! focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
       >
         {rows.map((row) => (
           <div key={row.id}>
@@ -382,6 +385,7 @@ function LaneConversation({
         <div data-transcript-foot="">
           {questionAsked ? (
             <TranscriptQuestions
+              chat={`${workspaceId}:${owner}`}
               pendingApprovals={questions}
               onApprove={(...answer) => void respond(...answer)}
               busy={responding || !transport.capabilities.operate}
@@ -465,6 +469,7 @@ function SentNote({
   if (outcome?.state === 'refused')
     return (
       <InlineNotice
+        noAction="control-beside"
         tone="error"
         title={copy.panels.agentChat.laneChatView.itDidNotReachThe}
         detail={outcome.why}
@@ -578,7 +583,7 @@ function LaneComposer({
           historyScope={key}
           onChange={write}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.key !== 'Enter' || event.shiftKey) return
+            if (isImeKey(event) || event.key !== 'Enter' || event.shiftKey) return
             event.preventDefault()
             void send()
           }}
@@ -587,7 +592,7 @@ function LaneComposer({
               ? copy.panels.agentChatView.sendAMessageToSkipThe
               : copy.panels.agentChat.laneChatView.sendAMessageTo(name)
           }
-          className="max-h-[280px] min-h-[40px] w-full"
+          className="max-h-[280px] min-h-[40px] w-full text-body"
         />
       </div>
       <div className="flex items-center justify-end gap-2 px-3 pb-3">

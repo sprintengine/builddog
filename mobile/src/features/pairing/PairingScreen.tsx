@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { completeTailnetPairing } from "../../api/tailnetControlClient";
 import { MobileSession } from "../../api/types";
-import { BottomSheet } from "../../components/BottomSheet";
+import { ConfirmSheet } from "../../components/ConfirmSheet";
+import { FormField, FormInput } from "../../components/FormField";
+import { haptics } from "../../components/haptics";
+import { readClipboard } from "../../components/clipboard";
+import { useToast } from "../../components/Toast";
 import { PairingScanner } from "./PairingScanner";
 import { Card } from "../../components/Card";
 import { PrimaryButton } from "../../components/PrimaryButton";
-import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
+import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { radius, raisedControl, space, type Theme, typography } from "../../theme/tokens";
+import { space, type Theme, typography } from "../../theme/tokens";
 import { createMobileSessionFromTailnetPairing } from "./pairingSession";
-import { isPairingDeepLink, parsePairingPayload, type TailnetPairingPayload } from "./pairingPayload";
+import { pairingLinkProblem, parsePairingPayload, type TailnetPairingPayload } from "./pairingPayload";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 interface PairingScreenProps {
@@ -36,20 +40,28 @@ interface PairingScreenProps {
  * phone then talks to that desktop's gateway directly, over WireGuard.
  */
 export function PairingScreen({ onCancel, onConnected, initialPairingLink }: PairingScreenProps) {
-  const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const [pairingInput, setPairingInput] = useState(initialPairingLink?.url ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPairing, setIsPairing] = useState(false);
   const [scanning, setScanning] = useState(false);
-  // The endpoint only — never the pairing token, which is a spendable secret
-  // that has no business on a confirmation sheet.
-  const [pendingConfirmation, setPendingConfirmation] = useState<{ endpoint: string } | null>(null);
+  // What the sheet asks about. It shows the endpoint only, never the pairing
+  // token, which is a spendable secret.
+  const [pendingConfirmation, setPendingConfirmation] = useState<TailnetPairingPayload | null>(null);
   // A link can arrive while this screen is already mounted (the route is
   // navigated to, not remounted), so the seed cannot live in `useState` alone.
   // Depends on the delivery, not the URL: re-tapping the same link re-seeds a
   // field the user has since cleared.
+  const toast = useToast();
+  const paste = async () => {
+    const link = (await readClipboard()).trim();
+    if (!link) setErrorMessage(appCopy.phone.pairing.pairingScreen.nothingToPaste);
+    else {
+      setErrorMessage(null);
+      setPairingInput(link);
+    }
+  };
   const deliveredSequence = initialPairingLink?.sequence ?? null;
   const deliveredUrl = initialPairingLink?.url ?? null;
   useEffect(() => {
@@ -64,25 +76,14 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
   }, [deliveredSequence]);
 
   const parsed = parsePairingPayload(pairingInput);
-  /**
-   * Why a link in the field cannot be paired, said without waiting for a tap.
-   *
-   * `canConnect` is false for a link that does not parse, which disables the
-   * button — and the button is what would otherwise set this message. Without
-   * this a malformed link lands as a long unreadable string above a dead button
-   * and no reason. Scoped to input that is *recognisably* a pairing link so it
-   * does not nag while a link is still being pasted in.
-   */
-  const deliveredLinkError = !parsed.ok && isPairingDeepLink(pairingInput) ? parsed.message : null;
-  const visibleErrorMessage = errorMessage ?? deliveredLinkError;
-  const canConnect = !isPairing && !pendingConfirmation && parsed.ok;
+  const visibleErrorMessage = errorMessage ?? pairingLinkProblem(pairingInput);
 
   // No account token here: tailnet pairing is possession-based (the code
-  // proves you stood at the desktop).
+  // proves you stood at the desktop). The sheet stays up until it is done, so
+  // that a refusal is read beside the desktop it came from.
   const submitTailnetPairing = async (tailnet: TailnetPairingPayload) => {
     setIsPairing(true);
     setErrorMessage(null);
-
     const pairedAt = new Date().toISOString();
     const pairResult = await completeTailnetPairing({
       baseUrl: tailnet.baseUrl,
@@ -92,30 +93,28 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
     setIsPairing(false);
 
     if (!pairResult.ok || !pairResult.data) {
+      haptics.error();
       setErrorMessage(pairResult.message ?? appCopy.phone.pairing.pairingScreen.theDesktopRefusedTheTailnet);
       return;
     }
-
-    await onConnected(
-      createMobileSessionFromTailnetPairing({
-        tailnet,
-        completion: pairResult.data,
-        pairedAt,
-      }),
-    );
+    const session = createMobileSessionFromTailnetPairing({ tailnet, completion: pairResult.data, pairedAt });
+    haptics.success();
+    toast.show(appCopy.phone.pairing.pairingScreen.pairedWith(session.desktopName), "success");
+    setPendingConfirmation(null);
+    await onConnected(session);
   };
 
-  const handleConnect = () => {
-    if (!parsed.ok) {
-      setErrorMessage(parsed.message);
+  // Every pair goes through the confirmation, a scanned link too: naming the
+  // host you are about to hand control of your desktop traffic to is the right
+  // first-run moment, and any app or web page can fire a link at the phone.
+  const askToPair = (link: string) => {
+    const read = parsePairingPayload(link);
+    if (!read.ok) {
+      setErrorMessage(read.message);
       return;
     }
-
-    // Every pair goes through the confirmation — deliberately: naming the host
-    // you are about to hand control of your desktop traffic to is the right
-    // first-run moment, and any app or web page can fire a link at the phone.
     setErrorMessage(null);
-    setPendingConfirmation({ endpoint: parsed.tailnet.endpoint });
+    setPendingConfirmation(read.tailnet);
   };
 
   if (scanning) {
@@ -123,13 +122,14 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
       <PairingScanner
         onCancel={() => setScanning(false)}
         onScanned={(value) => {
-          // Seeds the field and closes the camera — it does NOT pair. The
-          // scanned string goes through the same parse and the same
-          // confirmation sheet a pasted one does; a camera is a faster
-          // keyboard, not a shortcut past the confirmation.
+          // Closes the camera and asks: it does NOT pair. The scanned string
+          // goes through the same parse and the same confirmation sheet a
+          // pasted one does; a camera is a faster keyboard, not a shortcut
+          // past the confirmation.
+          haptics.success();
           setScanning(false);
-          setErrorMessage(null);
           setPairingInput(value);
+          askToPair(value);
         }}
       />
     );
@@ -145,78 +145,72 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
           <Text style={styles.subtitle}>{appCopy.phone.pairing.pairingScreen.scanTheSquareInStudio}</Text>
         </View>
 
-        <TextInput
-          accessibilityLabel={appCopy.phone.pairing.pairingScreen.pairingLink}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          maxLength={4096}
-          onChangeText={(value) => {
-            setPairingInput(value);
-            if (errorMessage) setErrorMessage(null);
-          }}
-          placeholder={appCopy.phone.pairing.pairingScreen.builddogTailnetPair}
-          placeholderTextColor={colors.textSubtle}
-          style={styles.pairingInput}
-          value={pairingInput}
-        />
-
-        {visibleErrorMessage ? (
-          <Text accessibilityRole="alert" style={styles.errorText}>
-            {visibleErrorMessage}
-          </Text>
-        ) : null}
+        <FormField
+          label={appCopy.phone.pairing.pairingScreen.orPasteTheLink}
+          error={pendingConfirmation ? null : visibleErrorMessage}
+        >
+          <View style={styles.linkRow}>
+            <FormInput
+              accessibilityLabel={appCopy.phone.pairing.pairingScreen.pairingLink}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              maxLength={4096}
+              onChangeText={(value) => {
+                setPairingInput(value);
+                if (errorMessage) setErrorMessage(null);
+              }}
+              placeholder={appCopy.phone.pairing.pairingScreen.builddogTailnetPair}
+              style={styles.pairingInput}
+              value={pairingInput}
+            />
+            {pairingInput ? null : (
+              <PrimaryButton label={appCopy.phone.pairing.pairingScreen.paste} onPress={() => void paste()} variant="secondary" />
+            )}
+          </View>
+        </FormField>
 
         <View style={styles.actions}>
-          {/* The camera leads: the desktop is usually in front of you, and a
-              scanned link lands in the field above like a pasted one. */}
+          {/* The camera leads: the desktop is usually in front of you. Once a
+              link is in the field, pairing with it does. */}
+          {parsed.ok ? (
+            <PrimaryButton label={appCopy.phone.pairing.pairingScreen.pairPhone} onPress={() => askToPair(pairingInput)} />
+          ) : null}
           <PrimaryButton
             label={appCopy.phone.pairing.pairingScreen.scanStudioSCode}
             onPress={() => {
               setErrorMessage(null);
               setScanning(true);
             }}
-            disabled={isPairing}
+            variant={parsed.ok ? "secondary" : "primary"}
           />
-          <PrimaryButton
-            label={isPairing ? appCopy.phone.pairing.pairingScreen.pairing : appCopy.phone.pairing.pairingScreen.pairPhone}
-            onPress={handleConnect}
-            variant="secondary"
-            disabled={!canConnect}
-          />
-          <PrimaryButton label={appCopy.phone.pairing.pairingScreen.cancel} onPress={onCancel} variant="ghost" disabled={isPairing} />
+          <PrimaryButton label={appCopy.phone.pairing.pairingScreen.cancel} onPress={onCancel} variant="ghost" />
         </View>
       </Card>
 
       {/* A trust decision is a modal decision: the shared sheet contains focus
           and takes over the screen until the user answers. */}
-      <BottomSheet
-        onClose={() => setPendingConfirmation(null)}
+      <ConfirmSheet
+        body={appCopy.phone.pairing.pairingScreen.pairsDirectlyWithADesktop}
+        busy={isPairing}
+        busyLabel={appCopy.phone.pairing.pairingScreen.pairing}
+        confirm={appCopy.phone.pairing.pairingScreen.pairPhone}
+        danger={false}
+        error={pendingConfirmation ? errorMessage : null}
+        onCancel={() => {
+          setPendingConfirmation(null);
+          setErrorMessage(null);
+        }}
+        onConfirm={() => {
+          if (pendingConfirmation) void submitTailnetPairing(pendingConfirmation);
+        }}
         title={appCopy.phone.pairing.pairingScreen.pairOverYourTailnet}
         visible={pendingConfirmation !== null}
       >
-        <Text style={styles.confirmBody}>{appCopy.phone.pairing.pairingScreen.pairsDirectlyWithADesktop}</Text>
-        <Text accessibilityLabel={appCopy.phone.pairing.pairingScreen.tailnetEndpoint} style={styles.confirmOrigin} numberOfLines={1}>
+        <Text accessibilityLabel={appCopy.phone.pairing.pairingScreen.tailnetEndpoint} style={styles.confirmOrigin}>
           {pendingConfirmation?.endpoint}
         </Text>
-        <PrimaryButton
-          label={isPairing ? appCopy.phone.pairing.pairingScreen.pairing : appCopy.phone.pairing.pairingScreen.confirmDesktop}
-          onPress={async () => {
-            setPendingConfirmation(null);
-            if (!parsed.ok) {
-              return;
-            }
-            await submitTailnetPairing(parsed.tailnet);
-          }}
-          disabled={isPairing}
-        />
-        <PrimaryButton
-          label={appCopy.phone.pairing.pairingScreen.cancel}
-          variant="secondary"
-          onPress={() => setPendingConfirmation(null)}
-          disabled={isPairing}
-        />
-      </BottomSheet>
+      </ConfirmSheet>
     </View>
   );
 }
@@ -250,32 +244,14 @@ const createStyles = (theme: Theme) => {
       gap: space.md,
       marginTop: space.xl,
     },
-    // Mono so a pasted link reads as the machine string it is; body size,
-    // because it is a long URL rather than a code read at arm's length.
-    pairingInput: {
-      ...typography.body,
-      minHeight: 48,
-      ...raisedControl(theme),
-      borderRadius: radius.control,
-      color: colors.textPrimary,
-      fontFamily: monoFontFamily,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.sm,
-    },
-    confirmBody: {
-      ...typography.meta,
-      color: colors.textMuted,
-    },
+    linkRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    // Mono so a pasted link reads as the machine string it is.
+    pairingInput: { flex: 1, minWidth: 0, fontFamily: monoFontFamily },
     confirmOrigin: {
       ...typography.meta,
       color: colors.textPrimary,
       fontFamily: monoFontFamily,
       paddingVertical: space["2xs"],
-    },
-    errorText: {
-      ...typography.meta,
-      color: colors.toneError,
-      marginTop: space.lg,
     },
   });
 };

@@ -1,20 +1,23 @@
+import { revealLabel } from '../../utils/revealLabel'
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 import type { InstalledSkill, InstalledSkillsInput, InstalledSkillsResult } from '../../../../shared/installed-skills'
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { PaletteAgentTarget } from './paletteOpenRequest'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { bracketedPaste } from '../../utils/terminalDrop'
 import { GhostButton, OutlineButton } from '../ui/Buttons'
 import { RowButton } from '../ui/RowButton'
 import { SkillMark } from '../ui/SkillMark'
-import { WorkingMark } from '../ui/WorkingMark'
 import { hostPlatform } from '../../clientCapabilities'
 import { listTerminals, writeTerminal } from '../../studio/terminals'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy as appCopy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainReason } from '../../utils/reportFailure'
+import { everyWordIn } from '../../../../shared/text-search'
+import { EmptyState, LoadingLine, MenuNotice } from '../ui'
 
 // A skill row's mark: the glyph its name picks, the one it wears on every surface.
 const SKILL_ROW_MARK_SIZE = 28
@@ -183,7 +186,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
             context: contextKey,
             result: {
               ok: false,
-              message: errorMessage(failure, appCopy.palette.installedSkillsPanel.couldNotReadInstalledSkills),
+              message: plainReason(appCopy.palette.installedSkillsPanel.couldNotReadInstalledSkills, failure),
             },
           })
       })
@@ -195,12 +198,9 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
   }, [contextKey, refresh])
 
   const skills = useMemo(() => {
-    const needle = query.trim().toLowerCase()
     return result?.ok
       ? result.skills
-          .filter((skill) =>
-            `${skill.name} ${skill.description} ${skill.path} ${skill.origin}`.toLowerCase().includes(needle),
-          )
+          .filter((skill) => everyWordIn([skill.name, skill.description, skill.path, skill.origin], query))
           .sort((a, b) => Number(a.scope === 'global') - Number(b.scope === 'global') || a.name.localeCompare(b.name))
       : []
   }, [result, query])
@@ -225,6 +225,8 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       }),
     [skills, limits],
   )
+  // Nothing installed in either place is one thing to say, not a line under each heading.
+  const noneInstalled = result?.ok === true && result.skills.length === 0 && Boolean(root)
   const entries = useMemo(() => groups.flatMap((group) => group.entries), [groups])
   const activeIndex = Math.min(selected, Math.max(0, entries.length - 1))
   const active = entries[activeIndex]
@@ -234,9 +236,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
     onActiveOptionChange?.(activeId)
   }, [activeId, onActiveOptionChange])
   useEffect(() => () => onActiveOptionChange?.(undefined), [onActiveOptionChange])
-  useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [activeIndex, query])
+  const pointedAt = useActiveRowInView(
+    activeIndex,
+    () => selectedRef.current?.scrollIntoView({ block: 'nearest' }),
+    query,
+  )
   useEffect(() => {
     if (detail) detailRef.current?.focus()
     else fieldRef.current?.focus()
@@ -280,7 +284,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       await action()
     } catch (failure) {
       if (currentContextRef.current === contextKey)
-        setError(errorMessage(failure, appCopy.palette.installedSkillsPanel.theActionFailed))
+        setError(plainReason(appCopy.palette.installedSkillsPanel.theActionFailed, failure))
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -366,7 +370,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
               </p>
 
               <div className="flex gap-2">
-                <OutlineButton tone="danger" disabled={busy} busy={busy} onClick={() => void removeSkill(detail)}>
+                <OutlineButton tone="danger" busy={busy} onClick={() => void removeSkill(detail)}>
                   {appCopy.palette.installedSkillsPanel.moveToTrash}
                 </OutlineButton>
                 <GhostButton disabled={busy} onClick={() => setConfirmRemove(false)}>
@@ -380,7 +384,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                 {appCopy.palette.installedSkillsPanel.useInAgent}
               </OutlineButton>
               <GhostButton disabled={busy} onClick={() => void run(() => window.api.showItemInFolder(detail.path))}>
-                {appCopy.palette.installedSkillsPanel.showFolder}
+                {revealLabel(hostPlatform())}
               </GhostButton>
               <GhostButton tone="danger" disabled={busy || !detail.removable} onClick={() => setConfirmRemove(true)}>
                 {appCopy.palette.installedSkillsPanel.remove}
@@ -402,9 +406,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
             <GhostButton size="xs" disabled={busy || !pluginId} onClick={() => setRefresh((value) => value + 1)}>
               {appCopy.palette.installedSkillsPanel.refresh}
             </GhostButton>
-            <GhostButton size="xs" onClick={onBrowse}>
-              {appCopy.palette.installedSkillsPanel.browseSkills}
-            </GhostButton>
+            {noneInstalled ? null : (
+              <GhostButton size="xs" onClick={onBrowse}>
+                {appCopy.palette.installedSkillsPanel.browseSkills}
+              </GhostButton>
+            )}
           </div>
           <div
             id={INSTALLED_SKILLS_RESULTS_ID}
@@ -413,26 +419,37 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
             className="max-h-[360px] overflow-y-auto py-1"
           >
             {!pluginId ? (
-              <p className="px-4 py-3 text-meta text-[color:var(--text-muted)]">
-                {appCopy.palette.installedSkillsPanel.focusAnAgentToSee}
-              </p>
+              <EmptyState
+                density="menu"
+                className="px-4 py-3"
+                title={appCopy.palette.installedSkillsPanel.focusAnAgentToSee}
+              />
             ) : !result ? (
-              <p role="status" className="flex items-center gap-2 px-4 py-3 text-meta text-[color:var(--text-muted)]">
-                {appCopy.palette.installedSkillsPanel.readingInstalledSkills}
-                <WorkingMark label={appCopy.palette.installedSkillsPanel.readingInstalledSkills2} />
-              </p>
+              <LoadingLine label={appCopy.palette.installedSkillsPanel.readingInstalledSkills} className="px-4" />
             ) : !result.ok ? (
-              <p role="alert" className="px-4 py-3 text-meta text-[color:var(--tone-error)]">
+              <MenuNotice className="px-4 py-3" onRetry={() => setRefresh((count) => count + 1)}>
                 {result.message}
-              </p>
+              </MenuNotice>
             ) : (
               <>
                 {result.diagnostics.map((diagnostic) => (
-                  <p key={diagnostic} role="alert" className="px-4 py-2 text-meta text-[color:var(--tone-error)]">
+                  <MenuNotice key={diagnostic} className="px-4">
                     {diagnostic}
-                  </p>
+                  </MenuNotice>
                 ))}
-                {groups.map(({ scope, total, entries: rows }) => (
+                {noneInstalled ? (
+                  <EmptyState
+                    density="list"
+                    title={appCopy.palette.installedSkillsPanel.noSkillsYet}
+                    body={appCopy.palette.installedSkillsPanel.whatASkillIs}
+                    action={
+                      <OutlineButton size="sm" onClick={onBrowse}>
+                        {appCopy.palette.installedSkillsPanel.browseSkills}
+                      </OutlineButton>
+                    }
+                  />
+                ) : null}
+                {(noneInstalled ? [] : groups).map(({ scope, total, entries: rows }) => (
                   <div
                     key={scope}
                     role="group"
@@ -468,7 +485,12 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                           density="bleed"
                           selected={isActive}
                           tabIndex={-1}
-                          onMouseEnter={() => setSelected(entries.indexOf(entry))}
+                          onMouseMove={() => {
+                            if (isActive) return
+                            const index = entries.indexOf(entry)
+                            pointedAt(index)
+                            setSelected(index)
+                          }}
                           onClick={() => activate(entry)}
                         >
                           {entry.kind === 'skill' ? (
@@ -507,9 +529,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
           </div>
         </>
       )}
-      <p className="px-4 py-2 text-micro text-[color:var(--text-muted)]">
-        {appCopy.palette.installedSkillsPanel.runningAgentsMayNeedARestart}
-      </p>
+      {result?.ok && result.skills.length > 0 ? (
+        <p className="px-4 py-2 text-micro text-[color:var(--text-muted)]">
+          {appCopy.palette.installedSkillsPanel.runningAgentsMayNeedARestart}
+        </p>
+      ) : null}
     </section>
   )
 })

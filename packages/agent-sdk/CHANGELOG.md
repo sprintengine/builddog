@@ -53,6 +53,9 @@
 
 ### Added
 
+- `client.clockOffset()`: how far the clock of BuildDog's machine is ahead of
+  this one's, in ms. With `measureClock` the client asks as each connection
+  opens; otherwise it is known from the first quiet spell's ping.
 - **An event whole.** `conversations.event(ref, seq, id)` reads the whole of
   an event that crossed cut to fit one frame (its payload says
   `wireClipped: true`), by the sequence and id it came under.

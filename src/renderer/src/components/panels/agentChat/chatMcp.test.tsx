@@ -277,7 +277,7 @@ test('clicking another server shows its tools, and the search keeps the servers 
     setValue.call(search, 'nothing like it')
     search.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  expect(host.textContent).toContain('No server or tool matches “nothing like it”.')
+  expect(host.textContent).toContain('No servers or tools match “nothing like it”')
   // A server is found by the name the card shows, not its plugin's prefix.
   act(() => {
     setValue.call(search, 'plugin')
@@ -296,7 +296,7 @@ test('a failed server says why and offers Retry, which reconnects it and reads t
   expect(detail().textContent).toContain('Connection refused on port 5432')
   expect(detail().textContent).not.toContain('Its tools are not available')
   const retry = host.querySelector<HTMLButtonElement>('[data-chat-mcp-action="reconnect"]')!
-  expect(retry.textContent).toBe('Retry')
+  expect(retry.textContent).toBe('Try again')
   await act(async () => retry.click())
   expect(run).toHaveBeenCalledWith('postgres', 'reconnect')
   expect(onChanged).toHaveBeenCalledTimes(1)

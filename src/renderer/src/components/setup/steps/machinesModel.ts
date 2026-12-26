@@ -31,6 +31,12 @@ export type TailscaleStage =
   | { stage: 'looking' }
   | { stage: 'ready' }
 
+// not-copy: a web address, which the browser opens
+export const TAILSCALE_DOWNLOAD = 'https://tailscale.com/download'
+
+/** How often a step looks again while Tailscale is not there yet. */
+export const TAILSCALE_WATCH_MS = 4000
+
 export function tailscaleStage(status: TailnetRemoteStatus | null, scan: TailnetPeerScan | null): TailscaleStage {
   if (!status) return { stage: 'loading' }
   if (!status.tailnetAddress) {

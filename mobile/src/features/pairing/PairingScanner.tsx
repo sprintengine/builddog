@@ -1,7 +1,9 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { haptics } from "../../components/haptics";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { radius, space, type Theme, typography, fontWeight } from "../../theme/tokens";
@@ -40,11 +42,16 @@ export function PairingScanner({
   // than debounced: the answer only needs taking once, and the screen is about
   // to be torn down anyway.
   const handled = useRef(false);
+  const [wrongCode, setWrongCode] = useState(false);
+  // The camera fills the screen, behind the status bar and the home indicator;
+  // what is over it keeps clear of them.
+  const insets = useSafeAreaInsets();
+  const fill = { top: -insets.top, bottom: -insets.bottom, paddingTop: insets.top, paddingBottom: insets.bottom };
 
   if (!permission) {
     // The permission state is still loading; nothing to say yet and nothing
     // worth a spinner for.
-    return <View style={styles.root} />;
+    return <View style={[styles.root, fill]} />;
   }
 
   if (!permission.granted) {
@@ -52,7 +59,7 @@ export function PairingScanner({
     // button, permanently denied is a trip to Settings, and telling them apart
     // is the difference between a working button and one that does nothing.
     return (
-      <View style={styles.root}>
+      <View style={[styles.root, fill]}>
         <View style={styles.notice}>
           <Text style={styles.noticeTitle}>{copy.phone.pairing.pairingScanner.cameraAccess}</Text>
           <Text style={styles.noticeBody}>{copy.phone.pairing.pairingScanner.scansTheSquareInStudio}</Text>
@@ -70,7 +77,7 @@ export function PairingScanner({
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, fill]}>
       <CameraView
         style={StyleSheet.absoluteFill}
         // QR only. The desktop mints nothing else, and every other symbology a
@@ -81,20 +88,23 @@ export function PairingScanner({
           if (handled.current) return;
           // A QR on a poster, a Wi-Fi code, a URL on a business card — a camera
           // pointed at the world finds a lot of squares. Only a pairing link
-          // ends the scan; anything else is ignored so the viewfinder stays up
-          // rather than bouncing the person back with an error about a code
-          // they did not mean to scan.
-          if (!isPairingDeepLink(data)) return;
+          // ends the scan; anything else is said in the hint and the viewfinder
+          // stays up, since it may be a code they did not mean to scan.
+          if (!isPairingDeepLink(data)) {
+            if (!wrongCode) haptics.warning();
+            setWrongCode(true);
+            return;
+          }
           handled.current = true;
           onScanned(data);
         }}
       />
       <View pointerEvents="none" style={styles.reticle} />
-      <View style={styles.hint}>
-        <Text style={styles.hintText}>{copy.phone.pairing.pairingScanner.pointAtTheSquareIn}</Text>
-      </View>
       <View style={styles.actions}>
-        <PrimaryButton label={copy.phone.pairing.pairingScanner.enterTheLinkInstead} variant="ghost" onPress={onCancel} />
+        <Text accessibilityLiveRegion="polite" style={styles.hintText}>
+          {wrongCode ? copy.phone.pairing.pairingScanner.notAPairingCode : copy.phone.pairing.pairingScanner.pointAtTheSquareIn}
+        </Text>
+        <PrimaryButton label={copy.phone.pairing.pairingScanner.enterTheLinkInstead} variant="secondary" onPress={onCancel} />
       </View>
     </View>
   );
@@ -103,7 +113,9 @@ export function PairingScanner({
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     root: {
-      flex: 1,
+      position: "absolute",
+      left: 0,
+      right: 0,
       justifyContent: "flex-end",
       backgroundColor: colors.bgApp,
     },
@@ -137,25 +149,19 @@ const createStyles = ({ colors }: Theme) =>
       borderWidth: 2,
       borderColor: colors.accentPrimary,
     },
-    hint: {
-      position: "absolute",
-      left: space.lg,
-      right: space.lg,
-      bottom: 120,
-      alignItems: "center",
-    },
+    // On a surface of its own: what the camera shows behind it can be any colour.
     hintText: {
       ...typography.meta,
-      color: colors.textOnAccent,
+      color: colors.textPrimary,
       textAlign: "center",
-      backgroundColor: colors.overlayScrim,
+      backgroundColor: colors.bgSurfaceRaised,
       paddingHorizontal: space.md,
-      paddingVertical: space.xs,
-      borderRadius: radius.chip,
+      paddingVertical: space.md,
+      borderRadius: radius.control,
       overflow: "hidden",
     },
     actions: {
       padding: space.lg,
-      gap: space.sm,
+      gap: space.md,
     },
   });

@@ -171,3 +171,11 @@ test("a notice is titled as the list titles the chat, and its chip names no agen
   assert.equal(alone.title, "Cleaning up the repo asked a question");
   assert.equal(alone.context, "mobile");
 });
+
+test("with more than one machine paired, a notice says which one it is from", () => {
+  const chats = [chat({ phase: "waiting_for_approval" })];
+  const machines = new Map([["dev_1", "Mac mini"], ["dev_2", "build-box"]]);
+  assert.equal(buildNotices({ chats, openedAt: {}, now: NOW, machines })[0].machine, "Mac mini");
+  machines.delete("dev_2");
+  assert.equal(buildNotices({ chats, openedAt: {}, now: NOW, machines })[0].machine, null);
+});

@@ -6,6 +6,7 @@ import { FolderGlyph, iconSize } from "../../components/glyphs";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useListContentStyle, useScreenBottomInset } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
+import { StateBlock } from "../../components/StateBlock";
 import type { DesktopFolders } from "../../api/tailnetWorkspaces";
 import { monoFontFamily } from "../../theme/fonts";
 import { useThemedStyles } from "../../theme/ThemeProvider";
@@ -53,8 +54,10 @@ export function ChooseFolderScreen({
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
   const bottomInset = useScreenBottomInset();
-  const { apiFor } = useChats();
+  const { apiFor, desktops } = useChats();
   const api = apiFor(deviceId);
+  const desktopName = desktops.find((desktop) => desktop.deviceId === deviceId)?.name ?? "";
+  const [attempt, setAttempt] = useState(0);
   const [listing, setListing] = useState<
     { state: "loading" } | { state: "listed"; folders: DesktopFolders } | { state: "failed"; message: string }
   >({ state: "loading" });
@@ -74,7 +77,7 @@ export function ChooseFolderScreen({
     return () => {
       live = false;
     };
-  }, [api, path]);
+  }, [api, path, attempt]);
 
   const fullPath = listing.state === "listed" ? listing.folders.path : null;
   const title = path === "~" ? words.home : folderName(path);
@@ -85,11 +88,10 @@ export function ChooseFolderScreen({
       backLabel={words.back}
       onBack={onBack}
       subtitle={
-        fullPath ? (
-          <Text ellipsizeMode="head" numberOfLines={1} style={styles.path}>
-            {fullPath}
-          </Text>
-        ) : undefined
+        <Text ellipsizeMode="middle" numberOfLines={1} style={styles.path}>
+          {desktopName}
+          {fullPath ? <Text style={styles.mono}>{desktopName ? ` · ${fullPath}` : fullPath}</Text> : null}
+        </Text>
       }
       title={title}
     >
@@ -97,13 +99,19 @@ export function ChooseFolderScreen({
         {listing.state === "loading" ? (
           <SkeletonRows label={words.readingTheFolders} />
         ) : listing.state === "failed" ? (
-          <Card>
-            <Text style={styles.notice}>{listing.message}</Text>
-          </Card>
+          <StateBlock
+            action={{ label: words.tryAgain, onPress: () => setAttempt((count) => count + 1) }}
+            body={listing.message}
+            failed
+            second={path === "~" ? null : { label: words.chooseAnother, onPress: onBack }}
+            title={words.cantOpen(title)}
+          />
         ) : folders.length === 0 ? (
-          <Card>
-            <Text style={styles.notice}>{words.noFoldersInHere}</Text>
-          </Card>
+          <StateBlock
+            body={purpose === "start" ? words.noFoldersStart : words.noFoldersParent}
+            icon={<FolderGlyph size={iconSize.md} tone="textMuted" />}
+            title={words.noFoldersInHere}
+          />
         ) : (
           <Card variant="list">
             {folders.map((folder, index) => (
@@ -136,17 +144,11 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     path: {
       ...typography.meta,
-      fontFamily: monoFontFamily,
       color: colors.textSubtle,
     },
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      paddingVertical: space.sm,
-      textAlign: "center",
-    },
+    mono: { fontFamily: monoFontFamily },
     foot: {
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space["2xl"],
       paddingTop: space.md,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,

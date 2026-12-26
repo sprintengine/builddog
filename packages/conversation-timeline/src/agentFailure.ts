@@ -100,6 +100,22 @@ export function permissionDeniedReason(text: string | undefined): string | undef
   return rest
 }
 
+// "Usage credits required for 1M context · switch models with /model, or…",
+// "Request rejected (429) · Extra usage is required for long context requests."
+const CREDITS_FOR_LONG_CONTEXT =
+  /\b(?:usage credits|extra usage)\b(?: (?:is|are))? required for (?:1M|long)[ -]context\b/i
+
+/**
+ * What Claude Code says when a model's long context is billed apart from the
+ * plan and the account has nothing to pay it with, without the codes in front;
+ * undefined for any other failure. It comes back as a 429, as a spent plan
+ * does, but no wait lifts it: another model does.
+ */
+export function longContextCreditsRefusal(text: string | undefined): string | undefined {
+  if (!text || !CREDITS_FOR_LONG_CONTEXT.test(text)) return undefined
+  return text.replace(/^\s*(?:API Error:\s*)?(?:Request rejected \(429\)\s*·\s*)?/i, '').trim()
+}
+
 /**
  * The words the desktop adds to a failure macOS caused by keeping the CLI out
  * of a protected folder (src/shared/conversation/macosPrivacyFolders.ts says
@@ -112,6 +128,7 @@ export function inferAgentFailure(reason: string | undefined, detail: string | u
   const words = `${reason ?? ''} ${detail ?? ''}`
   if (words.includes(MACOS_PRIVACY_FOLDER_MARK)) return { kind: 'permission_folder', retryable: false }
   if (isUpdateShapedFailure(words)) return { kind: 'cli_outdated', retryable: false }
+  if (longContextCreditsRefusal(words)) return { kind: 'model_unavailable', retryable: false }
   if (permissionDeniedReason(detail) !== undefined || permissionDeniedReason(reason) !== undefined)
     return { kind: 'access_refused', retryable: false }
   if (isAuthShapedFailure(words)) return { kind: 'auth_expired', retryable: false }
@@ -125,6 +142,17 @@ function defaultTime(epochMs: number): string {
 }
 
 const sentenceEnd = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
+
+/**
+ * The provider's own reason, for a failure of no known kind, when it reads as a
+ * sentence: its first line, unless that is code or longer than a card can hold.
+ * The rest stays under the card's details.
+ */
+function plainReason(reason: string | undefined | null): string | null {
+  const line = reason?.trim().split('\n', 1)[0]?.trim() ?? ''
+  if (line.length < 4 || line.length > 200 || !/\s/.test(line) || /^[[{<]|\bat \S+:\d+/.test(line)) return null
+  return sentenceEnd(line.charAt(0).toUpperCase() + line.slice(1))
+}
 
 /**
  * One failure as a person reads it. `failure` is the structured one when the
@@ -143,7 +171,7 @@ export function presentAgentFailure(
       return {
         kind: failure.kind,
         title: `${agent} needs you to sign in`,
-        sentence: 'Sign-in failed or expired. Sign in, then retry.',
+        sentence: 'Sign-in failed or expired. Sign in, then try again.',
         actions: ['sign_in', 'retry'],
       }
     case 'access_refused': {
@@ -152,8 +180,8 @@ export function presentAgentFailure(
         kind: failure.kind,
         title: 'Access refused',
         sentence: refusal
-          ? `${agent} was refused access: ${sentenceEnd(refusal)} Ask whoever manages the account, then retry.`
-          : `${agent} was refused access. Ask whoever manages the account, then retry.`,
+          ? `${agent} was refused access: ${sentenceEnd(refusal)} Ask whoever manages the account, then try again.`
+          : `${agent} was refused access. Ask whoever manages the account, then try again.`,
         actions: retry,
         ...(refusal ? { refusal } : {}),
       }
@@ -162,30 +190,30 @@ export function presentAgentFailure(
       return {
         kind: failure.kind,
         title: `${cli} is not installed`,
-        sentence: `Install ${cli} in Settings ▸ Agents, then retry.`,
+        sentence: `Install ${cli} in Settings › Agents, then try again.`,
         actions: ['install_cli', 'open_settings:agents'],
       }
     case 'cli_outdated':
       return {
         kind: failure.kind,
         title: `${cli} needs an update`,
-        sentence: 'Update it in Settings ▸ Agents, then retry.',
+        sentence: 'Update it in Settings › Agents, then try again.',
         actions: ['update_cli', 'retry'],
       }
     case 'config_unreadable':
       return {
         kind: failure.kind,
-        title: `${cli} could not read its config`,
+        title: `${cli} couldn’t read its config`,
         sentence: failure.path
-          ? `Fix or move the file at ${failure.path}, then retry.`
-          : 'Fix its config file, then retry.',
+          ? `Fix or move the file at ${failure.path}, then try again.`
+          : 'Fix its config file, then try again.',
         actions: failure.path ? ['open_file', 'retry'] : retry,
       }
     case 'unreachable':
       return {
         kind: failure.kind,
-        title: `${agent} could not reach its service`,
-        sentence: 'Check the connection, then retry.',
+        title: `${agent} couldn’t reach its service`,
+        sentence: 'Check the connection, then try again.',
         actions: retry,
       }
     case 'usage_limit':
@@ -193,43 +221,52 @@ export function presentAgentFailure(
         kind: failure.kind,
         title: 'Usage limit reached',
         sentence: failure.resetAt
-          ? `The plan's limit lifts at ${(context.formatTime ?? defaultTime)(failure.resetAt)}. Resume then, or retry on another plan.`
-          : "Wait for the plan's limit to lift, then retry.",
+          ? `The plan's limit lifts at ${(context.formatTime ?? defaultTime)(failure.resetAt)}. Resume then, or try again on another plan.`
+          : "Wait for the plan's limit to lift, then try again.",
         actions: failure.resetAt ? ['resume_at_reset', 'retry'] : retry,
       }
     case 'rate_limited':
       return {
         kind: failure.kind,
         title: 'Too many requests',
-        sentence: 'The service is limiting requests for a moment. Wait a little, then retry.',
+        sentence: 'The service is limiting requests for a moment. Wait a little, then try again.',
         actions: retry,
       }
     case 'overloaded':
       return {
         kind: failure.kind,
         title: `${agent}'s service is overloaded`,
-        sentence: 'It is busy right now. Retry in a moment.',
+        sentence: 'It is busy right now. Try again in a moment.',
         actions: retry,
       }
-    case 'model_unavailable':
+    case 'model_unavailable': {
+      const credits = longContextCreditsRefusal(input.detail) ?? longContextCreditsRefusal(input.reason)
+      if (credits)
+        return {
+          kind: failure.kind,
+          title: 'This model needs usage credits',
+          sentence: `${agent} says: ${sentenceEnd(credits)} Pick another model for this chat, then try again.`,
+          actions: retry,
+        }
       return {
         kind: failure.kind,
         title: 'This model is not available',
-        sentence: 'Pick another model for this chat, then retry.',
+        sentence: 'Pick another model for this chat, then try again.',
         actions: retry,
       }
+    }
     case 'context_full':
       return {
         kind: failure.kind,
         title: 'The conversation is too long',
-        sentence: 'Compact it to make room, then retry.',
+        sentence: 'Compact it to make room, then try again.',
         actions: ['compact', 'retry'],
       }
     case 'worktree_failed':
       return {
         kind: failure.kind,
-        title: 'The worktree could not be set up',
-        sentence: 'Retry, or start the chat in the project folder instead.',
+        title: 'The worktree couldn’t be set up',
+        sentence: 'Try again, or start the chat in the project folder instead.',
         actions: retry,
       }
     case 'permission_folder':
@@ -242,16 +279,16 @@ export function presentAgentFailure(
     case 'auto_mode_unchecked':
       return {
         kind: failure.kind,
-        title: 'Auto mode could not check some actions',
+        title: 'Auto mode couldn’t check some actions',
         sentence:
-          'Its safety check gave no answer, so they were refused rather than run unchecked. Retry, or switch the chat to Manual to approve them yourself.',
+          'Its safety check gave no answer, so they were refused rather than run unchecked. Try again, or switch the chat to Manual to approve them yourself.',
         actions: retry,
       }
     default:
       return {
         kind: 'unknown',
         title: `${agent} couldn't finish this turn`,
-        sentence: 'Something went wrong while responding.',
+        sentence: plainReason(input.detail) ?? plainReason(input.reason) ?? 'Something went wrong while responding.',
         actions: retry,
       }
   }

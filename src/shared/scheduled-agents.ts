@@ -34,6 +34,7 @@ import type {
   ScheduledAgentView,
 } from '../../packages/studio-protocol/src/schedules'
 import { copy } from './copy'
+import { trimMessageText } from './conversation/messageText'
 
 export type {
   ScheduledAgent,
@@ -202,7 +203,7 @@ export function validateScheduledAgentDraft(
   options: { stored?: boolean } = {},
 ): ScheduledAgentDraftValidation {
   if (!isRecord(input)) return { ok: false, message: copy.shared.scheduledAgents.aScheduledAgentMustBe }
-  const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : ''
+  const prompt = typeof input.prompt === 'string' ? trimMessageText(input.prompt) : ''
   if (!prompt) return { ok: false, message: copy.shared.scheduledAgents.needsAPrompt }
   const folderPath = typeof input.folderPath === 'string' ? input.folderPath.trim() : ''
   if (!folderPath) return { ok: false, message: copy.shared.scheduledAgents.needsAProjectFolder }

@@ -11,7 +11,9 @@
 // throwaway profile and home folder of its own (profile.mjs), so it never
 // touches a running BuildDog or the machine's own chats. The chats it shows
 // are made by the stand-in agent (seed.mjs), which answers without a model.
-// Container screens use the machine's Docker and are skipped without it.
+// Container screens use the machine's Docker and are skipped without it, and
+// the web client's are skipped unless `npm run build:server` and
+// `npm run build:web` made it.
 //
 // Then it walks every screen in screens.mjs in each theme and window size,
 // and walks first-run setup on a second, fresh profile. It writes, under
@@ -53,7 +55,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { homedir, networkInterfaces, tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -63,6 +65,7 @@ import { writeReport } from './report.mjs'
 import { SCREENS } from './screens.mjs'
 import { seed } from './seed.mjs'
 import { captureWindow, makeUi, setTheme, setWindowSize, stopMotion } from './ui.mjs'
+import { stopWebClient, webClientBuilt } from './web-client.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SIZES = { xs: [800, 600], s: [1024, 700], m: [1280, 800], l: [1440, 900], xl: [1920, 1080] }
@@ -140,6 +143,12 @@ function sshInstalled() {
     return false
   }
 }
+
+/** Pairing is offered only on a machine whose own Tailscale interface is up. */
+const onTailnet = () =>
+  Object.values(networkInterfaces()).some((addresses) =>
+    addresses.some(({ address }) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address)),
+  )
 
 function stamp() {
   return new Date().toISOString().replace(/[:T]/g, '-').replace(/\..*/, '')
@@ -292,6 +301,14 @@ async function captureScreens(options, screens, pass) {
           result.skipped = 'Skipped: ssh is not installed.'
           continue
         }
+        if (screen.needs === 'tailnet' && !onTailnet()) {
+          result.skipped = 'Skipped: Tailscale is not running.'
+          continue
+        }
+        if (screen.needs === 'web' && !webClientBuilt(options.app)) {
+          result.skipped = 'Skipped: the web client is not built (npm run build:server, npm run build:web).'
+          continue
+        }
         const taking = captureScreen(running, screen, size, result, options, pass)
         try {
           await withinTime(taking, SCREEN_LIMIT_MS, 'the screen')
@@ -310,6 +327,7 @@ async function captureScreens(options, screens, pass) {
       }
     }
   } finally {
+    stopWebClient()
     await closeApp(running.app)
   }
 }

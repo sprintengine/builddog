@@ -1,5 +1,15 @@
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+} from 'react'
+import { chordLabel } from '../../commands/chordLabel'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useGitStatus } from '../../hooks/useGitStatus'
 import { getGitScopeStatusAppearance, getGitStatusAppearance } from '../../utils/gitStatusAppearance'
@@ -7,27 +17,32 @@ import { focusOrAddGitConflictTab, focusOrAddTerminalTab } from '../../utils/mod
 import { isImageFile } from '../../utils/files'
 import { openFileSurface } from '../../utils/openFileSurface'
 import { openGitDiff } from '../../utils/openGitDiff'
-import { basename, samePath, trimPath } from '../../utils/paths'
+import { formatDateTime } from '../../utils/clockFormat'
+import { formatRelativeMsAgo } from '../../utils/relativeTime'
+import { basename, joinFilePath, samePath, trimPath } from '../../utils/paths'
 import { fileExplorerSelectionFromVerticalRange, fileExplorerSelectionRange } from '../../utils/fileExplorerSelection'
+import { isImeKey } from '../../utils/imeKey'
 import { findHealthyWorktreeScope, resolveWorkspaceWorktree, workspaceProjectRoot } from '../../utils/workspaceWorktree'
 import WorktreeManager from '../worktree/WorktreeManager'
 import PlainTerminalPanel from './PlainTerminalPanel'
 import {
   COMPOSER_MATERIAL_CLASS,
   EmptyState,
-  FOCUS_RING_CLASS,
   FOCUS_RING_WITHIN_TEXTAREA_CLASS,
   FileTypeGlyph,
   GhostButton,
   IconButton,
   InboxRow,
   InlineNotice,
+  LifecycleGlyph,
   OutlineButton,
+  OverflowMenu,
   PrimaryButton,
   RefreshIcon,
   ScrollArea,
   Select,
   Skeleton,
+  Spinner,
   StashGlyph,
   TabPanel,
   Tabs,
@@ -39,6 +54,7 @@ import {
   type LifecycleState,
   type TabItem,
 } from '../ui'
+import { Disclosure } from '../ui/Disclosure'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { MODAL_SURFACE_SELECTOR } from '../ui/Modal'
 import {
@@ -47,10 +63,12 @@ import {
   type ChangelistActions,
   type CopyPathKind,
 } from './git/changeRowMenu'
+import { BranchPicker } from './git/BranchPicker'
 import { applyChangelistHunks, changelistHunkTargets } from './git/changelistHunks'
 import { ChangelistDialog, type ChangelistDialogValue } from './git/ChangelistDialog'
 import { GitChangesList } from './git/GitChangesList'
 import { GitChangesToolbar } from './git/GitChangesToolbar'
+import { commitWaitsFor, gitFailure, syncStep, type SyncStep } from './git/gitMainStep'
 import { useCommitMessageDraft } from './git/commitMessageDraft'
 import { splitMainWorktree } from './git/mainWorktree'
 import { lockedAgainstPerson } from '../../utils/worktreeLock'
@@ -87,6 +105,7 @@ import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
+import { randomId } from '../../../../shared/random-id'
 import { usePaneFolder } from './agentChat/paneFolder'
 
 /** How long a success line stays under the panel before it clears. */
@@ -94,7 +113,10 @@ const SUCCESS_MESSAGE_MS = 6000
 
 type GitPanelMessage = {
   tone: 'neutral' | 'error' | 'success'
+  /** For an error, a sentence with git's own words after a blank line (`gitFailure` parts them). */
   text: string
+  /** What the panel can do about it, offered as a button. */
+  next?: { label: string; run: () => void }
 }
 
 type GitScopeKind = 'main' | 'worktree'
@@ -289,11 +311,13 @@ function resultMessage(result: GitCommandResult, fallback: string): GitPanelMess
 
   // Stopping on conflicts is what a conflicting merge does; the conflict state
   // below it carries Continue and Abort, so this is news, not an alarm.
-  if (result.stoppedOnConflicts && result.message) return { tone: 'neutral', text: result.message }
+  // Stopping at the person's own Stop is no alarm either.
+  if ((result.stoppedOnConflicts || result.stopped) && result.message) return { tone: 'neutral', text: result.message }
   return { tone: 'error', text: result.message || result.stderr.trim() || appCopy.panels.gitPanel.gitCommandFailed }
 }
 
-function pushedCommitMessage(result: GitCommandResult): string {
+function pushedCommitMessage(result: GitCommandResult, publishing: string | null): string {
+  if (publishing) return appCopy.panels.gitPanel.published(publishing)
   if (typeof result.pushedCommitCount !== 'number') return appCopy.panels.gitPanel.pushedBranch
   if (result.pushedCommitCount === 0) return appCopy.panels.gitPanel.pushed0Commits
   if (result.pushedCommitCount === 1) return appCopy.panels.gitPanel.pushed1Commit
@@ -305,7 +329,9 @@ function pushedCommitMessage(result: GitCommandResult): string {
 // the buttons can't (checking / no upstream / in sync).
 function branchSyncSummary(branches: GitBranchSnapshot | null, hasUpstream: boolean): string {
   if (!branches) return appCopy.panels.gitPanel.checkingBranch
-  if (!hasUpstream) return appCopy.panels.gitPanel.noUpstream
+  if (branches.unpublished) return appCopy.panels.gitPanel.notPushedYet
+  // Nothing to compare with: no remote, or a branch pushed to a remote that it does not track.
+  if (!hasUpstream) return ''
   if (!branches.ahead && !branches.behind) return appCopy.panels.gitPanel.upToDate
   return ''
 }
@@ -405,6 +431,19 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     ),
   )
   const [busy, setBusy] = useState<string | null>(null)
+  // The pane does one thing at a time. `busy` says so to the eye, one render
+  // late, and to a handler that waited for an answer not at all: it still holds
+  // the `busy` of the press that started it. These say it at once. `running` is
+  // a git action under way, `asking` a question that has to be answered first.
+  const runningRef = useRef(false)
+  const askingRef = useRef(false)
+  const occupied = () => runningRef.current || askingRef.current
+  // The push, fetch or pull under way, which the person may stop: it waits on
+  // a remote, a sign-in or the repository's own checks, and the pane is held
+  // until it ends.
+  const [stoppable, setStoppable] = useState<{ repoRoot: string; actionId: string; asked: boolean } | null>(null)
+  const stoppableRef = useRef(stoppable)
+  stoppableRef.current = stoppable
   const [activeView, setActiveView] = useState<GitPanelView>(() => initialGitPanelState?.activeView ?? 'changes')
   const dialog = useConfirmDialog()
   const refreshAllInFlightRef = useRef(false)
@@ -767,11 +806,13 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const activeScopeLabel = activeScope?.label ?? appCopy.panels.gitPanel.currentCheckout
   const activeScopePath = repoRoot ?? activeRootPath ?? ''
   // Under every confirmation that writes: which checkout it writes to.
-  const scopePathLine = (
-    <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
-      {appCopy.panels.gitPanel.scopePath(activeScopePath)}
-    </div>
-  )
+  // One checkout is the only one it could be, so the path is left out.
+  const scopePathLine =
+    worktreeCount === 0 ? null : (
+      <div className="mt-2 font-mono text-meta text-[color:var(--text-muted)]">
+        {appCopy.panels.gitPanel.scopePath(activeScopePath)}
+      </div>
+    )
   // "Write commit message" in the band: a draft for what Commit would commit,
   // the checked files, into this scope's box (see `git/commitMessageDraft.ts`).
   const commitMessageDraft = useCommitMessageDraft({
@@ -807,17 +848,31 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const syncSummary = branchSyncSummary(branches, hasUpstream)
   const reviewDiffTarget = useMemo(() => resolveReviewDiffTarget(branches, activeScope), [activeScope, branches])
 
+  // A button in a message outlives the render that made it, so it presses
+  // through here and finds the panel as it is now.
+  const mainStepRef = useRef<{ pull: () => void; push: () => void; fetch: () => void }>({
+    pull: () => {},
+    push: () => {},
+    fetch: () => {},
+  })
+
   const runAction = async (
     label: string,
     action: () => Promise<GitCommandResult>,
     success: string,
+    // `ticks`: the box that was pressed shows the result itself, so only a
+    // failure is worth words. `button`: the pressed button shows that it works.
+    shownBy: 'words' | 'button' | 'ticks' = 'words',
+    recover?: (result: GitCommandResult) => GitPanelMessage['next'],
   ): Promise<GitCommandResult | null> => {
-    if (busy) return null
+    if (occupied()) return null
+    runningRef.current = true
     setBusy(label)
-    setMessage({ tone: 'neutral', text: `${label}…` })
+    setMessage(shownBy === 'words' ? { tone: 'neutral', text: `${label}…` } : null)
     try {
       const result = await action()
-      setMessage(resultMessage(result, success))
+      const next = result.ok || result.stopped ? undefined : recover?.(result)
+      setMessage(result.ok && shownBy === 'ticks' ? null : { ...resultMessage(result, success), ...(next && { next }) })
       // Refresh on failure too: an operation that stopped on conflicts (merge,
       // rebase, cherry-pick, stash pop…) has still changed the working tree.
       await refreshAll()
@@ -826,22 +881,113 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       setMessage({ tone: 'error', text: errorMessage(error) })
       return null
     } finally {
+      runningRef.current = false
       setBusy(null)
     }
   }
 
+  /**
+   * What has to be known before an action runs: an answer from the person, or
+   * from the machine that has the repository. The pane is held from the press
+   * on, so a second press starts nothing, and what was agreed to can run. Null
+   * when something else holds the pane.
+   */
+  const askFirst = async <T,>(question: () => Promise<T>): Promise<T | null> => {
+    if (occupied()) return null
+    askingRef.current = true
+    try {
+      return await question()
+    } finally {
+      askingRef.current = false
+    }
+  }
+  const ask: Pick<typeof dialog, 'confirm' | 'prompt'> = {
+    confirm: async (options) => (await askFirst(() => dialog.confirm(options))) === true,
+    prompt: (options) => askFirst(() => dialog.prompt(options)),
+  }
+
+  const runRemoteAction = async (
+    label: string,
+    action: (repoRoot: string, actionId: string) => Promise<GitCommandResult>,
+    success: string,
+    again: () => void,
+  ): Promise<GitCommandResult | null> => {
+    if (occupied() || !repoRoot) return null
+    const actionId = randomId()
+    setStoppable({ repoRoot, actionId, asked: false })
+    return runAction(
+      label,
+      async () => {
+        try {
+          return await action(repoRoot, actionId)
+        } finally {
+          setStoppable(null)
+        }
+      },
+      success,
+      'words',
+      (result) =>
+        result.failureStep === 'pull'
+          ? { label: appCopy.panels.gitPanel.pull, run: () => mainStepRef.current.pull() }
+          : result.stoppedOnConflicts
+            ? undefined
+            : { label: appCopy.actions.tryAgain, run: again },
+    )
+  }
+
+  const stopRemoteAction = async () => {
+    if (!stoppable || stoppable.asked) return
+    const { repoRoot: root, actionId } = stoppable
+    const running = () => stoppableRef.current?.actionId === actionId
+    setStoppable({ ...stoppable, asked: true })
+    setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.stopping })
+    try {
+      if (await gitApi.stopGitAction(root, actionId)) return
+      // Finished already, and its own result is about to say so; or a pull
+      // that is changing files, which is let finish.
+      if (!running()) return
+      setStoppable(null)
+      setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.tooLateToStop })
+    } catch (error) {
+      if (!running()) return
+      setStoppable({ repoRoot: root, actionId, asked: false })
+      setMessage({ tone: 'error', text: errorMessage(error) })
+    }
+  }
+
+  /**
+   * A branch switch or a pull changes the files in the folder, under any chat
+   * that is part-way through its work there. Its server says which those are,
+   * and the person says whether to go on. Not knowing is not a reason to stop.
+   */
+  const mayMoveFiles = async (step: 'switch' | 'pull'): Promise<boolean> => {
+    if (!repoRoot) return false
+    const mayGoOn = await askFirst(async () => {
+      const chats = await gitApi.getGitWorkingChats(repoRoot).catch(() => [])
+      return chats.length === 0 || confirmMovingFiles(step, chats)
+    })
+    return mayGoOn === true
+  }
+  const confirmMovingFiles = (step: 'switch' | 'pull', chats: ReadonlyArray<{ name: string }>) =>
+    dialog.confirm({
+      title: appCopy.panels.gitPanel.chatsAreWorkingHere(chats.length),
+      body: (
+        <>
+          {appCopy.panels.gitPanel.filesMoveUnderThem(
+            step,
+            chats.map((chat) => chat.name),
+          )}
+          {scopePathLine}
+        </>
+      ),
+      confirmLabel: step === 'pull' ? appCopy.panels.gitPanel.pullAnyway : appCopy.panels.gitPanel.switchAnyway,
+      tone: 'danger',
+    })
+
   const stagePaths = (paths: string[]) =>
-    runAction(
-      appCopy.panels.gitPanel.stagingFiles,
-      () => gitApi.stageGitPaths(repoRoot!, paths),
-      paths.length > 1 ? appCopy.panels.gitPanel.stagedFiles(paths.length) : appCopy.panels.gitPanel.stagedFile,
-    )
+    runAction(appCopy.panels.gitPanel.stagingFiles, () => gitApi.stageGitPaths(repoRoot!, paths), '', 'ticks')
   const unstagePaths = (paths: string[]) =>
-    runAction(
-      appCopy.panels.gitPanel.unstagingFiles,
-      () => gitApi.unstageGitPaths(repoRoot!, paths),
-      paths.length > 1 ? appCopy.panels.gitPanel.unstagedFiles(paths.length) : appCopy.panels.gitPanel.unstagedFile,
-    )
+    runAction(appCopy.panels.gitPanel.unstagingFiles, () => gitApi.unstageGitPaths(repoRoot!, paths), '', 'ticks')
   /**
    * Stage or unstage a set of ROWS, which since agent changelists is two calls
    * rather than one: the whole files go through `git:stage`, and every guest
@@ -856,13 +1002,11 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     label: string,
     rows: GitChangeRow[],
     intent: 'stage' | 'unstage',
-    success: (moved: { files: number; hunks: number }) => string,
   ): Promise<GitCommandResult | null> => {
     const paths = rows.filter((row) => row.partial !== true).map((row) => row.path)
     const targets = changelistHunkTargets(rows)
     if (paths.length === 0 && targets.length === 0) return null
-    let hunks = 0
-    const result = await runAction(
+    return runAction(
       label,
       async () => {
         if (paths.length > 0) {
@@ -883,24 +1027,12 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
           intent,
           api: gitApi,
         })
-        hunks = outcome.applied
         return { ok: outcome.ok, stdout: '', stderr: '', message: outcome.message }
       },
-      success({ files: paths.length, hunks: 0 }),
+      '',
+      'ticks',
     )
-    // The hunk count is only known once the loop has run, and `runAction` takes
-    // its success line up front — so the honest sentence replaces the optimistic
-    // one here, after the refresh, rather than being guessed before the call.
-    if (result?.ok && hunks > 0) {
-      setMessage({ tone: 'success', text: success({ files: paths.length, hunks }) })
-    }
-    return result
   }
-
-  const filesAndHunks =
-    (stage: boolean) =>
-    (moved: { files: number; hunks: number }): string =>
-      appCopy.panels.gitPanel.stagedFilesAndHunks(stage, moved.files, moved.hunks)
 
   // Discard. Takes rows rather than status entries because the checklist is what
   // asks for it now, and a row already carries both spellings of the path.
@@ -913,7 +1045,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     })
     if (unique.length === 0) return null
     const many = unique.length > 1
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: many
         ? appCopy.panels.gitPanel.discardChangesInFiles(unique.length)
         : appCopy.panels.gitPanel.discardChangesTo(unique[0].relativePath),
@@ -1127,7 +1259,6 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         intent === 'stage' ? appCopy.panels.gitPanel.stagingChanges : appCopy.panels.gitPanel.unstagingChanges,
         [row],
         intent,
-        filesAndHunks(intent === 'stage'),
       )
       return
     }
@@ -1145,7 +1276,6 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       action === 'stage' ? appCopy.panels.gitPanel.stagingFiles : appCopy.panels.gitPanel.unstagingFiles,
       rows,
       action,
-      filesAndHunks(action === 'stage'),
     )
   }
 
@@ -1379,7 +1509,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     // `stageRows` is the one place that knows which is which. A fully staged
     // row has nothing left to add, and is dropped rather than re-staged.
     const pending = rows.filter((row) => row.checked !== true || row.partial === true)
-    if (pending.length > 0) await stageRows(label, pending, 'stage', filesAndHunks(true))
+    if (pending.length > 0) await stageRows(label, pending, 'stage')
     composerRef.current?.focus()
   }
 
@@ -1444,7 +1574,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     const { actionable: rows } = revertableRows(candidates)
     if (rows.length === 0) return
     const many = rows.length > 1
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: many
         ? appCopy.panels.gitPanel.deleteFiles(rows.length)
         : appCopy.panels.gitPanel.delete(rows[0].relativePath),
@@ -1544,6 +1674,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       appCopy.panels.gitPanel.committing,
       () => gitApi.commitGitChanges(repoRoot, commitMessage.get()),
       appCopy.panels.gitPanel.committedChanges,
+      'button',
     )
     if (!result?.ok) return false
     if (commitDraftTimerRef.current) {
@@ -1555,37 +1686,56 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     return true
   }
 
+  // One press, two steps: the pressed button works through both.
+  const [committingAndPushing, setCommittingAndPushing] = useState(false)
   const handleCommitAndPush = async () => {
-    if (!(await handleCommit())) return
-    await handlePush()
+    if (occupied()) return
+    setCommittingAndPushing(true)
+    try {
+      if (await handleCommit()) await handlePush()
+    } finally {
+      setCommittingAndPushing(false)
+    }
   }
 
   const handlePush = async () => {
     if (!repoRoot) return
-    const result = await runAction(
+    const result = await runRemoteAction(
       appCopy.panels.gitPanel.pushing,
-      () => gitApi.pushGitBranch(repoRoot),
-      appCopy.panels.gitPanel.pushingBranch,
+      gitApi.pushGitBranch,
+      appCopy.panels.gitPanel.pushedBranch,
+      () => mainStepRef.current.push(),
     )
-    if (result?.ok) setMessage({ tone: 'success', text: pushedCommitMessage(result) })
+    if (result?.ok)
+      setMessage({
+        tone: 'success',
+        text: pushedCommitMessage(result, branches?.unpublished ? branches.current : null),
+      })
   }
 
   const handleFetch = async () => {
     if (!repoRoot) return
-    await runAction(
+    await runRemoteAction(
       appCopy.panels.gitPanel.fetching,
-      () => gitApi.fetchGitRemotes(repoRoot),
+      gitApi.fetchGitRemotes,
       appCopy.panels.gitPanel.fetchedRemotes,
+      () => mainStepRef.current.fetch(),
     )
   }
 
   const handlePull = async () => {
-    if (!repoRoot) return
-    await runAction(
+    if (!(await mayMoveFiles('pull'))) return
+    await runRemoteAction(
       appCopy.panels.gitPanel.pulling,
-      () => gitApi.pullGitBranchWithStash(repoRoot),
+      gitApi.pullGitBranchWithStash,
       appCopy.panels.gitPanel.pulledBranchAndReappliedLocal,
+      () => mainStepRef.current.pull(),
     )
+  }
+  mainStepRef.current = {
+    pull: () => void handlePull(),
+    push: () => void handlePush(),
+    fetch: () => void handleFetch(),
   }
 
   // CommandPalette / keyboard dispatcher → panel-command bridge. The command
@@ -1667,12 +1817,12 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   }, [])
 
   const handleSwitchBranch = async (branchName: string) => {
-    if (!repoRoot || !branchName || branchName === branches?.current) return
+    if (occupied() || !repoRoot || !branchName || branchName === branches?.current) return
     const checkedOutElsewhere = scopeOptions.find(
       (scope) => scope.branch === branchName && !samePath(scope.path, repoRoot),
     )
     if (checkedOutElsewhere) {
-      const confirmed = await dialog.confirm({
+      const confirmed = await ask.confirm({
         title: appCopy.panels.gitPanel.branchAlreadyCheckedOut,
         body: (
           <>
@@ -1694,10 +1844,20 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         return
       }
     }
+    if (!(await mayMoveFiles('switch'))) return
     await runAction(
       appCopy.panels.gitPanel.switchingBranch,
       () => gitApi.switchGitBranch(repoRoot, branchName),
       appCopy.panels.gitPanel.switchedTo(branchName),
+    )
+  }
+
+  const handleCreateBranch = async (name: string) => {
+    if (!repoRoot) return
+    await runAction(
+      appCopy.panels.gitPanel.creatingBranch,
+      () => gitApi.switchGitBranch(repoRoot, name, true),
+      appCopy.panels.gitPanel.createdAndSwitchedTo(name),
     )
   }
 
@@ -1719,7 +1879,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       ) : (
         <span className="font-mono">{target.label}</span>
       )
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.mergeInto(currentBranch),
       body: (
         <>
@@ -1755,7 +1915,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     }
 
     const subjectLabel = target.kind === 'commit' ? `commit ${target.commit.shortHash}` : target.label
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.rebaseOnto(currentBranch, subjectLabel),
       body: (
         <>
@@ -1790,7 +1950,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       return
     }
 
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.cherryPickInto(commit.shortHash, currentBranch),
       body: (
         <>
@@ -1814,7 +1974,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleRevertCommit = async (commit: GitGraphCommit) => {
     if (!repoRoot) return
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.revert(commit.shortHash),
       body: (
         <>
@@ -1847,7 +2007,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         : mode === 'soft'
           ? appCopy.panels.gitPanel.commitsAfterItStayIn
           : appCopy.panels.gitPanel.commitsAfterItStayIn2
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.resetTo(currentBranch, commit.shortHash),
       body: (
         <>
@@ -1873,7 +2033,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleDeleteBranch = async (branchName: string) => {
     if (!repoRoot) return
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.deleteBranch(branchName),
       confirmLabel: appCopy.panels.gitPanel.deleteBranch2,
       tone: 'danger',
@@ -1892,7 +2052,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     // git's English text is safe: the main process pins LC_ALL=C on every git
     // invocation (git-utils.ts).
     if (!/not fully merged/i.test(`${result.message ?? ''}\n${result.stderr}`)) return
-    const forceConfirmed = await dialog.confirm({
+    const forceConfirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.isNotFullyMerged(branchName),
       body: (
         <>
@@ -1914,7 +2074,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleRenameBranch = async (branchName: string) => {
     if (!repoRoot) return
-    const newName = await dialog.prompt({
+    const newName = await ask.prompt({
       title: appCopy.panels.gitPanel.rename(branchName),
       inputLabel: appCopy.panels.gitPanel.newBranchName,
       initialValue: branchName,
@@ -1944,7 +2104,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const handleAbortOperation = async () => {
     if (!repoRoot || !operationInProgress) return
     const label = operationInProgress.replace('-', ' ')
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.abortThe(label),
       body: appCopy.panels.gitPanel.rollsTheWorkingTreeBack(label),
       confirmLabel: appCopy.panels.gitPanel.abort,
@@ -1960,7 +2120,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleStashPush = async () => {
     if (!repoRoot) return
-    const stashMessage = await dialog.prompt({
+    const stashMessage = await ask.prompt({
       title: appCopy.panels.gitPanel.stashChanges,
       body: <>{appCopy.panels.gitPanel.setsAsideAllLocalChanges}</>,
       inputLabel: appCopy.panels.gitPanel.messageOptional,
@@ -1979,37 +2139,37 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   const handleStashApply = async (entry: GitStashEntry, pop: boolean) => {
     if (!repoRoot) return
     await runAction(
-      pop ? appCopy.panels.gitPanel.poppingStash : appCopy.panels.gitPanel.applyingStash,
+      appCopy.panels.gitPanel.restoringStash,
       () => gitApi.applyGitStash(repoRoot, entry.index, entry.hash, pop),
-      pop ? appCopy.panels.gitPanel.popped(entry.ref) : appCopy.panels.gitPanel.applied(entry.ref),
+      appCopy.panels.gitPanel.restoredStash(stashName(entry), pop),
     )
   }
 
   const handleStashDrop = async (entry: GitStashEntry) => {
     if (!repoRoot) return
-    const confirmed = await dialog.confirm({
-      title: appCopy.panels.gitPanel.drop(entry.ref),
+    const message = entry.message || appCopy.panels.gitPanel.stashedChanges
+    const confirmed = await ask.confirm({
+      title: appCopy.panels.gitPanel.deleteThisStash,
       body: (
         <>
-          {appCopy.panels.gitPanel.deletesTheStash}
-          {entry.message}
-          {appCopy.panels.gitPanel.thisCanTBeUndone2}
+          <p>{appCopy.panels.gitPanel.stashNamed(message, entry.branch)}</p>
+          <p className="mt-2">{appCopy.panels.gitPanel.deletingAStashIsFinal}</p>
         </>
       ),
-      confirmLabel: appCopy.panels.gitPanel.dropStash,
+      confirmLabel: appCopy.panels.gitPanel.deleteStash,
       tone: 'danger',
     })
     if (!confirmed) return
     await runAction(
-      appCopy.panels.gitPanel.droppingStash,
+      appCopy.panels.gitPanel.deletingStash,
       () => gitApi.dropGitStash(repoRoot, entry.index, entry.hash),
-      appCopy.panels.gitPanel.dropped(entry.ref),
+      appCopy.panels.gitPanel.deletedStash(message),
     )
   }
 
   const handleCheckoutCommit = async (commit: GitGraphCommit) => {
     if (!repoRoot) return
-    const confirmed = await dialog.confirm({
+    const confirmed = await ask.confirm({
       title: appCopy.panels.gitPanel.checkout(commit.shortHash),
       body: (
         <>
@@ -2030,7 +2190,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleCreateBranchFromCommit = async (commit: GitGraphCommit) => {
     if (!repoRoot) return
-    const name = await dialog.prompt({
+    const name = await ask.prompt({
       title: appCopy.panels.gitPanel.newBranchFrom(commit.shortHash),
       inputLabel: appCopy.panels.gitPanel.branchName,
       placeholder: 'feature/my-branch',
@@ -2047,7 +2207,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
 
   const handleCreateTagFromCommit = async (commit: GitGraphCommit) => {
     if (!repoRoot) return
-    const name = await dialog.prompt({
+    const name = await ask.prompt({
       title: appCopy.panels.gitPanel.newTagAt(commit.shortHash),
       inputLabel: appCopy.panels.gitPanel.tagName,
       placeholder: 'v1.0.0',
@@ -2062,7 +2222,29 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     )
   }
 
+  const handleShowCommit = async (commit: GitGraphCommit) => {
+    if (!repoRoot) return
+    const step = { kind: 'commit' as const, hash: commit.hash }
+    try {
+      const [first] = (await gitApi.getBranchStepDiff(repoRoot, step)).files
+      if (!first) {
+        setMessage({ tone: 'neutral', text: appCopy.panels.gitPanel.commitChangedNoFiles(commit.shortHash) })
+        return
+      }
+      openGitDiff({
+        workspaceId,
+        repoRoot,
+        focusPath: joinFilePath(repoRoot, first.path),
+        scope: 'unstaged',
+        reveal: { key: randomId(), step: { ...step, subject: commit.subject } },
+      })
+    } catch (error) {
+      setMessage({ tone: 'error', text: errorMessage(error) })
+    }
+  }
+
   const commitActions: GitCommitActions = {
+    showChanges: (commit) => void handleShowCommit(commit),
     merge: (target) => void handleMergeTarget(target),
     rebaseOnto: (target) => void handleRebaseTarget(target),
     cherryPick: (commit) => void handleCherryPick(commit),
@@ -2099,22 +2281,14 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       '',
     ].join('\n')
 
-    const result = await openTerminal(
-      `terminal-${terminalId}`,
-      100,
-      30,
-      repoRoot,
-      false,
-      undefined,
-      undefined,
-      undefined,
-      true,
-      {
+    const result = await askFirst(() =>
+      openTerminal(`terminal-${terminalId}`, 100, 30, repoRoot, false, undefined, undefined, undefined, true, {
         kind: 'terminal',
         workspaceId,
         terminalId,
-      },
+      }),
     )
+    if (!result) return
 
     if (!result.ok) {
       setMessage({ tone: 'error', text: result.message })
@@ -2224,6 +2398,9 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     )
   }
 
+  // The way forward becomes the main button once nothing is in its way.
+  const ContinueButton = conflictEntries.length > 0 ? OutlineButton : PrimaryButton
+
   // The view strip is the kit's `Tabs` (one tab stop, arrow keys, `aria-controls`
   // onto real `tabpanel`s) rather than the panel's own `role="tab"` buttons,
   // which had no keyboard model at all (2026-09-02 audit).
@@ -2234,6 +2411,19 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
   // was tried and cut: at two digits it covered the mark it was badging, and a
   // row of five glyphs cannot carry a counter without becoming a row of alarms.
   const gitTabsIdPrefix = `git-panel-${workspaceId}`
+  // With nothing to commit, the commit box gives its corner to what is next
+  // with the remote, and the arrows in the chrome row step aside for it.
+  const nothingToCommit = allEntries.length === 0 && !operationInProgress
+  const nextSync = nothingToCommit && activeView === 'changes' ? syncStep(branches) : null
+  const syncInFooter = nextSync ? { step: nextSync, count: nextSync === 'pull' ? behind : ahead } : null
+  const messageStrip = (
+    <PanelMessage
+      message={message}
+      stoppable={stoppable}
+      onStop={() => void stopRemoteAction()}
+      onDismiss={() => setMessage(null)}
+    />
+  )
   const gitViewTabs: TabItem<GitPanelView>[] = [
     {
       id: 'changes',
@@ -2312,7 +2502,7 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
             as a label rather than as the one action the row is offering
             (owner ruling 2026-10-01). */}
         <div className="flex shrink-0 items-center gap-1">
-          {behind > 0 ? (
+          {behind > 0 && !syncInFooter ? (
             <Tooltip
               content={appCopy.panels.gitPanel.pullCommit(
                 behind,
@@ -2333,7 +2523,20 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
               </OutlineButton>
             </Tooltip>
           ) : null}
-          {ahead > 0 ? (
+          {branches?.unpublished && !syncInFooter ? (
+            // In words: a branch nobody else has is not a count of commits.
+            <Tooltip content={appCopy.panels.gitPanel.publishBranchHelp} placement="bottom">
+              <OutlineButton
+                size="xs"
+                onClick={() => void handlePush()}
+                disabled={Boolean(busy)}
+                aria-label={appCopy.panels.gitPanel.publishBranch}
+              >
+                <SyncArrowIcon direction="up" />
+                {appCopy.panels.gitPanel.publish}
+              </OutlineButton>
+            </Tooltip>
+          ) : ahead > 0 && !syncInFooter ? (
             <Tooltip
               content={appCopy.panels.gitPanel.pushCommit(
                 ahead,
@@ -2394,15 +2597,12 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
       <div className="space-y-1 px-3 pb-1 pt-2">
         <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-2">
           <span className="text-micro text-[color:var(--text-subtle)]">{appCopy.panels.gitPanel.branch2}</span>
-          <Select<string>
-            ariaLabel={appCopy.panels.gitPanel.currentBranch}
-            items={branchOptions.map((branch) => ({ value: branch.name, label: branch.name }))}
-            value={branches?.current ?? null}
-            placeholder={branches?.current ?? appCopy.panels.gitGraphView.detachedHEAD}
-            onChange={(next) => void handleSwitchBranch(next)}
-            disabled={Boolean(busy) || branchOptions.length === 0}
-            className="w-full"
-            triggerMinWidthClassName="min-w-0"
+          <BranchPicker
+            branches={branchOptions.map((branch) => branch.name)}
+            current={branches?.current ?? null}
+            onSwitch={(name) => void handleSwitchBranch(name)}
+            onCreate={(name) => void handleCreateBranch(name)}
+            disabled={Boolean(busy) || !branches}
           />
         </div>
         {/*
@@ -2458,9 +2658,21 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
               <span className="flex shrink-0 items-center gap-1">
                 {/* A confirm pair one rung apart: the way forward outlined, the
                     way back ghost. */}
-                <OutlineButton onClick={() => void handleContinueOperation()} disabled={Boolean(busy)}>
-                  {appCopy.panels.gitPanel.continue}
-                </OutlineButton>
+                <Tooltip
+                  content={
+                    conflictEntries.length > 0
+                      ? appCopy.panels.gitPanel.filesStillHaveConflicts(conflictEntries.length)
+                      : null
+                  }
+                >
+                  <ContinueButton
+                    onClick={() => (conflictEntries.length > 0 ? undefined : void handleContinueOperation())}
+                    busy={busy === appCopy.panels.gitPanel.continuing}
+                    aria-disabled={conflictEntries.length > 0 || Boolean(busy) || undefined}
+                  >
+                    {appCopy.panels.gitPanel.continueThe(operationInProgress)}
+                  </ContinueButton>
+                </Tooltip>
                 <GhostButton onClick={() => void handleAbortOperation()} disabled={Boolean(busy)}>
                   {appCopy.panels.gitPanel.abort}
                 </GhostButton>
@@ -2472,7 +2684,11 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
               {appCopy.panels.gitPanel.inProgress}
             </span>
             {' — '}
-            <span>{appCopy.panels.gitPanel.resolveConflictsThenContinueOr}</span>
+            <span>
+              {conflictEntries.length > 0
+                ? appCopy.panels.gitPanel.resolveConflictsThenContinueOr
+                : appCopy.panels.gitPanel.conflictsAreResolved(operationInProgress)}
+            </span>
           </InlineNotice>
         </div>
       ) : null}
@@ -2498,7 +2714,6 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
             commitMessageDraft={commitMessageDraft}
             onWriteCommitMessage={commitMessageDraft.start}
             onStopCommitMessage={commitMessageDraft.stop}
-            onRefresh={() => void refreshAll()}
             onDiscard={() => void handleChangeRowsRevert(changeActionRows(toolbarTargetRow ?? undefined))}
             onStash={() => void handleStashPush()}
             onShowDiff={() => {
@@ -2522,9 +2737,11 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
                 hidden. */}
           <ScrollArea className="flex-1 py-1" onMouseDown={beginChangeMarquee}>
             {allEntries.length === 0 ? (
-              <div className="px-3 py-2 text-meta text-[color:var(--text-subtle)]">
-                {appCopy.panels.gitPanel.workingTreeClean}
-              </div>
+              <EmptyState
+                density="list"
+                title={appCopy.panels.gitPanel.noChanges}
+                body={appCopy.panels.gitPanel.everythingIsCommitted}
+              />
             ) : (
               <>
                 {conflictEntries.length > 0 ? (
@@ -2614,17 +2831,22 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
             )}
           </ScrollArea>
 
+          {/* Above the box and not under it: the list gives up the room, and
+              the box a person is typing in stays where it is. */}
+          {activeView === 'changes' ? messageStrip : null}
           <CommitComposer
             busy={busy}
+            committingAndPushing={committingAndPushing}
             drafting={commitMessageDraft.drafting}
             commitMessage={commitMessage}
-            hasChecked={changeCounts.checked > 0}
+            checkedCount={changeCounts.checked}
+            conflictCount={conflictEntries.length}
             countsLabel={formatCommitCounts(changeCounts)}
+            sync={syncInFooter}
+            onSync={() => void (syncInFooter?.step === 'pull' ? handlePull() : handlePush())}
             onCommit={handleCommit}
             onCommitAndPush={handleCommitAndPush}
             onCommitMessageChange={handleCommitMessageChange}
-            scopeLabel={activeScopeLabel}
-            scopePath={activeScopePath}
             inputRef={composerRef}
             // A changelist comment can supply a useful commit message: the active list's comment is the sentence this commit is
             // probably about, offered as the placeholder rather than typed in
@@ -2708,29 +2930,67 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
         </TabPanel>
       </div>
 
-      {/*
-       * Panel-level action feedback, mounted on every tab. It used to live
-       * inside CommitComposer, so a merge/rebase refused from the Log view
-       * failed silently — the operation ran, the message went to state nobody
-       * rendered ("my merge did nothing").
-       */}
-      {message ? (
-        <div className="shrink-0 px-3 pb-3 pt-2">
-          <div
-            role={message.tone === 'error' ? 'alert' : 'status'}
-            className={`max-h-24 overflow-y-auto rounded-md px-2.5 py-2 text-micro [overflow-wrap:anywhere] ${
-              message.tone === 'error'
-                ? 'border border-[color:var(--tone-error)] bg-[color:var(--tone-error-soft)] text-[color:var(--tone-error)]'
-                : message.tone === 'success'
-                  ? 'bg-transparent px-0 py-0 text-[color:var(--text-muted)]'
-                  : 'bg-[color:var(--bg-hover)] text-[color:var(--text-muted)]'
-            }`}
-          >
-            {message.text}
-          </div>
+      {/* On every view: a merge refused from the Log used to fail in silence. */}
+      {activeView === 'changes' ? null : messageStrip}
+    </div>
+  )
+}
+
+/** What the last action said, in the room above the commit box or at the foot of the other views. */
+function PanelMessage({
+  message,
+  stoppable,
+  onStop,
+  onDismiss,
+}: {
+  message: GitPanelMessage | null
+  stoppable: { asked: boolean } | null
+  onStop: () => void
+  onDismiss: () => void
+}) {
+  const words = appCopy.panels.gitPanel
+  const failure = message?.tone === 'error' ? gitFailure(message.text) : null
+  return (
+    <Disclosure open={message !== null} className="shrink-0">
+      {failure ? (
+        <div className="max-h-48 overflow-y-auto px-3 pt-2 pb-1">
+          <InlineNotice
+            tone="error"
+            title={failure.text}
+            {...(failure.detail ? { detail: failure.detail } : {})}
+            action={
+              <>
+                {message?.next ? (
+                  <OutlineButton size="sm" onClick={message.next.run}>
+                    {message.next.label}
+                  </OutlineButton>
+                ) : null}
+                <GhostButton size="sm" onClick={onDismiss}>
+                  {words.dismiss}
+                </GhostButton>
+              </>
+            }
+          />
+        </div>
+      ) : message ? (
+        <div
+          role="status"
+          className="flex min-h-control-xs items-center gap-2 px-3 pt-2 text-micro text-[color:var(--text-muted)] [overflow-wrap:anywhere]"
+        >
+          {stoppable ? (
+            <Spinner className="icon-xs" />
+          ) : message.tone === 'success' ? (
+            <LifecycleGlyph state="done" live={false} className="icon-xs" />
+          ) : null}
+          <span className="min-w-0 flex-1 whitespace-pre-wrap">{message.text}</span>
+          {stoppable ? (
+            <GhostButton size="xs" onClick={onStop} disabled={stoppable.asked}>
+              {words.stop}
+            </GhostButton>
+          ) : null}
         </div>
       ) : null}
-    </div>
+    </Disclosure>
   )
 }
 
@@ -2860,10 +3120,10 @@ function ConflictGroup({
   )
 }
 
-// Parked work lives here, not in a hidden `git stash list`: apply/pop/drop are
+// Parked work lives here, not in a hidden `git stash list`: putting it back is
 // one click, which is also the remedy the dirty-tree merge/rebase guards point
-// at. Body of the Stashes tab, which supplies the heading and the count — hence
-// no section header here, and an empty state rather than rendering nothing.
+// at. Body of the Stashes tab, so it carries its own
+// heading, and an empty state rather than rendering nothing.
 function StashList({
   stashes,
   busy,
@@ -2875,12 +3135,15 @@ function StashList({
   onApply: (entry: GitStashEntry, pop: boolean) => void
   onDrop: (entry: GitStashEntry) => void
 }) {
+  const words = appCopy.panels.gitPanel
   if (stashes.length === 0) {
-    return <EmptyState density="list" title={appCopy.panels.gitPanel.noStashes} />
+    return <EmptyState density="list" title={words.noStashes} body={words.stashesHelp} />
   }
 
   return (
     <section>
+      <h3 className="mb-1 text-meta font-semibold text-[color:var(--text-strong)]">{words.stashes}</h3>
+      <p className="mb-2 text-micro text-[color:var(--text-muted)]">{words.stashesHelp}</p>
       <div className="space-y-1">
         {/*
          * Each row gives the message a full-width line of its own, with meta and
@@ -2888,65 +3151,61 @@ function StashList({
          * down to a few characters ("spi...") at the panel's default width, which
          * defeats the point of a tab you open to tell stashes apart.
          */}
-        {stashes.map((entry) => (
-          <div key={entry.ref} className="group/row flex flex-col py-1">
-            <TruncatedText
-              as="span"
-              text={entry.message || appCopy.panels.gitPanel.stashedChanges}
-              className="min-w-0 text-meta text-[color:var(--text-default)]"
-            />
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-              <span className="flex min-w-[7rem] flex-1 items-center gap-1.5 overflow-hidden text-micro text-[color:var(--text-muted)]">
-                <span className="shrink-0 font-mono text-[color:var(--text-muted)]">{entry.ref}</span>
-                {entry.branch ? (
-                  <>
-                    <span aria-hidden="true" className="shrink-0">
-                      ·
-                    </span>
-                    <span className="min-w-0 truncate">{appCopy.panels.gitPanel.onBranch(entry.branch)}</span>
-                  </>
-                ) : null}
-              </span>
-              <div className="ml-auto flex shrink-0 items-center gap-1 opacity-70 group-hover/row:opacity-100">
-                <Tooltip content={appCopy.panels.gitPanel.reapplyAndDropIt(entry.ref)}>
-                  <GhostButton
+        {stashes.map((entry) => {
+          const name = stashName(entry)
+          return (
+            <div key={entry.ref} className="flex flex-col py-1">
+              <TruncatedText as="span" text={name} className="min-w-0 text-meta text-[color:var(--text-default)]" />
+              <div className="mt-0.5 flex items-center gap-1.5">
+                <span
+                  className="min-w-0 flex-1 truncate text-micro text-[color:var(--text-muted)]"
+                  title={`${entry.ref} · ${formatDateTime(entry.createdAt)}`}
+                >
+                  {[entry.branch ? words.onBranch(entry.branch) : '', formatRelativeMsAgo(entry.createdAt, Date.now())]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                <Tooltip content={words.restoreHelp}>
+                  <OutlineButton
                     size="xs"
                     onClick={() => onApply(entry, true)}
                     disabled={Boolean(busy)}
-                    aria-label={appCopy.panels.gitPanel.pop(entry.ref)}
+                    aria-label={words.restoreStash(name)}
                   >
-                    {appCopy.panels.gitPanel.pop2}
-                  </GhostButton>
+                    {words.restore}
+                  </OutlineButton>
                 </Tooltip>
-                <Tooltip content={appCopy.panels.gitPanel.reapplyAndKeepIt(entry.ref)}>
-                  <GhostButton
-                    size="xs"
-                    onClick={() => onApply(entry, false)}
-                    disabled={Boolean(busy)}
-                    aria-label={appCopy.panels.gitPanel.apply(entry.ref)}
-                  >
-                    {appCopy.panels.gitPanel.apply2}
-                  </GhostButton>
-                </Tooltip>
-                <Tooltip content={appCopy.panels.gitPanel.delete3(entry.ref)}>
-                  <GhostButton
-                    size="xs"
-                    tone="danger"
-                    onClick={() => onDrop(entry)}
-                    disabled={Boolean(busy)}
-                    aria-label={appCopy.panels.gitPanel.drop2(entry.ref)}
-                  >
-                    {appCopy.panels.gitPanel.drop3}
-                  </GhostButton>
-                </Tooltip>
+                {/* Deleting is one press further away than putting back. */}
+                <OverflowMenu
+                  ariaLabel={words.moreForStash(name)}
+                  align="end"
+                  items={[
+                    {
+                      id: 'keep',
+                      label: words.restoreAndKeep,
+                      disabled: Boolean(busy),
+                      onSelect: () => onApply(entry, false),
+                    },
+                    { kind: 'separator', id: 'sep' },
+                    {
+                      id: 'delete',
+                      label: words.deleteStashMenu,
+                      destructive: true,
+                      disabled: Boolean(busy),
+                      onSelect: () => onDrop(entry),
+                    },
+                  ]}
+                />
               </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </section>
   )
 }
+
+const stashName = (entry: GitStashEntry): string => entry.message || appCopy.panels.gitPanel.stashedChanges
 
 /** A commit message any component can read, and only its readers re-render for. */
 type CommitMessageStore = {
@@ -2974,58 +3233,91 @@ function createCommitMessageStore(initial: string): CommitMessageStore {
 
 function CommitComposer({
   busy,
+  committingAndPushing,
   drafting,
   commitMessage: commitMessageStore,
-  hasChecked,
+  checkedCount,
+  conflictCount,
   countsLabel,
+  sync,
+  onSync,
   onCommit,
   onCommitAndPush,
   onCommitMessageChange,
-  scopeLabel,
-  scopePath,
   inputRef,
   placeholder,
 }: {
   busy: string | null
+  /** Both halves of Commit & push, so that its own button works through the push. */
+  committingAndPushing: boolean
   /** A drafted message is being written into the box: it is read-only until it lands, and nothing commits. */
   drafting: boolean
   commitMessage: CommitMessageStore
-  /** Whether the index holds anything; with a message, that is a commit. */
-  hasChecked: boolean
+  /** How many files the index holds. */
+  checkedCount: number
+  conflictCount: number
   /** `N of M files` — checked of total. The line the mockup's foot carries. */
   countsLabel: string
+  /** Nothing to commit, and this is what is left to do with the remote. */
+  sync: { step: SyncStep; count: number } | null
+  onSync: () => void
   onCommit: () => Promise<boolean>
   onCommitAndPush: () => Promise<void>
   onCommitMessageChange: (value: string) => void
-  scopeLabel: string
-  scopePath: string
   /** So "Commit files…" can hand the caret over after it stages. */
   inputRef?: React.Ref<HTMLTextAreaElement>
   /** The active changelist's comment, when it has one. The accessible name
    *  stays "Commit message" — a placeholder is a suggestion, not a label. */
   placeholder?: string
 }) {
+  const words = appCopy.panels.gitPanel
   const commitMessage = useSyncExternalStore(commitMessageStore.subscribe, commitMessageStore.get)
-  // "Checked" is exactly "in the index", and commit is index-only — so the
-  // button is live when the line above it reads more than zero.
-  const readyToCommit = hasChecked && Boolean(commitMessage.trim()) && !drafting
+  const waitsFor = commitWaitsFor({ conflicts: conflictCount, checked: checkedCount, message: commitMessage, drafting })
+  const committing = busy === words.committing
+  const chord = chordLabel('Primary+Enter')
+  const commit = () => {
+    if (!busy && !waitsFor) void onCommit()
+  }
+  // The commit box and the row that pushes take each other's place, and the
+  // one that goes takes the focused control with it. Whoever was working in it
+  // from the keyboard goes on in the other. React reports no blur for a control
+  // that it removes, so the mark outlives the swap.
+  const sectionRef = useRef<HTMLElement>(null)
+  const heldFocusRef = useRef(false)
+  const focusMark = {
+    onFocus: () => void (heldFocusRef.current = true),
+    onBlur: () => void (heldFocusRef.current = false),
+  }
+  const syncing = sync !== null && !commitMessage.trim()
+  useLayoutEffect(() => {
+    if (heldFocusRef.current) sectionRef.current?.querySelector<HTMLElement>('textarea, button')?.focus()
+  }, [syncing])
+  if (syncing) {
+    const label = words.syncStep(sync.step, sync.count)
+    return (
+      <section
+        key="sync"
+        ref={sectionRef}
+        {...focusMark}
+        className="flex shrink-0 items-center justify-between gap-2 px-3 pb-3 pt-2"
+      >
+        <span className="min-w-0 text-micro text-[color:var(--text-muted)]">{words.syncHelp(sync.step)}</span>
+        <PrimaryButton
+          size="sm"
+          className="shrink-0"
+          onClick={onSync}
+          disabled={Boolean(busy) && busy !== words.pushing && busy !== words.pulling}
+          busy={busy === words.pushing || busy === words.pulling}
+        >
+          {label}
+        </PrimaryButton>
+      </section>
+    )
+  }
   return (
     // No band ground of its own: the box below brings the composer's material,
     // and a raised band behind a raised box flattens the step between them.
-    <section className="shrink-0 px-3 pb-3 pt-2">
-      <div className="mb-2 min-w-0 text-micro text-[color:var(--text-subtle)]">
-        <span className="font-medium text-[color:var(--text-muted)]">{appCopy.panels.gitPanel.commitScope}</span>
-        <span className="mx-1.5 text-[color:var(--text-disabled)]" aria-hidden="true">
-          /
-        </span>
-        {/* The full path is a product tooltip on a keyboard-reachable trigger,
-            not a native `title` on a span nobody can tab to. */}
-        <Tooltip content={scopePath} multiline>
-          <span tabIndex={0} className={`rounded-xs font-mono ${FOCUS_RING_CLASS}`}>
-            {scopeLabel}
-          </span>
-        </Tooltip>
-      </div>
+    <section key="commit" ref={sectionRef} {...focusMark} className="shrink-0 px-3 pb-3 pt-2">
       {/*
        * The chat composer's box, not a form field (owner ruling 2026-10-01).
        * Both are the place a person writes the sentence that sends something
@@ -3047,13 +3339,18 @@ function CommitComposer({
           resize="none"
           value={commitMessage}
           onChange={(event) => onCommitMessageChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || isImeKey(event)) return
+            event.preventDefault()
+            commit()
+          }}
           // Read-only rather than disabled while a draft is written: the
           // message stays readable at full contrast, and it can only be
           // replaced by what the person agreed to replace.
           readOnly={drafting}
           aria-busy={drafting || undefined}
-          placeholder={placeholder ?? appCopy.panels.gitPanel.commitMessage}
-          aria-label={appCopy.panels.gitPanel.commitMessage}
+          placeholder={placeholder ?? words.commitMessage}
+          aria-label={words.commitMessage}
           // Grows with the message between three lines and a body's worth, as
           // the chat composer grows with a draft. `text-meta` because the
           // composer variant sets no size and inherits one: the chat composer
@@ -3062,31 +3359,37 @@ function CommitComposer({
           className="max-h-[200px] min-h-[56px] overflow-y-auto rounded-t-lg px-3 pb-1 pt-2.5 text-meta"
         />
         <div className="flex items-center justify-between gap-2 px-2 pb-2 pt-0.5">
-          {/*
-           * `11 of 26 files` — what the index holds, of what the list shows. It
-           * replaces "3 staged", and the difference is not wording: the checkbox
-           * IS the index now, so the line states the same fact the boxes do and
-           * the Commit button beside it turns on at exactly the same moment.
-           *
-           * Fetch / Pull / Push left with it. Both counts already ride the panel's
-           * chrome row as the arrow buttons that appear when there is anything to
-           * pull or push, and a foot with five controls in a 340px pane had none
-           * of them readable. What a commit needs is here: commit, or commit and
-           * send it.
-           */}
-          <div className="min-w-0 truncate px-1 text-micro text-[color:var(--text-subtle)]">{countsLabel}</div>
+          {/* What a commit still needs, and once it needs nothing, how much of
+              the list goes into it. The checkbox IS the index, so the line and
+              the buttons beside it turn at the same moment. */}
+          <div className="min-w-0 truncate px-1 text-micro text-[color:var(--text-subtle)]" title={countsLabel}>
+            {waitsFor ?? countsLabel}
+          </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {/* The ellipsis is honest: the push half can still ask (an upstream
-              to set, a confirmation), and the commit half runs first — a push
-              never follows a commit git refused. Outline, one rung under the
-              primary, and before it, so Commit sits in the corner the
-              composer keeps for Send. */}
-            <OutlineButton size="sm" onClick={() => void onCommitAndPush()} disabled={Boolean(busy) || !readyToCommit}>
-              {appCopy.panels.gitPanel.commitPush}
-            </OutlineButton>
-            <PrimaryButton size="sm" onClick={() => void onCommit()} disabled={Boolean(busy) || !readyToCommit}>
-              {appCopy.panels.gitPanel.commit}
-            </PrimaryButton>
+            {/* Outline, one rung under the primary, and before it, so Commit
+                sits in the corner the composer keeps for Send. A push never
+                follows a commit that Git refused. `aria-disabled` while
+                something is missing, so that the tooltip can say what. */}
+            <Tooltip content={waitsFor ?? words.commitPushHelp} placement="top">
+              <OutlineButton
+                size="sm"
+                onClick={() => (busy || waitsFor ? undefined : void onCommitAndPush())}
+                aria-disabled={Boolean(waitsFor) || (Boolean(busy) && !committingAndPushing) || undefined}
+                busy={committingAndPushing}
+              >
+                {words.commitPush}
+              </OutlineButton>
+            </Tooltip>
+            <Tooltip content={waitsFor ?? words.commitWithKey(chord)} placement="top">
+              <PrimaryButton
+                size="sm"
+                onClick={commit}
+                aria-disabled={Boolean(waitsFor) || (Boolean(busy) && !committing) || committingAndPushing || undefined}
+                busy={committing && !committingAndPushing}
+              >
+                {words.commit}
+              </PrimaryButton>
+            </Tooltip>
           </div>
         </div>
       </div>

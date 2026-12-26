@@ -12,11 +12,23 @@
 
 ### Added
 
+- **`trimMessageText`.** A message without the blank lines around it, and with the
+  indentation of its first line where more lines follow, so that pasted code keeps
+  its shape. The desktop and the phone trim every message with it.
 - **A chat that moves to another machine.** The event `chat_transferred` says that
   a chat is moving, has moved, or stayed after all, and `readConversationTransfer`
   reads it. A handoff carries `fromMachine` when the chat came from another
   machine, and a message's origin can be `chat-transfer`. A reader built before
   them ignores all three.
+- **`drafting` on a `tool_started`.** The agent is still writing the call, a long
+  file or command above all: nothing has run, and the input is absent or only
+  names the file or the command. The same call is reported again without it once
+  it is whole. A reader built before it shows a running step.
+- **`withdraws` on a `content_delta`.** Text at the reply's end that the event
+  takes back before it adds its own: a request died part way, and the next
+  attempt writes the reply again. `replyTextAfter` reads both. A reader built
+  before it ignores the member and shows the first part twice, as every reader
+  did.
 - **`agentNotTold` on a `tool_output`.** The name of an agent that finished in the
   background and whose provider does not tell the chat's own agent. The desktop
   sends the chat an `agent-notice` with the result. A reader built before it

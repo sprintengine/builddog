@@ -2,6 +2,20 @@
 
 ## 0.1.0 (unreleased)
 
+### Changed (words that say more)
+
+- `presentAgentFailure` says the provider's own first sentence for a failure of
+  no known kind, where it reads as one, instead of "Something went wrong".
+- `apiKeyBillingNotice` says what the key costs a person and how to stop using
+  it.
+- The line of a running step says what it does ("Reading parser.ts…") rather
+  than the tool's name.
+
+### Added (what a permission is for)
+
+- A permission's entry has `toolKind` where its event says one, so a card can
+  tell an MCP server's tool whose name does not.
+
 ### Added (a chat that moves to another machine)
 
 - `ConversationProjection.transfer` says where a chat that left this machine is,

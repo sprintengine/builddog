@@ -59,3 +59,15 @@ const TIME_OF_DAY: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-di
 export function formatTimeOfDay(at: number | Date, options: Intl.DateTimeFormatOptions = TIME_OF_DAY): string {
   return clockFormatter(options).format(at)
 }
+
+const DATE_TIME: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric', ...TIME_OF_DAY }
+
+/** "26 Dec 2026, 15:05": the whole of a moment, on the app's clock. What a tooltip gives for "2h ago". */
+export function formatDateTime(at: number | Date): string {
+  return clockFormatter(DATE_TIME).format(at)
+}
+
+/** A day or a part of one, such as "Fri" or "26 Dec", in the reader's own words. */
+export function formatDay(at: number | Date, options: Intl.DateTimeFormatOptions): string {
+  return clockFormatter(options).format(at)
+}

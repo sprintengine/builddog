@@ -84,6 +84,9 @@ test('a cleared draft starts the undo history again; a draft set from outside un
     expect(undo(view)).toBe(true)
     expect(view.state.doc.toString()).toBe('draft')
 
+    // Each line runs in the direction of its own words.
+    expect(view.contentDOM.querySelector('.cm-line')?.getAttribute('dir')).toBe('auto')
+
     // Another conversation, with the same draft text: nothing of this one's
     // edits is there to undo.
     scope = 'chat-b'

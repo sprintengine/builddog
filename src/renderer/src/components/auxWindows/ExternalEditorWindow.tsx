@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { chordLabel } from '../../commands/chordLabel'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MonacoEditor from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
+import { setUnsavedFiles } from '../../utils/unsavedFiles'
 import { detectLanguage } from '../../utils/files'
 import {
   isEditorBeingTyped,
@@ -13,8 +15,8 @@ import {
 import type { EditorRange } from '../../../../shared/editor-reveal'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
-import { renderMarkdown } from '../../utils/markdown'
-import { maskMarkdownFrontmatter } from '../../utils/markdownFrontmatter'
+import { CodeEditorMenu, codeEditorMenuAt, type CodeEditorMenuAt } from '../panels/editor/CodeEditorMenu'
+import { MarkdownPreview, markdownPreviewParts, type MarkdownPreviewPart } from '../panels/editor/MarkdownPreview'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
 import { TITLE_BAR_HEIGHT, TRAFFIC_LIGHT_INSET } from '../workspace/AppTitleBar'
 import { WindowCloseButton } from '../workspace/WindowControls'
@@ -24,12 +26,14 @@ import {
   GhostButton,
   IconButton,
   InlineNotice,
-  Spinner,
+  OutlineButton,
   Tabs,
   TabsScroller,
   Tooltip,
   useConfirmDialog,
   type TabItem,
+  LoadingOverlay,
+  RetryButton,
 } from '../ui'
 import {
   createExternalFileLoadingBuffer,
@@ -61,7 +65,7 @@ import {
 } from '../panels/editor/EditorDiskNotice'
 import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
-import { isPathOrChild } from '../../utils/paths'
+import { isPathOrChild, workspaceRelativePath } from '../../utils/paths'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { canOpenAnyFile, pickAnyFile } from '../../utils/openAnyFile'
@@ -69,7 +73,6 @@ import { canOpenAnyFile, pickAnyFile } from '../../utils/openAnyFile'
 // Match EditorPanel: above this size the rendered preview is disabled and the
 // file falls back to the Monaco source view so a huge document can't hang the
 // markdown renderer.
-const MARKDOWN_PREVIEW_MAX_CHARS = 2 * 1024 * 1024
 
 // This window has no workspace shell, so its reveal landings share one key.
 const EXTERNAL_WINDOW_LANDING_SCOPE = 'external-editor'
@@ -349,12 +352,17 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
     contentRef.current?.focus()
   }, [])
 
+  // The menu of the file it was opened on: another file coming forward closes it.
+  const [editorMenu, setEditorMenu] = useState<CodeEditorMenuAt | null>(null)
+  useEffect(() => setEditorMenu(null), [activePath])
+
   const activeBuffer = activePath ? buffers[activePath] : undefined
   const activeTextBuffer = activeBuffer && !activeBuffer.loading && activeBuffer.kind === 'text' ? activeBuffer : null
   const isMarkdown = activeTab ? detectLanguage(activeTab.name) === 'markdown' : false
-  const markdownPreviewTooLarge =
-    isMarkdown && !!activeTextBuffer && activeTextBuffer.value.length > MARKDOWN_PREVIEW_MAX_CHARS
-  const showPreview = isMarkdown && !!activeTextBuffer && markdownMode === 'preview' && !markdownPreviewTooLarge
+  const previewText = isMarkdown && markdownMode === 'preview' ? (activeTextBuffer?.value ?? null) : null
+  const previewParts = useMemo(() => (previewText === null ? null : markdownPreviewParts(previewText)), [previewText])
+  const markdownPreviewTooLarge = previewText !== null && previewParts === null
+  const showPreview = previewParts !== null
 
   // Land on the rendered preview each time a markdown file becomes active, so
   // opening one shows the formatted document rather than the last source view.
@@ -491,6 +499,12 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
     closeTab(activeTab.path)
   }, [activeTab, closeTab, saveBuffer])
 
+  // Closed from its title bar, reloaded, or gone with a quit, the window asks first.
+  useEffect(() => {
+    setUnsavedFiles(tabs.filter((tab) => isDirty(buffers[tab.path])).map((tab) => tab.name))
+  }, [buffers, tabs])
+  useEffect(() => () => setUnsavedFiles([]), [])
+
   // The whole window, however many tabs it holds. Where Escape refuses outright
   // while anything is unsaved, a click on Close is a deliberate choice, so it
   // asks once — naming what would be lost — instead of doing nothing.
@@ -508,6 +522,8 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
       })
       if (!confirmed) return
     }
+    // Answered here, so the window's own guard has nothing left to ask about.
+    setUnsavedFiles([])
     void window.api.windowClose()
   }, [confirmDialog])
 
@@ -569,7 +585,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
   openAnyFileRef.current = openAnyFileHere
   const openFileButton = openFileOffered ? (
     <Tooltip
-      content={appCopy.auxWindows.externalEditorWindow.openFileShortcut(isMac ? '⌘O' : 'Ctrl+O')}
+      content={appCopy.auxWindows.externalEditorWindow.openFileShortcut(chordLabel('Primary+O'))}
       placement="bottom"
     >
       <IconButton
@@ -705,11 +721,21 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
               borderless
             />
           </TabsScroller>
+          {/* Only while there is something to save: its going is how a save shows that it landed. */}
+          {activePath && isDirty(buffers[activePath]) ? (
+            <Tooltip
+              content={appCopy.auxWindows.externalEditorWindow.saveWith(chordLabel('Primary+S'))}
+              placement="bottom"
+            >
+              <OutlineButton size="xs" onClick={saveActive} className="app-no-drag shrink-0">
+                {appCopy.auxWindows.externalEditorWindow.save}
+              </OutlineButton>
+            </Tooltip>
+          ) : null}
           <GhostButton
             size="xs"
             onClick={() => void dockActive()}
             disabled={!activeTab}
-            aria-label={appCopy.auxWindows.externalEditorWindow.dockCurrentFileBackInto}
             className="app-no-drag shrink-0"
           >
             <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
@@ -729,6 +755,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
         {activePath && diskNotices[activePath] ? (
           <EditorDiskNotice
             notice={diskNotices[activePath]}
+            onSaveAgain={saveActive}
             onReload={() => {
               const path = activePath
               void readFileOnDisk(filesApi, path).then((read) => {
@@ -805,9 +832,10 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
             activeBuffer,
             activePath,
             setBuffers,
-            showPreview,
+            previewParts,
             monacoTheme,
             codeFontFamily,
+            loadBuffer,
             (editor) => {
               editorRef.current = editor
               editor.onDidDispose(() => {
@@ -818,19 +846,25 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
               })
               landActive()
             },
+            (event) => {
+              if (!editorRef.current) return
+              event.preventDefault()
+              setEditorMenu(codeEditorMenuAt(event, editorRef.current))
+            },
           )}
+          {editorMenu && activeTab ? (
+            <CodeEditorMenu
+              at={editorMenu}
+              editor={() => editorRef.current}
+              name={activeTab.name}
+              path={activeTab.path}
+              relativePath={workspaceRelativePath(treeRoot, activeTab.path)}
+              onClose={() => setEditorMenu(null)}
+            />
+          ) : null}
           {activeAgentHere ? <AgentEdge /> : null}
         </div>
       </div>
-    </div>
-  )
-}
-
-function AuxLoadingState({ label }: { label: string }) {
-  return (
-    <div className="flex h-full items-center justify-center gap-2 text-body text-[color:var(--text-muted)]">
-      <Spinner />
-      {label}
     </div>
   )
 }
@@ -840,10 +874,12 @@ function renderBody(
   buffer: FileBuffer | undefined,
   activePath: string | null,
   setBuffers: React.Dispatch<React.SetStateAction<Record<string, FileBuffer>>>,
-  showPreview: boolean,
+  previewParts: MarkdownPreviewPart[] | null,
   monacoTheme: 'vs' | 'vs-dark',
   codeFontFamily: string,
+  onReload: (tab: FileTab) => void,
   onEditorMount?: (editor: Monaco.editor.IStandaloneCodeEditor) => void,
+  onContextMenu?: (event: React.MouseEvent) => void,
 ): React.ReactNode {
   // Kit states, not the window's own dialect: the sentences a person
   // reads are `EmptyState` copy rather than `--text-disabled` mono, and a read
@@ -852,12 +888,12 @@ function renderBody(
     return <EmptyState title={appCopy.auxWindows.externalEditorWindow.noFileOpen} />
   }
   if (!buffer || buffer.loading) {
-    return <AuxLoadingState label={appCopy.auxWindows.externalEditorWindow.loading} />
+    return <LoadingOverlay label={appCopy.auxWindows.externalEditorWindow.loading} />
   }
   if (buffer.error) {
     return (
       <div className="flex h-full items-center justify-center px-6">
-        <InlineNotice tone="error" className="max-w-md">
+        <InlineNotice tone="error" className="max-w-md" action={<RetryButton onClick={() => onReload(activeTab)} />}>
           {buffer.error}
         </InlineNotice>
       </div>
@@ -865,7 +901,7 @@ function renderBody(
   }
   if (buffer.kind === 'image') {
     if (!buffer.dataUrl) {
-      return <AuxLoadingState label={appCopy.auxWindows.externalEditorWindow.loadingImage} />
+      return <LoadingOverlay label={appCopy.auxWindows.externalEditorWindow.loadingImage} />
     }
     return (
       <div className="flex h-full flex-col bg-[color:var(--bg-app)]">
@@ -880,43 +916,48 @@ function renderBody(
       </div>
     )
   }
-  if (showPreview) {
+  if (previewParts) {
     return (
-      <div className="h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
-        <div className="mx-auto max-w-4xl">{renderMarkdown(maskMarkdownFrontmatter(buffer.value))}</div>
+      <div className="markdown-file-preview h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
+        <div className="mx-auto max-w-4xl">
+          <MarkdownPreview key={activePath} parts={previewParts} />
+        </div>
       </div>
     )
   }
   return (
-    <MonacoEditor
-      key={activePath}
-      height="100%"
-      beforeMount={configureMonacoLanguages}
-      theme={monacoTheme}
-      language={detectLanguage(activeTab.name)}
-      value={buffer.value}
-      // A window opened moments ago may have measured a fallback face; see
-      // `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
-      onMount={(editor, monaco) => {
-        remeasureMonacoFontsOnLoad(editor, monaco)
-        onEditorMount?.(editor)
-      }}
-      options={{
-        fontSize: 13,
-        fontFamily: codeFontFamily,
-        minimap: { enabled: false },
-        scrollBeyondLastLine: false,
-        automaticLayout: true,
-        tabSize: 2,
-      }}
-      onChange={(value) => {
-        if (value === undefined) return
-        setBuffers((prev) => {
-          const current = prev[activePath]
-          if (!current || current.kind !== 'text') return prev
-          return { ...prev, [activePath]: { ...current, value } }
-        })
-      }}
-    />
+    <div className="h-full" onContextMenu={onContextMenu}>
+      <MonacoEditor
+        key={activePath}
+        height="100%"
+        beforeMount={configureMonacoLanguages}
+        theme={monacoTheme}
+        language={detectLanguage(activeTab.name)}
+        value={buffer.value}
+        // A window opened moments ago may have measured a fallback face; see
+        // `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
+        onMount={(editor, monaco) => {
+          remeasureMonacoFontsOnLoad(editor, monaco)
+          onEditorMount?.(editor)
+        }}
+        options={{
+          fontSize: 13,
+          fontFamily: codeFontFamily,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          automaticLayout: true,
+          tabSize: 2,
+          contextmenu: false,
+        }}
+        onChange={(value) => {
+          if (value === undefined) return
+          setBuffers((prev) => {
+            const current = prev[activePath]
+            if (!current || current.kind !== 'text') return prev
+            return { ...prev, [activePath]: { ...current, value } }
+          })
+        }}
+      />
+    </div>
   )
 }

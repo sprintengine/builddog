@@ -347,6 +347,7 @@ test.skipIf(!DOCKER_TESTS)(
       computer: {
         state: () => computer.state(),
         onChanged: (listener) => computer.onChanged(listener),
+        check: async () => ({ problem: null }),
         wake: async () => ({ ok: true, environmentId: await wake() }),
         stop: async () => void (await computer.stop()),
         delete: () => computer.remove(),

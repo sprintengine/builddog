@@ -89,6 +89,7 @@ import {
   CONVERSATION_DEFAULT_MODEL_ID,
   CONVERSATION_MAX_MESSAGE_CHARS,
   isConversationAllowedTools,
+  replyTextAfter,
 } from '../../../packages/conversation-protocol/src/public'
 import { redactEvent } from '../companion-agent-service'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
@@ -335,8 +336,7 @@ export function replyOf(
   if (typeof completed.payload?.text === 'string') return { ok: true, turnId: id, text: completed.payload.text }
   const streamed = events
     .filter((event) => event.type === 'content_delta' && event.payload?.turnId === id)
-    .map((event) => (typeof event.payload?.text === 'string' ? event.payload.text : ''))
-    .join('')
+    .reduce((text, event) => replyTextAfter(text, event.payload), '')
   return { ok: true, turnId: id, text: streamed }
 }
 

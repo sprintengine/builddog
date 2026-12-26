@@ -10,7 +10,7 @@ vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
 test('WorkspaceSidebar.settled', async () => {
   // Settled chats (2026-09-07; off the rail 2026-09-28). A folder's resting
-  // rows leave the sidebar altogether — Settings ▸ Settled chats holds them —
+  // rows leave the sidebar altogether — Settings › Settled chats holds them —
   // except the one you are in. The row menu offers Settle on an active row and
   // Un-settle on a resting one. This holds the rail's side; the rule that
   // decides what rests is held by workspaceSettle.test.ts and the store by
@@ -249,14 +249,20 @@ test('WorkspaceSidebar.settled', async () => {
       assert.deepEqual(rowNames(), ['Alpha'], 'only the active row is in the list at rest')
       // Settled chats are off the rail (owner, 2026-09-28): no shelf row to
       // read past, and the resting rows are not drawn anywhere in the sidebar.
-      // Settings ▸ Settled chats is where they are found.
+      // Settings › Settled chats is where they are found.
       assert.equal(shelfButton(), null, 'the folder grows no Settled shelf')
       assert.equal(container.textContent?.includes('Bravo'), false, 'a resting chat is not drawn')
       assert.equal(container.textContent?.includes('Charlie'), false, 'nor is any other')
 
       const activeMenu = await openMenuOn('Alpha')
-      assert.ok(activeMenu.includes('Settle'), `an active row's menu offers Settle (got ${activeMenu.join(' | ')})`)
-      assert.equal(activeMenu.includes('Un-settle'), false)
+      assert.ok(
+        activeMenu.some((item) => item.startsWith('Settle')),
+        `an active row's menu offers Settle (got ${activeMenu.join(' | ')})`,
+      )
+      assert.equal(
+        activeMenu.some((item) => item.startsWith('Un-settle')),
+        false,
+      )
       assert.ok(
         activeMenu.some((item) => item.startsWith('Auto-settle')),
         `and its Auto-settle choice (got ${activeMenu.join(' | ')})`,
@@ -329,10 +335,13 @@ test('WorkspaceSidebar.settled', async () => {
 
       const settledMenu = await openMenuOn('Bravo')
       assert.ok(
-        settledMenu.includes('Un-settle'),
+        settledMenu.some((item) => item.startsWith('Un-settle')),
         `a resting row's menu offers Un-settle (got ${settledMenu.join(' | ')})`,
       )
-      assert.equal(settledMenu.includes('Settle'), false)
+      assert.equal(
+        settledMenu.some((item) => item.startsWith('Settle')),
+        false,
+      )
       assert.equal(settledMenu.includes('Delete chat…'), false, 'no Delete where the window cannot delete')
 
       // Deleting is for a chat already put away: a window that can delete
@@ -418,7 +427,10 @@ test('WorkspaceSidebar.settled', async () => {
       assert.ok(settleHotel, 'a terminal-only row offers Settle in its seat')
       assert.equal(settleHotel.getAttribute('aria-disabled'), null, 'and it is not held by the shell printing')
       const hotelMenu = await openMenuOn('Hotel')
-      assert.ok(hotelMenu.includes('Settle'), `its menu offers Settle (got ${hotelMenu.join(' | ')})`)
+      assert.ok(
+        hotelMenu.some((item) => item.startsWith('Settle')),
+        `its menu offers Settle (got ${hotelMenu.join(' | ')})`,
+      )
       assert.equal(hotelMenu.includes('Close workspace'), false, 'and no Close')
       act(() => {
         settleHotel.click()

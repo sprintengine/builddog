@@ -1115,13 +1115,13 @@ test('an ACP screenshot is kept as a picture on its step, once, and its output i
 })
 test('an ACP picture sent only as a content block is kept beside the text the step returned', async () => {
   const { output, images, files } = await screenshotTurn('screenshot blocks')
-  expect(output[0]?.payload?.output).toEqual(['Captured screenshot'])
+  expect(output[0]?.payload?.output).toBe('Captured screenshot')
   expect(images).toHaveLength(1)
   expect(files).toEqual(['not really a png'])
 })
 test('an ACP step with more pictures than are kept says how many more after its text', async () => {
   const { output, images } = await screenshotTurn('screenshots ten')
-  expect(output[0]?.payload?.output).toEqual(['Captured 10 pages', '[2 more images not shown]'])
+  expect(output[0]?.payload?.output).toBe('Captured 10 pages\n[2 more images not shown]')
   expect(images).toHaveLength(8)
 })
 test('an ACP raw output with a picture attachment and no text of its own keeps everything but the bytes', () => {
@@ -1183,13 +1183,35 @@ test("an OpenCode read's envelope comes off only when it is whole, and only for 
 test("another ACP agent's raw output that is not OpenCode's shape is passed on unchanged", () => {
   for (const raw of [
     'plain text',
-    ['a', 'b'],
+    ['a', { path: 'b' }],
     { output: 'ok', exitCode: 1 },
     { stdout: 'ok', stderr: '' },
     { output: 5, metadata: {} },
     { content: [{ type: 'text', text: 'ok' }] },
   ])
     expect(acpRawOutputText(raw, [])).toBe(raw)
+})
+test('an ACP list of text is shown as the text, not as a JSON list', () => {
+  expect(acpRawOutputText(['Tokens are used in two files.'])).toBe('Tokens are used in two files.')
+  expect(acpRawOutputText([{ type: 'text', text: 'One' }, 'two'])).toBe('One\ntwo')
+  expect(acpRawOutputText([])).toBe('')
+})
+test("an ACP step with no raw output shows its content's text", async () => {
+  const f = await presetFixture('antigravity-agent', 'none')
+  try {
+    const events = await play(f, [
+      { sessionUpdate: 'tool_call', toolCallId: 'look', title: 'explore', kind: 'other', status: 'in_progress' },
+      {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'look',
+        status: 'completed',
+        content: [{ type: 'content', content: { type: 'text', text: 'Tokens are used in two files.' } }],
+      },
+    ])
+    expect(payloads(events, 'tool_output').at(-1)?.output).toBe('Tokens are used in two files.')
+  } finally {
+    await f.cleanup()
+  }
 })
 // What the Tasks pill reads off a turn's events, the person's
 // message first as the runtime records it.

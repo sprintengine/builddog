@@ -64,3 +64,8 @@ test('a turn that a steered message starts keeps its own clock', () => {
   const steered = { ...working(9_000), turnId: 'turn-b' } as ConversationTimelineRow
   expect(withRequestedTurn([user, steered], 900, false, cache).at(-1)).toMatchObject({ startedAt: 9_000 })
 })
+
+test('nothing thinks while the agent waits for the person', () => {
+  const cache = { current: null as RequestedTurnRowCache }
+  expect(withRequestedTurn([user], 900, true, cache, null, true)).toEqual([user])
+})

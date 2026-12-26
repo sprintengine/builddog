@@ -12,19 +12,19 @@ the agent says about each step is the [tour callout](../tour-callout/component.m
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Root | `.ds-tour-strip` | yes — `size.control.lg` tall, `bg.surface`, `space.lg` inline padding |
-| Mark | `.ds-tour-strip-mark` | yes — the `tour` glyph at `icon.size.sm`, `text.subtle`, `aria-hidden` |
-| Title | `.ds-tour-strip-title` | yes — `font.size.body`, `font.weight.medium`, `tracking.tight`, `text.primary`, truncates |
-| Position | [pager](../pager/component.md) `--inline` | yes — "3/7 steps" between two chevrons; the sentence "Step 3 of 7" is its polite live name |
-| Pointer | [chip button](../chip-button/component.md) | no — "Agent points to step 4 →", only while the agent points somewhere Follow did not take you |
-| Play | [button](../button/component.md) `--icon`, pressed | yes — `play` / `pause` glyph; `aria-pressed` while playing |
-| Follow | [switch](../switch/component.md) + label | yes — "Follow agent", `font.size.meta`, `text.muted` |
-| Divider | the [toolbar](../toolbar/component.md) divider | yes — between the tour's controls and the view's |
-| Steps | button `--icon`, pressed | yes — the `step-list` glyph; pressed while the list shows |
-| Leave | close button | yes — "Leave the tour" |
-| Progress | `.ds-tour-strip-progress` | yes — the band's bottom edge, one segment per step |
+| Part     | Class                                              | Required                                                                                       |
+| -------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Root     | `.ds-tour-strip`                                   | yes — `size.control.lg` tall, `bg.surface`, `space.lg` inline padding                          |
+| Mark     | `.ds-tour-strip-mark`                              | yes — the `tour` glyph at `icon.size.sm`, `text.subtle`, `aria-hidden`                         |
+| Title    | `.ds-tour-strip-title`                             | yes — `font.size.body`, `font.weight.medium`, `tracking.tight`, `text.primary`, truncates      |
+| Position | [pager](../pager/component.md) `--inline`          | yes — "3/7 steps" between two chevrons; the sentence "Step 3 of 7" is its polite live name     |
+| Pointer  | [chip button](../chip-button/component.md)         | no — "Agent points to step 4 →", only while the agent points somewhere Follow did not take you |
+| Play     | [button](../button/component.md) `--icon`, pressed | yes — `play` / `pause` glyph; `aria-pressed` while playing                                     |
+| Follow   | [switch](../switch/component.md) + label           | yes — "Follow agent", `font.size.meta`, `text.muted`                                           |
+| Divider  | the [toolbar](../toolbar/component.md) divider     | yes — between the tour's controls and the view's                                               |
+| Steps    | button `--icon`, pressed                           | yes — the `step-list` glyph; pressed while the list shows                                      |
+| Leave    | close button                                       | yes — "Leave the tour"                                                                         |
+| Progress | `.ds-tour-strip-progress`                          | yes — the band's bottom edge, one segment per step                                             |
 
 The progress edge is the band's only rule. It is 2px, where a plain hairline
 would sit, because it carries a position and a hairline carries none: one
@@ -62,14 +62,14 @@ pointer chip exists only while the agent is pointing somewhere else.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Ready | No strip: the ready card stands in the body |
-| Playing | The strip, the pager on the current step, Play at rest |
-| Auto-advancing | Play pressed (`pause` glyph); holds while the pointer is over the callout or its field has focus |
-| Follow on | Switch on. The agent's `tour.goto` moves the view; the pointer chip never shows |
-| Follow off, agent pointing | The pointer chip, until the step it names has been visited |
-| Step list open | Steps pressed; the list stands on the leading edge |
+| State                      | Treatment                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| Ready                      | No strip: the ready card stands in the body                                                      |
+| Playing                    | The strip, the pager on the current step, Play at rest                                           |
+| Auto-advancing             | Play pressed (`pause` glyph); holds while the pointer is over the callout or its field has focus |
+| Follow on                  | Switch on. The agent's `tour.goto` moves the view; the pointer chip never shows                  |
+| Follow off, agent pointing | The pointer chip, until the step it names has been visited                                       |
+| Step list open             | Steps pressed; the list stands on the leading edge                                               |
 
 ## Usage
 
@@ -86,6 +86,10 @@ pointer chip exists only while the agent is pointing somewhere else.
   and nowhere else. They never replace F7, ⇧F7, ⌘↑ or ⌘↓.
 
 ## Accessibility
+
+- In a narrow place the words "Follow agent" leave the screen and stay the
+  switch's name; the title keeps room for a word, and the close button never
+  leaves the strip.
 
 - The pager's sentence ("Step 3 of 7") is its polite live name, so each step is
   announced once — the callout does not announce itself as well.

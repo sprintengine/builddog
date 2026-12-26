@@ -41,3 +41,17 @@ export function formatTimestamp(value?: string | null, now: number = Date.now())
   const weeks = Math.round(days / 7);
   return `${weeks}w ago`;
 }
+
+/**
+ * A time of day as every screen writes it: "9:05 AM", or "09:05" where the
+ * phone keeps a 24-hour clock. Its parts do not break apart, so a line that
+ * wraps never leaves "AM" alone on the next one.
+ */
+export function clockTime(at: number): string {
+  return unbroken(new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+}
+
+/** Words that a line keeps together when it wraps. */
+export function unbroken(words: string): string {
+  return words.replace(/\s+/gu, "\u00a0");
+}

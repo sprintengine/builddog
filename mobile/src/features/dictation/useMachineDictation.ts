@@ -62,7 +62,7 @@ export function useMachineDictation(
   const latest = useRef({ desktop, onText, draft, toast });
   latest.current = { desktop, onText, draft, toast };
   const [snapshot, setSnapshot] = useState<MachineSnapshot>({ state: "idle", startedAt: null, retry: false });
-  const [error, setError] = useState<{ message: string; tone: "quiet" | "error" } | null>(null);
+  const [error, setError] = useState<{ message: string; tone: "quiet" | "error"; needsSettings: boolean } | null>(null);
   const owner = useRef({ yield: () => {} }).current;
   const machine = useRef<MachineDictation | null>(null);
   // The link to a desktop is made again only when the desktop changes.
@@ -87,7 +87,7 @@ export function useMachineDictation(
       onText: (text) => latest.current.onText(text),
       onChange: () => setSnapshot(machine.current!.snapshot()),
       toast: ({ title, message, tone }) => latest.current.toast.show({ title, ...(message ? { message } : {}), tone }),
-      line: (message, tone) => setError({ message, tone }),
+      line: (message, tone, needsSettings = false) => setError({ message, tone, needsSettings }),
       now: () => Date.now(),
       setTimeout: (run, ms) => setTimeout(run, ms),
       clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
@@ -100,8 +100,9 @@ export function useMachineDictation(
   useEffect(() => () => dictation.dispose(), [dictation]);
 
   // A line about the last attempt clears after a few seconds, as the phone's own does.
+  // One with a way to Settings stays: it has something to press.
   useEffect(() => {
-    if (!error) return;
+    if (!error || error.needsSettings) return;
     const timer = setTimeout(() => setError(null), 6_000);
     return () => clearTimeout(timer);
   }, [error]);
@@ -131,6 +132,7 @@ export function useMachineDictation(
     meter,
     error: error?.message ?? null,
     errorTone: error?.tone ?? ("error" as const),
+    needsSettings: error?.needsSettings ?? false,
     source: desktop ? copy.phone.dictation.machineDictation.onDesktop(desktop.desktopName) : null,
     toggle,
     stop: dictation.stop,

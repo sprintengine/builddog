@@ -7,7 +7,7 @@ import { afterEach, beforeEach, test } from 'vitest'
 
 import { KeepAwakeSetting } from './KeepAwakeSetting'
 
-// Settings → General, "Keep the computer awake while agents work": the value
+// Settings › General, "Keep the computer awake while agents work": the value
 // main holds, written back through main.
 
 type Api = {

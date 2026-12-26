@@ -13,6 +13,7 @@ import { OverflowMenu } from '../components/ui/OverflowMenu'
 import { copyToClipboardWithToast } from './copyToClipboardWithToast'
 import type { GitLineChange } from './gitDiff'
 import { tableCsv, tableHtml, tableMarkdown, tableTsv } from './markdownTableClipboard'
+import { rehypeDirection } from './markdownDirection'
 import { fencedCode, remarkFencedCodeValue, singleFencedCode } from './markdownFence'
 import { isMarkdownFragmentHref, MARKDOWN_FRAGMENT_PREFIX, markdownFragmentTarget } from './markdownHeadingIds'
 import { DisplayMath, InlineMath, isMathLanguage } from './markdownMath'
@@ -159,8 +160,8 @@ type MarkdownScale = {
 // strongest line in it. The header is a label row — it holds its line rather
 // than wrapping a column title under itself.
 const TABLE_HEAD_CLASS =
-  'whitespace-nowrap border-b border-[color:var(--border-default)] text-left align-bottom font-semibold'
-const TABLE_CELL_CLASS = 'border-b border-[color:var(--border-subtle)] text-left align-top'
+  'whitespace-nowrap border-b border-[color:var(--border-default)] text-start align-bottom font-semibold'
+const TABLE_CELL_CLASS = 'border-b border-[color:var(--border-subtle)] text-start align-top'
 
 // The conversation scales' ink: two custom properties set on the markdown root
 // (index.css, `.markdown-rendered`), so a muted block and a blockquote move all
@@ -210,7 +211,7 @@ function chatScale(steps: {
     p: `${body} ${block}`,
     // Markers hang in the gutter, so wrapped lines align with the text and not
     // under the bullet; item rhythm and nested lists are index.css's.
-    list: `${body} ${block} pl-5`,
+    list: `${body} ${block} ps-5`,
     pre: `${block} overflow-x-auto rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] p-3 text-meta leading-[1.6] text-[color:var(--text-default)]`,
     // A neutral pill in strong ink: an identifier is one of the things a reader
     // scans a reply for, so it stands out by contrast, not by a status hue. The
@@ -224,7 +225,7 @@ function chatScale(steps: {
     em: 'italic',
     // A quote is someone else's words, so it steps its whole ink down —
     // `strong` inside it included — and the rule, not an indent, marks it.
-    blockquote: `${block} border-l-2 border-[color:var(--border-default)] pl-3 [--markdown-ink:var(--text-muted)] [--markdown-ink-strong:var(--text-default)] ${CHAT_INK}`,
+    blockquote: `${block} border-s-2 border-[color:var(--border-default)] ps-3 [--markdown-ink:var(--text-muted)] [--markdown-ink-strong:var(--text-default)] ${CHAT_INK}`,
     alert: `${block} ${steps.text}`,
     // The default hairline, not the subtle one: a rule in a reply is a break the
     // writer asked for, and at the subtle step it vanished on dark themes.
@@ -255,7 +256,7 @@ const MARKDOWN_SCALE: Record<MarkdownDensity, MarkdownScale> = {
     h5: 'mt-5 first:mt-0 mb-2 text-base font-semibold leading-snug text-[color:var(--text-strong)]',
     h6: 'mt-5 first:mt-0 mb-2 text-sm font-semibold leading-snug tracking-tight text-[color:var(--text-strong)]',
     p: `${baseTextClass} mb-4`,
-    list: `mb-4 ml-6 space-y-2 ${baseTextClass}`,
+    list: `mb-4 ms-6 space-y-2 ${baseTextClass}`,
     pre: 'my-4 overflow-x-auto rounded-lg border border-[color:var(--border-default)] bg-[color:var(--terminal-bg)] p-4 text-body leading-6 text-[color:var(--terminal-fg)]',
     // A long path wraps instead of pushing the line box wider than the column;
     // `break-words` keeps a short token whole and moves it down instead. Each
@@ -264,7 +265,7 @@ const MARKDOWN_SCALE: Record<MarkdownDensity, MarkdownScale> = {
     code: 'rounded-xs border border-[color:var(--border-default)] bg-[color:var(--bg-surface-raised)] px-1.5 py-0.5 text-[color:var(--tone-warn)] break-words box-decoration-clone',
     strong: 'font-semibold text-[color:var(--text-strong)]',
     em: 'italic',
-    blockquote: 'my-4 border-l-2 border-[color:var(--border-strong)] py-0.5 pl-4 text-[color:var(--text-muted)]',
+    blockquote: 'my-4 border-s-2 border-[color:var(--border-strong)] py-0.5 ps-4 text-[color:var(--text-muted)]',
     alert: 'my-4 text-heading',
     hr: 'my-6 border-0 border-t border-[color:var(--border-default)]',
     tableBlock: 'my-4',
@@ -284,14 +285,14 @@ const MARKDOWN_SCALE: Record<MarkdownDensity, MarkdownScale> = {
     // from ink, not from a transform.
     h6: 'mt-5 first:mt-0 mb-1.5 text-micro font-semibold leading-snug tracking-normal text-[color:var(--text-muted)]',
     p: `${compactTextClass} mb-3`,
-    list: `mb-3 ml-[18px] space-y-1.5 ${compactTextClass}`,
+    list: `mb-3 ms-[18px] space-y-1.5 ${compactTextClass}`,
     pre: 'my-4 overflow-x-auto rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] p-3 text-micro leading-[1.7] text-[color:var(--text-default)]',
     // Inline code sits inside running text, so it matches that text's size;
     // inside a fence it takes the fence's, which is already set on the <pre>.
     code: 'rounded-xs bg-[color:var(--bg-active)] px-[0.34em] py-[0.1em] text-[0.92em] text-[color:var(--text-default)] break-words box-decoration-clone [pre_&]:text-[1em]',
     strong: 'font-semibold text-[color:var(--text-strong)]',
     em: 'italic',
-    blockquote: 'my-3 border-l border-[color:var(--border-strong)] py-0.5 pl-4 text-[color:var(--text-muted)]',
+    blockquote: 'my-3 border-s border-[color:var(--border-strong)] py-0.5 ps-4 text-[color:var(--text-muted)]',
     alert: 'my-3 text-meta',
     hr: 'my-[22px] border-0 border-t border-[color:var(--border-subtle)]',
     tableBlock: 'my-3',
@@ -696,9 +697,13 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
   }
 
   const heading = (Tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6') =>
-    function Heading({ node, children, className, id }: MarkdownComponentProps<'h1'>) {
+    function Heading({ node, children, className, id, dir }: MarkdownComponentProps<'h1'>) {
       return (
-        <Tag id={documentId(id)} className={joinClasses(className, scale[Tag], changedBlockClass(node, lineChanges))}>
+        <Tag
+          id={documentId(id)}
+          dir={dir}
+          className={joinClasses(className, scale[Tag], changedBlockClass(node, lineChanges))}
+        >
           {children}
         </Tag>
       )
@@ -711,8 +716,10 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
     h4: heading('h4'),
     h5: heading('h5'),
     h6: heading('h6'),
-    p: ({ node, children, className }: MarkdownComponentProps<'p'>) => (
-      <p className={joinClasses(className, scale.p, changedBlockClass(node, lineChanges))}>{prose(children)}</p>
+    p: ({ node, children, className, dir }: MarkdownComponentProps<'p'>) => (
+      <p dir={dir} className={joinClasses(className, scale.p, changedBlockClass(node, lineChanges))}>
+        {prose(children)}
+      </p>
     ),
     a: ({ children: label, href, className, id }: MarkdownComponentProps<'a'>) => {
       const children = <LinkLabelContext.Provider value>{label}</LinkLabelContext.Provider>
@@ -789,22 +796,25 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
     em: ({ children, className }: MarkdownComponentProps<'em'>) => (
       <em className={joinClasses(className, scale.em)}>{prose(children)}</em>
     ),
-    code: ({ children, className }: MarkdownComponentProps<'code'>) =>
+    code: ({ children, className, dir }: MarkdownComponentProps<'code'>) =>
       options.math && typeof children === 'string' && className?.split(' ').includes('math-inline') ? (
         <InlineMath tex={children} codeClassName={scale.code} />
       ) : (
         <code
+          dir={dir}
           className={joinClasses(className, scale.code, chat && isShortToken(children) && 'whitespace-nowrap')}
           onDoubleClick={selectInlineCode}
         >
           <InlineCode>{children}</InlineCode>
         </code>
       ),
-    pre: ({ node, children, className }: MarkdownComponentProps<'pre'>) => {
+    pre: ({ node, children, className, dir }: MarkdownComponentProps<'pre'>) => {
       const Code = options.codeBlock
       const fenced = fencedCode(node)
       const plain = (
-        <pre className={joinClasses(className, scale.pre, changedBlockClass(node, lineChanges))}>{children}</pre>
+        <pre dir={dir} className={joinClasses(className, scale.pre, changedBlockClass(node, lineChanges))}>
+          {children}
+        </pre>
       )
       if (!fenced || (!Code && !options.math)) return plain
       const { code, language, meta } = fenced
@@ -833,11 +843,14 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
       }
       return Code ? block() : plain
     },
-    blockquote: ({ node, children, className }: MarkdownComponentProps<'blockquote'>) => {
+    blockquote: ({ node, children, className, dir }: MarkdownComponentProps<'blockquote'>) => {
       const kind = alertKind(node)
       if (!kind) {
         return (
-          <blockquote className={joinClasses(className, scale.blockquote, changedBlockClass(node, lineChanges))}>
+          <blockquote
+            dir={dir}
+            className={joinClasses(className, scale.blockquote, changedBlockClass(node, lineChanges))}
+          >
             {children}
           </blockquote>
         )
@@ -849,6 +862,7 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
       return (
         <div
           role="note"
+          dir={dir}
           data-alert={kind}
           className={joinClasses(
             className,
@@ -866,13 +880,14 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
         </div>
       )
     },
-    ul: ({ node, children, className }: MarkdownComponentProps<'ul'>) => (
-      <ul className={joinClasses(className, scale.list, 'list-disc', changedBlockClass(node, lineChanges))}>
+    ul: ({ node, children, className, dir }: MarkdownComponentProps<'ul'>) => (
+      <ul dir={dir} className={joinClasses(className, scale.list, 'list-disc', changedBlockClass(node, lineChanges))}>
         {children}
       </ul>
     ),
-    ol: ({ node, children, className, start, reversed, type }: MarkdownComponentProps<'ol'>) => (
+    ol: ({ node, children, className, start, reversed, type, dir }: MarkdownComponentProps<'ol'>) => (
       <ol
+        dir={dir}
         start={start}
         reversed={reversed}
         type={type}
@@ -882,8 +897,13 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
         {children}
       </ol>
     ),
-    li: ({ node, children, className, value, id }: MarkdownComponentProps<'li'>) => (
-      <li value={value} id={documentId(id)} className={joinClasses(className, changedBlockClass(node, lineChanges))}>
+    li: ({ node, children, className, value, id, dir }: MarkdownComponentProps<'li'>) => (
+      <li
+        value={value}
+        id={documentId(id)}
+        dir={dir}
+        className={joinClasses(className, changedBlockClass(node, lineChanges))}
+      >
         {prose(children)}
       </li>
     ),
@@ -893,7 +913,7 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
     // which would read as "unavailable" for a box that is neither.
     input: ({ className, checked, type }: MarkdownComponentProps<'input'>) =>
       type === 'checkbox' ? (
-        <Checkbox readOnly checked={checked === true} className={joinClasses(className, 'mr-2')} />
+        <Checkbox readOnly checked={checked === true} className={joinClasses(className, 'me-2')} />
       ) : null,
     img: ({ src, alt, className }: MarkdownComponentProps<'img'>) => (
       <MarkdownImage src={typeof src === 'string' ? src : ''} alt={alt ?? ''} className={className} />
@@ -909,13 +929,13 @@ function markdownComponents(options: MarkdownRenderOptions): Components {
     ),
     // GFM column alignment arrives as `style.textAlign` — the JSX runtime turns
     // the tree's `align` into a style — so the style is what has to reach the cell.
-    th: ({ children, className, style }: MarkdownComponentProps<'th'>) => (
-      <th scope="col" style={style} className={joinClasses(className, scale.th)}>
+    th: ({ children, className, style, dir }: MarkdownComponentProps<'th'>) => (
+      <th scope="col" dir={dir} style={style} className={joinClasses(className, scale.th)}>
         {children}
       </th>
     ),
-    td: ({ children, className, style }: MarkdownComponentProps<'td'>) => (
-      <td style={style} className={joinClasses(className, scale.td)}>
+    td: ({ children, className, style, dir }: MarkdownComponentProps<'td'>) => (
+      <td dir={dir} style={style} className={joinClasses(className, scale.td)}>
         {children}
       </td>
     ),
@@ -1018,7 +1038,9 @@ function MarkdownRenderer({
     <StreamingContext.Provider value={options.streaming ?? false}>
       <ReactMarkdown
         remarkPlugins={remarkPlugins}
-        rehypePlugins={kept ? [rehypeKeptTree(kept)] : keeps ? [rehypeKeepTree(passes, source)] : []}
+        rehypePlugins={
+          kept ? [rehypeKeptTree(kept)] : keeps ? [rehypeDirection, rehypeKeepTree(passes, source)] : [rehypeDirection]
+        }
         components={components}
         urlTransform={urlTransform}
       >

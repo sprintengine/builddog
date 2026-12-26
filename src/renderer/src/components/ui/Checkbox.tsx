@@ -93,7 +93,9 @@ export function Checkbox({
       htmlFor={readOnly ? undefined : inputId}
       className={[
         readOnly ? 'inline-flex align-middle' : 'flex',
-        'select-none items-center gap-2',
+        'group/checkbox select-none gap-2',
+        // The box stays on the label's first line when the label wraps.
+        label === undefined ? 'items-center' : 'items-start',
         size === 'body' ? 'text-body' : 'text-meta',
         disabled
           ? 'cursor-not-allowed text-[color:var(--text-disabled)]'
@@ -101,7 +103,12 @@ export function Checkbox({
         className ?? '',
       ].join(' ')}
     >
-      <span className="relative inline-flex size-icon-sm shrink-0 items-center justify-center">
+      <span
+        className={[
+          'relative inline-flex w-icon-sm shrink-0 items-center justify-center',
+          label === undefined ? 'h-icon-sm' : 'h-[1lh]',
+        ].join(' ')}
+      >
         <input
           ref={inputRef}
           id={inputId}
@@ -172,7 +179,12 @@ export function CheckboxBox({
         disabled ? 'opacity-45' : '',
         marked
           ? 'border-[color:var(--accent-primary)] bg-[color:var(--accent-primary)] text-[color:var(--text-on-accent)]'
-          : 'control-lift border-[color:var(--border-strong)] bg-[color:var(--composer-surface)]',
+          : [
+              'control-lift border-[color:var(--border-strong)] bg-[color:var(--composer-surface)]',
+              // The label is the hit target, so a pointer anywhere on it answers
+              // on the box.
+              disabled ? '' : 'group-hover/checkbox:border-[color:var(--text-muted)]',
+            ].join(' '),
       ].join(' ')}
     >
       {indeterminate ? (

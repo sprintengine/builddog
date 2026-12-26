@@ -9,18 +9,18 @@ that must complete or be abandoned. Extracted from the source product's
 
 Use a popover when the task is anchored to a control and light-dismiss is
 acceptable. Use a drawer when the person needs the page visible while they
-work. A modal that merely *shows* something — a preview, a detail — is a
+work. A modal that merely _shows_ something — a preview, a detail — is a
 drawer wearing a scrim.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Scrim | `.ds-modal-scrim` | yes — `overlay.scrim` at `z.modal`, centring the shell; a pointer-down on it closes |
-| Shell | `.ds-modal` | yes — `role="dialog"`, `aria-modal="true"`, `aria-labelledby` the title, `tabindex="-1"` |
+| Part   | Class              | Required                                                                                                                                                                                                                                                                                                                   |
+| ------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scrim  | `.ds-modal-scrim`  | yes — `overlay.scrim` at `z.modal`, centring the shell; a pointer-down on it closes                                                                                                                                                                                                                                        |
+| Shell  | `.ds-modal`        | yes — `role="dialog"`, `aria-modal="true"`, `aria-labelledby` the title, `tabindex="-1"`                                                                                                                                                                                                                                   |
 | Header | `.ds-modal-header` | yes — title `.ds-modal-title`, optional subtitle `.ds-modal-subtitle`, optional close button; optionally a leading mark `.ds-modal-leading` before the title, for a dialog that opens **on** an item (a skill, a plugin) so it is recognised by the same monogram or icon its row carried — a question has no leading mark |
-| Body | `.ds-modal-body` | no — a confirm with a self-explaining title needs none |
-| Footer | `.ds-modal-footer` | yes — the actions, right-aligned, built from `ds-button` |
+| Body   | `.ds-modal-body`   | no — a confirm with a self-explaining title needs none                                                                                                                                                                                                                                                                     |
+| Footer | `.ds-modal-footer` | yes — the actions, right-aligned, built from `ds-button`                                                                                                                                                                                                                                                                   |
 
 **Header, content, actions — separated by space.** No rule under the title and
 none above the buttons: the shell already draws its own edge, and it scrolls as
@@ -67,22 +67,22 @@ elevation are tokens; width is a content measure, and therefore a **named
 scale** rather than a token — a width is chosen for the content it holds, not
 composed against by other surfaces.
 
-| Axis | Value |
-|---|---|
-| Radius | `radius.shell` (12px) for a dialog-scale shell; `radius.overlay` (8px) for the popover family — anchored menus, flyouts, floating cards. Nothing between the two steps. |
-| Border | `color.border.subtle`, 1px |
+| Axis      | Value                                                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Radius    | `radius.shell` (12px) for a dialog-scale shell; `radius.overlay` (8px) for the popover family — anchored menus, flyouts, floating cards. Nothing between the two steps.   |
+| Border    | `color.border.subtle`, 1px                                                                                                                                                |
 | Elevation | `shadow.modal` for a shell, `shadow.popover` for the popover family, `shadow.drawer` for an edge-docked drawer. Every one of them per-theme; a shell is never shadowless. |
-| Inset | `space.3xl` (24px), the step the token's own metadata names as the modal inset |
+| Inset     | `space.3xl` (24px), the step the token's own metadata names as the modal inset                                                                                            |
 
 The width scale, capped at `95vw` throughout:
 
-| Step | Width | For |
-|---|---|---|
-| `confirm` | 460px | A question with two buttons — it should read in one line |
-| `standard` | 560px | The default: a short form, a list of options, a prompt |
-| `palette` | 600px | The command palette: a query over a long result list |
-| `wide` | 720px | A form needing two columns, or a list beside an editor |
-| `workbench` | 1040px | Panes, a rail, a flow the person works inside |
+| Step        | Width  | For                                                      |
+| ----------- | ------ | -------------------------------------------------------- |
+| `confirm`   | 460px  | A question with two buttons — it should read in one line |
+| `standard`  | 560px  | The default: a short form, a list of options, a prompt   |
+| `palette`   | 600px  | The command palette: a query over a long result list     |
+| `wide`      | 720px  | A form needing two columns, or a list beside an editor   |
+| `workbench` | 1040px | Panes, a rail, a flow the person works inside            |
 
 A dialog that wants a sixth width wants one of these five and a shorter
 sentence. The shipped scale is `OVERLAY_WIDTH_PX` in
@@ -130,12 +130,15 @@ empty required field shows no error; the disabled confirm button already says
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Closed | Not in the document |
-| Open | Scrim plus shell, immediately — a modal has **no entrance animation**: the three sanctioned motions are the switch thumb, hover/press, and a popover's entrance, and an interruption should not also perform one |
-| Scrolled | The shell scrolls as one piece at `max-height: 92vh`; header and footer scroll with it |
-| Pending (confirm) | Actions disabled, close paths suppressed |
+| State                 | Treatment                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Closed                | Not in the document                                                                                                                  |
+| Open                  | The scrim fades in and the shell rises into place at `motion.duration.normal`. Focus moves in at once and does not wait for it       |
+| Closing               | Scrim and shell fade out over `motion.duration.fast`. The dialog itself is gone at once, so a key or a press reaches the page behind |
+| Reduced motion        | It appears and goes in one frame                                                                                                     |
+| Scrolled              | The shell scrolls as one piece at `max-height: 92vh`; header and footer scroll with it                                               |
+| Long title, long path | The title is cut and shown whole on hover; the line under it wraps anywhere                                                          |
+| Pending (confirm)     | Actions disabled, close paths suppressed                                                                                             |
 
 ## Usage
 

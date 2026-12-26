@@ -379,7 +379,7 @@ test('AgentChatView', async () => {
   assert.match(readinessLabel({ kind: 'provider-unavailable', providerId: 'p' }), /isn’t installed/)
   assert.match(
     readinessLabel({ kind: 'provider-unavailable', providerId: 'acp-tiny-agent' }),
-    /Tiny was removed from this computer.*Settings, under Agents/,
+    /Tiny was removed from this computer.*Settings › Agents/,
   )
   // One that was renamed takes this chat's id again only under the name that it was first added with.
   rememberCustomAgentNames([{ id: 'acp-tiny', name: 'Work helper' }])
@@ -1696,13 +1696,13 @@ test('AgentChatView', async () => {
   )
   assert.match(
     chatViewSource,
-    /takePickedFilesRef\.current = \(files\) =>\s+filesEnabled \? takeFiles\(sortFiles\(files, fileSorting\)\) : void attachFiles\(files\)/,
+    /takePickedFilesRef\.current = \(files\) =>\s+filesEnabled \|\| uploadsEnabled \? takeFiles\(sortFiles\(files, fileSorting\)\) : void trackAttaching\(attachFiles\(files\)\)/,
     'a picked file is taken as a drop of it is, and attaches through attachFiles where only images do',
   )
   assert.match(
     // The element, not the handle's type (`useRef<ComposerPlusMenuHandle>`).
     chatViewSource.slice(chatViewSource.search(/<ComposerPlusMenu\s/)),
-    /^[\s\S]{0,200}?onAttach=\{imagesEnabled \|\| filesEnabled \? openFilePicker : undefined\}/,
+    /^[\s\S]{0,200}?onAttach=\{attachEnabled \? openFilePicker : undefined\}/,
     'the "+" offers Attach files where the chat reads images or takes files by path',
   )
   assert.ok(
@@ -1721,7 +1721,7 @@ test('AgentChatView', async () => {
   )
   assert.match(
     chatViewSource,
-    /\} = queueComposerDraft\(draft\.trim\(\), attachments, draftMetadata\)[^}]*?setActionError\(queuedDropNotice\(dropped\)\)/,
+    /\} = queueComposerDraft\(trimMessageText\(draft\), attachments, draftMetadata\)[^}]*?setActionError\(queuedDropNotice\(dropped\)\)/,
     'a queued message that hit the cap tells the user, instead of trimming in silence',
   )
 

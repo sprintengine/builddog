@@ -144,9 +144,9 @@ test('a popped-out tab, selected, shows the placeholder instead of its body', as
   const panel = container.querySelector('#pane-ws-popped-panel-away')
   assert.ok(panel, 'the selected tab still has its panel')
   assert.equal(panel.querySelector('[data-terminal-body]'), null, 'its body is not mounted here')
-  assert.match(panel.textContent ?? '', /Shown in a separate window/)
+  assert.match(panel.textContent ?? '', /Terminal.*open in a window of its own/)
   const labels = [...panel.querySelectorAll('button')].map((button) => button.textContent?.trim())
-  assert.deepEqual(labels, ['Show window', 'Bring back'])
+  assert.deepEqual(labels, ['Bring window to front', 'Show it here'])
   // The docked terminal behind it keeps its retained layer, as ever.
   assert.ok(container.querySelector('[data-terminal-body="term-docked"]'))
 })
@@ -157,7 +157,27 @@ test('a popped-out tab behind another keeps no layer at all', async () => {
   assert.equal(container.querySelector('[data-terminal-body="term-away"]'), null)
 })
 
-test('"Bring back" docks the tab into the pane, on screen', async () => {
+test('a diff in its own window says which file it shows, and can be closed from here', async () => {
+  const container = await renderBody(
+    [
+      {
+        id: 'diff-1',
+        kind: 'diff',
+        poppedOut: 'pop-1',
+        diff: { focusPath: '/Users/dev/app/src/tokens.ts', focusKind: null },
+      } as WorkspacePaneTab,
+    ],
+    'diff-1',
+  )
+  const panel = container.querySelector('#pane-ws-popped-panel-diff-1')
+  assert.match(panel?.textContent ?? '', /Changes to tokens\.ts/)
+  assert.deepEqual(
+    [...(panel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
+    ['Bring window to front', 'Close it'],
+  )
+})
+
+test('"Show it here" docks the tab into the pane, on screen', async () => {
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   useWorkspaceStore.setState({
     ...windowViewsOf([
@@ -170,7 +190,7 @@ test('"Bring back" docks the tab into the pane, on screen', async () => {
     ] as SeedRecord[]),
   })
   const container = await renderBody(POPPED, 'away')
-  const bringBack = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Bring back')
+  const bringBack = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Show it here')
   assert.ok(bringBack)
   await act(async () => {
     bringBack.click()

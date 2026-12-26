@@ -11,9 +11,9 @@ loading. Reach for this when the work has stages and the stages matter.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Bar | `.ds-stacked-progress` | yes — a 4px row of segments with a `space.3xs` gap |
+| Part    | Class                                             | Required                                                            |
+| ------- | ------------------------------------------------- | ------------------------------------------------------------------- |
+| Bar     | `.ds-stacked-progress`                            | yes — a 4px row of segments with a `space.3xs` gap                  |
 | Segment | `.ds-stacked-progress-segment` + a stage modifier | one per stage with a count above zero, or one per item in `--cells` |
 
 A segment's share is its count, set as `--ds-stacked-progress-count` on the
@@ -41,12 +41,12 @@ them too.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Still |
-| `--live` | The in-progress share breathes (`motion.duration.progress-pulse`) while the work runs: the one motion the bar has, meaning alive right now |
-| Reduced motion | `--live` is still |
-| Empty | No items: the consumer draws nothing rather than an empty track |
+| State          | Treatment                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rest           | Still                                                                                                                                      |
+| `--live`       | The in-progress share breathes (`motion.duration.progress-pulse`) while the work runs: the one motion the bar has, meaning alive right now |
+| Reduced motion | `--live` is still                                                                                                                          |
+| Empty          | No items: the consumer draws nothing rather than an empty track                                                                            |
 
 ## Usage
 

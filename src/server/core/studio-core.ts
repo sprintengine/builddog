@@ -187,6 +187,7 @@ import { openDataDirDatabase, takeDataDir } from './take-data-dir'
 import { chatKey } from '../db/chat-logs'
 import { sweepDataFolder } from './data-folder-sweep'
 import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoChatMoveStatements } from './chat-moves'
+import { startChatSearchFill } from '../db/chat-search'
 import { createFreeSpaceReclaimer } from '../db/free-space'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
@@ -244,6 +245,7 @@ import { sessionsMoveFor } from '../agent-setup-import/session-copy'
 import { STUDIO_DATABASE_FILENAME } from '../db/database'
 import { workspaceLastActiveAt } from '../../shared/workspace-lifecycle'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/public'
+import { trimMessageText } from '../../shared/conversation/messageText'
 
 // The client id that a switch of a long-lived agent's model is sent under.
 const RESIDENTS_CLIENT_ID = 'studio-residents'
@@ -1179,6 +1181,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // deleted now, and what an earlier run did not get to.
   const freeSpace = createFreeSpaceReclaimer(database, log('Data folder'))
   freeSpace.soon()
+  const searchFill = startChatSearchFill(database, log('Data folder'))
   workspaceSyncService.subscribeEvents((event) => {
     if (event.type === 'workspace.removed') freeSpace.soon()
   })
@@ -2140,7 +2143,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     withdraw: (id: string, text: string) => {
       // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
       const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
-      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
+      if (waiting?.queued && waiting.text === trimMessageText(text)) scheduledMessages.update({ kind: 'delete', id })
     },
   }
 
@@ -2552,6 +2555,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Last, once every store has written: its close checkpoints the WAL.
     stopKeepingApprovals()
     freeSpace.stop()
+    searchFill.stop()
     await database.close().catch(() => undefined)
     dataDirLock?.release()
   }

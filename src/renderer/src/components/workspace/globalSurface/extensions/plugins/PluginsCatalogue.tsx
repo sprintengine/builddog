@@ -74,7 +74,7 @@ import { extensionIconProps, pluginArtwork, sourceArtwork, type ExtensionArtwork
 import type { CatalogueCount } from '../catalogue/catalogueTabs'
 import { searchAcrossSources } from '../catalogue/catalogueSearch'
 import { useGitHubTokenConfigured } from '../catalogue/useGitHubToken'
-import { PluginDetailPane } from './PluginDetailPane'
+import { PluginDetailPane, pressedIn } from './PluginDetailPane'
 import {
   countPluginUpdates,
   derivePluginInstallAvailability,
@@ -83,10 +83,11 @@ import {
   summarizePluginInstall,
   type PluginListItem,
 } from './pluginsSurfaceModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
 import { copy } from '../../../../../../../shared/copy'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 const words = copy.workspace.globalSurface.extensions.plugins.pluginsCatalogue
 
@@ -246,7 +247,18 @@ export function PluginsCatalogue({
     has: hasPlugin,
     onOpen: (sourceId, pluginId) => openPluginRow(sourceId, pluginId),
   })
-  const { activeSource, scan, searching, sourceById, readyScan, report, setReport, busy: busyItem, act } = catalogue
+  const {
+    activeSource,
+    scan,
+    searching,
+    sourceById,
+    readyScan,
+    report,
+    setReport,
+    busy: busyItem,
+    act,
+    remove,
+  } = catalogue
   const isApp = activeSource?.id === STUDIO_SKILL_SOURCE_ID
   // Null until the answer lands, and the status line holds its tongue until
   // then rather than telling somebody to add a token they already added.
@@ -261,12 +273,15 @@ export function PluginsCatalogue({
       try {
         const result = await agentSkillsApi.skillsScanLinkedPlugin({ sourceId: source.id, pluginId: plugin.id })
         if (!result.ok) {
-          setReadError({ pluginId: plugin.id, message: result.message })
+          setReadError({
+            pluginId: plugin.id,
+            message: plainReason(extensionsFailed.couldNotReadPlugin, result.message),
+          })
           return
         }
         sources.applySync(result.source, result.scan)
       } catch (error) {
-        setReadError({ pluginId: plugin.id, message: errorMessage(error) })
+        setReadError({ pluginId: plugin.id, message: plainReason(extensionsFailed.couldNotReadPlugin, error) })
       } finally {
         setReading((current) => (current === plugin.id ? null : current))
       }
@@ -308,9 +323,9 @@ export function PluginsCatalogue({
     source: SkillSource,
     plugin: ScannedPlugin,
     selection: { skillIds?: string[]; mcpServerIds?: string[] },
-    busyKey: string,
+    control: string,
   ): Promise<void> =>
-    actInWorkspace(source, busyKey, async (workspaceRoot) => {
+    actInWorkspace(source, pressedIn(plugin.id, control), async (workspaceRoot) => {
       const result = await agentSkillsApi.skillsInstallPlugin({
         sourceId: source.id,
         pluginId: plugin.id,
@@ -325,9 +340,15 @@ export function PluginsCatalogue({
       return { ok: true, text: summarizePluginInstall(result), tone: result.warnings.length > 0 ? 'warn' : 'info' }
     })
 
-  const uninstallPlugin = (source: SkillSource, record: InstalledPluginRecord): Promise<void> =>
-    actInWorkspace(source, 'plugin', async (workspaceRoot) => {
-      const { sourceId, pluginId, pluginName } = record
+  const uninstallPlugin = async (source: SkillSource, record: InstalledPluginRecord): Promise<void> => {
+    if (!workspaceRoot) return
+    const { sourceId, pluginId, pluginName } = record
+    const question = {
+      title: words.removePluginTitle(pluginName),
+      body: words.removePluginBody(record.skillDirNames.length, record.mcpServerIds.length),
+      failed: words.couldNotRemovePlugin(pluginName),
+    }
+    await remove(source.id, question, async () => {
       const result = await agentSkillsApi.skillsUninstallPlugin({ sourceId, pluginId, workspaceRoot })
       if (!result.ok) return result
       if (result.mcpServerIds.length > 0) onRemoveMcpServers(result.mcpServerIds)
@@ -339,9 +360,10 @@ export function PluginsCatalogue({
         tone: result.warnings.length > 0 ? 'warn' : 'info',
       }
     })
+  }
 
-  const removePluginSkill = (source: SkillSource, skillId: string): Promise<void> =>
-    actInWorkspace(source, `skill:${skillId}`, async (workspaceRoot) => {
+  const removePluginSkill = (source: SkillSource, pluginId: string, skillId: string): Promise<void> =>
+    actInWorkspace(source, pressedIn(pluginId, `skill:${skillId}`), async (workspaceRoot) => {
       const dirName = skillDirName(skillId)
       const result = await agentSkillsApi.skillsUninstall({ workspaceRoot, dirName })
       return result.ok ? { ok: true, text: words.removed(dirName) } : result
@@ -349,10 +371,11 @@ export function PluginsCatalogue({
 
   const removePluginMcp = (
     source: SkillSource,
+    openPluginId: string,
     record: InstalledPluginRecord | null,
     mcpServerId: string,
   ): Promise<void> =>
-    actInWorkspace(source, `mcp:${mcpServerId}`, async (workspaceRoot) => {
+    actInWorkspace(source, pressedIn(openPluginId, `mcp:${mcpServerId}`), async (workspaceRoot) => {
       let removed = [mcpServerId]
       if (record) {
         const { sourceId, pluginId } = record
@@ -657,9 +680,9 @@ export function PluginsCatalogue({
             icon={<ExtensionIcon name={server.name} size={ROW_ICON_SIZE} />}
             name={server.name}
             summary={server.description || server.command || server.url || server.id}
-            chips={[words.mCPServer, words.installed]}
+            chips={[words.mCPServer]}
             actions={
-              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.added}</span>
+              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.installed}</span>
             }
           />
         )
@@ -695,10 +718,11 @@ export function PluginsCatalogue({
               ? words.runsFromThePluginsOwnDirectory(server.declaredBy)
               : server.description || server.declaredIn
           }
-          chips={needsPlugin ? [words.mCPServer, words.partOfAPlugin] : [words.mCPServer]}
+          // Under a search the rows of every kind are in one list, so a server says that it is one.
+          chips={[...(searching ? [words.mCPServer] : []), ...(needsPlugin ? [words.partOfAPlugin] : [])]}
           actions={
             installed ? (
-              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.added}</span>
+              <span className="pr-1 text-meta font-medium text-[color:var(--accent-primary)]">{words.installed}</span>
             ) : needsPlugin ? (
               server.declaredBy ? (
                 <GhostButton
@@ -715,16 +739,16 @@ export function PluginsCatalogue({
                 size="sm"
                 onClick={() => rowSource && rowScan && addScannedServer(rowSource, rowScan, server)}
                 className="border border-[color:var(--border-default)]"
-                aria-label={words.add(server.name)}
+                aria-label={words.install(server.name)}
               >
-                {words.add2}
+                {words.install2}
               </GhostButton>
             )
           }
         />
       )
     },
-    [addScannedServer, artworkByPlugin, connectors, openPluginRow, openRow, readyScan, sourceById],
+    [addScannedServer, artworkByPlugin, connectors, openPluginRow, openRow, readyScan, searching, sourceById],
   )
 
   // ── What a row opens ───────────────────────────────────────────────────────
@@ -771,20 +795,13 @@ export function PluginsCatalogue({
       onInstallSkill={(skillId) =>
         void installPluginItems(openSource, openPlugin, { skillIds: [skillId] }, `skill:${skillId}`)
       }
-      onRemoveSkill={(skillId) => void removePluginSkill(openSource, skillId)}
+      onRemoveSkill={(skillId) => void removePluginSkill(openSource, openPlugin.id, skillId)}
       onInstallMcp={(serverId) =>
         void installPluginItems(openSource, openPlugin, { mcpServerIds: [serverId] }, `mcp:${serverId}`)
       }
-      onRemoveMcp={(serverId) => void removePluginMcp(openSource, openInstallRecord, serverId)}
-      onConnect={() =>
-        void installPluginItems(
-          openSource,
-          openPlugin,
-          { mcpServerIds: openPlugin.components.mcpServers.map((server) => server.id) },
-          'connect',
-        )
-      }
-      notice={report?.sourceId === openSource.id ? report : null}
+      onRemoveMcp={(serverId) => void removePluginMcp(openSource, openPlugin.id, openInstallRecord, serverId)}
+      onInstall={(selection) => void installPluginItems(openSource, openPlugin, selection, 'install')}
+      report={report?.sourceId === openSource.id ? report : null}
       onUpdateInstalled={() => {
         if (!openInstallRecord) return
         const skillIds = openPlugin.components.skills

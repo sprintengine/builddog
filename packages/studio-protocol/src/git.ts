@@ -31,6 +31,7 @@ import type {
   GitResetMode,
   GitStashListSnapshot,
   GitStatusSnapshot,
+  GitWorkingChat,
   GitWorktreeListSnapshot,
   GitWorktreeOperationResult,
   HostGhStatus,
@@ -70,6 +71,7 @@ import type {
 // nothing a client sends reaches git as an option.
 
 type Repo = { repoRoot: string }
+type Stoppable = Repo & { actionId?: string }
 type Unknown = 'not_found'
 type Read<P, R> = { params: P; result: R; errors: Unknown }
 type Write<P, R> = { params: Commanded<P>; result: R; errors: Unknown }
@@ -98,12 +100,22 @@ export type StudioGitMethodMap = {
   /** `git diff` of these paths as text, staged with `cached`. */
   'git.createPatch': Read<Repo & { paths: string[]; cached?: boolean }, GitPatchResult>
 
+  /**
+   * The chats whose agent is working in this checkout now, by name: what is
+   * asked about before a branch switch or a pull moves the files under them.
+   */
+  'git.workingChats': Read<Repo, { chats: GitWorkingChat[] }>
+
   'git.stage': Write<Repo & { paths: string[] }, GitCommandResult>
   'git.unstage': Write<Repo & { paths: string[] }, GitCommandResult>
   'git.stageHunk': Write<{ ref: GitHunkRef }, GitCommandResult>
   'git.unstageHunk': Write<{ ref: GitHunkRef }, GitCommandResult>
   'git.commit': Write<Repo & { message: string }, GitCommandResult>
-  'git.resolveConflict': Write<Repo & { path: string; content: string }, GitCommandResult>
+  /**
+   * `replaces`: the file's text as the window last read or saved it. A file that holds
+   * something else by now is left alone, and the answer's `failureStep` is `reload`.
+   */
+  'git.resolveConflict': Write<Repo & { path: string; content: string; replaces?: string }, GitCommandResult>
   'git.stashPush': Write<Repo & { message: string; includeUntracked?: boolean }, GitCommandResult>
   'git.setActiveChangelist': Write<Repo & { id: string }, { changelists: Changelist[] }>
   'git.createChangelist': Write<
@@ -116,10 +128,18 @@ export type StudioGitMethodMap = {
 
   /** Throws away these paths' changes in the working tree. */
   'git.revertPaths': Write<Repo & { paths: string[] }, GitCommandResult>
-  'git.push': Write<Repo, GitCommandResult>
-  'git.fetch': Write<Repo, GitCommandResult>
-  'git.pullWithStash': Write<Repo, GitCommandResult>
-  'git.switchBranch': Write<Repo & { branch: string }, GitCommandResult>
+  /** `actionId` names it for `git.stopAction`, as it does for a fetch and a pull. */
+  'git.push': Write<Stoppable, GitCommandResult>
+  'git.fetch': Write<Stoppable, GitCommandResult>
+  'git.pullWithStash': Write<Stoppable, GitCommandResult>
+  /**
+   * Ends a push, fetch or pull that is under way. `stopping` is false when it
+   * can no longer be stopped: it has finished, or a pull has begun to change
+   * files, which it is let finish.
+   */
+  'git.stopAction': Write<Repo & { actionId: string }, { stopping: boolean }>
+  /** `create`: the branch is new, and starts from what is checked out; uncommitted work comes along. */
+  'git.switchBranch': Write<Repo & { branch: string; create?: boolean }, GitCommandResult>
   'git.mergeRef': Write<Repo & { ref: string }, GitCommandResult>
   'git.rebase': Write<Repo & { onto: string }, GitCommandResult>
   'git.cherryPick': Write<Repo & { commit: string }, GitCommandResult>
@@ -285,6 +305,8 @@ const owners = (reason: string, scope: StudioScope = 'files:write', mutation = t
   ({ ...held(scope, mutation), owner: reason }) as const
 
 const repo = shaped<Repo>({ repoRoot: REPO })
+const ACTION = [id, '"actionId" names a push, fetch or pull.'] as const
+const stoppable = shaped<Stoppable>({ repoRoot: REPO, actionId: [...ACTION, 'optional'] })
 
 export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.status': { ...reading, params: repo },
@@ -346,7 +368,14 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.commit': { ...writing, params: commanded(shaped({ repoRoot: REPO, message: MESSAGE })) },
   'git.resolveConflict': {
     ...writing,
-    params: commanded(shaped({ repoRoot: REPO, path: PATH, content: [text, '"content" is the resolved file.'] })),
+    params: commanded(
+      shaped({
+        repoRoot: REPO,
+        path: PATH,
+        content: [text, '"content" is the resolved file.'],
+        replaces: [text, '"replaces" is the file as it was read.', 'optional'],
+      }),
+    ),
   },
   'git.stashPush': {
     ...writing,
@@ -385,11 +414,18 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.deleteChangelist': { ...writing, params: commanded(shaped({ repoRoot: REPO, id: LIST_ID })) },
   'git.moveChangelistPaths': { ...writing, params: commanded(shaped({ repoRoot: REPO, id: LIST_ID, paths: PATHS })) },
 
+  'git.workingChats': { ...owners(MOVES_WORK, 'files:read', false), params: repo },
   'git.revertPaths': { ...owners(MOVES_WORK), params: commanded(shaped({ repoRoot: REPO, paths: PATHS })) },
-  'git.push': { ...owners(USES_REMOTE), params: commanded(repo) },
-  'git.fetch': { ...owners(USES_REMOTE), params: commanded(repo) },
-  'git.pullWithStash': { ...owners(USES_REMOTE), params: commanded(repo) },
-  'git.switchBranch': { ...owners(MOVES_WORK), params: commanded(shaped({ repoRoot: REPO, branch: BRANCH })) },
+  'git.push': { ...owners(USES_REMOTE), params: commanded(stoppable) },
+  'git.fetch': { ...owners(USES_REMOTE), params: commanded(stoppable) },
+  'git.pullWithStash': { ...owners(USES_REMOTE), params: commanded(stoppable) },
+  'git.stopAction': { ...owners(USES_REMOTE), params: commanded(shaped({ repoRoot: REPO, actionId: ACTION })) },
+  'git.switchBranch': {
+    ...owners(MOVES_WORK),
+    params: commanded(
+      shaped({ repoRoot: REPO, branch: BRANCH, create: [boolean, '"create" is true or false.', 'optional'] }),
+    ),
+  },
   'git.mergeRef': {
     ...owners(MOVES_WORK),
     params: commanded(shaped({ repoRoot: REPO, ref: [gitRef, '"ref" is a ref.'] })),

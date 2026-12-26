@@ -14,7 +14,8 @@ import { useRelativeNow } from '../../hooks/useRelativeNow'
 import CliIcon from '../CliIcon'
 import { askUsageLimits } from '../../store/usageLimitsStore'
 import { usageReadingAge, useUsageLimitsState } from '../panels/agentChat/usageLimits'
-import { EmptyState } from '../ui'
+import { UsageGlyph } from '../AppIcons'
+import { EmptyState, Heading } from '../ui'
 import { Meter } from '../ui/Meter'
 import { copy } from '../../../../shared/copy'
 
@@ -42,6 +43,7 @@ export function UsageLimitsView(): JSX.Element {
   if (snapshots.length === 0) {
     return (
       <EmptyState
+        glyph={<UsageGlyph className="icon-lg" />}
         title={copy.usage.usageLimitsView.noUsageLimitsReportedYet}
         body={copy.usage.usageLimitsView.theyAppearAfterASubscription}
       />
@@ -64,10 +66,10 @@ function LimitsProvider({ snapshot, now }: { snapshot: UsageLimitSnapshot; now: 
     <section aria-labelledby={headingId} className="flex flex-col gap-3" data-usage-provider={snapshot.provider}>
       <div className="flex items-center gap-2">
         <CliIcon cli={snapshot.provider === 'claude' ? 'claude-code' : 'codex'} className="icon-md" />
-        <h3 id={headingId} className="m-0 text-heading font-medium text-[color:var(--text-strong)]">
+        <Heading step="section" id={headingId}>
           {usageProviderLabel(snapshot.provider)}
           {plan ? <span className="font-normal text-[color:var(--text-subtle)]"> · {plan}</span> : null}
-        </h3>
+        </Heading>
         {age ? <span className="ml-auto text-meta text-[color:var(--text-subtle)]">{age}</span> : null}
       </div>
       <ul className="m-0 flex list-none flex-col p-0">

@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react'
 
 import type { LocalServer } from '../../../../../../shared/browser'
 import { showToast } from '../../../../store/toastStore'
+import { copyToClipboardWithToast } from '../../../../utils/copyToClipboardWithToast'
 import { useWindowActive } from '../../../../utils/windowActivity'
-import { EmptyState, IconButton, RowButton } from '../../../ui'
+import { EmptyState, IconButton, RowButton, Heading } from '../../../ui'
 import { useTailnetShares } from './useTailnetShares'
+import { BrowserGlyph } from '../paneKinds'
 import { StrokeGlyph } from './StrokeGlyph'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
@@ -84,6 +86,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
     return (
       <div className="h-full bg-[color:var(--bg-surface)]">
         <EmptyState
+          glyph={<BrowserGlyph className="icon-lg" />}
           title={appCopy.workspace.pane.browser.browserStartPage.nothingToOpenYet}
           body={appCopy.workspace.pane.browser.browserStartPage.enterAURLAboveOr}
         />
@@ -96,9 +99,9 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
       {hasServers ? (
         <section aria-label={appCopy.workspace.pane.browser.browserStartPage.localServers} className="mb-2">
           {showHeadings ? (
-            <h3 className="px-3 pb-1 text-micro font-medium text-[color:var(--text-subtle)]">
-              {appCopy.workspace.pane.browser.browserStartPage.localServers}
-            </h3>
+            <div className="px-3 pb-1">
+              <Heading step="group">{appCopy.workspace.pane.browser.browserStartPage.localServers}</Heading>
+            </div>
           ) : null}
           {servers!.map((server) => {
             const sharedUrl = shares.urlFor(server.port)
@@ -140,13 +143,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
                     <IconButton
                       size="3xs"
                       aria-label={appCopy.workspace.pane.browser.browserStartPage.copyTheTailnetLinkFor(server.port)}
-                      onClick={() => {
-                        void navigator.clipboard.writeText(sharedUrl)
-                        showToast({
-                          tone: 'good',
-                          title: appCopy.workspace.pane.browser.browserStartPage.tailnetLinkCopied,
-                        })
-                      }}
+                      onClick={() => void copyToClipboardWithToast(sharedUrl)}
                     >
                       <StrokeGlyph d={COPY} />
                     </IconButton>
@@ -207,9 +204,9 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
       {hasRecent ? (
         <section aria-label={appCopy.workspace.pane.browser.browserStartPage.recent}>
           {showHeadings ? (
-            <h3 className="px-3 pb-1 text-micro font-medium text-[color:var(--text-subtle)]">
-              {appCopy.workspace.pane.browser.browserStartPage.recent}
-            </h3>
+            <div className="px-3 pb-1">
+              <Heading step="group">{appCopy.workspace.pane.browser.browserStartPage.recent}</Heading>
+            </div>
           ) : null}
           {recentUrls.map((url) => (
             <RowButton key={url} density="nav" onClick={() => onOpen(url)}>

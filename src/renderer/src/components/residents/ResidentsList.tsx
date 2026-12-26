@@ -126,6 +126,14 @@ export function ResidentsList({
             {words.edit}
           </MenuItem>
           <MenuItem
+            onClick={() => {
+              setMenu(null)
+              go({ kind: 'resident', route: menu.desktop.target.route, id: menu.resident.id, routines: true })
+            }}
+          >
+            {words.routines}
+          </MenuItem>
+          <MenuItem
             variant="danger"
             onClick={() => {
               setMenu(null)

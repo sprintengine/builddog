@@ -81,10 +81,22 @@ export function jumpToLatest(input: {
   newReplies: number;
   /** A question waits at the end, which the control then says. */
   questionWaiting: boolean;
+  /** The messages that wait to go, which are folded away while the reader is up the chat. */
+  waiting?: number;
+  /** How many of them were refused, which is never folded away unsaid. */
+  notSent?: number;
 }): { label: string; accessibilityLabel: string } | null {
   if (!input.away || !input.landed || !input.scrollable) return null;
   if (input.questionWaiting) {
     const label = copy.phone.conversations.jumpToLatest.questionWaiting;
+    return { label, accessibilityLabel: copy.phone.conversations.jumpToLatest.jumpToLatest2(label) };
+  }
+  if (input.notSent) {
+    const label = copy.phone.conversations.jumpToLatest.notSent(input.notSent);
+    return { label, accessibilityLabel: copy.phone.conversations.jumpToLatest.jumpToLatest2(label) };
+  }
+  if (input.newReplies <= 0 && input.waiting) {
+    const label = copy.phone.conversations.jumpToLatest.waitingToSend(input.waiting);
     return { label, accessibilityLabel: copy.phone.conversations.jumpToLatest.jumpToLatest2(label) };
   }
   if (input.newReplies <= 0) return { label: copy.phone.conversations.jumpToLatest.jumpToLatest, accessibilityLabel: copy.phone.conversations.jumpToLatest.jumpToLatest };

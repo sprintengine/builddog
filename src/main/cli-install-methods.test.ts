@@ -37,6 +37,6 @@ test.skipIf(process.platform === 'win32')(
   'an npm install method is available to a person with no Node, through the npm that the app brings',
   async () => {
     const npm = (await cliInstallMethods('codex')).find((method) => method.commandPreview.includes('npm'))
-    assert.deepEqual([npm?.available, npm?.unavailableReason], [true, null])
+    assert.deepEqual([npm?.available, npm?.needs], [true, null])
   },
 )

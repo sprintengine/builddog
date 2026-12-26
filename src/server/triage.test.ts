@@ -117,7 +117,7 @@ test('pair and mcp-token say why they cannot reach the server, and name one runn
   const withoutWeb = noWebListener('mcp-token', '/srv/studio', holder('server'))
   assert.match(withoutWeb, /\(pid 4242\) was started without --web/u)
   assert.match(withoutWeb, /start it again with: studio-server serve --web/u)
-  assert.match(noWebListener('mcp-token', '/srv/studio', holder('desktop')), /desktop app .*Settings > MCPs/u)
+  assert.match(noWebListener('mcp-token', '/srv/studio', holder('desktop')), /desktop app .*Settings › MCPs/u)
   assert.match(
     noWebListener('pair', '/srv/studio', holder('server')),
     /studio-server pair asks the server's web listener/u,

@@ -1,4 +1,4 @@
-import { formatTimeOfDay } from './clockFormat'
+import { formatDay, formatTimeOfDay } from './clockFormat'
 import { copy } from '../../../shared/copy'
 
 // Snooze: "not now, ask me again at <time>" (owner ruling, 2026-09-10).
@@ -45,6 +45,9 @@ const MORNING_HOUR = 9
 
 export type SnoozePresetId = 'hour' | 'three-hours' | 'evening' | 'tomorrow' | 'next-week'
 
+/** The command that snoozes the chat in front until a wake time on offer: `chat.snooze.tomorrow`. */
+export const SNOOZE_COMMAND_PREFIX = 'chat.snooze.'
+
 /** A chat menu's snooze: one of the wake times on offer, or a time of the person's own. */
 export type SnoozeAction = `snooze:${SnoozePresetId | number}`
 
@@ -80,7 +83,7 @@ function timeOfDayLabel(at: number): string {
 }
 
 function weekdayLabel(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, { weekday: 'short' })
+  return formatDay(at, { weekday: 'short' })
 }
 
 /** The given clock hour on `base`'s own calendar day, at the top of the hour. */

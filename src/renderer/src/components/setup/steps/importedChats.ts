@@ -1,4 +1,5 @@
 import { copy } from '../../../../../shared/copy'
+import { formatDay } from '../../../utils/clockFormat'
 
 // When a folder that the import scan found was last used, as the projects
 // step of first-run setup says it. The scan and the import themselves are the
@@ -19,11 +20,11 @@ export function lastUsedPhrase(at: number, now: number): string {
   if (at >= dayStart(now)) return words.lastUsedToday
   if (at >= dayStart(now, 1)) return words.lastUsedYesterday
   const date = new Date(at)
-  if (at >= dayStart(now, 6)) return words.lastUsedOnDay(date.toLocaleDateString(undefined, { weekday: 'long' }))
+  if (at >= dayStart(now, 6)) return words.lastUsedOnDay(formatDay(date, { weekday: 'long' }))
   const yearAgo = new Date(now)
   yearAgo.setMonth(yearAgo.getMonth() - 11, 1)
-  const month = date.toLocaleDateString(
-    undefined,
+  const month = formatDay(
+    date,
     at >= dayStart(yearAgo.getTime()) ? { month: 'long' } : { month: 'long', year: 'numeric' },
   )
   return words.lastUsedInMonth(month)

@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 
 import { chooseDesktopAgentSetup, readDesktopAgentSetup } from "../../api/desktopReads";
 import type { MobileSession } from "../../api/types";
-import { SettingsCard, SettingsChoice, SettingsNote } from "../../components/SettingsRow";
+import { SettingsCard, SettingsGroupLabel, SettingsChoice, SettingsNote } from "../../components/SettingsRow";
 import { space } from "../../theme/tokens";
 import { AGENT_SETUP_MODES, type AgentSetupMode } from "../../../../packages/studio-protocol/src/public";
 import { useDesktopAnswer } from "./useDesktopAnswer";
@@ -24,19 +24,23 @@ const WORDS: Record<AgentSetupMode, { label: string; sub: string }> = {
 export function DesktopAgentSetup({ session }: { session: MobileSession }) {
   const { target, answer, setAnswer, read } = useDesktopAnswer(session, readDesktopAgentSetup, POLL_MS);
   const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState<AgentSetupMode | null>(null);
 
   if (!answer) return null;
   const choose = (setup: AgentSetupMode) => {
-    if (!answer.canChoose || setup === answer.setup) return;
+    if (!answer.canChoose || saving || setup === answer.setup) return;
     setNotice(null);
+    setSaving(setup);
     setAnswer({ ...answer, setup });
     void chooseDesktopAgentSetup(target, setup).then((chosen) => {
-      if (!chosen.ok) setNotice(copy.settings.agentSetupChoice.couldNotChoose(chosen.message ?? ""));
+      setSaving(null);
+      if (!chosen.ok) setNotice(copy.settings.agentSetupChoice.couldNotChooseWhy(chosen.message ?? ""));
       void read();
     });
   };
   return (
     <View accessibilityLabel={copy.settings.agentSetupChoice.whichSetup} accessibilityRole="radiogroup" style={styles.section}>
+      <SettingsGroupLabel>{copy.settings.agentSetupChoice.whichSetup}</SettingsGroupLabel>
       <SettingsCard>
         {AGENT_SETUP_MODES.map((setup) => (
           <SettingsChoice
@@ -45,6 +49,7 @@ export function DesktopAgentSetup({ session }: { session: MobileSession }) {
             key={setup}
             label={WORDS[setup].label}
             onPress={() => choose(setup)}
+            saving={saving === setup}
             selected={answer.setup === setup}
             sub={WORDS[setup].sub}
           />

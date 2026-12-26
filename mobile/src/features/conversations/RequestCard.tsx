@@ -1,16 +1,21 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { ConversationCommand, ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import { CircleButton } from "../../components/CircleButton";
-import { ChevronIcon, iconSize } from "../../components/glyphs";
+import { CheckIcon, ChevronIcon, iconSize } from "../../components/glyphs";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import { SourceBlock } from "../../components/document/SourceBlock";
+import { haptics } from "../../components/haptics";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { hitTargetMin, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import type { ReplyFiles } from "../../components/document/replyFiles";
 import { questionAnswers, questionStep } from "./questionStepLogic";
+import { keepRequestDraft, requestDraft, requestDraftSent } from "./requestDrafts";
 import { recordValue, stringValue } from "./conversationLogic";
+import { DisclosureLine } from "./conversationParts";
+import { requestFacts, requestTool } from "./requestFacts";
 import type { PendingRequest } from "../../../../packages/conversation-timeline/src/public";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
@@ -62,7 +67,18 @@ export function PendingCard({
   onOpenPlan,
   onBypass,
   pager,
+  chat,
+  files,
+  onLinkBlocked,
+  onFieldTouch,
 }: {
+  /** The chat it is in, which its half-written answer is kept under. */
+  chat: string;
+  /** Opens the files that the question or the plan links to. */
+  files?: ReplyFiles | null;
+  onLinkBlocked: () => void;
+  /** A finger went down in an answer's field. */
+  onFieldTouch?: () => void;
   pending: PendingRequest;
   command: (input: ConversationCommand) => boolean;
   enabled: boolean;
@@ -81,11 +97,16 @@ export function PendingCard({
   const { colors } = useTheme();
   // The request as the shared projection read it off its event.
   const p = pending.entry;
-  const [picks, setPicks] = useState<Record<string, string[]>>({});
-  const [freeText, setFreeText] = useState<Record<string, string>>({});
+  const [kept] = useState(() => requestDraft(chat, pending.id));
+  const [picks, setPicks] = useState<Record<string, string[]>>(kept?.picks ?? {});
+  const [freeText, setFreeText] = useState<Record<string, string>>(kept?.freeText ?? {});
   // The part of a several-part question on show. The card is keyed by the
   // request, so a new question starts again at its first part.
-  const [questionIndex, setQuestionIndex] = useState(0);
+  const [questionIndex, setQuestionIndex] = useState(kept?.part ?? 0);
+  const question = p.requestKind === "question";
+  useEffect(() => {
+    if (question) keepRequestDraft(chat, pending.id, { picks, freeText, part: questionIndex });
+  }, [question, chat, pending.id, picks, freeText, questionIndex]);
   const scroll = useRef<ScrollView>(null);
   const questions = Array.isArray(p.questions)
     ? p.questions.map(recordValue)
@@ -109,6 +130,30 @@ export function PendingCard({
     plans
       ? command({ kind: "resolvePlan", requestId: pending.id, decision: approve ? "approve" : "reject" })
       : resolve(approve ? "once" : "deny");
+  const words = appCopy.phone.conversations.conversationScreen;
+  const facts = requestFacts(p.input);
+  const asked = stringValue(p.summary) || stringValue(p.action);
+  const tool = requestTool(p.action, asked);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  // The answer on its way: its button says so until the card goes, or until
+  // the desktop refuses it and the card can be answered again.
+  const [pressed, setPressed] = useState<string | null>(null);
+  useEffect(() => {
+    if (enabled) setPressed(null);
+  }, [enabled]);
+  const answering = enabled || error ? null : pressed;
+  const press = (answer: string, send: () => boolean) => {
+    if (answer === "deny") haptics.warning();
+    else haptics.success();
+    if (send()) setPressed(answer);
+  };
+  // Over the answers rather than under them, where the last one tried is about
+  // to be tried again.
+  const failure = error ? (
+    <Text accessibilityRole="alert" style={styles.cardError}>
+      {error}
+    </Text>
+  ) : null;
   // A plan is read on its own page; the dock only asks for the decision.
   if (p.requestKind === "plan")
     return (
@@ -123,20 +168,32 @@ export function PendingCard({
         {onOpenPlan ? null : (
           <View style={styles.planInline}>
             <ScrollView>
-              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={() => {}} />
+              <MarkdownDocument body={stringValue(p.plan)} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={pending.id} />
             </ScrollView>
           </View>
         )}
+        {failure}
         <View style={styles.requestAnswers}>
-          <PrimaryButton label={appCopy.phone.conversations.conversationScreen.approvePlan} disabled={!enabled} onPress={() => answerPlan(true)} />
+          <PrimaryButton
+            label={words.approvePlan}
+            busy={answering === "approve"}
+            disabled={!enabled}
+            onPress={() => press("approve", () => answerPlan(true))}
+          />
           <View style={styles.requestPair}>
             {onOpenPlan ? (
               <View style={styles.grow}>
-                <PrimaryButton label={appCopy.phone.conversations.conversationScreen.openPlan} variant="secondary" onPress={onOpenPlan} />
+                <PrimaryButton label={words.openPlan} variant="secondary" onPress={onOpenPlan} />
               </View>
             ) : null}
             <View style={styles.grow}>
-              <PrimaryButton label={appCopy.phone.conversations.conversationScreen.deny} variant="danger" disabled={!enabled} onPress={() => answerPlan(false)} />
+              <PrimaryButton
+                label={words.deny}
+                variant="danger"
+                busy={answering === "deny"}
+                disabled={!enabled}
+                onPress={() => press("deny", () => answerPlan(false))}
+              />
             </View>
           </View>
         </View>
@@ -162,28 +219,40 @@ export function PendingCard({
           already says; above a later part it named the first part instead. */}
       {p.requestKind === "question" ? null : (
         <Text style={styles.requestText}>
-          {stringValue(p.summary) || stringValue(p.action)}
+          {asked}
         </Text>
       )}
+      {p.requestKind !== "question" && tool ? <Text style={styles.meta}>{tool}</Text> : null}
       {p.originAgentId ? (
         <Text style={styles.meta}>{appCopy.phone.conversations.conversationScreen.requestedByASubagent}</Text>
       ) : null}
-      {p.requestKind !== "question" && typeof recordValue(p.input).command === "string" ? (
+      {p.requestKind === "question" ? null : facts.command ? (
         // A command is read as the command, wrapped: as JSON its one long
         // string ran off the card's edge with nothing to say it went on.
         <View style={styles.commandBox}>
           <View style={styles.commandBody}>
             <Text selectable style={styles.commandText}>
-              {stringValue(recordValue(p.input).command)}
+              {facts.command}
             </Text>
           </View>
         </View>
-      ) : p.requestKind !== "question" && p.input ? (
-        <SourceBlock
-          content={JSON.stringify(p.input, null, 2)}
-          language="json"
-        />
-      ) : null}
+      ) : (
+        <>
+          {facts.target && !asked.includes(facts.target) ? (
+            <Text selectable style={styles.commandText}>
+              {facts.target}
+            </Text>
+          ) : null}
+          {facts.details ? (
+            <>
+              <DisclosureLine open={detailsOpen} onToggle={setDetailsOpen} label={words.requestDetails}>
+                <Text style={styles.meta}>{words.requestDetails}</Text>
+              </DisclosureLine>
+              {detailsOpen ? <SourceBlock content={facts.details} language="json" /> : null}
+            </>
+          ) : null}
+        </>
+      )}
       {p.requestKind === "question" ? (
         <>
           {questions.slice(step.index, step.index + 1).map((question) => {
@@ -194,7 +263,10 @@ export function PendingCard({
             return (
               <View key={`${step.index}:${label}`} style={styles.message}>
                 {step.meta ? <Text style={styles.meta}>{step.meta}</Text> : null}
-                <MarkdownDocument body={label} variant="chat" onLinkBlocked={() => {}} />
+                <MarkdownDocument body={label} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={pending.id} />
+                {options.length > 1 ? (
+                  <Text style={styles.meta}>{question.multiSelect ? words.chooseAny : words.chooseOne}</Text>
+                ) : null}
                 {options.map((option) => {
                   const answer = stringValue(option.label);
                   const selected = (picks[label] ?? []).includes(answer);
@@ -226,12 +298,17 @@ export function PendingCard({
                         })
                       }
                     >
-                      <Text style={styles.text}>{answer}</Text>
-                      {option.description ? (
-                        <Text style={styles.meta}>
-                          {stringValue(option.description)}
-                        </Text>
-                      ) : null}
+                      <View
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                        style={[styles.mark, question.multiSelect ? styles.markMany : null, selected ? styles.markOn : null]}
+                      >
+                        {selected ? <CheckIcon size={iconSize.xs - 2} tone="textPrimary" /> : null}
+                      </View>
+                      <View style={styles.optionWords}>
+                        <Text style={styles.text}>{answer}</Text>
+                        {option.description ? <Text style={styles.meta}>{stringValue(option.description)}</Text> : null}
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -239,6 +316,10 @@ export function PendingCard({
                   <TextInput
                     accessibilityLabel={appCopy.phone.conversations.conversationScreen.answer(label)}
                     editable={enabled}
+                    multiline
+                    onTouchStart={onFieldTouch}
+                    // The conversation scrolls, and the field grows in it.
+                    scrollEnabled={false}
                     value={freeText[label] ?? ""}
                     onChangeText={(value) =>
                       setFreeText((previous) => ({
@@ -257,6 +338,7 @@ export function PendingCard({
         </>
       ) : null}
       </ScrollView>
+      {failure}
       {p.requestKind === "question" ? (
           <View style={styles.requestPair}>
             {step.back ? (
@@ -271,65 +353,77 @@ export function PendingCard({
               label={appCopy.phone.conversations.conversationScreen.dismiss}
               variant="ghost"
               disabled={!enabled}
-              onPress={() => resolve("deny")}
+              busy={answering === "deny"}
+              onPress={() => press("deny", () => resolve("deny"))}
             />
             <View style={styles.grow}>
               <PrimaryButton
                 label={step.label}
+                busy={answering === "submit"}
                 disabled={!enabled || !step.primaryEnabled}
-                onPress={() =>
-                  step.primary === "next"
-                    ? goToPart(step.index + 1)
-                    : command({
-                        kind: "answerQuestion",
-                        requestId: pending.id,
-                        answers,
-                      })
-                }
+                onPress={() => {
+                  if (step.primary === "next") goToPart(step.index + 1);
+                  else
+                    press("submit", () => {
+                      const sent = command({ kind: "answerQuestion", requestId: pending.id, answers });
+                      if (sent) requestDraftSent(chat, pending.id);
+                      return sent;
+                    });
+                }}
               />
             </View>
           </View>
       ) : (
         <View style={styles.requestAnswers}>
-          <PrimaryButton
-            label={appCopy.phone.conversations.conversationScreen.allowOnce}
-            disabled={!enabled}
-            onPress={() => resolve("once")}
-          />
+          <View style={styles.requestPair}>
+            <View style={styles.grow}>
+              <PrimaryButton
+                label={words.deny}
+                variant="danger"
+                busy={answering === "deny"}
+                disabled={!enabled}
+                onPress={() => press("deny", () => resolve("deny"))}
+              />
+            </View>
+            <View style={styles.grow}>
+              <PrimaryButton
+                label={words.allowOnce}
+                busy={answering === "once"}
+                disabled={!enabled}
+                onPress={() => press("once", () => resolve("once"))}
+              />
+            </View>
+          </View>
           {/* Not offered when the desktop says the request cannot be
               remembered: a compound shell command cannot be, and the button
               only ever came back with "This request can only be allowed
               once." A request that says nothing is offered the button. */}
           {p.rememberable !== false && p.suppressAlwaysAllowRule !== true && p.defaultToNo !== true ? (
             <PrimaryButton
-              label={stringValue(p.rememberLabel) || appCopy.phone.conversations.conversationScreen.allowForThisConversation}
+              label={stringValue(p.rememberLabel) || words.allowForThisConversation}
               variant="secondary"
+              busy={answering === "remember"}
               disabled={!enabled}
-              onPress={() => resolve("conversation")}
+              onPress={() => press("remember", () => resolve("conversation"))}
             />
           ) : null}
           {onBypass ? (
             <PrimaryButton
-              label={appCopy.phone.conversations.conversationScreen.bypassPermissions}
-              accessibilityLabel={appCopy.phone.conversations.conversationScreen.allowThenBypassPermissionsFor}
+              label={words.bypassPermissions}
+              accessibilityLabel={words.allowThenBypassPermissionsFor}
               variant="secondary"
+              busy={answering === "bypass"}
               disabled={!enabled}
-              onPress={onBypass}
+              onPress={() =>
+                press("bypass", () => {
+                  onBypass();
+                  return true;
+                })
+              }
             />
           ) : null}
-          <PrimaryButton
-            label={appCopy.phone.conversations.conversationScreen.deny}
-            variant="danger"
-            disabled={!enabled}
-            onPress={() => resolve("deny")}
-          />
         </View>
       )}
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.cardError}>
-          {error}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -348,7 +442,7 @@ const createStyles = (theme: Theme) => {
     commandBody: { paddingHorizontal: space.lg, paddingVertical: space.sm },
     commandText: { fontFamily: monoFontFamily, fontSize: 12.5, lineHeight: 19, color: colors.textDefault },
     grow: { flex: 1 },
-    cardError: { ...typography.meta, color: colors.toneError, paddingTop: space.sm },
+    cardError: { ...typography.meta, color: colors.toneError },
     // A request is what a chat waits on, so it is the brightest and highest
     // thing on the screen, with its answers stacked at the card's full width.
     requestCard: {
@@ -374,10 +468,27 @@ const createStyles = (theme: Theme) => {
     requestPair: { flexDirection: "row", gap: space.sm },
     planInline: { maxHeight: 240 },
     option: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: space.md,
       padding: space.md,
       ...raisedControl(theme),
       borderRadius: radius.control,
     },
+    optionWords: { flex: 1, minWidth: 0 },
+    // One of several, or any of them: a ring, or a box, that takes a check.
+    mark: {
+      width: 20,
+      height: 20,
+      marginTop: space["3xs"],
+      borderWidth: 1.5,
+      borderColor: colors.buttonOutline,
+      borderRadius: radius.chip,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    markMany: { borderRadius: radius.control },
+    markOn: { borderColor: colors.borderFocus },
     // The fill alone was a shade off the card's own, too close to read as a
     // pick at a glance; the focus ring's green says it.
     selected: {
@@ -391,6 +502,7 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.control,
       padding: space.md,
       minHeight: hitTargetMin,
+      textAlignVertical: "top",
     },
   });
 };

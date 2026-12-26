@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { errorMessage } from '../../../../shared/errors'
 import type { ModuleManifestIssue, ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import { onThirdPartyRendererModulesLoaded, refreshThirdPartyRendererModules } from '../../modules'
 import { studioModuleSwitchStore, useWorkspaceStore } from '../../store/workspaceStore'
+import { plainError, type PlainError } from '../../utils/plainError'
+import { orThrow, reportFailure } from '../../utils/reportFailure'
+import { confirmAction } from '../actions/confirmAction'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import type { ActionResult } from '../ui'
 import { windowCatalogueLifecycle, windowModuleLifecycle } from '../../studio/moduleLifecycle'
@@ -51,7 +53,11 @@ export function useThirdPartyExtensions(
   const [loaded, setLoaded] = useState(false)
   const [installing, setInstalling] = useState(false)
   const [pendingId, setPendingId] = useState<string | null>(null)
+  // What an install did beside what was asked, such as links it left out. A
+  // failure is a toast instead: the row that was pressed can be far from here.
   const [message, setMessage] = useState<ActionResult | null>(null)
+  /** Why the list could not be read; null while it can. */
+  const [listError, setListError] = useState<PlainError | null>(null)
   // An install that waits for approval: the page opens its review once listed,
   // so installing asks once, there and then.
   const [awaitingReview, setAwaitingReview] = useState<string | null>(null)
@@ -59,7 +65,7 @@ export function useThirdPartyExtensions(
   const [justInstalled, setJustInstalled] = useState<string | null>(null)
   const clearJustInstalled = useCallback(() => setJustInstalled(null), [])
   const forgetModules = useWorkspaceStore((state) => state.forgetModules)
-  const { confirm: confirmDialog, prompt: promptDialog } = useConfirmDialog()
+  const { prompt: promptDialog } = useConfirmDialog()
   const [ownLifecycle] = useState(() => windowModuleLifecycle())
   // Installing from a catalogue or a git URL, approving, switching and
   // uninstalling name nothing on this window's disk, so any window whose
@@ -90,6 +96,7 @@ export function useThirdPartyExtensions(
     setFarManages(false)
     setLoaded(false)
     setMessage(null)
+    setListError(null)
   }, [far])
 
   const load = useCallback(async () => {
@@ -103,12 +110,9 @@ export function useThirdPartyExtensions(
         setRejected(result.rejected)
         setFarSwitches(on)
         setFarManages(manages)
+        setListError(null)
       } catch (error) {
-        if (shown.current === far)
-          setMessage({
-            tone: 'error',
-            text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntListInstalledExtensions),
-          })
+        if (shown.current === far) setListError(plainError(error))
       } finally {
         if (shown.current === far) setLoaded(true)
       }
@@ -125,12 +129,9 @@ export function useThirdPartyExtensions(
       setMachine(windowStudioIsAnotherMachine() ? result.machine : '')
       setModules(result.modules)
       setRejected(result.rejected)
+      setListError(null)
     } catch (error) {
-      if (shown.current === far)
-        setMessage({
-          tone: 'error',
-          text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntListInstalledExtensions),
-        })
+      if (shown.current === far) setListError(plainError(error))
     } finally {
       if (shown.current === far) setLoaded(true)
     }
@@ -179,7 +180,8 @@ export function useThirdPartyExtensions(
             }
           : window.api
         const result = await addThirdPartyModuleFromFolder(picker, folderLifecycle, as)
-        if (result.status === 'failed') setMessage({ tone: 'error', text: result.message })
+        if (result.status === 'failed')
+          reportFailure(copy.settings.useThirdPartyExtensions.couldntInstallIt, new Error(result.message))
         if (result.status === 'installed') {
           // Links were left out of the copy: say which, so nothing is missing
           // without a word.
@@ -199,6 +201,8 @@ export function useThirdPartyExtensions(
           // hosted MCP servers among it: the install's own review.
           else if (result.id) setJustInstalled(result.id)
         }
+      } catch (error) {
+        reportFailure(copy.settings.useThirdPartyExtensions.couldntInstallIt, error)
       } finally {
         setInstalling(false)
       }
@@ -215,7 +219,6 @@ export function useThirdPartyExtensions(
         | { ok: false; message: string },
     ): Promise<InstallOutcome> => {
       if (!result.ok) {
-        setMessage({ tone: 'error', text: result.message })
         return {
           ok: false,
           message: result.message,
@@ -248,9 +251,7 @@ export function useThirdPartyExtensions(
       try {
         return await afterInstall(await catalogueLifecycle.installFrom(from))
       } catch (error) {
-        const text = errorMessage(error, copy.settings.useThirdPartyExtensions.couldntInstallIt)
-        setMessage({ tone: 'error', text })
-        return { ok: false, message: text }
+        return { ok: false, message: plainError(error).text }
       } finally {
         setInstalling(false)
       }
@@ -267,7 +268,10 @@ export function useThirdPartyExtensions(
       setMessage(null)
       try {
         const outcome = await afterInstall(await catalogueLifecycle.update(module.manifest.id, version))
-        if (!outcome.ok) await load()
+        if (!outcome.ok) throw new Error(outcome.message)
+      } catch (error) {
+        reportFailure(copy.settings.useThirdPartyExtensions.couldntUpdate(module.manifest.displayName), error)
+        await load()
       } finally {
         setPendingId(null)
       }
@@ -287,11 +291,15 @@ export function useThirdPartyExtensions(
         onSetEnabled(moduleId, enabled)
         return true
       }
-      const result = await catalogueLifecycle.setEnabled(moduleId, enabled)
-      if (!result.ok) {
-        setMessage({ tone: 'error', text: result.message || copy.settings.useThirdPartyExtensions.couldntSwitchIt })
+      setPendingId(moduleId)
+      try {
+        orThrow(await catalogueLifecycle.setEnabled(moduleId, enabled))
+      } catch (error) {
+        reportFailure(copy.settings.useThirdPartyExtensions.couldntSwitchIt, error)
         await load()
         return false
+      } finally {
+        setPendingId(null)
       }
       // Another machine's switch is that machine's alone: this window's copy is for its own.
       if (!far) onSetEnabled(moduleId, enabled)
@@ -317,10 +325,10 @@ export function useThirdPartyExtensions(
         // An install from a browser tab is approved there too: approving names nothing on a disk.
         const result = await catalogueLifecycle.approve(id, module.approval.fingerprint)
         if (!result.ok) {
-          setMessage({
-            tone: 'error',
-            text: result.message || copy.settings.useThirdPartyExtensions.couldntApprove(module.manifest.displayName),
-          })
+          reportFailure(
+            copy.settings.useThirdPartyExtensions.couldntApprove(module.manifest.displayName),
+            new Error(result.message),
+          )
           await load()
           return false
         }
@@ -329,7 +337,7 @@ export function useThirdPartyExtensions(
         await load()
         return true
       } catch (error) {
-        setMessage({ tone: 'error', text: errorMessage(error, copy.settings.useThirdPartyExtensions.couldntApproveIt) })
+        reportFailure(copy.settings.useThirdPartyExtensions.couldntApprove(module.manifest.displayName), error)
         return false
       } finally {
         setPendingId(null)
@@ -346,29 +354,26 @@ export function useThirdPartyExtensions(
       // stay. It names a folder on the Studio's disk, so a window there does it.
       if (module.development) {
         if (!lifecycle) {
-          setMessage({
-            tone: 'error',
-            text: copy.settings.useThirdPartyExtensions.isADevelopmentFolderRemove(name),
-          })
+          reportFailure(
+            copy.settings.useThirdPartyExtensions.couldntRemove(name),
+            new Error(copy.settings.useThirdPartyExtensions.isADevelopmentFolderRemove(name)),
+          )
           return
         }
         setPendingId(module.manifest.id)
         setMessage(null)
         try {
-          const result = await lifecycle.devUnload(module.development.folder)
-          if (!result.ok)
-            setMessage({
-              tone: 'error',
-              text: result.message || copy.settings.useThirdPartyExtensions.couldntRemove(name),
-            })
+          orThrow(await lifecycle.devUnload(module.development.folder))
           await refreshOwnWindow()
-          await load()
+        } catch (error) {
+          reportFailure(copy.settings.useThirdPartyExtensions.couldntRemove(name), error)
         } finally {
+          await load()
           setPendingId(null)
         }
         return
       }
-      const confirmed = await confirmDialog({
+      await confirmAction({
         title: copy.settings.useThirdPartyExtensions.uninstall(name),
         // What leaves and what stays. What the app kept for it outside any
         // project is deleted, so a module installed under the same id later
@@ -376,41 +381,37 @@ export function useThirdPartyExtensions(
         // never touched — saying so is what makes the button pressable.
         body: copy.settings.useThirdPartyExtensions.itsFilesAreRemoved,
         confirmLabel: copy.settings.useThirdPartyExtensions.uninstall2,
-        tone: 'danger',
+        pendingLabel: copy.settings.useThirdPartyExtensions.uninstalling,
+        failed: copy.settings.useThirdPartyExtensions.couldNotUninstall(name),
+        act: async () => {
+          setPendingId(module.manifest.id)
+          try {
+            const result = orThrow(await catalogueLifecycle.uninstall(module.manifest.id))
+            if (result.ok && !far) {
+              // What it added leaves before its switch is forgotten, so the
+              // default (on) never brings an uninstalled extension back.
+              await refreshThirdPartyRendererModules()
+              forgetModules(result.removedModuleIds)
+              // Its takeover switch, kept in this window's storage, goes with it.
+              for (const key of result.removedModuleIds) forgetExtensionReplacementSwitch(key)
+            }
+          } finally {
+            setPendingId(null)
+            await load()
+          }
+        },
       })
-      if (!confirmed) return
-      setPendingId(module.manifest.id)
-      setMessage(null)
-      try {
-        const result = await catalogueLifecycle.uninstall(module.manifest.id)
-        if (result.ok && !far) {
-          // What it added leaves before its switch is forgotten, so the
-          // default (on) never brings an uninstalled extension back.
-          await refreshThirdPartyRendererModules()
-          forgetModules(result.removedModuleIds)
-          // Its takeover switch, kept in this window's storage, goes with it.
-          for (const key of result.removedModuleIds) forgetExtensionReplacementSwitch(key)
-        } else if (!result.ok) {
-          setMessage({
-            tone: 'error',
-            text: result.message || copy.settings.useThirdPartyExtensions.couldNotUninstall(name),
-          })
-        }
-        await load()
-      } catch (error) {
-        setMessage({ tone: 'error', text: errorMessage(error, copy.settings.useThirdPartyExtensions.uninstallFailed) })
-      } finally {
-        setPendingId(null)
-      }
     },
-    [catalogueLifecycle, confirmDialog, far, lifecycle, load, forgetModules, refreshOwnWindow],
+    [catalogueLifecycle, far, lifecycle, load, forgetModules, refreshOwnWindow],
   )
 
   const reveal = useCallback(async (module: ThirdPartyModuleView) => {
     if (typeof window.api.revealThirdPartyModule !== 'function') return
-    const result = await window.api.revealThirdPartyModule(module.manifest.id)
-    if (!result.ok)
-      setMessage({ tone: 'error', text: result.message ?? copy.settings.useThirdPartyExtensions.couldntOpenItsFolder })
+    try {
+      orThrow(await window.api.revealThirdPartyModule(module.manifest.id))
+    } catch (error) {
+      reportFailure(copy.settings.useThirdPartyExtensions.couldntOpenItsFolder, error)
+    }
   }, [])
 
   // Its files are on another machine's disk, which this window cannot show.
@@ -430,7 +431,8 @@ export function useThirdPartyExtensions(
     installing,
     pendingId,
     message,
-    dismissMessage: () => setMessage(null),
+    listError,
+    reload: () => void load(),
     installFromFolder: folderLifecycle ? installFromFolder : null,
     approveAndEnable,
     awaitingReview,

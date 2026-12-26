@@ -20,6 +20,7 @@ import {
 import { currentRuntimeEnv, ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-runtime'
 import { runSpawnDescriptor, type RunOutcome, type SpawnDescriptor } from './process-run'
 import { knownDefaultWslDistro, resolveDefaultWslDistro, wslLoginScript, wslScriptDescriptor } from './hosts/wsl-distro'
+import { runInWslGroup, type WslGroupOutcome } from './hosts/wsl-group-run'
 import { hostRegistry } from './hosts/host-registry'
 import {
   LOCAL_HOST_ID,
@@ -36,12 +37,15 @@ import {
   sharedLoginShellPath,
   withLoginShellEnv,
 } from './login-shell-path'
+import { cliInstallProblem, npmCannotWorkHere } from './cli-install-problem'
 import { helpListsSubcommand, planCliUpdate } from './cli-update-plan'
 import { compareSemver } from '../shared/semver'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import type { AgentFailure } from '../../packages/conversation-protocol/src/failure'
 import { forgetSharedGhLocation } from './github/gh'
 import { access, constants as fsConstants } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { delimiter, join } from 'node:path'
 import { cliProbeEnv } from './cli-probe-env'
 import { resolveWindowsCommand, windowsPowerShellPath } from './command-on-path'
 import { cliSpawnTarget } from './providers/cli-child-process'
@@ -722,6 +726,12 @@ async function prerequisiteAvailable(
   try {
     const env = defaultProbeEnv()
     if (target === 'win32') return (await resolveWindowsCommand(requires, env)) !== null
+    // The person's own shell first: Homebrew's PATH line is usually in a zsh
+    // profile, which the login bash below never reads.
+    if (target !== 'wsl') {
+      const loginPath = await loginShellPath.resolve(env)
+      if (await findExecutable(requires, searchDirectories(loginPath, env.PATH))) return true
+    }
     const outcome = await runDescriptor(buildExistsDescriptor({ binary: requires, target, distro }), undefined, env)
     return outcome.code !== NOT_FOUND_EXIT
   } catch {
@@ -749,8 +759,7 @@ export async function cliInstallMethods(
         id: method.id,
         label: method.label,
         available,
-        unavailableReason:
-          available || !method.requires ? null : copy.main.cliRuntimeInstall.requiresOnPATH(method.requires),
+        needs: available ? null : (method.requires ?? null),
         recommended: method.recommended ?? false,
         commandPreview: method.shell,
         platform: target,
@@ -821,10 +830,121 @@ async function runAndDetect(input: {
   }
 }
 
+// An installer waits on downloads, so its deadline is generous. Without one, an
+// installer that never ends would keep its row installing until the app quit.
+const INSTALL_TIMEOUT_MS = 15 * 60_000
+
+/** What an install runs with. `directories` is its PATH, where this app sets it. */
+type InstallEnvironment = { env: Record<string, string> | undefined; directories: string[] | null }
+
+/** How one install command is run: its script, its descriptor and its environment. */
+type InstallRun = InstallEnvironment & { script: string; descriptor: SpawnDescriptor }
+
+/**
+ * On macOS and Linux an install runs with what the person's own terminal has:
+ * their PATH, their proxy and their certificates. `ownNpm` puts the app's npm,
+ * which installs into a folder of its own, in front of theirs.
+ */
+async function installEnvironment(target: PluginInstallPlatform, ownNpm = false): Promise<InstallEnvironment> {
+  if (target === 'win32' || target === 'wsl') return { env: managedInstallEnv() ?? undefined, directories: null }
+  const { env, directories } = await updateEnvironment()
+  const shims = ownNpm ? ensureManagedRuntimeShims(currentRuntimeEnv()) : null
+  const path = shims ? [shims.shimDir, shims.prefixBinDir, ...directories] : directories
+  return { env: { ...env, PATH: path.join(':') }, directories: path }
+}
+
+async function installRun(
+  shell: string,
+  target: PluginInstallPlatform,
+  distro: string | null,
+  ownNpm = false,
+): Promise<InstallRun> {
+  // A pipe answers for its last command, so `curl … | bash` with no network
+  // exits 0 having run nothing. With pipefail the download's failure is the
+  // command's. `sh` in a WSL distribution may not know the option.
+  // not-copy: a line of a shell script
+  const script = isPosixTarget(target) ? `(set -o pipefail) 2>/dev/null && set -o pipefail\n${shell}` : shell
+  const descriptor = buildInstallDescriptor({ shell: script, target, distro })
+  const environment = await installEnvironment(target, ownNpm)
+  if (!environment.directories) return { script, descriptor, ...environment }
+  // Not a login shell: its profiles would put their own folders in front again.
+  return { script, descriptor: { ...descriptor, args: ['-c', script] }, ...environment }
+}
+
+/**
+ * The folders that installers put a program in, whether or not the person's
+ * PATH has them. A new computer's often lacks `~/.local/bin`, where Claude
+ * Code's own installer puts it, and the installer then only advises adding it.
+ * What is found there is handed back with its path, which the client keeps as
+ * the CLI's command, so it runs all the same.
+ */
+function withInstallFolders(env: NodeJS.ProcessEnv, binary: string): NodeJS.ProcessEnv {
+  const home = homedir()
+  const folders = [join(home, '.local', 'bin'), join(home, `.${binary}`, 'bin'), join(home, 'bin')]
+  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH'
+  return { ...env, [key]: [env[key] ?? '', ...folders].filter(Boolean).join(delimiter) }
+}
+
+/** Whether the program that an install left starts at all. A slow one is given the benefit of the doubt. */
+async function startsAfterInstall(
+  manifest: PluginManifest,
+  resolvedPath: string,
+  hostId: string | null | undefined,
+  run: InstallEnvironment,
+): Promise<{ starts: boolean; printed: string }> {
+  const args = manifest.detect?.versionArgs ?? ['--version']
+  const outcome = run.directories
+    ? await runDescriptor({ file: resolvedPath, args }, undefined, run.env, PROBE_TIMEOUT_MS)
+    : await runCliCommand({ binary: resolvedPath, args, hostId, timeoutMs: PROBE_TIMEOUT_MS })
+  return {
+    starts: outcome.code === 0 || outcome.timedOut,
+    printed: [outcome.stdout, outcome.stderr].filter((text) => text.trim()).join('\n'),
+  }
+}
+
+/** The CLI that an install left, and whether it starts; null for one that is not there. */
+async function findInstalled(
+  manifest: PluginManifest,
+  cli: AgentCli,
+  runtime: Partial<CliRuntimeSettings> | undefined,
+  run: InstallEnvironment,
+): Promise<{ found: CliDetectResult; start: { starts: boolean; printed: string } | null }> {
+  const lookIn = withInstallFolders(run.env ?? process.env, manifest.binary)
+  const found = await detectCli(cli, runtime, lookIn, { force: true })
+  const start =
+    found.installed && found.resolvedPath
+      ? await startsAfterInstall(manifest, found.resolvedPath, runtime?.hostId, run)
+      : null
+  return { found, start }
+}
+
+/**
+ * Look for a CLI as an install does when it ends, for a person who ran the
+ * command themselves: in the same folders, on a freshly asked PATH, and only
+ * one that starts counts as installed.
+ */
+export async function detectCliAfterInstall(
+  cli: AgentCli,
+  runtime?: Partial<CliRuntimeSettings>,
+): Promise<CliDetectResult> {
+  const manifest = getPluginManifest(cli)
+  if (!manifest || isCustomAgentCli(cli)) return detectCli(cli, runtime)
+  invalidateLoginShellPath()
+  const target = resolveInstallPlatform(process.platform, runtime?.hostId)
+  let { found, start } = await findInstalled(manifest, cli, runtime, await installEnvironment(target))
+  // One that the app's own npm installed may need the app's own Node to start.
+  if (start?.starts !== true && isPosixTarget(target) && target !== 'wsl') {
+    const own = await findInstalled(manifest, cli, runtime, await installEnvironment(target, true))
+    if (own.start?.starts) ({ found, start } = own)
+  }
+  return start?.starts === false ? { ...found, installed: false, version: null, doesNotStart: true } : found
+}
+
 export async function installCli(
   input: CliInstallInput,
   runtime: Partial<CliRuntimeSettings> | undefined,
   onData?: (chunk: string) => void,
+  options: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<CliInstallResult> {
   const manifest = getPluginManifest(input.cli)
   if (!manifest) return notRun(input.cli, copy.main.cliRuntimeInstall.noPluginManifestFoundFor(input.cli))
@@ -834,16 +954,94 @@ export async function installCli(
   if (!method) {
     return notRun(input.cli, copy.main.cliRuntimeInstall.noInstallMethodForOn(input.methodId, input.cli, target))
   }
-  const { exitCode: _exitCode, ...result } = await runAndDetect({
+  const { signal, timeoutMs = INSTALL_TIMEOUT_MS } = options
+  let log = ''
+  const capture = (chunk: string): void => {
+    log += chunk
+    onData?.(chunk)
+  }
+  const execute = (run: InstallRun): Promise<WslGroupOutcome> => {
+    capture(`$ ${method.shell}\n`)
+    if (target === 'wsl')
+      return runInWslGroup(distro ?? knownDefaultWslDistro(), run.script, {
+        onData: capture,
+        timeoutMs,
+        ...(run.env ? { env: run.env } : {}),
+        ...(signal ? { signal } : {}),
+      })
+    return runSpawnDescriptor(run.descriptor, {
+      onData: capture,
+      env: run.env,
+      timeoutMs,
+      // Its own process group, so that stopping it stops what it started too.
+      detached: process.platform !== 'win32',
+      ...(signal ? { signal } : {}),
+    })
+  }
+  const stopped = (): CliInstallResult => ({ ...notRun(input.cli, ''), error: null, log, cancelled: true })
+
+  let run = await installRun(method.shell, target, distro)
+  if (signal?.aborted) return stopped()
+  let outcome = await execute(run)
+  // The person's own npm often may not write to its folder, or has a Node that
+  // is too old. The app's npm has neither trouble, so it gets a try by itself.
+  if (
+    !outcome.aborted &&
+    !outcome.timedOut &&
+    outcome.code !== 0 &&
+    run.directories &&
+    method.requires === 'npm' &&
+    npmCannotWorkHere(log) &&
+    ensureManagedRuntimeShims(currentRuntimeEnv())
+  ) {
+    capture(`\n${copy.main.cliRuntimeInstall.tryingOwnNpm}\n`)
+    run = await installRun(method.shell, target, distro, true)
+    outcome = await execute(run)
+  }
+  if (outcome.leftRunning)
+    return {
+      ...notRun(input.cli, copy.main.cliRuntimeInstall.installerLeftRunning),
+      log,
+      problem: 'left_running',
+    }
+  if (outcome.aborted) return stopped()
+  // The command that could not even start printed nothing itself.
+  if (outcome.spawnFailed) capture(`${outcome.stderr}\n`)
+
+  // Detected again whatever the exit code: some installers report a non-zero
+  // exit while still placing the binary (e.g. PATH advisories). Against a
+  // freshly asked login PATH, since an installer may have just added to it.
+  invalidateLoginShellPath()
+  const { found, start } = await findInstalled(manifest, input.cli, runtime, run)
+  const doesNotStart = start?.starts === false
+  if (doesNotStart && start.printed) capture(`\n${start.printed}\n`)
+  const error = outcome.timedOut
+    ? copy.main.cliRuntimeInstall.installTookTooLong
+    : outcome.code !== 0
+      ? copy.main.cliRuntimeInstall.installCommandExitedWithCode(outcome.code)
+      : doesNotStart
+        ? copy.main.cliRuntimeInstall.installedButDoesNotStart
+        : found.installed
+          ? null
+          : copy.main.cliRuntimeInstall.cLINotFoundOnPATH
+  const installed = found.installed && !doesNotStart
+  const result: CliInstallResult = {
+    ok: error === null,
     cli: input.cli,
-    runtime,
-    command: method.shell,
-    descriptor: buildInstallDescriptor({ shell: method.shell, target, distro }),
-    onData,
-    exited: (code) => copy.main.cliRuntimeInstall.installCommandExitedWithCode(code),
-    notFound: copy.main.cliRuntimeInstall.cLINotFoundOnPATH,
-  })
-  return result.ok ? result : { ...result, failure: cliRunFailure(input.cli, `${result.error}\n${result.log}`) }
+    installed,
+    version: doesNotStart ? null : found.version,
+    resolvedPath: found.resolvedPath,
+    log,
+    error,
+  }
+  if (result.ok) return result
+  return {
+    ...result,
+    failure: cliRunFailure(input.cli, `${error}\n${log}`),
+    ...(installed
+      ? {}
+      : { problem: cliInstallProblem({ printed: log, code: outcome.code, timedOut: outcome.timedOut, doesNotStart }) }),
+  }
 }
 
 // Why an update failed, in the words of the command that failed. "Exited with

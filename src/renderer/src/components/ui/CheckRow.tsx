@@ -51,6 +51,8 @@ export type CheckRowProps = {
   /** The selected row of a pane that does not have focus: the quieter fill and
    *  NO edge, so exactly one edge is on screen. */
   resting?: boolean
+  /** Under a `GroupHeader` with a box of its own: this row's box stands under that one. */
+  nested?: boolean
   /** The row the keyboard cursor rests on, in a list that walks with
    *  `aria-activedescendant`. A third channel: it composes over both fills. */
   cursor?: boolean
@@ -64,7 +66,18 @@ export type CheckRowProps = {
  * (RowButton's ruling, 2026-09-08).
  */
 export const CheckRow = React.forwardRef<HTMLDivElement, CheckRowProps>(function CheckRow(
-  { checked, onCheckedChange, name, directory, glyph, selected = false, resting = false, cursor = false, ...rest },
+  {
+    checked,
+    onCheckedChange,
+    name,
+    directory,
+    glyph,
+    selected = false,
+    resting = false,
+    cursor = false,
+    nested = false,
+    ...rest
+  },
   ref,
 ) {
   const mixed = checked === 'mixed'
@@ -97,9 +110,12 @@ export const CheckRow = React.forwardRef<HTMLDivElement, CheckRowProps>(function
         // `overflow-hidden`: a name wider than the row is clipped by the row
         // rather than pushing the directory out of it.
         'relative flex w-full min-h-[var(--hit-target-min)] items-center gap-1.5',
-        'cursor-default overflow-hidden px-2 py-0.5 text-meta leading-tight transition-colors',
+        'cursor-default overflow-hidden py-0.5 pr-2 text-meta leading-tight transition-colors',
+        // Past the header's fold: its inset and pull, the 24px target and a gap.
+        nested ? 'pl-[calc(var(--hit-target-min)+10px)]' : 'pl-2',
         FOCUS_RING_INSET_CLASS,
-        selected
+        // A resting pane's selection is still the selection, so `resting` says how it is drawn.
+        selected && !resting
           ? // Neutral fill plus the 2px inset accent EDGE, read through
             // `--selection-edge` so a theme that neutralises the edge moves this
             // row with every other one (InboxRow's ruling, 2026-09-05).
@@ -210,6 +226,9 @@ export function DescribedCheckRowList({
         'bg-[color:var(--bg-surface-raised)] p-0',
         // The divider goes BETWEEN rows and never around them, so the
         // surface's own border is never doubled.
+        // The first and last row follow the surface's corners, so that the row's
+        // inset focus ring is not cut by them.
+        '[&>li:first-child>label]:rounded-t-lg [&>li:last-child>label]:rounded-b-lg',
         '[&>li+li]:border-t [&>li+li]:border-[color:var(--border-subtle)]',
         className ?? '',
       ].join(' ')}
@@ -265,7 +284,7 @@ export function DescribedCheckRow({
             onChange={(event) => onChange(event.target.checked)}
             className="peer absolute inset-0 h-full w-full cursor-[inherit] opacity-0 disabled:cursor-not-allowed"
           />
-          <CheckboxBox checked={checked} disabled={disabled} peerFocus />
+          <CheckboxBox checked={checked} disabled={disabled} />
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
           {/* `items-baseline`: the mono name sits on the words' line even

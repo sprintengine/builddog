@@ -11,7 +11,7 @@ import {
 import { resetEnvironmentsForTests } from '../../hooks/useEnvironments'
 import { fakePairedStudios, type PairedStudiosDouble } from '../../studio/environmentStudio.double'
 import { homeAt, OWN, PAIRED, snapshotOf } from '../residents/residents.double'
-import { ConfirmDialogProvider } from '../ui'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 
 let root: Root
@@ -56,9 +56,10 @@ afterEach(async () => {
 async function show() {
   await act(async () =>
     root.render(
-      <ConfirmDialogProvider>
+      <>
         <ResidentsSettingsTab />
-      </ConfirmDialogProvider>,
+        <ConfirmActionHost />
+      </>,
     ),
   )
   for (let turn = 0; turn < 4; turn += 1) await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -75,6 +76,28 @@ test('they are off until turned on, and the rest shows only while they are on', 
   expect(updates()).toEqual([['local', { residents: { enabled: true } }]])
   expect(toggle().getAttribute('aria-checked')).toBe('true')
   expect(host.textContent).toContain('Model')
+})
+
+test('without Docker the page says so before the switch, and looks again when the person comes back', async () => {
+  let state = 'missing'
+  Object.assign(window.api, {
+    containerDockerStatus: async () => ({ state, words: '', imageReady: false, canStart: null }),
+  })
+  await show()
+  expect(host.textContent).toContain('Docker isn’t installed')
+  state = 'ready'
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  expect(host.textContent).not.toContain('Docker isn’t installed')
+})
+
+test('it says which step their computer is at while it is made', async () => {
+  residents = { enabled: true, model: null }
+  const making = snapshotOf({ computer: { state: 'making', steps: ['Building the image'], problem: null } })
+  studio.answers['residents.list'] = () => making
+  await show()
+  await act(async () => studio.push?.('residents.changed', making))
+  expect(host.textContent).toContain('Setting up their computer')
+  expect(host.textContent).toContain('Building the image')
 })
 
 test('a policy that forbids them says so, and the switch cannot be turned', async () => {

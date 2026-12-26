@@ -21,3 +21,16 @@ test('a send from a window carries its files attached by path, each an absolute 
     message: 'Attached files must be absolute paths, at most 50.',
   })
 })
+
+test('a picture goes as what its contents are, whatever its name made of it', () => {
+  const webp = Buffer.from('RIFF\x00\x00\x00\x00WEBPVP8 ', 'latin1').toString('base64')
+  const sent = parseSendTurnInput({
+    sessionId: 'session',
+    message: 'Look',
+    attachments: [{ id: 'a', name: 'screenshot.png', mediaType: 'image/png', dataBase64: webp }],
+  })
+  expect(sent).toMatchObject({
+    ok: true,
+    input: { attachments: [{ name: 'screenshot.png', mediaType: 'image/webp' }] },
+  })
+})

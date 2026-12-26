@@ -119,7 +119,7 @@ test('the installed inventory', async () => {
     assert.doesNotMatch(
       text,
       /Claude Code|Cursor/,
-      'agent CLIs are listed in Settings ▸ Agents, not in the installed inventory',
+      'agent CLIs are listed in Settings › Agents, not in the installed inventory',
     )
     root.unmount()
 
@@ -194,16 +194,24 @@ test('the installed inventory', async () => {
     const host = dom.window.document.createElement('div')
     dom.window.document.body.append(host)
     const root = createRoot(host)
+    const { ConfirmActionHost } = await import('../../actions/confirmAction')
+    const removed: string[] = []
     await act(async () => {
       root.render(
-        React.createElement(InstalledExtensionsInventory, {
-          mcpServers: mcpServers as never,
-          moduleOverrides: {},
-          workspaceRoot: '/repo',
-          kind: 'mcp',
-          sourceGrouping: { sources, records: [] } as never,
-          paging: { noun: 'MCP server' },
-        }),
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement(ConfirmActionHost),
+          React.createElement(InstalledExtensionsInventory, {
+            onRemoveMcpServer: (id: string) => removed.push(id),
+            mcpServers: mcpServers as never,
+            moduleOverrides: {},
+            workspaceRoot: '/repo',
+            kind: 'mcp',
+            sourceGrouping: { sources, records: [] } as never,
+            paging: { noun: 'MCP server' },
+          }),
+        ),
       )
     })
     for (let i = 0; i < 6; i += 1) {
@@ -226,6 +234,19 @@ test('the installed inventory', async () => {
       (node.textContent ?? '').includes('No longer in source'),
     )
     assert.ok(rows.length > 0)
+
+    const pressButton = (name: string) =>
+      act(async () => {
+        const button = [...dom.window.document.querySelectorAll('button')].find(
+          (each) => (each.getAttribute('aria-label') ?? each.textContent) === name,
+        )
+        button!.click()
+      })
+    await pressButton('Remove Typed by hand')
+    assert.match(dom.window.document.body.textContent ?? '', /Remove Typed by hand\?/)
+    assert.deepEqual(removed, [], 'a server is removed only after a yes')
+    await pressButton('Remove')
+    assert.deepEqual(removed, ['typed-by-hand'])
     root.unmount()
     console.log('ok - installed MCP servers name their source, and one that left it says so')
   }

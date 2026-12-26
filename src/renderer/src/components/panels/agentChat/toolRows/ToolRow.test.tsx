@@ -284,7 +284,7 @@ test('truncated output is fetched only on request and failures can be retried', 
     await settleStudio(act)
     expect(calls).toBe(1)
     expect(host.textContent).toContain('Temporarily unavailable')
-    await act(async () => click('Retry'))
+    await act(async () => click('Try again'))
     await settleStudio(act)
     expect(calls).toBe(2)
     expect(host.textContent).not.toContain('snippet')

@@ -57,7 +57,7 @@ test('the re-read pauses while the window is hidden and reads again when it come
   try {
     const { act, createElement } = await import('react')
     const { createRoot } = await import('react-dom/client')
-    const { useRemoteScheduledAgents } = await import('./useRemoteScheduledAgents')
+    const { refreshRemoteScheduledAgents, useRemoteScheduledAgents } = await import('./useRemoteScheduledAgents')
     const environments = [{ route: 'ssh:build-box', displayName: 'build-box' }] as unknown as EnvironmentEntry[]
     function Probe(): null {
       useRemoteScheduledAgents({ enabled: true, environments })
@@ -89,6 +89,10 @@ test('the re-read pauses while the window is hidden and reads again when it come
     expect(reads.routes).toHaveLength(3)
     await minutes(2)
     expect(reads.routes).toHaveLength(4)
+
+    // An act on one of its schedules, from this list or from the page of them all, reads it at once.
+    await act(async () => refreshRemoteScheduledAgents('ssh:build-box'))
+    expect(reads.routes).toHaveLength(5)
 
     await act(async () => root.unmount())
   } finally {

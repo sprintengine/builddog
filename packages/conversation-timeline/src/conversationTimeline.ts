@@ -8,7 +8,8 @@ import {
   type TranscriptEntry,
   type TurnRetry,
 } from './conversationProjection.js'
-import { toolActionVerb } from './protocol.js'
+import { presentToolItem, toolActionVerb } from './protocol.js'
+import { toolPresentationInput } from './stepOutcome.js'
 
 // Every call in a lane subtree, lane headers included, in start order.
 export function flattenToolEntries(tools: TranscriptToolEntry[]): TranscriptToolEntry[] {
@@ -517,7 +518,7 @@ export function deriveConversationTimelineRows(
         : stage === 'tool' && laneLabel
           ? laneLabel
           : stage === 'tool' && runningTool
-            ? `${toolVerb(runningTool.name, true)}${toolObject(runningTool) ? ` ${toolObject(runningTool)}` : ''}…`
+            ? `${presentToolItem(toolPresentationInput(runningTool)).title.replace(/…$/, '')}…`
             : stage === 'responding'
               ? 'Replying…'
               : 'Thinking…'

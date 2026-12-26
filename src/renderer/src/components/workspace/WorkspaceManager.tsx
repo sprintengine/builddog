@@ -24,7 +24,7 @@ import { useConversationImportScan } from '../onboarding/useConversationImportSc
 import { useFirstRunSetup } from '../setup/firstRunSetup'
 import { importableCount } from '../onboarding/conversationImport'
 import { EmptyState as KitEmptyState, PrimaryButton } from '../ui'
-import { MODAL_SURFACE_SELECTOR, Modal } from '../ui/Modal'
+import { MODAL_SURFACE_SELECTOR, Modal, questionDialogOpen } from '../ui/Modal'
 import { SuspenseFallback } from '../ui/SuspenseFallback'
 import { useNotificationStore } from '../../store/notificationStore'
 import { generatedWorkspaceTitleRequester } from '../../store/generatedWorkspaceTitle'
@@ -155,6 +155,11 @@ import {
   surfaceTakesSidebarColumn,
 } from './extensionsPage'
 import SidebarAccountBar, { AccountControl } from './SidebarAccountBar'
+import {
+  SCHEDULED_AGENTS_SURFACE_ID,
+  ScheduledAgentsOpenersContext,
+  type ScheduledAgentsOpeners,
+} from './scheduled/scheduledAgentsPlace'
 import { isHiddenFromRail } from '../../utils/workspaceVisibility'
 import { revealAgentTerminalTab } from '../../utils/agentTabReveal'
 import { setWorkspaceChatOpener } from '../../modules/chat-opener'
@@ -369,6 +374,7 @@ import { type KeybindingPlatform } from '../../commands/keybindings'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
 import { basename } from '../../utils/paths'
+import { SNOOZE_COMMAND_PREFIX } from '../../utils/workspaceSnooze'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import {
   closeTerminal,
@@ -407,7 +413,7 @@ import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/termina
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
 import { drawnSidebarChatKeys, numberedChats } from './manager/numberedChats'
 import { NO_CHATS_WANTING, railChats, type RailChat } from './sidebar/railChats'
-import { shellTakesChordFrom } from '../../commands/keyTargetGate'
+import { isShortcutRecorderTarget, shellAnswerTo } from '../../commands/keyTargetGate'
 import { listenForSwipes, type SwipeDirection } from '../../utils/swipeNavigation'
 import {
   closeActiveLayoutTab,
@@ -499,6 +505,14 @@ const CORE_USAGE_SURFACE = {
   label: appCopy.workspace.workspaceManager.usage,
   railPlacement: 'inline',
   Component: UsageDashboard,
+} as const
+// Every scheduled agent, from the Scheduled section's header and the palette.
+const CORE_SCHEDULED_AGENTS_SURFACE = {
+  id: SCHEDULED_AGENTS_SURFACE_ID,
+  moduleId: 'core',
+  label: appCopy.workspace.scheduled.page.scheduledAgents,
+  railPlacement: 'inline',
+  Component: React.lazy(() => import('./scheduled/ScheduledAgentsPage')),
 } as const
 // The person's long-lived agents, from the rail's Agents glyph. Their list takes
 // the sidebar's column. In a narrow window that column and the page show in
@@ -1168,6 +1182,7 @@ export default function WorkspaceManager() {
     if (activeGlobalSurface === EXTENSIONS_PAGE_SURFACE_ID) return CORE_EXTENSIONS_PAGE_SURFACE
     if (activeGlobalSurface === SETTINGS_SURFACE_ID) return CORE_SETTINGS_SURFACE
     if (activeGlobalSurface === USAGE_SURFACE_ID) return CORE_USAGE_SURFACE
+    if (activeGlobalSurface === SCHEDULED_AGENTS_SURFACE_ID) return CORE_SCHEDULED_AGENTS_SURFACE
     if (activeGlobalSurface === RESIDENTS_SURFACE_ID) return CORE_RESIDENTS_SURFACE
     return resolveActiveDoorSurface(
       activeGlobalSurface,
@@ -1264,8 +1279,15 @@ export default function WorkspaceManager() {
   // Deliberately NOT gated on having a workspace: a user who closes New chat
   // on an empty profile still deserves the answer. New chat does not race it
   // on a fresh profile — the auto-open below waits on the same probe.
+  // An install that was started from the card holds it past the moment that
+  // the agent is found: it still has to say that the install worked, and to
+  // offer the sign-in, before New chat takes the window.
+  const [firstRunCliCardHeld, setFirstRunCliCardHeld] = useState(false)
+  const holdFirstRunCliCard = useCallback(() => setFirstRunCliCardHeld(true), [])
+  const firstRunCliCardUnfinished = firstRunCliCardHeld && !firstRunCliCardDismissed
   const showFirstRunCliCard =
-    shouldShowFirstRunCliCard({ cliAvailabilityStatus, cliAvailability, firstRunCliCardDismissed }) &&
+    (firstRunCliCardUnfinished ||
+      shouldShowFirstRunCliCard({ cliAvailabilityStatus, cliAvailability, firstRunCliCardDismissed })) &&
     !activeGlobalSurfaceEntry &&
     !newChatPanelOpen
 
@@ -1285,11 +1307,9 @@ export default function WorkspaceManager() {
     (conversationImportCardHeld ||
       shouldShowConversationImportCard({
         ...conversationImportOffer,
-        firstRunCliCardPending: isFirstRunCliCardPending({
-          cliAvailabilityStatus,
-          cliAvailability,
-          firstRunCliCardDismissed,
-        }),
+        firstRunCliCardPending:
+          firstRunCliCardUnfinished ||
+          isFirstRunCliCardPending({ cliAvailabilityStatus, cliAvailability, firstRunCliCardDismissed }),
       })) &&
     !conversationImportOffered &&
     !activeGlobalSurfaceEntry &&
@@ -1361,7 +1381,7 @@ export default function WorkspaceManager() {
   // door (globalSurface/surfaceBackNav.ts) — never NavHistory, which would walk
   // to wherever the operator happened to be before instead of out of the door.
   // A page that another page opened as part of itself (the catalogue, from
-  // the Extensions page's Browse catalogue) leaves for that page instead of
+  // the Extensions page's Browse plugins and skills) leaves for that page instead of
   // the chat. Which page the open one was opened from is tracked here, beside
   // the store, because only a change of page says it.
   const shownSurfaceRef = useRef<string | null>(activeGlobalSurface)
@@ -2257,14 +2277,16 @@ export default function WorkspaceManager() {
   // has not opened yet. A scalar boolean, not the availability map, is what the
   // effect depends on — a background re-probe hands back a fresh map object
   // every time, and depending on that would re-open a panel the user closed.
-  const autoOpenNewChat = shouldAutoOpenNewChat({
-    // Another machine's chat this window holds by its address counts as a chat here.
-    workspaceCount: windowChatCount,
-    cliAvailabilityStatus,
-    cliAvailability,
-    firstRunCliCardDismissed,
-    conversationImport: conversationImportOffer,
-  })
+  const autoOpenNewChat =
+    !firstRunCliCardUnfinished &&
+    shouldAutoOpenNewChat({
+      // Another machine's chat this window holds by its address counts as a chat here.
+      workspaceCount: windowChatCount,
+      cliAvailabilityStatus,
+      cliAvailability,
+      firstRunCliCardDismissed,
+      conversationImport: conversationImportOffer,
+    })
   // Read through a ref: the presenter's identity follows the active folder,
   // and the effect must fire on the boolean's transition alone. Present, not
   // open: the auto-open never closes a door or modal the person is in.
@@ -2661,11 +2683,6 @@ export default function WorkspaceManager() {
     onScreenWorkspaceId,
     activeGlobalSurface,
   })
-  // A failure that reaches the log says so in the corner, with Open the log,
-  // unless the chat on screen already shows it (utils/logEntries.ts).
-  const openLog = useStableCallback(() => openSettings(false, 'log'))
-  useFailureToasts({ onScreenWorkspaceId, openLog })
-
   // A chat ⌘⏎ started from New chat that fails in its first minute gets a
   // toast: the person stayed on New chat and would not see it go wrong. The
   // same reading lets go of the chats whose agent is now under way.
@@ -2689,7 +2706,13 @@ export default function WorkspaceManager() {
         title: name
           ? appCopy.workspace.workspaceManager.stoppedWithAnError(name)
           : appCopy.workspace.workspaceManager.aChatYouStartedStopped,
-        description: appCopy.workspace.workspaceManager.itIsInTheSidebar,
+        actions: [
+          {
+            id: 'open-chat',
+            label: appCopy.workspace.workspaceManager.openChat,
+            run: () => sidebarSelectWorkspace(workspaceId),
+          },
+        ],
       })
     }
   }, [
@@ -3135,17 +3158,18 @@ export default function WorkspaceManager() {
   // besides launch that forgets the draft. Every other way off the door
   // (Back, a sidebar click, a door) only parks it:
   // `setNewChatPanelState(null)` alone.
-  // A door making an extension is not the parked draft (its `draftKey` is
-  // unset), so closing it, or picking its project, leaves the draft as it was.
+  // A door making an extension or editing a scheduled agent is not the parked
+  // draft (its `draftKey` is unset), so closing it, or picking its project,
+  // leaves the draft as it was.
   const newChatPanelIsDraftRef = useRef(true)
-  newChatPanelIsDraftRef.current = newChatPanelState?.mode !== 'extension'
+  newChatPanelIsDraftRef.current = newChatPanelState === null || openDoorIsChatDraft(newChatPanelState)
   const closeNewChatPanel = useCallback(() => {
     setNewChatPanelState(null)
     if (newChatPanelIsDraftRef.current) clearNewChatDraft(workspaceWindowId)
   }, [workspaceWindowId])
   // The project the door is scoped to rides with the draft, so a reopen lands
   // on the project the person last picked — Browse, the selector, or a clone.
-  const newChatPanelFolderPath = newChatPanelState?.mode === 'extension' ? undefined : newChatPanelState?.folderPath
+  const newChatPanelFolderPath = openDoorIsChatDraft(newChatPanelState) ? newChatPanelState?.folderPath : undefined
   // The scheduled agent the door is editing, as main last listed it. One
   // closed from elsewhere while it is open closes the door with it.
   const editingScheduledAgentId = newChatPanelState?.editingScheduledAgentId ?? null
@@ -3364,8 +3388,7 @@ export default function WorkspaceManager() {
   // project" beside a composer showing the chosen one. Only while the door is
   // showing the draft (not a scheduled agent being edited, not an extension).
   const rescopeOpenDraft = (path: string) => {
-    const open = newChatPanelState
-    if (!open || open.mode === 'extension' || open.editingScheduledAgentId || open.editingRemoteScheduledAgent) return
+    if (!openDoorIsChatDraft(newChatPanelState)) return
     rescopeNewChatDraft(workspaceWindowId, path)
   }
   // "No project": main makes the root the chats without one live under, and
@@ -3560,7 +3583,7 @@ export default function WorkspaceManager() {
     return true
   }
 
-  // Move to New Window for a chat held by its address: the registry opens it
+  // Move to new window for a chat held by its address: the registry opens it
   // in a window made for it, and when that window cannot be made, the chat
   // goes back to this one, behind `sourceActive`, which comes forward again.
   // The row menu and the chat's tab menu both move a chat this way.
@@ -3598,7 +3621,7 @@ export default function WorkspaceManager() {
 
   // A chat on another environment, opened from its row by its address
   // (`chat_view.open`): the registry opens its view in this window, or in the
-  // window `place` names (the row menu's Move to New Window or Move to Main
+  // window `place` names (the row menu's Move to new window or Move to Main
   // Window), whether or not a record here stands for it. Its tabs are its
   // agents (`WorkspaceLayout`); the agent asked for is brought to the front
   // once the view is there. Answers the layer the chat is in now or will be
@@ -3711,6 +3734,16 @@ export default function WorkspaceManager() {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
     else setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
   })
+  // A failure that reaches the log says so in the corner, with Open chat or
+  // Open the log, unless the chat on screen already shows it (utils/logEntries.ts).
+  const openLog = useStableCallback(() => openSettings(false, 'log'))
+  const openChatById = useStableCallback((workspaceId: string) => {
+    const chat = railChatsNow().find(
+      (each) => !each.passedOver && (each.conversation?.workspaceId ?? each.key) === workspaceId,
+    )
+    return chat ? () => openRailChat(chat) : null
+  })
+  useFailureToasts({ onScreenWorkspaceId, openLog, openChat: openChatById })
   // Settings ▸ Settled chats' Open on another environment's chat: Settings
   // has no path to this opener, so it asks by a window event.
   useEffect(() => subscribeEnvironmentChatOpenRequest((spec) => void openRemoteSession(spec)), [openRemoteSession])
@@ -3842,9 +3875,15 @@ export default function WorkspaceManager() {
         else if (!settingsOverlayOpen) setSidebarCollapsed(!sidebarCollapsed)
         return true
       }
-      if (commandId === 'chat.settle' || commandId === 'chat.star' || commandId === 'chat.regenerateTitle') {
-        // The chat on screen, which the sidebar settles or renames the way its
-        // row would: it owns the hand-off to the next chat and the remote ask.
+      if (
+        commandId === 'chat.settle' ||
+        commandId === 'chat.star' ||
+        commandId === 'chat.regenerateTitle' ||
+        commandId === 'chat.markUnread' ||
+        commandId.startsWith(SNOOZE_COMMAND_PREFIX)
+      ) {
+        // The chat on screen, which the sidebar settles, snoozes or renames the
+        // way its row would: it owns the hand-off to the next chat and the remote ask.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
         dispatchPanelCommandEvent(commandId, windowActiveWorkspaceId)
         return true
@@ -4194,7 +4233,7 @@ export default function WorkspaceManager() {
 
     const onKey = (event: KeyboardEvent) => {
       // First-run setup lies over the app, and its keys are its own.
-      if (useFirstRunSetup.getState().open) return
+      if (useFirstRunSetup.getState().open || isShortcutRecorderTarget(event.target)) return
       const context = dispatcherContext(event)
       const result = commandDispatcherRef.current.resolve(event, context)
       if (result.kind === 'unmatched') return
@@ -4204,7 +4243,13 @@ export default function WorkspaceManager() {
         return
       }
       // A chord an editor or a terminal owns goes on to it (keyTargetGate.ts).
-      if (!shellTakesChordFrom(result.commandId, event.target, context.platform, event)) return
+      const answer = shellAnswerTo(result.commandId, event, context.platform, questionDialogOpen())
+      if (answer === 'leave') return
+      if (answer === 'swallow') {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
       // Ctrl+Tab inside a marked group of tabs (Settings' sections, the
       // conversations tree) steps through that group, as it always did. The
       // chat step's other keys, and every key inside the pane, step the chats.
@@ -4230,9 +4275,9 @@ export default function WorkspaceManager() {
     // only a tap once the key comes back up with nothing pressed in between,
     // so the gesture is decided on keyup; every other keyup falls through.
     const onKeyUp = (event: KeyboardEvent) => {
-      if (useFirstRunSetup.getState().open) return
+      if (useFirstRunSetup.getState().open || isShortcutRecorderTarget(event.target)) return
       const result = commandDispatcherRef.current.resolveKeyUp(event, dispatcherContext(event))
-      if (result.kind !== 'matched') return
+      if (result.kind !== 'matched' || questionDialogOpen()) return
       if (runPersonCommand(result.commandId)) {
         event.preventDefault()
         event.stopPropagation()
@@ -4276,7 +4321,7 @@ export default function WorkspaceManager() {
       // navigation — in this shell they mean workspace navigation, full stop.
       event.preventDefault()
       event.stopPropagation()
-      runPersonCommand(commandId)
+      if (!questionDialogOpen()) runPersonCommand(commandId)
     }
     window.addEventListener('mouseup', onMouseUp, true)
     return () => window.removeEventListener('mouseup', onMouseUp, true)
@@ -4596,6 +4641,14 @@ export default function WorkspaceManager() {
     }
     showNewChatPanel()
   })
+  // The words of a search that found nothing, as the first message of a new
+  // chat. The draft that was there is kept, as New chat keeps it.
+  const startChatWith = useStableCallback((text: string) => {
+    startAnotherNewChatDraft(workspaceWindowId)
+    writeNewChatDraft(workspaceWindowId, { prompt: text })
+    setNewChatDraftGeneration((generation) => generation + 1)
+    showNewChatPanel()
+  })
   // Throwing away the draft the door is showing closes the door, as × does.
   const sidebarDeleteDraft = useStableCallback((id: string) => {
     if (newChatPanelState && newChatPanelIsDraftRef.current && currentNewChatDraftId(workspaceWindowId) === id)
@@ -4626,6 +4679,27 @@ export default function WorkspaceManager() {
     setActiveWorkspaceForWindow(workspaceWindowId, id)
     setNarrowSidebarShown(false)
   })
+  const scheduledAgentsOpeners = useMemo<ScheduledAgentsOpeners>(
+    () => ({
+      openAgent: sidebarOpenScheduledAgent,
+      openChat: (chat) => {
+        closeGlobalSurface()
+        sidebarSelectWorkspace(chat)
+      },
+      openChatThere: (chat) => {
+        closeGlobalSurface()
+        openRemoteSession(chat)
+      },
+      newAgent: sidebarNewScheduledAgent,
+    }),
+    [
+      closeGlobalSurface,
+      openRemoteSession,
+      sidebarNewScheduledAgent,
+      sidebarOpenScheduledAgent,
+      sidebarSelectWorkspace,
+    ],
+  )
   // An install link (`builddog://extensions/…`) main handed this window:
   // it opens the extension's page in Settings → Extensions, and never installs.
   // Only where the operating system hands links over: a browser tab has none.
@@ -4785,7 +4859,7 @@ export default function WorkspaceManager() {
     void moveChatViewToNewWindow(view, own?.activeChat)
   })
   // A chat that has a row in the sidebar: a rail chat, or another machine's
-  // chat held here. The sidebar offers Move to New Window in the main window alone.
+  // chat held here. The sidebar offers Move to new window in the main window alone.
   const railWorkspaceIdSet = useMemo(() => new Set(railWorkspaces.map((workspace) => workspace.id)), [railWorkspaces])
   const layerHasRow = (layerId: string): boolean =>
     railWorkspaceIdSet.has(layerId) || viewOnlyLayerIds.includes(layerId)
@@ -4952,14 +5026,7 @@ export default function WorkspaceManager() {
               openScheduledAgent={openScheduledAgent}
               onOpenDraft={sidebarOpenDraft}
               onDeleteDraft={sidebarDeleteDraft}
-              openDraftId={
-                newChatPanelState &&
-                newChatPanelState.mode !== 'extension' &&
-                !newChatPanelState.editingScheduledAgentId &&
-                !newChatPanelState.editingRemoteScheduledAgent
-                  ? openNewChatDraftId
-                  : null
-              }
+              openDraftId={openDoorIsChatDraft(newChatPanelState) ? openNewChatDraftId : null}
               // The chat behind a starting one is covered as it is behind New chat.
               newChatOpen={newChatPanelState !== null || startingShown !== null}
               onNewChatInFolder={sidebarNewChatInFolder}
@@ -5170,11 +5237,11 @@ export default function WorkspaceManager() {
                               // from it and writes through, the host clears it. A
                               // scheduled agent being edited is not a draft.
                               // An extension being made is not the next chat either.
-                              draftKey={
-                                editingScheduledAgent || newChatPanelState.mode === 'extension'
-                                  ? undefined
-                                  : workspaceWindowId
-                              }
+                              // Asked of what the door was opened on, not of the
+                              // agent found: one deleted while it is open is gone a
+                              // render before the door closes, and its words would be
+                              // kept as the next chat's draft.
+                              draftKey={openDoorIsChatDraft(newChatPanelState) ? workspaceWindowId : undefined}
                               initialMode={newChatPanelState.mode ?? 'chat'}
                               editingScheduledAgent={editingScheduledAgent}
                               editingScheduledAgentRemote={editingScheduledAgentRemote}
@@ -5282,7 +5349,9 @@ export default function WorkspaceManager() {
                                   }
                                 >
                                   <ResidentPickedContext.Provider value={showNarrowPage}>
-                                    <activeGlobalSurfaceEntry.Component />
+                                    <ScheduledAgentsOpenersContext.Provider value={scheduledAgentsOpeners}>
+                                      <activeGlobalSurfaceEntry.Component />
+                                    </ScheduledAgentsOpenersContext.Provider>
                                   </ResidentPickedContext.Provider>
                                 </React.Suspense>
                               </GlobalSurfaceErrorBoundary>
@@ -5300,7 +5369,7 @@ export default function WorkspaceManager() {
             question to be answered or dismissed first. */}
                   {showFirstRunCliCard ? (
                     <React.Suspense fallback={null}>
-                      <FirstRunCliCard onDismiss={dismissFirstRunCliCard} />
+                      <FirstRunCliCard onHold={holdFirstRunCliCard} onDismiss={dismissFirstRunCliCard} />
                     </React.Suspense>
                   ) : null}
                   {showConversationImportCard && conversationImportScan.status === 'ready' ? (
@@ -5419,7 +5488,10 @@ export default function WorkspaceManager() {
           (above whatever column owns that edge — content or the aside column),
           since the split chrome has no full-width bar to host them. */}
         {captionButtons ? (
-          <div className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center">
+          <div
+            data-window-controls={activeGlobalSurface === RESIDENTS_SURFACE_ID ? 'on-painting' : undefined}
+            className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center"
+          >
             <WindowControls isMaximized={windowState.isMaximized} />
           </div>
         ) : null}
@@ -5445,6 +5517,7 @@ export default function WorkspaceManager() {
               setPaletteTarget(null)
             }}
             onRunCommand={runPersonCommand}
+            onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
             workspaceWindowId={workspaceWindowId}

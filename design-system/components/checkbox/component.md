@@ -13,6 +13,11 @@ styled-peer control that motivated `FOCUS_RING_PEER_CLASS` — is what this
 entry promotes: one token-backed control with a `radius.chip` box,
 `accent.primary` checked fill, the shared focus ring, and a real `<label>`.
 
+## Beside its label (2026-12-26)
+
+When the label wraps, the box stays on its first line. A pointer anywhere on the
+label strengthens the box's border, because a press there counts.
+
 ## Marker mode (2026-09-08)
 
 The box is a rendered **fact**, not a control: a GFM task-list marker inside
@@ -29,7 +34,7 @@ checkbox:
 - **No change handler.** A controlled input with a checked state and no handler
   needs `readonly`; without it every rendered task list logs a warning per box.
 - **Not `disabled`.** A disabled input is skipped by some assistive technology
-  and announces as *unavailable*, which this is not. `aria-readonly` says the
+  and announces as _unavailable_, which this is not. `aria-readonly` says the
   true thing: the state is real, and it is not yours to change here.
 
 The **drawn box is unchanged** — same `radius.chip` box, same `accent.primary`

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import CliIcon from '../CliIcon'
 import { GhostButton, PrimaryButton } from './Buttons'
 import { CloseGlyph } from './CommonGlyphs'
-import { Spinner } from './Spinner'
+import { Details } from './Disclosure'
 import { StatusDot } from './StatusDot'
 import type { Tone } from './tokens'
 import { copy } from '../../../../shared/copy'
@@ -38,6 +38,9 @@ const TOAST_AUTO_DISMISS_MS: Record<Tone, number | false> = {
   warn: 10000,
   error: 10000,
 }
+
+/** The longest label that leaves the title its line. */
+const SHORT_LABEL = 7
 
 type ToastProps = {
   tone: Tone
@@ -98,7 +101,14 @@ export function Toast({
     })
   }
   const rowActions = actions ?? []
-  const showRow = rowActions.length > 0 || tone === 'error'
+  // One short answer to one line, such as Undo, sits beside it: a row of its own
+  // made the smallest report twice as tall as what it says.
+  const only = rowActions[0]
+  const beside =
+    tone !== 'error' && rowActions.length === 1 && !content && !detail && only && only.label.length <= SHORT_LABEL
+      ? only
+      : null
+  const showRow = !beside && (rowActions.length > 0 || tone === 'error')
 
   // The clock is keyed on the POLICY, never on the callback: a host that
   // passes a fresh `onDismiss` closure each render (the region does, per
@@ -160,14 +170,11 @@ export function Toast({
         ) : null}
         {content}
         {detail ? (
-          <details className="mt-1">
-            <summary className="cursor-pointer select-none text-micro text-[color:var(--text-muted)] hover:text-[color:var(--text-default)] focus-visible:focus-ring">
-              {copy.ui.toast.details}
-            </summary>
+          <Details className="mt-1" summaryClassName="text-micro" summary={copy.ui.toast.details}>
             <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-micro leading-snug text-[color:var(--text-muted)]">
               {detail}
             </pre>
-          </details>
+          </Details>
         ) : null}
         {showRow ? (
           // Answers that do not fit on one line go onto the next, rather than squeezing their labels onto two
@@ -182,15 +189,13 @@ export function Toast({
               action.primary ? (
                 // `busy`: the press went through and the work it started is
                 // running (the app-update toast's Restart, owner ruling
-                // 2026-09-24). Disabled, with the spinner beside the label.
-                <PrimaryButton key={action.id} size="xs" onClick={action.run} busy={action.busy} disabled={action.busy}>
-                  {action.busy ? <Spinner className="icon-sm" /> : null}
+                // 2026-09-24). The button shows it and takes no second press.
+                <PrimaryButton key={action.id} size="xs" onClick={action.run} busy={action.busy}>
                   {action.label}
                 </PrimaryButton>
               ) : (
                 // A ghost answer that was pressed is busy the same way.
-                <GhostButton key={action.id} size="xs" onClick={action.run} busy={action.busy} disabled={action.busy}>
-                  {action.busy ? <Spinner className="icon-sm" /> : null}
+                <GhostButton key={action.id} size="xs" onClick={action.run} busy={action.busy}>
                   {action.label}
                 </GhostButton>
               ),
@@ -198,6 +203,20 @@ export function Toast({
           </div>
         ) : null}
       </div>
+      {beside ? (
+        // Its height is taken off the line it sits on, so the card is no taller for it.
+        <span className="-my-1 shrink-0">
+          {beside.primary ? (
+            <PrimaryButton size="xs" onClick={beside.run} busy={beside.busy}>
+              {beside.label}
+            </PrimaryButton>
+          ) : (
+            <GhostButton size="xs" onClick={beside.run} busy={beside.busy}>
+              {beside.label}
+            </GhostButton>
+          )}
+        </span>
+      ) : null}
       {onDismiss ? (
         <button
           type="button"

@@ -9,7 +9,7 @@
 // CANONICAL_TOP_BAR_GROUPS (the TopBar inventory) in lockstep.
 
 import React from 'react'
-import { CheckIcon, resolveEnabledWorkspaceType } from '../AppIcons'
+import { resolveEnabledWorkspaceType } from '../AppIcons'
 import {
   MENU_GROUP_LABEL_CLASS,
   MENU_LIST_CLASS,
@@ -176,7 +176,6 @@ export function BandActions({
                       toggleComponentTab(activeWorkspace.id, view.component, view.name)
                       setViewMenuTick((tick) => tick + 1)
                     }}
-                    icon={<CheckIcon className={`icon-xs shrink-0 ${checked ? '' : 'invisible'}`} />}
                   >
                     {view.name}
                   </MenuItem>

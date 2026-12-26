@@ -68,5 +68,35 @@ export function withoutInheritedSessionEnv(env: Record<string, string>): Record<
   for (const [key, value] of Object.entries(env)) {
     if (!INHERITED_KEYS_UPPER.has(key.toUpperCase())) next[key] = value
   }
-  return next
+  return withoutAppImageEnv(next)
 }
+
+/**
+ * An env record without what an AppImage puts in its own, on a copy; the same
+ * record when the app was not started from one.
+ *
+ * On Linux the AppImage mounts itself in a folder and starts the app with that
+ * folder's libraries and programs first on every search path (`LD_LIBRARY_PATH`,
+ * `PATH`, `XDG_DATA_DIRS`). They are the app's alone: a `git`, `node` or
+ * `python` that an agent runs would load them in place of the machine's, and
+ * fail or misbehave. So every entry under the mount goes, and the variables
+ * that name the image itself, by which another AppImage would take this one's
+ * place for its own.
+ */
+export function withoutAppImageEnv<Env extends Record<string, string | undefined>>(env: Env): Env {
+  const mount = env.APPDIR?.replace(/\/+$/, '')
+  if (!env.APPIMAGE || !mount) return env
+  const next: Record<string, string | undefined> = {}
+  for (const [key, value] of Object.entries(env)) {
+    if (APPIMAGE_OWN_KEYS.has(key)) continue
+    if (!value?.includes(mount)) {
+      next[key] = value
+      continue
+    }
+    const kept = value.split(':').filter((entry) => entry && entry !== mount && !entry.startsWith(`${mount}/`))
+    if (kept.length > 0) next[key] = kept.join(':')
+  }
+  return next as Env
+}
+
+const APPIMAGE_OWN_KEYS = new Set(['APPDIR', 'APPIMAGE', 'ARGV0', 'OWD'])

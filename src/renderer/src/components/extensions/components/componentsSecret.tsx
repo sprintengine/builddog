@@ -15,6 +15,7 @@ import { Input } from '../../ui/Input'
 import { SECRET_INPUT_PROPS, secretSiteHosts } from '../../ui/secretInputProps'
 import { Labelled } from './componentsControls'
 import { callbackOf, useComponents } from './componentsContext'
+import { isImeKey } from '../../../utils/imeKey'
 
 const t = copy.extensions.secretField
 
@@ -58,7 +59,7 @@ export function SecretFieldView({ node }: { node: ComponentNode; path: string })
               setProblem(null)
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+              if (event.key !== 'Enter' || isImeKey(event)) return
               event.preventDefault()
               void send()
             }}

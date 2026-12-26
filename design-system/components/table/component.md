@@ -20,12 +20,12 @@ rows and conditional row paint; a `columns={[…]} rows={[…]}` API would have 
 grow an escape hatch for each, and the escape hatches are where the chrome would
 drift apart again. What is shared is the chrome — nothing about the data model.
 
-| Part | Contract |
-|---|---|
-| `Table` | `border-collapse`, `font.size.meta`; `fixed` takes widths from `colgroup` |
-| `Table.Head` | `scope="col"`, `text.muted`, medium weight, `border.default` underline |
-| `Table.Cell` | `numeric` right-aligns and sets tabular figures |
-| `Table.Row` | `border.subtle` hairline |
+| Part         | Contract                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| `Table`      | `border-collapse`, `font.size.meta`; `fixed` takes widths from `colgroup`                             |
+| `Table.Head` | `scope="col"`, `text.muted`, medium weight, `border.default` underline                                |
+| `Table.Cell` | `numeric` right-aligns and sets tabular figures; `nowrap` keeps a short name ("mac-mini") on one line |
+| `Table.Row`  | `border.subtle` hairline                                                                              |
 
 **Header cells are sticky by default.** Every one of these tables sits in a
 scrollport, and a header that scrolls away turns the numbers beneath it into
@@ -38,7 +38,7 @@ switching family mid-row is a louder change than the alignment it buys, in a row
 whose labels are UI-face.
 
 **Not migrated: `ThirdPartyModuleList`.** Named in the intent above as a third
-variant, but it is a module *editor* — rows of tiles, capability chips and
+variant, but it is a module _editor_ — rows of tiles, capability chips and
 per-module toggles. `<table>` semantics are wrong for configurable rows, and the
 rewrite would be large for no accessibility gain.
 

@@ -4,7 +4,7 @@ The bordered control that **shows the current value and opens a surface to
 change it**, where that surface is not a [select](../select/component.md).
 
 The select already owns this chrome and owns it correctly. What it cannot do is
-lend it out: a select renders a value *string* from a closed list of items, so
+lend it out: a select renders a value _string_ from a closed list of items, so
 every trigger whose face is richer than a string — a glyph beside two lines, a
 colour dot and a name, an avatar and a role, a chevron over a two-line box — had
 to draw the chrome again. The consuming product had fifteen of those on
@@ -15,7 +15,7 @@ font.weight.medium` against `font.size.meta`, `justify-content: center` against
 
 **Why it is not a button variant.** [button](../button/component.md)'s outline
 variant is the nearest member and is deliberately not this. An outline button is
-a control that *does* something, so it stands on the raised `border.default`
+a control that _does_ something, so it stands on the raised `border.default`
 hairline of a tier 2 action and centres its label. A trigger is a **field**: it
 states what the value is, on the field's own ground, the same one a select and
 an input take. That is the whole distinction. It never carried the control
@@ -23,12 +23,12 @@ elevation the other members wore until 2026-10-04, and it takes none now.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Trigger | `.ds-trigger` | yes — a `<button>` |
-| Value | `.ds-trigger-value` | yes — claims the width and truncates |
-| Chevron | `.ds-trigger-chevron` | yes — `text.muted`, `aria-hidden` |
-| Leading glyph | — | no — the caller's node, before the value |
+| Part          | Class                 | Required                                 |
+| ------------- | --------------------- | ---------------------------------------- |
+| Trigger       | `.ds-trigger`         | yes — a `<button>`                       |
+| Value         | `.ds-trigger-value`   | yes — claims the width and truncates     |
+| Chevron       | `.ds-trigger-chevron` | yes — `text.muted`, `aria-hidden`        |
+| Leading glyph | —                     | no — the caller's node, before the value |
 
 The value slot is **children, not a string**. That is the one structural
 difference from the select trigger and the reason this entry exists.
@@ -47,7 +47,7 @@ difference from the select trigger and the reason this entry exists.
   row of 26px controls: the agent and model picker's trigger, a dense toolbar's
   value, a detail row beside a 26px icon button. At the default 32px a trigger
   was the tallest thing in such a row and could not sit level with the controls
-  beside it. It is a ramp step being *used*, not a height being invented, and
+  beside it. It is a ramp step being _used_, not a height being invented, and
   the type drops with it to `font.size.meta`, as [input](../input/component.md)'s
   `xs` step does. It is not a licence to shrink a labelled form field's
   trigger, which stays at the default.
@@ -66,16 +66,16 @@ difference from the select trigger and the reason this entry exists.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | `border.default`, `bg.surface-raised`, `text.default`. `--ghost`: no edge, no ground, `text.muted` |
-| Hover | Border lifts to `border.strong`, ink to `text.primary`. Ground unchanged. `--ghost`: `bg.hover` and `text.primary` |
-| Open | `border.strong` **and** the neutral `bg.selected` fill, `text.primary` ink, **held through hover**. `--ghost`: the same fill with no edge |
-| Focus-visible | The shared ring |
-| Disabled | 45% opacity, `not-allowed`, hover suppressed |
-| Pressed | `scale(0.97)`, the press every control shares, removed under reduced motion |
+| State         | Treatment                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Rest          | `border.default`, `bg.surface-raised`, `text.default`. `--ghost`: no edge, no ground, `text.muted`                                        |
+| Hover         | Border lifts to `border.strong`, ink to `text.primary`. Ground unchanged. `--ghost`: `bg.hover` and `text.primary`                        |
+| Open          | `border.strong` **and** the neutral `bg.selected` fill, `text.primary` ink, **held through hover**. `--ghost`: the same fill with no edge |
+| Focus-visible | The shared ring                                                                                                                           |
+| Disabled      | 45% opacity, `not-allowed`, hover suppressed                                                                                              |
+| Pressed       | `scale(0.97)`, the press every control shares, removed under reduced motion                                                               |
 
-**The open state is neutral.** An open popover is a *state*, not the view's
+**The open state is neutral.** An open popover is a _state_, not the view's
 primary action, so it takes `bg.selected` like every other standing selection.
 It is held through hover because a trigger that dimmed while its own surface was
 showing would read as having closed it.

@@ -1,6 +1,6 @@
 # Provider row
 
-One row for a *provider*: something the product talks to that can be
+One row for a _provider_: something the product talks to that can be
 present-or-absent, healthy-or-not, and configured per-instance. An agent CLI, a
 source-control forge, an MCP server, a capability module. Extracted from the
 source product's Agent CLIs lists.
@@ -22,14 +22,14 @@ the other.
 - `ds-provider-row__face` — the resting row: `space.lg` of vertical padding,
   `space.md` at the sides, and **no border**. Five bordered bars in a list read
   as five panels; space and the hover fill do the separating. Where the list
-  itself is a settings group or a catalogue page, the *list* takes one edge —
+  itself is a settings group or a catalogue page, the _list_ takes one edge —
   the list card — and the rows inside it are still borderless, divided by the
   card's hairlines (the `--in-card` variant below).
 - `ds-provider-row__mark` — the brand mark's slot at `icon.size.lg`. The row
   sizes the slot and never picks the mark: a provider whose identity is a logo
   and one whose identity is a glyph must read at one weight.
 - `ds-provider-row__health` — the tone's status mark (`status-dot`: a
-  shape-coded glyph, never a dot) at 10px, docked on the mark's TOP-LEFT corner
+  shape-coded glyph, never a dot) at 12px, docked on the mark's TOP-LEFT corner
   on a small disc of the fill behind it, inside a 2px keyline in the same fill.
   The disc and keyline are structural, not decoration: without them the logo
   shows through the glyph's ring and the mark reads as a stain on it.
@@ -49,6 +49,10 @@ the other.
   rather than leaving the text less than 8rem: a state line squeezed beside it
   broke one word to a line. Keep it short anyway: one action, and the rarer
   ones in a ⋯ menu.
+- What the provider is doing right now, such as an install that runs or has just
+  failed, sits under the face at the name's left edge, and shows whether or not
+  the row is open. A failure is never something a person has to open a row to
+  find.
 - `ds-provider-row__detail` — the expansion, indented to the name's left edge.
 - The section band above the list is the one chrome row: title left, freshness
   meta and the controls that act on the whole list right. Not part of this
@@ -68,7 +72,7 @@ the other.
 - Selected (`ds-provider-row--selected`) — Tier 1 selection for a list that
   drives a detail pane: a neutral fill, no left bar, no accent.
 - Badged (`__badge` present) — a count on the mark's corner. Often "1", and that
-  is not a mistake: on a row the counter's job is *this one, here*, and the
+  is not a mistake: on a row the counter's job is _this one, here_, and the
   number is what makes it a pip rather than one more status colour.
 - Recessed (`ds-provider-row--recessed`) — the provider is not present on this
   machine. The mark drops to 60% and the name drops from `text.primary` to
@@ -82,7 +86,7 @@ the other.
   pulls the eye straight back to the rows the list recedes (owner ruling
   2026-09-24). The accent stays for the action on a present row (Update).
 - In a card (`ds-provider-row--in-card`) — the row inside the list card
-  ([setting-row](../setting-row/component.md) → *The list card*, ruled
+  ([setting-row](../setting-row/component.md) → _The list card_, ruled
   2026-09-15). The face drops its radius and takes the card's `space.xl` side
   inset; the health mark's disc and keyline and the corner count's ring follow the
   card's raised ground so neither halos. Everything else — the axes, the
@@ -113,6 +117,7 @@ the other.
 
 ## Usage
 
+- **A long state line wraps** under the name, and never runs out of the row.
 - **The state line is mandatory, and it is state.** "Authenticated as `<id>` ·
   Max subscription", "Not installed — no `grok` on PATH", "Unavailable — startup
   timed out after 15s". Never what the provider is or why you might want it —
@@ -136,6 +141,7 @@ the other.
   button, in the row's actions, rather than on the mark: it is still the row's
   one status idiom, placed next to the control that clears it (the badge entry,
   "In Settings").
+
 - **A count says which, not how many.** On a rail square it is a quantity; on a
   row it is a pointer. Give it the row's own name in its accessible label
   ("Codex — update available: 0.153.4") — a bare "1" docked on a logo is not a

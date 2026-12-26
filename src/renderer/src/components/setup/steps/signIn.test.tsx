@@ -17,14 +17,26 @@ import { SetupFrameContext } from '../setupStep'
 const fixtures = vi.hoisted(() => ({
   setup: 'builddog' as 'builddog' | 'global',
   signedIn: {} as Record<string, boolean | null>,
+  readFails: false,
 }))
+
+const forge = vi.hoisted(() => ({
+  startAgentSignIn: vi.fn(),
+  waitForForgeSignIn: vi.fn(),
+  cancelForgeSignIn: vi.fn(async () => undefined),
+  pasteSignInCode: vi.fn(async () => true),
+}))
+vi.mock('../../../studio/forgeSetup', () => forge)
 
 vi.mock('../../../studio/agentSetupImport', () => ({
   readWindowAgentSetup: async () => fixtures.setup,
-  readWindowAgentSignIns: async () => fixtures.signedIn,
+  readWindowAgentSignIns: async () => {
+    if (fixtures.readFails) throw new Error('The server is restarting.')
+    return fixtures.signedIn
+  },
 }))
 
-const installs = vi.hoisted(() => ({ status: {} as Record<string, { status: 'installing' }> }))
+const installs = vi.hoisted(() => ({ status: {} as Record<string, { status: string; [key: string]: unknown }> }))
 vi.mock('../setupAgents', async (original) => ({
   ...(await original<typeof import('../setupAgents')>()),
   setupAgentInstall: (cli: string) => installs.status[cli],
@@ -54,6 +66,7 @@ let host: HTMLDivElement
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   fixtures.setup = 'builddog'
+  fixtures.readFails = false
   fixtures.signedIn = { 'claude-code': true, codex: true }
   installs.status = {}
   // Claude Code and Codex are on this computer, and Cursor is not.
@@ -106,17 +119,17 @@ test('an agent that setup is still installing keeps the step', async () => {
   expect(await step.shows!()).toBe(true)
 })
 
-test('a row for each installed agent that is not signed in, each with Sign in', async () => {
-  fixtures.signedIn = { 'claude-code': true, codex: false, cursor: false }
+const frame = {
+  openSubStep: () => undefined,
+  subStepDone: () => false,
+  setContinueHandler: () => undefined,
+  setSkipHandler: () => undefined,
+  readState: () => ({ found: false, value: undefined }),
+  writeState: () => undefined,
+}
+
+async function show() {
   const Body = step.Body!
-  const frame = {
-    openSubStep: () => undefined,
-    subStepDone: () => false,
-    setContinueHandler: () => undefined,
-    setSkipHandler: () => undefined,
-    readState: () => ({ found: false, value: undefined }),
-    writeState: () => undefined,
-  }
   await act(async () =>
     root.render(
       <SetupFrameContext.Provider value={frame}>
@@ -124,10 +137,61 @@ test('a row for each installed agent that is not signed in, each with Sign in', 
       </SetupFrameContext.Provider>,
     ),
   )
+}
+
+const button = (name: string) =>
+  [...host.querySelectorAll('button')].find((each) => (each.getAttribute('aria-label') ?? each.textContent) === name)!
+
+test('a row for each installed agent that is not signed in, each with Sign in', async () => {
+  fixtures.signedIn = { 'claude-code': true, codex: false, cursor: false }
+  await show()
   expect(host.textContent).toContain('Codex')
   expect(host.textContent).not.toContain('Claude Code')
   expect(host.textContent).not.toContain('Cursor')
   expect([...host.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))).toEqual([
     'Sign in to Codex',
   ])
+})
+
+test('sign-ins that could not be read say why, and can be read again', async () => {
+  fixtures.signedIn = { 'claude-code': true, codex: false }
+  fixtures.readFails = true
+  await show()
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The server is restarting.')
+  fixtures.readFails = false
+  await act(async () => button('Try again').click())
+  expect(button('Sign in to Codex')).toBeTruthy()
+})
+
+test('an install that fails while the step shows keeps its row, with the reason', async () => {
+  fixtures.signedIn = { 'claude-code': true, codex: true }
+  const run = { installer: null, log: '', startedAt: Date.now(), lastOutputAt: Date.now() }
+  installs.status = { cursor: { ...run, status: 'installing' } }
+  await show()
+  expect(host.textContent).toContain('Cursor')
+  installs.status = { cursor: { ...run, status: 'failed', why: 'no_connection', others: [] } }
+  await show()
+  expect(host.textContent).toContain('Cursor')
+})
+
+test('a sign-in can be cancelled by a person who closed the page', async () => {
+  fixtures.signedIn = { 'claude-code': true, codex: false }
+  forge.startAgentSignIn.mockResolvedValue({
+    ok: true,
+    id: 'one',
+    url: 'https://example.com',
+    code: null,
+    paste: false,
+  })
+  let end = (_: { ok: false; message: string }) => {}
+  forge.waitForForgeSignIn.mockReturnValue(new Promise((resolve) => (end = resolve)))
+  await show()
+  await act(async () => button('Sign in to Codex').click())
+  expect(button('Sign in to Codex')).toBeUndefined()
+  await act(async () => button('Cancel').click())
+  expect(forge.cancelForgeSignIn).toHaveBeenCalledWith('one')
+  // The server then says that it ended, which is no failure to the person who ended it.
+  await act(async () => end({ ok: false, message: 'Stopped.' }))
+  expect(button('Sign in to Codex').textContent).toBe('Sign in')
+  expect(host.textContent).not.toContain('Stopped.')
 })

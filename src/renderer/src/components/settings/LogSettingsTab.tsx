@@ -20,6 +20,8 @@ import {
   type LogFilter,
 } from '../../utils/logEntries'
 import { resolveNotificationActions, type ResolvedNotificationAction } from '../../utils/notificationActions'
+import { confirmAction } from '../actions/confirmAction'
+import { useAction } from '../actions/useAction'
 import {
   CopyGlyphButton,
   EmptyState,
@@ -29,6 +31,7 @@ import {
   SegmentedControl,
   type OverflowMenuItem,
 } from '../ui'
+import { Disclosure } from '../ui/Disclosure'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 import { settingsPagePartId } from './settingsSections'
 import { copy } from '../../../../shared/copy'
@@ -101,6 +104,7 @@ export function LogSection({ onLeave }: { onLeave: () => void }): JSX.Element {
   const entries = useNotificationStore((s) => s.notifications)
   const clearAll = useNotificationStore((s) => s.clearAll)
   const resolveActions = useLogEntryActions(onLeave)
+  const { run } = useAction()
   // A toast's Open the log names the failure that sent the person here. The
   // page opens on it, and a press while the page is already up moves it there.
   const [requested, setRequested] = useState(() => ({ id: takeRequestedLogEntry(), visit: 0 }))
@@ -119,11 +123,27 @@ export function LogSection({ onLeave }: { onLeave: () => void }): JSX.Element {
       key={requested.visit}
       initialOpenId={requested.id ?? undefined}
       entries={entries}
-      onClear={clearAll}
+      onClear={() =>
+        void confirmAction({
+          title: copy.settings.logSettingsTab.clearTitle,
+          body: copy.settings.logSettingsTab.clearBody(entries.length),
+          confirmLabel: copy.settings.logSettingsTab.clearConfirm,
+          pendingLabel: copy.settings.logSettingsTab.clearing,
+          failed: copy.settings.logSettingsTab.couldNotClear,
+          act: async () => clearAll(),
+        })
+      }
       // The log folder is on the machine the desktop app runs on; a browser
       // tab has none to open, and a button that refuses is worse than none.
       onOpenLogFolder={
-        clientSupports('reveal-in-folder') ? () => void window.api.openDiagnosticsLogsFolder() : undefined
+        clientSupports('reveal-in-folder')
+          ? () =>
+              void run({
+                key: 'folder',
+                failed: copy.settings.logSettingsTab.couldNotOpenLogFolder,
+                act: () => window.api.openDiagnosticsLogsFolder(),
+              })
+          : undefined
       }
       resolveActions={resolveActions}
     />
@@ -264,23 +284,23 @@ function LogRow({
           </span>
         </span>
       </RowButton>
-      {open ? <LogRowDetails id={detailsId} entry={entry} actions={resolveActions(entry)} /> : null}
+      <Disclosure open={open} id={detailsId}>
+        <LogRowDetails entry={entry} actions={resolveActions(entry)} />
+      </Disclosure>
     </li>
   )
 }
 
 function LogRowDetails({
-  id,
   entry,
   actions,
 }: {
-  id: string
   entry: AppNotification
   actions: ResolvedNotificationAction[]
 }): JSX.Element {
   return (
     // Indented to the message column, so what opens reads as part of the row.
-    <div id={id} className="pb-3 pl-[calc(16rem+2.25rem+1rem)] pr-4">
+    <div className="pb-3 pl-[calc(16rem+2.25rem+1rem)] pr-4">
       {entry.details ? (
         <pre className="mb-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-well)] px-2.5 py-2 font-mono text-micro leading-snug text-[color:var(--text-default)]">
           {entry.details}

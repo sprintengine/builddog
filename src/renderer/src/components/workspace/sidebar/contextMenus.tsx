@@ -1,6 +1,7 @@
 // The sidebar's right-click menus for a workspace row, a paired machine's chat
 // row, and a folder header.
 
+import { revealLabel } from '../../../utils/revealLabel'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useState, type ReactNode } from 'react'
 import { type Workspace, type HighlightColor } from '../../../../../shared/workspace'
@@ -16,7 +17,6 @@ import {
   MenuItem,
   DescribedMenuItem,
   MenuDivider,
-  StarGlyph,
   MenuSwatchRow,
   ProjectColorSwatchRow,
   SwitchGlyph,
@@ -24,12 +24,14 @@ import {
   SlidingMenu,
   SlidingMenuRow,
   type SlidingMenuPage,
+  EmptyState,
 } from '../../ui'
 import { type ProjectColorSetting, type ProjectColor } from '../../../utils/projectColor'
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
 import { LOCAL_HOST_ID } from '../../../../../shared/execution-host'
 import { isMachinePath } from '../../../../../shared/machine-paths'
-import { clientSupports } from '../../../clientCapabilities'
+import { clientPlatform, clientSupports, hostPlatform } from '../../../clientCapabilities'
+import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { SNOOZE_PAGE, snoozePage } from './snoozePages'
 import { chatMenuTooltips as tips, type ChatMenuPlace } from './chatMenuTooltips'
@@ -218,9 +220,7 @@ function MoveToProjectPage({
             </ChatMenuItem>
           )
         })}
-        {shown.length === 0 ? (
-          <div className="px-2 py-1.5 text-meta text-[color:var(--text-subtle)]">{words.noProjectMatches}</div>
-        ) : null}
+        {shown.length === 0 ? <EmptyState density="menu" title={words.noProjectMatches} /> : null}
       </div>
     </>
   )
@@ -234,6 +234,7 @@ function MoveToProjectPage({
  */
 function ChatRestAndMarkItems({
   where,
+  keysOf,
   starred,
   color,
   settle,
@@ -247,6 +248,8 @@ function ChatRestAndMarkItems({
 }: {
   /** Whose the chat is, which its items' tooltips say (`ChatMenuPlace`). */
   where: ChatMenuPlace
+  /** The key that runs a command on this chat now, for the item that does the same. */
+  keysOf: (commandId: string) => string | undefined
   starred: boolean
   color: HighlightColor | null
   /** Settle, Un-settle, or neither where the chat's rest cannot be asked for. */
@@ -277,16 +280,9 @@ function ChatRestAndMarkItems({
   return (
     <>
       <ChatMenuItem
-        checked={starred}
         tooltip={tips.star(starred, where)}
         onClick={() => onSelect('toggle-star')}
-        icon={
-          <StarGlyph
-            filled={starred}
-            stroked
-            className={`icon-sm shrink-0 ${starred ? 'text-[color:var(--tone-warn)]' : 'text-[color:var(--text-disabled)]'}`}
-          />
-        }
+        shortcut={keysOf('chat.star')}
       >
         {starred ? appCopy.workspace.sidebar.contextMenus.unstar : appCopy.workspace.sidebar.contextMenus.star}
       </ChatMenuItem>
@@ -295,13 +291,18 @@ function ChatRestAndMarkItems({
           row out of the sweep until it sees new activity. Settling ends the
           chat's agents, and their work with them: it waits until they finish. */}
       {settle === 'unsettle' ? (
-        <ChatMenuItem tooltip={tips.unsettle()} onClick={() => onSelect('toggle-settle')}>
+        <ChatMenuItem
+          tooltip={tips.unsettle()}
+          onClick={() => onSelect('toggle-settle')}
+          shortcut={keysOf('chat.settle')}
+        >
           {appCopy.workspace.sidebar.contextMenus.unSettle}
         </ChatMenuItem>
       ) : settle === 'settle' ? (
         <ChatMenuItem
           disabled={working}
           hint={working ? appCopy.workspace.sidebar.contextMenus.working : undefined}
+          shortcut={working ? undefined : keysOf('chat.settle')}
           tooltip={tips.settle(working)}
           onClick={() => onSelect('toggle-settle')}
         >
@@ -349,20 +350,19 @@ function ChatRestAndMarkItems({
       ) : null}
       {/* Whether Studio compacts the chat by itself before its prompt cache
           expires. Beside Auto-settle, as the other standing rule about what
-          happens to an idle chat, and a switch the same way. Off, and said
-          why, for a chat that is not Claude's. A chat left to the default
-          says so beside the switch, so the switch is not read as its own. */}
-      {autoCompact ? (
+          happens to an idle chat, and a switch the same way. Only a Claude
+          chat has it: a row that can never be switched on is one more line
+          to read past. A chat left to the default says so beside the switch,
+          so the switch is not read as its own. */}
+      {autoCompact?.claude ? (
         <ChatMenuItem
-          checked={autoCompact.claude && autoCompact.on}
-          disabled={!autoCompact.claude}
-          hint={autoCompact.claude ? undefined : appCopy.workspace.sidebar.contextMenus.claudeOnly}
-          trailing={<SwitchGlyph checked={autoCompact.claude && autoCompact.on} />}
-          tooltip={tips.autoCompact(autoCompact.claude, autoCompact.byDefault === true)}
+          checked={autoCompact.on}
+          trailing={<SwitchGlyph checked={autoCompact.on} />}
+          tooltip={tips.autoCompact(autoCompact.byDefault === true)}
           onClick={() => onSelect('toggle-auto-compact')}
         >
           {appCopy.workspace.sidebar.contextMenus.autoCompact}
-          {autoCompact.claude && autoCompact.byDefault ? (
+          {autoCompact.byDefault ? (
             <span className="text-[color:var(--text-subtle)]"> {appCopy.workspace.sidebar.contextMenus.byDefault}</span>
           ) : null}
         </ChatMenuItem>
@@ -434,6 +434,7 @@ export function EnvironmentChatContextMenu({
   y,
   title,
   machineName,
+  inFront = false,
   canSettle,
   marks,
   manage,
@@ -463,6 +464,8 @@ export function EnvironmentChatContextMenu({
   y: number
   title: string
   machineName: string
+  /** The chat on screen, which the shortcuts act on: its items show their keys. */
+  inFront?: boolean
   /** A chat of this computer's: what the window holds of it. */
   local?: LocalChatMenuExtras | null
   /** The machine keeps its chats' rest, so it can be asked to settle this one. */
@@ -503,6 +506,11 @@ export function EnvironmentChatContextMenu({
   onSelect: (action: EnvironmentChatMenuAction) => void
   onPickColor: (color: HighlightColor) => void
 }) {
+  const keybindings = useWorkspaceStore((s) => s.appSettings.keybindings)
+  const keysOf = (commandId: string): string | undefined =>
+    (inFront &&
+      getEffectiveKeybindingLabel(commandId, keybindings, platformKeybindingsFromApiPlatform(clientPlatform()))) ||
+    undefined
   const canCopyLink = clientSupports('deep-links') && chatLink !== null
   const snoozed = isSnoozedWorkspace({ snoozedUntil }, now)
   const where: ChatMenuPlace = local
@@ -522,15 +530,15 @@ export function EnvironmentChatContextMenu({
     : settled
       ? null
       : { disabled: workspace ? !canSnoozeWorkspace(workspace) : false }
+  // With no other project on its machine there is nowhere to move the chat, so
+  // the row is left out. One that is only off for now stays and says why.
+  const moveOffered = Boolean(
+    move && (move.unavailable || move.projects.some((project) => project.folder !== move.current)),
+  )
   // Why Move to project is off, in a word beside it; null when it is on.
   const moveOff = !move
     ? null
-    : (move.unavailable?.hint ??
-      (working
-        ? appCopy.workspace.sidebar.contextMenus.working
-        : move.projects.every((project) => project.folder === move.current)
-          ? appCopy.workspace.sidebar.contextMenus.noOtherProject
-          : null))
+    : (move.unavailable?.hint ?? (working ? appCopy.workspace.sidebar.contextMenus.working : null))
   const page = (id: string): SlidingMenuPage | null => {
     if (id === MOVE_PAGE && move && onMove)
       return {
@@ -544,7 +552,9 @@ export function EnvironmentChatContextMenu({
           <ChatMenuItem
             key={machine.route}
             icon={machine.identity ? <MachineGlyph identity={machine.identity} /> : undefined}
-            tooltip={tips.continueOn(machine.name)}
+            tooltip={machine.unavailable ?? tips.continueOn(machine.name)}
+            disabled={machine.unavailable !== undefined}
+            hint={machine.unavailable}
             onClick={() => onTransfer(machine)}
           >
             {machine.name}
@@ -581,7 +591,11 @@ export function EnvironmentChatContextMenu({
               {appCopy.workspace.sidebar.contextMenus.open}
             </ChatMenuItem>
             {canMarkUnread ? (
-              <ChatMenuItem tooltip={tips.markUnread()} onClick={() => onSelect('mark-unread')}>
+              <ChatMenuItem
+                tooltip={tips.markUnread()}
+                onClick={() => onSelect('mark-unread')}
+                shortcut={keysOf('chat.markUnread')}
+              >
                 {appCopy.workspace.sidebar.contextMenus.markUnread}
               </ChatMenuItem>
             ) : null}
@@ -591,7 +605,11 @@ export function EnvironmentChatContextMenu({
               </ChatMenuItem>
             ) : null}
             {(workspace ? canRegenerateTitleOf(workspace) : canRegenerateTitle) ? (
-              <ChatMenuItem tooltip={tips.regenerateTitle()} onClick={() => onSelect('regenerate-title')}>
+              <ChatMenuItem
+                tooltip={tips.regenerateTitle()}
+                onClick={() => onSelect('regenerate-title')}
+                shortcut={keysOf('chat.regenerateTitle')}
+              >
                 {appCopy.workspace.sidebar.contextMenus.regenerateTitle}
               </ChatMenuItem>
             ) : null}
@@ -614,7 +632,7 @@ export function EnvironmentChatContextMenu({
             {local ? (
               folderPathExists ? (
                 <ChatMenuItem tooltip={tips.reveal()} onClick={() => onSelect('reveal')}>
-                  {appCopy.workspace.sidebar.contextMenus.revealFolder}
+                  {revealLabel(hostPlatform())}
                 </ChatMenuItem>
               ) : revealUnavailable ? (
                 <ChatMenuItem
@@ -623,7 +641,7 @@ export function EnvironmentChatContextMenu({
                   tooltip={tips.revealUnavailable(where)}
                   onClick={() => undefined}
                 >
-                  {appCopy.workspace.sidebar.contextMenus.revealFolder}
+                  {revealLabel(hostPlatform())}
                 </ChatMenuItem>
               ) : null
             ) : (
@@ -634,13 +652,13 @@ export function EnvironmentChatContextMenu({
                 tooltip={tips.revealUnavailable(where)}
                 onClick={() => undefined}
               >
-                {appCopy.workspace.sidebar.contextMenus.revealFolder}
+                {revealLabel(hostPlatform())}
               </ChatMenuItem>
             )}
             {/* Its folder there, and so its project, changed: a page of
                 that machine's projects (conversation-move.ts). Off while an
                 agent works, as Settle is, and said why where it cannot move. */}
-            {move ? (
+            {move && moveOffered ? (
               <SlidingMenuRow
                 to={MOVE_PAGE}
                 disabled={moveOff !== null}
@@ -653,12 +671,7 @@ export function EnvironmentChatContextMenu({
             {/* The chat and its work carried to another machine that has the
                 same repository (chatTransfers.ts). */}
             {transfer ? (
-              <SlidingMenuRow
-                to={MACHINE_PAGE}
-                disabled={transfer.length === 0}
-                hint={transfer.length === 0 ? appCopy.workspace.sidebar.contextMenus.noOtherMachineHasIt : undefined}
-                tooltip={tips.continueOnAnotherMachine(transfer.length > 0)}
-              >
+              <SlidingMenuRow to={MACHINE_PAGE} tooltip={tips.continueOnAnotherMachine()}>
                 {appCopy.workspace.sidebar.contextMenus.continueOnAnotherMachine}
               </SlidingMenuRow>
             ) : null}
@@ -683,6 +696,7 @@ export function EnvironmentChatContextMenu({
                 {marks ? (
                   <ChatRestAndMarkItems
                     where={where}
+                    keysOf={keysOf}
                     starred={starred}
                     color={color}
                     settle={settled ? 'unsettle' : canSettle ? 'settle' : null}
@@ -840,9 +854,7 @@ export function FolderContextMenu({
             : appCopy.workspace.sidebar.contextMenus.newChatInProject}
         </MenuItem>
       ) : null}
-      {canReveal ? (
-        <MenuItem onClick={() => onSelect('reveal')}>{appCopy.workspace.sidebar.contextMenus.revealFolder}</MenuItem>
-      ) : null}
+      {canReveal ? <MenuItem onClick={() => onSelect('reveal')}>{revealLabel(hostPlatform())}</MenuItem> : null}
       {/* The icon is a folder's, on this disk: a chosen file is a path here,
           so only a project with a folder that is present offers it. */}
       {canReveal && !isProjectlessChatsRoot(group.fullPath) ? (
@@ -865,7 +877,7 @@ export function FolderContextMenu({
       {canCreateWorkspace && canForget ? <MenuDivider /> : null}
       {canForget ? (
         <MenuItem variant="danger" onClick={() => onSelect('forget')}>
-          {appCopy.workspace.sidebar.contextMenus.forgetFolder}
+          {appCopy.workspace.sidebar.contextMenus.removeProject}
         </MenuItem>
       ) : null}
     </ContextMenu>

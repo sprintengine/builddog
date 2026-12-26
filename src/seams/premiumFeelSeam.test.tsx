@@ -383,7 +383,7 @@ test('premiumFeelSeam', async () => {
       assert.equal(geometry(stateLine, 'font-size', utilities).pixels, 12, 'the state line is meta')
       assert.equal(geometry(mark, 'width', utilities).pixels, 22, 'the brand mark box is icon-lg')
       assert.equal(geometry(mark, 'height', utilities).pixels, 22)
-      assert.equal(geometry(dot, 'width', utilities).pixels, 10, 'the health mark is a 10px glyph, not a 6px dot')
+      assert.equal(geometry(dot, 'width', utilities).pixels, 12, 'the health mark is a 12px glyph, not a 6px dot')
       assert.equal(geometry(chevronGlyph, 'width', utilities).pixels, 13, 'the chevron glyph is icon-xs')
       assert.equal(
         geometry(chevronButton, 'width', utilities).pixels,
@@ -504,6 +504,9 @@ test('premiumFeelSeam', async () => {
       rowFor: (name: string) => Element | null
       unmount: () => Promise<void>
     }> {
+      // The window keeps the last answer between visits; each check here is a first visit.
+      const { resetForgeTools } = await import('../renderer/src/components/settings/useForgeTools')
+      resetForgeTools()
       const container = dom.window.document.createElement('div')
       dom.window.document.body.appendChild(container)
       const root = createRoot(container)
@@ -548,7 +551,7 @@ test('premiumFeelSeam', async () => {
         assert.match(rendered.text, /Available/, 'git resolved with no auth of its own reads Available')
         assert.match(
           rendered.text,
-          /Not signed in\. Run gh auth login/,
+          /Installed, but not signed in\./,
           'gh resolved with no login is its own state, never "Available" and never "Not installed"',
         )
         // Versions are the binaries' own output, carried whole rather than parsed
@@ -606,7 +609,7 @@ test('premiumFeelSeam', async () => {
         assert.match(rendered.text, /Not installed — brew install git/)
         // …and a non-answer never borrows it. Collapsing these two would send an
         // operator to install something that is already there.
-        assert.match(rendered.text, /Couldn’t check if this is available/)
+        assert.match(rendered.text, /Couldn’t check if its command-line tool is installed/)
         assert.doesNotMatch(
           rendered.text,
           /Not installed — brew install gh/,
@@ -631,7 +634,11 @@ test('premiumFeelSeam', async () => {
         assert.match(rendered.text, /probe exploded/, 'with the real reason behind it')
         // Every row with no answer reads unknown — never "not installed", and
         // never a silently empty list.
-        assert.equal((rendered.text.match(/Couldn’t check if this is available/g) ?? []).length, 4)
+        assert.equal(
+          (rendered.text.match(/Couldn’t check if (this is available|its command-line tool is installed)/g) ?? [])
+            .length,
+          4,
+        )
       } finally {
         await rendered.unmount()
       }

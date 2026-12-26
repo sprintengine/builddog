@@ -71,6 +71,10 @@ function stubs() {
       asked.push(['detect', { cli, runtime }])
       return { cli, binary: cli, installed: true, version: '1.0.0', resolvedPath: null, hostId: 'local', error: null }
     },
+    detectAfterInstall: async (cli, runtime) => {
+      asked.push(['detectAfterInstall', { cli, runtime }])
+      return { cli, binary: cli, installed: false, version: null, resolvedPath: null, hostId: 'local', error: null }
+    },
     installMethods: async () => [],
     install: async (input, runtime) => {
       asked.push(['install', { ...input, runtime }])
@@ -80,6 +84,7 @@ function stubs() {
       asked.push(['update', cli])
       return installed
     },
+    cancelInstall: () => true,
     updateAll: async () => ({ ok: true, items: [] }),
     advisories: async () => ({ ok: true, advisories: {}, checkedAt: 'now' }),
     setVersionChecksEnabled: (enabled) => enabled,
@@ -198,6 +203,7 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'cliRuntimes.detect': { cli: 'codex' },
   'cliRuntimes.installMethods': { cli: 'codex' },
   'cliRuntimes.install': { commandId: 'c-install', cli: 'codex', methodId: 'npm' },
+  'cliRuntimes.cancelInstall': { commandId: 'c-cancel-install', cli: 'codex' },
   'cliRuntimes.update': { commandId: 'c-update', cli: 'codex' },
   'cliRuntimes.updateAll': { commandId: 'c-all' },
   'cliVersions.advisories': {},
@@ -268,6 +274,8 @@ test('an owner reaches every method, and names a CLI program and any folder', as
     asked.find(([kind, input]) => kind === 'detect' && JSON.stringify(input).includes('/opt/codex')),
     ['detect', { cli: 'codex', runtime: { command: '/opt/codex', hostId: 'wsl:Ubuntu' } }],
   )
+  await owner.request('cliRuntimes.detect', { cli: 'grok', afterInstall: true })
+  assert.ok(asked.some(([kind, input]) => kind === 'detectAfterInstall' && JSON.stringify(input).includes('grok')))
   assert.deepEqual(
     asked.filter(([kind]) => kind === 'draft' || kind === 'cancel'),
     [

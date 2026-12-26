@@ -16,6 +16,8 @@ vi.mock('../../studio/agentSettings', () => import('../../studio/agentSettings.d
 const { agentSettingsDouble } = await import('../../studio/agentSettings.double')
 const { UpdateEverythingCard, groupByMachine } = await import('./UpdateEverythingCard')
 
+const { useUpdateEverything } = await import('./updateEverything')
+
 const behind = (cli: string, hostId: string) => ({
   cli,
   hostId,
@@ -35,6 +37,7 @@ const refreshed: string[] = []
 beforeEach(() => {
   progress = null
   finish = null
+  useUpdateEverything.setState({ running: false, items: null, error: null })
   refreshed.length = 0
   fixtures.state = {
     cliVersionAdvisories: {
@@ -98,8 +101,26 @@ test('it counts the updates across machines, and shows each machine’s as they 
     ]),
   )
   expect(host.textContent).toContain('Updated to 2.0.0')
-  expect(host.textContent).toContain('Didn’t update: npm ERR! EACCES')
-  expect(refreshed).toEqual(['availability', 'advisories'])
+  // In words, with a way to run that one again.
+  expect(host.textContent).not.toContain('EACCES')
+  agentSettingsDouble.cliUpdate = (async () => ({ ok: true, installed: true, version: '2.0.0', log: '' })) as never
+  await act(async () => host.querySelector<HTMLElement>('[aria-label="Try updating Codex again"]')!.click())
+  expect(host.textContent).not.toContain('Didn’t update')
+  expect(refreshed).toEqual(['availability', 'advisories', 'availability', 'advisories'])
+})
+
+test('it is still shown as running after the page was left and opened again, and is not started twice', async () => {
+  await act(async () => root.render(<UpdateEverythingCard />))
+  await act(async () => button().click())
+  act(() => root.unmount())
+  await act(async () =>
+    progress?.([{ hostId: 'local', cli: 'codex', from: '1.0.0', latest: '2.0.0', state: 'updating' }]),
+  )
+  root = createRoot(host)
+  await act(async () => root.render(<UpdateEverythingCard />))
+  expect(button().disabled).toBe(true)
+  expect(host.textContent).toContain('Updating… 1.0.0 → 2.0.0')
+  await act(async () => finish?.([]))
 })
 
 test('with nothing outdated there is no card', async () => {

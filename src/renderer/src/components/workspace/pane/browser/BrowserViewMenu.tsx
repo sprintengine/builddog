@@ -1,3 +1,4 @@
+import { chordLabel } from '../../../../commands/chordLabel'
 import React from 'react'
 
 import type { BrowserTabState } from '../../../../../../shared/browser'
@@ -33,20 +34,6 @@ const SCHEMES: { value: BrowserColorScheme; label: string }[] = [
   { value: 'dark', label: copy.workspace.pane.browser.browserViewMenu.dark },
 ]
 
-function Tick() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className="icon-xs" aria-hidden="true">
-      <path
-        d="M3.5 8.5 6.5 11.5 12.5 5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 export function BrowserViewMenu({
   state,
   deviceToolbarOn,
@@ -62,8 +49,6 @@ export function BrowserViewMenu({
   onClearCache,
 }: BrowserViewMenuProps) {
   const hasPage = Boolean(state?.url && state.url !== 'about:blank')
-  // not-copy: a key-cap legend, drawn as the keyboard prints it.
-  const primary = window.api.platform === 'darwin' ? '⌘' : 'Ctrl+'
   const zoomPercent = Math.round((state?.zoomFactor ?? 1) * 100)
   const scheme = state?.colorScheme ?? 'system'
 
@@ -121,9 +106,6 @@ export function BrowserViewMenu({
               key={option.value}
               checked={scheme === option.value}
               selection="one-of"
-              icon={
-                scheme === option.value ? <Tick /> : <span className="inline-block size-[13px]" aria-hidden="true" />
-              }
               onClick={() => {
                 onColorScheme(option.value)
                 close()
@@ -139,19 +121,19 @@ export function BrowserViewMenu({
     {
       id: 'zoom-in',
       label: copy.workspace.pane.browser.browserViewMenu.zoomIn,
-      shortcut: `${primary}=`,
+      shortcut: chordLabel('Primary+='),
       onSelect: () => onZoom(1),
     },
     {
       id: 'zoom-out',
       label: copy.workspace.pane.browser.browserViewMenu.zoomOut,
-      shortcut: `${primary}-`,
+      shortcut: chordLabel('Primary+-'),
       onSelect: () => onZoom(-1),
     },
     {
       id: 'zoom-reset',
       label: copy.workspace.pane.browser.browserViewMenu.resetZoom(zoomPercent),
-      shortcut: `${primary}0`,
+      shortcut: chordLabel('Primary+0'),
       onSelect: () => onZoom(0),
       disabled: zoomPercent === 100,
     },

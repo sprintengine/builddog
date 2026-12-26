@@ -286,6 +286,7 @@ function farMethods(
         branch: 'agent/remote-pr',
         headSha: 'abc1234def',
         uncommittedChanges: 2,
+        commits: 3,
         base: 'main',
         forge: 'github',
       },
@@ -2287,6 +2288,21 @@ test('a turn over there is reverted by that machine, and files that moved are sh
   }
 })
 
+test('a turn over there with nothing left to put back says so and asks nothing', async () => {
+  const chat = await mountRemote({ access: 'operate', checkpointRevert: true })
+  try {
+    await settleTurn(chat)
+    chat.far['conversation.revert'].mockImplementationOnce(() => ({ ok: true, files: [], reverted: false }))
+    await chat.act(async () => buttons(chat, 'Revert to before this turn')[0]!.click())
+    await settle(chat)
+    expect(dialog(chat)).toBeNull()
+    expect(await toastTitles()).toContain('Nothing to revert')
+    expect(chat.far['conversation.revert']).toHaveBeenCalledOnce()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a pairing that may only follow sees no Revert, even where the machine reverts', async () => {
   const chat = await mountRemote({ access: 'read', checkpointRevert: true })
   try {
@@ -2301,14 +2317,16 @@ test('a pairing that may only follow sees no Revert, even where the machine reve
 /** A drop of files from the system, each with its path on this disk. */
 function dropFiles(
   chat: Awaited<ReturnType<typeof mountRemote>>,
-  files: Array<{ name: string; type: string; path: string }>,
+  files: Array<{ name: string; type: string; path?: string }>,
 ) {
   const dropped = files.map((file) => new File(['x'], file.name, { type: file.type }))
   const paths = new Map(dropped.map((file, index) => [file, files[index]!.path]))
-  Object.assign(chat.api, {
-    getPathForFile: (file: File) => paths.get(file) ?? '',
-    attachFile: (file: File) => paths.get(file) ?? '',
-  })
+  // A browser tab's files have none, and the tab has its own way to hold one.
+  if (files.some((file) => file.path !== undefined))
+    Object.assign(chat.api, {
+      getPathForFile: (file: File) => paths.get(file) ?? '',
+      attachFile: (file: File) => paths.get(file) ?? '',
+    })
   const drop = new chat.document.defaultView!.MouseEvent('drop', { bubbles: true, cancelable: true })
   Object.defineProperty(drop, 'dataTransfer', {
     value: {
@@ -2851,7 +2869,7 @@ test('a server that failed over there is retried from the card that "+" opens, t
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
     // "+" opens the Skills card, whose MCP servers link opens the MCP card.
     const reconnect = Array.from(chat.document.querySelectorAll('button')).find(
-      (item) => item.textContent?.trim() === 'Retry',
+      (item) => item.textContent?.trim() === 'Try again',
     )
     expect(reconnect).toBeDefined()
     await chat.act(async () => reconnect!.click())
@@ -3564,7 +3582,7 @@ test.each(['wsl:Ubuntu', 'ssh:box1', 'relay:connection.env-1'])(
         Array.from(chat.document.querySelectorAll('button')).find((item) => item.textContent?.trim() === words)
       await chat.act(async () => button('Create PR')!.click())
       await chat.act(async () => button('Create')!.click())
-      expect(chat.host.querySelector('[data-create-pull-request-error]')?.textContent).toContain(
+      expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain(
         'On mac-mini: To get started with GitHub CLI, please run:  gh auth login',
       )
     } finally {
@@ -3625,6 +3643,50 @@ test("an @ in a chat over there searches the chat's folder there, and the send n
   }
 })
 
+test('an empty @ in a chat over there lists the files opened from it, as one here does', async () => {
+  const chat = await mountRemote({ access: 'operate', mentions: true, knowledgeBase: 'served' })
+  const { rememberFileVisit } = await import('../../../utils/recentFileVisits')
+  try {
+    await settleTurn(chat)
+    // The chat's folder there comes with what that machine holds.
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    // As the window spells a file of that machine's when one is opened in a pane.
+    rememberFileVisit(`paired://${key.connectionId}/Users/dev/studio/docs/seen-there.md`)
+    await chat.act(async () => chat.type('@'))
+    await settleSearch(chat)
+    const rows = Array.from(chat.document.querySelectorAll('[role="option"]')).map((row) => row.textContent)
+    expect(rows.join(' ')).toContain('seen-there.md')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a stopped turn offers Continue until its chat moves to another machine', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: true }) })
+      chat.emit({ type: 'event', event: event('turn_failed', { turnId: 'a', reason: 'interrupted' }) })
+    })
+    expect(chat.host.textContent).toContain('Stopped')
+    expect(buttons(chat, 'Continue')).toHaveLength(1)
+    await chat.act(async () =>
+      chat.emit({
+        type: 'event',
+        event: event('chat_transferred', {
+          state: 'moved',
+          transferId: 'transfer-1',
+          to: { environmentId: 'env-build-box', name: 'build-box' },
+        }),
+      }),
+    )
+    expect(chat.host.textContent).toContain('Stopped')
+    expect(buttons(chat, 'Continue')).toHaveLength(0)
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('the "+" schedules a message on a machine that keeps them: it goes there, and the Scheduled pill draws what it keeps', async () => {
   const chat = await mountRemote({ access: 'operate', scheduledSends: true })
   try {
@@ -3669,10 +3731,10 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
       Array.from(tray()!.querySelectorAll('button')).find((item) => item.textContent?.trim() === label)!
     await chat.act(async () => inTray('Send now').click())
     expect(chat.far['conversation.sendScheduledNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, scheduledId: 'sm-1' })
-    await chat.act(async () => inTray('Delete').click())
+    await chat.act(async () => tray()!.querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!.click())
     expect(chat.far['conversation.cancelScheduled']).toHaveBeenCalledExactlyOnceWith({ key: ref, scheduledId: 'sm-1' })
-    // Edit takes it back from there, into this composer still set for its time.
-    await chat.act(async () => inTray('Edit').click())
+    // A press on its words takes it back from there, into this composer still set for its time.
+    await chat.act(async () => inTray('Start the migration.').click())
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(chat.far['conversation.cancelScheduled']).toHaveBeenCalledTimes(2)
     expect(chat.draft()).toBe('Start the migration.')
@@ -3865,7 +3927,7 @@ test('a turn over there that needs its CLI updated says so, with no button into 
       })
     })
     expect(chat.host.textContent).toContain('needs an update')
-    // Its CLI is that machine's: Settings ▸ Agents here would update this computer's.
+    // Its CLI is that machine's: Settings › Agents here would update this computer's.
     expect(chat.button('Update')).toBeFalsy()
   } finally {
     await chat.unmount()
@@ -4185,6 +4247,69 @@ test('a machine that takes no files has a dropped file typed as its path, as bef
       dropFiles(chat, [{ name: 'brief.pdf', type: 'application/pdf', path: '/Users/dev/Desktop/brief.pdf' }])
     })
     expect(chat.composer().textContent).toContain('/Users/dev/Desktop/brief.pdf')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+/** The window as a browser tab: no file has a path, and the tab holds what it attaches. */
+async function asBrowserTab(chat: Awaited<ReturnType<typeof mountRemote>>) {
+  const { holdTabFile } = await import('../../../utils/heldTabFiles')
+  // jsdom's window reads only files of its own making, so the bytes are said here.
+  const readAttachedFile = vi.fn(async (path: string) => ({
+    ok: true as const,
+    name: path.split('/').at(-1)!,
+    dataBase64: 'JVBERi0=',
+  }))
+  const uploadFiles = vi.fn(async () => ['/home/dev/.builddog/uploads/never.pdf'])
+  Object.assign(chat.api, {
+    clientCapabilities: ['file-uploads'],
+    getPathForFile: () => '',
+    uploadFiles,
+    attachFile: holdTabFile,
+    readAttachedFile,
+  })
+  // The next draw reads what this kind of window can do.
+  await chat.act(async () => chat.type(' '))
+  return uploadFiles
+}
+/** A drop in a browser tab, which has no path for a file. */
+const dropPathless = (chat: Awaited<ReturnType<typeof mountRemote>>, name: string) =>
+  chat.act(async () => void dropFiles(chat, [{ name, type: 'application/pdf' }]))
+
+test('a file dropped in a browser tab goes up to the machine that the chat runs on, and no path is typed', async () => {
+  const chat = await mountRemote({ access: 'operate', messageFiles: true })
+  try {
+    await settleTurn(chat)
+    const uploadFiles = await asBrowserTab(chat)
+    await dropPathless(chat, 'brief.pdf')
+    expect(chat.host.querySelector('[aria-label="Remove brief.pdf"]'), 'it waits as a card').not.toBeNull()
+    expect(chat.draft().trim(), 'nothing is typed').toBe('')
+    await chat.act(async () => chat.type('Read the brief'))
+    await chat.act(async () => chat.enter())
+    await settle(chat)
+    expect(uploadFiles, 'not to the server that the page came from').not.toHaveBeenCalled()
+    expect(chat.far['uploads.begin']).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ name: 'brief.pdf', purpose: 'attachment' }),
+    )
+    expect(chat.far['conversation.send']).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: 'Read the brief', uploadIds: ['upload-1'] }),
+    )
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a browser tab says why a machine that takes no files was given none, and types no path', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    await settleTurn(chat)
+    const uploadFiles = await asBrowserTab(chat)
+    await dropPathless(chat, 'brief.pdf')
+    await settle(chat)
+    expect(uploadFiles).not.toHaveBeenCalled()
+    expect(chat.draft().trim()).toBe('')
+    expect(chat.host.textContent).toContain('can’t take files from a browser here. Nothing was attached.')
   } finally {
     await chat.unmount()
   }

@@ -8,6 +8,7 @@ import { agentSkillsApi } from '../../../studio/agentSkills'
 import { filesApi } from '../../../studio/files'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
+import { InlineNotice, LoadingOverlay, RetryButton } from '../../ui'
 
 type ReaderTarget = { source: SkillSource; skill: ScannedSkill; readFile?: (path: string) => Promise<string> }
 
@@ -82,7 +83,12 @@ export async function resolveComposerSkill(workspaceRoot: string | null, skill: 
 }
 
 export function useComposerSkillReader(workspaceRoot: string | null) {
-  const [state, setState] = useState<{ name: string; target?: ReaderTarget; error?: string } | null>(null)
+  const [state, setState] = useState<{
+    name: string
+    skill: WorkspaceSkill
+    target?: ReaderTarget
+    error?: string
+  } | null>(null)
   const generation = useRef(0)
   useEffect(
     () => () => {
@@ -97,13 +103,13 @@ export function useComposerSkillReader(workspaceRoot: string | null) {
   const openSkill = useCallback(
     (skill: WorkspaceSkill) => {
       const current = ++generation.current
-      setState({ name: skill.name })
+      setState({ name: skill.name, skill })
       void resolveComposerSkill(workspaceRoot, skill)
         .then((target) => {
-          if (generation.current === current) setState({ name: skill.name, target })
+          if (generation.current === current) setState({ name: skill.name, skill, target })
         })
         .catch((error: unknown) => {
-          if (generation.current === current) setState({ name: skill.name, error: errorMessage(error) })
+          if (generation.current === current) setState({ name: skill.name, skill, error: errorMessage(error) })
         })
     },
     [workspaceRoot],
@@ -114,10 +120,14 @@ export function useComposerSkillReader(workspaceRoot: string | null) {
       <div className="mt-2 min-h-0 flex-1">
         {state.target ? (
           <SkillReader key={state.target.source.id + state.target.skill.id} {...state.target} />
+        ) : state.error ? (
+          <div className="px-6 pb-6">
+            <InlineNotice tone="error" action={<RetryButton onClick={() => openSkill(state.skill)} />}>
+              {state.error}
+            </InlineNotice>
+          </div>
         ) : (
-          <p role="status" className="p-4 text-meta">
-            {state.error ?? copy.panels.agentChat.composerSkillReader.readingSkill}
-          </p>
+          <LoadingOverlay label={copy.panels.agentChat.composerSkillReader.readingSkill} />
         )}
       </div>
     </Modal>

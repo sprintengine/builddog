@@ -97,16 +97,15 @@ export function promptCacheCopy(
 }
 
 /**
- * The same reading as one line, for the composer's tray: "Cache expires in 1m
- * · ~198k tokens cached", or "Cache expired 13m ago · ~198k tokens uncached".
- * The tray has a row, not a card, so the explanation `promptCacheCopy` gives
- * is left to its Compact action.
+ * The same reading as one line, for the composer's tray, whose one action is
+ * Compact: what happens to the price of the next message, and what compacting
+ * does about it. A tray has no room for the card's explanation, and "cache"
+ * alone says nothing to somebody who has not met the word.
  */
-export function promptCacheLine(state: Exclude<PromptCacheState, { kind: "warm" }>, now: number): string {
-  const { label } = promptCacheCopy(state, now);
-  if (state.recacheTokens === null) return label;
-  const tokens = `~${formatTokenCount(state.recacheTokens)} tokens`;
-  return `${label} · ${tokens} ${state.kind === "expiring" ? "cached" : "uncached"}`;
+export function promptCacheLine(state: Exclude<PromptCacheState, { kind: "warm" }>): string {
+  const words = copy.phone.conversations.promptCache;
+  const size = state.recacheTokens === null ? null : formatTokenCount(state.recacheTokens);
+  return state.kind === "expiring" ? words.soonCostsMore(minutes(state.remainingMs), size) : words.nowCostsMore(size);
 }
 
 /**

@@ -38,7 +38,8 @@ export function compareTreeEntries(a: FileTreeEntry, b: FileTreeEntry): number {
   return nameCollator.compare(a.name, b.name)
 }
 
-/** A raw listing as tree entries: folders first, then by name; `node_modules` never shown. */
+/** A raw listing as tree entries: folders first, then by name; `node_modules` and git's own
+ *  folder never shown, as a search leaves them out. */
 export function toTreeEntries(raw: { name: string; isDir: boolean }[], parent: string): FileTreeEntry[] {
   return raw
     .map((entry) => ({
@@ -47,7 +48,7 @@ export function toTreeEntries(raw: { name: string; isDir: boolean }[], parent: s
       path: joinTreePath(parent, entry.name),
       parentPath: parent,
     }))
-    .filter((entry) => entry.name !== 'node_modules')
+    .filter((entry) => entry.name !== 'node_modules' && entry.name !== '.git')
     .sort(compareTreeEntries)
 }
 

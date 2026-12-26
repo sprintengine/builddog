@@ -1,3 +1,4 @@
+import { browserNameFromUserAgent } from '../../shared/browser-name'
 import { removeTestFolder, savedRecordRows, testDatabaseAt } from '../../../tests/studio-database'
 import { prepareStudioDatabase, STUDIO_DATABASE_FILENAME } from '../db/database'
 import { mkdtempSync, statSync } from 'node:fs'
@@ -16,7 +17,6 @@ import {
   PAIRING_CODE_TTL_MS,
   SESSION_LIFETIME_MS,
   TICKET_TTL_MS,
-  browserNameFromUserAgent,
   createWebSessionStore,
   webSessionCookieName,
 } from './web-sessions'

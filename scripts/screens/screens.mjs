@@ -3,7 +3,8 @@
 //
 // A screen is a name, a group, the steps that bring the window to it from
 // anywhere, and what it covers. `covers` names the Settings sections,
-// pane kinds, pages, windows and dialogs that the screen shows.
+// pane kinds, tabs, pages, windows, dialogs, menus and pills of a chat that the
+// screen shows, by the tags that coverage.mjs reads from the source.
 // `npm run lint` fails while the app has one of those that no screen covers
 // (coverage.mjs), so a new screen of the app comes with a screen here.
 //
@@ -17,23 +18,30 @@
 //   thing cannot pass.
 // - `after(ui)` puts back what the steps changed. Escape is pressed after
 //   every screen anyway, so a menu or a dialog needs no `after`.
-// - `needs: 'docker'` skips a screen when Docker is not running, and
-//   `needs: 'ssh'` when the machine has no ssh.
+// - `needs: 'docker'` skips a screen when Docker is not running, `needs: 'ssh'`
+//   when the machine has no ssh, `needs: 'tailnet'` when Tailscale is not
+//   running, and `needs: 'web'` when the walked checkout has no web client built.
 
 import chat from './screens/chat.mjs'
+import chatStates from './screens/chat-states.mjs'
 import extensions from './screens/extensions.mjs'
 import git from './screens/git.mjs'
+import installs from './screens/installs.mjs'
+import menus from './screens/menus.mjs'
 import newChat from './screens/new-chat.mjs'
 import pages from './screens/pages.mjs'
 import palette from './screens/palette.mjs'
 import pane from './screens/pane.mjs'
 import settings from './screens/settings.mjs'
 import sidebar from './screens/sidebar.mjs'
+import web from './screens/web.mjs'
 import windows from './screens/windows.mjs'
 
 export const SCREENS = [
   ...newChat,
   ...chat,
+  ...chatStates,
+  ...menus,
   ...sidebar,
   ...palette,
   ...pane,
@@ -41,5 +49,7 @@ export const SCREENS = [
   ...pages,
   ...windows,
   ...settings,
+  ...installs,
   ...extensions,
+  ...web,
 ]

@@ -339,7 +339,11 @@ test("the chat list reads after a real spell away, or after a short one that let
   const screen = load("src/features/conversations/ConversationsScreen.tsx", {
     appState,
     clock,
-    stubs: (name) => (name === "./ChatsContext" ? { useChats: () => chats } : null),
+    stubs: (name) => {
+      if (name === "./ChatsContext") return { useChats: () => chats };
+      if (name === "./chatSaidSearch") return { useSaidSearch: () => ({ found: new Map(), searching: false }), saidLineOf: () => null };
+      return null;
+    },
   });
   const props = { onOpen() {}, onNew() {}, onOpenNotices() {}, onOpenSettings() {}, noticeCount: 0 };
   screen.render(screen.exports.ConversationsScreen, props);

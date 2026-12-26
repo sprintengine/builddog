@@ -85,11 +85,7 @@ test('each range says how many conversations it holds and how big they are, and 
   const ranges = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
   assert.deepEqual(
     ranges.map((range) => range.textContent),
-    [
-      'The last dayOne conversation, 3 MB',
-      'The last weekOne conversation, 3 MB',
-      'The last 30 days2 conversations, 4 MB',
-    ],
+    ['The last dayOne chat, 3 MB', 'The last weekOne chat, 3 MB', 'The last 30 days2 chats, 4 MB'],
   )
   // The default range is shown as picked while the ticks are its conversations.
   assert.deepEqual(
@@ -104,13 +100,13 @@ test('the folder toggle is one glyph whatever its state, so the time beside it n
   await render()
   await chooseByHand()
   const closed = toggle()
-  expect(closed.getAttribute('aria-label')).toBe('Choose sessions in project')
+  expect(closed.getAttribute('aria-label')).toBe('Choose chats in project')
   expect(closed.textContent).toBe('')
   const closedClass = closed.className
   await act(async () => closed.click())
   const opened = toggle()
   expect(opened.getAttribute('aria-expanded')).toBe('true')
-  expect(opened.getAttribute('aria-label')).toBe('Hide sessions in project')
+  expect(opened.getAttribute('aria-label')).toBe('Hide chats in project')
   expect(opened.textContent).toBe('')
   expect(opened.className).toBe(closedClass)
 })
@@ -119,7 +115,7 @@ test("a session row holds the toggle's column empty, so its last word ends where
   await render()
   await chooseByHand()
   await act(async () => toggle().click())
-  const row = host.querySelector('ul[aria-label="Sessions in project"] > li')!
+  const row = host.querySelector('ul[aria-label="Chats in project"] > li')!
   const last = row.lastElementChild as HTMLElement
   expect(last.getAttribute('aria-hidden')).toBe('true')
   expect(last.className).toContain('w-[var(--hit-target-min)]')
@@ -132,7 +128,7 @@ test('the total shows only while choosing by hand, where no range says it', asyn
   assert.equal(host.textContent?.includes('Bring none'), false)
   assert.equal(host.querySelectorAll('p').length, 0)
   await chooseByHand()
-  assert.equal(host.querySelector('p')?.textContent, 'One conversation, 3 MB')
+  assert.equal(host.querySelector('p')?.textContent, 'One chat, 3 MB')
 })
 
 test('a computer whose conversations are all here already says so', async () => {
@@ -148,5 +144,5 @@ test('a computer whose conversations are all here already says so', async () => 
       />,
     ),
   )
-  assert.equal(host.textContent, 'Every conversation on this computer is already here.')
+  assert.equal(host.textContent, 'Every chat on this computer is already here.')
 })

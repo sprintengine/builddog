@@ -7,10 +7,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { test } from 'vitest'
 
 test('RemoteTailnetSettingsTab', async () => {
-  // Settings → Remote, mounted.
+  // Settings › Remote, mounted.
   //
   // What this pins is the shape of the rebuilt tab, because the rebuild was
   // mostly SUBTRACTION and a subtraction has no other test: the notifications
@@ -40,6 +41,7 @@ test('RemoteTailnetSettingsTab', async () => {
     forgetCalls: [] as Array<{ deviceId?: string; connectionId?: string }>,
     scopeCalls: [] as Array<{ deviceId: string; scopes: string[] }>,
     offerCalls: [] as string[][],
+    enabledCalls: [] as boolean[],
     listPeersCalls: 0,
   }
 
@@ -121,7 +123,10 @@ test('RemoteTailnetSettingsTab', async () => {
     platform: 'darwin',
     tailnetGetStatus: () => Promise.resolve(STATUS),
     tailnetGetLiveState: () => Promise.resolve({ revision: 0, devices: [] }),
-    tailnetSetEnabled: () => Promise.resolve(STATUS),
+    tailnetSetEnabled: (next: boolean) => {
+      bridge.enabledCalls.push(next)
+      return Promise.resolve(STATUS)
+    },
     tailnetOfferPairing: (scopes: string[]) => {
       bridge.offerCalls.push(scopes)
       return Promise.resolve({ token: 'mcpair_x', scopes, expiresAt: '2026-10-10T12:00:00.000Z', pairingUrl: null })
@@ -172,7 +177,12 @@ test('RemoteTailnetSettingsTab', async () => {
     let root: Root | null = null
     await act(async () => {
       root = createRoot(host)
-      root.render(<RemoteTailnetSettingsTab />)
+      root.render(
+        <>
+          <RemoteTailnetSettingsTab />
+          <ConfirmActionHost />
+        </>,
+      )
     })
     // Let the mount-time reads (status, peers, presence) settle.
     await act(async () => {
@@ -241,10 +251,12 @@ test('RemoteTailnetSettingsTab', async () => {
     assert.ok(surface, 'the popover opened')
     const text = surface?.textContent ?? ''
     assert.match(text, /What it can do here/)
-    assert.match(text, /workspace:operate/)
+    // Said in the words the pairing dialog uses, and never as a scope's id.
+    assert.match(text, /Operate workspaces/)
     assert.match(text, /Not allowed/)
-    assert.match(text, /conversation:read/)
-    assert.match(text, /conversation:operate/)
+    assert.match(text, /View conversations/)
+    assert.match(text, /Operate conversations/)
+    assert.doesNotMatch(text, /workspace:operate/)
     // What the missing conversation scopes cost, in a sentence.
     assert.match(text, /It can't see chats here\./)
 
@@ -286,7 +298,7 @@ test('RemoteTailnetSettingsTab', async () => {
     // Not granted: the line carries its own Grant, which adds it alone.
     let { host, unmount } = await mount()
     let surface = await openScopes(host, /^2 permissions$/)
-    await click(surface?.querySelector('button[aria-label="Grant machine:operate"]'))
+    await click(surface?.querySelector('button[aria-label="Grant Operate this machine"]'))
     assert.deepEqual(bridge.scopeCalls.at(-1), {
       deviceId: 'tnd_1',
       scopes: ['workspace:read', 'workspace:operate', 'machine:operate'],
@@ -298,8 +310,8 @@ test('RemoteTailnetSettingsTab', async () => {
     DEVICE.scopes = [...held, 'machine:operate']
     ;({ host, unmount } = await mount())
     surface = await openScopes(host, /^3 permissions$/)
-    assert.equal(surface?.querySelector('button[aria-label="Grant machine:operate"]'), null)
-    await click(surface?.querySelector('button[aria-label="Take back machine:operate"]'))
+    assert.equal(surface?.querySelector('button[aria-label="Grant Operate this machine"]'), null)
+    await click(surface?.querySelector('button[aria-label="Take back Operate this machine"]'))
     assert.deepEqual(bridge.scopeCalls.at(-1)?.scopes, held)
     await click(
       [...(surface?.querySelectorAll('button') ?? [])].find((button) => (button.textContent ?? '').trim() === 'Grant'),
@@ -322,9 +334,64 @@ test('RemoteTailnetSettingsTab', async () => {
     await act(async () => {
       revoke?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
     })
+    // It asks first: what is lost cannot be put back without pairing again.
+    assert.equal(bridge.forgetCalls.length, 0)
+    const dialog = dom.window.document.body.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]')
+    assert.ok(dialog, 'Revoke asks')
+    await act(async () => {
+      buttonNamed(dialog!, /^Revoke$/)?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
     // Both ids go in every time: a row that revoked only the inbound device left
     // the outbound credential live, and the machine kept answering.
     assert.deepEqual(bridge.forgetCalls.at(-1), { deviceId: 'tnd_1', connectionId: undefined })
+    unmount()
+  })
+
+  run('turning remote access off names who is cut off, and does nothing until told to', async () => {
+    const { host, unmount } = await mount()
+    await act(async () => {
+      host.querySelector<HTMLElement>('[role="switch"]')?.click()
+    })
+    const dialog = dom.window.document.body.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]')
+    assert.match(dialog?.textContent ?? '', new RegExp(DEVICE.name))
+    assert.deepEqual(bridge.enabledCalls, [])
+    await act(async () => {
+      buttonNamed(dialog!, /^Turn off$/)?.click()
+    })
+    assert.deepEqual(bridge.enabledCalls, [false])
+    unmount()
+  })
+
+  run('a status that cannot be read keeps its row, with the reason and a way to look again', async () => {
+    const api = (dom.window as unknown as { api: { tailnetGetStatus: () => Promise<unknown> } }).api
+    const read = api.tailnetGetStatus
+    api.tailnetGetStatus = () => Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:1'))
+    const { host, unmount } = await mount()
+    assert.match(host.textContent ?? '', /Remote control over your tailnet/)
+    assert.doesNotMatch(host.textContent ?? '', /ECONNREFUSED/)
+    api.tailnetGetStatus = read
+    await act(async () => {
+      buttonNamed(host, /^Try again$/)?.click()
+    })
+    assert.match(host.textContent ?? '', /Listening/)
+    unmount()
+  })
+
+  run('with no Tailscale the page says what is missing, where to get it, and looks again', async () => {
+    const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+    const { tailnetGetStatus, tailnetListPeers } = api
+    api.tailnetGetStatus = () =>
+      Promise.resolve({ ...STATUS, enabled: false, running: false, endpoint: null, tailnetAddress: null, devices: [] })
+    api.tailnetListPeers = () =>
+      Promise.resolve({ tailscaleAvailable: false, unavailableReason: 'x', probedPort: 8471, peers: [] })
+    const { host, unmount } = await mount()
+    assert.ok(buttonNamed(host, /^Get Tailscale$/), 'the way to get it')
+    assert.equal(buttonNamed(host, /^Pair a device$/)?.disabled, true)
+    Object.assign(api, { tailnetGetStatus, tailnetListPeers })
+    await act(async () => {
+      buttonNamed(host, /^Check again$/)?.click()
+    })
+    assert.equal(buttonNamed(host, /^Get Tailscale$/), null)
     unmount()
   })
 

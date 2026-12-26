@@ -9,9 +9,9 @@ import { UserTimelineRow } from './timelineRows'
 import {
   USER_MESSAGE_FOLD_LINES,
   USER_MESSAGE_FOLD_MIN_HIDDEN_LINES,
-  lineHeightOf,
   userMessageFoldHeight,
-} from './userMessageFold'
+} from '../../../../../shared/user-message-fold'
+import { lineHeightOf } from './userMessageFold'
 
 type UserEntry = Extract<TranscriptEntry, { kind: 'user' }>
 

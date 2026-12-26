@@ -29,6 +29,7 @@ import {
   SEAT_STEPS_ASIDE_CLASS,
 } from './rowStyle'
 import { copy } from '../../../../../shared/copy'
+import { formatDateTime, formatTimeOfDay } from '../../../utils/clockFormat'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -42,17 +43,14 @@ const MONTH_SHORT = copy.workspace.sidebar.scheduledAgentRow.monthsShort
  * week, "4 Oct" after that. A time still to come, so it always says "in" or a
  * day — never the bare "2h" a finished chat wears, which reads as "ago".
  */
-function nextRunLabel(nextRunAt: number | null, now: number): string | null {
+export function nextRunLabel(nextRunAt: number | null, now: number): string | null {
   if (nextRunAt === null) return null
   const remaining = nextRunAt - now
   if (remaining <= MINUTE_MS) return 'now'
   if (remaining < HOUR_MS) return `in ${Math.ceil(remaining / MINUTE_MS)}m`
   if (remaining < DAY_MS) return `in ${Math.round(remaining / HOUR_MS)}h`
   const at = new Date(nextRunAt)
-  if (remaining < 7 * DAY_MS) {
-    const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
-    return `${WEEKDAY_SHORT[at.getDay()]} ${clock}`
-  }
+  if (remaining < 7 * DAY_MS) return `${WEEKDAY_SHORT[at.getDay()]} ${formatTimeOfDay(at)}`
   return `${at.getDate()} ${MONTH_SHORT[at.getMonth()]}`
 }
 
@@ -100,12 +98,12 @@ type ScheduledAgentRowAction = 'open' | 'run-now' | 'toggle-pause' | 'close'
  * the clock before the title; under it the status line above. In the seat,
  * when it runs next rather than when it last finished. Opening it opens the
  * schedule's editor, where its runs are listed; on hover, pause (or resume)
- * and × to close it, which stops the schedule for good. The same are on its
+ * and × to delete it, which asks first. The same are on its
  * right-click menu, with Run now.
  *
  * A schedule on a paired machine wears that machine's mark on its project
  * line, as its runs' chats do. Opening it opens the same editor, which saves
- * it on that machine; its menu's Run now, Pause or Resume, and Close are each
+ * it on that machine; its menu's Run now, Pause or Resume, and Delete are each
  * asked of that machine too. A row with no editor opens its menu instead.
  *
  * Paused — on its own, or with every other — the row is quiet: its title and
@@ -140,7 +138,7 @@ export function ScheduledAgentRow({
   pausedAll?: boolean
   /** Open its editor. Absent (a paired machine's), opening it opens its menu. */
   onOpen?: () => void
-  /** Close it for good. Absent, neither the row nor its menu offers it. */
+  /** Delete it for good. Absent, neither the row nor its menu offers it. */
   onClose?: () => void
   /** Pause it, or resume it when it is paused. Absent, the row offers neither. */
   onTogglePause?: () => void
@@ -154,7 +152,7 @@ export function ScheduledAgentRow({
   const ownPause = agent.pausedAt !== undefined
   const paused = ownPause || pausedAll
   const next = paused ? null : nextRunLabel(agent.nextRunAt, now)
-  const nextFull = agent.nextRunAt === null ? null : new Date(agent.nextRunAt).toLocaleString()
+  const nextFull = agent.nextRunAt === null ? null : formatDateTime(agent.nextRunAt)
   const pauseLabel = ownPause
     ? copy.workspace.sidebar.scheduledAgentRow.resumeSchedule
     : copy.workspace.sidebar.scheduledAgentRow.pauseSchedule
@@ -228,10 +226,10 @@ export function ScheduledAgentRow({
           </Tooltip>
         ) : null}
         {onClose ? (
-          <Tooltip content={copy.workspace.sidebar.scheduledAgentRow.closeStopsTheSchedule}>
+          <Tooltip content={copy.workspace.sidebar.scheduledAgentRow.deleteSchedule}>
             <IconButton
               tone="quiet"
-              aria-label={copy.workspace.sidebar.scheduledAgentRow.closeScheduledAgent(title)}
+              aria-label={copy.workspace.sidebar.scheduledAgentRow.deleteScheduledAgent(title)}
               onClick={(event) => {
                 event.stopPropagation()
                 onClose()
@@ -312,10 +310,7 @@ export function ScheduledAgentRow({
             <MenuItem onClick={() => select('run-now')}>{copy.workspace.sidebar.scheduledAgentRow.runNow}</MenuItem>
           ) : null}
           {onTogglePause ? (
-            <MenuItem
-              onClick={() => select('toggle-pause')}
-              icon={ownPause ? <PlayGlyph className="icon-sm" /> : <PauseGlyph className="icon-sm" />}
-            >
+            <MenuItem onClick={() => select('toggle-pause')}>
               {ownPause
                 ? copy.workspace.sidebar.scheduledAgentRow.resumeSchedule
                 : copy.workspace.sidebar.scheduledAgentRow.pauseSchedule}
@@ -325,7 +320,7 @@ export function ScheduledAgentRow({
             <>
               <MenuDivider />
               <MenuItem variant="danger" onClick={() => select('close')}>
-                {copy.workspace.sidebar.scheduledAgentRow.closeSchedule}
+                {copy.workspace.sidebar.scheduledAgentRow.deleteSchedule}
               </MenuItem>
             </>
           ) : null}

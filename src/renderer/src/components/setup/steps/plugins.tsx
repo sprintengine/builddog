@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainError } from '../../../utils/plainError'
+import { plainReason } from '../../../utils/reportFailure'
 import { describeUnreadPlugin, OFFICIAL_PLUGINS_SKILL_SOURCE_ID } from '../../../../../shared/skills'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectActiveWorkspace } from '../../../store/windowChatViews'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { installChosenPlugin } from '../../panels/agentChat/pluginOffer/installChosenPlugin'
 import { initialSelection, pluginReadWhole } from '../../panels/agentChat/pluginOffer/pluginOfferModel'
-import { Input } from '../../ui'
+import { Input, LoadingLine } from '../../ui'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { orderCatalogueSources } from '../../workspace/globalSurface/extensions/catalogue/catalogueTabs'
 import { extensionIconProps, pluginArtwork } from '../../workspace/globalSurface/extensions/catalogue/pluginArtwork'
 import { useSkillSources } from '../../workspace/globalSurface/extensions/skills/useSkillSources'
 import { setupPluginRows, type SetupPluginRow } from '../packSetupModel'
-import { SetupCard, SetupNote, SetupOk, SetupRow, SetupSmallButton } from '../parts'
+import { SetupCard, SetupNote, SetupOk, SetupProblem, SetupRow, SetupSmallButton } from '../parts'
 import type { SetupStep } from '../setupStep'
 
 // The plugins sub-step of the pack: one search over every plugin in the
@@ -95,7 +96,7 @@ function PluginsBody() {
       setAdded((previous) => new Set(previous).add(rowKey(row)))
       sources.refreshInstalled()
     } catch (cause) {
-      setProblem(words.couldNotAdd(row.name, errorMessage(cause)))
+      setProblem(words.couldNotAdd(row.name, plainReason(words.addName(row.name), cause)))
     } finally {
       setBusy(null)
     }
@@ -120,7 +121,7 @@ function PluginsBody() {
         aria-label={words.search}
       />
       {!workspaceRoot ? <SetupNote>{words.needsProject}</SetupNote> : null}
-      {problem ? <SetupNote>{problem}</SetupNote> : null}
+      {problem ? <SetupProblem>{problem}</SetupProblem> : null}
       {rows.length > 0 ? (
         <SetupCard>
           {rows.map((row) => {
@@ -144,7 +145,7 @@ function PluginsBody() {
                     <SetupSmallButton
                       quiet
                       busy={busy === key}
-                      disabled={busy !== null || !workspaceRoot}
+                      disabled={(busy !== null && busy !== key) || !workspaceRoot}
                       aria-label={words.addName(row.name)}
                       onClick={() => void add(row)}
                     >
@@ -157,9 +158,17 @@ function PluginsBody() {
           })}
         </SetupCard>
       ) : failure ? (
-        <SetupNote>{words.couldNotRead(failure)}</SetupNote>
+        <SetupProblem
+          onRetry={() =>
+            sources.sourcesLoad.status === 'error'
+              ? sources.refreshSources()
+              : sources.refreshScan(OFFICIAL_PLUGINS_SKILL_SOURCE_ID)
+          }
+        >
+          {words.couldNotRead(plainError(failure).text)}
+        </SetupProblem>
       ) : reading ? (
-        <SetupNote>{words.reading}</SetupNote>
+        <LoadingLine label={words.reading} />
       ) : searching ? (
         <SetupNote>{words.noMatch}</SetupNote>
       ) : null}

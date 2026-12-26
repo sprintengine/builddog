@@ -10,7 +10,7 @@ import { PairRequestCard } from '../remote/PairRequestCard'
 import { RemoteMcpSection } from './RemoteMcpSection'
 import { mcpHttpsHelp, mcpUrlHelp, signInEnds } from './tailnetPanelModel'
 
-// Settings → Remote's MCP section and the sign-in card, mounted: the URL a
+// Settings › Remote's MCP section and the sign-in card, mounted: the URL a
 // person gives an outside client, the HTTPS switch, the clients let in, and
 // the card that answers a client signing in.
 
@@ -120,7 +120,7 @@ test('the section shows the URL to give a client and lists the clients let in, a
     <RemoteMcpSection
       status={STATUS}
       now={NOW}
-      busy={false}
+      busy={() => false}
       onSetHttps={(next) => calls.https.push(next)}
       onResetRegistrations={() => calls.reset.push(true)}
       onRevoke={(device) => calls.revoked.push(device.id)}

@@ -18,15 +18,15 @@ status and a connect action. Use this for a setting.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Card | `.ds-setting-row-list` | yes — the surface a run of rows sits in |
-| Row | `.ds-setting-row` | yes — a `<div>`; the row is never a control |
-| Text block | `.ds-setting-row-text` | yes — claims the width, gives it up first |
-| Label | `.ds-setting-row-label` | yes — a `<label>` when one control owns the row |
-| Requirement | `.ds-setting-row-requirement` | no — a muted suffix on the label line naming an unmet prerequisite |
-| Help | `.ds-setting-row-help` | no — one or two lines, wraps, never truncates |
-| Control host | `.ds-setting-row-control` | yes — the control that changes the value |
+| Part         | Class                         | Required                                                           |
+| ------------ | ----------------------------- | ------------------------------------------------------------------ |
+| Card         | `.ds-setting-row-list`        | yes — the surface a run of rows sits in                            |
+| Row          | `.ds-setting-row`             | yes — a `<div>`; the row is never a control                        |
+| Text block   | `.ds-setting-row-text`        | yes — claims the width, gives it up first                          |
+| Label        | `.ds-setting-row-label`       | yes — a `<label>` when one control owns the row                    |
+| Requirement  | `.ds-setting-row-requirement` | no — a muted suffix on the label line naming an unmet prerequisite |
+| Help         | `.ds-setting-row-help`        | no — one or two lines, wraps, never truncates                      |
+| Control host | `.ds-setting-row-control`     | yes — the control that changes the value                           |
 
 **The card is part of the component, not a wrapper someone remembers to add.**
 A run of setting rows is always in one, and the rows are drawn to be full-bleed
@@ -45,13 +45,13 @@ separation on its own, which is the whole point: the card holds the group, and
 the heading goes back to only naming it.
 
 This is the "stated reason" the section spec asks for before content takes a
-container. Recorded in `foundations/principles.md` under *Hairlines carry the
-structure* (ruling 2026-09-14).
+container. Recorded in `foundations/principles.md` under _Hairlines carry the
+structure_ (ruling 2026-09-14).
 
 ### The list card
 
 The same card, as a `<ul>` of `<li>` rows, is the **list card**: the one
-surface a list of *things* sits in on a settings page or a catalogue page —
+surface a list of _things_ sits in on a settings page or a catalogue page —
 paired machines, agent CLIs, version-control providers, knowledge projects,
 modules, plugins, skills (ruled 2026-09-15). The section label sits outside
 it exactly as above, carrying the count and at most one trailing control.
@@ -108,16 +108,16 @@ The row has none. It is a label and a container — every state belongs to the
 control inside it, which brings its own hover, focus ring and disabled tone
 from its own component.
 
-| Part | Treatment |
-|---|---|
-| Row | No hover, no focus, no selection. It is not a control |
-| Card | No hover, no shadow. `border.subtle` at rest and always |
-| Control | Whatever its own component specifies, disabled included |
+| Part         | Treatment                                                 |
+| ------------ | --------------------------------------------------------- |
+| Row          | No hover, no focus, no selection. It is not a control     |
+| Card         | No hover, no shadow. `border.subtle` at rest and always   |
+| Control      | Whatever its own component specifies, disabled included   |
 | Disabled row | Label drops to `text.muted`. The host itself is untouched |
 
 **No shadow, ever.** The card is in the document flow, and elevation in this
 system is a three-step overlay ramp for popovers, drawers and modals only
-(`principles.md`, *Hairlines carry the structure*). A settings card that lifts
+(`principles.md`, _Hairlines carry the structure_). A settings card that lifts
 off the page is an overlay that forgot it was content.
 
 ## Usage

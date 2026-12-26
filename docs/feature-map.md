@@ -20,7 +20,8 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 ## Chats and conversations
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
-the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx`, the height the list guesses for a row
+the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
+folds by `src/shared/user-message-fold.ts`, on the phone in `mobile/src/features/conversations/SentWordsFold.tsx`), the height the list guesses for a row
 that is not drawn yet by the classes in `src/renderer/src/components/panels/agentChat/transcriptRowSize.ts`
 (`transcriptRowSize.test.ts`), the projection and
 folds in `packages/conversation-timeline/src/` (`conversationProjection.ts`, `turnFolds.ts`). Runtime:
@@ -51,7 +52,9 @@ for the wire carries the counts that it made from the whole input (`toolStartedF
 larger by `pictureViewer.tsx`; a video or a sound in `ConversationMedia.tsx`; a step's screenshots and a running
 command's output, which follows its newest line, in
 `src/renderer/src/components/panels/agentChat/toolRows/ToolRow.tsx`. A web link is `WebLink.tsx` there and
-`mobile/src/components/document/SiteMark.tsx` on the phone. What a link or a picture names is read by
+`mobile/src/components/document/SiteMark.tsx` on the phone. The phone finds the web addresses in a
+person's own message with `mobile/src/features/conversations/webLinks.ts`, and zooms a picture on Android in
+`mobile/src/features/conversations/ZoomablePicture.tsx`. What a link or a picture names is read by
 `src/shared/links/` on both screens. The phone's side is `mobile/src/features/conversations/replyFileLogic.ts` and
 `ReplyFiles.tsx`, with `ReplyMedia.tsx` for a video or a sound; a file opens in `ConversationEditorFilesScreen.tsx`. Markdown is drawn by
 `src/renderer/src/utils/markdown.tsx` and `mobile/src/components/document/MarkdownDocument.tsx`. The desktop keeps the
@@ -86,13 +89,30 @@ The effort levels are the picked model's own as well (`modelEfforts`, `fitEffort
 Its draft, and how each conversation was left, are kept on this device by the chat's address
 (`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
-Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
-`chatMemoryKeys.test.ts`.
+In the box, typing a quote, a bracket or a markdown mark over selected words puts it around them
+(`composerWrapSelection.ts`), Tab and Shift+Tab nest and lift a list item (`composerListIndent.ts`), and each line
+runs in the direction of its own words (`composerLineDirection.ts`; a reply's blocks and table cells do so through
+`src/renderer/src/utils/markdownDirection.ts`). A send pressed while a picture is read, or a file or a long paste is
+added, waits for it, in New chat and in a chat (`src/renderer/src/components/panels/agentChat/useAttachmentHold.ts`,
+`WaitingSendButton.tsx`), and one that cannot be added calls the send off.
+Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `composerEditing.test.ts`, `draftStore.test.ts`,
+`chatMemoryKeys.test.ts`, `src/renderer/src/utils/markdownDirection.test.tsx`,
+`src/renderer/src/components/panels/agentChat/useAttachmentHold.test.tsx`.
+**A picture or file on its way up from the phone** (it shows at once with how far it has got, and turns into Try again with
+the reason when it fails): `mobile/src/features/conversations/addingUploads.ts`, drawn by `ComposerAttachments.tsx`; what the
+phone's own settings refuse is `needsSettings.ts`, which offers Open Settings. Tests:
+`mobile/src/features/conversations/addingUploads.regression.test.js`.
+**A failed reply on the phone** (Try again, or Compact or Sign in where that is what fixes it):
+`mobile/src/features/conversations/failedTurn.ts`. Tests: `mobile/src/features/conversations/failedTurn.regression.test.js`.
+**What a permission asks for, on the phone** (a plain sentence first, the raw request behind Details):
+`mobile/src/features/conversations/requestFacts.ts`, drawn by `RequestCard.tsx`. Tests:
+`mobile/src/features/conversations/requestFacts.regression.test.js`.
 **Queued messages** (what is sent while a chat works, each a turn of its own; send now, edit, remove, reorder): kept by the chat's
 server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
 (`sendQueuedNow`, `moveQueued`, and `resumeQueued` after a person's Stop held the queue) and `studio-scheduled-messages.ts`; the desktop's rows are
 `src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx`, with the queue of a window whose server cannot
-hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts`, and its side question is
+hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversations/queuedSends.ts` (a photo that waited too long is
+uploaded again from `mobile/src/features/conversations/uploadSources.ts`), and its side question is
 `mobile/src/features/conversations/sideQuestion.ts`. Tests: `src/server/core/conversation-host.queue.test.ts`,
 `src/main/scheduled-messages/scheduled-messages.test.ts`, `mobile/src/features/conversations/queuedSends.regression.test.js`.
 **Copying a sent picture** (a right-click on a picture in a message copies it; Copy message carries the message's
@@ -142,7 +162,7 @@ record of use and insertion are `packages/conversation-timeline/src/chatSkills.t
 
 **The MCP button** (beside the composer's "+"; the MCP servers a chat's agent has, the connected ones counted, in
 the warning tone while one failed or waits on a sign-in; its card lists each server's state in words and, for the one selected, its tools with read-only and destructive marked and the skills its plugin
-brings, with Sign in or Retry where the chat's CLI can): `src/renderer/src/components/panels/agentChat/chatMcp.tsx` on
+brings, with Sign in or Try again where the chat's CLI can): `src/renderer/src/components/panels/agentChat/chatMcp.tsx` on
 the pills' card, wired in `AgentChatView.tsx`. The servers come from `agentCapabilities.resolve` for a chat here and
 `workspaces.extensions` for one on a paired machine, named by the chat so that machine reads where the chat runs (its
 worktree when it has one, `src/server/workspaces/studio-workspace-reads.ts`), both answered from `src/main/mcp-server-status/registry.ts`,
@@ -177,8 +197,11 @@ skip it, and it stays in the transcript once it is answered): the card is `Trans
 the answered one is `src/renderer/src/components/panels/agentChat/answeredQuestion.tsx`, which reads the answer with
 `packages/conversation-timeline/src/answeredQuestion.ts`, as the phone does
 (`mobile/src/features/conversations/TranscriptRow.tsx`, `RequestCard.tsx`, `questionStepLogic.ts`). Words reach the agent through
-`declines` on a send (`src/main/conversation-runtime.ts`). Tests:
+`declines` on a send (`src/main/conversation-runtime.ts`). What is picked and typed so far outlives leaving the chat, in
+`src/renderer/src/components/panels/agentChat/questionDrafts.ts`, and on the phone in
+`mobile/src/features/conversations/requestDrafts.ts`. Tests:
 `src/renderer/src/components/panels/agentChat/pendingDock.test.tsx`,
+`src/renderer/src/components/panels/agentChat/pendingDock.question.test.tsx`,
 `src/renderer/src/components/panels/agentChat/answeredQuestion.test.tsx`,
 `packages/conversation-timeline/test/answeredQuestion.test.ts`, `src/main/conversation-runtime-steer.test.ts`,
 `mobile/src/features/conversations/questionStep.regression.test.js`.
@@ -238,6 +261,20 @@ that is pointed at the chat's messages, with one line where that happened): foun
 `src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
 `packages/conversation-timeline/test/handoff.test.ts`.
 
+**A chat after a network change** (an agent at rest is started again before the next message when the Wi-Fi or VPN it
+last answered over is gone, since its open connection would hang): `leaveLostNetwork` in
+`src/main/conversation-runtime.ts`, reading `src/main/machine-route.ts`. Tests: `src/main/machine-route.test.ts`,
+`src/main/conversation-runtime-lifecycle.test.ts`.
+
+**A Claude chat with a slow MCP server** (one that did not answer is waited for once, then connects beside the chat for
+the next 15 minutes): `src/main/providers/claude-slow-mcp-servers.ts`, used by `claude-agent-provider.ts`. Tests:
+`src/main/providers/claude-agent-provider-mcp.test.ts`.
+
+**A step Claude is still writing** (a long file or command shows as soon as Claude starts it):
+`src/main/providers/claude-drafted-tools.ts`, which sends `tool_started` marked `drafting`; its words are in
+`packages/conversation-protocol/src/presentation.ts`. Tests: `src/main/providers/claude-drafted-tools.test.ts`,
+`packages/conversation-protocol/test/presentation.test.ts`.
+
 **Moving a chat to another agent** (the chat's model picker lists the other agents, and one line shows where the chat
 moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new agent is told in
 `src/main/conversation-handoff-recap.ts`; the checks and the permission in `src/server/core/conversation-host.ts` and
@@ -251,7 +288,8 @@ code in `transfer-git.ts`, the files attached to its messages in `transfer-files
 `transfer-package.ts`; the transcript's half is `departChat` and
 `receiveTranscript` in `src/main/conversation-runtime.ts`. The client carries it: `carryChat` and `keepChat` in
 `packages/client-runtime/src/chats/chatTransfer.ts`, used by
-`src/renderer/src/components/workspace/otherMachines/chatTransfers.ts` and, on the phone,
+`src/renderer/src/components/workspace/otherMachines/chatTransfers.ts` (`askToMoveChat` says what goes along first, and a
+machine that cannot take the chat stays in the menu with why) and, on the phone,
 `mobile/src/features/conversations/chatTransfer.ts`. What a chat that left says in the composer's place is
 `src/renderer/src/components/panels/agentChat/ChatTransferBar.tsx` and
 `mobile/src/features/conversations/ChatTransferBar.tsx`. Wire: `chatTransfer.*`
@@ -329,6 +367,8 @@ Its project and machine chips are sliding menus: the project chip in
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+A clone goes on when its menu closes: a toast then says how far it is, with Cancel, and Try again when it fails
+(`src/renderer/src/components/workspace/agentComposer/cloneToast.ts`, whose test is `cloneToast.test.ts` beside it).
 Another machine's folders offer Import from Git and New project too, in both menus, run by that machine's own server
 with `github.clone`, `github.cloneProgress` and `github.newProject`
 (`src/renderer/src/studio/projectSources.ts`,
@@ -355,6 +395,10 @@ Pictures and files attached to a chat on another machine or in a WSL distributio
 `createEnvironmentChat` starts the chat without its prompt, then sends the prompt with them under its session. The
 files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
 them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
+A browser tab is given no path for a file: for a chat already on another machine it holds the file until the send
+(`src/renderer/src/utils/heldTabFiles.ts`), and its New chat asks for the file once that chat has started. Tests:
+`src/renderer/src/utils/heldTabFiles.test.ts`,
+`src/renderer/src/components/panels/agentChat/AgentChatView.paired.test.tsx`.
 The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
 Git, New project and No project, in the project pill's pop-out, whose top row leads to the other desktops
 (`mobile/src/features/conversations/ProjectPopout.tsx`), or on a screen where there is no New chat to open on
@@ -416,6 +460,9 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 **When a snoozed chat comes back**: the wake times are in `src/renderer/src/utils/workspaceSnooze.ts` and the menu's
 pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
 `mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
+Each wake time is also a command for the chat in front (`chat.snooze.…`, beside `chat.markUnread`), with no key until
+the person sets one, and a row of the command palette (`src/renderer/src/components/palette/chatCommands.ts`, tested in
+`src/renderer/src/components/palette/chatCommands.test.ts`).
 
 **The phone's chat list at launch** (the chats that the last launch left, drawn until each desktop answers): drawn and
 saved by `mobile/src/features/conversations/ChatsContext.tsx`, with what the file holds in
@@ -631,7 +678,8 @@ only the desktop that holds the distribution does. What each server says of itse
 one says where to open it. Tests: `src/renderer/src/components/panels/agentChat/paneTerminalsElsewhere.test.tsx`. Where a chat's terminals run is `paneReachOf` in
 `src/renderer/src/components/panels/agentChat/paneChat.ts`; the client of one Studio's terminals, the window's or
 another environment's (`terminalsOn`), is `src/renderer/src/studio/terminals.ts`; the pane is
-`src/renderer/src/components/panels/PlainTerminalPanel.tsx`, and the folder there is `useChatFolderThere` in
+`src/renderer/src/components/panels/PlainTerminalPanel.tsx` (what a Mac's Option and Command send with the arrows is
+`src/renderer/src/utils/terminalLineEditKeys.ts`), and the folder there is `useChatFolderThere` in
 `src/renderer/src/components/panels/agentChat/paneFolder.ts`. The chat's shells that are already running there,
 opened from any window, that desktop's own included, are read off that server's list (`terminalSessionsStoreOn` in
 `src/renderer/src/hooks/terminalSessionsStore.ts`, `useChatShells` in `paneChat.ts`). They are lines on the chat's
@@ -757,6 +805,14 @@ last-known conversation, drawn read only while its machine is not connected, in
 `src/renderer/src/studio/environmentChatSnapshots.ts` (tests beside each). Doc: `docs/conversations.md` ("Remote
 connection over the tailnet"), `docs/compatibility.md`. Tests: `src/main/automation/tailnet/tailnet-device-reach.test.ts`,
 `tests/cross-client/`.
+The window's connection to each machine is `src/renderer/src/studio/environmentStudio.ts`: how soon a dead line is
+replaced, and `wakeEnvironmentStudio`, by which a connection tries again at once when the window is seen again, the
+computer wakes (`sendComputerWoke` in `src/main/ipc/window-ipc.ts`), the machine is found answering, or the person
+presses Reconnect or Try again (`retryEnvironmentRoute` in `src/renderer/src/hooks/useEnvironments.ts`). Tests:
+`src/renderer/src/studio/environmentStudio.stall.test.ts`. How long something has run is counted on the clock of the
+machine that it runs on (`StudioClient.clockOffset`, measured by `server.ping`): `src/renderer/src/studio/serverClock.ts`
+for a chat view and a sidebar row, and `mobile/src/features/conversations/desktopClock.ts` on the phone. Tests:
+`src/renderer/src/studio/serverClock.test.tsx`.
 
 **The places that the owner's machines share** (every SSH machine, WSL distribution, container made by hand and
 paired machine that a desktop knows, learned by the owner's other devices): the wire in
@@ -1011,10 +1067,13 @@ whole events and serves them as `conversation.attention` (`src/server/rpc/studio
 `packages/studio-protocol/src/chat.ts`); the desktop's server follows it on its owner connection to each server
 (`src/server/desktop/machine-chat-attention.ts`) and hands each move to the shell on the channel that its own chats
 take, marked with the environment that holds the chat (`machineChat`), which a banner's click opens it by
-(`src/main/agent-notifications.ts`, `src/main/agent-attention.ts`, `src/main/agent-keep-awake.ts`). Paired desktops
+(`src/main/agent-notifications.ts`, `src/main/agent-attention.ts`, `src/main/agent-keep-awake.ts`). The phases are
+worked out in `src/main/conversation-attention.ts`, on the desktop as on each server: a turn that finishes over
+background agents is announced once they are done, the computer stays awake until then, and a chat that still works
+is said again every few minutes. Paired desktops
 raise their own. Their "always allow" rules are listed and revoked in Settings ▸ Agents under each machine's name
 (`src/renderer/src/components/settings/ConversationApprovalSettings.tsx`, `approvalRuleServers` in
-`src/renderer/src/studio/environmentChatRecords.ts`). Tests: `src/server/rpc/studio-chat-attention.test.ts`,
+`src/renderer/src/studio/environmentChatRecords.ts`). Tests: `src/main/conversation-attention.test.ts`, `src/server/rpc/studio-chat-attention.test.ts`,
 `src/server/desktop/machine-chat-attention.test.ts`, `src/main/agent-notifications.test.ts`,
 `src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`,
 `src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in
@@ -1092,16 +1151,42 @@ the server tree that WSL, SSH machines and containers run carries no ripgrep (`s
 `src/renderer/src/studio/paneStudio.test.ts`, `src/renderer/src/studio/files.test.ts`,
 `src/shared/machine-spelling.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
 
+**Search** (⌘K, what was said in chats, Settings, the model pickers and the phone's chat list): one matcher reads what a
+person types, `src/shared/text-search.ts`: every word in any order, a phrase in double quotes, accents and apostrophes
+folded, and the runs to mark. The chat list's Search button
+(`src/renderer/src/components/workspace/sidebar/SearchChatsButton.tsx`) opens the palette on chats. The palette ranks with it in `src/renderer/src/components/commandPaletteSearch.ts`. What
+was said is found by each machine's own server (`conversation.searchChats`: `src/main/automation/conversation-search.ts`
+over `src/main/conversation-index.ts`, whose index holds messages folded by the same function, `src/server/db/chat-search.ts`), asked
+of every connected machine by `src/renderer/src/components/palette/conversationHistoryProvider.ts` and drawn by
+`src/shared/conversation-snippet.ts`. The phone's list asks the same of every desktop and machine it reaches
+(`mobile/src/features/conversations/chatSaidSearch.ts`) and shows the line under the chats found that way. Tests:
+`src/shared/text-search.test.ts`, `src/shared/conversation-snippet.test.ts`,
+`mobile/src/features/conversations/chatSaidSearch.regression.test.js`,
+`src/main/conversation-index.test.ts`, `src/renderer/src/components/commandPaletteSearch.test.ts`,
+`src/renderer/src/components/palette/conversationHistoryProvider.test.ts`.
+
 **Git and pull requests**: `src/server/git/studio-git.ts`, `src/server/pull-requests/`, the panel
 `src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
 another machine is followed on its own server). What tells an open view to read a checkout again is
 `src/main/git-repo-watch.ts`, held by `src/server/git/checkout-watch.ts`; a chat's turn that worked in its checkout is
-said by `src/server/git/chat-checkout-activity.ts`. A chat's Create PR
+said by `src/server/git/chat-checkout-activity.ts`. The Stop beside a push, fetch or pull under way (`git.stopAction`) ends
+git through `src/server/git/remote-actions.ts`; what the Changes view's main button does next, and why it waits, is
+`src/renderer/src/components/panels/git/gitMainStep.ts`, and the current branch's picker, which also makes one, is
+`src/renderer/src/components/panels/git/BranchPicker.tsx`. A conflict is resolved in
+`src/renderer/src/components/panels/GitConflictResolverPanel.tsx`; why one failed is put in plain words by `src/main/git-remote-failure.ts`
+(tests: `src/main/git-remote-actions.test.ts`, `src/renderer/src/components/panels/GitPanel.remoteActions.test.tsx`). A branch switch or a pull first asks which chats are working in the
+checkout (`git.workingChats`, `src/server/git/working-chats.ts`). A chat's Create PR
 (`src/renderer/src/components/panels/agentChat/createPullRequest.tsx`) is asked of the server that holds the chat,
 whichever machine that is (`src/renderer/src/components/panels/agentChat/pullRequestHost.ts`,
 `src/server/pull-requests/pull-request-creation.ts`), and what fails on another machine is said with its name. Wire:
 `pullRequests.createState` to `pullRequests.create` (capability `pull-request-create`). Tests:
 `AgentChatView.paired.test.tsx`. Doc: `docs/design/agent-changes.md`.
+
+**Performance diagnostics**: `src/renderer/src/components/diagnostics/DiagnosticsContent.tsx`, over the app
+(`src/renderer/src/components/diagnostics/DiagnosticsOverlay.tsx`) or in a window of its own. Its first page says in
+everyday words how things are (`src/renderer/src/components/diagnostics/DiagnosticsOverview.tsx`), and when something is
+worth a look is decided in `src/renderer/src/utils/diagnostics/healthSummary.ts` (test:
+`src/renderer/src/utils/diagnostics/healthSummary.test.ts`).
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
 folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in
@@ -1109,7 +1194,8 @@ folder errors in `src/server/db/database.ts`, chat history (logs and receipts) i
 in `src/main/workspace-registry-store.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,
 the layout in `src/server/db/migrations.ts`, the space deleted chats took given back to the disk in
-`src/server/db/free-space.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
+`src/server/db/free-space.ts`, the chat search index's entries and its filling after an update in `src/server/db/chat-search.ts`.
+Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`, `src/server/db/chat-search.test.ts`,
 `src/server/db/chat-logs.test.ts`, `src/server/db/free-space.test.ts`.
 
 **The data folder's format** (`format.json`): a folder an older build wrote is set aside whole, beside it under a dated
@@ -1149,9 +1235,18 @@ saved with its layout (`updateLayout` in `src/renderer/src/store/slices/layoutSl
 `src/renderer/src/components/workspace/WorkspaceLayout.pairedView.test.tsx`.
 
 **Editor pane** (and `editor.open`): `src/renderer/src/components/panels/EditorPanel.tsx`,
+its right-click menu, which the editor window shares: `src/renderer/src/components/panels/editor/CodeEditorMenu.tsx`,
+a Markdown file drawn a part at a time, there, in the editor window and in a Document tab:
+`src/renderer/src/components/panels/editor/MarkdownPreview.tsx` and its test `src/renderer/src/components/panels/editor/MarkdownPreview.test.tsx`,
 `src/main/automation/editor-tools.ts`. Saving an open file, for ⌘S and before a file with unsaved edits pops out:
 `src/renderer/src/utils/editorFileSave.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
 `src/main/automation/editor-tools.test.ts`.
+
+**Unsaved files** (asked about before a window that holds some is closed or reloaded, and before a quit or a
+restart to update): each window says which it holds, `src/renderer/src/utils/unsavedFiles.ts`; the desktop app's
+main process asks, `src/main/unsaved-files.ts`, and names them in the quit question, `src/main/quit-confirmation.ts`.
+A browser tab shows the browser's own question. Tests: `src/renderer/src/utils/unsavedFiles.test.ts`,
+`src/main/unsaved-files.test.ts`, `src/main/quit-confirmation.test.ts`.
 
 **Editor window** (a file beside its folder's tree, in a window of its own): `src/renderer/src/components/auxWindows/ExternalEditorWindow.tsx`,
 its tree `src/renderer/src/components/auxWindows/EditorFileTree.tsx`, opened by
@@ -1346,7 +1441,7 @@ files, and with Docker `src/server/residents/computer/residents-computer.docker.
 `src/main/environments/container/residents-computer.docker.test.ts`.
 A new one is made on the home machine (`docs/decisions/0004-new-dog-bots-live-on-the-home-machine.md`): the window
 works out where in `residentHomeOf` (`src/renderer/src/studio/residents.ts`), and the phone in `newResidentPlace`
-(`mobile/src/features/residents/residentLines.ts`).
+(`mobile/src/features/residents/residentLines.ts`), whose `NewResidentScreen.tsx` makes the same check first.
 What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
 `residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
@@ -1359,6 +1454,7 @@ access; `docs/decisions/0005-dog-bots-work-with-other-chats.md`). It uses the co
 The window's client of them is `src/renderer/src/studio/residents.ts` (every desktop's agents, their commands, and the
 browser's page and pictures) and `computerInput.ts` (the person's mouse, keys and paste). The screens are in
 `src/renderer/src/components/residents/`: `ResidentsRailButton.tsx`, `ResidentsPage.tsx` with `ResidentsList.tsx`,
+`ComputerCheck.tsx` (whether one could run here, asked before the maker: `residents.computer.check`),
 `ResidentMaker.tsx`, `ResidentView.tsx` (the chat on its painting), `ResidentPicture.tsx` and `ResidentBrowser.tsx`,
 `ResidentRoutines.tsx`, `ResidentAsks.tsx` (the cards for a key and for a yes to write to a chat, and what was given, on the edit page), and `ResidentFigure.tsx` (the face, moved by the dog's clips through
 `src/renderer/src/components/dog/useDogClip.ts`). The chat is drawn as a text-message thread: the person's
@@ -1391,6 +1487,10 @@ schedule is deleted. Wire: `schedules.*`, whose `attachments` name the uploads (
 sent only to a server that advertises `schedule-attachments`, because an older one would drop them. The phone's New
 chat sends a schedule's pictures and files up first in the same way (`scheduleRun` in
 `mobile/src/features/conversations/NewChatScreen.tsx`).
+In the window: the sidebar's Scheduled section (`src/renderer/src/components/workspace/sidebar/ScheduledAgentRow.tsx`) and
+the page of all of them, with each one's next run, last run and reason
+(`src/renderer/src/components/workspace/scheduled/ScheduledAgentsPage.tsx`, `ScheduledAgentsPage.test.tsx`), which share
+their acts in `scheduledAgentActs.ts` beside it (`scheduledAgentActs.test.ts`). On the phone, `mobile/src/features/scheduled/ScheduledAgentsScreen.tsx`.
 Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
 `src/server/core/studio-scheduled-agents.test.ts`, `mobile/src/api/scheduledAgents.regression.test.js`,
 `mobile/src/features/conversations/composerOptions.regression.test.js`.
@@ -2000,6 +2100,17 @@ Tests: `packages/conversation-timeline/test/dogMood.test.ts`,
 after a restart): `src/main/main-window-placement.ts`, which keeps the placement in a small file in the profile because
 the window is created before the workspace's state is loaded. Tests: `src/main/main-window-placement.test.ts`.
 
+**How Settings acts and answers** (every control that changes something, and every state that is read): a press is busy
+until its answer, and a failure says why and puts the old value back (`src/renderer/src/components/actions/useAction.ts`);
+what cannot be taken back asks first and runs inside the question
+(`src/renderer/src/components/actions/confirmAction.tsx`, and `confirmRevoke.ts` beside it for access); a state that
+could not be read keeps its row with Try again (`src/renderer/src/components/actions/useRead.ts`, `StateRows.tsx`).
+Raw errors become plain words in `src/renderer/src/utils/plainError.ts`, said by
+`src/renderer/src/utils/reportFailure.ts`, with the raw ones in the log. Dates and times are written by
+`src/renderer/src/utils/clockFormat.ts`, on the clock that Appearance chooses (`scripts/lint-clock-format.mjs`). Search
+over the pages is `src/renderer/src/components/settings/settingsSearch.ts`. Tests: beside each file, and
+`src/renderer/src/components/settings/SettingsPage.test.tsx`.
+
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ Advanced runs it again): a layer
 over the main window, which main sets to a smaller size while it shows
 (`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is
@@ -2022,8 +2133,10 @@ person ticks, and shows only while the one-time import is still to be answered. 
 (`src/renderer/src/components/setup/steps/signIn.tsx`) lists the installed agents that are not signed in, in the setup
 that is chosen, and shows only when there is one. Both ask the window's own machine through
 `src/renderer/src/studio/agentSetupImport.ts`. Tests: `src/renderer/src/components/setup/steps/agentSetup.test.tsx`,
-`src/renderer/src/components/setup/steps/signIn.test.tsx`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
-going after Continue; the look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
+`src/renderer/src/components/setup/steps/signIn.test.tsx`. The agents step's installs are the ones that Settings ▸ Agents
+runs (**Agent CLIs**), held by the window, so that one keeps going after Continue. A step that fails says why in a
+`SetupProblem` (`src/renderer/src/components/setup/parts.tsx`), with Try again where that can help. Tests:
+`src/renderer/src/components/setup/steps/stepFailures.test.tsx`. The look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
 `src/renderer/src/components/setup/setupAgents.test.ts`, `src/renderer/src/components/setup/setupThemesAndBehave.test.ts`.
 
 Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
@@ -2046,14 +2159,17 @@ logic in `src/renderer/src/components/setup/cloneRepositories.ts`. A row for Git
 Forgejo and Codeberg (`tea`) reads the Version control probe, installs the tool (`versionControl.install`,
 `src/main/forge-cli-install.ts`: Homebrew where it is, else GitHub's checksummed release of `gh` in the app's own
 tool folder) and signs in through the browser (`providers.signIn*`, the flows in
-`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The repositories come a page at a
+`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The checking, installing and
+signing in are held by the window in `src/renderer/src/components/settings/useForgeTools.ts`, which Settings ▸ Git and
+issues draws as well (`src/renderer/src/components/settings/ForgeToolRow.tsx`; test:
+`src/renderer/src/components/settings/ForgeTools.test.tsx`). The repositories come a page at a
 time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), and the ticked ones are cloned with
 `github.clone` and handed to the projects step as `clonedProjects`. The window's calls are
 `src/renderer/src/studio/forgeSetup.ts`. Tests: `src/renderer/src/components/setup/cloneRepositories.test.ts`,
 `src/main/forge-cli-install.test.ts`, `src/main/forge-repositories.test.ts`,
 `src/server/machine/machine-sign-in.test.ts`.
 
-**Settings** (a page: its sections take the sidebar under a Chats row, and the section fills the main area; the sidebar
+**Settings** (a page: its sections take the sidebar under Back to chats, and the section fills the main area; the sidebar
 is always shown there, even when the person has hidden it, which `WorkspaceManager.tsx` decides):
 `src/renderer/src/components/settings/SettingsPanel.tsx`, one section per file beside it, mounted as the
 `settings` door by `src/renderer/src/components/settings/SettingsPage.tsx`. The section it shows is the store's
@@ -2061,7 +2177,8 @@ is always shown there, even when the person has hidden it, which `WorkspaceManag
 `src/renderer/src/store/slices/settingsSlice.ts`), which is the page's history view, read through
 `src/renderer/src/components/settings/settingsSections.ts`. The search at the head of the sections shows what it found by
 contrast: the sections that hold nothing found drop back, the page moves to the section of the best match, and
-everything on it but the found settings is dimmed (no colour is added). The list of settings, the
+everything on it but the found settings is dimmed (no colour is added). A search that finds nothing says so in place of
+the page, which stays mounted behind it. The list of settings, the
 match and the layer that lights the rows are in `src/renderer/src/components/settings/settingsSearch.ts` (a new
 row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
@@ -2110,6 +2227,14 @@ extension's theme may set `sideLines` instead, which `.side-lines` draws as fine
 `src/renderer/src/hooks/useAppTheme.test.tsx`, `src/renderer/src/utils/servedThemes.test.ts`,
 `src/renderer/src/components/settings/AppThemePicker.test.tsx`.
 
+**The phone's shared parts** (every screen waits, fails, asks and says it is done in one way): an empty list, a failed read
+and a desktop out of reach are `mobile/src/components/StateBlock.tsx`; the question before something that cannot be undone is
+`ConfirmSheet.tsx`, over `BottomSheet.tsx`, and before edits are left it is `LeaveQuestion.tsx`; a form's labels are
+`FormField.tsx`; toasts wait their turn in `toastQueue.ts`, and what can be dragged away follows `dragAwayLogic.ts`; the few
+taps that the phone gives are `haptics.ts`. Which of them the Scheduled screen shows is
+`mobile/src/features/scheduled/scheduledView.ts`. Tests: `mobile/src/components/dragAway.regression.test.js`,
+`mobile/src/features/scheduled/scheduledView.regression.test.js`.
+
 **The phone's look** (Settings ▸ Appearance on the phone: System, Light, Dark, BuildDog Light and BuildDog Dark; System
 is the BuildDog pair): the colours, steps and shadows are `mobile/src/theme/tokens.ts`, whose shared values
 `mobile/src/theme/sharedTokens.regression.test.js` holds to the design system's tokens and the desktop's two BuildDog
@@ -2132,7 +2257,7 @@ first; the bell they used to live in is gone): the list is `src/renderer/src/sto
 `publishDiagnostic` (`src/renderer/src/utils/diagnostics.ts`), a module's `notify`
 (`src/renderer/src/components/workspace/useModuleNotificationIngest.ts`) and an undelivered first message. The page
 is `src/renderer/src/components/settings/LogSettingsTab.tsx`, its rows' actions from
-`src/renderer/src/utils/notificationActions.ts`. A failure's toast, with Open the log, is told from the same list by
+`src/renderer/src/utils/notificationActions.ts`. A failure's toast, with Open chat or Open the log, is told from the same list by
 `src/renderer/src/components/workspace/useFailureToasts.ts` and `failureToastFor` in
 `src/renderer/src/utils/logEntries.ts`. Desktop only: the log is this window's own record, and the phone's bell is a
 view over its chats. Tests: `src/renderer/src/utils/logEntries.test.ts`,
@@ -2149,12 +2274,20 @@ the phone moves between screens with its own back. Tests: `src/renderer/src/util
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
 **Agent CLIs** (Settings ▸ Agents: detecting, installing and updating each CLI): detection and installs in
-`src/main/cli-runtime-install.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
+`src/main/cli-runtime-install.ts`, an install in a WSL distribution, and how it is stopped there, in
+`src/main/hosts/wsl-group-run.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
 version checks in `src/main/cli-version-advisory.ts`, how a CLI is found on Windows in `src/main/command-on-path.ts`
 and started from its package manager's launcher in `src/main/providers/cli-child-process.ts`, served by `src/main/cli-runtimes.ts`. The rows in
 `src/renderer/src/components/settings/AgentClisSection.tsx` and `CliUpdatePanel.tsx`, the toast in
-`src/renderer/src/components/workspace/manager/cliUpdateToast.ts`. Wire: `cliRuntimes.*`, `cliVersions.*`
-(`packages/studio-protocol/src/agent-settings.ts`). Tests: `src/main/cli-update-plan.test.ts`,
+`src/renderer/src/components/workspace/manager/cliUpdateToast.ts`. An install is held by the window in
+`src/renderer/src/components/settings/cliInstalls.ts` and drawn by `CliInstall.tsx` beside it (the button, the line,
+what the installer says, why it failed, which installer to use), in Settings, on the first-run card and in first-run
+setup. Why one failed is read from what it printed in `src/main/cli-install-problem.ts`. Signing in to an agent with no
+terminal is `src/renderer/src/components/settings/agentSignIns.tsx`. The phone installs no agents. Wire: `cliRuntimes.*`, `cliVersions.*`
+(`packages/studio-protocol/src/agent-settings.ts`). Tests: `src/main/cli-install-problem.test.ts`,
+`src/main/cli-install-run.test.ts` (real installers that fail, hang or leave nothing behind),
+`src/renderer/src/components/settings/cliInstalls.test.ts`,
+`src/renderer/src/components/settings/CliInstall.test.tsx`, `src/main/cli-update-plan.test.ts`,
 `src/main/cli-update-settle.test.ts`, `src/main/command-on-path.test.ts`,
 `src/main/providers/cli-child-process.windows.test.ts`, `src/renderer/src/components/settings/CliUpdatePanel.test.tsx`.
 
@@ -2220,8 +2353,8 @@ command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.te
 `mobile/src/features/conversations/chatSignInLogic.regression.test.js`.
 
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
-search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
-Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
+search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Try again, and
+Browse plugins and skills): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in
 `extensionsPageModel.ts`, the page's and the catalogue's ids in
 `src/renderer/src/components/workspace/extensionsPage.ts`, the extension rows in `extensionDoorRows.ts`, their counts in
 `useExtensionsBadges.ts`; what a chat lends the page about its MCP servers in
@@ -2267,6 +2400,12 @@ their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/wo
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in
 `src/renderer/src/components/ui/`. Lints: `scripts/lint-design-tokens.mjs` and the others `npm run lint` runs.
+Pictures of every primitive in its variants and states, light and dark: `scripts/screens/components.mjs`, with what
+each is shown as in `scripts/screens/components/specimens/`, the check that none is left out in
+`scripts/check-components.mjs`, and the nightly comparison in `.github/workflows/nightly-screens.yml`. A run fails
+when anything drawn in a picture passes the edge of its own component (`scripts/screens/components/escapes.mjs`).
+How surfaces arrive and leave: `src/renderer/src/components/ui/motion.ts`, and `Disclosure.tsx` beside it for what
+opens in place. Tests: `scripts/screens/component-coverage.test.mjs`, `scripts/screens/escapes.test.mjs`.
 
 **Scroll bars** (every scrolling area in a window, the web client and the embed): a bar is drawn only while its area
 scrolls, and under the pointer or while it is dragged. `src/renderer/src/utils/scrollbarReveal.ts` stamps

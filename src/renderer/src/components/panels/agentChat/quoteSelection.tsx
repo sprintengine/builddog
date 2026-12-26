@@ -152,10 +152,14 @@ export function quoteSelectionInto(
   return true
 }
 
+/** The window's top band, and a little air under it. */
+const BAND_CLEAR = 44
+
 /**
- * Where the toolbar goes for a selection: under its last line, right-aligned
- * to where the selection ends, when the window has room there; otherwise over
- * its first line, starting where the selection starts. Either way it never
+ * Where the toolbar goes for a selection: over its first line, starting where
+ * the selection starts, since a message's own actions stand under its last one.
+ * With no room there clear of the window's top band it goes under the last
+ * line, right-aligned to where the selection ends. Either way it never
  * sits on the words it offers to quote. Only a selection taller than the
  * window leaves no free edge, and then the toolbar keeps to the window's
  * bottom margin rather than leaving the screen.
@@ -166,11 +170,11 @@ export function placeQuoteToolbar(
   viewport: { width: number; height: number },
 ): { left: number; top: number; side: 'below' | 'above' } {
   const clampX = (x: number) => Math.max(VIEWPORT_MARGIN, Math.min(x, viewport.width - size.width - VIEWPORT_MARGIN))
+  const above = anchor.top - TOOLBAR_GAP - size.height
+  if (above >= BAND_CLEAR) return { left: clampX(anchor.left), top: above, side: 'above' }
   const below = anchor.bottom + TOOLBAR_GAP
   if (below + size.height <= viewport.height - VIEWPORT_MARGIN)
     return { left: clampX(anchor.right - size.width), top: below, side: 'below' }
-  const above = anchor.top - TOOLBAR_GAP - size.height
-  if (above >= VIEWPORT_MARGIN) return { left: clampX(anchor.left), top: above, side: 'above' }
   return {
     left: clampX(anchor.right - size.width),
     top: Math.max(VIEWPORT_MARGIN, viewport.height - size.height - VIEWPORT_MARGIN),

@@ -370,11 +370,11 @@ distribution's own BuildDog server's. Run every step that is listed.
 16. In a WSL distribution's terminal, install or remove an agent CLI (for
     example `npm i -g @openai/codex`), then open the agent picker for a WSL
     workspace.
-    **Expect:** within a few seconds it shows the change, with no Re-check.
+    **Expect:** within a few seconds it shows the change, with no Check again.
     **distro:** `ls ~/.local/share/builddog/` lists no
     `<version>/` folder holding `wsl-helper/` once the server was installed
     again, and `pgrep -af helper.mjs` lists nothing.
-17. Settings › Agents › Re-check, and the GitHub status of a WSL workspace.
+17. Settings › Agents › Check again, and the GitHub status of a WSL workspace.
     **Expect:** both answer for the distribution, with "Run BuildDog server in
     its own process" on and off.
 

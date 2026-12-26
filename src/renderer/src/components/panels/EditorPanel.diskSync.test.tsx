@@ -4,6 +4,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
+import { copy } from '../../../../shared/copy'
 import type { FileWatchEvent } from '../../../../shared/ipc/filesystem'
 import { fakeMonaco as fake, type FakeMonacoEditor as FakeEditor } from '../../../../../tests/fake-monaco-editor'
 import type { LayoutTemplate } from '../../../../shared/workspace'
@@ -307,4 +308,28 @@ test('a save is one write, conditional on the file as the tab last read it', asy
   assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])
   assert.deepEqual(conditions, [textHash('v1\n')])
   assert.equal(isDirty(workspaceId), false)
+})
+
+test('a save that fails says why and keeps the edits, and Try again writes them', async () => {
+  const { workspaceId, editor } = await mountEditor('v1\n')
+  await act(async () => editor.type('v1 mine\n'))
+  const api = (window as unknown as { api: Record<string, unknown> }).api
+  const writefile = api.writefile
+  api.writefile = async () => {
+    throw new Error('EACCES: permission denied')
+  }
+  try {
+    await pressSave(editor)
+  } finally {
+    api.writefile = writefile
+  }
+  const said = copy.panels.editor.editorDiskNotice.notSaved
+  assert.ok(host?.textContent?.includes(said))
+  assert.ok(host?.textContent?.includes(copy.utils.plainError.notAllowed))
+  assert.equal(isDirty(workspaceId), true)
+  const again = [...host!.querySelectorAll('button')].find((button) => button.textContent === 'Try again')
+  await act(async () => again!.click())
+  await settle()
+  assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])
+  assert.equal(host?.textContent?.includes(said), false)
 })

@@ -61,3 +61,19 @@ test('a new step starts on its own line again', () => {
   act(() => root.render(<ResidentThreadRow row={next} chrome={chrome} />))
   expect(host.textContent).toContain('Sniffing through files…')
 })
+
+test('a reply says whether it was stopped or cut off', () => {
+  const reply = (entry: Record<string, unknown>) =>
+    ({
+      kind: 'assistant',
+      id: 'reply',
+      entry: { kind: 'assistant', turnId: 'turn', text: 'Half a rep', startedAt: 1, ...entry },
+      tools: [],
+      decisions: [],
+    }) as unknown as React.ComponentProps<typeof ResidentThreadRow>['row']
+  act(() => root.render(<ResidentThreadRow row={reply({ status: 'complete', cutOff: true })} chrome={chrome} />))
+  expect(host.textContent).toContain('Cut off')
+  expect(host.textContent).not.toContain('Stopped')
+  act(() => root.render(<ResidentThreadRow row={reply({ status: 'interrupted' })} chrome={chrome} />))
+  expect(host.textContent).toContain('Stopped')
+})

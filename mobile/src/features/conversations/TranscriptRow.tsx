@@ -2,6 +2,7 @@ import { Fragment, memo, useCallback, useState, type ComponentProps } from "reac
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ConversationSubagent, ConversationListedThread as ConversationThread } from "../../../../packages/conversation-protocol/src/public";
 import { CopyButton } from "../../components/CopyButton";
+import { unbroken } from "../../components/formatTimestamp";
 import { CheckIcon, ChevronIcon, iconSize } from "../../components/glyphs";
 import { MarkdownDocument, type QuoteMark } from "../../components/document/MarkdownDocument";
 import { PrimaryButton } from "../../components/PrimaryButton";
@@ -10,12 +11,14 @@ import { monoFontFamily } from "../../theme/fonts";
 import { controlSize, fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import { AttachedFileCards } from "./AttachedFileCards";
+import { messageTimeLabel } from "./chatActionsLogic";
 import { STUDIO_NAME } from "./studioNotice";
 import { compactionLabel, handoffLabel, planBody, planTitle, turnChangesLabel, turnMetaParts } from "./conversationLogic";
 import type { ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import {
   AgentLaneCard,
   FailedTurnCard,
+  type FailedTurnAgain,
   type PhoneChatSignIn,
   SubagentStartRow,
   ChatSignIn,
@@ -26,10 +29,12 @@ import {
   ReasoningBox,
   type StepDetailSource,
 } from "./conversationParts";
+import { failureWords } from "./failedTurn";
 import { PlaceLight } from "./placeLight";
-import { QuotedWords, QuoteReplyButton } from "./QuoteViews";
+import { QuotedWords, QuoteReplyButton, ShareReplyButton } from "./QuoteViews";
 import type { ChatQuoteToken } from "../../../../src/shared/chat-quotes";
 import { isSubagentStart, subagentStartFacts } from "./subagentLogic";
+import { SentWordsFold } from "./SentWordsFold";
 import { CompactGlyph } from "./toolGlyphs";
 import { messageCopyText } from "./copyText";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -38,6 +43,9 @@ import { readAnsweredQuestion } from "../../../../packages/conversation-timeline
 
 // One row of a chat's transcript, by its kind: the person's bubble, the reply,
 // its steps, a plan, a settled question, and the quiet lines between them.
+
+/** A line of the person's own words. */
+const USER_LINE_HEIGHT = 22;
 
 /** The person's bubble, with Copy at its foot on the open side, and the pictures they sent above the words. */
 export function UserBubble({
@@ -61,7 +69,11 @@ export function UserBubble({
       {messageCopyText(copyText) ? <CopyButton label={appCopy.phone.conversations.conversationScreen.copyMessage} text={messageCopyText(copyText)} /> : null}
       <View style={styles.user}>
         {images.length ? <SentPhotoSquares images={images} sent={sent} /> : null}
-        {words ? <QuotedWords text={words} style={styles.userText} onOpenQuote={onOpenQuote} /> : null}
+        {words ? (
+          <SentWordsFold key={words} words={words} lineHeight={USER_LINE_HEIGHT}>
+            <QuotedWords text={words} style={styles.userText} onOpenQuote={onOpenQuote} />
+          </SentWordsFold>
+        ) : null}
       </View>
     </View>
   );
@@ -97,9 +109,12 @@ export const ConversationItem = memo(function ConversationItem({
   onQuoteReply,
   marks,
   signIn,
+  again,
   signInSubagent,
   signInPlaces,
 }: {
+  /** The ways on from a failed turn; only the chat's latest one is handed them. */
+  again?: FailedTurnAgain;
   /** Where the chat shows its subagents' sign-ins; only a row that draws one is handed it. */
   signInPlaces?: ReadonlyMap<string, ConversationSubagent>;
   /** The sign-in of a subagent's CLI, where the phone can offer it; only a row that draws one is handed it. */
@@ -169,9 +184,7 @@ export const ConversationItem = memo(function ConversationItem({
       );
     }
     if (row.failure)
-      return (
-        <FailedTurnCard title={row.failure.title} sentence={row.failure.sentence} detail={row.failure.detail} signIn={signIn} />
-      );
+      return <FailedTurnCard title={row.failure.title} {...failureWords(row.failure)} signIn={signIn} again={again} />;
     return (
       <View style={styles.message}>
         <MarkdownDocument
@@ -297,10 +310,8 @@ export const ConversationItem = memo(function ConversationItem({
       </View>
     );
   if (row.kind === "meta") {
-    const parts = [
-      ...turnMetaParts(row, thread),
-      new Date(row.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    ];
+    // It wraps between its facts, never inside one.
+    const parts = [...turnMetaParts(row, thread), messageTimeLabel(row.at, Date.now())].map(unbroken);
     const line = <Text style={styles.turnMeta}>{parts.join(" · ")}</Text>;
     const turn = row.turn;
     // The finished turn's footer is where its reply is copied from, as on the
@@ -309,6 +320,7 @@ export const ConversationItem = memo(function ConversationItem({
       <View style={styles.metaLine}>
         {line}
         {onQuoteReply ? <QuoteReplyButton onPress={() => onQuoteReply(turn)} /> : null}
+        <ShareReplyButton text={() => replyText(turn)} />
         <CopyButton label={appCopy.phone.conversations.conversationScreen.copyReply} text={() => replyText(turn)} />
       </View>
     ) : (
@@ -317,7 +329,14 @@ export const ConversationItem = memo(function ConversationItem({
   }
   if (row.kind === "question") return <AnsweredQuestions row={row} />;
   if (row.kind === "plan")
-    return <PlanCard row={row} onOpen={onOpenPlan ? () => onOpenPlan(row.requestId) : undefined} />;
+    return (
+      <PlanCard
+        row={row}
+        onOpen={onOpenPlan ? () => onOpenPlan(row.requestId) : undefined}
+        files={source.files}
+        onLinkBlocked={onLinkBlocked}
+      />
+    );
   // A turn that changed files: how many, and the lines in and out, when the
   // desktop counted them. With a checkpoint the files and their diffs are a
   // screen of their own, pushed over the chat as the agents are; asking needs
@@ -373,7 +392,11 @@ const PLAN_STATUS: Record<"approved" | "denied" | "cancelled", string> = {
 function PlanCard({
   row,
   onOpen,
+  files,
+  onLinkBlocked,
 }: {
+  files?: StepDetailSource["files"];
+  onLinkBlocked: () => void;
   row: Extract<ConversationRow, { kind: "plan" }>;
   onOpen?: () => void;
 }) {
@@ -390,7 +413,7 @@ function PlanCard({
       </View>
       {body ? (
         <View style={styles.planBody}>
-          <MarkdownDocument body={body} variant="chat" onLinkBlocked={() => {}} />
+          <MarkdownDocument body={body} variant="chat" onLinkBlocked={onLinkBlocked} files={files} message={row.id} />
           {/* The fade: the opening lines, then the page for the rest. */}
           <View pointerEvents="none" style={styles.fade}>
             {[0.35, 0.7, 0.95].map((opacity) => (
@@ -479,7 +502,7 @@ const createStyles = (theme: Theme) => {
       borderBottomRightRadius: radius.control,
       gap: space.xs,
     },
-    userText: { ...typography.body, lineHeight: 22, color: colors.textPrimary },
+    userText: { ...typography.body, lineHeight: USER_LINE_HEIGHT, color: colors.textPrimary },
     // The bubble and its Copy, held to the right: the bubble keeps its 84%.
     userLine: { flexDirection: "row", justifyContent: "flex-end", alignItems: "flex-end", gap: space["2xs"] },
     userWithFiles: { gap: space.xs },
@@ -487,6 +510,7 @@ const createStyles = (theme: Theme) => {
     meta: { ...typography.meta, color: colors.textMuted },
     metaLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
     turnMeta: {
+      flexShrink: 1,
       ...typography.meta,
       fontSize: 12.5,
       color: colors.textSubtle,

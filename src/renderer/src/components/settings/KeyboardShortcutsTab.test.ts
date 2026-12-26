@@ -81,6 +81,8 @@ test('KeyboardShortcutsTab', async () => {
   assert.equal(rowMatchesQuery(paletteDefault, 'cmd', 'darwin'), true, 'matches rendered key (Cmd on darwin)')
   assert.equal(rowMatchesQuery(paletteDefault, 'ctrl', 'windows'), true, 'matches rendered key (Ctrl on windows)')
   assert.equal(rowMatchesQuery(paletteDefault, 'primary+k', 'darwin'), true, 'matches canonical key')
+  assert.equal(rowMatchesQuery(paletteDefault, 'k palette', 'darwin'), true, 'words in any order')
+  assert.equal(rowMatchesQuery(rowFor('app.settings.open'), 'cmd k', 'darwin'), false, 'a lone letter is a key')
   assert.equal(rowMatchesQuery(paletteDefault, 'nope-zzz', 'darwin'), false, 'rejects non-matches')
   assert.equal(rowMatchesQuery(paletteDefault, '   ', 'darwin'), true, 'blank query matches everything')
 
@@ -116,6 +118,8 @@ test('KeyboardShortcutsTab', async () => {
   // Save: platform primary accelerator maps to the abstract Primary modifier.
   assert.equal(eventToChordString(press({ key: 'k', metaKey: true }), 'darwin'), 'primary+k')
   assert.equal(eventToChordString(press({ key: 'k', ctrlKey: true }), 'windows'), 'primary+k')
+  // The letter printed on the key, on a keyboard that puts it elsewhere.
+  assert.equal(eventToChordString(press({ key: 'a', code: 'KeyQ', metaKey: true }), 'darwin'), 'primary+a')
   assert.equal(
     eventToChordString(press({ key: 'k', ctrlKey: true }), 'darwin'),
     'ctrl+k',

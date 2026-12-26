@@ -16,7 +16,10 @@ export const BROWSER_PARTITION = 'persist:builddog-browser'
 // own world can see, through a script it runs there that answers with plain
 // data (preload/browser-guest-react.ts). Main re-asserts all three in
 // `will-attach-webview` whatever the renderer wrote.
-export const BROWSER_WEBPREFERENCES = 'contextIsolation=true,sandbox=true,nodeIntegration=false'
+// `transparent=no` gives the page the ground that a browser gives it: white, or
+// dark for a page that says it is dark. A guest is transparent otherwise, and a
+// page without a background drew its black text on the app's near-black theme.
+export const BROWSER_WEBPREFERENCES = 'contextIsolation=true,sandbox=true,nodeIntegration=false,transparent=no'
 
 // Guest preload ↔ host renderer channels (webview `send` / `sendToHost`).
 export const BROWSER_PICK_START_CHANNEL = 'browser:pick:start'

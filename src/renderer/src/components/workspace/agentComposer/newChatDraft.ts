@@ -517,6 +517,12 @@ export function rescopeNewChatDraft(key: string, folderPath: string | null): New
   return writeNewChatDraft(key, { folderPath, skills: [], mcpServers: [] })
 }
 
+/** Whether a message says anything. A `/` alone has only opened the list of commands and skills. */
+export function holdsWords(text: string): boolean {
+  const said = text.trim()
+  return said !== '' && said !== '/'
+}
+
 /**
  * Whether the draft holds anything a person would miss: typed words, attached
  * images or files, or skills / MCP servers they picked. The engine row and the project
@@ -527,7 +533,7 @@ export function rescopeNewChatDraft(key: string, folderPath: string | null): New
 export function newChatDraftHasContent(draft: NewChatDraft | null): boolean {
   if (!draft) return false
   return (
-    draft.prompt.trim().length > 0 ||
+    holdsWords(draft.prompt) ||
     draft.images.length > 0 ||
     draft.files.length > 0 ||
     draft.skills.length > 0 ||

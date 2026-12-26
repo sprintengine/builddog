@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react'
 
 import type { ContainerHost, ContainerImagePlan, ContainerUnpushed } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
-import { GhostButton, InlineNotice, OutlineButton, useConfirmDialog } from '../ui'
+import { plainError } from '../../utils/plainError'
+import { confirmAction } from '../actions/confirmAction'
+import { useAction } from '../actions/useAction'
+import { GhostButton, OutlineButton } from '../ui'
+import { MachineDiagnosticsDialog } from './MachineDiagnosticsDialog'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 
 // Containers in Settings › Machines (docs/design/container-chats.md). A
 // container that a person made by hand, before containers were made only for
@@ -19,22 +22,20 @@ export type ContainerApi = Pick<
   'containerDockerStatus' | 'containerUnpushed' | 'sshSignIn' | 'sshEnvironmentForget' | 'sshEnvironmentDiagnostics'
 >
 
+const words = copy.settings.containerMachinesSection
+
 const MUTED = 'text-body leading-5 text-[color:var(--text-muted)]'
 
 /** "this Mac", "this PC" or "this computer", as the window's platform says. */
 export function thisComputerWords(): string {
   const platform = typeof navigator === 'undefined' ? '' : navigator.platform
-  const words = copy.settings.containerMachinesSection
   return platform.startsWith('Mac') ? words.thisMac : platform.startsWith('Win') ? words.thisPC : words.thisComputer
 }
 
 /** Where a container runs, in words: "this Mac", or its SSH machine's name. */
 export function containerHostWords(host: ContainerHost, machines: readonly SshEnvironmentSummary[]): string {
   if (host.kind === 'local') return thisComputerWords()
-  return (
-    machines.find((machine) => machine.id === host.machine)?.label ??
-    copy.settings.containerMachinesSection.anSSHMachineNoLongerSaved
-  )
+  return machines.find((machine) => machine.id === host.machine)?.label ?? words.anSSHMachineNoLongerSaved
 }
 
 const homePath = (path: string) => path.replace(/^\/home\/node\//u, '~/')
@@ -44,8 +45,8 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
   if (!work.ok)
     return (
       <>
-        <p>{copy.settings.containerMachinesSection.couldNotCheckForUnsavedWork(work.message)}</p>
-        <p className="mt-2">{copy.settings.containerMachinesSection.deletingItRemovesItsRepositories}</p>
+        <p>{words.couldNotCheckForUnsavedWork(work.message)}</p>
+        <p className="mt-2">{words.deletingItRemovesItsRepositories}</p>
       </>
     )
   const found = [
@@ -53,7 +54,7 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
       key: `b:${each.repo}:${each.branch}`,
       what: (
         <>
-          {copy.settings.containerMachinesSection.branchCommitsOnNoRemote(
+          {words.branchCommitsOnNoRemote(
             <span key="branch" className="font-mono">
               {each.branch}
             </span>,
@@ -69,7 +70,7 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
       key: `d:${each.worktree}`,
       what: (
         <>
-          {copy.settings.containerMachinesSection.filesChangedNotCommitted(
+          {words.filesChangedNotCommitted(
             <span key="worktree" className="font-mono">
               {homePath(each.worktree)}
             </span>,
@@ -82,7 +83,7 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
       key: `h:${each.worktree}`,
       what: (
         <>
-          {copy.settings.containerMachinesSection.commitsOnDetachedHead(
+          {words.commitsOnDetachedHead(
             <span key="worktree" className="font-mono">
               {homePath(each.worktree)}
             </span>,
@@ -95,7 +96,7 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
       key: `s:${each.repo}`,
       what: (
         <>
-          {copy.settings.containerMachinesSection.stashCount(
+          {words.stashCount(
             <span key="repo" className="font-mono">
               {homePath(each.repo)}
             </span>,
@@ -106,16 +107,12 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
     })),
   ]
   const chats =
-    work.chats === null
-      ? copy.settings.containerMachinesSection.studioCouldNotAskIts
-      : work.chats > 0
-        ? copy.settings.containerMachinesSection.chatsInIt(work.chats)
-        : copy.settings.containerMachinesSection.noChatIsInIt
+    work.chats === null ? words.studioCouldNotAskIts : work.chats > 0 ? words.chatsInIt(work.chats) : words.noChatIsInIt
   return (
     <>
       {found.length > 0 ? (
         <>
-          <p>{copy.settings.containerMachinesSection.thisExistsOnlyInThe}</p>
+          <p>{words.thisExistsOnlyInThe}</p>
           <ul data-unpushed-work="true" className="mt-2 list-disc space-y-0.5 pl-5">
             {found.map((each) => (
               <li key={each.key}>{each.what}</li>
@@ -123,14 +120,10 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
           </ul>
         </>
       ) : (
-        <p>{copy.settings.containerMachinesSection.inItsRepositoriesInThe}</p>
+        <p>{words.inItsRepositoriesInThe}</p>
       )}
       <p className="mt-2">{chats}</p>
-      <p className="mt-2">
-        {work.loginFiles
-          ? copy.settings.containerMachinesSection.onlySignInsStay
-          : copy.settings.containerMachinesSection.whatStaysIsOnThis}
-      </p>
+      <p className="mt-2">{work.loginFiles ? words.onlySignInsStay : words.whatStaysIsOnThis}</p>
     </>
   )
 }
@@ -138,38 +131,37 @@ export function ContainerWorkWords({ work }: { work: ContainerUnpushed }): React
 /**
  * Delete a container, after saying what would be lost (`ContainerWorkWords`).
  * When Docker cannot remove it (not running, the machine away), the person
- * may forget only its record. Resolves with whether it went, and why not.
+ * may forget only its record. Resolves with whether it went; a failure has
+ * been said by then.
  */
-export async function deleteContainer(
-  machine: SshEnvironmentSummary,
-  api: ContainerApi,
-  askFirst: ReturnType<typeof useConfirmDialog>['confirm'],
-): Promise<{ deleted: boolean; message: string | null }> {
+export async function deleteContainer(machine: SshEnvironmentSummary, api: ContainerApi): Promise<boolean> {
   const work = await api.containerUnpushed(machine.id).catch((error: unknown): ContainerUnpushed => ({
     ok: false,
-    message: errorMessage(error),
+    message: plainError(error).text,
   }))
-  const yes = await askFirst({
-    title: copy.settings.containerMachinesSection.delete(machine.label),
-    body: <ContainerWorkWords work={work} />,
-    confirmLabel: copy.settings.containerMachinesSection.deleteContainer,
-    tone: 'danger',
-  })
-  if (!yes) return { deleted: false, message: null }
   // A container deleted is a machine removed: main takes its chats' views and
   // what this computer keeps of them once it went.
-  const forgotten = await api.sshEnvironmentForget(machine.id)
-  if (forgotten.ok) return { deleted: true, message: null }
-  const recordOnly = await askFirst({
-    title: copy.settings.containerMachinesSection.forgetOnlySRecord(machine.label),
-    body: copy.settings.containerMachinesSection.forgettingItsRecordLeavesWhatever(forgotten.message),
-    confirmLabel: copy.settings.containerMachinesSection.forgetItsRecord,
-    tone: 'danger',
+  let refused = ''
+  const deleted = await confirmAction({
+    title: words.delete(machine.label),
+    body: <ContainerWorkWords work={work} />,
+    confirmLabel: words.deleteContainer,
+    pendingLabel: words.deleting,
+    failed: words.couldNotDelete(machine.label),
+    act: async () => {
+      const answer = await api.sshEnvironmentForget(machine.id)
+      if (!answer.ok) refused = answer.message
+    },
   })
-  if (!recordOnly) return { deleted: false, message: forgotten.message }
-  const dropped = await api.sshEnvironmentForget(machine.id, { recordOnly: true })
-  if (!dropped.ok) return { deleted: false, message: dropped.message }
-  return { deleted: true, message: null }
+  if (!deleted || !refused) return deleted
+  return confirmAction({
+    title: words.forgetOnlySRecord(machine.label),
+    body: words.forgettingItsRecordLeavesWhatever(refused),
+    confirmLabel: words.forgetItsRecord,
+    pendingLabel: words.forgetting,
+    failed: words.couldNotForget(machine.label),
+    act: () => api.sshEnvironmentForget(machine.id, { recordOnly: true }),
+  })
 }
 
 /** A container's detail in Settings › Machines: where it runs, its sign-ins, its diagnostics, and Delete. */
@@ -182,10 +174,9 @@ export function ContainerMachineDetail({
   machines: readonly SshEnvironmentSummary[]
   api: ContainerApi
 }): React.JSX.Element | null {
-  const { confirm: askFirst } = useConfirmDialog()
-  const [busy, setBusy] = useState<'deleting' | 'signing-in' | null>(null)
-  const [said, setSaid] = useState<{ tone: 'warn' | 'good'; text: string } | null>(null)
-  const [diagnostics, setDiagnostics] = useState<string | null>(null)
+  const action = useAction()
+  const [signedIn, setSignedIn] = useState<string | null>(null)
+  const [diagnosing, setDiagnosing] = useState(false)
   // The image a container on this host gets now, for its agents' names.
   const [plan, setPlan] = useState<ContainerImagePlan | null>(null)
   const container = machine.container
@@ -205,96 +196,84 @@ export function ContainerMachineDetail({
   }, [api, hostKey, container?.image])
   if (!container) return null
   const agentName = (cli: string) => plan?.agents.find((agent) => agent.cli === cli)?.name ?? cli
-  const signIn = async (cli: string, name: string) => {
-    setBusy('signing-in')
-    setSaid(null)
-    try {
-      const signed = await api.sshSignIn(machine.id, cli)
-      setSaid(
-        signed.ok
-          ? {
-              tone: 'good',
-              text: copy.settings.containerMachinesSection.signedIn(name),
-            }
-          : { tone: 'warn', text: signed.message },
-      )
-    } finally {
-      setBusy(null)
-    }
+  const signIn = (cli: string, name: string) => {
+    setSignedIn(null)
+    void action.run({
+      key: `sign-in:${cli}`,
+      failed: words.couldNotSignIn(name),
+      act: () => api.sshSignIn(machine.id, cli),
+      done: () => setSignedIn(words.signedIn(name)),
+    })
   }
+  const away = machine.state !== 'connected'
+  const deleting = action.busy('delete')
   return (
     <div className="space-y-4">
       <div className="divide-y divide-[color:var(--border-subtle)]">
-        <SettingsRow label={copy.settings.containerMachinesSection.runsOn}>
+        <SettingsRow label={words.runsOn}>
           <span className="text-body text-[color:var(--text-default)]">
             {containerHostWords(container.host, machines)}
           </span>
         </SettingsRow>
-        <SettingsRow
-          label={copy.settings.containerMachinesSection.dockerName}
-          help={copy.settings.containerMachinesSection.image2(container.image)}
-        >
+        <SettingsRow label={words.dockerName} help={words.image2(container.image)}>
           <span className="font-mono text-body text-[color:var(--text-default)]">{container.name}</span>
         </SettingsRow>
-        <SettingsRow label={copy.settings.containerMachinesSection.signIn} stacked>
+        <SettingsRow label={words.signIn} help={away ? words.connectFirst : undefined} stacked>
           <span data-container-sign-in="true" className="flex flex-wrap gap-2">
             {(container.agents ?? []).map((cli) => (
               <OutlineButton
                 key={cli}
                 size="xs"
-                disabled={busy !== null || machine.state !== 'connected'}
-                onClick={() => void signIn(cli, agentName(cli))}
+                busy={action.busy(`sign-in:${cli}`)}
+                disabled={action.busy() || away}
+                onClick={() => signIn(cli, agentName(cli))}
               >
                 {agentName(cli)}
               </OutlineButton>
             ))}
             <OutlineButton
               size="xs"
-              disabled={busy !== null || machine.state !== 'connected'}
-              onClick={() => void signIn('github', 'GitHub')}
+              busy={action.busy('sign-in:github')}
+              disabled={action.busy() || away}
+              onClick={() => signIn('github', 'GitHub')}
             >
-              {copy.settings.containerMachinesSection.gitHub}
+              {words.gitHub}
             </OutlineButton>
           </span>
         </SettingsRow>
         {machine.server ? (
-          <SettingsRow label={copy.settings.containerMachinesSection.studioServer}>
+          <SettingsRow label={words.studioServer}>
             <span className="font-mono text-body text-[color:var(--text-default)]">{machine.server.version}</span>
           </SettingsRow>
         ) : null}
       </div>
-      {said?.tone === 'warn' ? <InlineNotice tone="warn" title={said.text} /> : null}
-      {said?.tone === 'good' ? <p className={MUTED}>{said.text}</p> : null}
+      {signedIn ? (
+        <p role="status" className={MUTED}>
+          {signedIn}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
+        <GhostButton size="sm" onClick={() => setDiagnosing(true)}>
+          {words.diagnostics}
+        </GhostButton>
         <GhostButton
           size="sm"
+          tone="danger"
+          busy={deleting}
+          disabled={action.busy()}
           onClick={() =>
-            void api
-              .sshEnvironmentDiagnostics(machine.id)
-              .then((result) => setDiagnostics(result.ok ? result.text : result.message))
+            void action.run({
+              key: 'delete',
+              failed: words.couldNotDelete(machine.label),
+              act: () => deleteContainer(machine, api),
+            })
           }
         >
-          {copy.settings.containerMachinesSection.diagnostics}
-        </GhostButton>
-        <GhostButton
-          size="sm"
-          disabled={busy !== null}
-          onClick={() => {
-            setBusy('deleting')
-            void deleteContainer(machine, api, askFirst)
-              .then((outcome) => setSaid(outcome.message ? { tone: 'warn', text: outcome.message } : null))
-              .finally(() => setBusy(null))
-          }}
-        >
-          {busy === 'deleting'
-            ? copy.settings.containerMachinesSection.lookingForUnpushedWork
-            : copy.settings.containerMachinesSection.deleteContainer}
+          {deleting ? words.lookingForUnpushedWork : words.deleteContainer}
         </GhostButton>
       </div>
-      {diagnostics ? (
-        <pre className="whitespace-pre-wrap break-words rounded-md border border-[color:var(--border-subtle)] px-3 py-2 font-mono text-meta text-[color:var(--text-default)]">
-          {diagnostics}
-        </pre>
+      {diagnosing ? (
+        <MachineDiagnosticsDialog machine={machine} api={api} onClose={() => setDiagnosing(false)} />
       ) : null}
     </div>
   )

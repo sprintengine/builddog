@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 
 import { formatClockTime, formatMessageDateTime } from '../components/panels/agentChat/liveElapsed'
-import { clockFormat, clockFormatter, formatTimeOfDay, setClockFormat } from './clockFormat'
+import { clockFormat, clockFormatter, formatDateTime, formatDay, formatTimeOfDay, setClockFormat } from './clockFormat'
 
 // Five past three in the afternoon, local time.
 const AFTERNOON = new Date(2026, 9, 8, 15, 5, 0).getTime()
@@ -35,4 +35,12 @@ test('formatters are built once per setting and rebuilt when it changes', () => 
   expect(clockFormatter({ ...options })).toBe(first)
   setClockFormat('12h')
   expect(clockFormatter(options)).not.toBe(first)
+})
+
+test('a whole moment follows the clock setting too, and a day is only a day', () => {
+  setClockFormat('24h')
+  expect(formatDateTime(AFTERNOON)).toMatch(/2026.*15.05/u)
+  setClockFormat('12h')
+  expect(formatDateTime(AFTERNOON)).not.toMatch(/15.05/u)
+  expect(formatDay(AFTERNOON, { year: 'numeric' })).toBe('2026')
 })

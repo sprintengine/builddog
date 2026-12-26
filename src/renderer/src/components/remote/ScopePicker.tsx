@@ -34,12 +34,8 @@ const NO_PRESET = 'custom'
 
 type PresetValue = ScopePreset | typeof NO_PRESET
 
-/**
- * The preset strip on its own, for a host that draws it apart from the rows:
- * the Pair a device dialog puts it beside its buttons, so that the dialog
- * fits a short window without a scroll bar.
- */
-export function ScopePresetControl({
+/** The preset strip over the rows that it fills. */
+function ScopePresetControl({
   value,
   onChange,
   disabled = false,
@@ -80,35 +76,29 @@ export function ScopePicker({
   disabled = false,
   /** Names the row inputs and the list, so two pickers on one page never share an id. */
   idPrefix,
-  /** False when the host draws the preset strip itself (`ScopePresetControl`). */
-  withPreset = true,
 }: {
   value: TailnetScope[]
   onChange: (next: TailnetScope[]) => void
   disabled?: boolean
   idPrefix?: string
-  withPreset?: boolean
 }) {
   const generatedId = React.useId()
   const prefix = idPrefix ?? generatedId
 
   return (
     <div className="flex flex-col gap-2">
-      {withPreset ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-body font-medium text-[color:var(--text-default)]">
-            {appCopy.remote.scopePicker.permissions}
-          </span>
-          <ScopePresetControl value={value} onChange={onChange} disabled={disabled} />
-        </div>
-      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-body font-medium text-[color:var(--text-default)]">
+          {appCopy.remote.scopePicker.permissions}
+        </span>
+        <ScopePresetControl value={value} onChange={onChange} disabled={disabled} />
+      </div>
       <DescribedCheckRowList ariaLabel={appCopy.remote.scopePicker.permissions}>
         {SCOPE_ROWS.map((row) => (
           <DescribedCheckRow
             key={row.scope}
             id={`${prefix}-${row.scope.replace(':', '-')}`}
             title={row.title}
-            code={row.scope}
             description={row.description}
             checked={value.includes(row.scope)}
             disabled={disabled}

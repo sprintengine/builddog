@@ -219,6 +219,23 @@ photographed without BuildDog. Screens are reached by deep link, for example
 `EXPO_PUBLIC_VERIFY_URL` to the link to open at launch. A normal build never
 bundles the harness.
 
+### Pictures of every screen
+
+```bash
+(cd .. && npm ci --ignore-scripts)   # once: the browser driver is the root's
+npm run screens
+npm run screens -- --only chat --sizes l --themes dark
+```
+
+This bundles the app for a browser with `react-native-web`, opens every screen
+in Chromium over the same fixture desktop, at 360×740 and 390×844 in light and
+dark, and writes a gallery to `../../.builddog-phone-screens/<time>/`, beside
+the checkout. `scripts/screens/run.mjs` lists the options and what the pictures
+cannot show, `scripts/screens/screens.mjs` says how to add a screen, and
+`scripts/screens/stand-ins/` holds what stands in for the native modules. None
+of it is in a build of the app. To compare two builds, see "Every screen,
+before and after" in the root's `CONTRIBUTING.md`.
+
 ## How it talks to BuildDog
 
 Everything goes to the BuildDog gateway on the paired desktop, over the tailnet,

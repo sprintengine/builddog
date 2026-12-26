@@ -13,7 +13,7 @@ vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 // The Extensions page as the window mounts it (owner, 2026-12-03): one page,
 // five filters and a search, the installed extensions with Open, this
 // machine's MCP servers with their switches and, where the chat beside the
-// page can, Sign in or Retry. Browse catalogue opens the catalogue in the same
+// page can, Sign in or Retry. Browse plugins and skills opens the catalogue in the same
 // main area. It renders against the real module registry and the real store;
 // only the window's Studio is a double.
 
@@ -36,6 +36,7 @@ let machines = ['local']
 const { agentSkillsDouble, resetAgentSkillsDouble } = await import('../../studio/agentSkills.double')
 const { agentSettingsDouble, resetAgentSettingsDouble } = await import('../../studio/agentSettings.double')
 const { default: ExtensionsPage } = await import('./ExtensionsPage')
+const { EXTENSIONS_CATALOGUE_SURFACE_ID } = await import('../workspace/extensionsPage')
 const { useWorkspaceStore } = await import('../../store/workspaceStore')
 const { windowChatView } = await import('../../store/windowChatViews')
 const { lendChatMcpReach } = await import('../panels/agentChat/chatMcpReach')
@@ -167,9 +168,9 @@ const sections = (): string[] =>
     (section) => section.getAttribute('aria-label') ?? '',
   )
 
-test('All lists each kind that has something, and Open opens an extension in the main area', async () => {
+test('All lists each kind, and Open opens an extension in the main area', async () => {
   await render()
-  expect(sections()).toEqual(['Extensions', 'MCP servers', 'Skills'])
+  expect(sections()).toEqual(['Extensions', 'Plugins', 'MCP servers', 'Skills'])
   expect(filter('All').getAttribute('aria-selected')).toBe('true')
   expect(filter('MCP servers').textContent).toContain('3')
   await act(async () => button('Open Probe').click())
@@ -177,14 +178,16 @@ test('All lists each kind that has something, and Open opens an extension in the
   expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
 })
 
-test('a filter shows its kind alone, and an empty kind says so', async () => {
+test('a filter shows its kind alone, and an empty kind says what it is and leads to where one is found', async () => {
   await render()
   await act(async () => filter('MCP servers').click())
   expect(filter('MCP servers').getAttribute('aria-selected')).toBe('true')
   expect(sections()).toEqual(['MCP servers'])
   await act(async () => filter('Plugins').click())
   expect(sections()).toEqual(['Plugins'])
-  expect(host.textContent).toContain('No plugins are installed in this project.')
+  expect(host.textContent).toContain('A plugin is a set of skills and MCP servers')
+  await act(async () => button('Browse plugins').click())
+  expect(useWorkspaceStore.getState().activeGlobalSurface).toBe(EXTENSIONS_CATALOGUE_SURFACE_ID)
 })
 
 test('the search reads every kind and says when nothing matches', async () => {
@@ -201,7 +204,7 @@ test('the search reads every kind and says when nothing matches', async () => {
   expect(sections()).toEqual(['Skills'])
   await type('zzzz')
   expect(sections()).toEqual([])
-  expect(host.textContent).toContain('Nothing matches “zzzz”.')
+  expect(host.textContent).toContain('Nothing matches “zzzz”')
 })
 
 test('a server switches off with its switch, and one that needs signing in offers Sign in through the chat', async () => {
@@ -227,13 +230,13 @@ test('with no chat able to act, a server says how it is and offers nothing it ca
   expect([...host.querySelectorAll('button')].some((candidate) => candidate.textContent === 'Sign in')).toBe(false)
 })
 
-test('Browse catalogue and a skill open the catalogue page, landed where they asked', async () => {
+test('Browse plugins and skills and a skill open the catalogue page, landed where they asked', async () => {
   await render()
   await act(async () => button('Show details for file-pr').click())
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('extensions')
   expect(consumePendingExtensionsSurfaceTarget()).toEqual({ view: 'skills', installed: true })
   act(() => useWorkspaceStore.getState().openGlobalSurface('extensions-home'))
-  await act(async () => button('Browse catalogue').click())
+  await act(async () => button('Browse plugins and skills').click())
   expect(useWorkspaceStore.getState().activeGlobalSurface).toBe('extensions')
   expect(useWorkspaceStore.getState().activeModalSurface).toBeNull()
 })
@@ -242,7 +245,7 @@ test('with no project on this machine beside the page, Plugins says where plugin
   useWorkspaceStore.setState({ workspaces: [{ ...chat, folderPath: '' } as Workspace] })
   await render()
   await act(async () => filter('Plugins').click())
-  expect(host.textContent).toContain('Open a chat in a project to see its plugins.')
+  expect(host.textContent).toContain('Open a chat in a project to see what is installed there.')
 })
 
 test('a server only the CLI knows, switched off, is turned on through the chat', async () => {

@@ -29,6 +29,7 @@ import {
   readConversationSideQuestion,
   readConversationSubagentMessage,
   readConversationTransfer,
+  replyTextAfter,
 } from './protocol.js'
 import { parseConversationMentions, type ConversationMentionRef } from './mentions.js'
 import { parseConversationAttachedFiles, type ConversationAttachedFile } from './attachedFiles.js'
@@ -100,6 +101,8 @@ export type TranscriptToolEntry = {
   // Set by the provider on the spawning call; true means this row is a lane
   // header whose elapsed time spans the whole subagent run.
   subagentLane?: boolean
+  // The agent is still writing the call, or never finished it: nothing ran.
+  drafting?: boolean
   // Which kind of agent was spawned ('Explore', 'general-purpose', a custom
   // agent id) when the call named one; the lane's label.
   subagentType?: string
@@ -235,6 +238,9 @@ export type TranscriptEntry =
       // Tool name behind the request ("Bash", "Edit"…), so the permission card
       // can render the literal command instead of generic copy.
       action?: string
+      // What kind of tool that is, where the provider says: an MCP server's
+      // tool is not always one by its name.
+      toolKind?: ConversationToolKind
       input?: ConversationJsonValue
       cwd?: string
       originAgentId?: string
@@ -1144,7 +1150,9 @@ export function projectConversation(
         if (turnId) {
           const turn = ensureTurn(turnId)
           closeReasoning(turn, event.createdAt)
-          turn.text += readString(event.payload, 'text', 'delta') ?? ''
+          turn.text = readString(event.payload, 'withdraws')
+            ? replyTextAfter(turn.text, event.payload)
+            : turn.text + (readString(event.payload, 'text', 'delta') ?? '')
         }
         break
       }
@@ -1195,6 +1203,11 @@ export function projectConversation(
           // finished, with its output, and what the new report leaves out is
           // what the call had.
           reported.name = name
+          // It starts running once it has been written.
+          if (reported.drafting && event.payload?.drafting !== true) {
+            reported.startedAt = event.createdAt
+            reported.drafting = undefined
+          }
           if (event.payload?.kind !== undefined) reported.toolKind = toolKindOf(event.payload, name)
           reported.input = readJson(event.payload, 'input') ?? reported.input
           reported.inputTruncated = readBoolean(event.payload, 'inputTruncated') ?? reported.inputTruncated
@@ -1226,6 +1239,7 @@ export function projectConversation(
           addedLines: readNumber(event.payload, 'addedLines'),
           removedLines: readNumber(event.payload, 'removedLines'),
           subagentLane: readBoolean(event.payload, 'subagentLane'),
+          ...(event.payload?.drafting === true ? { drafting: true } : {}),
           subagentType: readString(event.payload, 'subagentType'),
           displayTitle: readString(event.payload, 'displayTitle'),
           serverName: readString(event.payload, 'serverName'),
@@ -1339,6 +1353,9 @@ export function projectConversation(
           turnId,
           summary: readString(event.payload, 'summary', 'action') ?? 'Approval requested.',
           action: readString(event.payload, 'action'),
+          ...(event.payload?.toolKind === undefined
+            ? {}
+            : { toolKind: toolKindOf({ kind: event.payload.toolKind }, readString(event.payload, 'action') ?? '') }),
           input: readJson(event.payload, 'input'),
           cwd: readString(event.payload, 'cwd'),
           originAgentId: readString(event.payload, 'originAgentId'),
@@ -1860,6 +1877,7 @@ export function nestSubagentLanes(turn: TurnAccumulator, index: LaneIndex): Tran
       // Workflow call is not: its children are its agents' lanes, each a lane
       // of its own, and the call itself is the workflow's one row.
       ...(tool.subagentLane || (children.length > 0 && tool.name !== 'Workflow') ? { subagentLane: true } : {}),
+      ...(tool.drafting ? { drafting: true } : {}),
       ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
       ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),
       ...(tool.serverName ? { serverName: tool.serverName } : {}),

@@ -6,14 +6,16 @@ import type { MobileSession } from "../../api/types";
 import type { Resident } from "../../../../packages/studio-protocol/src/public";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
-import { iconSize, PlusIcon } from "../../components/glyphs";
-import { PrimaryButton } from "../../components/PrimaryButton";
+import { AgentsGlyph, CloseIcon, iconSize, MoreIcon, PencilIcon, PlusIcon } from "../../components/glyphs";
+import { ConfirmSheet } from "../../components/ConfirmSheet";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
+import { SkeletonRows } from "../../components/Skeleton";
+import { CantReach, StateBlock } from "../../components/StateBlock";
 import { SheetOption } from "../../components/SheetOption";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useToast } from "../../components/Toast";
 import { useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
+import { fontWeight, radius, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import {
   listedResidents,
@@ -60,18 +62,34 @@ export function ResidentsScreen({
   const listed = listedResidents(desktops, place);
   const why = place ? noNewResidentLine(place) : null;
   const [picked, setPicked] = useState<Picked | null>(null);
+  // Kept while its question slides away, so the question does not lose its name.
   const [deleting, setDeleting] = useState<Picked | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const handoff = useSheetHandoff();
+
+  // Every desktop still being asked, or out of reach: neither is a list with nobody in it.
+  const reaches = desktops.map(({ agents }) => agents.reach);
+  const reading = listed.length === 0 && !why && reaches.includes("asking");
+  const away =
+    listed.length === 0 && !why && !reading && reaches.length > 0 && reaches.every((reach) => reach === "away")
+      ? desktops.map(({ session: desktop }) => desktop.desktopName)
+      : null;
 
   const ready = place?.state === "ready" ? place.session : null;
   const make = () => {
     if (ready) onMake({ deviceId: ready.deviceId });
   };
   const remove = async ({ session, resident }: Picked) => {
-    setDeleting(null);
+    if (removing) return;
+    setRemoving(true);
+    setProblem(null);
     const result = await createResidentsApi(session).delete(resident.id);
-    if (result.ok) toast.show(words.deleted(resident.name), "success");
-    else toast.show(result.message ?? copy.phone.api.desktopStudio.theDesktopDidNotAnswer, "error");
+    setRemoving(false);
+    if (!result.ok) return setProblem(result.message ?? copy.phone.api.desktopStudio.theDesktopDidNotAnswer);
+    setAsking(false);
+    toast.show(words.deleted(resident.name), "success");
   };
 
   return (
@@ -95,17 +113,24 @@ export function ResidentsScreen({
             key={`${desktop.deviceId}:${resident.id}`}
             line={residentLine(resident)}
             name={resident.name}
-            onLongPress={() => setPicked({ session: desktop, resident })}
+            more={words.more(resident.name)}
+            onMore={() => setPicked({ session: desktop, resident })}
             onPress={() => onOpen({ deviceId: desktop.deviceId, residentId: resident.id })}
             spoken={residentSpoken(resident, computer)}
             strong={resident.state === "needs-you" || resident.unread}
           />
         ))}
-        {listed.length === 0 && (ready || why) ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>{why ?? words.none}</Text>
-            {ready ? <PrimaryButton label={words.newDogBot} onPress={make} /> : null}
-          </View>
+        {reading ? (
+          <SkeletonRows label={words.reading} />
+        ) : away ? (
+          <CantReach names={away} />
+        ) : listed.length === 0 && (ready || why) ? (
+          <StateBlock
+            action={ready ? { label: words.newDogBot, onPress: make } : null}
+            body={why ?? words.none}
+            icon={<AgentsGlyph size={iconSize.md} tone="textMuted" />}
+            title={words.noneTitle}
+          />
         ) : why ? (
           <Text style={styles.why}>{why}</Text>
         ) : null}
@@ -118,6 +143,7 @@ export function ResidentsScreen({
         visible={picked !== null}
       >
         <SheetOption
+          icon={<PencilIcon size={iconSize.sm} />}
           label={words.edit}
           onPress={() => {
             const target = picked;
@@ -128,23 +154,28 @@ export function ResidentsScreen({
         />
         <SheetOption
           danger
+          icon={<CloseIcon size={iconSize.sm} />}
           label={words.delete}
           onPress={() => {
             const target = picked;
             setPicked(null);
-            handoff.after(() => setDeleting(target));
+            setDeleting(target);
+            setProblem(null);
+            handoff.after(() => setAsking(true));
           }}
         />
       </BottomSheet>
-      <BottomSheet
-        onClose={() => setDeleting(null)}
+      <ConfirmSheet
+        body={words.deleteWhat}
+        busy={removing}
+        busyLabel={words.deleting}
+        confirm={words.delete}
+        error={problem}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => deleting && void remove(deleting)}
         title={words.deleteTitle(deleting?.resident.name ?? "")}
-        visible={deleting !== null}
-      >
-        <Text style={styles.warning}>{words.deleteWhat}</Text>
-        <PrimaryButton label={words.delete} onPress={() => deleting && void remove(deleting)} variant="danger" />
-        <PrimaryButton label={words.cancel} onPress={() => setDeleting(null)} variant="ghost" />
-      </BottomSheet>
+        visible={asking}
+      />
     </ScreenFrame>
   );
 }
@@ -158,7 +189,8 @@ function Row({
   hint,
   strong = false,
   onPress,
-  onLongPress,
+  more,
+  onMore,
 }: {
   face: ReactNode;
   name: string;
@@ -170,15 +202,22 @@ function Row({
   /** Its line asks for the person, or is new to them. */
   strong?: boolean;
   onPress: () => void;
-  onLongPress: () => void;
+  /** Names the button that opens Edit and Delete, which a long press opens too. */
+  more: string;
+  onMore: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
+      // The row speaks as one element, so its button is offered as its action.
+      accessibilityActions={[{ name: "more", label: more }]}
       accessibilityHint={hint}
       accessibilityLabel={spoken}
       accessibilityRole="button"
-      onLongPress={onLongPress}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "more") onMore();
+      }}
+      onLongPress={onMore}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
     >
@@ -192,6 +231,7 @@ function Row({
           {line}
         </Text>
       </View>
+      <CircleButton icon={<MoreIcon size={iconSize.md} />} label={more} onPress={onMore} variant="quiet" />
     </Pressable>
   );
 }
@@ -214,9 +254,6 @@ const createStyles = (theme: Theme) => {
     computer: { ...typography.meta, color: colors.textMuted },
     line: { ...typography.body, color: colors.textMuted },
     lineStrong: { color: colors.textPrimary, fontWeight: fontWeight.emphasis },
-    empty: { ...raisedCard(theme), gap: space.xl, padding: space["2xl"] },
-    emptyText: { ...typography.body, color: colors.textDefault },
     why: { ...typography.body, color: colors.textMuted, padding: space.md },
-    warning: { ...typography.body, color: colors.textDefault, paddingBottom: space.sm },
   });
 };

@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { copy as appCopy } from '../../../../shared/copy'
 import type { WorktreeInventory, WorktreeInventoryInput } from '../../../../shared/ipc/worktree-pool'
 
 const GB = 1024 ** 3
@@ -28,6 +29,14 @@ vi.mock('../../store/workspaceStore', () => {
 
 const { WorktreesSettingsTab, forgetWorktreeInventoryForTests } = await import('./WorktreesSettingsTab')
 const { ConfirmDialogProvider } = await import('../ui')
+const { ConfirmActionHost } = await import('../actions/confirmAction')
+const { useToastStore } = await import('../../store/toastStore')
+/** What the toasts say, in one string. */
+const toasted = () =>
+  useToastStore
+    .getState()
+    .toasts.map((toast) => `${toast.title} ${toast.description ?? ''}`)
+    .join('\n')
 
 const size = (bytes: number) => ({ bytes, measuredAt: now, parts: [{ name: 'node_modules', bytes }] })
 const baseSlot = {
@@ -133,6 +142,7 @@ let measuredOnce = false
 
 beforeEach(() => {
   forgetWorktreeInventoryForTests()
+  useToastStore.setState({ toasts: [] })
   measuredOnce = false
   calls.inventory.length = 0
   calls.actions.length = 0
@@ -199,6 +209,7 @@ async function render(options: { open?: boolean } = {}): Promise<void> {
     root.render(
       <ConfirmDialogProvider>
         <WorktreesSettingsTab onOpenChat={(id) => opened.push(id)} />
+        <ConfirmActionHost />
       </ConfirmDialogProvider>,
     ),
   )
@@ -238,7 +249,7 @@ test('reads what is known, then measures, and shows every worktree with who has 
   expect(host.textContent).toContain('Worktrees')
   expect(host.textContent).toContain('8.0 GB')
   expect(rowNamed('pool-01')?.textContent).toContain('Fix the login redirect loop')
-  expect(rowNamed('pool-02')?.textContent).toContain('Holding work')
+  expect(rowNamed('pool-02')?.textContent).toContain('Unsaved work')
   expect(rowNamed('by-hand')?.textContent).toContain('Merged')
 
   await click(button(rowNamed('pool-01')!, 'Open chat'))
@@ -259,7 +270,7 @@ test('a project starts closed, as its name and its count, and opens when clicked
 
 test('a search opens the projects it leaves, so the rows it found show', async () => {
   await render({ open: false })
-  const field = host.querySelector<HTMLInputElement>('input[aria-label="Filter worktrees"]')!
+  const field = host.querySelector<HTMLInputElement>('input[aria-label="Search worktrees"]')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'pool-02')
     field.dispatchEvent(new Event('input', { bubbles: true }))
@@ -328,6 +339,37 @@ test('Free up space removes the extra ready slot and the merged worktree, keepin
   expect(calls.removed).toEqual([{ repoRoot: REPO, path: '/code/by-hand' }])
 })
 
+test('Free up space says what failed after its window was closed, and in the window while it is open', async () => {
+  const words = appCopy.settings.worktreesFreeSpaceDialog
+  let end: (outcome: { ok: boolean; message: string }) => void = () => {}
+  Object.assign((window as unknown as { api: object }).api, {
+    worktreePoolAction: () => new Promise((resolve) => (end = resolve)),
+  })
+  await render()
+  const start = async () => {
+    await click(button(host, 'Free up space…'))
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    await click([...dialog.querySelectorAll('button')].find((each) => each.textContent?.startsWith('Free 4.0 GB'))!)
+    return dialog
+  }
+  const fail = () =>
+    act(async () => {
+      end({ ok: false, message: 'A file in it is open.' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  const dialog = await start()
+  await fail()
+  expect(dialog.textContent).toContain(words.couldNotFree)
+  expect(toasted()).not.toContain(words.couldNotFree)
+  await click([...dialog.querySelectorAll('button')].find((each) => each.textContent === words.cancel)!)
+
+  const again = await start()
+  await click([...again.querySelectorAll('button')].find((each) => each.textContent === appCopy.actions.close)!)
+  await fail()
+  expect(toasted()).toContain(words.couldNotFree)
+  expect(toasted()).toContain('A file in it is open.')
+})
+
 test('Free up space keeps what the person unticked when the page reads the worktrees again', async () => {
   let poolChanged: (() => void) | null = null
   Object.assign((window as unknown as { api: object }).api, {
@@ -381,10 +423,10 @@ test('Prune says what git did: a missing worktree locked by hand is kept, and th
   })
   await render()
   await click(button(rowNamed('gone-by-hand')!, 'Prune'))
-  expect(host.textContent).toContain(
+  expect(toasted()).toContain(
     "Couldn't remove gone-by-hand because it is locked (on a USB drive). Unlock it in the Worktree manager.",
   )
-  expect(host.textContent).not.toContain('Git forgot')
+  expect(toasted()).not.toContain('Removed')
 })
 
 test('Prune counts only the other missing worktrees git actually forgot', async () => {
@@ -414,8 +456,8 @@ test('Prune counts only the other missing worktrees git actually forgot', async 
   })
   await render()
   await click(button(rowNamed('gone')!, 'Prune'))
-  expect(host.textContent).toContain('Removed missing worktree gone from Git.')
-  expect(host.textContent).not.toContain('other missing worktree')
+  expect(toasted()).toContain('Removed missing worktree gone from Git.')
+  expect(toasted()).not.toContain('other missing worktree')
 })
 
 function switchLabelled(label: string): HTMLElement {
@@ -642,13 +684,15 @@ test('turning it off asks first when worktrees were kept for their ignored files
 
 test('settings that cannot be read are said so, not shown as saved defaults', async () => {
   Object.assign((window as unknown as { api: object }).api, {
-    getWorktreePoolSettings: () => Promise.reject(new Error('settings file unreadable')),
+    getWorktreePoolSettings: () => Promise.reject(new Error('The settings file is damaged.')),
   })
   await render()
-  expect(host.textContent).toContain("Couldn't load the worktree settings: settings file unreadable")
+  expect(host.querySelector('[role="combobox"][aria-label="Disk limit"]')).toBeNull()
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The settings file is damaged.')
+  expect(button(host, 'Try again')).toBeTruthy()
 })
 
-test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB', async () => {
+test('an empty category is left out of the legend, and reads 0 KB in the bar’s label, not 1 KB', async () => {
   const onlyInUse: WorktreeInventory = {
     ...inventory,
     projects: inventory.projects.map((project) => ({
@@ -659,7 +703,8 @@ test('an empty category reads 0 KB in the legend and the bar’s label, not 1 KB
   }
   Object.assign(window.api, { getWorktreeInventory: async () => onlyInUse })
   await render()
-  expect(host.textContent).toContain('Holding work 0 KB')
+  expect(host.textContent).toMatch(/In use [1-9][\d.]* [KMG]B/)
+  expect(host.textContent).not.toContain('Unsaved work 0 KB')
   expect(host.textContent).not.toContain('1 KB')
   expect(host.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('Ready to reuse 0 KB')
 })
@@ -669,7 +714,7 @@ test('the overview reflows with the page’s width, each label on one line besid
   const overview = host.querySelector<HTMLElement>('[aria-label="Overview"]')!
   expect(overview.className).toContain('grid-cols-2')
   expect(overview.className).toContain('data-[columns=5]:grid-cols-5')
-  for (const label of ['Ready to reuse', 'Holding work']) {
+  for (const label of ['Ready to reuse', 'Unsaved work']) {
     const span = [...overview.querySelectorAll('span')].find((candidate) => candidate.textContent === label)
     expect(span?.className).toContain('truncate')
   }
@@ -713,14 +758,55 @@ test('Copy path on a Windows worktree copies it with backslashes, not as git pri
     ...inventory,
     projects: [{ ...project, worktrees: [{ ...project.worktrees[0]!, path: 'C:/code/by-hand' }] }],
   }
-  Object.assign(window.api, { getWorktreeInventory: async () => windows })
   const copied: string[] = []
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true,
-    value: { writeText: async (text: string) => void copied.push(text) },
+  // Through the app's own bridge: its window is refused the browser's clipboard.
+  Object.assign(window.api, {
+    getWorktreeInventory: async () => windows,
+    clipboardWriteText: async (text: string) => void copied.push(text),
   })
   await render()
   await click(button(rowNamed('by-hand')!, 'More for by-hand'))
   await click(button(document.body, 'Copy path'))
   expect(copied).toEqual(['C:\\code\\by-hand'])
+})
+
+async function choose(label: string, option: string): Promise<void> {
+  await click(host.querySelector<HTMLElement>(`[role="combobox"][aria-label="${label}"]`)!)
+  await click(
+    [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((each) => each.textContent === option)!,
+  )
+}
+
+test('a lower limit that removes ready worktrees says how many and asks; one that removes none is just saved', async () => {
+  const saved: unknown[] = []
+  Object.assign((window as unknown as { api: object }).api, {
+    setWorktreePoolSettings: async (patch: object) => {
+      saved.push(patch)
+      return { enabled: true, keepIdle: 3, maxSlots: 12, diskLimitGb: 30, ...patch }
+    },
+  })
+  await render()
+  await choose('Ready worktrees to keep per project', '2')
+  expect(saved).toEqual([{ keepIdle: 2 }])
+
+  await choose('Ready worktrees to keep per project', '1')
+  const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
+  expect(dialog?.textContent).toContain('Removes 1 spare worktree now, freeing up to 1.0 GB')
+  expect(saved).toHaveLength(1)
+  await click(button(dialog!, 'Lower it and remove'))
+  expect(saved).toEqual([{ keepIdle: 2 }, { keepIdle: 1 }])
+})
+
+test('a limit that could not be saved goes back to what it was, and says why', async () => {
+  Object.assign((window as unknown as { api: object }).api, {
+    setWorktreePoolSettings: async () => {
+      throw new Error('connect ETIMEDOUT')
+    },
+  })
+  await render()
+  await choose('Ready worktrees to keep per project', '2')
+  expect(
+    host.querySelector('[role="combobox"][aria-label="Ready worktrees to keep per project"]')?.textContent,
+  ).toContain('3')
+  expect(toasted()).toContain('Couldn’t save the worktree settings')
 })

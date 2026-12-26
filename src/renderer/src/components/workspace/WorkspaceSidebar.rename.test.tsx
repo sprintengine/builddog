@@ -181,3 +181,56 @@ test('a rename on screen still keeps a click inside its own row', async () => {
     sidebar.unmount()
   }
 })
+
+test('a letter typed on a chat row goes to the open chat, and the arrows still walk the list', async () => {
+  const sidebar = await mount()
+  const { registerMountedChatView } = await import('../panels/agentChat/mountedChatViews')
+  const { selectActiveWorkspaceId } = await import('../../store/windowChatViews')
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  const typed: string[] = []
+  const pasted: unknown[] = []
+  const unregister = registerMountedChatView({
+    workspaceId: selectActiveWorkspaceId(useWorkspaceStore.getState())!,
+    isFocused: () => false,
+    toggleModelPicker: () => {},
+    takeTyping: (event) => [...event.key].length === 1 && typed.push(event.key) > 0,
+    takePaste: (data) => pasted.push(data) > 0,
+  })
+  const press = (target: Element, key: string) => {
+    const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    target.dispatchEvent(event)
+    return event
+  }
+  const paste = () => {
+    const event = new dom.window.Event('paste', { bubbles: true, cancelable: true })
+    dom.window.document.body.dispatchEvent(event)
+    return event
+  }
+  try {
+    const row = sidebar.row('w1')!
+    row.focus()
+    assert.equal(press(row, 'h').defaultPrevented, true)
+    assert.deepEqual(typed, ['h'])
+    assert.equal(paste().defaultPrevented, true)
+    assert.equal(pasted.length, 1)
+
+    press(row, 'ArrowDown')
+    assert.equal(dom.window.document.activeElement, sidebar.row('w2'), 'an arrow moves to the next row')
+    assert.deepEqual(typed, ['h'])
+
+    // With a menu up, or a chat being renamed, the keys are not the open chat's.
+    const menu = dom.window.document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    dom.window.document.body.appendChild(menu)
+    press(sidebar.row('w2')!, 'x')
+    assert.equal(paste().defaultPrevented, false)
+    menu.remove()
+    await sidebar.doubleClick(sidebar.row('w2')!)
+    press(sidebar.renameField()!, 'y')
+    assert.equal(paste().defaultPrevented, false)
+    assert.deepEqual(typed, ['h'])
+  } finally {
+    unregister()
+    sidebar.unmount()
+  }
+})

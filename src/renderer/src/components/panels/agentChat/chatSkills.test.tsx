@@ -217,7 +217,7 @@ test('search matches names and descriptions, and says so when nothing matches', 
   expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ name: 'github:file-pr' }))
   type('zzz')
   expect(rows()).toEqual([])
-  expect(card()?.textContent).toContain('No skill matches “zzz”.')
+  expect(card()?.textContent).toContain('No skills match “zzz”')
 })
 
 test('clicking a skill picks it, and a chip does too', () => {
@@ -231,9 +231,18 @@ test('clicking a skill picks it, and a chip does too', () => {
 
 test('the card says it is reading, and that a chat has none, rather than showing nothing', () => {
   renderCard({ skills: [], loading: true })
-  expect(card()?.textContent).toContain('Reading the skills this chat can use')
+  expect(card()?.textContent).toContain('Loading the skills this chat can use')
   renderCard({ skills: [], loading: false })
   expect(card()?.textContent).toContain('no skills yet')
+})
+
+test('a chat with no skills offers Add skills in the middle of the card, once', () => {
+  const onAddSkills = vi.fn()
+  renderCard({ skills: [], loading: false, onAddSkills })
+  const add = [...card()!.querySelectorAll('button')].filter((each) => each.textContent === 'Add skills')
+  expect(add).toHaveLength(1)
+  act(() => add[0]!.click())
+  expect(onAddSkills).toHaveBeenCalledOnce()
 })
 
 test('Esc and a press outside close the card; the Skills button itself does not', () => {

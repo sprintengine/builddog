@@ -22,7 +22,7 @@ type Answer = unknown | { error: { code: string; message: string } };
 export type FakeDesktopStudio = {
   fetchImpl: typeof fetch;
   WebSocket: StudioWebSocketConstructor;
-  /** Every request, in order: the method and its params. */
+  /** Every request, in order: the method and its params. The one ping by which the phone reads the clock, as each socket opens, is left out. */
   requests: Array<{ method: string; params: Record<string, unknown> }>;
   /** Every ticket request's headers. */
   ticketHeaders: Array<Record<string, string>>;
@@ -60,6 +60,8 @@ export function fakeDesktopStudio(input: {
   owner?: boolean;
   /** The environment id that its welcome names; `env-mac-mini` unless given. */
   environmentId?: string;
+  /** How far its clock is ahead of the phone's, in ms, as its answer to a ping says; none unless given. */
+  clockAhead?: number;
   /** The status the ticket route answers with; 200 unless given. */
   ticketStatus?: () => number;
   /**
@@ -168,6 +170,7 @@ export function fakeDesktopStudio(input: {
     }
     private handle: Open;
     private followed = new Map<string, string>();
+    private readClock = false;
     addEventListener(type: string, listener: (event: never) => void) {
       (this.listeners[type] ??= []).push(listener);
     }
@@ -233,6 +236,11 @@ export function fakeDesktopStudio(input: {
       if (frame.t === "req") {
         const method = frame.method as string;
         const params = (frame.params ?? {}) as Record<string, unknown>;
+        if (method === "server.ping" && !this.readClock) {
+          this.readClock = true;
+          this.reply({ t: "res", id: frame.id, ok: true, result: { at: Date.now() + (input.clockAhead ?? 0) } });
+          return;
+        }
         requests.push({ method, params });
         void Promise.resolve(input.answer(method, params, this.carried)).then((answer) => {
           const refused = answer && typeof answer === "object" && "error" in (answer as object);

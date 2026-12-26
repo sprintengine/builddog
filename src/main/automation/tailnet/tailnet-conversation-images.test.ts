@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { conversationImagePathOf, sniffConversationImage } from './tailnet-conversation-images'
+import { conversationImagePathOf } from './tailnet-conversation-images'
+import { sniffConversationImage } from '../../../shared/conversation-image-type'
 
 // Which file a chat's step names as its picture, and what its bytes say it
 // is. A device reads a step's picture with `conversation.picture`, end to end

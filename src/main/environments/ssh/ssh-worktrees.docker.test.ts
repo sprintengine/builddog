@@ -231,7 +231,7 @@ test.skipIf(!DOCKER_TESTS)(
       assert.equal(swept.repoRoot, root)
       assert.ok(!swept.entries.some((entry) => entry.path === named.folderPath && entry.verdict === 'removed'))
 
-      // Settings ▸ Worktrees' install choice is the machine's pool's own.
+      // Settings › Worktrees' install choice is the machine's pool's own.
       const saved = await worktreesApi.setWorktreePoolSettings(
         { dependencyInstall: { [root]: { enabled: true, command: 'true' } } },
         root,

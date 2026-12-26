@@ -4,7 +4,7 @@ The menu row that shows a **choice** rather than an action.
 
 [menu](../menu/component.md) specifies the action row — "Rename", "Delete", a
 shortcut hint on the right — and it is complete for that job. This is its
-sibling: the row that says *this is the value in force*. A machine in a checkout
+sibling: the row that says _this is the value in force_. A machine in a checkout
 popover, a model in a picker, a filter axis, a theme, an attach-path suggestion.
 
 It is a separate entry rather than a variant of the menu item because the three
@@ -16,7 +16,7 @@ things that differ are all things a class cannot carry.
    menu item hard-codes the menu family, which is right for an action and wrong
    for a value.
 2. **Selection is a rendered state.** It paints the neutral fill, it suppresses
-   hover while it does, and it emits the aria attribute *that role* actually
+   hover while it does, and it emits the aria attribute _that role_ actually
    uses — `aria-selected` for an option, `aria-checked` for the three checkable
    roles. Emitting the wrong one fails silently: the row reads as having no
    state at all.
@@ -31,15 +31,15 @@ restated per host, and four hosts getting the hover rule wrong.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Row | `.ds-menu-option` | yes — a `<button>` carrying an explicit `role` |
-| Leading glyph | — | no — the caller's node, sized and coloured by the caller |
-| Text | `.ds-menu-option-text` | only in the stacked shape |
-| Name | `.ds-menu-option-name` | in the stacked shape — `font.size.body` |
-| Supporting line | `.ds-menu-option-supporting` | no — `font.size.meta`, `text.subtle`, one line |
-| Trailing mark | `.ds-menu-option-mark` | no — the tick, a value, a chevron |
-| Stacked shape | `.ds-menu-option--stacked` | no |
+| Part            | Class                        | Required                                                                                       |
+| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| Row             | `.ds-menu-option`            | yes — a `<button>` carrying an explicit `role`                                                 |
+| Leading glyph   | —                            | no — the caller's node, sized and coloured by the caller                                       |
+| Text            | `.ds-menu-option-text`       | only in the stacked shape                                                                      |
+| Name            | `.ds-menu-option-name`       | in the stacked shape — `font.size.body`                                                        |
+| Supporting line | `.ds-menu-option-supporting` | no — `font.size.meta`, `text.subtle`, one line                                                 |
+| Trailing mark   | `.ds-menu-option-mark`       | no — a value, a chevron. The tick of a picked radio or checkbox row is drawn by the row itself |
+| Stacked shape   | `.ds-menu-option--stacked`   | no                                                                                             |
 
 Geometry is the menu item's, exactly: `space.xs` block and `space.md` inline
 inset, `space.sm` gap, full-bleed with no radius, the inset ring. A picker and
@@ -57,13 +57,13 @@ the right-click menu beside it must be made of the same material.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Transparent, `text.default` |
-| Hover | `bg.hover`, ink lifts to `text.primary` — **only while not selected** |
-| Selected | `bg.selected` fill, `text.primary` ink, hover **not applied** |
-| Focus-visible | The shared ring, drawn **inset** |
-| Disabled | 45% opacity, `not-allowed`, no fill in any state |
+| State         | Treatment                                                             |
+| ------------- | --------------------------------------------------------------------- |
+| Rest          | Transparent, `text.default`                                           |
+| Hover         | `bg.hover`, ink lifts to `text.primary` — **only while not selected** |
+| Selected      | `bg.selected` fill, `text.primary` ink, hover **not applied**         |
+| Focus-visible | The shared ring, drawn **inset**                                      |
+| Disabled      | 45% opacity, `not-allowed`, no fill in any state                      |
 
 **The hover rule is the whole point of the component.** `bg.hover` sits below
 `bg.selected` on the surface ramp, so a chosen row that also took the hover step

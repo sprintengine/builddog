@@ -9,20 +9,20 @@ item is a row in a list.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Row | `.ds-list-row` | yes — renders as `<button>` when interactive |
-| Leading mark | `.ds-list-row-leading` | no — a status glyph, type icon, or monogram |
-| Text block | `.ds-list-row-text` | yes |
-| Title | `.ds-list-row-title` | yes — the row's one priority, claims the width |
-| Supporting line | `.ds-list-row-supporting` | no — one line, truncated |
-| Identifier | `.ds-list-row-id` | no — mono, tabular, inside the supporting line |
-| Trailing meta | `.ds-list-row-trailing` | no — display only, never interactive |
-| Action host | `.ds-list-row-host` | only when the row has revealed actions |
-| Action count | `data-actions` on the host | yes when there are actions — `"1"` or `"2"`, the value the trailing padding is reserved from |
-| Actions | `.ds-list-row-actions` | no — at most two |
-| Action | `.ds-list-row-action` | — |
-| Flash | `.ds-list-row-flash` | only as a row enters an attention state — a one-shot overlay, `aria-hidden` |
+| Part            | Class                      | Required                                                                                     |
+| --------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| Row             | `.ds-list-row`             | yes — renders as `<button>` when interactive                                                 |
+| Leading mark    | `.ds-list-row-leading`     | no — a status glyph, type icon, or monogram                                                  |
+| Text block      | `.ds-list-row-text`        | yes                                                                                          |
+| Title           | `.ds-list-row-title`       | yes — the row's one priority, claims the width                                               |
+| Supporting line | `.ds-list-row-supporting`  | no — one line, truncated                                                                     |
+| Identifier      | `.ds-list-row-id`          | no — mono, tabular, inside the supporting line                                               |
+| Trailing meta   | `.ds-list-row-trailing`    | no — display only, never interactive                                                         |
+| Action host     | `.ds-list-row-host`        | only when the row has revealed actions                                                       |
+| Action count    | `data-actions` on the host | yes when there are actions — `"1"` or `"2"`, the value the trailing padding is reserved from |
+| Actions         | `.ds-list-row-actions`     | no — at most two                                                                             |
+| Action          | `.ds-list-row-action`      | —                                                                                            |
+| Flash           | `.ds-list-row-flash`       | only as a row enters an attention state — a one-shot overlay, `aria-hidden`                  |
 
 At most **four visual elements at rest**. A fifth means the row is carrying
 work that belongs in the detail pane.
@@ -85,21 +85,21 @@ not motion.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Transparent background, `text.muted` |
-| Hover | `bg.hover`, ink lifts to `text.default`. Background only — no shadow, scale, glow, or border that shifts geometry |
-| Focus-visible | `focus.ring`, `outline: none`. Never on `:focus` — a mouse click must not draw a ring |
-| Selected (focused pane) | `bg.selected` fill + 2px inset `accent.primary` edge + `text.primary` |
-| Selected (resting pane) | `bg.selected-resting` fill, no edge, + `text.default` |
-| Cursored | `.ds-list-row-cursor` — a 2px `text.primary` mark in the leading gutter. Only for a list that is one tab stop and walks with `aria-activedescendant` |
-| Needs input | `--needs-input`: `status.warn-soft` fill, `status.warn` ink, no ring. Keeps the selection edge underneath when also selected. One-shot flash on entry |
-| Finished, unseen | `--finished`: `status.good-faint` fill, `status.good` ink, no ring. Keeps the selection edge underneath when also selected. One-shot flash on entry. Clears on open |
-| Disabled | `opacity: 0.5`, `cursor: not-allowed`. Stays in layout and stays readable |
+| State                   | Treatment                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rest                    | Transparent background, `text.muted`                                                                                                                                |
+| Hover                   | `bg.hover`, ink lifts to `text.default`. Background only — no shadow, scale, glow, or border that shifts geometry                                                   |
+| Focus-visible           | `focus.ring`, `outline: none`. Never on `:focus` — a mouse click must not draw a ring                                                                               |
+| Selected (focused pane) | `bg.selected` fill + 2px inset `accent.primary` edge + `text.primary`                                                                                               |
+| Selected (resting pane) | `bg.selected-resting` fill, no edge, + `text.default`                                                                                                               |
+| Cursored                | `.ds-list-row-cursor` — a 2px `text.primary` mark in the leading gutter. Only for a list that is one tab stop and walks with `aria-activedescendant`                |
+| Needs input             | `--needs-input`: `status.warn-soft` fill, `status.warn` ink, no ring. Keeps the selection edge underneath when also selected. One-shot flash on entry               |
+| Finished, unseen        | `--finished`: `status.good-faint` fill, `status.good` ink, no ring. Keeps the selection edge underneath when also selected. One-shot flash on entry. Clears on open |
+| Disabled                | `opacity: 0.5`, `cursor: not-allowed`. Stays in layout and stays readable                                                                                           |
 
 **The cursor is a third channel, not a third selection.** A list that walks
 with `aria-activedescendant` keeps DOM focus on one element, so it has a row
-the keyboard is *on* that is neither the row a person picked nor the element
+the keyboard is _on_ that is neither the row a person picked nor the element
 they are typing in. It cannot borrow either treatment: it must stay visible on
 a row that is already selected and stay distinct from one that is merely
 hovered. A gutter mark composes over both fills, which neither fill can do over
@@ -107,7 +107,7 @@ the other.
 
 It takes `text.primary`, not the accent: `border.focus` and `accent.primary`
 are the same value in all but one theme, so an accent bar in the gutter reads
-as a focus ring that has slipped. And a list that *does* move real DOM focus
+as a focus ring that has slipped. And a list that _does_ move real DOM focus
 with its cursor renders no mark at all — there the focus ring is already the
 answer, and one idiom beats two.
 

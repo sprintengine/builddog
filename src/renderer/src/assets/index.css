@@ -379,6 +379,9 @@
   --tone-good: var(--sem-color-status-good);
   --tone-warn: var(--sem-color-status-warn);
   --tone-error: var(--sem-color-status-danger);
+  /* The destructive button under the pointer: one step toward the theme's own
+     strongest ink, so every theme's red gets its hover without a second red. */
+  --tone-error-hover: color-mix(in oklab, var(--tone-error) 86%, var(--text-strong));
   /* Merged-branch purple, borrowed from GitHub's merged-PR semantic so a
      completed-and-merged run reads distinctly from a plain green "done". A
      single base value (no per-theme override): this mid purple clears the 3:1
@@ -1295,11 +1298,11 @@ samp,
 }
 
 .card-just-moved {
-  animation: card-just-moved-pulse 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: card-just-moved-pulse var(--motion-pulse) var(--motion-ease);
 }
 
 .card-just-moved-gold {
-  animation: card-just-moved-pulse-gold 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: card-just-moved-pulse-gold var(--motion-pulse) var(--motion-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1572,6 +1575,11 @@ samp,
   transition: none;
 }
 
+/* A conflict that still needs an answer, in the resolver's editor. */
+.monaco-editor .git-conflict-block {
+  background-color: var(--tone-warn-soft);
+}
+
 .monaco-editor .agent-reveal-range {
   animation: agent-reveal-range var(--motion-pulse) var(--motion-ease) forwards;
 }
@@ -1692,8 +1700,9 @@ samp,
   transition: width var(--motion-normal) var(--motion-ease);
 }
 
+/* Held in by the groove's round ends: at 0 and 100% half the tick lay outside. */
 .slider-tick {
-  left: calc(var(--slider-tick) * 100%);
+  left: clamp(4px, calc(var(--slider-tick) * 100%), calc(100% - 4px));
   width: 3px;
   height: 3px;
   translate: -50% -50%;
@@ -1718,10 +1727,10 @@ samp,
   background: var(--text-muted);
 }
 
-/* Suspense fallback: hold invisible briefly, then fade in. A code-split chunk
- * that resolves under the delay unmounts the fallback before it ever paints, so
- * fast lazy loads don't flash a spinner. */
-@keyframes suspense-fallback-in {
+/* "Loading…" (ui/LoadingLine): hold invisible briefly, then fade in. A read or a
+ * code-split chunk that answers under the delay unmounts the line before it ever
+ * paints, so a fast one doesn't flash a spinner. */
+@keyframes loading-in {
   from {
     opacity: 0;
   }
@@ -1730,12 +1739,33 @@ samp,
   }
 }
 
-.suspense-fallback {
-  animation: suspense-fallback-in var(--motion-normal) var(--motion-ease) 160ms both;
+.loading-delay {
+  animation: loading-in var(--motion-normal) var(--motion-ease) 160ms both;
+}
+
+/* The wait stays, the fade goes. */
+@media (prefers-reduced-motion: reduce) {
+  .loading-delay {
+    animation-duration: 1ms;
+  }
+}
+
+/* An agent CLI's install under its row (settings/CliInstall.tsx): what it is
+ * doing, why it failed, that it is ready. It arrives under a row the person is
+ * looking at, so it settles in from just above rather than jumping in. */
+@keyframes install-status-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.install-status {
+  animation: install-status-in var(--motion-normal) var(--motion-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .suspense-fallback {
+  .install-status {
     animation: none;
   }
 }
@@ -1785,8 +1815,30 @@ samp,
   }
 }
 
+/* Something that turns up where a person is already looking: a short rise. */
+.quiet-enter {
+  animation: toast-enter var(--motion-normal) var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiet-enter {
+    animation: none;
+  }
+}
+
+/* The find bar comes down out of the edge it hangs from. */
+.find-bar-enter {
+  animation: popover-enter var(--motion-normal) var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find-bar-enter {
+    animation: none;
+  }
+}
+
 .toast-enter {
-  animation: toast-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: toast-enter var(--motion-normal) var(--motion-ease);
 }
 
 /* Pointer-anchored error box (CursorErrorPopover). A calm member of the
@@ -1813,7 +1865,7 @@ samp,
   /* Shared by the surface, the caret, and the seam-cover so they can never
    * drift apart across themes. */
   --cursor-error-fill: color-mix(in oklab, var(--bg-surface-raised) 88%, var(--tone-error));
-  animation: cursor-error-enter 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: cursor-error-enter var(--motion-normal) var(--motion-ease);
 }
 
 /* The inner surface holds the tinted fill, the hairline, and the max-height
@@ -1821,7 +1873,7 @@ samp,
 .cursor-error-surface {
   background-color: var(--cursor-error-fill);
   border-color: var(--tone-error);
-  transition: max-height 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: max-height var(--motion-normal) var(--motion-ease);
 }
 
 /* A 1px-calibrated triangle built from a rotated square so both the fill and
@@ -1878,14 +1930,74 @@ samp,
   }
 }
 
+/* A surface arrives from its trigger: down out of a button above it, up out of
+ * one below it (`data-side`, set by ui/Popover once it is placed). */
 @keyframes popover-enter {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(var(--popover-enter-from, -4px));
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* A menu or a card that opens at the pointer. The same short drop as a popover,
+ * by margin rather than transform: these hold `fixed` flyouts, and any
+ * transform on the surface would place a flyout against it, not the window. */
+@keyframes menu-enter {
+  from {
+    opacity: 0;
+    margin-top: -4px;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+
+/* The picture of a surface that is leaving (components/ui/motion.ts). It is
+ * still, nothing in it can be pressed, and the page under it already has the
+ * pointer. A `truncate` keeps its edge fade, which is a scroll-driven animation. */
+[data-leaving],
+[data-leaving] * {
+  pointer-events: none !important;
+  transition: none !important;
+}
+[data-leaving],
+[data-leaving] *:not(.truncate) {
+  animation: none !important;
+}
+
+/* A native fold (ui/Disclosure, `Details`): its chevron turns and its height
+ * moves as every other fold's does. */
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold[open] > summary .fold-chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fold {
+    interpolate-size: allow-keywords;
+  }
+  .fold::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--motion-normal) var(--motion-ease),
+      content-visibility var(--motion-normal) allow-discrete;
+  }
+  .fold[open]::details-content {
+    height: auto;
+  }
+}
+
+/* A mark that turns or slides holds still for a person who asked for less. */
+@media (prefers-reduced-motion: reduce) {
+  .transition-transform {
+    transition: none;
   }
 }
 
@@ -1935,6 +2047,10 @@ samp,
 @media (prefers-reduced-motion: no-preference) {
   .overlay-shell-enter {
     animation: overlay-shell-enter var(--motion-deliberate) var(--motion-ease);
+  }
+  /* The command palette is typed into at once, so it settles sooner. */
+  .overlay-shell-enter-fast {
+    animation-duration: var(--motion-fast);
   }
   .overlay-scrim-enter {
     animation: overlay-scrim-enter var(--motion-normal) var(--motion-ease);
@@ -1995,8 +2111,16 @@ samp,
   }
 }
 
-.popover-enter {
-  animation: popover-enter var(--motion-normal) var(--motion-ease);
+.popover-enter[data-side='top'] {
+  --popover-enter-from: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .popover-enter {
+    animation: popover-enter var(--motion-normal) var(--motion-ease);
+  }
+  .menu-enter {
+    animation: menu-enter var(--motion-fast) var(--motion-ease);
+  }
 }
 
 .settings-overlay-panel {
@@ -2008,7 +2132,7 @@ samp,
 }
 @media (prefers-reduced-motion: no-preference) {
   .settings-overlay-panel {
-    transition: transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: transform var(--motion-deliberate) var(--motion-ease);
   }
 }
 
@@ -2084,6 +2208,12 @@ samp,
 .skeleton-shimmer {
   position: relative;
   overflow: hidden;
+}
+
+/* The block itself, at no specificity so that a caller's own ground wins: the
+ * shimmer alone drew nothing at all under reduced motion. */
+:where(.skeleton-shimmer) {
+  background-color: var(--skeleton-shimmer-high);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -3342,6 +3472,18 @@ body[data-selection-pane-focused]
   border-bottom-left-radius: var(--shell-card-radius);
 }
 
+/* Between those notches the text goes on up behind the title pill. It fades out
+   over the band's height, so a line half under the pill reads as one leaving. */
+.transcript-under-band::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  height: var(--band-clearance, 0px);
+  background: linear-gradient(to bottom, var(--agent-surface) 40%, transparent);
+  pointer-events: none;
+}
+
 /* A terminal is one colour from the window's top edge down (owner ruling
    2026-11-09: no top bar). Its text starts below the pill, as it cannot scroll
    out from under it, but the ground the pill stands on is the terminal's own. */
@@ -4136,7 +4278,7 @@ body[data-selection-pane-focused]
  * flips from none each time it goes from empty to not, which replays this. */
 @media (prefers-reduced-motion: no-preference) {
   .composer-tray {
-    animation: composer-tray-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: composer-tray-in var(--motion-normal) var(--motion-ease);
   }
 }
 
@@ -4285,12 +4427,12 @@ body[data-selection-pane-focused]
 }
 
 /* A block quote's rule is the line's own left edge, so it runs unbroken down
- * the quote whether its markers are hidden or shown. `.cm-line` is in the
+ * the quote whether its markers are hidden or shown, on the side the line starts from. `.cm-line` is in the
  * selector to outrank the editor theme's line padding, which the editor
  * injects after this sheet. */
 .composer-markdown .cm-line.cm-md-quote {
-  border-left: 2px solid var(--border-default);
-  padding-left: 0.75em;
+  border-inline-start: 2px solid var(--border-default);
+  padding-inline-start: 0.75em;
   color: var(--text-muted);
 }
 
@@ -4335,6 +4477,11 @@ body[data-selection-pane-focused]
   margin-bottom: 0;
 }
 
+/* Code runs from the left inside a list or a quote that runs from the right. */
+.markdown-rendered .ds-code-block {
+  direction: ltr;
+}
+
 .markdown-rendered[data-density] li::marker {
   color: var(--text-muted);
 }
@@ -4356,6 +4503,34 @@ body[data-selection-pane-focused]
  * cascade layer, so it outranks any utility. */
 [data-tool-step-body] > .ds-code-block {
   margin-block: 0;
+}
+
+/* A long code block's header stays in reach as it scrolls (code-block/component.css):
+ * in a reply, below the window's band, which the chat scrolls up under. Not in
+ * something with a ground or a scroller of its own: the person's bubble, a plan. */
+.chat-column-gutter {
+  --code-block-top: var(--band-clearance, 0px);
+}
+.chat-column-gutter .markdown-rendered {
+  --code-block-header: sticky;
+  --code-block-ground: linear-gradient(var(--bg-well), var(--bg-well)), var(--agent-surface);
+}
+.chat-column-gutter
+  :is(.overflow-hidden, .overflow-auto, .overflow-y-auto, [data-user-message-collapsed], [data-conversation-plan])
+  .markdown-rendered {
+  --code-block-header: static;
+  --code-block-ground: transparent;
+}
+
+/* A Markdown file drawn in the Editor pane, the editor window or a Document tab. */
+.markdown-file-preview {
+  --code-block-header: sticky;
+  --code-block-ground: linear-gradient(var(--bg-well), var(--bg-well)), var(--bg-app);
+  --code-block-top: -2rem;
+}
+.markdown-file-preview[data-ground='surface'] {
+  --code-block-ground: linear-gradient(var(--bg-well), var(--bg-well)), var(--bg-surface);
+  --code-block-top: -1.5rem;
 }
 
 /* The lines an agent pointed at in a file it showed (agentChat/fileView): the
@@ -4784,6 +4959,11 @@ body[data-selection-pane-focused]
     animation-timeline: scroll(self inline);
   }
 
+  /* A title in Hebrew or Arabic runs from the right, so it is its left end that is cut. */
+  .truncate:dir(rtl) {
+    animation-name: truncate-fade-rtl;
+  }
+
   /* Each fade costs the window time on every frame it draws, seen or not. The
      chats kept warm behind the one on screen, and a tool whose tab is not on
      screen, hold hundreds of labels nobody can see, so theirs are off until
@@ -4808,6 +4988,19 @@ body[data-selection-pane-focused]
   }
   100% {
     mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
+  }
+}
+
+@keyframes truncate-fade-rtl {
+  0% {
+    mask-image: linear-gradient(to left, transparent 0, black 0, black calc(100% - 2em), transparent);
+  }
+  2%,
+  98% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black calc(100% - 2em), transparent);
+  }
+  100% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black 100%, transparent);
   }
 }
 

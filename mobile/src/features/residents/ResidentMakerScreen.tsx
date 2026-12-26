@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 import { createResidentsApi } from "../../api/residents";
@@ -11,12 +11,14 @@ import {
 } from "../../../../packages/studio-protocol/src/public";
 import { CircleButton } from "../../components/CircleButton";
 import { ChevronIcon, iconSize } from "../../components/glyphs";
+import { FormField, FormInput } from "../../components/FormField";
 import { useKeyboardCover } from "../../components/KeyboardRoom";
+import { LeaveQuestion } from "../../components/LeaveQuestion";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { useToast } from "../../components/Toast";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { floatingControl, fontWeight, hitTargetMin, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
+import { floatingControl, fontWeight, hitTargetMin, radius, raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { RESIDENT_FIRST_LOOK, RESIDENT_PAINTINGS, residentPainting } from "../../../../src/shared/residents";
 import { randomResidentLook, RESIDENT_CHOICES, residentColour } from "../../../../src/shared/resident-drawing";
@@ -59,12 +61,17 @@ export function ResidentMakerScreen({
   const [job, setJob] = useState("");
   const [kind, setKind] = useState<Kind>("colour");
   const [saving, setSaving] = useState(false);
+  const [needsName, setNeedsName] = useState(false);
+  const [saved, setSaved] = useState<Resident | null>(null);
   const nameField = useRef<TextInput>(null);
   const api = useMemo(() => (session ? createResidentsApi(session) : null), [session]);
 
   const save = async () => {
     // A name is the one thing that it cannot do without, so the button leads to it.
-    if (!name.trim()) return nameField.current?.focus();
+    if (!name.trim()) {
+      setNeedsName(true);
+      return nameField.current?.focus();
+    }
     if (!api || saving) return;
     setSaving(true);
     const choice = { name: name.trim(), look, painting };
@@ -72,10 +79,23 @@ export function ResidentMakerScreen({
       ? await api.update(editing.id, choice)
       : await api.create({ ...choice, ...(job.trim() ? { job: job.trim() } : {}) });
     setSaving(false);
-    if (result.ok && result.data) onDone(result.data);
+    if (result.ok && result.data) setSaved(result.data);
     else
       toast.show({ title: editing ? words.notSaved : words.notCreated, message: result.message, tone: "error" });
   };
+  // Left on the next draw, once there is nothing unsaved for Back to ask about.
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (saved) done.current(saved);
+  }, [saved]);
+  const first = editing?.look ?? RESIDENT_FIRST_LOOK;
+  const dirty =
+    !saved &&
+    (name.trim() !== (editing?.name ?? "") ||
+      job.trim() !== "" ||
+      painting !== (editing?.painting ?? RESIDENT_PAINTINGS[0]) ||
+      JSON.stringify(look) !== JSON.stringify(first));
   const surprise = () => {
     setLook(randomResidentLook(Math.random));
     setPainting(RESIDENT_PAINTINGS[Math.floor(Math.random() * RESIDENT_PAINTINGS.length)] ?? RESIDENT_PAINTINGS[0]);
@@ -104,7 +124,10 @@ export function ResidentMakerScreen({
             accessibilityLabel={words.name}
             autoCorrect={false}
             maxLength={RESIDENT_NAME_MAX_CHARS}
-            onChangeText={setName}
+            onChangeText={(next) => {
+              setName(next);
+              setNeedsName(false);
+            }}
             placeholder={words.name}
             placeholderTextColor={colors.textSubtle}
             ref={nameField}
@@ -112,9 +135,15 @@ export function ResidentMakerScreen({
             style={styles.name}
             value={name}
           />
+          {needsName ? (
+            <Text accessibilityRole="alert" style={styles.needsName}>
+              {words.needsName}
+            </Text>
+          ) : null}
         </View>
         {typing ? null : (
           <View style={styles.card}>
+            {/* Small enough that all six are in view on a 360 pt phone; it scrolls for larger text. */}
             <ScrollView
               contentContainerStyle={styles.kinds}
               horizontal
@@ -176,17 +205,18 @@ export function ResidentMakerScreen({
             <ResidentHeld resident={editing} target={session} />
           ) : null
         ) : (
-          <TextInput
-            accessibilityLabel={words.job}
-            maxLength={RESIDENT_JOB_MAX_CHARS}
-            multiline
-            onChangeText={setJob}
-            placeholder={words.job}
-            placeholderTextColor={colors.textSubtle}
-            style={styles.job}
-            textAlignVertical="top"
-            value={job}
-          />
+          <View style={styles.jobCard}>
+            <FormField hint={words.jobHint} label={words.job}>
+              <FormInput
+                accessibilityLabel={words.job}
+                maxLength={RESIDENT_JOB_MAX_CHARS}
+                multiline
+                onChangeText={setJob}
+                style={styles.job}
+                value={job}
+              />
+            </FormField>
+          </View>
         )}
       </ScrollView>
       <View style={[styles.foot, { paddingBottom: Math.max(inset, space.lg) }]}>
@@ -194,9 +224,14 @@ export function ResidentMakerScreen({
           <PrimaryButton label={words.surprise} onPress={surprise} variant="secondary" />
         </View>
         <View style={styles.footButton}>
-          <PrimaryButton disabled={saving} label={editing ? words.done : words.create} onPress={() => void save()} />
+          <PrimaryButton
+            busy={saving}
+            label={editing ? (saving ? words.saving : words.done) : saving ? words.creating : words.create}
+            onPress={() => void save()}
+          />
         </View>
       </View>
+      <LeaveQuestion dirty={dirty} />
     </ScreenFrame>
   );
 }
@@ -259,15 +294,15 @@ const createStyles = (theme: Theme) => {
       color: colors.textPrimary,
     },
     card: { ...raisedCard(theme), borderRadius: radius.shell, paddingVertical: space.sm, gap: space.sm },
-    kinds: { paddingHorizontal: space.sm, gap: space["2xs"] },
+    kinds: { flexGrow: 1, justifyContent: "space-between", paddingHorizontal: space.sm },
     kind: {
       minHeight: hitTargetMin,
       justifyContent: "center",
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space.sm,
       borderRadius: radius.chip,
     },
     kindOn: { backgroundColor: colors.bgSelected },
-    kindText: { ...typography.body, color: colors.textMuted },
+    kindText: { ...typography.meta, color: colors.textMuted },
     kindTextOn: { color: colors.textPrimary, fontWeight: fontWeight.medium },
     // Two rows of colours, so that the card is one height for every choice.
     options: { flexDirection: "row", flexWrap: "wrap", minHeight: 136, paddingHorizontal: space.sm },
@@ -287,16 +322,18 @@ const createStyles = (theme: Theme) => {
     picture: { width: "100%", height: "100%" },
     swatch: { flexDirection: "row", width: 38, height: 38, borderRadius: radius.chip, overflow: "hidden", transform: [{ rotate: "45deg" }] },
     swatchHalf: { flex: 1 },
-    job: {
-      ...typography.body,
-      ...raisedControl(theme),
-      minHeight: 72,
-      maxHeight: 120,
-      paddingHorizontal: space.xl,
-      paddingVertical: space.lg,
-      borderRadius: radius.shell,
-      color: colors.textPrimary,
+    // Words never stand on the painting bare, so the warning and the field have a ground.
+    needsName: {
+      ...typography.meta,
+      ...floatingControl(theme),
+      color: colors.toneError,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.xs,
+      borderRadius: radius.chip,
+      overflow: "hidden",
     },
+    jobCard: { ...raisedCard(theme), borderRadius: radius.shell, padding: space.lg },
+    job: { minHeight: 72, maxHeight: 120 },
     foot: { flexDirection: "row", gap: space.sm, paddingHorizontal: space.xl, paddingTop: space.xs },
     footButton: { flex: 1 },
   });

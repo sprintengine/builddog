@@ -180,6 +180,16 @@ export function useFloatClearance(transcriptRef: RefObject<HTMLElement | null>):
  */
 const SENT_MESSAGE_REST_SHARE = 1 / 6
 
+/**
+ * Whether a sent message is best left where it falls. In a chat that is still
+ * short, the rows before it end in the pane's upper half: the message is in view
+ * with room under it for the reply, and lifting it to its resting place would
+ * only push what was said first out of sight, over an empty pane.
+ */
+export function sentMessageFallsInView(rowsBeforeEnd: number, viewportHeight: number | undefined): boolean {
+  return Boolean(viewportHeight) && rowsBeforeEnd < viewportHeight! / 2
+}
+
 /** How far below the transcript's top edge a sent message rests, in pixels, for a pane this tall. */
 export function sentMessageRestOffset(viewportHeight: number | undefined): number {
   if (!viewportHeight || !Number.isFinite(viewportHeight) || viewportHeight <= 0) return 0

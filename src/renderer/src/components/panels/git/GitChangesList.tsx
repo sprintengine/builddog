@@ -205,6 +205,7 @@ const GitChangeRowItem = React.memo(function GitChangeRowItem({
       id={changeRowDomId(listId, row.key)}
       ref={registerNode}
       data-git-change-row="true"
+      nested
       role="option"
       checked={row.checked}
       // Always present. `check-row` only swallows the click when

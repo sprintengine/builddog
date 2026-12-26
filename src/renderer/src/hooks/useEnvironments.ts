@@ -2,6 +2,7 @@ import React from 'react'
 
 import { formatEnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentEntry } from '../../../shared/environments'
+import { wakeEnvironmentStudio } from '../studio/environmentStudio'
 
 // The machines this desktop knows, as every surface in this window draws them:
 // one store per window however many components ask,
@@ -103,11 +104,19 @@ export function retryEnvironment(entry: Pick<EnvironmentEntry, 'routes'>): Promi
   return retryEnvironmentRoute(formatEnvironmentRoute(entry.routes[0]!))
 }
 
-/** Ask the owner of the environment a route reaches to try it again now (a chat's Reconnect). */
-export function retryEnvironmentRoute(route: string): Promise<void> {
+/**
+ * Ask the owner of the environment a route reaches to try it again now (a
+ * chat's Reconnect), then have this window's own connection there try too:
+ * its next try could otherwise be up to a minute away.
+ */
+export async function retryEnvironmentRoute(route: string): Promise<void> {
   const api = typeof window !== 'undefined' ? (window.api as Partial<Window['api']> | undefined) : undefined
-  if (typeof api?.environmentsRetry !== 'function') return Promise.resolve()
-  return api.environmentsRetry(route)
+  if (typeof api?.environmentsRetry !== 'function') return
+  try {
+    await api.environmentsRetry(route)
+  } finally {
+    wakeEnvironmentStudio(route)
+  }
 }
 
 /** Test seam: forget what the store holds. */

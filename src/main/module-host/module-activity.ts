@@ -34,6 +34,7 @@ import type {
   ModuleActivityErrorCode,
   ModuleActivityRegistry,
 } from '../../shared/modules/activity-service'
+import { replyTextAfter } from '../../../packages/conversation-protocol/src/public'
 import { redactEvent } from '../companion-agent-service'
 import { quotesToPlainText } from '../../shared/chat-quotes'
 import { copy } from '../../shared/copy'
@@ -333,7 +334,7 @@ export function promptsOf(
     if (!current || (current.turnId && turnId && turnId !== current.turnId)) continue
     if (event.type === 'content_delta' && typeof payload.text === 'string') {
       // Only the tail is kept, so a long reply costs no more than a short one.
-      current.reply = (current.reply + payload.text).slice(-REPLY_TAIL_CHARS * 4)
+      current.reply = replyTextAfter(current.reply, payload).slice(-REPLY_TAIL_CHARS * 4)
     } else if (event.type === 'turn_completed' && typeof payload.text === 'string' && payload.text.trim()) {
       current.final = payload.text
     }

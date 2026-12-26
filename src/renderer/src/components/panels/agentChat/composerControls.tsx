@@ -1,53 +1,72 @@
 // The composer's buttons and its context menu.
 
+import { chordLabel } from '../../../commands/chordLabel'
 import React from 'react'
-import { SendButton, IconButton, ContextMenu, MenuItem, MenuDivider } from '../../ui'
+import { SendButton, ContextMenu, MenuItem, MenuDivider, Tooltip } from '../../ui'
+import { StopGlyph } from './stopGlyph'
 import { copy } from '../../../../../shared/copy'
 
 // Menu shortcut hints use the platform's own editing chords, so the composer
 // menu teaches the keyboard path instead of inventing one.
 export function editingShortcut(platform: string, key: string): string {
-  return platform === 'darwin' ? `⌘${key}` : `Ctrl+${key}`
+  return chordLabel(`Primary+${key}`, platform)
 }
 
-// The composer's action (30px): the accent-filled send, or a neutral stop
-// while a turn streams. Built from the kit rather than by hand (2026-09-02
-// audit, ruling 9): the send is the composer's ONE primary — the kit's
-// `SendButton`, the primary made round, at the control-sm step (owner ruling 2026-10-04, the same small accent
-// disc the New chat composer sends with) — and the stop is the kit's 30px `IconButton`,
-// so radius, focus ring, hover and the 45% disabled step all come from
-// `Buttons.tsx` instead of a private recipe. The bordered `bg-hover` /
-// `bg-active` neutral this used to draw was a fourth button variant.
-export function ComposerActionButton({
-  tone,
+// The composer's send: the accent disc that carries only its arrow. Built from
+// the kit rather than by hand (2026-09-02 audit, ruling 9): the send is the
+// composer's ONE primary — the kit's `SendButton`, the primary made round, at the
+// control-sm step (owner ruling 2026-10-04, the same small accent disc the New
+// chat composer sends with).
+export function ComposerSendButton({
   ariaLabel,
   onClick,
   disabled,
   children,
 }: {
-  tone: 'accent' | 'neutral'
   ariaLabel: string
-  onClick: () => void
+  onClick: (event: React.MouseEvent) => void
   disabled?: boolean
   children: React.ReactNode
 }) {
-  if (tone === 'accent') {
-    return (
+  return (
+    <SendButton
+      size="sm"
+      aria-label={ariaLabel}
+      onClick={onClick}
+      disabled={disabled}
+      className="w-control-sm shrink-0"
+    >
+      {children}
+    </SendButton>
+  )
+}
+
+/**
+ * How long a press on what takes the Stop's place is not taken. The send and
+ * Resume come up under the pointer as the turn ends, and the second click of a
+ * hurried stop is not a send.
+ */
+export const STOP_PRESS_GUARD_MS = 600
+
+/** The composer's Stop, on the send's disc while the agent works. It says when it has been heard. */
+export function ComposerStopButton({ stopping, onStop }: { stopping: boolean; onStop: () => void }) {
+  const words = copy.panels.agentChat.composerControls
+  return (
+    <Tooltip content={stopping ? words.stopping : words.stopEsc} placement="top">
       <SendButton
         size="sm"
-        aria-label={ariaLabel}
-        onClick={onClick}
-        disabled={disabled}
+        fill="ink"
+        aria-label={stopping ? words.stopping : words.stopResponding}
+        // not-copy: aria-keyshortcuts takes a key name that assistive technology parses, not words.
+        aria-keyshortcuts="Escape"
+        busy={stopping}
+        onClick={onStop}
+        data-composer-stop=""
         className="w-control-sm shrink-0"
       >
-        {children}
+        <StopGlyph className="icon-sm shrink-0" />
       </SendButton>
-    )
-  }
-  return (
-    <IconButton size="md" aria-label={ariaLabel} onClick={onClick} disabled={disabled} className="shrink-0">
-      {children}
-    </IconButton>
+    </Tooltip>
   )
 }
 

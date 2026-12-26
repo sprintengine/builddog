@@ -337,8 +337,8 @@ test('CliModelPicker', async () => {
       )
       assert.equal(
         view.rows()[0]!.textContent,
-        'Claude CodeCtrl+1',
-        'and the CLI’s own row never restates its own name underneath itself',
+        'Claude CodeIts default modelCtrl+1',
+        'and the CLI’s own row says what it picks, and never its own name again',
       )
       await view.type('opus')
       assert.match(
@@ -363,7 +363,7 @@ test('CliModelPicker', async () => {
       assert.deepEqual(
         view.rows().map((row) => row.textContent),
         [
-          'Claude CodeCtrl+1',
+          'Claude CodeIts default modelCtrl+1',
           'Opusclaude-opus-5Ctrl+2',
           'Opusopus-previewCtrl+3',
           'Fable 5Ctrl+4',

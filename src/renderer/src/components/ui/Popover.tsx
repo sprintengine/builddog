@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { watchAnchorHidden } from './anchorVisibility'
+import { useExitMotion } from './motion'
 import { OverlaySurfaceContext } from './overlaySurface'
 import { OVERLAY_CHROME_CLASS, OVERLAY_SURFACE_CLASS } from './tokens'
 
@@ -230,21 +232,6 @@ export function popoverOpenWithin(host: Node | null): boolean {
   return openPopoversWithin(host).length > 0
 }
 
-/**
- * Whether a popover's trigger is off screen: detached, inside an inert or
- * aria-hidden subtree (a background workspace layer, a view under a door), or
- * not rendered (display/visibility/content-visibility), where the engine can
- * tell us.
- */
-function anchorHidden(anchor: Element): boolean {
-  if (!anchor.isConnected) return true
-  if (anchor.closest('[inert], [aria-hidden="true"], [hidden]')) return true
-  const visible = (anchor as Element & { checkVisibility?: (options?: object) => boolean }).checkVisibility
-  return typeof visible === 'function'
-    ? !visible.call(anchor, { visibilityProperty: true, contentVisibilityAuto: true })
-    : false
-}
-
 export function Popover({
   open,
   onOpenChange,
@@ -274,14 +261,18 @@ export function Popover({
   // otherwise drop to <body>. React detaches the ref before it removes the node,
   // so focus can still be seen here. Focus inside a popover opened from this one
   // counts, since the two close together.
-  const attachSurface = useCallback((node: HTMLElement | null) => {
-    const focused = document.activeElement
-    const closing = surfaceRef.current
-    if (!node && focused && (closing?.contains(focused) || pointerLandedInPopoverWithin(closing, focused))) {
-      triggerRef.current?.focus({ preventScroll: true })
-    }
-    surfaceRef.current = node
-  }, [])
+  const exitRef = useExitMotion(surfaceRef)
+  const attachSurface = useCallback(
+    (node: HTMLElement | null) => {
+      const focused = document.activeElement
+      const closing = surfaceRef.current
+      if (!node && focused && (closing?.contains(focused) || pointerLandedInPopoverWithin(closing, focused))) {
+        triggerRef.current?.focus({ preventScroll: true })
+      }
+      exitRef(node)
+    },
+    [exitRef],
+  )
   const [position, setPosition] = useState<SurfacePosition | null>(null)
 
   const closePopover = useCallback(
@@ -393,50 +384,16 @@ export function Popover({
     }
   }, [open, closePopover, isOwnControl, onOpenChange, popoverId])
 
-  // Close when the trigger stops being on screen. The surface is portaled to
-  // <body>, so hiding the trigger's layer — switching workspace (its layer goes
-  // `invisible` and aria-hidden), switching tab, a door painting over it inert —
-  // hid the anchor and left the menu floating over whatever came next, still
-  // answering clicks for a view nobody could see. Watched only while open.
-  //
-  // Only the trigger and its ancestors are watched, each on its own
-  // attributes: whatever hides the trigger is an attribute on that chain.
-  // Watching the whole of <body> meant every class or style write anywhere
-  // (a streaming transcript, a terminal's helper textarea) forced a style and
-  // layout check on the next frame while any menu was open. An intersection
-  // observer on the trigger adds the cases no attribute on the chain names,
-  // such as a stylesheet taking it out of layout.
+  // Close when the trigger stops being on screen: hiding its layer would leave
+  // the menu floating over whatever came next, still answering clicks for a view
+  // nobody could see. Watched only while open.
   useEffect(() => {
     if (!open) return
     const anchor = triggerRef.current ?? containerRef.current
     if (!anchor) return
-    let frame: number | null = null
-    const check = () => {
-      frame = null
-      if (anchorHidden(anchor)) onOpenChange(false)
-    }
-    const schedule = () => {
-      if (frame === null) frame = requestAnimationFrame(check)
-    }
-    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(schedule)
-    for (let node: Element | null = anchor; node && mutations; node = node.parentElement) {
-      mutations.observe(node, {
-        attributes: true,
-        attributeFilter: ['class', 'style', 'hidden', 'inert', 'aria-hidden'],
-      })
-    }
-    const intersections =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver((entries) => {
-            if (entries.some((entry) => !entry.isIntersecting)) schedule()
-          })
-    intersections?.observe(anchor)
-    return () => {
-      mutations?.disconnect()
-      intersections?.disconnect()
-      if (frame !== null) cancelAnimationFrame(frame)
-    }
+    return watchAnchorHidden(anchor, (hidden) => {
+      if (hidden) onOpenChange(false)
+    })
   }, [open, onOpenChange])
 
   const Surface = surfaceAs
@@ -462,6 +419,8 @@ export function Popover({
               id={popoverId}
               role={popupRole}
               aria-label={ariaLabel}
+              // Which side of the trigger it stands on, so it arrives from there.
+              data-side={position?.bottom !== undefined ? 'top' : 'bottom'}
               style={{
                 position: 'fixed',
                 top: position?.top,

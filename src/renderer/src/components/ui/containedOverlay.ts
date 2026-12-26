@@ -6,6 +6,8 @@
 // there, so neither another of the panel's overlays nor the app's own surfaces
 // hear it too.
 
+import { isImeKey } from '../../utils/imeKey'
+
 /**
  * Marks a contained overlay's outermost element, so its panel's overlays can be
  * counted. Its value is the overlay's kind, which decides how it is layered.
@@ -79,7 +81,7 @@ export function isTopmostContainedOverlay(element: Element): boolean {
  */
 export function listenForContainedEscape(element: HTMLElement, onEscape: () => void): () => void {
   const onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return
+    if (event.key !== 'Escape' || event.defaultPrevented || isImeKey(event)) return
     if (!isTopmostContainedOverlay(element)) return
     event.preventDefault()
     event.stopPropagation()

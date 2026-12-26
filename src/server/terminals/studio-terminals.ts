@@ -20,7 +20,10 @@ import { copy } from '../../shared/copy'
 // name it by the connection that asks, so a pane's own subscription is what
 // takes the output over. A subscription that ends, or a connection that
 // closes, leaves a viewer that has gone, which the next pane to open or show
-// the session adopts and replays to, as a window reload always did.
+// the session adopts and replays to, as a window reload always did. So does a
+// client that comes back on a new connection while its old one still looks
+// open: a line that died in silence is noticed here up to a minute after the
+// client has replaced it, and its output must follow the client meanwhile.
 //
 // A write carries its pane's `writer` and a `seq` counted from 1: the client
 // sends again whatever was unanswered when a connection dropped, and a write
@@ -81,8 +84,16 @@ export type StudioTerminals = {
   setReapExempt(sessionId: string, exempt: boolean): void
   takeUndeliveredPrompts(): TerminalPromptUndelivered[]
   configure(policy: { idleSuspendMs?: number; keepRecentAlive?: number }): void
-  /** Become a viewer of the session's output for this connection; a later follow of it on the same connection replaces this one. */
-  follow(connectionId: string, sessionId: string, deliver: (event: TerminalOutputEvent) => void): StudioTerminalFollow
+  /**
+   * Become a viewer of the session's output for this connection. A later follow of it replaces this one when it
+   * comes on the same connection, or on another connection of the same `run`: one client's process run, the same
+   * across its reconnects. Without a `run`, only the connection counts.
+   */
+  follow(
+    follower: { connectionId: string; run?: string },
+    sessionId: string,
+    deliver: (event: TerminalOutputEvent) => void,
+  ): StudioTerminalFollow
   onSessionsDelta(listener: (delta: TerminalSessionsDelta) => void): () => void
   onPromptUndelivered(listener: () => void): () => void
 }
@@ -110,6 +121,8 @@ export function createStudioTerminals(options: StudioTerminalsOptions): StudioTe
   const { runtime } = options
   // Each connection's viewer of each session it follows.
   const viewers = new Map<string, Viewer>()
+  // Each client run's latest viewer of each session, whichever connection it came on.
+  const runViewers = new Map<string, Viewer>()
   const lastSeq = new Map<string, number>()
   const key = (connectionId: string, sessionId: string) => `${connectionId}\0${sessionId}`
   // A caller with no subscription for the session still opens it: the session
@@ -181,10 +194,11 @@ export function createStudioTerminals(options: StudioTerminalsOptions): StudioTe
       }
       if (keepRecentAlive !== undefined) runtime.setKeepRecentTerminalsAlive(keepRecentAlive)
     },
-    follow(connectionId, sessionId, deliver) {
+    follow({ connectionId, run }, sessionId, deliver) {
       const at = key(connectionId, sessionId)
-      const replaced = viewers.get(at)
-      if (replaced) replaced.gone = true
+      const runAt = run === undefined ? null : key(run, sessionId)
+      for (const replaced of [viewers.get(at), runAt === null ? undefined : runViewers.get(runAt)])
+        if (replaced) replaced.gone = true
       const viewer: Viewer = {
         gone: false,
         isGone: () => viewer.gone,
@@ -193,10 +207,12 @@ export function createStudioTerminals(options: StudioTerminalsOptions): StudioTe
         },
       }
       viewers.set(at, viewer)
+      if (runAt !== null) runViewers.set(runAt, viewer)
       return {
         dispose() {
           viewer.gone = true
           if (viewers.get(at) === viewer) viewers.delete(at)
+          if (runAt !== null && runViewers.get(runAt) === viewer) runViewers.delete(runAt)
         },
         repaint() {
           if (viewer.gone) return

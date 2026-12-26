@@ -451,7 +451,7 @@ test('settingsSlice', async () => {
 
   // openExtensionsSurface opens the plugins and skills catalogue as a page in
   // the main area (owner, 2026-12-03: no pop-up windows). The caller can be on
-  // the Settings page (Settings ▸ Extensions "Browse marketplace"): the
+  // the Settings page (Settings › Extensions "Browse marketplace"): the
   // catalogue replaces the page, and its section stays in the request, so Back
   // returns to it.
   carrier.activeGlobalSurface = SETTINGS_SURFACE_ID

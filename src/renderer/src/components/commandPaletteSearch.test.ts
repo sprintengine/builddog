@@ -15,6 +15,7 @@ import {
   scoreCommandMatch,
   stepPaletteSelection,
   workspaceKeywordsFromDefinition,
+  type CommandSearchFields,
   type PaletteCommandGroup,
   type PaletteRankable,
 } from './commandPaletteSearch'
@@ -461,4 +462,18 @@ test('the other palette commands keep the scope they open on', () => {
   assert.equal(paletteScopeForCommand('search.everywhere'), 'all')
   assert.equal(paletteScopeForCommand('search.files.open'), 'text')
   assert.equal(paletteScopeForCommand('chat.new'), null)
+})
+
+test('every word has to match, in any order and any field, and the phrase as typed comes first', () => {
+  const row = (label: string, more: Partial<CommandSearchFields> = {}) => ({ label, group: 'agents' as const, ...more })
+  const phrase = row('A login fix')
+  const apart = row('Fix the login page')
+  const said = row('Old work', { keywords: 'the login fix we made' })
+  const scattered = row('Fix the page', { keywords: '/work/login' })
+  const query = 'login fix'
+  assert.deepEqual(orderPaletteCommands([scattered, said, apart, phrase], query), [phrase, apart, said, scattered])
+  assert.equal(commandMatchesQuery(scattered, query), true)
+  assert.equal(commandMatchesQuery(row('Fix the page'), query), false)
+  assert.equal(commandMatchesQuery(apart, '"login fix"'), false)
+  assert.equal(commandMatchesQuery(row('Café menus'), 'menu cafe'), true)
 })

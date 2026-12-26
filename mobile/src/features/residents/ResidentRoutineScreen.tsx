@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { createResidentsApi } from "../../api/residents";
 import type { MobileSession } from "../../api/types";
@@ -9,13 +9,15 @@ import {
   type ResidentRoutine,
 } from "../../../../packages/studio-protocol/src/public";
 import { Card, CardRow } from "../../components/Card";
+import { FormField, FormInput } from "../../components/FormField";
 import { iconSize, ScheduleIcon } from "../../components/glyphs";
+import { LeaveQuestion } from "../../components/LeaveQuestion";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useListContentStyle, useScreenBottomInset } from "../../components/Screen";
 import { useToast } from "../../components/Toast";
 import { useNow } from "../../components/useNow";
-import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
+import { useThemedStyles } from "../../theme/ThemeProvider";
+import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { localTimeZone } from "../scheduled/scheduleEditor";
 import { DEFAULT_SCHEDULE_CRON, readSchedule } from "../scheduled/schedulePick";
@@ -36,7 +38,6 @@ export function ResidentRoutineScreen({
   onBack: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
   const content = useListContentStyle();
   const inset = useScreenBottomInset();
   const toast = useToast();
@@ -63,51 +64,68 @@ export function ResidentRoutineScreen({
       schedule: { cron, timezone },
     });
     setSaving(false);
-    if (result.ok) onBack();
-    else toast.show({ title: words.notDone, message: result.message, tone: "error" });
+    if (result.ok) {
+      toast.show(words.saved, "success");
+      setSaved(true);
+    } else toast.show({ title: words.notDone, message: result.message, tone: "error" });
   };
+
+  // Left on the next draw, once there is nothing unsaved for Back to ask about.
+  const [saved, setSaved] = useState(false);
+  const back = useRef(onBack);
+  back.current = onBack;
+  useEffect(() => {
+    if (saved) back.current();
+  }, [saved]);
+  const dirty =
+    !saved &&
+    (title !== (editing?.title ?? "") ||
+      prompt !== (editing?.prompt ?? "") ||
+      cron !== (editing?.schedule.cron ?? DEFAULT_SCHEDULE_CRON));
+  const missing = [
+    ...(title.trim() ? [] : [words.missingTitle]),
+    ...(prompt.trim() ? [] : [words.missingPrompt]),
+    ...(read.ok ? [] : [words.missingTime]),
+  ];
 
   return (
     <ScreenFrame onBack={onBack} title={editing ? words.editTitle : words.add}>
       <ScrollView contentContainerStyle={content} keyboardShouldPersistTaps="handled" style={styles.scroll}>
-        <Card>
-          <TextInput
+        <FormField label={words.name}>
+          <FormInput
             accessibilityLabel={words.name}
             autoFocus={!editing}
             maxLength={RESIDENT_ROUTINE_TITLE_MAX_CHARS}
             onChangeText={setTitle}
-            placeholder={words.name}
-            placeholderTextColor={colors.textSubtle}
             returnKeyType="done"
-            style={styles.title}
             value={title}
           />
-        </Card>
-        <Card>
-          <TextInput
+        </FormField>
+        <FormField label={words.prompt}>
+          <FormInput
             accessibilityLabel={words.prompt}
             maxLength={RESIDENT_ROUTINE_PROMPT_MAX_CHARS}
             multiline
             onChangeText={setPrompt}
-            placeholder={words.prompt}
-            placeholderTextColor={colors.textSubtle}
             style={styles.prompt}
-            textAlignVertical="top"
             value={prompt}
           />
-        </Card>
-        <Card variant="list">
-          <CardRow
-            chevron
-            first
-            leading={<ScheduleIcon size={iconSize.sm} tone="textMuted" />}
-            onPress={() => setPicking(true)}
-            title={read.ok ? read.words : words.cannotRead}
-          />
-        </Card>
+        </FormField>
+        <FormField label={words.when}>
+          <Card variant="list">
+            <CardRow
+              chevron
+              first
+              leading={<ScheduleIcon size={iconSize.sm} tone="textMuted" />}
+              onPress={() => setPicking(true)}
+              title={read.ok ? read.words : words.cannotRead}
+            />
+          </Card>
+        </FormField>
       </ScrollView>
       <View style={[styles.foot, { paddingBottom: Math.max(inset, space.lg) }]}>
-        <PrimaryButton disabled={!ready} label={words.save} onPress={() => void save()} />
+        {missing.length > 0 ? <Text style={styles.missing}>{words.missing(missing)}</Text> : null}
+        <PrimaryButton busy={saving} disabled={!ready} label={saving ? words.saving : words.save} onPress={() => void save()} />
       </View>
       <ScheduleSheet
         onceOffered={false}
@@ -117,6 +135,7 @@ export function ResidentRoutineScreen({
         timezone={timezone}
         visible={picking}
       />
+      <LeaveQuestion dirty={dirty} />
     </ScreenFrame>
   );
 }
@@ -124,7 +143,7 @@ export function ResidentRoutineScreen({
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     scroll: { flex: 1 },
-    title: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary, paddingVertical: 0 },
-    prompt: { ...typography.body, minHeight: 96, maxHeight: 200, color: colors.textPrimary, paddingVertical: 0 },
-    foot: { paddingHorizontal: space["2xl"], paddingTop: space.sm },
+    prompt: { minHeight: 120, maxHeight: 220 },
+    foot: { gap: space.sm, paddingHorizontal: space["2xl"], paddingTop: space.sm },
+    missing: { ...typography.meta, color: colors.textMuted, textAlign: "center" },
   });

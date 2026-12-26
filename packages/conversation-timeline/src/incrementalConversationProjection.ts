@@ -1,5 +1,5 @@
 import { foldWorkflow, readWorkflow } from './workflows.js'
-import type { ConversationEvent } from './protocol.js'
+import { replyTextAfter, type ConversationEvent } from './protocol.js'
 import { isBackgroundLaunchAck, readSubagentStatus } from './subagents.js'
 import { applyPromptCacheEvent } from './promptCache.js'
 import {
@@ -408,8 +408,12 @@ function fastProjection(
           const reasoningDurationMs = isOpen(window)
             ? (entry.reasoningDurationMs ?? 0) + Math.max(0, event.createdAt - window.startedAt)
             : entry.reasoningDurationMs
-          if (!delta && reasoningDurationMs === entry.reasoningDurationMs && !entry.reasoningLive) return entry
-          return { ...entry, text: entry.text + delta, reasoningDurationMs, reasoningLive: undefined }
+          const text = readString(event.payload, 'withdraws')
+            ? replyTextAfter(entry.text, event.payload)
+            : entry.text + delta
+          if (text === entry.text && reasoningDurationMs === entry.reasoningDurationMs && !entry.reasoningLive)
+            return entry
+          return { ...entry, text, reasoningDurationMs, reasoningLive: undefined }
         },
         batch,
       ) ?? state.projection

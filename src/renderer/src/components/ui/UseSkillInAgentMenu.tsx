@@ -18,7 +18,7 @@ import { MENU_LIST_CLASS } from './menuClasses'
 import { MenuDivider, MenuItem, roveMenuFocus } from './ContextMenu'
 import { OutlineButton, PrimaryButton } from './Buttons'
 import { Popover } from './Popover'
-import { Spinner } from './Spinner'
+import { LoadingLine } from './LoadingLine'
 import { listLiveAgentSessions, pickTargetSession, type LiveAgentSession } from '../../utils/useSkillInAgent'
 import { copy } from '../../../../shared/copy'
 
@@ -211,14 +211,13 @@ export function UseSkillInAgentMenu({
       >
         {error ? (
           <div className="px-2 pb-1">
-            <InlineNotice tone="error">{error}</InlineNotice>
+            <InlineNotice noAction="control-beside" tone="error">
+              {error}
+            </InlineNotice>
           </div>
         ) : null}
         {sessions === null ? (
-          <div className="flex items-center gap-2 px-2.5 py-2 text-body text-[color:var(--text-muted)]" role="status">
-            <Spinner size={14} />
-            {copy.ui.useSkillInAgentMenu.findingRunningAgents}
-          </div>
+          <LoadingLine place="menu" label={copy.ui.useSkillInAgentMenu.findingRunningAgents} />
         ) : (
           <>
             {sessions.length === 0 ? (

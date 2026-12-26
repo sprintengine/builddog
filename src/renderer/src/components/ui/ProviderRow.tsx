@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { ChevronDownGlyph } from './CommonGlyphs'
+import { Chevron, Disclosure } from './Disclosure'
 import { StatusDot } from './StatusDot'
 import { Switch } from './Switch'
 import { FOCUS_RING_CLASS, type StatusTone } from './tokens'
@@ -87,6 +87,10 @@ export type ProviderRowProps = {
    *  by keyboard as well as by mouse. The row's own action button stays a
    *  separate tab stop. Ignored when the row is disclosable. */
   onSelect?: () => void
+  /** What is happening to the provider now, such as an install that runs or that
+   *  failed. Under the row and never behind the chevron, because a person has to
+   *  see it without opening anything. An element, or null for nothing. */
+  status?: React.ReactNode
   /** The per-instance detail revealed by the chevron. */
   children?: React.ReactNode
   /**
@@ -136,6 +140,7 @@ export function ProviderRow({
   onExpandedChange,
   actions,
   onSelect,
+  status,
   children,
   surface = 'page',
   as: Host = 'div',
@@ -175,7 +180,7 @@ export function ProviderRow({
             aria-hidden="true"
             data-health={health}
             className={[
-              'absolute -left-1 -top-1 flex size-2.5 items-center justify-center rounded-full',
+              'absolute -left-1 -top-1 flex size-3 items-center justify-center rounded-full',
               // Tracks the fill the face will actually take. A face that no
               // longer paints a hover fill must not ring its dot in the hover
               // colour either, or the keyline halos on a surface-coloured row.
@@ -184,7 +189,7 @@ export function ProviderRow({
               inCard ? DOT_GROUND_RESTING_CARD : DOT_GROUND_RESTING,
             ].join(' ')}
           >
-            <StatusDot tone={health} size={10} />
+            <StatusDot tone={health} size={12} />
           </span>
         ) : null}
       </span>
@@ -219,7 +224,7 @@ export function ProviderRow({
             </span>
           ) : null}
         </span>
-        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)]">
+        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
           {stateLine}
         </span>
       </span>
@@ -296,9 +301,7 @@ export function ProviderRow({
                 className={`interactive grid size-[var(--hit-target-min)] place-items-center rounded-[var(--radius-xs)] text-[color:var(--text-subtle)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
               >
                 {/* One mark turning, not two glyphs, so the eye tracks one object. */}
-                <ChevronDownGlyph
-                  className={`size-icon-xs transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
-                />
+                <Chevron open={open} rest="down" />
               </button>
             ) : null}
             {switchable ? (
@@ -312,6 +315,11 @@ export function ProviderRow({
         ) : null}
       </div>
 
+      {/* design-tokens-allow: alignment — the same left edge as the detail below, which is the name's */}
+      {status ? (
+        <div className={`empty:hidden ${inCard ? 'pb-3 pl-[50px] pr-4' : 'pb-3 pl-11 pr-2.5'}`}>{status}</div>
+      ) : null}
+
       {/* Kept mounted only while open: the per-instance forms behind this
           disclosure run probes and IPC reads on mount, so a hidden-but-mounted
           expansion would have every row probing at once.
@@ -320,11 +328,9 @@ export function ProviderRow({
           the detail starts on the same left edge as the name above it. In a
           card the inset is 16px, so the same sum is 50px.
           design-tokens-allow: alignment — the detail's left edge is the name's (inset + 22px mark + 12px gap), structure not rhythm */}
-      {open ? (
-        <div id={detailId} className={inCard ? 'pb-3 pl-[50px] pr-4' : 'pb-3 pl-11 pr-2.5'}>
-          {children}
-        </div>
-      ) : null}
+      <Disclosure open={open} id={detailId} className={inCard ? 'pb-3 pl-[50px] pr-4' : 'pb-3 pl-11 pr-2.5'}>
+        {children}
+      </Disclosure>
     </Host>
   )
 }

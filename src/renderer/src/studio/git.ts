@@ -25,6 +25,7 @@ import {
   type GitResetMode,
   type GitStashListSnapshot,
   type GitStatusSnapshot,
+  type GitWorkingChat,
   type GitWorktreeListSnapshot,
   type GitWorktreeOperationResult,
   type CliToolCheck,
@@ -88,7 +89,7 @@ export type GitApi = {
   getModuleWorkspaceGitInfo(folderPath: string): Promise<ModuleWorkspaceGitInfoResult>
   getGitCommitGraph(repoRoot: string, options?: GitGraphOptions): Promise<GitGraphSnapshot>
   getGitConflictFile(repoRoot: string, filePath: string): Promise<GitConflictFileContent | null>
-  resolveGitConflict(repoRoot: string, filePath: string, content: string): Promise<GitCommandResult>
+  resolveGitConflict(repoRoot: string, filePath: string, content: string, replaces: string): Promise<GitCommandResult>
   getGitFileHunks(repoRoot: string, filePath: string, scope: GitHunkScope): Promise<GitFileHunksResult>
   stageGitHunk(ref: GitHunkRef): Promise<GitCommandResult>
   unstageGitHunk(ref: GitHunkRef): Promise<GitCommandResult>
@@ -96,10 +97,15 @@ export type GitApi = {
   unstageGitPaths(repoRoot: string, paths: string[]): Promise<GitCommandResult>
   revertGitPaths(repoRoot: string, paths: string[]): Promise<GitCommandResult>
   commitGitChanges(repoRoot: string, message: string): Promise<GitCommandResult>
-  pushGitBranch(repoRoot: string): Promise<GitCommandResult>
-  fetchGitRemotes(repoRoot: string): Promise<GitCommandResult>
-  pullGitBranchWithStash(repoRoot: string): Promise<GitCommandResult>
-  switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult>
+  /** `actionId` names the push, fetch or pull for `stopGitAction`. */
+  pushGitBranch(repoRoot: string, actionId?: string): Promise<GitCommandResult>
+  fetchGitRemotes(repoRoot: string, actionId?: string): Promise<GitCommandResult>
+  pullGitBranchWithStash(repoRoot: string, actionId?: string): Promise<GitCommandResult>
+  /** False when the action has finished, or is past where it can be stopped. */
+  stopGitAction(repoRoot: string, actionId: string): Promise<boolean>
+  /** The chats working in this checkout now, asked of the machine that has it. */
+  getGitWorkingChats(repoRoot: string): Promise<GitWorkingChat[]>
+  switchGitBranch(repoRoot: string, branchName: string, create?: boolean): Promise<GitCommandResult>
   mergeGitRef(repoRoot: string, ref: string): Promise<GitCommandResult>
   rebaseGitBranch(repoRoot: string, ontoRef: string): Promise<GitCommandResult>
   cherryPickGitCommit(repoRoot: string, commitHash: string): Promise<GitCommandResult>
@@ -241,7 +247,8 @@ export const gitApi: GitApi = {
       ...(options.skip === undefined ? {} : { skip: options.skip }),
     }),
   getGitConflictFile: async (repoRoot, path) => (await call('git.conflictFile', { repoRoot, path })).file,
-  resolveGitConflict: (repoRoot, path, content) => act('git.resolveConflict', { repoRoot, path, content }),
+  resolveGitConflict: (repoRoot, path, content, replaces) =>
+    act('git.resolveConflict', { repoRoot, path, content, replaces }),
   getGitFileHunks: (repoRoot, path, scope) => call('git.fileHunks', { repoRoot, path, scope }),
   stageGitHunk: (ref) => act('git.stageHunk', { ref }),
   unstageGitHunk: (ref) => act('git.unstageHunk', { ref }),
@@ -249,10 +256,14 @@ export const gitApi: GitApi = {
   unstageGitPaths: (repoRoot, paths) => act('git.unstage', { repoRoot, paths }),
   revertGitPaths: (repoRoot, paths) => act('git.revertPaths', { repoRoot, paths }),
   commitGitChanges: (repoRoot, message) => act('git.commit', { repoRoot, message }),
-  pushGitBranch: (repoRoot) => act('git.push', { repoRoot }),
-  fetchGitRemotes: (repoRoot) => act('git.fetch', { repoRoot }),
-  pullGitBranchWithStash: (repoRoot) => act('git.pullWithStash', { repoRoot }),
-  switchGitBranch: (repoRoot, branch) => act('git.switchBranch', { repoRoot, branch }),
+  pushGitBranch: (repoRoot, actionId) => act('git.push', { repoRoot, ...(actionId ? { actionId } : {}) }),
+  fetchGitRemotes: (repoRoot, actionId) => act('git.fetch', { repoRoot, ...(actionId ? { actionId } : {}) }),
+  pullGitBranchWithStash: (repoRoot, actionId) =>
+    act('git.pullWithStash', { repoRoot, ...(actionId ? { actionId } : {}) }),
+  stopGitAction: async (repoRoot, actionId) => (await act('git.stopAction', { repoRoot, actionId })).stopping,
+  getGitWorkingChats: async (repoRoot) => (await call('git.workingChats', { repoRoot })).chats,
+  switchGitBranch: (repoRoot, branch, create) =>
+    act('git.switchBranch', { repoRoot, branch, ...(create ? { create } : {}) }),
   mergeGitRef: (repoRoot, ref) => act('git.mergeRef', { repoRoot, ref }),
   rebaseGitBranch: (repoRoot, onto) => act('git.rebase', { repoRoot, onto }),
   cherryPickGitCommit: (repoRoot, commit) => act('git.cherryPick', { repoRoot, commit }),

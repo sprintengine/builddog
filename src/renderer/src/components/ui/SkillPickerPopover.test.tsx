@@ -67,6 +67,50 @@ test('the type-ahead carries no key legend and no count', async () => {
   composer.style.position = 'relative'
   host.append(composer)
   await act(async () => root.render(<InlineSkillPicker workspaceRoot={null} query="" onPick={onPick} />))
+  // The installed skill, and the row that opens the rest.
   expect(document.querySelectorAll('[data-skill-row]')).toHaveLength(2)
   expect(document.body.textContent).not.toMatch(/choose|esc dismiss|of \d+ skills/)
+})
+
+const rows = () => [...document.querySelectorAll<HTMLElement>('[data-skill-row]')].map((each) => each.dataset.skillRow)
+
+test('commands lead, and what could be installed waits until it is asked for', async () => {
+  machineWithSources()
+  const run = vi.fn()
+  const commands = [{ name: 'schedule', description: 'Run it later', run }]
+  const draw = (query: string) =>
+    act(async () =>
+      root.render(<InlineSkillPicker workspaceRoot={null} query={query} commands={commands} onPick={onPick} />),
+    )
+  await draw('')
+  expect(rows()).toEqual(['/schedule', 'teach', 'browse'])
+  await act(async () => document.querySelector<HTMLElement>('[data-skill-row="/schedule"]')!.click())
+  expect(run).toHaveBeenCalled()
+  await act(async () => document.querySelector<HTMLElement>('[data-skill-row="browse"]')!.click())
+  expect(rows()).toEqual(['/schedule', 'teach', 'grill-me'])
+})
+
+test('a name that only a source has is found, and nothing says that there are no skills while it is read', async () => {
+  machineWithSources()
+  const api = (window as unknown as { api: Record<string, unknown> }).api
+  const read = api.skillsGetScan as () => Promise<unknown>
+  let answer = () => {}
+  api.skillsGetScan = () => new Promise((resolve) => (answer = () => void read().then(resolve)))
+  api.workspaceSkillsList = async () => ({ ok: true, skills: [] })
+  const counts: number[] = []
+  await act(async () =>
+    root.render(
+      <InlineSkillPicker
+        workspaceRoot={null}
+        query="grill"
+        onPick={onPick}
+        onMatchCountChange={(count) => counts.push(count)}
+      />,
+    ),
+  )
+  expect(document.body.textContent).not.toMatch(/No skills/)
+  expect(counts).toEqual([])
+  await act(async () => answer())
+  expect(rows()).toEqual(['grill-me'])
+  expect(counts).toEqual([1])
 })

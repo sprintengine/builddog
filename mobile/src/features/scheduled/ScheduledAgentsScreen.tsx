@@ -1,16 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 
 import { BottomSheet } from "../../components/BottomSheet";
 import { Card, CardRow } from "../../components/Card";
 import { CircleButton } from "../../components/CircleButton";
-import { iconSize, PlusIcon, RemoteMachineGlyph } from "../../components/glyphs";
+import { ConfirmSheet } from "../../components/ConfirmSheet";
+import { CloseIcon, iconSize, PlayIcon, PlusIcon, RemoteMachineGlyph, ScheduleIcon } from "../../components/glyphs";
+import { haptics } from "../../components/haptics";
 import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
 import { SkeletonRows } from "../../components/Skeleton";
+import { CantReach, StateBlock } from "../../components/StateBlock";
 import { useToast } from "../../components/Toast";
 import { useNow } from "../../components/useNow";
+import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
 import type { MobileSession } from "../../api/types";
@@ -25,8 +29,11 @@ import {
   type ScheduledAgentsApi,
 } from "../../api/scheduledAgents";
 import { canReadWorkspaces } from "../conversations/conversationListLogic";
+import { rowActing, rowDone, scheduledView, type ActingRows } from "./scheduledView";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy } from "../../../../src/shared/copy";
+
+const words = copy.phone.scheduled.scheduledAgentsScreen;
 
 type DesktopSchedules = {
   session: MobileSession;
@@ -75,6 +82,19 @@ export function ScheduledAgentsScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [picked, setPicked] = useState<{ desktop: DesktopSchedules; agent: PhoneScheduledAgent } | null>(null);
+  // The one being asked about, kept while its question slides away.
+  const [closing, setClosing] = useState<{ desktop: DesktopSchedules; agent: PhoneScheduledAgent } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
+  // Each schedule is busy by itself: a run may take a minute to start, and the
+  // others can be paused or closed meanwhile.
+  const [acting, setActing] = useState<ActingRows<ScheduledAgentAction>>({});
+  const actingNow = useRef(acting);
+  const changeActing = (next: ActingRows<ScheduledAgentAction>) => {
+    actingNow.current = next;
+    setActing(next);
+  };
+  const handoff = useSheetHandoff();
 
   const load = useCallback(async () => {
     const answers = await Promise.all(apis.map(async ({ session, api }) => ({ session, result: await api.list() })));
@@ -120,40 +140,71 @@ export function ScheduledAgentsScreen({
   const withAgents = desktops.filter((desktop) => (desktop.read?.agents.length ?? 0) > 0);
   const count = withAgents.reduce((total, desktop) => total + (desktop.read?.agents.length ?? 0), 0);
   const oneDesktop = readable.length <= 1;
-  const unanswered = desktops.filter((desktop) => desktop.error && !desktop.read);
+  const view = scheduledView({
+    loading,
+    desktops: desktops.map((desktop) => ({
+      name: desktop.session.desktopName,
+      agents: desktop.read?.agents.length ?? null,
+      failed: desktop.error !== null,
+    })),
+  });
+  const canMake = readable.some(canOperateSchedules);
 
+  // Undefined where the schedule is busy already, which a second tap finds.
+  const actOn = async (target: { desktop: DesktopSchedules; agent: PhoneScheduledAgent }, action: ScheduledAgentAction) => {
+    const key = rowKey(target.desktop, target.agent);
+    const busy = rowActing(actingNow.current, key, action);
+    if (!busy) return undefined;
+    changeActing(busy);
+    haptics.tap();
+    try {
+      const result = await target.desktop.api.act(target.agent.id, action);
+      void load();
+      return result.ok ? null : (result.message ?? words.theDesktopRefusedIt);
+    } finally {
+      changeActing(rowDone(actingNow.current, key));
+    }
+  };
   const act = (action: ScheduledAgentAction) => {
     const target = picked;
     setPicked(null);
     if (!target) return;
-    void target.desktop.api.act(target.agent.id, action).then((result) => {
-      toast.show(
-        result.ok ? ACTION_DONE[action] : (result.message ?? copy.phone.scheduled.scheduledAgentsScreen.theDesktopRefusedIt),
-        result.ok ? "success" : "error",
-      );
-      void load();
+    void actOn(target, action).then((problem) => {
+      if (problem !== undefined) toast.show(problem ?? ACTION_DONE[action], problem ? "error" : "success");
     });
+  };
+  const close = async () => {
+    if (!closing) return;
+    setCloseError(null);
+    const problem = await actOn(closing, "delete");
+    if (problem === undefined) return;
+    if (problem) return setCloseError(problem);
+    setAsking(false);
+    toast.show(ACTION_DONE.delete, "success");
   };
 
   return (
     <ScreenFrame
       backLabel={copy.phone.scheduled.scheduledAgentsScreen.backToSettings}
-      count={count}
+      count={count > 0 ? count : undefined}
       onBack={onBack}
       title={copy.phone.scheduled.scheduledAgentsScreen.scheduled}
       trailing={
-        readable.some(canOperateSchedules) ? (
+        canMake ? (
           <CircleButton icon={<PlusIcon size={iconSize.md} />} label={copy.phone.scheduled.scheduledAgentsScreen.newScheduledAgent} onPress={onNew} />
         ) : undefined
       }
     >
       <ScrollView contentContainerStyle={contentStyle} refreshControl={refreshControl}>
-        {loading ? (
+        {view.show === "loading" ? (
           <SkeletonRows label={copy.phone.scheduled.scheduledAgentsScreen.readingTheDesktopsScheduledAgents} />
-        ) : withAgents.length === 0 ? (
-          <Card>
-            <Text style={styles.notice}>{copy.phone.scheduled.scheduledAgentsScreen.noScheduledAgentsYetEach}</Text>
-          </Card>
+        ) : view.show === "none" ? (
+          <StateBlock
+            action={canMake ? { label: words.newScheduledAgent, onPress: onNew } : null}
+            body={canMake ? words.noneBody : words.noneBodyNoNew}
+            icon={<ScheduleIcon size={iconSize.md} tone="textMuted" />}
+            title={words.noneTitle}
+          />
         ) : (
           withAgents.map((desktop) => (
             <View key={desktop.session.deviceId} style={styles.group}>
@@ -169,17 +220,20 @@ export function ScheduledAgentsScreen({
                 {desktop.read!.agents.map((agent, index) => {
                   const pausedAll = desktop.read!.pausedAll !== null;
                   const next = agent.paused || pausedAll ? copy.phone.scheduled.scheduledAgentsScreen.paused : nextRunWords(agent.nextRunAt, now);
+                  const busy = acting[rowKey(desktop, agent)] ?? null;
                   const operable = canOperateSchedules(desktop.session);
                   return (
                     <CardRow
-                      accessibilityHint={operable ? copy.phone.scheduled.scheduledAgentsScreen.runNowPauseResumeOr : undefined}
+                      accessibilityHint={operable && !busy ? copy.phone.scheduled.scheduledAgentsScreen.runNowPauseResumeOr : undefined}
                       accessibilityLabel={copy.phone.scheduled.scheduledAgentsScreen.in(agent.title, agent.projectName, scheduleStatusLine(agent, pausedAll))}
                       first={index === 0}
                       key={agent.id}
+                      // Room for why the last run failed.
+                      metaNumberOfLines={3}
                       meta={`${agent.projectName} · ${scheduleStatusLine(agent, pausedAll)}`}
-                      onPress={operable ? () => setPicked({ desktop, agent }) : undefined}
+                      onPress={operable && !busy ? () => setPicked({ desktop, agent }) : undefined}
                       title={agent.title}
-                      trailing={next ?? undefined}
+                      trailing={busy ? (busy === "run" ? words.startingIt : words.saving) : (next ?? undefined)}
                     />
                   );
                 })}
@@ -187,28 +241,47 @@ export function ScheduledAgentsScreen({
             </View>
           ))
         )}
-        {unanswered.map((desktop) => (
-          <Text key={desktop.session.deviceId} style={styles.footnote}>
-            {desktop.session.desktopName}: {desktop.error}
-          </Text>
-        ))}
+        {view.unreachable.length > 0 ? <CantReach names={view.unreachable} onRetry={refresh} retrying={refreshing} /> : null}
       </ScrollView>
-      <BottomSheet onClose={() => setPicked(null)} title={picked?.agent.title ?? copy.phone.scheduled.scheduledAgentsScreen.scheduledAgent} visible={picked !== null}>
+      <BottomSheet onClose={() => setPicked(null)} onDismiss={handoff.onDismiss} title={picked?.agent.title ?? copy.phone.scheduled.scheduledAgentsScreen.scheduledAgent} visible={picked !== null}>
         {picked ? (
           <View style={styles.sheet}>
-            <SheetOption label={copy.phone.scheduled.scheduledAgentsScreen.runNow} onPress={() => act("run")} />
+            <SheetOption icon={<PlayIcon size={iconSize.sm} />} label={words.runNow} onPress={() => act("run")} sub={words.runNowSub} />
             {picked.agent.paused ? (
-              <SheetOption label={copy.phone.scheduled.scheduledAgentsScreen.resumeSchedule} onPress={() => act("resume")} />
+              <SheetOption icon={<ScheduleIcon size={iconSize.sm} />} label={copy.phone.scheduled.scheduledAgentsScreen.resumeSchedule} onPress={() => act("resume")} />
             ) : (
-              <SheetOption label={copy.phone.scheduled.scheduledAgentsScreen.pauseSchedule} onPress={() => act("pause")} />
+              <SheetOption icon={<ScheduleIcon size={iconSize.sm} />} label={copy.phone.scheduled.scheduledAgentsScreen.pauseSchedule} onPress={() => act("pause")} />
             )}
-            <SheetOption label={copy.phone.scheduled.scheduledAgentsScreen.closeSchedule} onPress={() => act("delete")} sub={copy.phone.scheduled.scheduledAgentsScreen.closeScheduleKeepsChats} />
+            <SheetOption
+              danger
+              icon={<CloseIcon size={iconSize.sm} />}
+              label={words.closeSchedule}
+              onPress={() => {
+                setClosing(picked);
+                setCloseError(null);
+                setPicked(null);
+                handoff.after(() => setAsking(true));
+              }}
+            />
           </View>
         ) : null}
       </BottomSheet>
+      <ConfirmSheet
+        body={words.closeScheduleKeepsChats}
+        busy={closing !== null && acting[rowKey(closing.desktop, closing.agent)] === "delete"}
+        busyLabel={words.closing}
+        confirm={words.closeSchedule}
+        error={closeError}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => void close()}
+        title={words.closeQuestion(closing?.agent.title ?? "")}
+        visible={asking}
+      />
     </ScreenFrame>
   );
 }
+
+const rowKey = (desktop: DesktopSchedules, agent: PhoneScheduledAgent) => `${desktop.session.deviceId}/${agent.id}`;
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
@@ -226,18 +299,6 @@ const createStyles = ({ colors }: Theme) =>
       ...typography.meta,
       fontWeight: fontWeight.medium,
       color: colors.textMuted,
-    },
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      paddingVertical: space.sm,
-      textAlign: "center",
-    },
-    footnote: {
-      ...typography.meta,
-      color: colors.textSubtle,
-      paddingTop: space.sm,
-      textAlign: "center",
     },
     sheet: {
       gap: space.xs,

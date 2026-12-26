@@ -1,32 +1,10 @@
-import { useMemo, useRef } from 'react'
-
 import type { CliInstallResult, CliUpdateCommand } from '../../../../shared/electron-api'
 import { copy } from '../../../../shared/copy'
 import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
-import { CopyGlyphButton, InlineNotice, OutlineButton, Spinner } from '../ui'
-import { FOCUS_RING_CLASS } from '../ui/tokens'
+import { InlineNotice, OutlineButton, Spinner } from '../ui'
 import { presentAgentFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
 import { cliUpdateFailureSentence } from '../../../../shared/cli-update-failure'
-import { createCliOutputLatestLineReader, type CliOutputLatestLineReader } from '../workspace/manager/cliUpdateProgress'
-
-/** The row holds more than a toast: one line, up to this long. */
-const STATUS_LINE_MAX_CHARS = 200
-
-/**
- * The newest line a growing log has printed, read only from where it was last
- * read: a log that grows by a chunk is not parsed again from its start.
- */
-function useLatestOutputLine(log: string): string {
-  const reader = useRef<{ read: CliOutputLatestLineReader; length: number } | null>(null)
-  return useMemo(() => {
-    if (!reader.current || log.length < reader.current.length) {
-      reader.current = { read: createCliOutputLatestLineReader(STATUS_LINE_MAX_CHARS), length: 0 }
-    }
-    const fresh = log.slice(reader.current.length)
-    reader.current.length = log.length
-    return fresh ? reader.current.read.push(fresh) : reader.current.read.latest()
-  }, [log])
-}
+import { LogDetails, RunYourself, useLatestOutputLine } from './cliRunParts'
 
 /** One CLI's Update on one machine, as Settings keeps it. */
 export type CliUpdateRun = {
@@ -78,7 +56,9 @@ export function CliUpdatePanel({ displayName, latestVersion, updateCommand, run,
         >
           {status ?? words.starting}
         </div>
-        <LogDetails label={words.updateOutput(displayName)} text={plainLog} />
+        <div className="pl-6">
+          <LogDetails label={words.updateOutput(displayName)} text={plainLog} />
+        </div>
       </div>
     )
   }
@@ -157,34 +137,4 @@ function failureSentence(displayName: string, run: CliUpdateRun | undefined, pla
   if (result?.outcome === 'unchanged') return result.error ?? words.didNotFinish
   if (plainLog.trim() && result?.exitCode !== undefined) return words.commandStopped
   return result?.error ?? words.didNotFinish
-}
-
-function RunYourself({ command, label }: { command: string; label: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-1.5">
-      <code className="min-w-0 flex-1 truncate rounded-xs bg-[color:var(--bg-app)] px-2 py-1 font-mono text-meta text-[color:var(--text-default)]">
-        {command}
-      </code>
-      <CopyGlyphButton text={command} label={label} size="xs" />
-    </div>
-  )
-}
-
-function LogDetails({ label, text }: { label: string; text: string }) {
-  if (!text.trim()) return null
-  return (
-    <details className="pl-6">
-      <summary
-        className={`cursor-pointer select-none text-meta text-[color:var(--text-muted)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
-      >
-        {copy.ui.inlineNotice.showDetails}
-      </summary>
-      <pre
-        aria-label={label}
-        className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] bg-[color:var(--bg-app)] px-2.5 py-1.5 font-mono text-meta leading-[1.5] text-[color:var(--text-muted)]"
-      >
-        {text}
-      </pre>
-    </details>
-  )
 }

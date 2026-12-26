@@ -4,19 +4,19 @@ The keyboard-shortcut hint: each key a real `<kbd>` capsule, joined by a
 quiet separator. Extracted from the shipped `KbdChord` primitive
 (`src/renderer/src/components/ui/KbdChord.tsx`).
 
-It *describes* a shortcut, it never *invokes* one — the control the chord
+It _describes_ a shortcut, it never _invokes_ one — the control the chord
 labels owns the actual handler. Purely presentational, and the one place in
 the product exempt from sentence case: keys render as keys ("⌘", "Shift",
 "K").
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Chord | `.ds-kbd-chord` | yes — `role="img"` with an `aria-label` naming the chord |
-| Key | `.ds-kbd-chord-key` | yes — a real `<kbd>`: mono `font.size.micro`, `bg.surface-raised`, `border.subtle` hairline, `radius.chip` |
-| Separator | `.ds-kbd-chord-sep` | between keys — a `+` in `text.disabled`, `aria-hidden` |
-| Sequence word | `.ds-kbd-chord-then` | between strokes of a multi-stroke chord — the word "then", `aria-hidden` |
+| Part          | Class                | Required                                                                                                   |
+| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Chord         | `.ds-kbd-chord`      | yes — `role="img"` with an `aria-label` naming the chord                                                   |
+| Key           | `.ds-kbd-chord-key`  | yes — a real `<kbd>`: mono `font.size.micro`, `bg.surface-raised`, `border.subtle` hairline, `radius.chip` |
+| Separator     | `.ds-kbd-chord-sep`  | between keys — a `+` in `text.disabled`, `aria-hidden`                                                     |
+| Sequence word | `.ds-kbd-chord-then` | between strokes of a multi-stroke chord — the word "then", `aria-hidden`                                   |
 
 The capsule is a 16px-tall micro-type chip — glyph scale, deliberately below
 the 24px hit-target floor, because it is not a target. Anything this small

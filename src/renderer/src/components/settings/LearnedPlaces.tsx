@@ -5,13 +5,15 @@ import { copy } from '../../../../shared/copy'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import type { MachineKind } from '../../../../shared/machine-identity'
 import { addedByWords, placeSentence, placeViews, type PlaceView } from '../../../../shared/place-states'
-import { errorMessage } from '../../../../shared/errors'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { useSharedPlaces } from '../../hooks/useSharedPlaces'
 import { windowPolicyAllows } from '../../studio/policyFeatures'
 import { writePlaceRecord } from '../../studio/sharedPlaces'
-import { GhostButton, MachineKindGlyph, ProviderRow, ProviderStateId, WorkingMark } from '../ui'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
+import { logFailure, plainError, type PlainError } from '../../utils/plainError'
+import { confirmAction } from '../actions/confirmAction'
+import { CopyGlyphButton, MachineKindGlyph, OverflowMenu, ProviderRow, ProviderStateId, WorkingMark } from '../ui'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useTailnetPresence } from '../workspace/topbar/useTailnetPresence'
 
@@ -59,9 +61,20 @@ export function usePlaceViews(environments: readonly EnvironmentEntry[]): {
   return { views, addedByOf }
 }
 
-/** Forget a place on every device of the owner: the window's server writes the record and tells the other machines. */
+/**
+ * Forget a place on every device of the owner: the window's server writes the
+ * record and tells the other machines. It asks first, because the place goes
+ * from all of them and has to be added again to come back.
+ */
 export function forgetPlace(place: SharedPlace): void {
-  void writePlaceRecord('forget', place.id).catch(() => undefined)
+  void confirmAction({
+    title: words.forgetTitle(place.name),
+    body: words.forgetBody,
+    confirmLabel: words.forget,
+    pendingLabel: words.forgetting,
+    failed: words.couldNotForget(place.name),
+    act: () => writePlaceRecord('forget', place.id),
+  })
 }
 
 /** The glyph for a kind of place. */
@@ -78,7 +91,7 @@ export function placeGlyph(place: SharedPlace): MachineKind {
   }
 }
 
-type Screen = { place: Extract<SharedPlace, { kind: 'ssh' }>; reason: string; canRetry: boolean }
+type Screen = { place: Extract<SharedPlace, { kind: 'ssh' }>; reason: PlainError; canRetry: boolean }
 
 /**
  * Opening a learned SSH machine: the places being opened now, the way to open
@@ -105,16 +118,21 @@ export function useOpenLearnedPlace(): {
     setScreen(null)
     // SSH machines are main's, so a browser tab has no way in, and the screen says so at once.
     if (window.api?.containersEnabled !== true) {
-      setScreen({ place, reason: words.onlyInTheDesktopApp, canRetry: false })
+      setScreen({ place, reason: { text: words.onlyInTheDesktopApp }, canRetry: false })
       return
     }
     mark(place.id, true)
+    const refuse = (error: unknown, canRetry: boolean) => {
+      const reason = plainError(error)
+      logFailure(words.couldNotOpen(place.name), reason)
+      setScreen({ place, reason, canRetry })
+    }
     void window.api
       .sshEnvironmentOpenLearned({ id: place.id, name: place.name, ssh: place.ssh })
       .then((opened) => {
-        if (!opened.ok) setScreen({ place, reason: opened.reason, canRetry: windowPolicyAllows('sshMachines') })
+        if (!opened.ok) refuse(opened.reason, windowPolicyAllows('sshMachines'))
       })
-      .catch((error: unknown) => setScreen({ place, reason: errorMessage(error), canRetry: true }))
+      .catch((error: unknown) => refuse(error, true))
       .finally(() => mark(place.id, false))
   }, [])
   return {
@@ -131,6 +149,16 @@ export function useOpenLearnedPlace(): {
   }
 }
 
+/**
+ * The command that opens a machine by hand. `ssh` takes a port as `-p`, and
+ * reads `user@host:2222` as the name of a host.
+ */
+export function sshCommand(destination: string): string {
+  const port = /^([^:]+):(\d+)$/u.exec(destination)
+  // not-copy: the command that the person runs, made of their own destination
+  return port ? `ssh -p ${port[2]} ${port[1]}` : `ssh ${destination}`
+}
+
 /** Why this computer could not open an SSH machine that another machine shares, and what to set up. */
 function LearnedSshScreen({
   screen,
@@ -142,20 +170,25 @@ function LearnedSshScreen({
   onTryAgain: (() => void) | null
 }): React.JSX.Element {
   const titleId = useId()
-  // not-copy: the command that the person runs, made of their own destination
-  const command = `ssh ${screen.place.ssh}`
+  const command = sshCommand(screen.place.ssh)
   return (
     <Modal open onClose={onClose} labelledBy={titleId} size="confirm">
-      <ModalHeader title={screen.place.name} titleId={titleId} onClose={onClose} />
+      <ModalHeader title={words.couldNotOpen(screen.place.name)} titleId={titleId} onClose={onClose} />
       <ModalBody className="space-y-3">
-        <p className="text-body leading-5 text-[color:var(--text-default)]">{screen.reason}</p>
+        <p className="text-body leading-5 text-[color:var(--text-default)]">{screen.reason.text}</p>
         {onTryAgain ? (
           <p className="text-body leading-5 text-[color:var(--text-muted)]">
-            {words.whatToSetUp(<ProviderStateId key="command">{command}</ProviderStateId>)}
+            {words.whatToSetUp(<ProviderStateId key="command">{command}</ProviderStateId>)}{' '}
+            <CopyGlyphButton text={command} label={words.copyTheCommand} size="xs" className="align-middle" />
           </p>
         ) : null}
       </ModalBody>
       <ModalFooter>
+        {screen.reason.detail ? (
+          <ModalButton type="button" onClick={() => void copyToClipboardWithToast(screen.reason.detail ?? '')}>
+            {words.copyDetails}
+          </ModalButton>
+        ) : null}
         <ModalButton type="button" onClick={onClose}>
           {words.close}
         </ModalButton>
@@ -212,9 +245,20 @@ export function LearnedPlaceRows({
               {...(onForget
                 ? {
                     actions: (
-                      <GhostButton size="xs" tone="danger" disabled={busy} onClick={() => onForget(view.place)}>
-                        {words.forget}
-                      </GhostButton>
+                      // In the More menu, where every machine's Forget is.
+                      <OverflowMenu
+                        ariaLabel={copy.settings.machinesSettingsTab.moreFor(view.place.name)}
+                        triggerTooltip={copy.settings.machinesSettingsTab.more}
+                        items={[
+                          {
+                            id: 'forget',
+                            label: words.forget,
+                            destructive: true,
+                            disabled: busy,
+                            onSelect: () => onForget(view.place),
+                          },
+                        ]}
+                      />
                     ),
                   }
                 : {})}

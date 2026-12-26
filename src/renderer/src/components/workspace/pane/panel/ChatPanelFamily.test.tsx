@@ -555,7 +555,7 @@ test('a chat on a paired machine lists the sub-agents that machine names, live, 
     const text = tab.panel().textContent ?? ''
     expect(text).toContain('Cursor · grok-4.7')
     expect(text).toContain('Read-only')
-    expect(text).toContain('Waiting on you')
+    expect(text).toContain('Needs you')
     expect(text).toContain('Find the router')
     expect(tab.names()[0], 'a sub-agent waiting on the person is at the top').toBe('Cursor · grok-4.7')
     expect(tab.row('Cursor')!.querySelector('svg')).not.toBeNull()
@@ -564,7 +564,7 @@ test('a chat on a paired machine lists the sub-agents that machine names, live, 
     await tab.act(() => pause(50))
     const moved = tab.panel().textContent ?? ''
     expect(moved).toContain('Failed after 10s')
-    expect(moved).not.toContain('Waiting on you')
+    expect(moved).not.toContain('Needs you')
   } finally {
     chat.close()
     await tab.unmount()

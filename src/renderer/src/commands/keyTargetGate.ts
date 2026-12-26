@@ -1,4 +1,5 @@
 import { isEditableTarget, isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../utils/keyboard'
+import { getCommandDefinition } from './commandRegistry'
 import type { KeybindingPlatform } from './keybindings'
 
 // Duck-typed, like `isTerminalKeyTarget`, so it reads a bare target.
@@ -174,4 +175,39 @@ export function shellTakesChordFrom(
     return platform === 'darwin' || !isGlobalShortcutSuppressedTarget(target)
   }
   return true
+}
+
+/**
+ * Whether the press goes to a shortcut that is being recorded. The recorder
+ * has to hear every key, and first of all the ones that a command holds: with
+ * ⌘K taken here, recording it opened the palette instead.
+ */
+export function isShortcutRecorderTarget(target: EventTarget | null | undefined): boolean {
+  return target instanceof Element && target.closest('[data-records-keys]') !== null
+}
+
+/**
+ * What the shell does with a press that matched a command: runs it, leaves the
+ * key to the surface it was pressed in, or swallows it.
+ *
+ * A held key repeats, and a repeat is not another ask: holding ⌘⇧S a moment
+ * too long would settle a chat and bring it back, and ⌘W would close the next
+ * tab too. A repeat is swallowed, so that nothing else takes it either, unless
+ * the command is one that steps. A key that a composer resolves itself goes on
+ * to it, repeats and all.
+ *
+ * While a dialog waits for an answer (`asking`) every match is swallowed: ⌘W
+ * under "Delete this chat?" would close the tab behind the question.
+ */
+export function shellAnswerTo(
+  commandId: string,
+  event: GatedPress & { target?: EventTarget | null; repeat?: boolean },
+  platform: KeybindingPlatform,
+  asking: boolean,
+): 'run' | 'leave' | 'swallow' {
+  if (!shellTakesChordFrom(commandId, event.target, platform, event)) return 'leave'
+  if (asking) return 'swallow'
+  const command = getCommandDefinition(commandId)
+  if (event.repeat && !command?.allowRepeat && command?.handledBy !== 'composer') return 'swallow'
+  return 'run'
 }

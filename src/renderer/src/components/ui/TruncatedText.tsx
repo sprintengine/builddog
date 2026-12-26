@@ -121,7 +121,8 @@ export function TruncatedText({
     // Single-line owns the `truncate` idiom; multi-line leaves clamping to the
     // caller's `line-clamp-N` class so the line count stays explicit at the site.
     className: [multiline ? null : 'truncate', className].filter(Boolean).join(' '),
-    ...(marquee ? { 'data-marquee-text': '' } : {}),
+    // A title is a person's own words, in whichever direction they run.
+    ...(marquee ? { 'data-marquee-text': '', dir: 'auto' } : {}),
     children: text,
   }) as React.ReactElement<TooltipChildProps>
 

@@ -182,7 +182,7 @@ export function PreviewTab({ active }: { active: boolean }): React.JSX.Element {
           </IconButton>
         )}
       </div>
-      {error ? <InlineNotice tone="error" title={error} className="m-2" /> : null}
+      {error ? <InlineNotice noAction="control-beside" tone="error" title={error} className="m-2" /> : null}
       {src ? (
         <iframe
           key={frameKey}

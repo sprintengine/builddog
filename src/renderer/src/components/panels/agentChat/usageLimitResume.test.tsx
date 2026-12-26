@@ -142,8 +142,8 @@ test('a resume the chat refused says why, with Retry, even after the limit has r
     true,
   )
   expect(row.textContent).toMatch(/^Couldn't resume: the chat has no folder on this machine\./)
-  expect(buttons(row)).toEqual(['Retry', 'Dismiss'])
-  await click(row, 'Retry')
+  expect(buttons(row)).toEqual(['Try again', 'Dismiss'])
+  await click(row, 'Try again')
   expect(acts).toEqual([['retry', undefined]])
 })
 

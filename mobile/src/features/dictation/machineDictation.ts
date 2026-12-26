@@ -79,7 +79,7 @@ export type MachineDictationDeps = {
   /** A problem said in a toast. */
   toast(problem: { title: string; message?: string; tone: "warn" | "error" }): void;
   /** A problem said on the composer's own line, as the phone's recogniser says its own. */
-  line(message: string, tone: "quiet" | "error"): void;
+  line(message: string, tone: "quiet" | "error", needsSettings?: boolean): void;
   now(): number;
   setTimeout(run: () => void, ms: number): unknown;
   clearTimeout(timer: unknown): void;
@@ -246,7 +246,7 @@ export function createMachineDictation(deps: MachineDictationDeps) {
     const allowed = await deps.recorder.allow().catch(() => false);
     if (run !== attempt) return;
     if (!allowed) {
-      deps.line(copy.phone.dictation.dictationLogic.allowTheMicrophone, "error");
+      deps.line(copy.phone.dictation.dictationLogic.allowTheMicrophone, "error", true);
       abandon();
       return;
     }

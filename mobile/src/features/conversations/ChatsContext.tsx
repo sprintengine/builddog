@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Linking } from "react-native";
 
+import type { SaidPlace } from "./chatSaidSearch";
 import { createChatLifecycleApi, type ChatChange, type ChatLifecycleApi } from "../../api/chatLifecycle";
 import { chatOffersNow, useChatOffersOf, type PhoneChatOffers } from "../../api/chatOffers";
 import { createDesktopConversationsApi, watchDesktopChatList, type ConversationApi } from "../../api/desktopConversations";
@@ -226,6 +227,8 @@ export interface ChatsValue {
    * in a toast. Only for a row that is `settleable`.
    */
   changeChat: (row: ChatListRow, change: ChatChange) => Promise<boolean>;
+  /** The machines whose chats can be searched for what was said in them: each that has said it can, since the app started. */
+  saidPlaces: readonly SaidPlace[];
   /**
    * Tells the chat's desktop the chat is on screen, when a stamp is due
    * (`visitStampDue`): `turnEndedAt` is when this phone last saw a turn end
@@ -423,6 +426,14 @@ export function ChatsProvider({
       const client = chatClients.find((entry) => entry.session.deviceId === deviceId);
       return client && offersOf(client.session).manage ? client.lifecycle : null;
     },
+    [chatClients, offersOf],
+  );
+
+  const saidPlaces = useMemo<SaidPlace[]>(
+    () =>
+      chatClients
+        .filter((client) => offersOf(client.session).searchChats)
+        .map(({ session, lifecycle }) => ({ deviceId: session.deviceId, search: (query) => lifecycle.searchChats(query) })),
     [chatClients, offersOf],
   );
 
@@ -1289,6 +1300,7 @@ export function ChatsProvider({
       keepTransferredChat,
       transferPlaceName,
       changeChat,
+      saidPlaces,
       visitChat,
       chatGrouping,
       setChatGrouping,
@@ -1327,6 +1339,7 @@ export function ChatsProvider({
       transferPlaceName,
       moveChat,
       changeChat,
+      saidPlaces,
       visitChat,
       chatGrouping,
       setChatGrouping,

@@ -12,9 +12,12 @@ import {
   MenuOption,
   Input,
   IconButton,
-  SplitButton,
+  OverflowMenu,
+  type OverflowMenuItem,
+  PrimaryButton,
   InlineNotice,
 } from '../../ui'
+import { Chevron } from '../../ui/Disclosure'
 import { CheckboxBox, RadioMark } from '../../ui/Checkbox'
 import { type TranscriptEntry } from './conversationProjection'
 import { toolObject } from './conversationTimeline'
@@ -22,9 +25,13 @@ import { ConversationFileLink, ConversationMarkdown } from './conversationLinks'
 import { InlineDiff } from '../../ui/InlineDiff'
 import { InlineMarkdown, plainInlineText } from './toolRows/InlineMarkdown'
 import { withoutNoNewlineMarkers } from './toolRows/ToolRow'
+import { presentedToolKind, presentToolItem } from '../../../../../shared/conversation/presentation'
+import { attachedFileName } from '../../../utils/attachedFiles'
 import { deriveEditHunks } from '../../../../../shared/conversation/editHunks'
+import { summarizeToolInput, toolInputText } from '../../../../../shared/conversation/approvalSummary'
 import { asRecord } from '../../../../../shared/records'
 import { useConversationTransport } from './conversationTransport'
+import { dropQuestionDraft, keepQuestionDraft, questionDraftKey, questionDraftOf } from './questionDrafts'
 import { OpenPlanButton, planIsLong, usePlanOpener } from './planCard'
 import type { ConversationApprovalDecision, ConversationQuestion } from '../../../../../shared/conversation-runtime'
 import type { CliPermissionPreset } from '../../../../../shared/cli-permission-preset'
@@ -34,6 +41,7 @@ import {
   approvalRuleCandidate,
   isPathWithinApprovalRoot,
 } from '../../../../../shared/conversation/approvalRules'
+import { isImeKey } from '../../../utils/imeKey'
 import { useClientToolOrigin } from '../../../studio/clientTools'
 import { copy } from '../../../../../shared/copy'
 
@@ -176,7 +184,19 @@ function ArrivalAnnouncement({ text }: { text: string }) {
 // A card's keys: Enter answers yes, Escape no, and `others` are the card's own.
 function cardKeys(busy: boolean, accept: () => void, refuse: () => void, others: Record<string, () => void> = {}) {
   return (event: React.KeyboardEvent): void => {
-    if (busy || event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (busy || event.defaultPrevented || isImeKey(event)) return
+    // The card's menu is drawn outside it, but React hands its keys to the card
+    // too, ahead of the menu's own handler: Escape there closes the menu, and
+    // must not refuse the request as well.
+    const menuOpen = event.currentTarget.querySelector('[aria-haspopup="menu"][aria-expanded="true"]') !== null
+    if (menuOpen || !event.currentTarget.contains(event.target as Node)) return
+    // A held key answers once: a repeat would press a button again, or answer
+    // the card that comes after this one. The arrows may be held to keep moving.
+    const answers = event.key === 'Enter' || event.key === 'Escape' || (event.key in others && /^\d$/.test(event.key))
+    if (event.repeat && answers) {
+      event.preventDefault()
+      return
+    }
     // Buttons own Enter themselves; the card shortcut is only for its empty
     // focus target, so Deny or a menu trigger can never bubble into approval.
     if (event.key === 'Enter' && event.target !== event.currentTarget) return
@@ -196,6 +216,8 @@ const DOCK_TONE_STATE = { warn: 'needs_input', error: 'failed', accent: 'in_prog
 function DockShell({
   tone,
   eyebrow,
+  heading,
+  from,
   actions,
   onKeyDown,
   containerRef,
@@ -204,16 +226,18 @@ function DockShell({
   children,
 }: {
   tone: 'warn' | 'error' | 'accent'
-  eyebrow: string
+  /** The small line that names the kind of request; or `heading`, the request itself as a question. */
+  eyebrow?: string
+  heading?: string
+  /** Said after the heading, quieter: what the request comes from. */
+  from?: string | null
   /**
    * The dock's buttons, in reading order with the affirmative one last. A dock
-   * offers a two-button choice, and the two are never the same button twice:
-   * the composer's Send holds this view's one `PrimaryButton` (audit ruling 9),
-   * so the affirmative here is the `OutlineButton` — the spec's "ghost reads
-   * too weak to be found, but this is not the view's primary" — and its
-   * counterpart drops a step to `GhostButton`. One rung of the button ramp
-   * apart, no second accent fill: the emphasis comes from the difference, which
-   * is what two identical neutrals could never carry.
+   * offers a two-button choice, and the two are never the same button twice.
+   * While the agent waits, the answer is the view's one primary: the composer
+   * under it is empty, so its Send is not lit, and the yes is a
+   * `PrimaryButton`. Its counterpart is a `GhostButton`, and any other way to
+   * say yes an `OutlineButton` between them.
    */
   actions: React.ReactNode
   onKeyDown?: (event: React.KeyboardEvent) => void
@@ -238,7 +262,14 @@ function DockShell({
             glyph would announce the state twice. Waiting on you is a ring with
             "!", never a dot. */}
         <LifecycleGlyph state={DOCK_TONE_STATE[tone]} live={false} />
-        <span className="text-micro font-medium tracking-normal text-[color:var(--text-subtle)]">{eyebrow}</span>
+        {heading ? (
+          <span className="min-w-0 text-body font-semibold text-[color:var(--text-strong)] [overflow-wrap:anywhere]">
+            {heading}
+            {from ? <span className="font-normal text-[color:var(--text-muted)]"> · {from}</span> : null}
+          </span>
+        ) : (
+          <span className="text-micro font-medium tracking-normal text-[color:var(--text-subtle)]">{eyebrow}</span>
+        )}
       </div>
       {children}
       {/* No row of key hints (owner ruling 2026-10-01): the keys still work —
@@ -253,26 +284,90 @@ function DockShell({
   )
 }
 
-// Humanize the tool behind a permission request for the eyebrow.
-function permissionActionLabel(action?: string): string {
-  switch (action) {
-    case 'Bash':
-      return copy.panels.agentChat.pendingDock.runCommand
-    case 'Edit':
-    case 'MultiEdit':
-    case 'NotebookEdit':
-      return copy.panels.agentChat.pendingDock.editFile
-    case 'Write':
-      return copy.panels.agentChat.pendingDock.writeFile
-    case 'Read':
-      return copy.panels.agentChat.pendingDock.readFile
-    case 'WebFetch':
-      return copy.panels.agentChat.pendingDock.fetchURL
-    case 'WebSearch':
-      return copy.panels.agentChat.pendingDock.webSearch
-    default:
-      return action ?? copy.panels.agentChat.pendingDock.toolRequest
+/** What a permission request asks, as the question the card puts: "Run this command?", "Edit parser.ts?". */
+export function permissionQuestion(entry: Pick<ApprovalEntry, 'action' | 'input' | 'toolKind'>): string {
+  const words = copy.panels.agentChat.pendingDock
+  const input = asRecord(entry.input)
+  const name = entry.action ?? ''
+  const path = [input?.file_path, input?.path, input?.filePath, input?.notebook_path].find(
+    (value): value is string => typeof value === 'string' && value !== '',
+  )
+  const file = path ? attachedFileName(path) : null
+  // An MCP server's tool is named even where its input is a command: that
+  // command may run on another host, and is not this chat's shell.
+  const named = presentedToolKind({ name })
+  const isMcp = named === 'mcp' || entry.toolKind === 'mcp'
+  switch (isMcp ? 'mcp' : typeof input?.command === 'string' ? 'command' : named) {
+    case 'command':
+      return words.runThisCommand
+    case 'file_read':
+      return words.readIt(file)
+    case 'file_edit':
+      return words.editIt(file)
+    case 'file_write':
+      return words.writeIt(file)
+    case 'web':
+      return name === 'WebSearch' ? words.searchTheWeb : words.openThisPage
+    case 'mcp':
+      if (named === 'mcp') return words.useIt(presentToolItem({ name }).title)
   }
+  // Anything else is named as the agent names it: a tool ("Glob"), or what it
+  // would do in words ("Use Linear").
+  if (!name.trim()) return words.allowThis
+  return /\s/.test(name.trim()) ? words.doIt(name.trim()) : words.useIt(name.trim())
+}
+
+/**
+ * What a request asks for, whole and as it was written: a path or a command
+ * read as Markdown, or cut short, would name something else.
+ */
+export function requestedText(entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary'>): string {
+  const action = entry.action ?? ''
+  const input = asRecord(entry.input)
+  if (!action || !input) return entry.summary
+  const whole = toolInputText(action, input)
+  if (entry.summary === summarizeToolInput(action, input)) return whole
+  // An agent that words its request itself is quoted. One that only names its
+  // tool leaves what the tool is given to be said.
+  if (entry.summary !== action) return entry.summary
+  return action.includes(whole.slice(action.length + 2)) ? action : whole
+}
+
+/** A settled request's record: the tool, and what it was asked to do. */
+export function settledRequestText(entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary' | 'requestKind'>): string {
+  if (entry.requestKind === 'question') return entry.summary
+  const action = entry.action ?? ''
+  const input = asRecord(entry.input)
+  const command = typeof input?.command === 'string' ? input.command.trim() : ''
+  const paths = [...new Set(deriveEditHunks(entry.input).map((edit) => edit.path))].join(', ')
+  const asked = command || paths
+  const said = requestedText(entry)
+  if (!action || said.startsWith(`${action}: `)) return said
+  if (asked) return action.includes(asked) ? action : `${action}: ${asked}`
+  return said.includes(action) ? said : `${action}: ${said}`
+}
+
+/** Why the agent asks, in its own words, where it said so beside what it asks for. */
+export function permissionReason(
+  entry: Pick<ApprovalEntry, 'action' | 'input' | 'summary'>,
+  command: string,
+): string | null {
+  const input = asRecord(entry.input)
+  const said = [input?.description, input?.reason, input?.justification].find(
+    (value): value is string => typeof value === 'string' && value.trim() !== '',
+  )
+  if (said) return said.trim()
+  // Codex puts its reason in the summary. Every other summary there names the
+  // tool, or is the command again, and with neither a command nor an edit to
+  // show the card prints the summary itself.
+  const action = entry.action ?? ''
+  if (!command && deriveEditHunks(entry.input).length === 0) return null
+  if (entry.summary === action || entry.summary.startsWith(`${action}: `)) return null
+  const summary = plainInlineText(entry.summary).trim()
+  // One that was cut is the command cut short, not a reason.
+  if (!summary || summary.endsWith('…') || !/\s/.test(summary)) return null
+  const first = (command.trim().split('\n', 1)[0] ?? '').slice(0, 40)
+  return first && (summary.includes(first) || entry.summary.includes(first)) ? null : summary
 }
 
 export const ConversationPendingDock = React.memo(function ConversationPendingDock({
@@ -286,6 +381,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   inSight,
   selectedId: heldSelectedId,
   onSelect,
+  chat,
 }: {
   pendingApprovals: ApprovalEntry[]
   workspaceRoot?: string
@@ -304,6 +400,8 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   /** The request that the person paged to, held by a view that acts on it too; without it the dock holds its own. */
   selectedId?: string | null
   onSelect?: (requestId: string | null) => void
+  /** The chat that asks, for keeping a half-answered question (`ConversationQuestionCard`). */
+  chat?: string
 }) {
   const entries = orderedPendingRequests(pendingApprovals).filter(
     (entry) => !placement || askedInTranscript(entry) === (placement === 'transcript'),
@@ -354,6 +452,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
               busy={busy}
               active={index === selectedIndex}
               inTranscript={placement === 'transcript'}
+              {...(chat ? { chat } : {})}
               {...(inSight ? { inSight } : {})}
             />
           ) : entry.requestKind === 'plan' ? (
@@ -378,7 +477,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
 export function TranscriptQuestions(
   props: Pick<
     React.ComponentProps<typeof ConversationPendingDock>,
-    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect'
+    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect' | 'chat'
   >,
 ) {
   return (
@@ -395,7 +494,7 @@ export function TranscriptQuestions(
 // for Bash, the summary otherwise) and WHERE (the workspace), not tool jargon.
 // Enter approves, Escape denies.
 //
-// "Allow once" is the primary; its menu holds the other routes to the same
+// "Allow once" is the primary; the menu beside it holds the other routes to the same
 // yes: remembering the grant, and allowing it while moving the whole chat to a
 // looser permission mode, for the person who is tired of being asked. Both are
 // alternatives rather than targets, so the primary never moves.
@@ -418,6 +517,10 @@ export function ConversationPermissionCard({
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const denyRef = useRef<HTMLButtonElement | null>(null)
+  const question = permissionQuestion(entry)
+  // Which answer is on its way, so that its own button says so.
+  const [answered, setAnswered] = useState<'allow' | 'deny' | null>(null)
+  const sent = busy ? answered : null
   const transport = useConversationTransport()
   const { permanentApprovals } = transport.capabilities
   // "Allow" on an app's tool is visibly an allow for that app.
@@ -426,7 +529,7 @@ export function ConversationPermissionCard({
     active,
     containerRef,
     () => (entry.defaultToNo ? denyRef.current : containerRef.current),
-    copy.panels.agentChat.pendingDock.permissionRequestShiftTabFrom(permissionActionLabel(entry.action)),
+    copy.panels.agentChat.pendingDock.permissionRequestShiftTabFrom(question),
   )
   // The folder a remembered rule is scoped to, for its words: the chat's
   // workspace, else the folder the request runs in, which is the one its
@@ -478,11 +581,15 @@ export function ConversationPermissionCard({
     : []
   // Headings only when both kinds are there: one run of rows needs no title.
   const grouped = rememberItems.length > 0 && switchItems.length > 0
-  const allowItems = [
-    ...rememberItems.map((item) => (grouped ? { ...item, group: copy.panels.agentChat.pendingDock.remember } : item)),
-    ...switchItems.map((item) =>
-      grouped ? { ...item, group: copy.panels.agentChat.pendingDock.changePermissions } : item,
-    ),
+  const allowItems: OverflowMenuItem[] = [
+    ...(grouped
+      ? [{ kind: 'heading' as const, id: 'remember', label: copy.panels.agentChat.pendingDock.remember }]
+      : []),
+    ...rememberItems,
+    ...(grouped
+      ? [{ kind: 'heading' as const, id: 'switch', label: copy.panels.agentChat.pendingDock.changePermissions }]
+      : []),
+    ...switchItems,
   ]
   const literalCommand = asRecord(entry.input)?.command
   // not-copy: The harness's own tool name, which the tool line matches on and which is not a word to translate.
@@ -492,50 +599,61 @@ export function ConversationPermissionCard({
       : entry.action === 'Bash'
         ? toolObject({ name: 'Bash', summary: entry.summary })
         : ''
+  const reason = permissionReason(entry, command)
+  const asked = requestedText(entry)
+  // The filled button is the answer that Enter gives: not the yes where the CLI rests on no.
+  const AllowButton = entry.defaultToNo ? OutlineButton : PrimaryButton
+  const answer = (approved: boolean) => {
+    setAnswered(approved ? 'allow' : 'deny')
+    onApprove(entry.requestId, approved, undefined, approved ? 'once' : 'deny')
+  }
   const edits = React.useMemo(() => deriveEditHunks(entry.input), [entry.input])
   return (
     <DockShell
       tone="warn"
-      eyebrow={copy.panels.agentChat.pendingDock.permissionEyebrow(permissionActionLabel(entry.action), origin)}
+      heading={question}
+      from={origin ? copy.panels.agentChat.pendingDock.from(origin) : null}
       containerRef={containerRef}
       onKeyDown={cardKeys(
         busy,
-        () => onApprove(entry.requestId, !entry.defaultToNo, undefined, entry.defaultToNo ? 'deny' : 'once'),
-        () => onApprove(entry.requestId, false, undefined, 'deny'),
+        () => answer(!entry.defaultToNo),
+        () => answer(false),
       )}
       ariaLabel={copy.panels.agentChat.pendingDock.permissionRequest}
       actions={
         <>
           <GhostButton
             ref={denyRef}
-            onClick={() => onApprove(entry.requestId, false, undefined, 'deny')}
-            disabled={busy}
+            onClick={() => answer(false)}
+            busy={sent === 'deny'}
+            disabled={busy && sent !== 'deny'}
           >
             {copy.panels.agentChat.pendingDock.deny}
           </GhostButton>
           {allowItems.length > 0 ? (
-            <SplitButton
-              label={copy.panels.agentChat.pendingDock.allowOnce}
-              primaryAriaLabel={copy.panels.agentChat.pendingDock.allowOnce}
-              menuAriaLabel={
+            <OverflowMenu
+              ariaLabel={
                 switchItems.length > 0
                   ? copy.panels.agentChat.pendingDock.moreWaysToAllow
                   : copy.panels.agentChat.pendingDock.rememberPermission
               }
-              menuKind="alternatives"
-              onPrimary={() => onApprove(entry.requestId, true, undefined, 'once')}
-              disabled={busy}
               items={allowItems}
+              renderTriggerControl={(props, opened) => (
+                <OutlineButton size="sm" disabled={busy} {...props}>
+                  {copy.panels.agentChat.pendingDock.more}
+                  <Chevron open={opened} rest="down" className="icon-xs" />
+                </OutlineButton>
+              )}
             />
-          ) : (
-            <OutlineButton
-              size="sm"
-              onClick={() => onApprove(entry.requestId, true, undefined, 'once')}
-              disabled={busy}
-            >
-              {copy.panels.agentChat.pendingDock.allowOnce}
-            </OutlineButton>
-          )}
+          ) : null}
+          <AllowButton
+            size="sm"
+            onClick={() => answer(true)}
+            busy={sent === 'allow'}
+            disabled={busy && sent !== 'allow'}
+          >
+            {copy.panels.agentChat.pendingDock.allowOnce}
+          </AllowButton>
         </>
       }
     >
@@ -551,6 +669,11 @@ export function ConversationPermissionCard({
         </InlineNotice>
       ) : null}
       <ArrivalAnnouncement text={announcement} />
+      {reason ? (
+        <p className="px-3 pt-1 text-body text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
+          <InlineMarkdown text={reason} />
+        </p>
+      ) : null}
       {command ? (
         // The command exactly as it will run: its line breaks and indentation
         // are part of it, so they are kept, and long lines wrap rather than
@@ -568,9 +691,14 @@ export function ConversationPermissionCard({
           />
         </div>
       ) : (
-        <p className="px-3 pt-1.5 text-title font-semibold tracking-[-0.01em] text-[color:var(--text-strong)]">
-          {entry.summary}
-        </p>
+        // What it asks for, whole: a path or an address that the heading only
+        // names. An edit says its own path over its lines.
+        edits.length === 0 &&
+        !(asked === entry.action && question.includes(asked)) && (
+          <p className="whitespace-pre-wrap px-3 pt-1 text-body text-[color:var(--text-default)] [overflow-wrap:anywhere]">
+            {asked}
+          </p>
+        )
       )}
       {edits.map((edit, index) => (
         <div key={`${index}:${edit.path}`} className="mx-3 mt-2">
@@ -625,9 +753,9 @@ export function ConversationPlanCard({
           <GhostButton onClick={() => onApprove(entry.requestId, false)} disabled={busy}>
             {copy.panels.agentChat.pendingDock.keepPlanning}
           </GhostButton>
-          <OutlineButton size="sm" onClick={() => onApprove(entry.requestId, true)} disabled={busy}>
+          <PrimaryButton size="sm" onClick={() => onApprove(entry.requestId, true)} disabled={busy}>
             {copy.panels.agentChat.pendingDock.approvePlan}
-          </OutlineButton>
+          </PrimaryButton>
         </>
       }
     >
@@ -663,8 +791,8 @@ export function ConversationPlanCard({
 }
 
 // Structured question card, one question at a time ("1 of N" when the model
-// bundles several). Keyboard-first: 1–9 pick options, ↑↓ move, ⏎ advances or
-// submits, ⎋ dismisses. Answers submit with the ORIGINAL option labels so the
+// bundles several). Keyboard-first: 1–9 pick options, ↑↓ move, ⏎ picks the row
+// it is pressed on and, once that is picked, advances or submits, ⎋ dismisses. Answers submit with the ORIGINAL option labels so the
 // tool call round-trips; only the display strips "(Recommended)".
 //
 // Where the question takes free text, "Something else" is a row of its own,
@@ -680,6 +808,7 @@ export function ConversationQuestionCard({
   active = true,
   inTranscript = false,
   inSight,
+  chat,
 }: {
   requestId: string
   questions: ConversationQuestion[]
@@ -689,12 +818,28 @@ export function ConversationQuestionCard({
   /** The card sits at the end of the conversation rather than in the tray. */
   inTranscript?: boolean
   inSight?: () => boolean
+  /** The chat that asks, in this window: what is picked so far is kept by it (`questionDrafts.ts`). */
+  chat?: string
 }) {
-  const [stepIndex, setStepIndex] = useState(0)
-  const [selected, setSelected] = useState<Record<string, string[]>>({})
-  const [otherText, setOtherText] = useState<Record<string, string>>({})
-  const [otherPicked, setOtherPicked] = useState<Record<string, boolean>>({})
+  const { environment } = useConversationTransport()
+  const draftKey = chat ? questionDraftKey(environment.route, chat, requestId) : null
+  const [kept] = useState(() => questionDraftOf(draftKey))
+  const [stepIndex, setStepIndex] = useState(kept?.stepIndex ?? 0)
+  const [selected, setSelected] = useState<Record<string, string[]>>(kept?.selected ?? {})
+  const [otherText, setOtherText] = useState<Record<string, string>>(kept?.otherText ?? {})
+  const [otherPicked, setOtherPicked] = useState<Record<string, boolean>>(kept?.otherPicked ?? {})
+  // An answer on its way is not a draft; one that was refused is again, since
+  // the card is still there and no longer busy.
+  useEffect(() => {
+    if (draftKey && !busy) keepQuestionDraft(draftKey, { stepIndex, selected, otherText, otherPicked })
+  }, [draftKey, busy, stepIndex, selected, otherText, otherPicked])
+  const answer = (approved: boolean, answers?: Record<string, string>): void => {
+    if (draftKey) dropQuestionDraft(draftKey)
+    if (answers) onAnswer(requestId, approved, answers)
+    else onAnswer(requestId, approved)
+  }
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const optionsRef = useRef<HTMLDivElement | null>(null)
   const otherInputRef = useRef<HTMLInputElement | null>(null)
   // Set when "Something else" is picked, so the field it opens takes the caret
   // once it has rendered.
@@ -728,6 +873,8 @@ export function ConversationQuestionCard({
   }
   const currentAnswered = answerFor(question).length > 0
 
+  const optionRows = () => [...(optionsRef.current?.querySelectorAll<HTMLElement>(':scope > button') ?? [])]
+
   const toggleOther = (): void => {
     const next = !otherPicked[question.question]
     focusOtherInput.current = next
@@ -749,16 +896,22 @@ export function ConversationQuestionCard({
     })
   }
 
-  const moveSelection = (delta: number): void => {
-    if (question.multiSelect || question.options.length === 0) return
+  // The arrows step through the options, from the row with the keyboard or else
+  // the one picked, and the keyboard goes with them, so that Enter then acts on
+  // the row that shows. In a choose-one question each step is the pick; where
+  // several may be picked it only moves, and Space or Enter picks.
+  const step = (delta: -1 | 1): void => {
+    const rows = optionRows()
+    const labels = question.options.map((option) => option.label)
+    const count = question.multiSelect ? rows.length : labels.length
+    if (count === 0) return
+    const focused = rows.indexOf(document.activeElement as HTMLElement)
+    const from = focused >= 0 ? focused : picks[0] ? labels.indexOf(picks[0]) : -1
+    const to = delta > 0 ? (from + 1 < count ? from + 1 : 0) : from > 0 ? from - 1 : count - 1
+    rows[to]?.focus()
+    if (question.multiSelect) return
     setOtherPicked((current) => ({ ...current, [question.question]: false }))
-    setSelected((current) => {
-      const currentPicks = current[question.question] ?? []
-      const labels = question.options.map((option) => option.label)
-      const index = currentPicks[0] ? labels.indexOf(currentPicks[0]) : -1
-      const next = labels[(index + delta + labels.length) % labels.length]
-      return next ? { ...current, [question.question]: [next] } : current
-    })
+    setSelected((current) => ({ ...current, [question.question]: [labels[to]] }))
   }
 
   const advance = (): void => {
@@ -769,17 +922,29 @@ export function ConversationQuestionCard({
     }
     const answers: Record<string, string> = {}
     for (const target of questions) answers[target.question] = answerFor(target)
-    onAnswer(requestId, true, answers)
+    answer(true, answers)
   }
 
-  // The digits pick the options, and the one after them "Something else".
+  // Enter picks the row that it is pressed on, as a click does; on a row that is
+  // already picked it goes on, rather than taking the pick back.
+  const onRowEnter = (picked: boolean, goOn: () => void) => (event: React.KeyboardEvent) => {
+    if (!picked || event.key !== 'Enter' || event.repeat || isImeKey(event)) return
+    event.preventDefault()
+    goOn()
+  }
+
+  // The digits pick the options, and the one after them "Something else". The
+  // keyboard goes to the row, so that Enter does not act on the one it left.
   const rowKeys = [
-    ...question.options.map((option) => () => toggleOption(option.label)),
+    ...question.options.map((option, index) => () => {
+      optionRows()[index]?.focus()
+      toggleOption(option.label)
+    }),
     ...(offersOther ? [toggleOther] : []),
   ].slice(0, 9)
-  const next = () => moveSelection(1)
-  const previous = () => moveSelection(-1)
-  const handleKeyDown = cardKeys(busy, advance, () => onAnswer(requestId, false), {
+  const next = () => step(1)
+  const previous = () => step(-1)
+  const handleKeyDown = cardKeys(busy, advance, () => answer(false), {
     ...Object.fromEntries(rowKeys.map((pick, index) => [`${index + 1}`, pick])),
     ArrowDown: next,
     ArrowRight: next,
@@ -798,12 +963,12 @@ export function ConversationQuestionCard({
       fullHeight={inTranscript}
       actions={
         <>
-          <GhostButton onClick={() => onAnswer(requestId, false)} disabled={busy}>
+          <GhostButton onClick={() => answer(false)} disabled={busy}>
             {copy.panels.agentChat.pendingDock.dismiss}
           </GhostButton>
-          <OutlineButton size="sm" onClick={advance} disabled={busy || !currentAnswered}>
+          <PrimaryButton size="sm" onClick={advance} disabled={busy || !currentAnswered}>
             {isLast ? copy.panels.agentChat.pendingDock.answer : copy.panels.agentChat.pendingDock.next}
-          </OutlineButton>
+          </PrimaryButton>
         </>
       }
     >
@@ -812,6 +977,7 @@ export function ConversationQuestionCard({
         <ConversationMarkdown size="compact" text={question.question} />
       </div>
       <div
+        ref={optionsRef}
         role={question.multiSelect ? 'group' : 'radiogroup'}
         aria-label={question.header ?? plainInlineText(question.question)}
         className="flex flex-col px-2 pt-1"
@@ -829,8 +995,10 @@ export function ConversationQuestionCard({
               role={question.multiSelect ? 'menuitemcheckbox' : 'radio'}
               stacked
               selected={checked}
+              ownMark
               disabled={busy}
               onClick={() => toggleOption(option.label)}
+              onKeyDown={onRowEnter(checked, advance)}
               // The marker says what kind of answer this is — a radio for one, a
               // box for several — not which digit picks it. The digits still
               // work; a numbered square on every row was a key hint by another
@@ -862,8 +1030,12 @@ export function ConversationQuestionCard({
             role={question.multiSelect ? 'menuitemcheckbox' : 'radio'}
             stacked
             selected={otherOpen}
+            ownMark
             disabled={busy}
             onClick={toggleOther}
+            onKeyDown={onRowEnter(otherOpen, () =>
+              otherText[question.question]?.trim() ? advance() : otherInputRef.current?.focus(),
+            )}
             icon={
               <span className="mt-0.5 flex shrink-0">
                 {question.multiSelect ? <CheckboxBox checked={otherOpen} /> : <RadioMark checked={otherOpen} />}
@@ -891,7 +1063,7 @@ export function ConversationQuestionCard({
               // The card's container hotkeys (digits pick options, arrows move)
               // must not fire while typing a free-text answer.
               event.stopPropagation()
-              cardKeys(busy, advance, () => onAnswer(requestId, false))(event)
+              cardKeys(busy, advance, () => answer(false))(event)
             }}
             placeholder={copy.panels.agentChat.pendingDock.yourAnswer}
             disabled={busy}

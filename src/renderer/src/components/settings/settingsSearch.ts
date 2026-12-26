@@ -8,12 +8,13 @@
 // then its section still is.
 //
 // Showing what was found needs no id on a row either. The page is searched
-// for each found setting's own words, and a layer over the page dims
+// for each found setting's own words, drawn or as a control's accessible name, and a layer over the page dims
 // everything but the rows that draw them: found by contrast, with no colour
 // added. A row that is
 // not drawn on this machine (a macOS-only choice, a list still loading) is
 // simply not lit.
 import { copy } from '../../../../shared/copy'
+import { foldForSearch, readSearch } from '../../../../shared/text-search'
 
 const words = copy.settings
 
@@ -98,6 +99,11 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
     tab: 'chats',
     label: words.agentNotificationsSetting.notifyWhenAChatFinishes,
     terms: 'notifications alerts sound',
+  },
+  {
+    tab: 'chats',
+    label: words.agentNotificationsSetting.finishedTurns,
+    terms: 'notifications alerts done quiet only needs me',
   },
   { tab: 'chats', label: words.settingsPanel.chatPills, terms: 'composer pills message box' },
   { tab: 'chats', label: words.settingsPanel.showSubscriptionUsageLimits, terms: 'quota plan' },
@@ -218,12 +224,9 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'advanced', label: words.logSettingsTab.log, terms: 'errors warnings diagnostics' },
 ]
 
-/** Lower case, without accents, with every run of other characters as one space. */
+/** As every search folds a text, with every run of other characters as one space. */
 function fold(text: string): string {
-  return text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return foldForSearch(text)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
 }
@@ -284,9 +287,11 @@ function rank(item: Prepared, query: string, tokens: ReadonlyArray<string>): num
  * and then lists what is inside it.
  */
 export function searchSettings(index: ReadonlyArray<Prepared>, query: string): SettingsSearchMatch[] {
-  const folded = fold(query)
+  const { phrase, words: typed } = readSearch(query)
+  const folded = fold(phrase)
   if (folded === '') return []
-  const tokens = folded.split(' ')
+  // A quoted phrase stays whole; a word such as "add-on" is found as its parts.
+  const tokens = typed.flatMap((word) => (word.includes(' ') ? [fold(word)] : fold(word).split(' ')))
   const found: Array<{ entry: SettingsSearchMatch; score: number; order: number }> = []
   index.forEach((item, order) => {
     if (!tokens.every((token) => item.label.includes(token) || item.rest.includes(token))) return
@@ -296,29 +301,59 @@ export function searchSettings(index: ReadonlyArray<Prepared>, query: string): S
   return found.sort((a, b) => b.score - a.score || a.order - b.order).map((item) => item.entry)
 }
 
-// The text node that holds exactly these words.
-function findLabel(root: HTMLElement, layer: HTMLElement, label: string): Text | null {
+// The element that says exactly these words: in its text, or else as the name of
+// a control that draws only a glyph, such as the reset of all shortcuts.
+function findLabel(root: HTMLElement, layer: HTMLElement | null, label: string): HTMLElement | null {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.nodeValue?.trim() === label && !layer.contains(node)) return node as Text
+    if (node.nodeValue?.trim() === label && !layer?.contains(node)) return node.parentElement
   }
-  return null
+  return (
+    [...root.querySelectorAll<HTMLElement>('[aria-label]')].find((each) => each.getAttribute('aria-label') === label) ??
+    null
+  )
 }
+
+// A card's border, on both sides, is all that a row lacks of the page's width.
+const CARD_EDGES = 4
 
 // The row those words label. A section's title lights its whole section. Any
 // other words light the row they sit in: the first box around them that spans
-// most of the page's column, whichever component drew it.
-function rowOf(node: Text, root: HTMLElement): HTMLElement | null {
-  const start = node.parentElement
-  if (!start) return null
+// the page's column, whichever component drew it. Anything narrower may be the
+// label's own column, which would light the words and leave their control dim.
+function rowOf(start: HTMLElement, root: HTMLElement): HTMLElement {
   const section = start.closest('h3')?.closest('section')
   if (section && section !== root && root.contains(section)) return section
-  const wide = root.getBoundingClientRect().width * 0.6
+  const wide = root.getBoundingClientRect().width - CARD_EDGES
   let row = start
   while (row.parentElement && row.parentElement !== root && row.getBoundingClientRect().width < wide) {
     row = row.parentElement
   }
   return row
+}
+
+// not-copy: a selector.
+const CONTROLS = 'button, input, select, textarea, a[href], [tabindex="0"]'
+
+/**
+ * Puts the person on the first of the found settings that the page draws: its
+ * row in view, and the focus on its control. False when it draws none of them.
+ */
+export function focusFoundSetting(root: HTMLElement, labels: ReadonlyArray<string>): boolean {
+  for (const label of labels) {
+    const said = findLabel(root, null, label)
+    if (!said) continue
+    const row = rowOf(said, root)
+    // A group of choices is one stop, on the chosen one; the rest are at -1.
+    const control = [row, ...row.querySelectorAll<HTMLElement>(CONTROLS)].find(
+      (each) => each.matches(CONTROLS) && each.tabIndex >= 0 && !(each as HTMLButtonElement).disabled,
+    )
+    if (!control) continue
+    row.scrollIntoView?.({ block: 'center' })
+    control.focus({ preventScroll: true })
+    return true
+  }
+  return false
 }
 
 const WATCH_PAGE_MS = 2500
@@ -354,9 +389,8 @@ export function spotlightSettings(root: HTMLElement, layer: HTMLElement, labels:
   const draw = (): void => {
     frame = 0
     const found = labels.flatMap((label) => {
-      const node = findLabel(root, layer, label)
-      const row = node ? rowOf(node, root) : null
-      return row ? [row] : []
+      const said = findLabel(root, layer, label)
+      return said ? [rowOf(said, root)] : []
     })
     // A row inside a lit section is lit already.
     const rows = found.filter(

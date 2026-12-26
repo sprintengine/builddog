@@ -1,4 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import type { WorkspaceSkill } from '../../../../../shared/electron-api'
 import type { FileSearchEntry } from '../../../../../shared/ipc/filesystem'
 import {
@@ -12,6 +13,7 @@ import type { ConversationCommand } from '../../../../../shared/conversation/com
 import {
   ChipButton,
   InlineSkillPicker,
+  type InlinePickerCommand,
   type InlineSkillPickerHandle,
   LinkButton,
   MenuOption,
@@ -19,7 +21,11 @@ import {
   PullRequestGlyph,
   ScrollArea,
   StarGlyph,
+  EmptyState,
+  LoadingLine,
+  MenuNotice,
 } from '../../ui'
+import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { ChatGlyph } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
 import { matchReferences, type ReferenceRow } from '../../../../../shared/chat-reference'
@@ -80,7 +86,12 @@ export function fileMentionCandidates(root: string, files: FileSearchEntry[], qu
   ).map(({ path, kind }) => ({ path, kind }))
 }
 
-export function useFileMentionSearch(workspaceRoot: string | null, query: string | null) {
+export function useFileMentionSearch(
+  workspaceRoot: string | null,
+  query: string | null,
+  /** The chat's folder as this window opens it on the chat's machine, which the files opened there are remembered under. */
+  visitedRoot: string | null = workspaceRoot,
+) {
   const channel = `mention:${useId()}`
   const transport = useConversationTransport()
   const files = transport.services.files
@@ -96,7 +107,15 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
   useEffect(() => {
     let cancelled = false
     let started = false
-    setState({ rows: [], loading: Boolean(searchable && query?.trim()), error: null })
+    const searches = Boolean(searchable && query?.trim())
+    // What the last search found and this one matches too stays listed until
+    // this one answers: emptied at every letter, the list blinked, and an
+    // Enter pressed between two answers had nothing to pick.
+    setState((last) => ({
+      rows: searches && query ? rankMentionCandidates(last.rows, query, 50) : [],
+      loading: searches,
+      error: null,
+    }))
     if (!searchable || query === null || !query.trim()) return
     const timer = window.setTimeout(() => {
       started = true
@@ -108,7 +127,7 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
                     ok: true,
                     // Ranked, with each match's folders, as a search here is.
                     rows: fileMentionCandidates(
-                      '',
+                      visitedRoot ?? '',
                       result.entries.map((entry) => ({
                         name: entry.path.split('/').pop() ?? entry.path,
                         path: entry.path,
@@ -151,7 +170,7 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
       // A search over there is superseded there by the next one.
       if (started && !searchThere) void files.cancelSearch(channel).catch(() => undefined)
     }
-  }, [query, workspaceRoot, channel, files, searchThere, searchable])
+  }, [query, workspaceRoot, visitedRoot, channel, files, searchThere, searchable])
   return state
 }
 
@@ -168,8 +187,9 @@ export const RemoteInlineSkillPicker = forwardRef<
     query: string
     onPick: (skill: WorkspaceSkill) => void
     onDismiss: () => void
+    commands?: readonly InlinePickerCommand[]
   }
->(function RemoteInlineSkillPicker({ remote, query, onPick, onDismiss }, ref) {
+>(function RemoteInlineSkillPicker({ remote, query, onPick, onDismiss, commands }, ref) {
   const listed = useRemoteExtensions(remote, null, true)
   // Loading from the first frame, as a list read here is: an empty list
   // before the read has even begun is not "nothing matches".
@@ -188,13 +208,42 @@ export const RemoteInlineSkillPicker = forwardRef<
       workspaceRoot={null}
       query={query}
       inventory={inventory}
+      {...(commands ? { commands } : {})}
       onPick={onPick}
       onDismiss={onDismiss}
     />
   )
 })
 
+/** The `@` and `#` list, which can also take an Enter that its search has not answered yet. */
+type MentionPickerHandle = InlineSkillPickerHandle & {
+  /** Keeps an Enter until the search answers: it picks what is found, or `send` runs when nothing is. False when no search is out. */
+  holdEnter?: (send: () => void) => boolean
+}
+
 type MentionRow = { file: ConversationMentionRef } | { reference: ReferenceRow }
+
+const mentionRowKey = (row: MentionRow): string =>
+  'file' in row ? `${row.file.kind}:${row.file.path}` : row.reference.key
+
+type MentionKind = 'file' | ReferenceRow['mark']['kind']
+const mentionKind = (row: MentionRow): MentionKind => ('file' in row ? 'file' : row.reference.mark.kind)
+const KIND_HEADING: Record<MentionKind, string> = {
+  file: words.files,
+  chat: words.chats,
+  model: words.models,
+  'pull-request': words.pullRequests,
+}
+
+/** The files of the chat's folder that were open last, newest first: what an `@` with nothing after it offers. */
+function recentFileMentions(root: string | null): ConversationMentionRef[] {
+  if (!root) return []
+  return Object.entries(workspaceFileVisits(root))
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, RECENT_FILES)
+    .map(([path]) => ({ path, kind: 'file' }))
+}
+const RECENT_FILES = 4
 
 // With chats or models in the list too, the files give them room.
 const FILES_BESIDE_REFERENCES = 8
@@ -208,9 +257,10 @@ function ReferenceMark({ mark }: { mark: ReferenceRow['mark'] }) {
 }
 
 const InlineMentionPicker = forwardRef<
-  InlineSkillPickerHandle,
+  MentionPickerHandle,
   {
     workspaceRoot: string | null
+    visitedRoot: string | null
     query: string
     /** Files are searched beside the references; off, the list is the references alone. */
     files: boolean
@@ -224,39 +274,78 @@ const InlineMentionPicker = forwardRef<
     onDismiss: () => void
   }
 >(function InlineMentionPicker(
-  { workspaceRoot, query, files, references, label, empty, onPick: onPickFile, onPickReference, onDismiss },
+  {
+    workspaceRoot,
+    visitedRoot,
+    query,
+    files,
+    references,
+    label,
+    empty,
+    onPick: onPickFile,
+    onPickReference,
+    onDismiss,
+  },
   ref,
 ) {
-  const { rows: found, loading, error } = useFileMentionSearch(workspaceRoot, files ? query : null)
-  // Nothing is listed until the files are in: rows that arrive above the
-  // highlighted one would change what Enter picks.
+  const { rows: found, loading, error } = useFileMentionSearch(workspaceRoot, files ? query : null, visitedRoot)
+  // Nothing is listed until there are files to list first: rows that arrive
+  // above the highlighted one would change what Enter picks.
   const rows = useMemo((): MentionRow[] => {
-    if (loading) return []
+    if (loading && found.length === 0) return []
+    const listed = files && !query.trim() ? recentFileMentions(visitedRoot) : found
     const matched = references.flatMap((kind) =>
       matchReferences(kind, query, files ? REFERENCES_PER_KIND : REFERENCES_ALONE),
     )
     return [
-      ...found.slice(0, matched.length ? FILES_BESIDE_REFERENCES : undefined).map((file) => ({ file })),
+      ...listed.slice(0, matched.length ? FILES_BESIDE_REFERENCES : undefined).map((file) => ({ file })),
       ...matched.map((reference) => ({ reference })),
     ]
-  }, [loading, found, references, query, files])
+  }, [loading, found, references, query, files, visitedRoot])
+  // Beside chats and models the kinds are named, and the files say for themselves
+  // that they are found by typing, or that none match.
+  const filesNote =
+    !files || error || loading || (rows[0] && 'file' in rows[0]) || rows.length === 0
+      ? null
+      : query.trim()
+        ? words.noMatchingFiles
+        : words.typeToFindAFile
   const onPick = useCallback(
     (row: MentionRow) => ('file' in row ? onPickFile(row.file) : onPickReference(row.reference)),
     [onPickFile, onPickReference],
   )
-  const [activeIndex, setActiveIndex] = useState(0)
+  // The row the person moved to, by name: it keeps the highlight when the
+  // search answers with rows above it. With none, the first row has it.
+  const [activeKey, setActiveKey] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
-  const active = Math.min(activeIndex, Math.max(0, rows.length - 1))
-  useEffect(() => setActiveIndex(0), [query])
+  const active = Math.max(
+    0,
+    rows.findIndex((row) => mentionRowKey(row) === activeKey),
+  )
+  const heldEnter = useRef<(() => void) | null>(null)
   useEffect(() => {
-    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [active])
+    setActiveKey(null)
+    // Typed on since: that Enter was for the words as they were.
+    heldEnter.current = null
+  }, [query])
+  const pointedAt = useActiveRowInView(active, () =>
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }),
+  )
+  useEffect(() => {
+    const send = heldEnter.current
+    if (!send || loading) return
+    heldEnter.current = null
+    const row = rows[active]
+    if (row) onPick(row)
+    else send()
+  }, [loading, rows, active, onPick])
   useImperativeHandle(
     ref,
     () => ({
       moveSelection(delta) {
-        setActiveIndex((current) => Math.max(0, Math.min(rows.length - 1, current + delta)))
+        const row = rows[Math.max(0, Math.min(rows.length - 1, active + delta))]
+        if (row) setActiveKey(mentionRowKey(row))
         return rows.length > 0
       },
       pickActive() {
@@ -266,8 +355,13 @@ const InlineMentionPicker = forwardRef<
         return true
       },
       matchCount: () => rows.length,
+      holdEnter(send) {
+        if (!loading) return false
+        heldEnter.current = send
+        return true
+      },
     }),
-    [active, onPick, rows],
+    [active, loading, onPick, rows],
   )
   return (
     <div className="pointer-events-none absolute inset-0 flex">
@@ -285,31 +379,52 @@ const InlineMentionPicker = forwardRef<
         surfaceClassName="w-[var(--popover-trigger-width)]"
       >
         <ScrollArea ref={listRef} id={listId} className="max-h-64 py-1">
-          {loading || rows.length === 0 ? (
-            <p role="status" className="px-3 py-2 text-meta text-[color:var(--text-muted)]">
-              {error ?? (loading ? copy.panels.agentChat.composerContextPicker.searchingFiles : empty)}
-            </p>
+          {rows.length === 0 ? (
+            error ? (
+              <MenuNotice>{error}</MenuNotice>
+            ) : loading ? (
+              <LoadingLine place="menu" label={copy.panels.agentChat.composerContextPicker.searchingFiles} />
+            ) : (
+              <EmptyState density="menu" title={empty} />
+            )
+          ) : null}
+          {filesNote ? (
+            <>
+              <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>{words.files}</div>
+              <EmptyState density="menu" title={filesNote} />
+            </>
           ) : null}
           {rows.map((row, index) => {
+            const kind = mentionKind(row)
+            const heads = files && (index === 0 || mentionKind(rows[index - 1]!) !== kind)
             const reference = 'reference' in row ? row.reference : null
             const file = 'file' in row ? row.file : null
             const trailing =
               reference?.detail ??
               (file?.kind === 'folder' ? copy.panels.agentChat.composerContextPicker.folder : undefined)
             return (
-              <MenuOption
-                key={file ? `${file.kind}:${file.path}` : reference!.key}
-                role="option"
-                selected={index === active}
-                tabIndex={-1}
-                onPointerDown={(event) => event.preventDefault()}
-                onMouseMove={() => setActiveIndex(index)}
-                onClick={() => onPick(row)}
-                icon={reference ? <ReferenceMark mark={reference.mark} /> : undefined}
-                trailing={trailing}
-              >
-                {file ? file.path : reference!.label}
-              </MenuOption>
+              <React.Fragment key={mentionRowKey(row)}>
+                {heads ? (
+                  <div role="presentation" className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>
+                    {KIND_HEADING[kind]}
+                  </div>
+                ) : null}
+                <MenuOption
+                  role="option"
+                  selected={index === active}
+                  tabIndex={-1}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onMouseMove={() => {
+                    pointedAt(index)
+                    setActiveKey(mentionRowKey(row))
+                  }}
+                  onClick={() => onPick(row)}
+                  icon={reference ? <ReferenceMark mark={reference.mark} /> : undefined}
+                  trailing={trailing}
+                >
+                  {file ? file.path : reference!.label}
+                </MenuOption>
+              </React.Fragment>
             )
           })}
         </ScrollArea>
@@ -328,6 +443,7 @@ export type ComposerCommandMenuInput = {
 
 export function useComposerContextPicker({
   workspaceRoot,
+  visitedRoot = workspaceRoot,
   draft,
   caret,
   skillsEnabled,
@@ -340,8 +456,11 @@ export function useComposerContextPicker({
   onPickMention,
   onPickReference,
   onPickCommand,
+  onSend,
 }: {
   workspaceRoot: string | null
+  /** The chat's folder as this window spells it on the chat's machine; the workspace's own where it is left out. */
+  visitedRoot?: string | null
   draft: string
   caret: number
   skillsEnabled: boolean
@@ -358,6 +477,8 @@ export function useComposerContextPicker({
   onPickMention: (mention: ConversationMentionRef, range: TriggerRange) => void
   onPickReference?: (reference: ReferenceRow, range: TriggerRange) => void
   onPickCommand?: (command: ConversationCommand, range: TriggerRange) => void
+  /** Send the draft, for an Enter that waited on a file search which then found nothing. */
+  onSend?: (how: { primary: boolean }) => void
 }) {
   const detected = useMemo(() => detectComposerTrigger(draft, caret), [draft, caret])
   // A dismissal is remembered by where the token starts, not by what it
@@ -389,7 +510,9 @@ export function useComposerContextPicker({
           : [references.chats],
     [trigger?.kind, mentionQuery, references.pullRequests, references.chats, references.models],
   )
-  const pickerRef = useRef<InlineSkillPickerHandle>(null)
+  const pickerRef = useRef<MentionPickerHandle>(null)
+  const onSendRef = useRef(onSend)
+  onSendRef.current = onSend
   const dismiss = useCallback(() => setDismissedKey(tokenKey), [tokenKey])
 
   // The command menu's rows and highlight live here rather than inside the
@@ -433,6 +556,7 @@ export function useComposerContextPicker({
       // With no command matching, Enter sends what was typed — `/foo bar` for
       // a command the list does not know still reaches the CLI.
       const commands = trigger.kind === 'slash'
+      const primary = event.metaKey || event.ctrlKey
       const picker = pickerRef.current
       const count = commands ? commandRows.length : (picker?.matchCount() ?? 0)
       const highlighted = count > 0
@@ -446,6 +570,16 @@ export function useComposerContextPicker({
       } else if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && highlighted) {
         if (commands) pickCommand(commandRows[activeCommand])
         else if (!picker?.pickActive()) return false
+      } else if (
+        // The file search is still out, so it is not known yet whether the
+        // Enter picks a file or sends: it waits for the answer.
+        event.key === 'Enter' &&
+        !event.shiftKey &&
+        !event.altKey &&
+        onSendRef.current &&
+        picker?.holdEnter?.(() => onSendRef.current?.({ primary }))
+      ) {
+        // Held; nothing more to do until the search answers.
       } else return false
       event.preventDefault()
       event.stopPropagation()
@@ -458,6 +592,7 @@ export function useComposerContextPicker({
       <InlineMentionPicker
         ref={pickerRef}
         workspaceRoot={workspaceRoot}
+        visitedRoot={visitedRoot}
         query={trigger.query}
         files={trigger.kind === 'mention' && mentionsEnabled}
         references={referenceKinds}

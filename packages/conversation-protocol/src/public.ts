@@ -25,6 +25,8 @@ export * from './sessions.js'
 export * from './messageParts.js'
 // One message a person sends a chat, every way it travels.
 export * from './send.js'
+// How a message's words are trimmed, the same wherever it is sent, held or looked for.
+export * from './messageText.js'
 // The UTF-8 length a send is held to, counted the same in every client.
 export * from './decode.js'
 // What went wrong, as a kind: a failed turn, a sub-agent that ended, a CLI update.

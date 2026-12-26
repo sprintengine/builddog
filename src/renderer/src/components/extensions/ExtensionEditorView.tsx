@@ -292,7 +292,7 @@ function ExtensionEditorBody({
       ) : null}
       {state.saveError ? (
         <div className="shrink-0 px-3 pb-1">
-          <InlineNotice tone="error" title={t.couldNotSave} hint={state.saveError} />
+          <InlineNotice noAction="control-beside" tone="error" title={t.couldNotSave} hint={state.saveError} />
         </div>
       ) : null}
       <div className="relative min-h-0 flex-1">

@@ -3,6 +3,7 @@ import { test } from 'vitest'
 import type { ConversationEvent, ConversationEventType } from '../src/protocol.js'
 import { projectConversation } from '../src/conversationProjection.js'
 import { deriveConversationTimelineRows, retryLabel } from '../src/conversationTimeline.js'
+import { compactTokenRuns } from '../src/sessionEventLog.js'
 import {
   applyEvent,
   createConversationProjectionState,
@@ -854,4 +855,22 @@ test('a step that returned no pictures carries no images member at all', () => {
   ]
   const tool = projectConversation(events).entries.find((entry) => entry.kind === 'tool')
   assert.equal(tool && 'images' in tool, false)
+})
+
+test('a reply tried again takes back what the first attempt wrote, live, merged and replayed', () => {
+  const events = [
+    event('user_message', 1, { turnId: 'a', text: 'Go' }),
+    event('turn_started', 2, { turnId: 'a' }),
+    event('content_delta', 3, { turnId: 'a', text: 'Kept. ' }),
+    event('content_delta', 4, { turnId: 'a', text: 'Par' }),
+    event('content_delta', 5, { turnId: 'a', text: 'tial' }),
+    event('content_delta', 6, { turnId: 'a', text: 'Partial', withdraws: 'Partial' }),
+    event('content_delta', 7, { turnId: 'a', text: ' and the rest.' }),
+  ]
+  const replyOf = (projection: { entries: readonly unknown[] }) => (projection.entries.at(-1) as { text: string }).text
+  let state = createConversationProjectionState([], [])
+  for (const next of events) state = applyEvent(state, next)
+  assert.equal(replyOf(state.projection), 'Kept. Partial and the rest.')
+  assert.deepEqual(state.projection, projectConversation(events, []))
+  assert.equal(replyOf(projectConversation(compactTokenRuns(events), [])), 'Kept. Partial and the rest.')
 })

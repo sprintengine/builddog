@@ -65,7 +65,7 @@ export function Meter({
     >
       {share !== null ? (
         <span
-          className={`absolute inset-y-0 left-0 w-[calc(var(--meter-value)*100%)] rounded-full ${
+          className={`absolute inset-y-0 left-0 w-[calc(var(--meter-value)*100%)] rounded-full transition-[width] duration-[var(--motion-normal)] ease-[var(--motion-ease)] motion-reduce:transition-none ${
             warn ? 'bg-[color:var(--tone-warn)]' : 'bg-[color:var(--accent-primary)]'
           }`}
         />

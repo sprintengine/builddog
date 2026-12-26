@@ -56,13 +56,14 @@ import { sharedGhRunner, sharedHostCliRunner } from '../../main/github/gh'
 import { installForgeCli, realForgeInstallDeps } from '../../main/forge-cli-install'
 import { listForgeRepositories } from '../../main/forge-repositories'
 import { createGhHostTokenResolver, type GhHostTokenResolver } from '../../main/github/host-token'
-import { listGitHubRepos } from '../../main/github-repos'
+import { listGitHubRepos, saveGitHubToken } from '../../main/github-repos'
 import { createNewProject, listGitHubOwners, realNewProjectDeps } from '../../main/new-project'
 import { readRepositoryIdentityRead } from '../../main/repository-identity'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { readFolderGitInfo } from '../../main/workspace-git-info'
 import { announceChangelistsChanged, onChangelistsChanged } from './changelist-events'
 import { getGitRepoWatch, onCheckoutChanges } from './checkout-watch'
+import { createRemoteActions } from './remote-actions'
 import { createVersionControl } from './version-control'
 import { checkCliTool } from './cli-tool-check'
 
@@ -91,6 +92,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
   const versionControl = createVersionControl()
   const cloneListeners = new Set<(progress: CloneProgress) => void>()
   const clones = new Map<string, AbortController>()
+  const remoteActions = createRemoteActions()
   let hostTokens: GhHostTokenResolver | null = null
   const newProjectDeps = realNewProjectDeps(async () => (tokens ? tokens.resolveToken() : null))
   const noAccount = (): never => {
@@ -134,7 +136,8 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.stageHunk': ({ ref }) => stageGitHunk(ref),
     'git.unstageHunk': ({ ref }) => unstageGitHunk(ref),
     'git.commit': ({ repoRoot, message }) => commitGitChanges(repoRoot, message),
-    'git.resolveConflict': ({ repoRoot, path, content }) => resolveGitConflict(repoRoot, path, content),
+    'git.resolveConflict': ({ repoRoot, path, content, replaces }) =>
+      resolveGitConflict(repoRoot, path, content, replaces),
     'git.stashPush': ({ repoRoot, message, includeUntracked }) => pushGitStash(repoRoot, message, includeUntracked),
     'git.setActiveChangelist': ({ repoRoot, id }) => changed(repoRoot, setActiveGitChangelist(store(), repoRoot, id)),
     'git.createChangelist': ({ repoRoot, ...input }) =>
@@ -145,11 +148,14 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.moveChangelistPaths': ({ repoRoot, id, paths }) =>
       changed(repoRoot, moveGitChangelistPaths(store(), repoRoot, id, paths)),
 
+    'git.workingChats': async ({ repoRoot }) => ({ chats: (await options.workingChats?.(repoRoot)) ?? [] }),
     'git.revertPaths': ({ repoRoot, paths }) => revertGitPaths(repoRoot, paths),
-    'git.push': ({ repoRoot }) => pushGitBranch(repoRoot),
-    'git.fetch': ({ repoRoot }) => fetchGitRemotes(repoRoot),
-    'git.pullWithStash': ({ repoRoot }) => pullGitBranchWithStash(repoRoot),
-    'git.switchBranch': ({ repoRoot, branch }) => switchGitBranch(repoRoot, branch),
+    'git.push': ({ repoRoot, actionId }) => remoteActions.run(actionId, (stop) => pushGitBranch(repoRoot, stop)),
+    'git.fetch': ({ repoRoot, actionId }) => remoteActions.run(actionId, (stop) => fetchGitRemotes(repoRoot, stop)),
+    'git.pullWithStash': ({ repoRoot, actionId }) =>
+      remoteActions.run(actionId, (stop) => pullGitBranchWithStash(repoRoot, stop)),
+    'git.stopAction': async ({ actionId }) => ({ stopping: remoteActions.stop(actionId) }),
+    'git.switchBranch': ({ repoRoot, branch, create }) => switchGitBranch(repoRoot, branch, create),
     'git.mergeRef': ({ repoRoot, ref }) => mergeGitRef(repoRoot, ref),
     'git.rebase': ({ repoRoot, onto }) => rebaseGitBranch(repoRoot, onto),
     'git.cherryPick': ({ repoRoot, commit }) => cherryPickGitCommit(repoRoot, commit),
@@ -168,7 +174,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.unlockAgentWorktree': ({ repoRoot, worktreePath }) => unlockAgentGitWorktree(repoRoot, worktreePath),
 
     'github.tokenStatus': () => (tokens ? tokens.getStatus() : noAccount()),
-    'github.setToken': ({ token }) => (tokens ? tokens.writeToken(token) : noAccount()),
+    'github.setToken': ({ token }) => (tokens ? saveGitHubToken(tokens, token) : noAccount()),
     'github.clearToken': () => (tokens ? tokens.clearToken() : noAccount()),
     'github.listRepos': () => (tokens ? listGitHubRepos(tokens) : noAccount()),
     'github.listOwners': () => listGitHubOwners(newProjectDeps),

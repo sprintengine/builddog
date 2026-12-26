@@ -88,7 +88,7 @@ test('NewAgentPanel launch paths', async () => {
     },
   })
 
-  // This computer's machines (Settings ▸ Machines). Empty reads as one
+  // This computer's machines (Settings › Machines). Empty reads as one
   // machine, which is every platform but a Windows with WSL turned on.
   let hostsAnswer: { hosts: Array<Record<string, unknown>>; wsl: unknown } = { hosts: [], wsl: null }
   const detectCalls: unknown[] = []
@@ -535,6 +535,28 @@ test('NewAgentPanel launch paths', async () => {
       assert.equal(drafts.length, 1, 'a scheduled agent is made')
       assert.equal(view.launches.length, 0, 'and nothing starts now')
       view.unmount()
+    })
+
+    await check('picking /schedule keeps the paragraphs around it', async () => {
+      seedStore()
+      const { EditorView } = await import('@codemirror/view')
+      const { composerText } = await import('../../../../../../tests/composer-field')
+      // jsdom has neither: the menu keeps its row in view by them.
+      vi.stubGlobal('CSS', { escape: (value: string) => value })
+      dom.window.HTMLElement.prototype.scrollIntoView = () => undefined
+      const view = await render(scheduleProps())
+      await typePrompt(view, 'Read the inbox.\n\n/sched\n\nThen write it up.')
+      const field = composerField(view.container)
+      const editor = EditorView.findFromDOM(field)!
+      await act(async () => editor.dispatch({ selection: { anchor: 'Read the inbox.\n\n/sched'.length } }))
+      const row = [...dom.window.document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) =>
+        option.textContent?.includes('schedule'),
+      )
+      assert.ok(row, 'the slash menu lists it')
+      await click(row!)
+      assert.equal(composerText(composerField(view.container)), 'Read the inbox.\n\nThen write it up. /schedule ')
+      view.unmount()
+      vi.unstubAllGlobals()
     })
 
     await check('a schedule keeps the layout that New chat stands on, for each run to open with', async () => {

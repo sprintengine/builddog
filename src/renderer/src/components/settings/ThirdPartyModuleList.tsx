@@ -1,3 +1,5 @@
+import { hostPlatform } from '../../clientCapabilities'
+import { revealLabel } from '../../utils/revealLabel'
 import React, { type JSX } from 'react'
 
 import type {
@@ -165,36 +167,29 @@ export function ExtensionListRow({
 
   const menuItems: OverflowMenuItem[] = [
     { id: 'details', label: appCopy.settings.thirdPartyModuleList.details, onSelect: () => onDetailsOpenChange(true) },
-    ...(approved
+    // Its switch is on the row, so the menu does not have it again.
+    ...(reviewable
       ? [
           {
-            id: 'toggle',
-            label: enabled
-              ? appCopy.settings.thirdPartyModuleList.turnOff
-              : appCopy.settings.thirdPartyModuleList.turnOn,
-            disabled: pending || !manages,
-            onSelect: () => actions.onSetEnabled(id, !enabled),
+            id: 'review',
+            label: appCopy.settings.thirdPartyModuleList.reviewAndApprove,
+            onSelect: () => actions.onReview(module),
           },
         ]
-      : reviewable
-        ? [
-            {
-              id: 'review',
-              label: appCopy.settings.thirdPartyModuleList.reviewAndApprove,
-              onSelect: () => actions.onReview(module),
-            },
-          ]
-        : []),
+      : []),
     ...(actions.onReveal
       ? [
           {
             id: 'files',
-            label: appCopy.settings.thirdPartyModuleList.showFiles,
+            label: revealLabel(hostPlatform()),
             onSelect: () => actions.onReveal?.(module),
           },
         ]
       : []),
-    { id: 'copy', label: appCopy.settings.thirdPartyModuleList.copyId, onSelect: () => actions.onCopyId(module) },
+    // Its id is what the person building it writes in its manifest and its code.
+    ...(module.development
+      ? [{ id: 'copy', label: appCopy.settings.thirdPartyModuleList.copyId, onSelect: () => actions.onCopyId(module) }]
+      : []),
     ...(actions.onUninstall ? [{ kind: 'separator' as const, id: 'sep' }] : []),
     ...(actions.onUninstall
       ? [
@@ -299,7 +294,7 @@ export function ExtensionListRow({
               <span className="flex-1" />
               {actions.onReveal ? (
                 <GhostButton size="xs" onClick={() => actions.onReveal?.(module)}>
-                  {appCopy.settings.thirdPartyModuleList.showFiles}
+                  {revealLabel(hostPlatform())}
                 </GhostButton>
               ) : null}
               {actions.onUninstall ? (

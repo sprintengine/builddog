@@ -45,7 +45,7 @@ transparent 1px edge, so being chosen never reflows the row. The row keeps
   never on a closable tab — that tab's trailing padding is already spoken for by
   its close glyph, and two things docked in one corner is neither of them.
 - **Unsaved** — a closable document tab (a file in an editor) with edits not
-  yet saved. Its close glyph gives way to the unsaved mark in `status.warn`,
+  yet saved. Its close glyph gives way to a small pencil in `status.warn` (never a dot),
   named "Unsaved changes" for assistive technology, so edits are never lost to
   one click in the strip: the file is saved first, or closed from wherever asks.
 - **`--icon-only`** — each tab renders its glyph alone in a short pill

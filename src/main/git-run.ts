@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { execFile } from 'child_process'
+import { execFile, spawn, type ChildProcess } from 'child_process'
 import type { GitCommandResult } from './git'
 import { withGitExecutable } from './git-executable'
 import { killProcessTree } from './process-tree-kill'
@@ -41,6 +41,8 @@ export type GitCommandKind = 'read' | 'network' | 'write'
 
 export const GIT_READ_TIMEOUT_MS = 15_000
 export const GIT_NETWORK_TIMEOUT_MS = 120_000
+/** How long a git that a person stopped may take to end before it is killed. */
+const STOP_GRACE_MS = 2_000
 
 const READ_SUBCOMMANDS = new Set([
   'blame',
@@ -218,6 +220,14 @@ export type GitRunOptions = {
    * and then closed. Left out, stdin is untouched.
    */
   stdin?: string
+  /**
+   * Ends git, and what it started, when it aborts: for a step that talks to a
+   * remote and that a person may stop. Never for one that writes the working
+   * tree, which a stop part-way would leave half changed. A repository that
+   * the desktop reaches inside a WSL distribution runs on to its end: the
+   * window asks that distribution's own server, where it is ended.
+   */
+  signal?: AbortSignal
 }
 
 /**
@@ -344,7 +354,7 @@ function safeDirectoryConfig(cwd: string): string[] {
 }
 
 type ExecGitResult = { stdout: string; stderr: string }
-type ExecGitError = Error & { stdout?: string; stderr?: string; timedOut?: boolean }
+type ExecGitError = Error & { stdout?: string; stderr?: string; timedOut?: boolean; stopped?: boolean }
 
 /**
  * Counts every git process this module starts, by kind. Read by the spawn-rate
@@ -445,7 +455,7 @@ function execGit(
 ): Promise<ExecGitResult> {
   const kind = options.kind ?? classifyGitCommand(args)
   const timeoutMs = options.timeoutMs === undefined ? defaultGitTimeoutMs(kind) : options.timeoutMs
-  const grouped = timeoutMs !== null && process.platform !== 'win32'
+  const grouped = (timeoutMs !== null || options.signal !== undefined) && process.platform !== 'win32'
   gitSpawnCounter[kind] += 1
 
   const host = gitHostScope.getStore() ?? gitHostResolver?.(cwd) ?? null
@@ -456,7 +466,54 @@ function execGit(
   // On Windows, the real git.exe rather than Git for Windows' launcher; see
   // git-executable.ts.
   const env = gitEnv(envOverrides, kind)
-  return withGitExecutable(env, (file) => execGitFile(file, cwd, args, env, timeoutMs, grouped, options.stdin))
+  return withGitExecutable(env, (file) => execGitFile(file, cwd, args, env, timeoutMs, grouped, options))
+}
+
+const GIT_MAX_OUTPUT_BYTES = 20 * 1024 * 1024
+
+type GitExited = (error: Error | null, stdout: string, stderr: string) => void
+
+/**
+ * `execFile`, as the leader of a process group of its own. Node's `execFile`
+ * takes no `detached` and drops it without a word, and a git started that way
+ * is ended alone: the transport helper or the hook it left keeps its output
+ * open, and the answer waits for that to end.
+ */
+function execFileAsGroup(file: string, args: string[], env: NodeJS.ProcessEnv, exited: GitExited): ChildProcess {
+  const child = spawn(file, args, { env, detached: true, windowsHide: true, stdio: 'pipe' })
+  const output = { stdout: [] as Buffer[], stderr: [] as Buffer[] }
+  let bytes = 0
+  let settled = false
+  let failure: Error | null = null
+  const settle = (error: Error | null) => {
+    if (settled) return
+    settled = true
+    exited(error, Buffer.concat(output.stdout).toString('utf8'), Buffer.concat(output.stderr).toString('utf8'))
+  }
+  // First, and the pipes only when they are there: with no file descriptors left, Node
+  // answers a child without any and then an 'error', which ends the server if nobody hears it.
+  child.on('error', settle)
+  for (const name of ['stdout', 'stderr'] as const) {
+    child[name]?.on('data', (chunk: Buffer) => {
+      bytes += chunk.length
+      if (bytes <= GIT_MAX_OUTPUT_BYTES) {
+        output[name].push(chunk)
+        return
+      }
+      if (failure) return
+      // not-copy: The words Node's own `execFile` gives the same failure.
+      failure = new RangeError(`${name} maxBuffer length exceeded`)
+      killProcessTree(child, { processGroup: true })
+    })
+  }
+  child.on('close', (code, signal) => {
+    if (failure || (code === 0 && !signal)) return settle(failure)
+    // not-copy: The words Node's own `execFile` gives the same failure.
+    settle(
+      Object.assign(new Error(`Command failed: ${[file, ...args].join(' ')}`), { code: code ?? undefined, signal }),
+    )
+  })
+  return child
 }
 
 function execGitFile(
@@ -466,46 +523,64 @@ function execGitFile(
   env: NodeJS.ProcessEnv,
   timeoutMs: number | null,
   grouped: boolean,
-  stdin: string | undefined,
+  { stdin, signal }: Pick<GitRunOptions, 'stdin' | 'signal'>,
 ): Promise<ExecGitResult> {
   return new Promise((resolvePromise, reject) => {
     let timedOut = false
+    let stopped = false
     let timer: NodeJS.Timeout | null = null
-    const child = execFile(
-      file,
-      [
-        '-C',
-        cwd,
-        ...GIT_SAFETY_CONFIG,
-        ...safeDirectoryConfig(cwd),
-        ...driveMountConfig(cwd, process.platform === 'linux'),
-        ...args,
-      ],
-      {
-        encoding: 'utf8',
-        maxBuffer: 20 * 1024 * 1024,
-        windowsHide: true,
-        env,
-        ...(grouped ? { detached: true } : {}),
-      },
-      (error, stdout, stderr) => {
-        if (timer) clearTimeout(timer)
-        if (!error && !timedOut) {
-          resolvePromise({ stdout, stderr })
-          return
-        }
-        const failure = (error ?? new Error(copy.main.gitRun.gitWasStopped)) as ExecGitError
-        failure.stdout = stdout
-        failure.stderr = stderr
-        if (timedOut) {
-          const seconds = Math.round((timeoutMs ?? 0) / 1000)
-          failure.timedOut = true
-          failure.message = `git ${splitSubcommand(args).subcommand ?? ''} did not finish within ${seconds} s and was stopped.`
-          failure.stderr = ''
-        }
-        reject(failure)
-      },
-    )
+    let killTimer: NodeJS.Timeout | null = null
+    const gitArgs = [
+      '-C',
+      cwd,
+      ...GIT_SAFETY_CONFIG,
+      ...safeDirectoryConfig(cwd),
+      ...driveMountConfig(cwd, process.platform === 'linux'),
+      ...args,
+    ]
+    const exited: GitExited = (error, stdout, stderr) => {
+      if (timer) clearTimeout(timer)
+      if (killTimer) clearTimeout(killTimer)
+      signal?.removeEventListener('abort', stop)
+      if (!error && !timedOut) {
+        resolvePromise({ stdout, stderr })
+        return
+      }
+      const failure = (error ?? new Error(copy.main.gitRun.gitWasStopped)) as ExecGitError
+      failure.stdout = stdout
+      failure.stderr = stderr
+      if (timedOut) {
+        const seconds = Math.round((timeoutMs ?? 0) / 1000)
+        failure.timedOut = true
+        failure.message = copy.main.gitRun.gitDidNotFinishWithin(splitSubcommand(args).subcommand ?? '', seconds)
+        failure.stderr = ''
+      } else if (stopped) {
+        failure.stopped = true
+        failure.message = copy.main.gitRun.gitWasStopped
+        failure.stderr = ''
+      }
+      reject(failure)
+    }
+    const child = grouped
+      ? execFileAsGroup(file, gitArgs, env, exited)
+      : execFile(file, gitArgs, { encoding: 'utf8', maxBuffer: GIT_MAX_OUTPUT_BYTES, windowsHide: true, env }, exited)
+    // Asked to end first, so git removes its lock files; what has not ended
+    // soon after (a hook that ignores the request) is killed.
+    function stop(): void {
+      stopped = true
+      if (process.platform === 'win32' || !child.pid) {
+        killProcessTree(child, { processGroup: grouped })
+        return
+      }
+      try {
+        process.kill(-child.pid, 'SIGTERM')
+      } catch {
+        // The group has already ended.
+      }
+      killTimer = setTimeout(() => killProcessTree(child, { processGroup: grouped }), STOP_GRACE_MS)
+    }
+    signal?.addEventListener('abort', stop, { once: true })
+    if (signal?.aborted) stop()
     if (timeoutMs !== null) {
       timer = setTimeout(() => {
         timedOut = true
@@ -555,10 +630,12 @@ export async function runGitCommand(
       ok: false,
       stdout: execError.stdout ?? '',
       stderr,
-      message: execError.timedOut
-        ? execError.message
-        : stderr || removeLineEndingWarnings(execError.message ?? '') || copy.main.gitRun.gitCommandFailed,
+      message:
+        execError.timedOut || execError.stopped
+          ? execError.message
+          : stderr || removeLineEndingWarnings(execError.message ?? '') || copy.main.gitRun.gitCommandFailed,
       ...(execError.timedOut ? { timedOut: true as const } : {}),
+      ...(execError.stopped ? { stopped: true as const } : {}),
     }
   }
 }

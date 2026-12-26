@@ -12,6 +12,10 @@
 
 ### Added
 
+- `StudioClient.clockOffset()`: how far the clock of the server's machine is
+  ahead of this one's, measured from the answers to `server.ping`. The connect
+  option `measureClock` asks once as each connection opens. A client that shows
+  how long something has run on another machine counts it with this.
 - `carryChat` and `keepChat`: move a chat to another machine (`chat-transfer`),
   and settle a move that was cut short. The client reads the chat from one
   server and hands it to the other, asks again after a dropped connection, and

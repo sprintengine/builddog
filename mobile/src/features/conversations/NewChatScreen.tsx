@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   createConversation,
@@ -21,6 +21,7 @@ import type { MobileSession } from "../../api/types";
 import { BottomSheet } from "../../components/BottomSheet";
 import { BoltIcon, BranchGlyph, ChevronIcon, FolderGlyph, iconSize, NoProjectGlyph, WorktreeGlyph } from "../../components/glyphs";
 import { WorkingMark } from "../../components/WorkingMark";
+import { haptics } from "../../components/haptics";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { CircleButton } from "../../components/CircleButton";
 import { KeyboardRoom } from "../../components/KeyboardRoom";
@@ -44,6 +45,7 @@ import { DesktopGlyph } from "./ChatMarkViews";
 import { MachineGlyph } from "../../components/glyphs/MachineGlyph";
 import { containerChatDeviceId } from "./containerChats";
 import { ChatComposer } from "./ChatComposer";
+import { NeedsSettings } from "./needsSettings";
 import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { ComposerStrip, STRIP_ITEM_HEIGHT, StripNote, type ComposerStripEntry } from "./ComposerStrip";
 import { STRIP_DROP_ORDER } from "./composerStripLogic";
@@ -105,6 +107,7 @@ import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { errorMessage } from "../../../../src/shared/errors";
+import { trimMessageText } from "../../../../src/shared/conversation/messageText";
 
 /**
  * How long the list may take to answer after a launch before the chat opens
@@ -326,7 +329,7 @@ export function NewChatScreen({
     if (initialSheet) setSheet(initialSheet);
   }, [initialSheet]);
   const [state, setState] = useState<
-    { status: "editing" } | { status: "pending" } | { status: "error"; message: string; code?: string }
+    { status: "editing" } | { status: "pending" } | { status: "error"; message: string; code?: string; settings?: boolean }
   >({
     status: "editing",
   });
@@ -578,6 +581,10 @@ export function NewChatScreen({
     if (!scheduleOffered) setScheduled(null);
   }, [scheduleOffered]);
 
+  // How far each picture and file has got while the chat starts, by its file.
+  const [photoDone, setPhotoDone] = useState<Record<string, number>>({});
+  const photoProgress = (uri: string) => (done: number) => setPhotoDone((held) => ({ ...held, [uri]: done }));
+
   const scheduleRun = async (paired: MobileSession, draft: string, picked: PickedSchedule, options: { worktree: boolean }) => {
     if (picked.once !== null && picked.once <= Date.now()) {
       setState({ status: "error", message: appCopy.phone.conversations.newChatScreen.thatTimeHasPassedPick });
@@ -590,7 +597,8 @@ export function NewChatScreen({
     const uploadIds: string[] = [];
     for (const image of images) {
       const upload = { uri: image.uri, name: image.name, mediaType: image.mediaType };
-      uploadIds.push(image.file ? await conversations.uploadFile(upload) : await conversations.uploadImage(upload));
+      const progress = photoProgress(image.uri);
+      uploadIds.push(image.file ? await conversations.uploadFile(upload, progress) : await conversations.uploadImage(upload, progress));
     }
     const api = createScheduledAgentsApi(studioTargetOf(paired));
     const result = await api.create({
@@ -632,7 +640,7 @@ export function NewChatScreen({
   };
 
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
-    const text = draft.trim();
+    const text = trimMessageText(draft);
     // The chat list's + opens New here next, however New came to this place.
     const startedKey = startedProjectKey(startIn);
     if (startedKey) void rememberProjectPick(target.deviceId, startedKey);
@@ -676,12 +684,12 @@ export function NewChatScreen({
           upload: async (image) => {
             const upload = { uri: image.uri, name: image.name, mediaType: image.mediaType };
             if (image.file) {
-              const id = await conversations.uploadFile(upload);
+              const id = await conversations.uploadFile(upload, photoProgress(image.uri));
               // The chat's first message draws it as a file by this name.
               rememberSentFile(id, image.name);
               return id;
             }
-            const id = await conversations.uploadImage(upload);
+            const id = await conversations.uploadImage(upload, photoProgress(image.uri));
             // The photo is on this phone: the chat's first message shows it from here.
             rememberSentPhoto(id, image.uri);
             return id;
@@ -764,6 +772,8 @@ export function NewChatScreen({
   const start = async (overrides: { worktree?: boolean } = {}) => {
     if (!canSend || !session || launching.current) return;
     launching.current = true;
+    haptics.tap();
+    setPhotoDone({});
     setState({ status: "pending" });
     try {
       // Started while the microphone listens: the microphone stops, the start
@@ -792,6 +802,7 @@ export function NewChatScreen({
       if (scheduled) await scheduleRun(session, draft, scheduled, { worktree: worktreeChosen });
       else await startChat(session, draft, { worktree: worktreeChosen });
     } catch (error) {
+      haptics.error();
       setState({ status: "error", message: errorMessage(error, appCopy.phone.conversations.newChatScreen.theChatDidNotStart) });
     } finally {
       launching.current = false;
@@ -825,6 +836,8 @@ export function NewChatScreen({
     } catch (error) {
       setState({
         status: "error",
+        // Only the phone's Settings can allow the camera or the photos now.
+        settings: error instanceof NeedsSettings,
         message: errorMessage(error, source === "file" ? appCopy.phone.conversations.newChatScreen.theFileCouldNotBe : appCopy.phone.conversations.newChatScreen.thePictureCouldNotBe),
       });
     } finally {
@@ -1108,11 +1121,22 @@ export function NewChatScreen({
               ) : null}
             </View>
           ) : null}
+          {state.status === "pending" && !inContainer ? (
+            <View accessibilityLiveRegion="polite" style={[styles.notice, styles.setupCurrent]}>
+              <WorkingMark size={14} />
+              <Text style={styles.setupCurrentText}>
+                {scheduled
+                  ? appCopy.phone.conversations.newChatScreen.schedulingOn(target.desktopName)
+                  : appCopy.phone.conversations.newChatScreen.startingOn(target.desktopName)}
+              </Text>
+            </View>
+          ) : null}
           {state.status === "error" ? (
             <View style={[styles.notice, styles.errorBlock]}>
               <Text accessibilityRole="alert" style={styles.error}>
                 {state.message}
               </Text>
+              {state.settings ? <OpenSettingsButton /> : null}
               {/* Nothing was started; the desktop's reason says why the
                   folder cannot have a worktree, and this is the way on. */}
               {state.code === "worktree_unavailable" ? (
@@ -1127,13 +1151,14 @@ export function NewChatScreen({
               ) : null}
             </View>
           ) : dictation.error ? (
-            <View style={styles.notice}>
+            <View style={[styles.notice, styles.errorBlock]}>
               <Text
                 accessibilityLiveRegion="polite"
                 style={dictation.errorTone === "quiet" ? styles.lede : styles.error}
               >
                 {dictation.error}
               </Text>
+              {dictation.needsSettings ? <OpenSettingsButton /> : null}
             </View>
           ) : null}
 
@@ -1159,6 +1184,7 @@ export function NewChatScreen({
               key: `${image.uri}-${index}`,
               name: image.name,
               ...(image.file ? { file: true } : { uri: image.uri }),
+              ...(state.status === "pending" ? { done: photoDone[image.uri] ?? 0 } : {}),
               onRemove: () => setImages((current) => current.filter((_, at) => at !== index)),
             }))}
             attachmentsLocked={state.status === "pending"}
@@ -1302,6 +1328,17 @@ export function NewChatScreen({
         />
       ) : null}
     </PopoutHost>
+  );
+}
+
+/** The way to the phone's Settings, where it was told not to let the app use something. */
+function OpenSettingsButton() {
+  return (
+    <PrimaryButton
+      label={appCopy.phone.conversations.conversationScreen.openSettings}
+      onPress={() => void Linking.openSettings().catch(() => undefined)}
+      variant="secondary"
+    />
   );
 }
 

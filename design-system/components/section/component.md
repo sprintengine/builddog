@@ -15,8 +15,8 @@ One such reason is on the record: a run of
 settings page's groups are long enough that the gap between two groups and the
 gap between two rows become the same gap. The card belongs to that component,
 not to this one — the section still contributes only its title, which sits
-*outside* the card and keeps the typography specified here. `principles.md`,
-*Hairlines carry the structure*, ruling 2026-09-14.
+_outside_ the card and keeps the typography specified here. `principles.md`,
+_Hairlines carry the structure_, ruling 2026-09-14.
 
 **A heading must separate something from something else.** One section alone
 on a surface is not a group; render its content bare and let the surface's own
@@ -26,16 +26,16 @@ padding contract.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Region | `.ds-section` | yes — a real `<section>` |
-| Header row | `.ds-section-header` | when titled — baseline-aligned, `space.sm` gap |
-| Heading cluster | `.ds-section-heading` | with the header — title + count, `space.xs` gap, shrinks first |
-| Title | `.ds-section-title` | with the header — an `<h2>`–`<h4>`, truncates |
-| Count | `.ds-section-count` | no — `tabular-nums`, `text.muted` |
-| Action | `.ds-section-action` | no — **one** trailing control |
-| Body | `.ds-section-body` | yes — the content, inset unless `--flush` |
-| Label | `.ds-section-label` | no — the quiet sub-header for a group inside a list or an overlay; see below |
+| Part            | Class                 | Required                                                                      |
+| --------------- | --------------------- | ----------------------------------------------------------------------------- |
+| Region          | `.ds-section`         | yes — a real `<section>`                                                      |
+| Header row      | `.ds-section-header`  | when titled — centred, so the action sits on the title's line, `space.sm` gap |
+| Heading cluster | `.ds-section-heading` | with the header — title + count, `space.xs` gap, shrinks first                |
+| Title           | `.ds-section-title`   | with the header — an `<h2>`–`<h4>`, truncates                                 |
+| Count           | `.ds-section-count`   | no — `tabular-nums`, `text.muted`                                             |
+| Action          | `.ds-section-action`  | no — **one** trailing control                                                 |
+| Body            | `.ds-section-body`    | yes — the content, inset unless `--flush`                                     |
+| Label           | `.ds-section-label`   | no — the quiet sub-header for a group inside a list or an overlay; see below  |
 
 The title is `font.size.meta` at `font.weight.emphasis` in `text.primary` —
 a weighted label, **never** uppercase letter-spaced chrome. Sentence case.
@@ -67,7 +67,7 @@ A list inside a popover or a pane often needs to say where its groups start —
 is not a section title: the title names a region of a page, and a label names
 a run of rows inside one list. So it is quieter than the title on purpose:
 `font.size.meta` at regular weight in `text.muted`, sentence case, no rule
-above or below, no count, no control. The label *is* the boundary; a rule as
+above or below, no count, no control. The label _is_ the boundary; a rule as
 well says it twice, and that is the same reason a menu's group label is the
 alternative to its divider rather than an addition to it.
 
@@ -99,6 +99,18 @@ no disabled. Interactive states belong to the things inside it.
   level (`h3` → `h4`), never the type.
 - Sections stack with space between them, not rules. A divider between every
   section restates what the headings already say.
+
+## Headings outside a section
+
+`Heading` (`ui/Section.tsx`) is the only other way to write one, in three steps:
+
+| Step      | Use                               | Type                                        |
+| --------- | --------------------------------- | ------------------------------------------- |
+| `page`    | names the page or the detail pane | `font.size.title`, semibold, `text.primary` |
+| `section` | names one part of it              | `font.size.body`, semibold, `text.primary`  |
+| `group`   | names a run of rows in a part     | `font.size.meta`, semibold, `text.muted`    |
+
+The step is how it looks. `level` is where it sits in the outline.
 
 ## Accessibility
 

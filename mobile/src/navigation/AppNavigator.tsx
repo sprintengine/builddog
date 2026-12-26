@@ -8,6 +8,7 @@
  * Notices, New and the desktop screens are pushes from it.
  */
 
+import { useMemo } from "react";
 import { CommonActions, type NavigationState } from "@react-navigation/native";
 import { Text } from "react-native";
 import { createNativeStackNavigator, type NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -49,7 +50,7 @@ import { PullRequestScreen } from "../features/pullRequests/PullRequestScreen";
 import { openPullRequest } from "../features/conversations/ChatMarkViews";
 import { NewChatScreen } from "../features/conversations/NewChatScreen";
 import { routesAfterNewChat, routesAfterRefusedStart, routesAfterSchedule } from "../features/conversations/launchLogic";
-import { openWebTarget, WebTargetsScreen } from "../features/web/WebTargetsScreen";
+import { WebTargetsScreen } from "../features/web/WebTargetsScreen";
 import { ScheduledAgentsScreen } from "../features/scheduled/ScheduledAgentsScreen";
 import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
 import { DoorScreen } from "../features/doors/DoorScreen";
@@ -60,6 +61,7 @@ import { studioTargetOf } from "../api/desktopStudio";
 import { chatSessionOf } from "../features/conversations/containerChats";
 import { ResidentBrowserScreen } from "../features/residents/ResidentBrowserScreen";
 import { ResidentChatScreen } from "../features/residents/ResidentChatScreen";
+import { NewResidentScreen } from "../features/residents/NewResidentScreen";
 import { ResidentMakerScreen } from "../features/residents/ResidentMakerScreen";
 import { ResidentRoutineScreen } from "../features/residents/ResidentRoutineScreen";
 import { ResidentRoutinesScreen } from "../features/residents/ResidentRoutinesScreen";
@@ -228,7 +230,7 @@ export function AppNavigator() {
     isRefreshing,
     refreshSnapshot,
   } = useSessionData();
-  const { chats, openedAt } = useChats();
+  const { chats, failures, loaded, openedAt, refresh: refreshChats } = useChats();
   const { lastProject, refresh: refreshLastProject } = useLastProject();
   const notices = useNotices();
 
@@ -236,6 +238,7 @@ export function AppNavigator() {
   // builder — a badge that could disagree with its own screen would be worse
   // than no badge.
   const desktops = useDesktopsAgents(sessions);
+  const machines = useMemo(() => new Map(sessions.map((each) => [each.deviceId, each.desktopName])), [sessions]);
   const residents = desktops.flatMap(({ session: { deviceId }, agents }) =>
     (agents.residents?.residents ?? []).map((resident) => ({ deviceId, resident })),
   );
@@ -484,6 +487,8 @@ export function AppNavigator() {
             onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("HomeOverview"))}
             // The chat takes the link's place, so Back from it is Back from the link.
             onOpen={(target) => navigation.dispatch(inPlaceOfTop(target))}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onPair={() => navigation.navigate("Pairing")}
           />
         )}
       </HomeStack.Screen>
@@ -661,16 +666,17 @@ export function AppNavigator() {
           const makesOn = makerDesktop(place, desktop);
           const why = place && !makesOn ? noNewResidentLine(place) : null;
           if (why) return <Gone onBack={() => navigation.goBack()} words={why} />;
+          const back = () => navigation.goBack();
+          if (route.params.residentId)
+            return <ResidentMakerScreen editing={resident} onBack={back} onDone={back} session={makesOn ?? undefined} />;
           return (
-            <ResidentMakerScreen
-              session={makesOn ?? undefined}
-              editing={resident}
-              onBack={() => navigation.goBack()}
+            <NewResidentScreen
+              onBack={back}
               onDone={(made) => {
                 // A new one opens in the maker's place, so Back from its chat is Back to the list.
-                if (route.params.residentId) navigation.goBack();
-                else if (makesOn) navigation.replace("Resident", { deviceId: makesOn.deviceId, residentId: made.id });
+                if (makesOn) navigation.replace("Resident", { deviceId: makesOn.deviceId, residentId: made.id });
               }}
+              session={makesOn ?? undefined}
             />
           );
         }}
@@ -727,7 +733,7 @@ export function AppNavigator() {
       <HomeStack.Screen name="Notices">
         {({ navigation }) => (
           <NoticesScreen
-            desktopName={session?.desktopName ?? null}
+            machines={machines}
             onBack={() => navigation.goBack()}
             onMarkAllRead={notices.markAllRead}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
@@ -738,6 +744,9 @@ export function AppNavigator() {
             openedAt={openedAt}
             readIds={notices.readIds}
             chats={chats}
+            loaded={loaded}
+            onRefresh={refreshChats}
+            unanswered={failures}
           />
         )}
       </HomeStack.Screen>
@@ -807,7 +816,6 @@ export function AppNavigator() {
             <WebTargetsScreen
               isRefreshing={isRefreshing}
               onBack={() => navigation.goBack()}
-              onOpen={openWebTarget}
               onRefresh={refreshSnapshot}
               targets={readWebTargets(snapshot)}
             />

@@ -104,6 +104,14 @@ async function type(value: string) {
 }
 const send = () => act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click())
 
+test('a chat whose agent cannot pass messages on says so, not that it isn’t running', async () => {
+  const source = chat.source as { binding: { session: { capabilities: object } } }
+  source.binding.session.capabilities = {}
+  await open()
+  expect(host.textContent).toContain('can’t pass messages to a subagent')
+  expect(host.textContent).not.toContain('isn’t running')
+})
+
 test('a message that goes once the person has left the agent is not waiting in its box when they come back', async () => {
   await open()
   await type('Use the blue ones')

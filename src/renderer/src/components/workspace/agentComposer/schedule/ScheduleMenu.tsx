@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { CheckIcon, ScheduleGlyph } from '../../../AppIcons'
+import { ScheduleGlyph } from '../../../AppIcons'
 import {
   CloseGlyph,
   Input,
@@ -136,10 +136,6 @@ export function schedulePage(id: string, model: ScheduleMenuModel, close: () => 
   return null
 }
 
-function Check({ on }: { on: boolean }) {
-  return on ? <CheckIcon className="icon-xs shrink-0 text-[color:var(--accent-primary)]" /> : null
-}
-
 function SchedulePageRows({ model, close }: { model: ScheduleMenuModel; close: () => void }) {
   // The hints follow the clock while the page is open; a press reads it again,
   // so a page left open still lands each row on the time its words say.
@@ -169,7 +165,6 @@ function SchedulePageRows({ model, close }: { model: ScheduleMenuModel; close: (
             checked={on}
             selection="one-of"
             hint={laterTimeHint(choice.at, now)}
-            trailing={<Check on={on} />}
             data-schedule-later={choice.id}
             onClick={() =>
               pick({
@@ -188,7 +183,6 @@ function SchedulePageRows({ model, close }: { model: ScheduleMenuModel; close: (
           checked={current?.limitReset === true}
           selection="one-of"
           hint={laterTimeHint(limitResetAt, now)}
-          trailing={<Check on={current?.limitReset === true} />}
           data-schedule-limit-reset="true"
           onClick={() => pick({ kind: 'limit-reset' })}
         >
@@ -206,7 +200,6 @@ function SchedulePageRows({ model, close }: { model: ScheduleMenuModel; close: (
                 icon={glyph()}
                 checked={on}
                 selection="one-of"
-                trailing={<Check on={on} />}
                 data-schedule-recent={recent.cron}
                 onClick={() => pick({ kind: 'repeat', cron: recent.cron })}
               >

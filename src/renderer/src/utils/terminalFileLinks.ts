@@ -14,6 +14,12 @@ export type TerminalFileReference = {
   column?: number
   startIndex: number
   endIndex: number
+  /**
+   * The same text read as nothing but a path, when what was taken for a
+   * position could be part of a name: `backup(2)` is a folder as well as line 2
+   * of `backup`. Opened instead when it is on disk.
+   */
+  literalPath?: string
 }
 
 export type TerminalFileLinkSegment = {
@@ -123,8 +129,9 @@ export type TerminalFileLinkProviderOptions = {
 // The bare relative branch spells its name characters as Unicode classes, not
 // `\w`: `\w` is ASCII-only even under `u`, so `données/rapport.md:3` or
 // `src/日本語.ts` never linked. On ASCII the two classes agree.
+// The stars are Markdown's emphasis, which programs print as they are.
 const FILE_REFERENCE_PATTERN =
-  /(^|[\s"'(<{[])([A-Za-z]:[\\/][^\s"'<>`)\]}]+|\/[^\s"'<>`)\]}]+|\.{1,2}[\\/][^\s"'<>`)\]}]+|(?:[\p{L}\p{M}\p{N}_@.+-]+[\\/])+[\p{L}\p{M}\p{N}_@.+-][^\s"'<>`]*)/gu
+  /(^|[\s"'(<{[])(\*{0,3})([A-Za-z]:[\\/][^\s"'<>`)\]}]+|\/[^\s"'<>`)\]}]+|\.{1,2}[\\/][^\s"'<>`)\]}]+|(?:[\p{L}\p{M}\p{N}_@.+-]+[\\/])+[\p{L}\p{M}\p{N}_@.+-][^\s"'<>`]*)/gu
 
 // A quoted path may hold spaces (`"C:\Program Files\app\main.ts:12"`,
 // `'/Users/dev/My Project/src/a.ts'`), and a space ends every match above, so
@@ -166,6 +173,36 @@ function parseLineSuffix(value: string): { path: string; line?: number; column?:
   if (!Number.isSafeInteger(line) || line <= 0) return { path: value }
   if (column !== undefined && (!Number.isSafeInteger(column) || column <= 0)) return { path: value }
   return { path, line, column }
+}
+
+// Where compilers put the position after the path: `src/a.ts(10,5): error`
+// (TypeScript, MSVC, C#). Not when a name goes on after it (`copy(1).ts`).
+const PAREN_POSITION_PATTERN = /^\((\d{1,7})(?:, ?(\d{1,7}))?\)(?![\p{L}\p{N}_/\\-]|\.[\p{L}\p{N}])/u
+// `File "/x/app.py", line 42`, as Python's tracebacks say it.
+const QUOTED_LINE_PATTERN = /^["'], line (\d{1,7})/u
+
+function positiveNumber(value: string | undefined): number | undefined {
+  const number = Number(value)
+  return Number.isSafeInteger(number) && number > 0 ? number : undefined
+}
+
+/** `path(line,column)` at `startIndex`, whose path is within `candidate`; null for any other text. */
+function parenPosition(
+  lineText: string,
+  startIndex: number,
+  candidate: string,
+): { path: string; line: number; column?: number; endIndex: number } | null {
+  const open = candidate.lastIndexOf('(')
+  if (open <= 0) return null
+  const match = PAREN_POSITION_PATTERN.exec(lineText.slice(startIndex + open))
+  const line = positiveNumber(match?.[1])
+  if (!match || line === undefined) return null
+  return {
+    path: candidate.slice(0, open),
+    line,
+    column: positiveNumber(match[2]),
+    endIndex: startIndex + open + match[0].length,
+  }
 }
 
 function isRemoteOrShellReference(value: string): boolean {
@@ -285,7 +322,9 @@ export function findTerminalFileReferences(
     quotedSpans.push({ start: matchIndex, end: matchIndex + match[0].length })
     const startIndex = matchIndex + 1
     const inside = parseLineSuffix(text)
-    const line = inside.line ?? (match[3] ? Number(match[3]) : undefined)
+    const closingQuote = startIndex + text.length
+    const line =
+      inside.line ?? Number(match[3] ?? QUOTED_LINE_PATTERN.exec(lineText.slice(closingQuote))?.[1] ?? Number.NaN)
     const column = inside.line !== undefined ? inside.column : match[4] ? Number(match[4]) : undefined
     const resolvedPath = resolveTerminalFileReferencePath(inside.path, roots)
     if (!resolvedPath) {
@@ -296,7 +335,7 @@ export function findTerminalFileReferences(
       text,
       path: inside.path,
       resolvedPath,
-      line: line !== undefined && Number.isSafeInteger(line) && line > 0 ? line : undefined,
+      line: Number.isSafeInteger(line) && line > 0 ? line : undefined,
       column: column !== undefined && Number.isSafeInteger(column) && column > 0 ? column : undefined,
       startIndex,
       endIndex: startIndex + text.length,
@@ -305,15 +344,25 @@ export function findTerminalFileReferences(
 
   for (const match of lineText.matchAll(FILE_REFERENCE_PATTERN)) {
     const prefix = match[1] ?? ''
-    const rawCandidate = match[2] ?? ''
+    const emphasis = match[2] ?? ''
+    const matched = match[3] ?? ''
     const matchIndex = match.index ?? 0
-    const startIndex = matchIndex + prefix.length
+    const startIndex = matchIndex + prefix.length + emphasis.length
+    // `**src/a.ts**` ends where the stars close. Stars that do not are a
+    // pattern (`**/a.ts`), which names no file.
+    const closing = emphasis ? matched.indexOf(emphasis) : matched.length
+    if (closing <= 0) continue
+    const rawCandidate = matched.slice(0, closing)
     // Part of a quoted path read whole above.
     if (quotedSpans.some((span) => startIndex >= span.start && startIndex < span.end)) continue
-    const text = stripTrailingPunctuation(rawCandidate)
+    const paren = parenPosition(lineText, startIndex, rawCandidate)
+    const text = paren ? lineText.slice(startIndex, paren.endIndex) : stripTrailingPunctuation(rawCandidate)
     if (!text || isRemoteOrShellReference(text)) continue
 
-    const parsed = parseLineSuffix(text)
+    const parsed = paren ?? parseLineSuffix(text)
+    const quotedLine = /["']/u.test(prefix)
+      ? positiveNumber(QUOTED_LINE_PATTERN.exec(lineText.slice(startIndex + text.length))?.[1])
+      : undefined
     // A URL or a `~/…` path is a deliberate NON-match, not a drop: counting it
     // would fire the diagnostic on every `https://…` an agent prints. Screened
     // on `text` above and re-screened here on the suffix-stripped path, so the
@@ -333,10 +382,11 @@ export function findTerminalFileReferences(
       text,
       path: parsed.path,
       resolvedPath,
-      line: parsed.line,
+      line: parsed.line ?? quotedLine,
       column: parsed.column,
       startIndex,
       endIndex: startIndex + text.length,
+      ...(paren ? { literalPath: resolveTerminalFileReferencePath(text, roots) ?? undefined } : {}),
     })
   }
 
@@ -773,18 +823,21 @@ export function createTerminalFileLinkProvider({
       const anchor = { x: event.clientX, y: event.clientY }
       void (async () => {
         try {
-          const info = await inspectPath(reference.resolvedPath)
+          const literal = reference.literalPath ? await inspectPath(reference.literalPath) : null
+          const asWritten = literal?.exists === true
+          const resolvedPath = asWritten ? reference.literalPath! : reference.resolvedPath
+          const info = asWritten ? literal : await inspectPath(resolvedPath)
           if (!info.exists) {
             onOpenError?.(copy.utils.terminalFileLinks.fileDoesNotExist(reference.resolvedPath), anchor)
             return
           }
           await onActivate(
             {
-              resolvedPath: reference.resolvedPath,
-              name: basename(reference.resolvedPath),
+              resolvedPath,
+              name: basename(resolvedPath),
               isDirectory: info.isDirectory,
-              line: reference.line,
-              column: reference.column,
+              line: asWritten ? undefined : reference.line,
+              column: asWritten ? undefined : reference.column,
             },
             anchor,
           )

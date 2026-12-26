@@ -1,7 +1,7 @@
 # Switch
 
 A setting that takes effect the moment it is thrown. There is no Save, no
-confirmation, and no third value: the control *is* the state, and the state is
+confirmation, and no third value: the control _is_ the state, and the state is
 boolean.
 
 Use a checkbox when the value is one entry in a set the person submits later,
@@ -10,10 +10,10 @@ needs an explainer sentence under it is the wrong control, or the wrong label.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Track | `.ds-switch` | yes — `role="switch"`, `aria-checked`, and a name from `aria-label` or `aria-labelledby` |
-| Thumb | `.ds-switch-thumb` | yes — `aria-hidden`, purely the position indicator |
+| Part  | Class              | Required                                                                                 |
+| ----- | ------------------ | ---------------------------------------------------------------------------------------- |
+| Track | `.ds-switch`       | yes — `role="switch"`, `aria-checked`, and a name from `aria-label` or `aria-labelledby` |
+| Thumb | `.ds-switch-thumb` | yes — `aria-hidden`, purely the position indicator                                       |
 
 The track is 32x18 with a 12px thumb inset 2px from whichever end it rests
 against. 18px is 6px under `size.hit-target-min`, and the control does not pad
@@ -43,13 +43,13 @@ belongs in a notice rather than in a setting.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Off | `bg.active` fill, `border.default` hairline, thumb in `text.primary` at the leading end |
-| On | `accent.primary` fill, hairline faded to transparent, thumb in `text.on-accent` at the trailing end |
-| Pressed | Thumb stretches to 15px, anchored at the end it is resting against |
-| Focus | the shared `focus.ring` outline at `focus.ring-offset`, from `:focus-visible` only |
-| Disabled | 45% opacity, `not-allowed` cursor, no press stretch |
+| State    | Treatment                                                                                           |
+| -------- | --------------------------------------------------------------------------------------------------- |
+| Off      | `bg.active` fill, `border.default` hairline, thumb in `text.primary` at the leading end             |
+| On       | `accent.primary` fill, hairline faded to transparent, thumb in `text.on-accent` at the trailing end |
+| Pressed  | Thumb stretches to 15px, anchored at the end it is resting against                                  |
+| Focus    | the shared `focus.ring` outline at `focus.ring-offset`, from `:focus-visible` only                  |
+| Disabled | 45% opacity, `not-allowed` cursor, no press stretch                                                 |
 
 The thumb's ink follows the surface under it: `text.on-accent` on the accent
 fill, `text.primary` on the neutral one. A statically light thumb vanishes on

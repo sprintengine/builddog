@@ -1,5 +1,9 @@
 import { useMemo } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import type { KnowledgeBaseChoice, KnowledgeBaseSetting } from '../../../../../packages/studio-protocol/src/public'
+import { showToast } from '../../store/toastStore'
+import { useAction } from '../actions/useAction'
+import { FrontTruncatedText } from '../ui/FrontTruncatedText'
 import { EmptyState, GhostButton, MicroChip } from '../ui'
 import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
 import { listOpenProjectKnowledge, type ProjectKnowledgeEntry } from '../../utils/projectKnowledge'
@@ -32,12 +36,13 @@ export function ProjectKnowledgeList({ activeProjectRoot }: ProjectKnowledgeList
   const activeKey = activeProjectRoot ? activeProjectRoot.toLowerCase() : null
 
   if (projects.length === 0) {
-    return <EmptyState density="list" title={words.openAWorkspaceFirst} />
+    return <EmptyState density="list" title={words.noProjects} body={words.openAProject} />
   }
 
   return (
     <section className="space-y-2">
       <SettingsSectionTitle count={projects.length}>{words.knowledgeBase}</SettingsSectionTitle>
+      <p className="text-body leading-5 text-[color:var(--text-muted)]">{words.whatItIs}</p>
       <SettingCard as="ul" ariaLabel={words.knowledgeBase}>
         {projects.map((entry) => (
           <ProjectKnowledgeRow key={entry.key} entry={entry} current={activeKey === entry.key} />
@@ -47,28 +52,61 @@ export function ProjectKnowledgeList({ activeProjectRoot }: ProjectKnowledgeList
   )
 }
 
+/** What was set, as the choice that sets it again. */
+function choiceOf(knowledge: KnowledgeBaseSetting): KnowledgeBaseChoice {
+  switch (knowledge.kind) {
+    case 'folder':
+      return { kind: 'folder', path: knowledge.path }
+    case 'repository':
+      return { kind: 'repository', repository: knowledge.repository }
+    case 'mcp':
+      return { kind: 'mcp', serverId: knowledge.serverId }
+  }
+}
+
 function ProjectKnowledgeRow({ entry, current }: { entry: ProjectKnowledgeEntry; current: boolean }) {
   const model = useKnowledgeBase({
     target: { route: WINDOW_STUDIO_ROUTE, name: copy.workspace.agentComposer.knowledgeBaseMenu.thisComputer },
     folder: entry.projectRoot,
   })
   const knowledge = entry.knowledgeBase
+  const action = useAction()
+  const remove = () => {
+    if (!model || !knowledge) return
+    void action.run({
+      key: 'remove',
+      failed: copy.workspace.agentComposer.knowledgeBaseMenu.couldNotSet,
+      // A refusal has said itself in the model's own toast.
+      act: () => model.set(null),
+      done: (removed) => {
+        if (!removed) return
+        showToast({
+          tone: 'neutral',
+          title: words.removed(entry.name),
+          actions: [{ id: 'undo', label: words.undo, run: () => void model.set(choiceOf(knowledge)) }],
+        })
+      },
+    })
+  }
   return (
     <li className="flex items-center gap-3 px-4 py-3" data-knowledge-project={entry.projectRoot}>
-      <div className="w-[200px] min-w-0 shrink-0">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-body font-medium text-[color:var(--text-strong)]">{entry.name}</span>
           {current ? <MicroChip>{words.current}</MicroChip> : null}
         </div>
-        <div className="truncate font-mono text-meta text-[color:var(--text-subtle)]" title={entry.projectRoot}>
-          {entry.projectRoot}
+        {/* A path's end says which folder it is, so its front is what is cut. */}
+        <div className="flex font-mono text-meta text-[color:var(--text-subtle)]" title={entry.projectRoot}>
+          <FrontTruncatedText text={entry.projectRoot} />
         </div>
       </div>
-      <div className="min-w-0 flex-1 truncate text-body">
+      <div className="flex min-w-0 flex-1 items-baseline justify-end gap-1.5 text-body">
         {knowledge ? (
           <>
-            <span className="font-mono text-[color:var(--text-default)]">{knowledgeBaseLocation(knowledge)}</span>
-            <span className="text-[color:var(--text-subtle)]"> · {words.kind[knowledge.kind]}</span>
+            <span className="flex min-w-0 font-mono text-[color:var(--text-default)]">
+              <FrontTruncatedText text={knowledgeBaseLocation(knowledge)} />
+            </span>
+            <span className="shrink-0 text-[color:var(--text-subtle)]">{words.kind[knowledge.kind]}</span>
           </>
         ) : (
           <span className="text-[color:var(--text-subtle)]">{words.notSet}</span>
@@ -100,7 +138,8 @@ function ProjectKnowledgeRow({ entry, current }: { entry: ProjectKnowledgeEntry;
               size="sm"
               aria-label={words.removeFor(entry.name)}
               data-knowledge-remove="true"
-              onClick={() => void model.set(null)}
+              busy={action.busy('remove')}
+              onClick={remove}
             >
               {words.remove}
             </GhostButton>

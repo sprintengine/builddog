@@ -18,6 +18,7 @@ import { ChevronLeftIcon } from '../AppIcons'
 import { IconButton, Input, OutlineButton, PrimaryButton, RefreshIcon, Textarea, Tooltip } from '../ui'
 import { ComputerScreen, frameWidthFor, type PageSize } from './ComputerScreen'
 import { ResidentFigure, residentClip } from './ResidentFigure'
+import { isImeKey } from '../../utils/imeKey'
 
 const words = copy.residents
 /** The address bar's row, which is `h-10`. */
@@ -279,7 +280,7 @@ function Hands({
   }
   const key = (type: 'down' | 'up', event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
     // An input method is still making the word, which arrives whole.
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (isImeKey(event)) return
     const input = computerKey(type, event, window.api.platform === 'darwin')
     if (!input) return
     // Tab and Escape too: they are the page's while the person has control.

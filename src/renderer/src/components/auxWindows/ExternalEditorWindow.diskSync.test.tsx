@@ -240,7 +240,7 @@ test('a save over a version on disk the tab never showed asks first, and docking
     docked.push(path)
   }
   try {
-    await act(async () => button('Dock into workspace').click())
+    await act(async () => button('Show in app').click())
     await settle()
     await act(async () => button('Cancel').click())
     await settle()
@@ -270,9 +270,15 @@ test('a save that fails says so and keeps the edits in the editor', async () => 
   } finally {
     api.writefile = previousWrite
   }
-  assert.match(notice() ?? '', /permission denied/u)
+  assert.match(notice() ?? '', /aren’t saved yet[\s\S]*isn’t allowed to open that file/u, 'with the reason')
   assert.equal(editor.disposed, false, 'the editor stays open')
   assert.equal(unsavedMark(), true)
+  // The way out is on the notice, and the toolbar's Save goes once it lands.
+  await act(async () => button('Try again').click())
+  await settle()
+  assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])
+  assert.equal(unsavedMark(), false)
+  assert.throws(() => button('Save'))
 
   await pressSave()
   assert.deepEqual(writes, [{ path: FILE, content: 'v1 mine\n' }])

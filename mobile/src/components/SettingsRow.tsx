@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { WorkingMark } from "./WorkingMark";
 import { FocusRing, useFocusRing } from "./FocusRing";
 import { CheckIcon, ChevronIcon, iconSize } from "./glyphs";
 import { useThemedStyles } from "../theme/ThemeProvider";
@@ -27,6 +28,7 @@ export function SettingsRow({
   meta,
   metaWraps = false,
   value,
+  valueTone,
   chevron = false,
   control,
   onPress,
@@ -41,6 +43,8 @@ export function SettingsRow({
   metaWraps?: boolean;
   /** SHORT right-hand display value — a count, "System". Never a URL or a sentence. */
   value?: string;
+  /** `warn` for a value that says something needs doing. */
+  valueTone?: "warn";
   chevron?: boolean;
   /** A control that owns its own tap (a Toggle). Rows with one are not pressable. */
   control?: ReactNode;
@@ -71,7 +75,7 @@ export function SettingsRow({
         // `flexShrink` so the value yields first when the row is tight. The
         // title is the row's identity; the value is its state, and a clipped
         // "Syst…" beside a whole label is the right trade of the two.
-        <Text numberOfLines={1} style={styles.value}>
+        <Text numberOfLines={1} style={[styles.value, valueTone === "warn" ? styles.valueWarn : null]}>
           {value}
         </Text>
       ) : null}
@@ -126,6 +130,7 @@ export function SettingsChoice({
   onPress,
   accessibilityLabel,
   disabled = false,
+  saving = false,
 }: {
   label: string;
   sub?: string;
@@ -133,13 +138,15 @@ export function SettingsChoice({
   onPress: () => void;
   accessibilityLabel: string;
   disabled?: boolean;
+  /** Chosen, and on its way to where it is kept. */
+  saving?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, disabled, busy: saving }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.choice, selected ? styles.choiceOn : null, pressed && !selected ? styles.pressed : null]}
@@ -152,7 +159,7 @@ export function SettingsChoice({
       ) : (
         <Text style={styles.choiceLabel}>{label}</Text>
       )}
-      {selected ? <CheckIcon size={iconSize.sm} tone="textPrimary" /> : null}
+      {saving ? <WorkingMark size={14} /> : selected ? <CheckIcon size={iconSize.sm} tone="textPrimary" /> : null}
     </Pressable>
   );
 }
@@ -219,6 +226,7 @@ const createStyles = (theme: Theme) => {
       flexShrink: 1,
       textAlign: "right",
     },
+    valueWarn: { ...typography.meta, color: colors.toneWarn },
     choice: {
       flexDirection: "row",
       alignItems: "center",

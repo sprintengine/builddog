@@ -1,16 +1,18 @@
 import { useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainError } from '../../../utils/plainError'
+import { plainReason } from '../../../utils/reportFailure'
 import { normalizeFolderKey } from '../../../../../shared/project-hue'
 import { normalizeRecentWorkspaceFolders } from '../../../store/slices/settingsSlice'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { basename } from '../../../utils/paths'
-import { ChevronDownIcon, FolderPlusIcon, GitBranchGlyph } from '../../AppIcons'
+import { FolderPlusIcon, GitBranchGlyph } from '../../AppIcons'
 import { CardButton } from '../../ui/CardButton'
+import { Chevron } from '../../ui/Disclosure'
 import { LinkButton } from '../../ui/LinkButton'
 import { RowButton } from '../../ui/RowButton'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupRow, SetupTick } from '../parts'
+import { SetupCard, SetupGlyphTile, SetupProblem, SetupRow, SetupTick } from '../parts'
 import { SETUP_NEW_CHAT_WORKTREE_KEY, rememberSetupNewChatWorktree } from '../setupBehave'
 import { useSetupContinue, useSetupNavigation, useSetupState, type SetupStep } from '../setupStep'
 import { lastUsedPhrase } from './importedChats'
@@ -51,7 +53,7 @@ function ProjectsBody() {
   // That setting is kept for each project, and these projects did not exist then.
   const [newChatWorktree] = useSetupState<boolean | null>(SETUP_NEW_CHAT_WORKTREE_KEY, null)
   const [addError, setAddError] = useState<string | null>(null)
-  const scan = useSetupImportScan()
+  const { scan, retry } = useSetupImportScan()
   const found = scan.status === 'ready' ? scan.folders : []
   const now = Date.now()
 
@@ -71,7 +73,7 @@ function ProjectsBody() {
     try {
       path = await window.api.openDir()
     } catch (error) {
-      setAddError(words.addFolderFailed(errorMessage(error)))
+      setAddError(words.addFolderFailed(plainReason(words.addFolder, error)))
       return
     }
     if (!path) return
@@ -125,7 +127,7 @@ function ProjectsBody() {
         </CardButton>
       </div>
 
-      {addError ? <SetupNote>{addError}</SetupNote> : null}
+      {addError ? <SetupProblem>{addError}</SetupProblem> : null}
 
       {chosen.length > 0 ? (
         <SetupCard>
@@ -144,6 +146,10 @@ function ProjectsBody() {
         </SetupCard>
       ) : null}
 
+      {scan.status === 'error' ? (
+        <SetupProblem onRetry={retry}>{words.foundFailed(plainError(scan.message).text)}</SetupProblem>
+      ) : null}
+
       {scan.status === 'loading' || found.length > 0 ? (
         <SetupCard>
           <RowButton
@@ -158,11 +164,7 @@ function ProjectsBody() {
                 {scan.status === 'loading' ? words.foundLooking : words.foundCount(found.length)}
               </span>
             </span>
-            <ChevronDownIcon
-              className={`size-icon-sm shrink-0 transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none ${
-                showFound ? 'rotate-180' : ''
-              }`}
-            />
+            <Chevron open={showFound} rest="down" className="size-icon-sm" />
           </RowButton>
           {showFound
             ? found.map((folder) => {

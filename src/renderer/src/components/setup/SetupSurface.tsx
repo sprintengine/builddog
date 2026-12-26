@@ -1,20 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { plainReason } from '../../utils/reportFailure'
 import { clientSupports } from '../../clientCapabilities'
 import { LinkButton } from '../ui/LinkButton'
 import { PrimaryButton } from '../ui/Buttons'
 import { WindowControls } from '../workspace/WindowControls'
+import { ScrollArea } from '../ui/ScrollArea'
+import { SetupProblem } from './parts'
 import { leaveFirstRunSetup } from './firstRunSetup'
 import { SetupFrameContext, type SetupContinueHandler, type SetupSkipHandler, type SetupStepId } from './setupStep'
-import { SETUP_CORE_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
+import { SETUP_MARKED_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
+import { isImeKey } from '../../utils/imeKey'
 
 // First-run setup's frame. A painting fills the window, and a cream card on
 // top of it holds the step: its headline, its one sentence, its choices, and a
 // footer of Back, Skip and a dark Continue. The painting changes as the person
 // goes on, from sunset through the night to day, so a day goes by while they
 // set up. A block at the foot of the window stands for each of the short steps
-// that shows. The last step is the finale: a tick draws itself under the mark,
+// that shows, and for the pack that they end on. The last step is the finale: a tick draws itself under the mark,
 // the headline rises, and after a couple of seconds setup fades away to the app
 // on its own.
 //
@@ -74,6 +78,7 @@ export default function SetupSurface() {
   const [finishedSubSteps, setFinishedSubSteps] = useState<ReadonlySet<SetupStepId>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [stuck, setStuck] = useState<string | null>(null)
   const continueHandler = useRef<SetupContinueHandler | null>(null)
   const skipHandler = useRef<SetupSkipHandler | null>(null)
   const [hidden, setHidden] = useState<ReadonlySet<SetupStepId>>(() => new Set())
@@ -107,6 +112,7 @@ export default function SetupSurface() {
   const go = useCallback((id: SetupStepId) => {
     continueHandler.current = null
     skipHandler.current = null
+    setStuck(null)
     setCurrent(id)
   }, [])
 
@@ -168,14 +174,17 @@ export default function SetupSurface() {
       return
     }
     await moving(async () => {
+      setStuck(null)
       const handler = continueHandler.current
       if (handler) {
         try {
           if ((await handler()) === false) return
         } catch (error) {
-          // The step says what went wrong in its own body; the frame keeps the
-          // person on the step, where Skip or Not now still lets them on.
+          // A step says in its own body what it expects to go wrong. This is
+          // the rest, and the person stays on the step, where Skip or Not now
+          // still lets them on.
           console.error('[setup] a step could not apply its choices', error)
+          setStuck(words.didNotSave(plainReason(entry.words.headline.join(' '), error)))
           return
         }
       }
@@ -186,7 +195,7 @@ export default function SetupSurface() {
       }
       await walk(1)
     })
-  }, [current, finale, go, moving, parent, walk])
+  }, [current, entry, finale, go, moving, parent, walk])
 
   const skip = useCallback(
     () =>
@@ -236,8 +245,7 @@ export default function SetupSurface() {
   const onKeyDown = (event: React.KeyboardEvent) => {
     // Nothing that is pressed in setup reaches the app underneath it.
     event.stopPropagation()
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.nativeEvent.isComposing)
-      return
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isImeKey(event)) return
     if (isTypingIn(event.target)) return
     if (event.key === 'Enter' || event.key === 'ArrowRight') {
       if (event.key === 'Enter' && focusedControlTakesEnter(event.target)) return
@@ -252,7 +260,7 @@ export default function SetupSurface() {
   const { Body } = entry
   const scene = sceneOf(parent ?? current)
   const [firstLine, secondLine] = entry.words.headline
-  const coreSteps = SETUP_CORE_STEPS.filter((id) => !hidden.has(id))
+  const coreSteps = SETUP_MARKED_STEPS.filter((id) => !hidden.has(id))
   const coreAt = coreSteps.indexOf(parent ?? current)
   const captionButtons = window.api?.platform !== 'darwin' && clientSupports('window-controls')
 
@@ -304,7 +312,10 @@ export default function SetupSurface() {
           ) : null}
           {full ? null : (
             <>
-              <div className="setup-body">{Body ? <Body /> : null}</div>
+              <ScrollArea className="setup-body">
+                {Body ? <Body /> : null}
+                {stuck ? <SetupProblem>{stuck}</SetupProblem> : null}
+              </ScrollArea>
               <footer className="setup-foot">
                 {parent ? null : (
                   <LinkButton ink="quiet" underline="never" size="inherit" onClick={back}>
@@ -316,7 +327,7 @@ export default function SetupSurface() {
                   <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => go(parent)}>
                     {words.notNow}
                   </LinkButton>
-                ) : coreAt >= 0 ? (
+                ) : place.kind === 'core' ? (
                   <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => void skip()}>
                     {words.skip}
                   </LinkButton>

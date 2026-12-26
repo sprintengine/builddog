@@ -11,5 +11,6 @@ export type {
   CliDetectResult,
   CliInstallMethodInfo,
   CliInstallInput,
+  CliInstallProblem,
   CliInstallResult,
 } from '../../../packages/studio-protocol/src/public'

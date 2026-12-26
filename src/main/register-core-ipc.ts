@@ -1,11 +1,13 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, nativeImage, shell, webContents } from 'electron'
+import { app, BrowserWindow, nativeImage, Notification, shell, webContents } from 'electron'
 import type { IpcMain, WebContents } from 'electron'
 import { registerAppearanceIpc } from './ipc/appearance-ipc'
 import { registerBackgroundModeIpc } from './ipc/background-mode-ipc'
 import { registerWorkingChatsIpc } from './ipc/working-chats-ipc'
+import { registerUnsavedFilesIpc } from './unsaved-files'
 import { registerQuitConfirmationIpc } from './ipc/quit-confirmation-ipc'
 import { registerAgentNotificationsIpc } from './ipc/agent-notifications-ipc'
+import { sendTestBanner } from './agent-notifications'
 import { registerAgentBrowserToolsIpc } from './ipc/agent-browser-tools-ipc'
 import { registerBrowserTabAutoCloseIpc } from './ipc/browser-tab-auto-close-ipc'
 import { registerKeepAwakeIpc } from './ipc/keep-awake-ipc'
@@ -167,7 +169,13 @@ export function registerCoreIpc(
   registerBackgroundModeIpc(ipcMain, services.backgroundModeStore)
   registerWorkingChatsIpc(ipcMain, services.workingChats)
   registerQuitConfirmationIpc(ipcMain, services.quitConfirmationStore)
-  registerAgentNotificationsIpc(ipcMain, services.agentNotificationsStore)
+  registerUnsavedFilesIpc(ipcMain)
+  registerAgentNotificationsIpc(
+    ipcMain,
+    services.agentNotificationsStore,
+    services.finishedTurnNotificationsStore,
+    sendTestBanner({ supported: () => Notification.isSupported(), make: (content) => new Notification(content) }),
+  )
   registerAgentBrowserToolsIpc(ipcMain, services.agentBrowserToolsStore, () => {
     void services.desktopShell?.refreshToolsets()
   })

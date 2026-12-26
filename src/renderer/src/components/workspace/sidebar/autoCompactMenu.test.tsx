@@ -93,11 +93,8 @@ test('Auto compact sits right after Auto-settle and flips for a Claude chat', ()
   expect(picked).toEqual(['toggle-auto-compact'])
 })
 
-test('a chat that is not Claude’s is offered it switched off, and says why', () => {
-  const picked: EnvironmentChatMenuAction[] = []
-  const item = open({ on: false, claude: false }, picked)
-  expect(item?.disabled).toBe(true)
-  expect(item?.textContent).toContain('Claude only')
+test('a chat that is not Claude’s has no Auto compact row, as it could never be switched on', () => {
+  expect(open({ on: false, claude: false }, [])).toBeUndefined()
 })
 
 test('a chat left to the default says so beside its name; one switched by hand does not', () => {

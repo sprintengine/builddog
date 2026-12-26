@@ -7,7 +7,7 @@ import { useWorkspaceStore, workspaceRegistryReady } from '../../../../store/wor
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspacePaneTab, WorkspacePaneTabKind } from '../../../../../../shared/workspace'
 import { useWindowPageVisible } from '../../../../utils/windowActivity'
-import { ContextMenu, EmptyState, MenuDivider, MenuItem, Spinner, Tabs, TabsScroller } from '../../../ui'
+import { ContextMenu, EmptyState, MenuDivider, MenuItem, Tabs, TabsScroller, LoadingOverlay } from '../../../ui'
 import { ToastRegion } from '../../../ui/ToastRegion'
 import { TITLE_BAR_HEIGHT, TRAFFIC_LIGHT_INSET } from '../../AppTitleBar'
 import { WindowControls } from '../../WindowControls'
@@ -360,7 +360,9 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
               }}
               onItemContextMenu={(tabId, event) => {
                 event.preventDefault()
-                setTabMenu({ x: event.clientX, y: event.clientY, tabId })
+                // Under its tab, not over it. A key opens it with no pointer to go by.
+                const box = event.currentTarget.getBoundingClientRect()
+                setTabMenu({ x: event.clientX || box.left, y: box.bottom + 4, tabId })
               }}
               borderless
             />
@@ -401,10 +403,7 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
             />
           </PaneHostContext.Provider>
         ) : (
-          <div className="flex h-full items-center justify-center gap-2 text-body text-[color:var(--text-muted)]">
-            <Spinner />
-            {appCopy.workspace.pane.popout.panePopOutWindow.loading}
-          </div>
+          <LoadingOverlay label={appCopy.workspace.pane.popout.panePopOutWindow.loading} />
         )}
       </div>
       {tabMenu ? (
@@ -418,15 +417,17 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
           <MenuItem onClick={() => closeTab(tabMenu.tabId)}>
             {appCopy.workspace.pane.popout.panePopOutWindow.close}
           </MenuItem>
-          <MenuItem disabled={tabs.length <= 1} onClick={() => closeTabsWhere((tab) => tab.id !== tabMenu.tabId)}>
-            {appCopy.workspace.pane.popout.panePopOutWindow.closeOthers}
-          </MenuItem>
-          <MenuItem
-            disabled={menuTabIndex === -1 || menuTabIndex >= tabs.length - 1}
-            onClick={() => closeTabsWhere((_tab, index) => index > menuTabIndex)}
-          >
-            {appCopy.workspace.pane.popout.panePopOutWindow.closeToTheRight}
-          </MenuItem>
+          {/* Only what there are other tabs for. */}
+          {tabs.length > 1 ? (
+            <MenuItem onClick={() => closeTabsWhere((tab) => tab.id !== tabMenu.tabId)}>
+              {appCopy.workspace.pane.popout.panePopOutWindow.closeOthers}
+            </MenuItem>
+          ) : null}
+          {menuTabIndex !== -1 && menuTabIndex < tabs.length - 1 ? (
+            <MenuItem onClick={() => closeTabsWhere((_tab, index) => index > menuTabIndex)}>
+              {appCopy.workspace.pane.popout.panePopOutWindow.closeToTheRight}
+            </MenuItem>
+          ) : null}
           {/* The tab goes home and shows in the pane; the window keeps the
               rest, and closes itself when that was its last. A Diff tab is
               shown in a window and nowhere else (diffShowsInWindow). */}

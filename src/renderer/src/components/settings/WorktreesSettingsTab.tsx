@@ -1,3 +1,5 @@
+import { hostPlatform } from '../../clientCapabilities'
+import { revealLabel } from '../../utils/revealLabel'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -17,11 +19,15 @@ import {
   type WorktreePoolSettings,
 } from '../../../../shared/ipc/worktree-pool'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { ChevronDownIcon } from '../AppIcons'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { clipboardPath, samePath } from '../../utils/paths'
+import { plainError, type PlainError } from '../../utils/plainError'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
+import { orThrow, reportDone, reportFailure } from '../../utils/reportFailure'
+import { confirmAction } from '../actions/confirmAction'
+import { UnreadableRow } from '../actions/StateRows'
+import { useAction } from '../actions/useAction'
 import {
-  ActionResultMessage,
   Badge,
   Checkbox,
   DefinitionList,
@@ -39,11 +45,11 @@ import {
   Spinner,
   Tooltip,
   useConfirmDialog,
-  type ActionResult,
   type DefinitionItem,
   type OverflowMenuItem,
 } from '../ui'
 import { DangerButton, GhostButton, OutlineButton, PrimaryButton } from '../ui/Buttons'
+import { Chevron, Disclosure } from '../ui/Disclosure'
 import { Table } from '../ui/Table'
 import { SettingToggle, SettingsPageHeader, SettingsSectionTitle } from './SettingsAtoms'
 import { FreeSpaceDialog } from './WorktreesFreeSpaceDialog'
@@ -55,6 +61,7 @@ import {
   installAt,
   inventoryRootsOf,
   partLabel,
+  removedByLimits,
   rowMatches,
   withDependencyInstall,
   worktreeTotals,
@@ -69,8 +76,10 @@ import { windowStudioIsAnotherMachine } from '../../studio/windowStudioClient'
 import { machineRouteOfPath } from '../../../../shared/machine-spelling'
 import { isMachinePath } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
+import { formatDateTime } from '../../utils/clockFormat'
+
+const WORDS = appCopy.settings.worktreesSettingsTab
 
 /**
  * Whether this computer's file manager can show a worktree: a folder on an
@@ -92,16 +101,16 @@ const revealable = (path: string): boolean => !isMachinePath(path)
 
 const KEEP_IDLE_ITEMS = Array.from({ length: WORKTREE_POOL_KEEP_IDLE_MAX + 1 }, (_, n) => ({
   value: String(n),
-  label: n === 0 ? appCopy.settings.worktreesSettingsTab.none : String(n),
+  label: n === 0 ? WORDS.none : String(n),
 }))
 const MAX_SLOT_ITEMS = [2, 4, 6, 8, 12, 16, 24, WORKTREE_POOL_MAX_SLOTS_CEILING]
   .filter((n) => n >= WORKTREE_POOL_MAX_SLOTS_MIN)
   .map((n) => ({ value: String(n), label: String(n) }))
 const DISK_LIMIT_ITEMS = [
-  { value: 'none', label: appCopy.settings.worktreesSettingsTab.noLimit },
+  { value: 'none', label: WORDS.noLimit },
   ...WORKTREE_POOL_DISK_LIMIT_CHOICES_GB.map((gb) => ({
     value: String(gb),
-    label: appCopy.settings.worktreesSettingsTab.gB(gb),
+    label: WORDS.gB(gb),
   })),
 ]
 
@@ -127,10 +136,10 @@ const STATE_TONE = {
 } as const
 
 const USAGE_SEGMENTS = [
-  { key: 'inUse', label: appCopy.settings.worktreesSettingsTab.inUse, color: 'var(--tone-accent)' },
-  { key: 'ready', label: appCopy.settings.worktreesSettingsTab.readyToReuse, color: 'var(--tone-neutral)' },
-  { key: 'held', label: appCopy.settings.worktreesSettingsTab.holdingWork, color: 'var(--tone-warn)' },
-  { key: 'other', label: appCopy.settings.worktreesSettingsTab.notInThePool, color: 'var(--tone-merged)' },
+  { key: 'inUse', label: WORDS.inUse, color: 'var(--tone-accent)' },
+  { key: 'ready', label: WORDS.readyToReuse, color: 'var(--tone-neutral)' },
+  { key: 'held', label: WORDS.holdingWork, color: 'var(--tone-warn)' },
+  { key: 'other', label: WORDS.notInThePool, color: 'var(--tone-merged)' },
 ] as const
 
 /**
@@ -170,9 +179,11 @@ export function WorktreesSettingsTab({
   // machine's, a WSL distribution's), by its route: that machine's own pool
   // cuts the project's worktrees, so its install choice is kept there.
   const [machineSettings, setMachineSettings] = useState<ReadonlyMap<string, WorktreePoolSettings>>(new Map())
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<PlainError | null>(null)
   const [measuring, setMeasuring] = useState(false)
-  const [result, setResult] = useState<ActionResult | null>(null)
+  /** Why the pool's settings could not be read; its controls would otherwise show the defaults as if they were saved. */
+  const [settingsError, setSettingsError] = useState<PlainError | null>(null)
+  const action = useAction()
   const [filter, setFilter] = useState<WorktreeFilter>('all')
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
@@ -235,7 +246,7 @@ export function WorktreesSettingsTab({
         setNow(Date.now())
       } catch (error) {
         if (mounted.current && sequence >= appliedRead.current) {
-          setLoadError(errorMessage(error))
+          setLoadError(plainError(error))
         }
       } finally {
         if (measure) measuringNow.current -= 1
@@ -243,6 +254,21 @@ export function WorktreesSettingsTab({
       }
     },
     [readMachineSettings],
+  )
+
+  const readSettings = useCallback(
+    () =>
+      worktreesApi.getWorktreePoolSettings().then(
+        (value) => {
+          if (!mounted.current) return
+          setSettings(value)
+          setSettingsError(null)
+        },
+        (error: unknown) => {
+          if (mounted.current) setSettingsError(plainError(error))
+        },
+      ),
+    [],
   )
 
   useEffect(() => {
@@ -253,18 +279,7 @@ export function WorktreesSettingsTab({
       const measuredAt = lastInventory?.measuredAt ?? null
       if (measuredAt === null || Date.now() - measuredAt > SIZES_FRESH_MS) void read(true)
     })
-    void worktreesApi
-      .getWorktreePoolSettings()
-      .then((value) => mounted.current && setSettings(value))
-      // The controls below would otherwise show the defaults as if they were saved.
-      .catch(
-        (error: unknown) =>
-          mounted.current &&
-          setResult({
-            tone: 'error',
-            text: appCopy.settings.worktreesSettingsTab.couldNotReadThePoolsSettings(errorMessage(error)),
-          }),
-      )
+    void readSettings()
     let timer: ReturnType<typeof setTimeout> | null = null
     const unsubscribe = worktreesApi.onWorktreePoolChanged(() => {
       // A measurement under way answers with the pools as they are after it.
@@ -278,7 +293,7 @@ export function WorktreesSettingsTab({
       if (timer) clearTimeout(timer)
       unsubscribe()
     }
-  }, [read])
+  }, [read, readSettings])
 
   useEffect(() => {
     let live = true
@@ -313,56 +328,73 @@ export function WorktreesSettingsTab({
   // A ticked worktree that a chat has taken since is not one to remove.
   const selectedRows = [...selected].flatMap((key) => rowsByKey.get(key) ?? []).filter(selectable)
 
-  const updateSettings = async (patch: Partial<WorktreePoolSettings>) => {
-    setSettings((current) => ({ ...current, ...patch }))
-    try {
-      setSettings(await worktreesApi.setWorktreePoolSettings(patch))
-      // A lower limit removes worktrees at once.
-      void read(false)
-    } catch (error) {
-      setResult({ tone: 'error', text: errorMessage(error) })
+  const saveSettings = async (patch: Partial<WorktreePoolSettings>) => {
+    const saved = await worktreesApi.setWorktreePoolSettings(patch)
+    if (!mounted.current) return
+    setSettings(saved)
+    // A lower limit removes worktrees at once.
+    void read(false)
+  }
+  const updateSettings = (patch: Partial<WorktreePoolSettings>) =>
+    void action.run({
+      key: Object.keys(patch).join(),
+      failed: WORDS.couldNotSaveTheSettings,
+      apply: () => setSettings((current) => ({ ...current, ...patch })),
+      act: () => saveSettings(patch),
+      undo: () => setSettings(settings),
+    })
+
+  /**
+   * A change that makes the pool remove ready worktrees at once, which a
+   * smaller number in a list does as surely as turning reuse off: it says how
+   * many go, and asks. One that removes none is just saved.
+   */
+  const changeLimits = (patch: Partial<WorktreePoolSettings>, title: string, confirmLabel: string) => {
+    const removed = removedByLimits(projects, { ...settings, ...patch })
+    if (removed.length === 0) {
+      updateSettings(patch)
+      return
     }
+    const bytes = bytesOf(removed)
+    void confirmAction({
+      title,
+      body: WORDS.readyWorktreesRemovedNow(
+        removed.length,
+        bytes ? formatBytes(bytes) : null,
+        settings.keepIgnoredFiles,
+      ),
+      confirmLabel,
+      pendingLabel: WORDS.removing,
+      failed: WORDS.couldNotSaveTheSettings,
+      act: () => saveSettings(patch),
+    })
   }
 
   // Off means no idle slot is kept (the pool's limit drops to none), so every
   // ready worktree is removed at once: said, and asked, before it happens.
-  const setPoolEnabled = async (enabled: boolean) => {
-    if (!enabled && totals.ready > 0) {
-      const confirmed = await dialog.confirm({
-        title: appCopy.settings.worktreesSettingsTab.stopReusingWorktrees,
-        body: (
-          <p>
-            {appCopy.settings.worktreesSettingsTab.readyWorktreesRemovedNow(
-              totals.ready,
-              totals.bytes.ready ? formatBytes(totals.bytes.ready) : null,
-              settings.keepIgnoredFiles,
-            )}
-          </p>
-        ),
-        confirmLabel: appCopy.settings.worktreesSettingsTab.turnOffAndRemove,
-        tone: 'danger',
-      })
-      if (!confirmed) return
-    }
-    await updateSettings({ enabled })
-  }
+  const setPoolEnabled = (enabled: boolean) =>
+    changeLimits({ enabled }, WORDS.stopReusingWorktrees, WORDS.turnOffAndRemove)
+  const lowerLimits = (patch: Partial<WorktreePoolSettings>) =>
+    changeLimits(patch, WORDS.lowerTheLimit, WORDS.lowerAndRemove)
 
   // Off, the pool may remove the worktrees it kept, and the files in them, at
   // once: asked first, as turning the pool off is.
-  const setKeepIgnoredFiles = async (keepIgnoredFiles: boolean) => {
+  const setKeepIgnoredFiles = (keepIgnoredFiles: boolean) => {
     const kept = [...rowsByKey.values()].filter(
       (row) => row.state === 'ready' && row.slot?.kept && !machineRouteOfPath(row.repoRoot),
     ).length
-    if (!keepIgnoredFiles && kept > 0) {
-      const confirmed = await dialog.confirm({
-        title: appCopy.settings.worktreesSettingsTab.deleteKeptIgnoredFiles,
-        body: <p>{appCopy.settings.worktreesSettingsTab.keptWorktreesCanBeDeleted(kept)}</p>,
-        confirmLabel: appCopy.settings.worktreesSettingsTab.turnOff,
-        tone: 'danger',
-      })
-      if (!confirmed) return
+    if (keepIgnoredFiles || kept === 0) {
+      updateSettings({ keepIgnoredFiles })
+      return
     }
-    await updateSettings({ keepIgnoredFiles })
+    void confirmAction({
+      title: WORDS.deleteKeptIgnoredFiles,
+      body: WORDS.keptWorktreesCanBeDeleted(kept),
+      confirmLabel: WORDS.turnOff,
+      pendingLabel: WORDS.turningOff,
+      failed: WORDS.couldNotSaveTheSettings,
+      act: () => saveSettings({ keepIgnoredFiles }),
+    })
   }
 
   /** The pool settings that rule a project: its own machine's pool's. */
@@ -371,10 +403,10 @@ export function WorktreesSettingsTab({
     return route ? (machineSettings.get(route) ?? DEFAULT_WORKTREE_POOL_SETTINGS) : settings
   }
 
-  const updateInstall = (repoRoot: string, setting: WorktreeDependencyInstallSetting) => {
+  const updateInstall = (repoRoot: string, setting: WorktreeDependencyInstallSetting): void => {
     const route = machineRouteOfPath(repoRoot)
     if (!route) {
-      void updateSettings({ dependencyInstall: withDependencyInstall(settings.dependencyInstall, repoRoot, setting) })
+      updateSettings({ dependencyInstall: withDependencyInstall(settings.dependencyInstall, repoRoot, setting) })
       return
     }
     // A project on another machine: its choice is that machine's pool's, which installs there.
@@ -386,36 +418,28 @@ export function WorktreesSettingsTab({
       .then((saved) => {
         if (mounted.current) setMachineSettings((current) => new Map(current).set(route, saved))
       })
-      .catch((error: unknown) => setResult({ tone: 'error', text: errorMessage(error) }))
+      .catch((error: unknown) =>
+        reportFailure(WORDS.couldNotSaveTheSettings, error, () => updateInstall(repoRoot, setting)),
+      )
   }
 
-  const cancelInstall = async (install: WorktreeDependencyInstallView) => {
-    const stopped = await worktreesApi.cancelWorktreeInstall(install.id).catch(() => false)
-    setResult(
-      stopped
-        ? { tone: 'info', text: appCopy.settings.worktreesSettingsTab.stoppedTheAgentStartsWithout(install.command) }
-        : { tone: 'info', text: appCopy.settings.worktreesSettingsTab.thatInstallHadAlreadyEnded },
-    )
-  }
+  const cancelInstall = (install: WorktreeDependencyInstallView) =>
+    void action.run({
+      key: `install:${install.id}`,
+      failed: WORDS.couldNotCancelTheInstall,
+      act: () => worktreesApi.cancelWorktreeInstall(install.id),
+      done: (stopped) =>
+        reportDone(stopped ? WORDS.stoppedTheAgentStartsWithout(install.command) : WORDS.thatInstallHadAlreadyEnded),
+    })
 
-  /** Run one step against a worktree, the row marked busy meanwhile, and say how it went. */
-  const run = async (
-    keys: string[],
-    step: () => Promise<{ ok: boolean; message?: string | null }>,
-    done: string,
-  ): Promise<boolean> => {
+  type Outcome = { ok: boolean; message?: string | null }
+  /** Take one step against worktrees, their rows marked busy meanwhile. Throws the reason when it did not work. */
+  const perform = async (keys: string[], step: () => Promise<Outcome>, done: string): Promise<void> => {
     setBusy((current) => new Set([...current, ...keys]))
     try {
-      const outcome = await step()
-      setResult(
-        outcome.ok
-          ? { tone: 'info', text: outcome.message || done }
-          : { tone: 'error', text: outcome.message || appCopy.settings.worktreesSettingsTab.thatDidNotWork },
-      )
-      return outcome.ok
-    } catch (error) {
-      setResult({ tone: 'error', text: errorMessage(error) })
-      return false
+      const outcome = orThrow(await step())
+      // In a toast, so it is seen from any row of a long page.
+      reportDone(outcome.message || done)
     } finally {
       if (mounted.current) {
         setBusy((current) => new Set([...current].filter((key) => !keys.includes(key))))
@@ -424,90 +448,89 @@ export function WorktreesSettingsTab({
       }
     }
   }
+  const run = (keys: string[], step: () => Promise<Outcome>, done: string, failed: string): Promise<void> =>
+    perform(keys, step, done).catch((error: unknown) => reportFailure(failed, error))
 
-  const poolAction = (row: WorktreeRow, input: WorktreePoolActionInput, done: string) =>
-    run([row.key], () => worktreesApi.worktreePoolAction(input), done)
+  const poolAction = (row: WorktreeRow, input: WorktreePoolActionInput, done: string, failed: string) =>
+    run([row.key], () => worktreesApi.worktreePoolAction(input), done, failed)
 
   const removeOne = (row: WorktreeRow) =>
     row.removal === 'evict' && row.slot
       ? worktreesApi.worktreePoolAction({ kind: 'evict', repoRoot: row.repoRoot, slotId: row.slot.id })
       : worktreesApi.removeOtherWorktree({ repoRoot: row.repoRoot, path: row.path })
 
-  const confirmRemove = async (row: WorktreeRow) => {
+  const confirmRemove = (row: WorktreeRow) => {
     const unmerged = row.entry?.merged === false && row.branch
-    const confirmed = await dialog.confirm({
-      title: appCopy.settings.worktreesSettingsTab.remove(row.name),
+    void confirmAction({
+      title: WORDS.remove(row.name),
       body: (
-        <p>
-          {appCopy.settings.worktreesSettingsTab.deletesTheFolderAndFrees(row.bytes ? formatBytes(row.bytes) : null)}{' '}
+        <>
+          {WORDS.deletesTheFolderAndFrees(row.bytes ? formatBytes(row.bytes) : null)}{' '}
           {unmerged
-            ? appCopy.settings.worktreesSettingsTab.theBranchAndItsCommits(row.branch, row.entry?.uniqueCommits ?? '')
+            ? WORDS.theBranchAndItsCommits(row.branch, row.entry?.uniqueCommits ?? '')
             : row.slot
-              ? appCopy.settings.worktreesSettingsTab.theNextChatGetsA
+              ? WORDS.theNextChatGetsA
               : row.branch
-                ? appCopy.settings.worktreesSettingsTab.theBranchIsKept(row.branch)
+                ? WORDS.theBranchIsKept(row.branch)
                 : ''}
-        </p>
+        </>
       ),
-      confirmLabel: appCopy.settings.worktreesSettingsTab.remove2,
-      tone: 'danger',
+      confirmLabel: WORDS.remove2,
+      pendingLabel: WORDS.removing,
+      failed: WORDS.couldNotRemove(row.name),
+      act: () => perform([row.key], () => removeOne(row), WORDS.removedName(row.name)),
     })
-    if (!confirmed) return
-    await run([row.key], () => removeOne(row), appCopy.settings.worktreesSettingsTab.removedName(row.name))
   }
 
-  const removeSelected = async () => {
+  const removeSelected = () => {
     const rows = selectedRows
     const bytes = bytesOf(rows)
-    const confirmed = await dialog.confirm({
-      title: appCopy.settings.worktreesSettingsTab.removeWorktree(rows.length),
-      body: (
-        <p>{appCopy.settings.worktreesSettingsTab.deletesTheirFoldersAndFrees(bytes ? formatBytes(bytes) : null)}</p>
-      ),
-      confirmLabel: appCopy.settings.worktreesSettingsTab.remove2,
-      tone: 'danger',
+    void confirmAction({
+      title: WORDS.removeWorktree(rows.length),
+      body: WORDS.deletesTheirFoldersAndFrees(bytes ? formatBytes(bytes) : null),
+      confirmLabel: WORDS.remove2,
+      pendingLabel: WORDS.removing,
+      failed: WORDS.couldNotRemoveEvery,
+      act: () => performRemoval(rows),
     })
-    if (!confirmed) return
-    await removeRows(rows)
   }
 
-  const removeRows = async (rows: WorktreeRow[]) => {
-    const failures: string[] = []
-    await run(
+  const performRemoval = (rows: WorktreeRow[]) =>
+    perform(
       rows.map((row) => row.key),
       async () => {
+        const failures: string[] = []
         for (const row of rows) {
-          const outcome = await removeOne(row)
-          if (!outcome.ok)
-            failures.push(`${row.name}: ${outcome.message ?? appCopy.settings.worktreesSettingsTab.notRemoved}`)
+          // One that fails must not stop the others.
+          const outcome = await removeOne(row).catch((error: unknown) => ({
+            ok: false,
+            message: plainError(error).text,
+          }))
+          if (!outcome.ok) failures.push(`${row.name}: ${outcome.message ?? WORDS.notRemoved}`)
         }
         return failures.length
-          ? {
-              ok: false,
-              message: appCopy.settings.worktreesSettingsTab.removed(rows.length - failures.length, failures.join(' ')),
-            }
+          ? { ok: false, message: WORDS.removed(rows.length - failures.length, failures.join(' ')) }
           : { ok: true }
       },
-      appCopy.settings.worktreesSettingsTab.removedWorktrees(rows.length),
+      WORDS.removedWorktrees(rows.length),
     )
-  }
 
-  const clearIgnored = async (row: WorktreeRow, ask = true) => {
-    if (!row.slot) return
-    if (ask) {
-      const confirmed = await dialog.confirm({
-        title: appCopy.settings.worktreesSettingsTab.clearIgnoredFilesIn(row.name),
-        body: <p>{appCopy.settings.worktreesSettingsTab.deletesItsDependenciesAndBuild}</p>,
-        confirmLabel: appCopy.settings.worktreesSettingsTab.clear,
-        tone: 'danger',
-      })
-      if (!confirmed) return
-    }
-    await poolAction(
-      row,
-      { kind: 'clear-ignored', repoRoot: row.repoRoot, slotId: row.slot.id },
-      appCopy.settings.worktreesSettingsTab.cleared,
-    )
+  const clearInput = (row: WorktreeRow, slotId: string): WorktreePoolActionInput => ({
+    kind: 'clear-ignored',
+    repoRoot: row.repoRoot,
+    slotId,
+  })
+  const clearIgnored = (row: WorktreeRow) => {
+    const { slot } = row
+    if (!slot) return
+    void confirmAction({
+      title: WORDS.clearIgnoredFilesIn(row.name),
+      body: WORDS.deletesItsDependenciesAndBuild,
+      confirmLabel: WORDS.clear,
+      pendingLabel: WORDS.clearing,
+      failed: WORDS.couldNotClear(row.name),
+      act: () => perform([row.key], () => worktreesApi.worktreePoolAction(clearInput(row, slot.id)), WORDS.cleared),
+    })
   }
 
   const heldAction = async (row: WorktreeRow, action: WorktreePoolHeldAction) => {
@@ -515,32 +538,35 @@ export function WorktreesSettingsTab({
     let message: string | undefined
     if (action === 'commit') {
       const value = await dialog.prompt({
-        title: appCopy.settings.worktreesSettingsTab.commitTheChangesIn(row.name),
-        body: <p>{appCopy.settings.worktreesSettingsTab.commitsEverythingInItOnBranch(row.branch)}</p>,
-        inputLabel: appCopy.settings.worktreesSettingsTab.commitMessage,
-        initialValue: appCopy.settings.worktreesSettingsTab.workLeftInAPooled,
+        title: WORDS.commitTheChangesIn(row.name),
+        body: <p>{WORDS.commitsEverythingInItOnBranch(row.branch)}</p>,
+        inputLabel: WORDS.commitMessage,
+        initialValue: WORDS.workLeftInAPooled,
         required: true,
-        confirmLabel: appCopy.settings.worktreesSettingsTab.commit,
+        confirmLabel: WORDS.commit,
       })
       if (value === null) return
       message = value
     }
+    const input = { kind: 'held' as const, repoRoot: row.repoRoot, slotId: row.slot.id, action, message }
     if (action === 'discard') {
-      const confirmed = await dialog.confirm({
-        title: appCopy.settings.worktreesSettingsTab.discardTheChangesIn(row.name),
-        body: <p>{appCopy.settings.worktreesSettingsTab.deletesUncommittedChangesAndUntracke}</p>,
-        confirmLabel: appCopy.settings.worktreesSettingsTab.discard,
-        tone: 'danger',
+      void confirmAction({
+        title: WORDS.discardTheChangesIn(row.name),
+        body: WORDS.deletesUncommittedChangesAndUntracke,
+        confirmLabel: WORDS.discard,
+        pendingLabel: WORDS.discarding,
+        failed: WORDS.couldNotDiscard(row.name),
+        act: () => perform([row.key], () => worktreesApi.worktreePoolAction(input), WORDS.discardedBackInThePool),
       })
-      if (!confirmed) return
+      return
     }
-    const done: Record<WorktreePoolHeldAction, string> = {
-      commit: appCopy.settings.worktreesSettingsTab.committedBackInThePool,
-      stash: appCopy.settings.worktreesSettingsTab.stashedBackInThePool,
-      discard: appCopy.settings.worktreesSettingsTab.discardedBackInThePool,
-      keep: appCopy.settings.worktreesSettingsTab.keptAsAnOrdinaryWorktree,
+    const done: Record<Exclude<WorktreePoolHeldAction, 'discard'>, string> = {
+      commit: WORDS.committedBackInThePool,
+      stash: WORDS.stashedBackInThePool,
+      keep: WORDS.keptAsAnOrdinaryWorktree,
     }
-    await poolAction(row, { kind: 'held', repoRoot: row.repoRoot, slotId: row.slot.id, action, message }, done[action])
+    const failed = { commit: WORDS.couldNotCommit, stash: WORDS.couldNotStash, keep: WORDS.couldNotKeep }
+    await poolAction(row, input, done[action], failed[action](row.name))
   }
 
   // `git worktree prune` forgets every missing worktree of the project, and
@@ -557,15 +583,15 @@ export function WorktreesSettingsTab({
         if (!listed.ok)
           return {
             ok: true,
-            message: appCopy.settings.worktreesSettingsTab.gitPrunedMissingWorktreesBut(row.name),
+            message: WORDS.gitPrunedMissingWorktreesBut(row.name),
           }
         const still = listed.data.worktrees.find((worktree) => samePath(worktree.path, row.path))
         if (still) {
           return {
             ok: false,
             message: still.locked
-              ? appCopy.settings.worktreesSettingsTab.gitKeptItIsLocked(row.name, still.lockedReason)
-              : appCopy.settings.worktreesSettingsTab.gitStillLists(row.name),
+              ? WORDS.gitKeptItIsLocked(row.name, still.lockedReason)
+              : WORDS.gitStillLists(row.name),
           }
         }
         const others = projects
@@ -579,12 +605,11 @@ export function WorktreesSettingsTab({
           ).length
         return {
           ok: true,
-          message: others
-            ? appCopy.settings.worktreesSettingsTab.gitForgotAndOtherMissing(row.name, others)
-            : appCopy.settings.worktreesSettingsTab.gitForgot(row.name),
+          message: others ? WORDS.gitForgotAndOtherMissing(row.name, others) : WORDS.gitForgot(row.name),
         }
       },
-      appCopy.settings.worktreesSettingsTab.removedMissingWorktree,
+      WORDS.removedMissingWorktree,
+      WORDS.couldNotRemove(row.name),
     )
 
   const toggle = (set: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>, key: string) =>
@@ -598,8 +623,8 @@ export function WorktreesSettingsTab({
   if (!hasApi()) {
     return (
       <div role="tabpanel" id="settings-panel-worktrees" aria-labelledby="settings-tab-worktrees">
-        <SettingsPageHeader title={appCopy.settings.worktreesSettingsTab.worktrees} />
-        <EmptyState density="list" title={appCopy.settings.worktreesSettingsTab.worktreesAreManagedFromThe} />
+        <SettingsPageHeader title={WORDS.worktrees} />
+        <EmptyState density="list" title={WORDS.worktreesAreManagedFromThe} />
       </div>
     )
   }
@@ -622,24 +647,29 @@ export function WorktreesSettingsTab({
     .filter(({ poolRows, otherRows }) => poolRows.length + otherRows.length > 0)
   const selectedBytes = bytesOf(selectedRows)
   const sizesNote = measuring
-    ? appCopy.settings.worktreesSettingsTab.measuring
+    ? WORDS.measuring
     : inventory?.measuredAt
-      ? appCopy.settings.worktreesSettingsTab.sizesMeasured(formatRelativeMsAgo(inventory.measuredAt, now))
+      ? WORDS.sizesMeasured(formatRelativeMsAgo(inventory.measuredAt, now))
       : null
 
   return (
     <div role="tabpanel" id="settings-panel-worktrees" aria-labelledby="settings-tab-worktrees">
-      <SettingsPageHeader title={appCopy.settings.worktreesSettingsTab.worktrees} />
+      <SettingsPageHeader title={WORDS.worktrees} />
 
       {loadError ? (
         <InlineNotice
           tone="error"
-          title={appCopy.settings.worktreesSettingsTab.couldNotReadTheWorktrees}
-          detail={loadError}
+          title={WORDS.couldNotReadTheWorktrees}
+          hint={loadError.text}
+          detail={loadError.detail}
+          action={
+            <OutlineButton size="xs" onClick={() => void read(false)}>
+              {appCopy.actions.tryAgain}
+            </OutlineButton>
+          }
           className="mb-4"
         />
       ) : null}
-      <ActionResultMessage message={result} className="mb-4" />
 
       <SettingCard className="mb-6 px-4 py-4">
         {/* Reflows with the page's own width, not the window's: five across only where
@@ -647,49 +677,41 @@ export function WorktreesSettingsTab({
         <div
           ref={overviewSized}
           className="grid grid-cols-2 gap-4 contain-inline-size data-[columns=3]:grid-cols-3 data-[columns=5]:grid-cols-5"
-          aria-label={appCopy.settings.worktreesSettingsTab.overview}
+          aria-label={WORDS.overview}
         >
           <Stat
-            label={appCopy.settings.worktreesSettingsTab.worktrees}
+            label={WORDS.worktrees}
             value={String(totals.count)}
             sub={`in ${projects.length} project${projects.length === 1 ? '' : 's'}`}
           />
           <Stat
-            label={appCopy.settings.worktreesSettingsTab.inUse}
+            label={WORDS.inUse}
             swatch={USAGE_SEGMENTS[0].color}
             value={String(totals.inUse)}
             sub={
               totals.chats
                 ? `by ${totals.chats} chat${totals.chats === 1 ? '' : 's'}`
                 : totals.inUse
-                  ? appCopy.settings.worktreesSettingsTab.byChatsAndAgents
-                  : appCopy.settings.worktreesSettingsTab.noneRightNow
+                  ? WORDS.byChatsAndAgents
+                  : WORDS.noneRightNow
             }
           />
           <Stat
-            label={appCopy.settings.worktreesSettingsTab.readyToReuse}
+            label={WORDS.readyToReuse}
             swatch={USAGE_SEGMENTS[1].color}
             value={String(totals.ready)}
-            sub={appCopy.settings.worktreesSettingsTab.keptForReuse}
+            sub={WORDS.keptForReuse}
           />
           <Stat
-            label={appCopy.settings.worktreesSettingsTab.holdingWork}
+            label={WORDS.holdingWork}
             swatch={USAGE_SEGMENTS[2].color}
             value={String(totals.held)}
-            sub={
-              totals.held
-                ? appCopy.settings.worktreesSettingsTab.needsYou
-                : appCopy.settings.worktreesSettingsTab.nothingWaiting
-            }
+            sub={totals.held ? WORDS.needsYou : WORDS.nothingWaiting}
           />
           <Stat
-            label={appCopy.settings.worktreesSettingsTab.onDisk}
+            label={WORDS.onDisk}
             value={totals.bytes.all ? formatBytes(totals.bytes.all) : '—'}
-            sub={
-              settings.diskLimitGb !== null
-                ? appCopy.settings.worktreesSettingsTab.poolLimitGb(settings.diskLimitGb)
-                : appCopy.settings.worktreesSettingsTab.noPoolLimit
-            }
+            sub={settings.diskLimitGb !== null ? WORDS.poolLimitGb(settings.diskLimitGb) : WORDS.noPoolLimit}
           />
         </div>
         <div
@@ -710,7 +732,8 @@ export function WorktreesSettingsTab({
           )}
         </div>
         <div className="mt-2 flex flex-wrap gap-4 text-meta text-[color:var(--text-muted)]">
-          {USAGE_SEGMENTS.map((segment) => (
+          {/* Only the parts the bar shows: a nought here repeats the count above it. */}
+          {USAGE_SEGMENTS.filter((segment) => totals.bytes[segment.key] > 0).map((segment) => (
             <span key={segment.key} className="inline-flex items-center gap-1.5">
               <Swatch color={segment.color} />
               {segment.label} {formatBytes(totals.bytes[segment.key])}
@@ -719,8 +742,8 @@ export function WorktreesSettingsTab({
           {limitBytes !== null ? (
             <span className="ml-auto text-[color:var(--text-subtle)]">
               {totals.bytes.pool > limitBytes
-                ? appCopy.settings.worktreesSettingsTab.poolOverItsGBLimit(settings.diskLimitGb)
-                : appCopy.settings.worktreesSettingsTab.underThePoolLimit(formatBytes(limitBytes - totals.bytes.pool))}
+                ? WORDS.poolOverItsGBLimit(settings.diskLimitGb)
+                : WORDS.underThePoolLimit(formatBytes(limitBytes - totals.bytes.pool))}
             </span>
           ) : null}
         </div>
@@ -729,13 +752,9 @@ export function WorktreesSettingsTab({
             controls sit in the page, not in the bar). */}
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           {sizesNote ? <span className="mr-1 text-meta text-[color:var(--text-subtle)]">{sizesNote}</span> : null}
-          <Tooltip content={appCopy.settings.worktreesSettingsTab.measureEveryWorktreeAgain}>
+          <Tooltip content={WORDS.measureEveryWorktreeAgain}>
             <IconButton
-              aria-label={
-                measuring
-                  ? appCopy.settings.worktreesSettingsTab.measuringEveryWorktree
-                  : appCopy.settings.worktreesSettingsTab.measureEveryWorktreeAgain
-              }
+              aria-label={measuring ? WORDS.measuringEveryWorktree : WORDS.measureEveryWorktreeAgain}
               disabled={measuring}
               onClick={() => void read(true)}
             >
@@ -743,118 +762,120 @@ export function WorktreesSettingsTab({
             </IconButton>
           </Tooltip>
           <OutlineButton size="sm" className="ml-auto" disabled={!inventory} onClick={() => setFreeOpen(true)}>
-            {appCopy.settings.worktreesSettingsTab.freeUpSpace}
+            {WORDS.freeUpSpace}
           </OutlineButton>
         </div>
       </SettingCard>
 
-      <SettingsSectionTitle className="mb-2">{appCopy.settings.worktreesSettingsTab.pool}</SettingsSectionTitle>
+      <SettingsSectionTitle className="mb-2">{WORDS.pool}</SettingsSectionTitle>
       <SettingCard className="mb-6">
-        <SettingToggle
-          label={appCopy.settings.worktreesSettingsTab.reuseWorktreesForNewChats}
-          enabled={settings.enabled}
-          onChange={(enabled) => void setPoolEnabled(enabled)}
-        />
-        <SettingRow label={appCopy.settings.worktreesSettingsTab.readyWorktreesToKeep} disabled={!settings.enabled}>
-          <Select
-            ariaLabel={appCopy.settings.worktreesSettingsTab.readyWorktreesToKeep}
-            items={KEEP_IDLE_ITEMS}
-            value={String(settings.keepIdle)}
-            disabled={!settings.enabled}
-            onChange={(value) => void updateSettings({ keepIdle: Number(value) })}
-          />
-        </SettingRow>
-        <SettingRow
-          label={appCopy.settings.worktreesSettingsTab.giveBackIdleWorktreesAfter}
-          disabled={!settings.enabled}
-        >
-          <Select
-            ariaLabel={appCopy.settings.worktreesSettingsTab.giveBackIdleWorktreesAfter}
-            items={
-              IDLE_RETURN_ITEMS.some((item) => item.value === String(settings.idleReturnMinutes))
-                ? IDLE_RETURN_ITEMS
-                : [
-                    ...IDLE_RETURN_ITEMS,
-                    { value: String(settings.idleReturnMinutes), label: idlePeriodLabel(settings.idleReturnMinutes) },
-                  ]
-            }
-            value={String(settings.idleReturnMinutes)}
-            disabled={!settings.enabled}
-            onChange={(value) => void updateSettings({ idleReturnMinutes: Number(value) })}
-          />
-        </SettingRow>
-        {/* The pool's two limits, read as one sentence (owner, 2026-12-13): the
+        {settingsError ? (
+          <UnreadableRow label={WORDS.pool} error={settingsError} onRetry={() => void readSettings()} />
+        ) : (
+          <>
+            <SettingToggle
+              label={WORDS.reuseWorktreesForNewChats}
+              enabled={settings.enabled}
+              onChange={setPoolEnabled}
+            />
+            <SettingRow label={WORDS.readyWorktreesToKeep} disabled={!settings.enabled}>
+              <Select
+                ariaLabel={WORDS.readyWorktreesToKeep}
+                items={KEEP_IDLE_ITEMS}
+                value={String(settings.keepIdle)}
+                disabled={!settings.enabled}
+                onChange={(value) => lowerLimits({ keepIdle: Number(value) })}
+              />
+            </SettingRow>
+            <SettingRow label={WORDS.giveBackIdleWorktreesAfter} disabled={!settings.enabled}>
+              <Select
+                ariaLabel={WORDS.giveBackIdleWorktreesAfter}
+                items={
+                  IDLE_RETURN_ITEMS.some((item) => item.value === String(settings.idleReturnMinutes))
+                    ? IDLE_RETURN_ITEMS
+                    : [
+                        ...IDLE_RETURN_ITEMS,
+                        {
+                          value: String(settings.idleReturnMinutes),
+                          label: idlePeriodLabel(settings.idleReturnMinutes),
+                        },
+                      ]
+                }
+                value={String(settings.idleReturnMinutes)}
+                disabled={!settings.enabled}
+                onChange={(value) => updateSettings({ idleReturnMinutes: Number(value) })}
+              />
+            </SettingRow>
+            {/* The pool's two limits, read as one sentence (owner, 2026-12-13): the
             disk that it may take, and the most worktrees that one project may
             hold. The second is still the one that the pool-full notice tells a
             person to raise here. */}
-        <SettingRow label={appCopy.settings.worktreesSettingsTab.diskLimit} disabled={!settings.enabled}>
-          <Select
-            ariaLabel={appCopy.settings.worktreesSettingsTab.diskLimit}
-            items={
-              settings.diskLimitGb !== null &&
-              !DISK_LIMIT_ITEMS.some((item) => item.value === String(settings.diskLimitGb))
-                ? [
-                    ...DISK_LIMIT_ITEMS,
-                    {
-                      value: String(settings.diskLimitGb),
-                      label: appCopy.settings.worktreesSettingsTab.gB2(settings.diskLimitGb),
-                    },
-                  ]
-                : DISK_LIMIT_ITEMS
-            }
-            value={settings.diskLimitGb === null ? 'none' : String(settings.diskLimitGb)}
-            disabled={!settings.enabled}
-            onChange={(value) => void updateSettings({ diskLimitGb: value === 'none' ? null : Number(value) })}
-          />
-          <span className="text-body text-[color:var(--text-muted)]">
-            {appCopy.settings.worktreesSettingsTab.andAtMost}
-          </span>
-          <Select
-            ariaLabel={appCopy.settings.worktreesSettingsTab.mostWorktreesPerProject}
-            items={MAX_SLOT_ITEMS}
-            value={String(settings.maxSlots)}
-            disabled={!settings.enabled}
-            onChange={(value) => void updateSettings({ maxSlots: Number(value) })}
-          />
-          <span className="text-body text-[color:var(--text-muted)]">
-            {appCopy.settings.worktreesSettingsTab.perProject}
-          </span>
-        </SettingRow>
-        {/* Not dimmed with reuse off: worktrees kept before that still go by it. */}
-        <SettingToggle
-          label={appCopy.settings.worktreesSettingsTab.keepWorktreesWithIgnoredFiles}
-          description={appCopy.settings.worktreesSettingsTab.whenOffIgnoredFilesAreDeleted}
-          enabled={settings.keepIgnoredFiles}
-          onChange={(keep) => void setKeepIgnoredFiles(keep)}
-        />
-        <SettingRow label={appCopy.settings.worktreesSettingsTab.location}>
+            <SettingRow label={WORDS.diskLimit} disabled={!settings.enabled}>
+              <Select
+                ariaLabel={WORDS.diskLimit}
+                items={
+                  settings.diskLimitGb !== null &&
+                  !DISK_LIMIT_ITEMS.some((item) => item.value === String(settings.diskLimitGb))
+                    ? [
+                        ...DISK_LIMIT_ITEMS,
+                        {
+                          value: String(settings.diskLimitGb),
+                          label: WORDS.gB2(settings.diskLimitGb),
+                        },
+                      ]
+                    : DISK_LIMIT_ITEMS
+                }
+                value={settings.diskLimitGb === null ? 'none' : String(settings.diskLimitGb)}
+                disabled={!settings.enabled}
+                onChange={(value) => lowerLimits({ diskLimitGb: value === 'none' ? null : Number(value) })}
+              />
+              <span className="text-body text-[color:var(--text-muted)]">{WORDS.andAtMost}</span>
+              <Select
+                ariaLabel={WORDS.mostWorktreesPerProject}
+                items={MAX_SLOT_ITEMS}
+                value={String(settings.maxSlots)}
+                disabled={!settings.enabled}
+                onChange={(value) => lowerLimits({ maxSlots: Number(value) })}
+              />
+              <span className="text-body text-[color:var(--text-muted)]">{WORDS.perProject}</span>
+            </SettingRow>
+            {/* Not dimmed with reuse off: worktrees kept before that still go by it. */}
+            <SettingToggle
+              label={WORDS.keepWorktreesWithIgnoredFiles}
+              description={WORDS.whenOffIgnoredFilesAreDeleted}
+              enabled={settings.keepIgnoredFiles}
+              onChange={setKeepIgnoredFiles}
+            />
+          </>
+        )}
+        <SettingRow label={WORDS.location}>
           <code className="rounded-[var(--radius-chip)] bg-[color:var(--bg-well)] px-2 py-1 font-mono text-meta text-[color:var(--text-default)]">
-            {appCopy.settings.worktreesSettingsTab.projectBuilddogWorktreesProject}
+            {WORDS.projectBuilddogWorktreesProject}
           </code>
         </SettingRow>
       </SettingCard>
 
       <SettingsSectionTitle className="mb-2" count={totals.count}>
-        {appCopy.settings.worktreesSettingsTab.worktrees}
+        {WORDS.worktrees}
       </SettingsSectionTitle>
       {/* The field takes what the filter leaves, and drops under it when that is too little. */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SegmentedControl<WorktreeFilter>
-          ariaLabel={appCopy.settings.worktreesSettingsTab.show}
+          ariaLabel={WORDS.show}
           value={filter}
           onChange={setFilter}
           items={[
-            { value: 'all', label: appCopy.settings.worktreesSettingsTab.all(counts.all) },
-            { value: 'in-use', label: appCopy.settings.worktreesSettingsTab.inUse2(counts['in-use']) },
-            { value: 'ready', label: appCopy.settings.worktreesSettingsTab.ready(counts.ready) },
-            { value: 'held', label: appCopy.settings.worktreesSettingsTab.holdingWork2(counts.held) },
-            { value: 'other', label: appCopy.settings.worktreesSettingsTab.notInThePool2(counts.other) },
+            { value: 'all', label: WORDS.all(counts.all) },
+            { value: 'in-use', label: WORDS.inUse2(counts['in-use']) },
+            { value: 'ready', label: WORDS.ready(counts.ready) },
+            { value: 'held', label: WORDS.holdingWork2(counts.held) },
+            { value: 'other', label: WORDS.notInThePool2(counts.other) },
           ]}
         />
         <Input
           size="sm"
-          aria-label={appCopy.settings.worktreesSettingsTab.filterWorktrees}
-          placeholder={appCopy.settings.worktreesSettingsTab.filterByBranchChatOr}
+          aria-label={WORDS.filterWorktrees}
+          placeholder={WORDS.filterByBranchChatOr}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           fullWidth={false}
@@ -865,17 +886,13 @@ export function WorktreesSettingsTab({
       {!inventory && !loadError ? (
         <div className="flex items-center gap-2 py-6 text-meta text-[color:var(--text-muted)]">
           <Spinner className="icon-sm" />
-          {appCopy.settings.worktreesSettingsTab.readingEveryWorktree}
+          {WORDS.readingEveryWorktree}
         </div>
       ) : visibleProjects.length === 0 ? (
         <EmptyState
           density="list"
-          title={
-            projects.length === 0
-              ? appCopy.settings.worktreesSettingsTab.noWorktreesYet
-              : appCopy.settings.worktreesSettingsTab.nothingMatches
-          }
-          body={projects.length === 0 ? appCopy.settings.worktreesSettingsTab.eachNewChatGetsIts : undefined}
+          title={projects.length === 0 ? WORDS.noWorktreesYet : WORDS.nothingMatches}
+          body={projects.length === 0 ? WORDS.eachNewChatGetsIts : undefined}
         />
       ) : (
         visibleProjects.map(({ project, poolRows, otherRows }) => (
@@ -897,11 +914,11 @@ export function WorktreesSettingsTab({
             installs={installs}
             actions={{
               openChat: onOpenChat,
-              remove: (row) => void confirmRemove(row),
-              clearIgnored: (row) => void clearIgnored(row),
+              remove: confirmRemove,
+              clearIgnored,
               held: (row, action) => void heldAction(row, action),
               prune: (row) => void prune(row),
-              cancelInstall: (install) => void cancelInstall(install),
+              cancelInstall,
             }}
           />
         ))
@@ -910,15 +927,15 @@ export function WorktreesSettingsTab({
       {selectedRows.length > 0 ? (
         <div className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-[var(--radius-shell)] border border-[color:var(--border-strong)] bg-[color:var(--bg-surface-raised)] px-4 py-2.5">
           <span className="text-body font-medium text-[color:var(--text-strong)]">
-            {appCopy.settings.worktreesSettingsTab.countSelected(selectedRows.length)}
+            {WORDS.countSelected(selectedRows.length)}
           </span>
           <span className="text-meta text-[color:var(--text-muted)]">{formatBytes(selectedBytes)}</span>
           <span className="flex-1" />
           <GhostButton size="xs" onClick={() => setSelected(new Set())}>
-            {appCopy.settings.worktreesSettingsTab.clearSelection}
+            {WORDS.clearSelection}
           </GhostButton>
-          <DangerButton size="xs" onClick={() => void removeSelected()}>
-            {appCopy.settings.worktreesSettingsTab.removeCountFreeSize(selectedRows.length, formatBytes(selectedBytes))}
+          <DangerButton size="xs" onClick={removeSelected}>
+            {WORDS.removeCountFreeSize(selectedRows.length, formatBytes(selectedBytes))}
           </DangerButton>
         </div>
       ) : null}
@@ -928,9 +945,17 @@ export function WorktreesSettingsTab({
         projects={projects}
         onClose={() => setFreeOpen(false)}
         onRun={async ({ remove, clear }) => {
-          setFreeOpen(false)
-          if (remove.length) await removeRows(remove)
-          for (const row of clear) await clearIgnored(row, false)
+          if (remove.length) await performRemoval(remove)
+          if (clear.length)
+            await perform(
+              clear.map((row) => row.key),
+              async () => {
+                for (const row of clear)
+                  if (row.slot) orThrow(await worktreesApi.worktreePoolAction(clearInput(row, row.slot.id)))
+                return { ok: true }
+              },
+              WORDS.cleared,
+            )
         }}
       />
     </div>
@@ -1020,10 +1045,8 @@ function ProjectCard({
   const open = chosen ?? narrowed
   const count = project.poolRows.length + project.otherRows.length
   const facts = [
-    project.defaultRef ? appCopy.settings.worktreesSettingsTab.forksFrom(project.defaultRef) : null,
-    project.lastFetchAt
-      ? appCopy.settings.worktreesSettingsTab.fetched(formatRelativeMsAgo(project.lastFetchAt, now))
-      : null,
+    project.defaultRef ? WORDS.forksFrom(project.defaultRef) : null,
+    project.lastFetchAt ? WORDS.fetched(formatRelativeMsAgo(project.lastFetchAt, now)) : null,
   ].filter(Boolean)
   const rowProps = { now, expanded, selected, busy, onToggleExpanded, onToggleSelected, installs, actions }
   // Two lines, so neither has to squeeze: the name, its count and the folder
@@ -1041,13 +1064,11 @@ function ProjectCard({
             onClick={() => setChosen(!open)}
             className="min-w-0 whitespace-nowrap"
           >
-            <ChevronDownIcon
-              className={`size-icon-xs shrink-0 text-[color:var(--text-subtle)] transition-transform ${open ? '' : '-rotate-90'}`}
-            />
+            <Chevron open={open} className="size-icon-xs text-[color:var(--text-subtle)]" />
             <span className="truncate font-semibold text-[color:var(--text-strong)]">{project.name}</span>
           </GhostButton>
           <span className="shrink-0 whitespace-nowrap text-meta tabular-nums text-[color:var(--text-muted)]">
-            {appCopy.settings.worktreesSettingsTab.worktreeCount(count)}
+            {WORDS.worktreeCount(count)}
             {project.bytes ? ` · ${formatBytes(project.bytes)}` : ''}
           </span>
           <span className="flex-1" />
@@ -1057,15 +1078,15 @@ function ProjectCard({
               className="shrink-0 whitespace-nowrap"
               onClick={() => void window.api.showItemInFolder(project.containerPath ?? project.repoRoot)}
             >
-              {appCopy.settings.worktreesSettingsTab.showFolder}
+              {revealLabel(hostPlatform())}
             </GhostButton>
           ) : (
             <GhostButton
               size="xs"
               className="shrink-0 whitespace-nowrap"
-              onClick={() => void navigator.clipboard?.writeText(project.containerPath ?? project.repoRoot)}
+              onClick={() => void copyToClipboardWithToast(clipboardPath(project.containerPath ?? project.repoRoot))}
             >
-              {appCopy.settings.worktreesSettingsTab.copyPath}
+              {WORDS.copyPath}
             </GhostButton>
           )}
         </div>
@@ -1078,23 +1099,21 @@ function ProjectCard({
         <InlineNotice
           tone="warn"
           className="m-3"
-          title={appCopy.settings.worktreesSettingsTab.anotherCopyOfStudioManages}
-          hint={appCopy.settings.worktreesSettingsTab.changeItsWorktreesFromThat}
+          title={WORDS.anotherCopyOfStudioManages}
+          hint={WORDS.changeItsWorktreesFromThat}
         />
       ) : null}
-      {project.error ? <InlineNotice tone="error" className="m-3" title={project.error} /> : null}
-      {open ? (
+      {project.error ? <InlineNotice noAction="words-say" tone="error" className="m-3" title={project.error} /> : null}
+      <Disclosure open={open}>
         <DependencyInstallSettings
           projectName={project.name}
           install={install}
           disabled={!poolEnabled || project.heldByOtherInstance}
           onChange={onInstallChange}
         />
-      ) : null}
-      {open ? (
         <Table
           fixed
-          ariaLabel={appCopy.settings.worktreesSettingsTab.worktreesOf(project.name)}
+          ariaLabel={WORDS.worktreesOf(project.name)}
           className="w-full"
           colgroup={
             <colgroup>
@@ -1116,16 +1135,16 @@ function ProjectCard({
           <thead>
             <tr>
               <Table.Head sticky={false}>
-                <span className="sr-only">{appCopy.settings.worktreesSettingsTab.select}</span>
+                <span className="sr-only">{WORDS.select}</span>
               </Table.Head>
-              <Table.Head sticky={false}>{appCopy.settings.worktreesSettingsTab.worktree}</Table.Head>
-              <Table.Head sticky={false}>{appCopy.settings.worktreesSettingsTab.status}</Table.Head>
-              <Table.Head sticky={false}>{appCopy.settings.worktreesSettingsTab.lastUsed}</Table.Head>
+              <Table.Head sticky={false}>{WORDS.worktree}</Table.Head>
+              <Table.Head sticky={false}>{WORDS.status}</Table.Head>
+              <Table.Head sticky={false}>{WORDS.lastUsed}</Table.Head>
               <Table.Head sticky={false} numeric>
-                {appCopy.settings.worktreesSettingsTab.size}
+                {WORDS.size}
               </Table.Head>
               <Table.Head sticky={false}>
-                <span className="sr-only">{appCopy.settings.worktreesSettingsTab.actions}</span>
+                <span className="sr-only">{WORDS.actions}</span>
               </Table.Head>
             </tr>
           </thead>
@@ -1139,7 +1158,7 @@ function ProjectCard({
                   colSpan={6}
                   className="bg-[color:var(--bg-surface)] px-2 py-1.5 pl-8 text-meta text-[color:var(--text-subtle)]"
                 >
-                  {appCopy.settings.worktreesSettingsTab.notInThePoolOther}
+                  {WORDS.notInThePoolOther}
                 </td>
               </tr>
             ) : null}
@@ -1148,7 +1167,7 @@ function ProjectCard({
             ))}
           </tbody>
         </Table>
-      ) : null}
+      </Disclosure>
     </SettingCard>
   )
 }
@@ -1177,12 +1196,14 @@ function WorktreeTableRow({
   const isOpen = expanded.has(row.key)
   const install = installAt(installs, row.path)
   const isBusy = busy.has(row.key) || row.state === 'busy'
+  // What the row's second line says, and says whole on hover where the column cuts it.
+  const where = [row.branchNote, usedBySub(row, now)].filter(Boolean).join(' · ')
   const menu: OverflowMenuItem[] = [
     ...(revealable(row.path)
       ? [
           {
             id: 'reveal',
-            label: appCopy.settings.worktreesSettingsTab.showInFinder,
+            label: revealLabel(hostPlatform()),
             onSelect: () => void window.api.showItemInFolder(row.path),
             disabled: row.state === 'missing',
           },
@@ -1190,8 +1211,8 @@ function WorktreeTableRow({
       : []),
     {
       id: 'copy',
-      label: appCopy.settings.worktreesSettingsTab.copyPath,
-      onSelect: () => void navigator.clipboard?.writeText(clipboardPath(row.path)),
+      label: WORDS.copyPath,
+      onSelect: () => void copyToClipboardWithToast(clipboardPath(row.path)),
     },
   ]
   if (row.state === 'ready') {
@@ -1199,15 +1220,8 @@ function WorktreeTableRow({
       { kind: 'separator', id: 'sep' },
       {
         id: 'clear',
-        label: appCopy.settings.worktreesSettingsTab.clearIgnoredFiles,
+        label: WORDS.clearIgnoredFiles,
         onSelect: () => actions.clearIgnored(row),
-        disabled: isBusy,
-      },
-      {
-        id: 'remove',
-        label: appCopy.settings.worktreesSettingsTab.remove4,
-        destructive: true,
-        onSelect: () => actions.remove(row),
         disabled: isBusy,
       },
     )
@@ -1216,32 +1230,21 @@ function WorktreeTableRow({
       { kind: 'separator', id: 'sep' },
       {
         id: 'stash',
-        label: appCopy.settings.worktreesSettingsTab.stashChangesAndReuse,
+        label: WORDS.stashChangesAndReuse,
         onSelect: () => actions.held(row, 'stash'),
         disabled: isBusy,
       },
       {
         id: 'keep',
-        label: appCopy.settings.worktreesSettingsTab.keepItOutOfThe,
+        label: WORDS.keepItOutOfThe,
         onSelect: () => actions.held(row, 'keep'),
         disabled: isBusy,
       },
       {
         id: 'discard',
-        label: appCopy.settings.worktreesSettingsTab.discardChanges,
+        label: WORDS.discardChanges,
         destructive: true,
         onSelect: () => actions.held(row, 'discard'),
-        disabled: isBusy,
-      },
-    )
-  } else if (row.removal === 'remove') {
-    menu.push(
-      { kind: 'separator', id: 'sep' },
-      {
-        id: 'remove',
-        label: appCopy.settings.worktreesSettingsTab.remove4,
-        destructive: true,
-        onSelect: () => actions.remove(row),
         disabled: isBusy,
       },
     )
@@ -1262,7 +1265,7 @@ function WorktreeTableRow({
             <Checkbox
               checked={selected.has(row.key)}
               onChange={() => onToggleSelected(row.key)}
-              ariaLabel={appCopy.settings.worktreesSettingsTab.select2(row.name)}
+              ariaLabel={WORDS.select2(row.name)}
               disabled={isBusy}
             />
           ) : null}
@@ -1276,7 +1279,7 @@ function WorktreeTableRow({
             className={`flex min-w-0 font-mono text-meta ${row.branch ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-subtle)]'}`}
             title={row.branch ?? undefined}
           >
-            <FrontTruncatedText text={row.branch ?? appCopy.settings.worktreesSettingsTab.noBranch} />
+            <FrontTruncatedText text={row.branch ?? WORDS.noBranch} />
           </div>
         </Table.Cell>
         <Table.Cell className="py-2">
@@ -1284,23 +1287,24 @@ function WorktreeTableRow({
             <Badge tone={STATE_TONE[row.state]} className="shrink-0">
               {row.stateLabel}
             </Badge>
-            {isBusy ? <Spinner size={12} label={appCopy.settings.worktreesSettingsTab.working} /> : null}
-            <span className="truncate text-body text-[color:var(--text-default)]" title={row.usedBy}>
-              {row.usedBy}
-            </span>
+            {isBusy ? <Spinner size={12} label={WORDS.working} /> : null}
+            {/* A ready one's words are when it was last used, which has a column of its own. */}
+            {row.state === 'ready' && row.lastUsedAt ? null : (
+              <span className="truncate text-body text-[color:var(--text-default)]" title={row.usedBy}>
+                {row.usedBy}
+              </span>
+            )}
           </div>
           <div
             className="mt-0.5 truncate text-meta text-[color:var(--text-subtle)]"
-            title={install?.lastLine ?? undefined}
+            title={install ? (install.lastLine ?? undefined) : where}
           >
-            {install
-              ? appCopy.settings.worktreesSettingsTab.installingDependencies(install.lastLine ?? install.command)
-              : [row.branchNote, usedBySub(row, now)].filter(Boolean).join(' · ')}
+            {install ? WORDS.installingDependencies(install.lastLine ?? install.command) : where}
           </div>
         </Table.Cell>
         <Table.Cell
           className="whitespace-nowrap text-meta tabular-nums text-[color:var(--text-muted)]"
-          title={row.lastUsedAt ? new Date(row.lastUsedAt).toLocaleString() : undefined}
+          title={row.lastUsedAt ? formatDateTime(row.lastUsedAt) : undefined}
         >
           {row.lastUsedAt ? formatRelativeMsAgo(row.lastUsedAt, now) : '—'}
         </Table.Cell>
@@ -1311,26 +1315,26 @@ function WorktreeTableRow({
           <div className="flex items-center justify-end gap-1 whitespace-nowrap">
             {install ? (
               <OutlineButton size="xs" onClick={() => actions.cancelInstall(install)}>
-                {appCopy.settings.worktreesSettingsTab.cancelInstall}
+                {WORDS.cancelInstall}
               </OutlineButton>
             ) : row.state === 'held' ? (
               <PrimaryButton size="xs" disabled={isBusy} onClick={() => actions.held(row, 'commit')}>
-                {appCopy.settings.worktreesSettingsTab.commit2}
+                {WORDS.commit2}
               </PrimaryButton>
             ) : row.chat && (row.state === 'in-use' || row.state === 'busy') ? (
               <OutlineButton size="xs" onClick={() => actions.openChat(row.chat!.workspaceId)}>
-                {appCopy.settings.worktreesSettingsTab.openChat}
+                {WORDS.openChat}
               </OutlineButton>
             ) : row.state === 'missing' ? (
               <OutlineButton size="xs" disabled={isBusy} onClick={() => actions.prune(row)}>
-                {appCopy.settings.worktreesSettingsTab.prune}
+                {WORDS.prune}
               </OutlineButton>
             ) : selectable(row) ? (
               <OutlineButton size="xs" disabled={isBusy} onClick={() => actions.remove(row)}>
-                {appCopy.settings.worktreesSettingsTab.remove2}
+                {WORDS.remove2}
               </OutlineButton>
             ) : null}
-            <OverflowMenu ariaLabel={appCopy.settings.worktreesSettingsTab.moreFor(row.name)} items={menu} />
+            <OverflowMenu ariaLabel={WORDS.moreFor(row.name)} items={menu} />
           </div>
         </Table.Cell>
       </Table.Row>
@@ -1373,18 +1377,18 @@ function DependencyInstallSettings({
   return (
     <div className="border-b border-[color:var(--border-subtle)]">
       <SettingToggle
-        label={appCopy.settings.worktreesSettingsTab.installDependenciesWhenTheLockfile}
-        description={appCopy.settings.worktreesSettingsTab.reinstallsBeforeAnAgentStarts}
+        label={WORDS.installDependenciesWhenTheLockfile}
+        description={WORDS.reinstallsBeforeAnAgentStarts}
         enabled={enabled}
         disabled={disabled}
         onChange={(next) => onChange({ enabled: next, command: install?.command ?? null })}
       />
       {enabled ? (
-        <SettingRow label={appCopy.settings.worktreesSettingsTab.installCommand} disabled={disabled}>
+        <SettingRow label={WORDS.installCommand} disabled={disabled}>
           <Input
             size="sm"
-            aria-label={appCopy.settings.worktreesSettingsTab.installCommandFor(projectName)}
-            placeholder={appCopy.settings.worktreesSettingsTab.fromTheLockfile}
+            aria-label={WORDS.installCommandFor(projectName)}
+            placeholder={WORDS.fromTheLockfile}
             value={draft}
             maxLength={WORKTREE_INSTALL_COMMAND_MAX}
             disabled={disabled}
@@ -1405,19 +1409,13 @@ function DependencyInstallSettings({
 function usedBySub(row: WorktreeRow, now: number): string {
   const slot = row.slot
   if (row.state === 'in-use' && slot?.lease) {
-    const how = slot.lease.agentId
-      ? appCopy.settings.worktreesSettingsTab.leasedWithWorktreeLease
-      : row.chat?.settled
-        ? appCopy.settings.worktreesSettingsTab.settledChat
-        : appCopy.settings.worktreesSettingsTab.chat
+    const how = slot.lease.agentId ? WORDS.leasedWithWorktreeLease : row.chat?.settled ? WORDS.settledChat : WORDS.chat
     return `${how} · ${formatRelativeMsAgo(slot.lease.leasedAt, now)}`
   }
-  if (row.state === 'held' && slot?.held)
-    return appCopy.settings.worktreesSettingsTab.since(formatRelativeMsAgo(slot.held.since, now))
-  if (row.state === 'ready' && slot?.parked)
-    return appCopy.settings.worktreesSettingsTab.keptForItsChatOn(slot.parked.branch)
-  if (row.state === 'ready' && slot?.kept) return appCopy.settings.worktreesSettingsTab.keptBecause(slot.kept)
-  if (row.state === 'ready' && slot?.lastBranch) return appCopy.settings.worktreesSettingsTab.lastOn(slot.lastBranch)
+  if (row.state === 'held' && slot?.held) return WORDS.since(formatRelativeMsAgo(slot.held.since, now))
+  if (row.state === 'ready' && slot?.parked) return WORDS.keptForItsChatOn(slot.parked.branch)
+  if (row.state === 'ready' && slot?.kept) return WORDS.keptBecause(slot.kept)
+  if (row.state === 'ready' && slot?.lastBranch) return WORDS.lastOn(slot.lastBranch)
   if (row.keptBecause && row.state === 'other') return row.keptBecause
   return ''
 }
@@ -1428,21 +1426,18 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
   const items = (
     [
       {
-        term: appCopy.settings.worktreesSettingsTab.path,
+        term: WORDS.path,
         description: <span className="break-all font-mono">{row.path}</span>,
       },
       row.branch
         ? {
-            term: appCopy.settings.worktreesSettingsTab.branch,
+            term: WORDS.branch,
             description: <span className="font-mono">{row.branch}</span>,
           }
         : null,
       slot?.baseRef
         ? {
-            term:
-              row.state === 'ready'
-                ? appCopy.settings.worktreesSettingsTab.at
-                : appCopy.settings.worktreesSettingsTab.forkedFrom,
+            term: row.state === 'ready' ? WORDS.at : WORDS.forkedFrom,
             description: (
               <span className="font-mono">
                 {slot.baseRef}
@@ -1453,34 +1448,27 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
         : null,
       row.chat
         ? {
-            term: appCopy.settings.worktreesSettingsTab.chat2,
-            description: appCopy.settings.worktreesSettingsTab.chatTitle(row.chat.title, Boolean(row.chat.settled)),
+            term: WORDS.chat2,
+            description: WORDS.chatTitle(row.chat.title, Boolean(row.chat.settled)),
           }
         : null,
       slot?.lease
         ? {
-            term: appCopy.settings.worktreesSettingsTab.leased,
-            description: appCopy.settings.worktreesSettingsTab.returnsToThePoolWhen(
+            term: WORDS.leased,
+            description: WORDS.returnsToThePoolWhen(
               formatRelativeMsAgo(slot.lease.leasedAt, now),
               Boolean(slot.lease.agentId),
             ),
           }
         : null,
-      slot ? { term: appCopy.settings.worktreesSettingsTab.leasesServed, description: String(slot.uses) } : null,
-      slot?.lastBranch && row.state === 'ready'
-        ? { term: appCopy.settings.worktreesSettingsTab.lastBranch, description: slot.lastBranch }
-        : null,
-      slot?.error ? { term: appCopy.settings.worktreesSettingsTab.lastError, description: slot.error } : null,
-      row.keptBecause && !slot
-        ? { term: appCopy.settings.worktreesSettingsTab.kept, description: row.keptBecause }
-        : null,
+      slot ? { term: WORDS.leasesServed, description: String(slot.uses) } : null,
+      slot?.lastBranch && row.state === 'ready' ? { term: WORDS.lastBranch, description: slot.lastBranch } : null,
+      slot?.error ? { term: WORDS.lastError, description: slot.error } : null,
+      row.keptBecause && !slot ? { term: WORDS.kept, description: row.keptBecause } : null,
       slot?.kept && row.state === 'ready'
         ? {
-            term: appCopy.settings.worktreesSettingsTab.kept,
-            description: appCopy.settings.worktreesSettingsTab.staysOnDiskUntilIts(
-              slot.kept.charAt(0).toUpperCase(),
-              slot.kept.slice(1),
-            ),
+            term: WORDS.kept,
+            description: WORDS.staysOnDiskUntilIts(slot.kept.charAt(0).toUpperCase(), slot.kept.slice(1)),
           }
         : null,
     ] as Array<DefinitionItem | null>
@@ -1493,7 +1481,7 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
       <div className="min-w-0">
         {row.state === 'held' ? (
           <p className="mb-3 text-body text-[color:var(--text-default)]">
-            {slot?.held?.detail ?? appCopy.settings.worktreesSettingsTab.theChatWasDoneWith}
+            {slot?.held?.detail ?? WORDS.theChatWasDoneWith}
           </p>
         ) : null}
         <DefinitionList layout="compact-grid" items={items} />
@@ -1501,7 +1489,7 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
           <pre className="mt-3 overflow-x-auto rounded-[var(--radius-chip)] bg-[color:var(--bg-well)] px-3 py-2 font-mono text-meta text-[color:var(--text-default)]">
             {entry.changes.map((change) => `${change.code.padEnd(2)} ${change.path}`).join('\n')}
             {(entry.changedPaths ?? 0) > entry.changes.length
-              ? appCopy.settings.worktreesSettingsTab.andMore((entry.changedPaths ?? 0) - entry.changes.length)
+              ? WORDS.andMore((entry.changedPaths ?? 0) - entry.changes.length)
               : ''}
           </pre>
         ) : null}
@@ -1509,44 +1497,40 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
           {row.state === 'held' ? (
             <>
               <PrimaryButton size="xs" disabled={busy} onClick={() => actions.held(row, 'commit')}>
-                {appCopy.settings.worktreesSettingsTab.commitToBranch(row.branch)}
+                {WORDS.commitToBranch(row.branch)}
               </PrimaryButton>
               <OutlineButton size="xs" disabled={busy} onClick={() => actions.held(row, 'stash')}>
-                {appCopy.settings.worktreesSettingsTab.stashAndReuse}
+                {WORDS.stashAndReuse}
               </OutlineButton>
               <OutlineButton size="xs" disabled={busy} onClick={() => actions.held(row, 'keep')}>
-                {appCopy.settings.worktreesSettingsTab.keepItOutOfThe}
+                {WORDS.keepItOutOfThe}
               </OutlineButton>
               <GhostButton size="xs" tone="danger" disabled={busy} onClick={() => actions.held(row, 'discard')}>
-                {appCopy.settings.worktreesSettingsTab.discardChanges}
+                {WORDS.discardChanges}
               </GhostButton>
             </>
           ) : null}
           {row.state === 'ready' ? (
             <>
               <OutlineButton size="xs" disabled={busy} onClick={() => actions.clearIgnored(row)}>
-                {appCopy.settings.worktreesSettingsTab.clearIgnoredFiles}
+                {WORDS.clearIgnoredFiles}
               </OutlineButton>
               <GhostButton size="xs" tone="danger" disabled={busy} onClick={() => actions.remove(row)}>
-                {appCopy.settings.worktreesSettingsTab.removeFromThePool}
+                {WORDS.removeFromThePool}
               </GhostButton>
             </>
           ) : null}
           {row.state !== 'missing' && revealable(row.path) ? (
             <GhostButton size="xs" onClick={() => void window.api.showItemInFolder(row.path)}>
-              {appCopy.settings.worktreesSettingsTab.showInFinder}
+              {revealLabel(hostPlatform())}
             </GhostButton>
           ) : null}
         </div>
       </div>
       <div className="min-w-0">
-        <div className="mb-2 text-meta font-medium text-[color:var(--text-muted)]">
-          {appCopy.settings.worktreesSettingsTab.onDisk}
-        </div>
+        <div className="mb-2 text-meta font-medium text-[color:var(--text-muted)]">{WORDS.onDisk}</div>
         {parts.length === 0 ? (
-          <p className="text-meta text-[color:var(--text-subtle)]">
-            {appCopy.settings.worktreesSettingsTab.notMeasuredYet}
-          </p>
+          <p className="text-meta text-[color:var(--text-subtle)]">{WORDS.notMeasuredYet}</p>
         ) : (
           <ul className="space-y-1.5">
             {parts.map((part) => (

@@ -1,5 +1,6 @@
 import React, { memo, type JSX } from 'react'
 
+import { copy } from '../../../../shared/copy'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { ChatGlyph, GeneralSettingsIcon, NewChatIcon, RemoteMachineGlyph, WorkspaceTypeIcon } from '../AppIcons'
 import CliIcon from '../CliIcon'
@@ -11,9 +12,11 @@ import { SkillMark } from '../ui/SkillMark'
 import { TruncatedText } from '../ui/TruncatedText'
 import { chatMatchReason, chatPullRequestShown, type EnvironmentChatFacts } from './chatSearchTerms'
 import { ConversationResultRow } from './ConversationResultRow'
-import { shapeSnippet, snippetSpeaker } from './conversationSnippet'
+import { shapeSnippet, snippetSpeaker } from '../../../../shared/conversation-snippet'
 import { PALETTE_ROW_ICON_SIZE } from './extensionsProvider'
 import type { PaletteCommand, PaletteRowMark } from './paletteProvider'
+
+const words = copy.palette.conversationResultRow
 
 // The palette's rows. Each is memoised, because the palette holds the highlight
 // and so renders on every arrow key and every row the pointer crosses, with
@@ -27,7 +30,7 @@ type PaletteOptionProps = {
   selected: boolean
   /** Put on the highlighted row alone, which the palette scrolls into view. */
   selectedRef: React.Ref<HTMLDivElement>
-  /** The pointer reached this row. The same function on every render. */
+  /** The pointer moved over this row. The same function on every render. */
   onHighlight: (commandId: string) => void
 }
 
@@ -46,7 +49,9 @@ function PaletteOption({
       role="option"
       aria-selected={selected}
       onClick={command.run}
-      onMouseEnter={() => onHighlight(command.id)}
+      onMouseMove={() => {
+        if (!selected) onHighlight(command.id)
+      }}
       // The row's ink is the sidebar's: `text.default` at rest, `text.strong`
       // under the cursor. It shipped at `text.muted`, which put the one thing a
       // person came to read a step below its own heading.
@@ -157,6 +162,10 @@ export const PaletteChatRow = memo(function PaletteChatRow({
   marked,
   agentCli,
   agentChat,
+  machine,
+  activity,
+  failed,
+  age,
   ...option
 }: PaletteOptionProps &
   ChatMarkProps & {
@@ -166,6 +175,12 @@ export const PaletteChatRow = memo(function PaletteChatRow({
     pullRequests: readonly BranchPullRequest[]
     /** The leading mark, wanted only where chats share the list with files, skills and actions. */
     marked: boolean
+    /** The other machine the chat runs on; null for this computer's. */
+    machine: string | null
+    activity: 'working' | 'needs-input' | 'idle'
+    failed: boolean
+    /** Said short, and as text, so the row draws again only when what it says changes. */
+    age: string
   }): JSX.Element {
   const { command } = option
   // The pull request the query names when it names one, so a search for
@@ -194,6 +209,17 @@ export const PaletteChatRow = memo(function PaletteChatRow({
               ? { text: reason.text }
               : null
         }
+        machine={machine}
+        state={
+          activity === 'needs-input'
+            ? { words: words.needsYou, tone: 'warn' }
+            : activity === 'working'
+              ? { words: words.working, tone: 'quiet' }
+              : failed
+                ? { words: words.failed, tone: 'error' }
+                : null
+        }
+        age={age}
         mark={
           marked && command.mark ? <PaletteMark mark={command.mark} agentCli={agentCli} agentChat={agentChat} /> : null
         }
@@ -212,8 +238,8 @@ export const PaletteResultRow = memo(function PaletteResultRow(props: PaletteOpt
           hits is scanned before it is read. A skill or plugin wears its own
           artwork, down the same ladder the Extensions door draws (glyph → logo
           → the publishing account's avatar → monogram), so a row reads the same
-          in both places. A command or a chat wears none: the verb is the whole
-          row. */}
+          in both places. A command wears none, the verb being the whole row, and
+          keeps the mark's place so that every label starts on one edge. */}
       {command.file ? (
         <FileTypeGlyph name={command.file} tone="kind" className="icon-sm shrink-0" />
       ) : command.mark ? (
@@ -222,7 +248,9 @@ export const PaletteResultRow = memo(function PaletteResultRow(props: PaletteOpt
         <SkillMark name={command.label} size={PALETTE_ROW_ICON_SIZE} logo={command.icon} />
       ) : command.icon ? (
         <ExtensionIcon name={command.label} size={PALETTE_ROW_ICON_SIZE} {...command.icon} />
-      ) : null}
+      ) : (
+        <span aria-hidden="true" className="icon-sm shrink-0" />
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           {/* A content hit's label is a line of source, not a title: it reads in

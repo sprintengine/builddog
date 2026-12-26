@@ -58,16 +58,16 @@ import { publishDiagnosticSync } from '../../utils/diagnostics'
 import { ensureChatWorktree } from '../../utils/chatWorktreeRestore'
 import {
   dataTransferHasDroppableFiles,
-  filesFromDataTransfer,
   pastedImagePaths,
   pathsForPathlessFiles,
   quotePromptPath,
   readPastedImagePaths,
   sortDroppedFiles,
-  pasteCarriesWordsWithPictures,
   sortFiles,
+  sortPaste,
   type DroppedFiles,
 } from '../../utils/imageFileTransfer'
+import { isHeldTabFile } from '../../utils/heldTabFiles'
 import { attachedFileName, attachedFilesOf, chatRunsHere } from '../../utils/attachedFiles'
 import { ComposerAttachmentStrip } from './ComposerAttachmentStrip'
 import {
@@ -155,7 +155,6 @@ import { useChatEditorShown } from './agentChat/chatEditorShown'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
 import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
-import { StopGlyph } from './agentChat/stopGlyph'
 import {
   recalledConversationScroll,
   rememberConversationScroll,
@@ -174,6 +173,7 @@ import { useChatViewActive } from './agentChat/chatViewActivity'
 import { prefersReducedMotion } from './agentChat/reducedMotion'
 import {
   ConversationTransportProvider,
+  SameMachineTransportProvider,
   readOnlyConversationTransport,
   useConversationTransport,
 } from './agentChat/conversationTransport'
@@ -227,7 +227,7 @@ import { UsageLimitsComposerButton } from './agentChat/usageLimits'
 import { HostUsageLimitNoticeRow } from './agentChat/usageLimitResume'
 import { type ScheduledMessageView } from './agentChat/scheduledMessages'
 import { WINDOW_STUDIO_NAME } from './agentChat/chatServerHeld'
-import { useShellReach } from './agentChat/shellReach'
+import { chatFileToOpen, useShellReach } from './agentChat/shellReach'
 import { SendTimeTag, type SendAtLimitReset } from '../workspace/agentComposer/schedule/SendTimeEditor'
 import { defaultSendAt, sendTimeWords } from '../workspace/agentComposer/schedule/sendTime'
 import type { ScheduleMenuModel } from '../workspace/agentComposer/schedule/ScheduleMenu'
@@ -267,6 +267,7 @@ import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import {
   forwardPasteToComposer,
   isEditableElement,
+  isOnScreen,
   shouldRedirectToComposer,
   typedCharacter,
 } from './agentChat/typeToComposer'
@@ -304,6 +305,7 @@ import {
   END_FOLLOW_TRIGGERS,
   CARD_CLEAR_CLASS,
   FLOAT_CLEAR_BOTTOM_CLASS,
+  sentMessageFallsInView,
   sentMessageRestOffset,
   useFloatClearance,
   FLOAT_OVER_FOOT_CLASS,
@@ -410,9 +412,17 @@ import { PendingFirstMessage } from './agentChat/pendingFirstMessage'
 import { withRequestedTurn, type RequestedTurnRowCache } from './agentChat/requestedTurnRow'
 import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { useLasting } from '../../hooks/useLasting'
-import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
+import {
+  ComposerContextMenu,
+  ComposerSendButton,
+  ComposerStopButton,
+  STOP_PRESS_GUARD_MS,
+  type ComposerMenuState,
+} from './agentChat/composerControls'
 import { DictationButton } from './agentChat/dictation/DictationButton'
 import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
+import { useAttachmentHold } from './agentChat/useAttachmentHold'
+import { WaitingSendButton } from './agentChat/WaitingSendButton'
 import { dictationUnsupportedReason } from './agentChat/dictation/dictationReach'
 import {
   chatDictationHome,
@@ -453,13 +463,16 @@ import {
   DICTATE_COMMAND,
   type ChatQuoteMemory,
 } from './agentChat/mountedChatViews'
-import { useChatFind } from './agentChat/useChatFind'
+import { useChatFind, type ChatFind } from './agentChat/useChatFind'
 import { FindBar } from '../find/FindBar'
 import { ContextWindowNotice } from './agentChat/ContextWindowNotice'
 import { buildModelGroups } from './agentChat/modelGroups'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 import { customAgentCli } from '../../../../shared/custom-agents'
+import { useServerClock } from '../../studio/serverClock'
+import { isImeKey } from '../../utils/imeKey'
+import { trimMessageText } from '../../../../shared/conversation/messageText'
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -470,6 +483,8 @@ const WORKTREE_NOT_BACK = appCopy.panels.agentChatView.couldntRestoreThisChatsWo
 // news repeated as though they were reporting it.
 // not-copy: this is the message that Retry sends to the agent as its input, so it is a prompt.
 const RETRY_AFTER_STUDIO_NOTICE = 'Continue.'
+/** How long Stop says "Stopping…" for a turn that goes on, before it can be pressed again. */
+const STOP_HEARD_MS = 8_000
 
 // Stable empty-catalog reference: returned for any provider whose live catalog
 // has not loaded so effects keyed on the derived list do not re-run each render.
@@ -502,7 +517,7 @@ type Props = {
 // field's wrapper, so the field draws none. One row to start — a running chat's
 // box should not take the transcript's room for an empty prompt — growing with
 // its content to a ceiling, then scrolling.
-const COMPOSER_CLASS = 'max-h-[280px] min-h-[40px] w-full'
+const COMPOSER_CLASS = 'max-h-[280px] min-h-[40px] w-full text-body'
 
 // Below this width the composer's row of controls would wrap the send button
 // onto a line of its own, so MCP and Skills drop their words and keep their
@@ -586,7 +601,7 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
   if (!binding)
     return (
       <ChatShell>
-        <InlineNotice tone="error" className="mx-3 my-2">
+        <InlineNotice noAction="nothing-helps" tone="error" className="mx-3 my-2">
           {appCopy.panels.agentChatView.thisAgentHasNoConversation}
         </InlineNotice>
       </ChatShell>
@@ -978,7 +993,9 @@ function ConversationChatBodyAt({
   const [pending, setPending] = useState<PendingAction>(null)
   // When the turn the person is waiting on was asked for: from then until it
   // ends, the transcript's working line counts from here, and stands under
-  // the message before the agent has said anything (`withRequestedTurn`).
+  // the message before the agent has said anything (`withRequestedTurn`). On
+  // the clock of the chat's machine, as the turn's own start is.
+  const ahead = useServerClock()
   const [turnRequestedAt, setTurnRequestedAt] = useState<number | null>(null)
   const sending = pending === 'starting' || pending === 'sending'
   // New chat's first message, still waiting to go, and when this view opened
@@ -1003,6 +1020,8 @@ function ConversationChatBodyAt({
   const [sendInFlight, setSendInFlight] = useState(false)
   // Images staged for the next turn (D3/1774), in the order they were added.
   const [attachments, setAttachments] = useState<ConversationImageAttachment[]>([])
+  // A send that waited, made the way it was pressed: set further down.
+  const waitedSendRef = useRef<(action: DictationSendAction) => void>(() => undefined)
   // A fork made at one of the person's messages hands that message's images
   // to this composer, beside the text the draft store already gave it.
   useEffect(() => {
@@ -1012,6 +1031,18 @@ function ConversationChatBodyAt({
   // A pasted/dropped/picked image is being read and resampled. Held so the
   // strip can say so instead of looking like nothing happened on a large file.
   const [attachingCount, setAttachingCount] = useState(0)
+  // Files on their way to a path: sent up from a browser, or a long paste being saved.
+  const [addingFiles, setAddingFiles] = useState(0)
+  // A send waits for all of these, and goes the way it was pressed.
+  const attachmentHold = useAttachmentHold<DictationSendAction>((action) => waitedSendRef.current(action))
+  const attachmentHoldRef = useRef(attachmentHold)
+  attachmentHoldRef.current = attachmentHold
+  const trackAttaching = attachmentHold.track
+  const refusedAttaching = attachmentHold.refused
+  const whileAddingFiles = <T,>(count: number, work: Promise<T>): Promise<T> => {
+    setAddingFiles((current) => current + count)
+    return trackAttaching(work.finally(() => setAddingFiles((current) => Math.max(0, current - count))))
+  }
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   // The "+" row's two handlers, stable so the row does not redraw with every
   // streamed token. The pick goes through a ref to `takePickedFiles`, set
@@ -1109,6 +1140,7 @@ function ConversationChatBodyAt({
   const firstVisibleRowRef = useRef<string | undefined>(scrollMemoryRef.current?.rowId)
   const pendingUserScrollIdRef = useRef<string | null>(null)
   const [anchoredUserId, setAnchoredUserId] = useState<string | null>(null)
+  const sentFallsInViewRef = useRef<{ id: string; inView: boolean } | null>(null)
   const chromeRef = useRef<TimelineChrome | null>(null)
   const composerRef = useRef<ComposerFieldHandle | null>(null)
   // The caret is kept in a ref, so that an arrow key or a click in the field
@@ -1374,8 +1406,17 @@ function ConversationChatBodyAt({
       sending,
       requestedTurnRowRef,
       waitingOn,
+      projection.awaitingApproval,
     )
-  }, [projection.entries, projection.activeTurn, turnRequestedAt, sending, waitingOn, residentThread])
+  }, [
+    projection.entries,
+    projection.activeTurn,
+    projection.awaitingApproval,
+    turnRequestedAt,
+    sending,
+    waitingOn,
+    residentThread,
+  ])
   // Dog, when he is turned on, sits at the transcript's foot, and the turn's
   // status line stands to his right there (`TranscriptDogRow`). So the status
   // line is not a row of the list while he is shown: the foot is as tall with
@@ -1392,8 +1433,8 @@ function ConversationChatBodyAt({
   useEffect(() => {
     const wasAway = wasAwayRef.current
     wasAwayRef.current = environmentAway
-    if (wasAway && !environmentAway && turnRequestedAt !== null) setTurnRequestedAt(Date.now())
-  }, [environmentAway, turnRequestedAt])
+    if (wasAway && !environmentAway && turnRequestedAt !== null) setTurnRequestedAt(Date.now() + ahead())
+  }, [environmentAway, turnRequestedAt, ahead])
   // The send has settled and no turn runs: the turn asked for has ended (or
   // never began), and its working line with it.
   useEffect(() => {
@@ -1798,6 +1839,7 @@ function ConversationChatBodyAt({
     if (index < 0) return
     pendingUserScrollIdRef.current = null
     setAnchoredUserId(id)
+    if (sentFallsInViewRef.current?.id === id && sentFallsInViewRef.current.inView) return
     atBottomRef.current = false
     // It rests a sixth of the way down the pane, not against its top edge
     // (transcriptEnds.ts); the trailing space below is sized for the same place.
@@ -2086,7 +2128,7 @@ function ConversationChatBodyAt({
       // Answers false when the message is back in the composer, refused.
     ): Promise<boolean> => {
       const metadata = supportsSkills ? requestedMetadata : { ...requestedMetadata, skillIds: [] }
-      const text = message.trim()
+      const text = trimMessageText(message)
       // The files attached by path travel beside the words, as a list: main
       // tells the agent where each is, the bubble draws them as cards, and
       // the text stays what the person typed.
@@ -2109,7 +2151,7 @@ function ConversationChatBodyAt({
       setPending('starting')
       // The first message waited out the chat's setup under a working line
       // that began when the chat opened; the turn's carries on from there.
-      setTurnRequestedAt(inPlace ? startupSince : Date.now())
+      setTurnRequestedAt((inPlace ? startupSince : Date.now()) + ahead())
       const localTurnId = `user-${userTurns.length}-${Date.now()}`
       // An optimistic bubble, which the `user_message` echoing its id
       // replaces. It goes up before the session is made sure of: a chat's
@@ -2250,6 +2292,7 @@ function ConversationChatBodyAt({
       pending,
       recordUserMessage,
       startupSince,
+      ahead,
       userTurns.length,
       transport,
       conversationMode,
@@ -2410,10 +2453,13 @@ function ConversationChatBodyAt({
   // The request that a message sent now declines, set further down beside the
   // button that says so.
   const declinesRef = useRef<string | null>(null)
-  // The one it declined when a send was pressed that waits for dictated words.
+  // The one it declined when a send was pressed that waits (`waitsToSend`).
   const heldDeclineRef = useRef<string | null>(null)
-  const waitsForDictation = useCallback((action: DictationSendAction): boolean => {
-    if (!dictationRef.current || dictationRef.current.requestSend(action)) return false
+  // Whether a send has to wait: for dictated words, then for a picture or a
+  // file that is still being added.
+  const waitsToSend = useCallback((action: DictationSendAction): boolean => {
+    const ready = !dictationRef.current || dictationRef.current.requestSend(action)
+    if (ready && !attachmentHoldRef.current.holds(action)) return false
     heldDeclineRef.current = declinesRef.current
     return true
   }, [])
@@ -2443,7 +2489,7 @@ function ConversationChatBodyAt({
   // boundary's; trimming to it is right, hiding the trim is not: the user must
   // know which images did not make the queue.
   const takeDraft = useCallback((): QueuedTurn => {
-    const { turn, dropped } = queueComposerDraft(draft.trim(), attachments, draftMetadata)
+    const { turn, dropped } = queueComposerDraft(trimMessageText(draft), attachments, draftMetadata)
     clearDraft()
     setAttachments([])
     setActionError(queuedDropNotice(dropped))
@@ -2451,8 +2497,8 @@ function ConversationChatBodyAt({
   }, [draft, attachments, draftMetadata, clearDraft])
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
-      if (waitsForDictation(forceQueue ? 'queue' : 'send')) return false
-      const text = draft.trim()
+      if (waitsToSend(forceQueue ? 'queue' : 'send')) return false
+      const text = trimMessageText(draft)
       // Typed while a New chat is still setting up, before its first message
       // has gone, or while the machine the chat runs on is not answering:
       // queued, as a reply typed while a turn runs is, and sent once the chat
@@ -2726,7 +2772,8 @@ function ConversationChatBodyAt({
       void sendTurn(text, [], metadata, false, false, true)
       return
     }
-    void (async () => {
+    // A reply sent while these are read goes after this message, not without it.
+    const sendFirst = async () => {
       setAttachingCount((count) => count + paths.length)
       let failure: string | null = null
       const turnAttachments: ConversationImageAttachment[] = []
@@ -2745,11 +2792,12 @@ function ConversationChatBodyAt({
       }
       if (failure) {
         keepAsDraft(text)
-        setActionError(failure)
+        setActionError(refusedAttaching(failure))
         return
       }
       void sendTurn(text, turnAttachments, metadata, false, false, true)
-    })()
+    }
+    void trackAttaching(sendFirst())
   }, [
     startupPrompt,
     startupImages,
@@ -2764,6 +2812,8 @@ function ConversationChatBodyAt({
     setDraft,
     setDraftMetadata,
     updateBinding,
+    trackAttaching,
+    refusedAttaching,
   ])
 
   // Replies queued behind a New chat's first message, whose worktree then
@@ -2813,9 +2863,9 @@ function ConversationChatBodyAt({
       if (accepted.length > 0) {
         setAttachments((current) => [...current, ...accepted].slice(0, MAX_ATTACHMENTS_PER_TURN))
       }
-      setActionError(firstError)
+      setActionError(firstError === null ? null : refusedAttaching(firstError))
     },
-    [attachments.length],
+    [attachments.length, refusedAttaching],
   )
 
   // Attach the images a pasted list of paths names, reading them now — the
@@ -2836,7 +2886,7 @@ function ConversationChatBodyAt({
     }
     setDraft((current) => current.slice(0, selectionStart) + text + current.slice(selectionEnd))
     pendingCaretRef.current = selectionStart + text.length
-    setActionError(read.message)
+    setActionError(refusedAttaching(read.message))
   }
 
   const removeAttachment = useCallback((id: string) => {
@@ -2914,14 +2964,16 @@ function ConversationChatBodyAt({
   )
 
   const interrupt = useCallback(async () => {
-    if (!sessionId || pending === 'stopping') return
+    if (!sessionId || pending === 'stopping') return false
     setPending('stopping')
     try {
       const result = await transport.interrupt({ sessionId })
       // A session that is gone has nothing running to stop.
       if (!result.ok && !forgetLostSession(result)) setActionError(result.message)
+      return result.ok
     } catch (err) {
       setActionError(errorMessage(err, appCopy.panels.agentChatView.couldNotInterruptTheTurn))
+      return false
     } finally {
       setPending(null)
     }
@@ -2929,7 +2981,25 @@ function ConversationChatBodyAt({
   // The person's Stop, which also holds what waits in the queue: the server
   // holds its own part, and one still on its way there comes back to the queue
   // here. "Stop and send" is `interrupt` alone.
+  const stopPressedAtRef = useRef(0)
+  // A click of the pointer only: a key press on the button is no second click.
+  const isSecondStopClick = (event: React.MouseEvent) =>
+    event.detail > 0 && Date.now() - stopPressedAtRef.current < STOP_PRESS_GUARD_MS
+  // The runtime answers a stop before the turn has ended. Until it has, Stop says
+  // that it was heard; an agent that goes on regardless can be told again.
+  const [stopHeard, setStopHeard] = useState(false)
+  useEffect(() => {
+    if (!stopHeard) return
+    if (!projection.activeTurn) {
+      setStopHeard(false)
+      return
+    }
+    const timer = window.setTimeout(() => setStopHeard(false), STOP_HEARD_MS)
+    return () => window.clearTimeout(timer)
+  }, [stopHeard, projection.activeTurn])
+  const stopping = pending === 'stopping' || stopHeard
   const stopResponding = () => {
+    stopPressedAtRef.current = Date.now()
     const takenBack = [...notLeftRef.current]
     notLeftRef.current.clear()
     if (takenBack.length) {
@@ -2937,7 +3007,10 @@ function ConversationChatBodyAt({
       setQueuedTurns((current) => [...takenBack, ...current])
     }
     if (takenBack.length || queuedTurns.length) setQueueHeld(true)
-    void interrupt()
+    setStopHeard(true)
+    void interrupt().then((heard) => {
+      if (!heard) setStopHeard(false)
+    })
   }
 
   // One agent stopped from its lane, leaving the chat and its turn running.
@@ -3036,7 +3109,7 @@ function ConversationChatBodyAt({
       return
     }
     const metadata = supportsSkills ? turn.metadata : { ...turn.metadata, skillIds: [] }
-    const text = turn.text.trim()
+    const text = trimMessageText(turn.text)
     const files = attachedFilesOf(metadata.files)
     const localTurnId = `user-${userTurns.length}-${Date.now()}`
     setActionError(null)
@@ -3303,7 +3376,7 @@ function ConversationChatBodyAt({
   // turn, or, where the provider cannot take it, sent once the turn is
   // stopped. With nothing typed, the first queued message goes so.
   const commitComposerNow = () => {
-    if (waitsForDictation('now')) return
+    if (waitsToSend('now')) return
     // A time is picked: ⌘↵ schedules, as Enter does.
     if (sendAt !== null) {
       submitComposer()
@@ -3349,8 +3422,7 @@ function ConversationChatBodyAt({
   // BuildDog, or this window's own where that one has no speech provider
   // (`dictationReach.ts`). Its text goes through the draft hook above, and a
   // send that waited for it goes the way that the person pressed it.
-  const dictationSendRef = useRef<(action: DictationSendAction) => void>(() => undefined)
-  dictationSendRef.current = (action) => {
+  waitedSendRef.current = (action) => {
     // Another card is up than the one that was there at the press: the words decline neither.
     if (heldDeclineRef.current !== declinesRef.current) declinesRef.current = null
     if (action === 'queue') submitQueued()
@@ -3374,7 +3446,7 @@ function ConversationChatBodyAt({
     placeCaret: (caret) => {
       pendingCaretRef.current = caret
     },
-    send: (action) => dictationSendRef.current(action),
+    send: (action) => waitedSendRef.current(action),
   })
   dictationRef.current = dictation.reach && !residentThread ? dictation : null
   // Esc throws a recording away from anywhere in this chat's view, once a
@@ -3467,6 +3539,7 @@ function ConversationChatBodyAt({
   const sendTurnRef = useRef(sendTurn)
   sendTurnRef.current = sendTurn
   const compactFromCard = useCallback(() => void sendTurnRef.current('/compact'), [])
+  const continueTurn = useCallback(() => void sendTurnRef.current(RETRY_AFTER_STUDIO_NOTICE), [])
   // Settings ▸ Agents opens on the machine the chat runs on (a WSL
   // distribution's list, not this PC's), which may not be the one it last showed.
   const openAgentSettingsForChat = useCallback(
@@ -3485,7 +3558,7 @@ function ConversationChatBodyAt({
   const failedSend = typeof actionError === 'object' ? (actionError?.retry ?? null) : null
   const retryFailedSend = () => {
     if (!failedSend) return
-    const fromDraft = draft.trim() === failedSend.text
+    const fromDraft = trimMessageText(draft) === failedSend.text
     // Put back ahead of what was typed since, it goes out from here once, and
     // the typed rest stays; left in, the next Enter sent it a second time.
     const rest = fromDraft ? null : draftAfterRetried(draft, failedSend.text)
@@ -3576,7 +3649,8 @@ function ConversationChatBodyAt({
     busy: composerBusy || startupHolding || waitsForMachine,
     sending,
     hasText: draft.trim().length > 0 || draftMetadata.mentions.length > 0 || draftMetadata.skillIds.length > 0,
-    attachmentCount: attachments.length + draftMetadata.files.length,
+    // What is still being added counts: a send of it alone waits for it.
+    attachmentCount: attachments.length + draftMetadata.files.length + attachingCount + addingFiles,
     busyLabel: followUpPresentation.labels[followUpPresentation.action],
   })
 
@@ -3992,38 +4066,51 @@ function ConversationChatBodyAt({
   composerEditableRef.current = () => {
     if (composerInputDisabled || replay !== null) return null
     const editable = shellRef.current?.querySelector<HTMLElement>('[data-composer-field] .cm-content') ?? null
-    // Hidden while the chat moves to another machine or takes no messages.
-    return editable && isEditableElement(editable) && !editable.closest('.hidden, [hidden]') ? editable : null
+    // Hidden while the chat moves to another machine or takes no messages, and
+    // off screen while a terminal's tab or a page covers the chat.
+    return editable && isEditableElement(editable) && !editable.closest('.hidden') && isOnScreen(editable)
+      ? editable
+      : null
   }
   // On the shell through React rather than bound once at mount: the view
   // first renders a shell of its own while the chat is loading, and this one
   // arrives later.
+  // What the composer takes of a key or a paste that was pressed elsewhere: in
+  // this chat's shell below, or on a chat's row in the sidebar
+  // (`mountedChatViews.ts`). Each says whether it took it.
+  const takeTyping = useCallback((event: KeyboardEvent): boolean => {
+    const text = typedCharacter(event)
+    return Boolean(text && composerEditableRef.current() && typeIntoComposerRef.current(text))
+  }, [])
+  const takePaste = useCallback((data: DataTransfer | null): boolean => {
+    const editable = composerEditableRef.current()
+    if (!editable) return false
+    composerRef.current?.focus()
+    if (data && forwardPasteToComposer(editable, data)) return true
+    // A paste whose text the event did not carry (the clipboard bridge's
+    // case): read it, as the bridge does for the composer itself.
+    void window.api
+      .clipboardReadText()
+      .then((text) => {
+        if (text && editable.isConnected) pasteIntoComposer(editable, text)
+      })
+      .catch(() => undefined)
+    return true
+  }, [])
+  const findTakesKeyRef = useRef<ChatFind['takeKey']>(() => false)
   const redirectHandlers = useMemo<React.HTMLAttributes<HTMLDivElement>>(
     () => ({
       onKeyDown: (event) => {
         if (event.defaultPrevented) return
-        const text = typedCharacter(event.nativeEvent)
-        if (!text || !shouldRedirectToComposer(event.target) || !composerEditableRef.current()) return
-        if (typeIntoComposerRef.current(text)) event.preventDefault()
+        if (findTakesKeyRef.current(event)) event.preventDefault()
+        else if (shouldRedirectToComposer(event.target) && takeTyping(event.nativeEvent)) event.preventDefault()
       },
       onPaste: (event) => {
         if (event.defaultPrevented || !shouldRedirectToComposer(event.target)) return
-        const editable = composerEditableRef.current()
-        if (!editable) return
-        composerRef.current?.focus()
-        event.preventDefault()
-        if (event.clipboardData && forwardPasteToComposer(editable, event.clipboardData)) return
-        // A paste whose text the event did not carry (the clipboard bridge's
-        // case): read it, as the bridge does for the composer itself.
-        void window.api
-          .clipboardReadText()
-          .then((text) => {
-            if (text && editable.isConnected) pasteIntoComposer(editable, text)
-          })
-          .catch(() => undefined)
+        if (takePaste(event.clipboardData)) event.preventDefault()
       },
     }),
-    [],
+    [takeTyping, takePaste],
   )
   const chatFind = useChatFind({
     rows: timelineRows,
@@ -4034,6 +4121,8 @@ function ConversationChatBodyAt({
     pauseFollowing,
     focusFallback: () => composerRef.current?.focus(),
   })
+  // Playing back, the bar is not drawn.
+  findTakesKeyRef.current = (event) => replay === null && chatFind.takeKey(event)
   const openChatFind = chatFind.openFind
   // Export chat asks this before it offers itself: a chat with no message has
   // nothing to export. Earlier pages not read in yet are messages too.
@@ -4088,6 +4177,8 @@ function ConversationChatBodyAt({
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
         focusComposer: () => composerRef.current?.focus(),
+        takeTyping,
+        takePaste,
         openSideQuestion: () => openSideQuestionRef.current(),
         toggleDictation: () => dictationRef.current?.pressFromShortcut(),
         ensureSession: () => ensureSessionRef.current(),
@@ -4106,7 +4197,7 @@ function ConversationChatBodyAt({
             }
           : {}),
       }),
-    [workspaceId, agentId, stepTurn, openChatFind, exportable, exportsFromView],
+    [workspaceId, agentId, stepTurn, openChatFind, takeTyping, takePaste, exportable, exportsFromView],
   )
   const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel, quoteShortcutLabel] = useMemo(
     () =>
@@ -4283,11 +4374,20 @@ function ConversationChatBodyAt({
   // SSH machine's or a WSL distribution's), in a window that reads a file's
   // path. A paired machine's chat takes them too where that machine takes
   // files: each goes up to it with the message, and the agent reads it there.
+  // A browser tab holds such a file itself until the send (`heldTabFiles.ts`).
   // Anywhere else a file is typed as its path.
+  const runsHere = chatRunsHere(environment)
+  const uploadsFiles = clientSupports('file-uploads')
   const filesEnabled =
     ready &&
-    ((shellReach.dragPaths && chatRunsHere(environment)) ||
-      (clientSupports('drag-paths') && transport.capabilities.attachFiles))
+    ((shellReach.dragPaths && runsHere) ||
+      ((clientSupports('drag-paths') || (uploadsFiles && !runsHere)) && transport.capabilities.attachFiles))
+  // A browser has no path to give: it sends a file up to the server that the
+  // page came from, which answers where it saved it. The agent of a chat that
+  // runs there reads that path, so any file can be attached, whether or not
+  // the agent reads images.
+  const uploadsEnabled = ready && !filesEnabled && uploadsFiles && runsHere
+  const attachEnabled = imagesEnabled || filesEnabled || uploadsEnabled
 
   // The inventory is the window's own Studio's, for the chat's folder on any
   // machine it reaches by path, except for a chat with no folder here (one
@@ -4485,6 +4585,9 @@ function ConversationChatBodyAt({
   )
   const contextPicker = useComposerContextPicker({
     workspaceRoot,
+    // Another machine's chat has no folder here, but the files opened from it
+    // are remembered, each under its machine's own spelling.
+    visitedRoot: workspaceRoot ?? (chatFolder ? chatFileToOpen(chatFolder, shellReach, environment.route) : null),
     draft,
     caret: menuCaret,
     // The type-ahead reads this machine's inventory, and a remote chat's that
@@ -4506,10 +4609,15 @@ function ConversationChatBodyAt({
             error: commandCatalog?.error,
             answered: Boolean(commandCatalog?.fetchedAt),
             reportedCount: commandCatalog?.commands.length ?? 0,
+            retry: conversationCommands.refresh,
           },
           onOpen: conversationCommands.refreshIfStale,
         }
       : null,
+    onSend: ({ primary }) => {
+      if (primary) commitComposerNow()
+      else submitComposer()
+    },
     onPickCommand: (command, range) => {
       // Studio's own commands act here and leave nothing to send. `/model`
       // leaves focus to the picker it opens, so its token goes without the
@@ -4591,9 +4699,14 @@ function ConversationChatBodyAt({
       detachRecall()
     },
     restore: ({ prompt, images }) => {
+      // A file that this tab holds has no path that an agent could read: it
+      // comes back only into a chat that has it sent up.
+      const files = uploadsFiles && filesEnabled ? prompt.files : prompt.files.filter((path) => !isHeldTabFile(path))
+      if (files.length < prompt.files.length)
+        setActionError(appCopy.panels.agentChatView.attachStashedFilesAgain(prompt.files.length - files.length))
       restoreDraftRef.current({
         text: prompt.text,
-        files: prompt.files,
+        files,
         skills: [],
         mentions: prompt.mentions,
         attachments: images,
@@ -4745,6 +4858,10 @@ function ConversationChatBodyAt({
   const elsewhere = chatRoute?.kind === 'ssh' || chatRoute?.kind === 'tailnet' || chatRoute?.kind === 'relay' // chat-locality-allow: Agent settings are this PC's and its distributions'
   const onOpenAgentSettings = elsewhere ? undefined : openAgentSettingsForChat
   const onCompact = operate ? compactFromCard : undefined
+  // A chat that this view only reads (one that moved to another machine) can
+  // still look ready; its composer is gone, and no card may send into it.
+  const onContinue = operate ? continueTurn : undefined
+  const retryDisabled = composerDisabled || !operate
   const chrome: TimelineChrome =
     oldChrome &&
     oldChrome.onOpenAgentSettings === onOpenAgentSettings &&
@@ -4756,7 +4873,8 @@ function ConversationChatBodyAt({
     oldChrome.latestTurnId === latestTurnId &&
     oldChrome.retryTurnId === lastFailedTurnId &&
     oldChrome.onRetry === retry &&
-    oldChrome.retryDisabled === composerDisabled &&
+    oldChrome.onContinue === onContinue &&
+    oldChrome.retryDisabled === retryDisabled &&
     oldChrome.onSignIn === onSignIn &&
     oldChrome.onOpenPrivacySettings === onOpenPrivacySettings &&
     oldChrome.checkpointsEnabled === (capabilities?.checkpoints === true && !isSubagent) &&
@@ -4772,7 +4890,8 @@ function ConversationChatBodyAt({
           latestTurnId,
           retryTurnId: lastFailedTurnId,
           onRetry: retry,
-          retryDisabled: composerDisabled,
+          onContinue,
+          retryDisabled,
           onSignIn,
           signInFlow,
           signInName,
@@ -4845,6 +4964,7 @@ function ConversationChatBodyAt({
     () =>
       questions.length > 0 ? (
         <TranscriptQuestions
+          chat={`${workspaceId}:${agentId}`}
           pendingApprovals={questions}
           onApprove={answerQuestion}
           // Read-only: the question is shown, not answerable.
@@ -4855,7 +4975,7 @@ function ConversationChatBodyAt({
           onSelect={setSelectedRequestId}
         />
       ) : null,
-    [questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
+    [workspaceId, agentId, questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
   )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (a long-lived
@@ -4894,7 +5014,20 @@ function ConversationChatBodyAt({
   // the scroll effect runs. Otherwise a send from scrollback is clamped to the
   // old scroll range and leaves the new prompt at the bottom.
   const effectiveAnchorId = pendingUserScrollIdRef.current ?? anchoredUserId
-  const anchorUserIndex = effectiveAnchorId ? timelineRows.findIndex((row) => row.id === effectiveAnchorId) : -1
+  const sentUserIndex = effectiveAnchorId ? timelineRows.findIndex((row) => row.id === effectiveAnchorId) : -1
+  // Decided once, from the rows that were there as it was sent: a step unfolded
+  // later must not lift the message.
+  if (effectiveAnchorId && sentUserIndex >= 0 && sentFallsInViewRef.current?.id !== effectiveAnchorId) {
+    const list = listRef.current?.getState()
+    const before = sentUserIndex - 1
+    // A list that has not been laid out yet has no height to go by.
+    const end = list?.scrollLength && before >= 0 ? list.positionAtIndex(before) + list.sizeAtIndex(before) : 0
+    sentFallsInViewRef.current = {
+      id: effectiveAnchorId,
+      inView: Number.isFinite(end) && sentMessageFallsInView(end, list?.scrollLength),
+    }
+  }
+  const anchorUserIndex = sentFallsInViewRef.current?.inView ? -1 : sentUserIndex
   // Room enough below for the sent message to come to rest a sixth of the way
   // down, where the scroll to it puts it.
   const anchorUserOffset = anchorUserIndex >= 0 ? sentMessageRestOffset(listRef.current?.getState().scrollLength) : 0
@@ -4978,9 +5111,11 @@ function ConversationChatBodyAt({
   // drop there lands where the user left off typing.
   const insertComposerPaths = (paths: string[]) => {
     const field = composerRef.current
-    const selectionStart = field?.selectionStart ?? draft.length
+    // The field's own words: a path that took its time arrives after more was typed.
+    const typed = field?.value ?? draft
+    const selectionStart = field?.selectionStart ?? typed.length
     const selectionEnd = field?.selectionEnd ?? selectionStart
-    const before = draft.slice(0, selectionStart)
+    const before = typed.slice(0, selectionStart)
     const lead = before.length > 0 && !/\s$/.test(before) ? ' ' : ''
     // A file from this chat's own SSH machine or paired desktop is typed as
     // that machine spells it: the agent runs there and cannot read this
@@ -5007,16 +5142,23 @@ function ConversationChatBodyAt({
   const takeFiles = ({ paths, files, images, pathless }: DroppedFiles) => {
     if (paths.length > 0) insertComposerPaths(paths)
     if (files.length > 0) attachFilePaths(files)
-    if (images.length > 0) void attachFiles(images)
+    if (images.length > 0) void trackAttaching(attachFiles(images))
     else setActionError(null)
     // No path here: a browser uploads them and types the server's paths. One
     // that cannot be is said, even beside images that did attach, so a file
     // never goes missing from a drop or a paste without a word.
-    if (pathless.length > 0)
-      void pathsForPathlessFiles(pathless).then(({ paths: uploaded, message }) => {
-        if (uploaded.length > 0) insertComposerPaths(uploaded)
-        if (message) setActionError(message)
-      })
+    if (pathless.length > 0 && uploadsFiles && !runsHere)
+      // The path that an upload answers is on the tab's own server, which this
+      // chat's agent cannot read.
+      setActionError(appCopy.panels.agentChatView.machineTakesNoFiles(serverName))
+    else if (pathless.length > 0)
+      void whileAddingFiles(
+        pathless.length,
+        pathsForPathlessFiles(pathless).then(({ paths: uploaded, message }) => {
+          if (uploaded.length > 0) insertComposerPaths(uploaded)
+          if (message) setActionError(refusedAttaching(message))
+        }),
+      )
     composerRef.current?.focus()
   }
 
@@ -5026,10 +5168,18 @@ function ConversationChatBodyAt({
     if (!isLongPaste(text)) return false
     const asWords = () => replaceComposerSelection(selection, text)
     if (filesEnabled && window.api.attachPastedText)
-      void window.api.attachPastedText(text).then((path) => attachFilePaths([path]), asWords)
-    else if (clientSupports('file-uploads'))
-      void pathsForPathlessFiles([new File([text], PASTED_TEXT_NAME, { type: 'text/plain' })]).then(({ paths }) =>
-        paths.length > 0 ? insertComposerPaths(paths) : asWords(),
+      void whileAddingFiles(
+        1,
+        window.api.attachPastedText(text).then((path) => attachFilePaths([path]), asWords),
+      )
+    else if (filesEnabled && uploadsFiles)
+      attachFilePaths([window.api.attachFile(new File([text], PASTED_TEXT_NAME, { type: 'text/plain' }))])
+    else if (uploadsFiles && runsHere)
+      void whileAddingFiles(
+        1,
+        pathsForPathlessFiles([new File([text], PASTED_TEXT_NAME, { type: 'text/plain' })]).then(({ paths }) =>
+          paths.length > 0 ? insertComposerPaths(paths) : asWords(),
+        ),
       )
     else return false
     return true
@@ -5038,7 +5188,7 @@ function ConversationChatBodyAt({
   // A pick from the system's file dialog, sorted as a drop is where files
   // attach by path; where only images do, the dialog offered images alone.
   takePickedFilesRef.current = (files) =>
-    filesEnabled ? takeFiles(sortFiles(files, fileSorting)) : void attachFiles(files)
+    filesEnabled || uploadsEnabled ? takeFiles(sortFiles(files, fileSorting)) : void trackAttaching(attachFiles(files))
 
   // A file dropped anywhere on the chat lands in the composer — over the
   // transcript as much as on the composer. Aiming a drag at a field a few lines
@@ -5295,7 +5445,7 @@ function ConversationChatBodyAt({
       setActionError(appCopy.panels.agentChatView.aScheduledMessageCarriesTextOrSendNow)
       return
     }
-    const text = draft.trim()
+    const text = trimMessageText(draft)
     if (!text) return
     if (sendAt <= Date.now()) {
       setActionError(appCopy.panels.agentChatView.thatTimeHasPassedPick)
@@ -5888,7 +6038,7 @@ function ConversationChatBodyAt({
   const view = (
     // Everything in the view reads the chat through the transport it holds:
     // read only while a last-known conversation is drawn.
-    <ConversationTransportProvider value={transport}>
+    <SameMachineTransportProvider value={transport}>
       <ConversationLinkProvider
         workspaceId={workspaceId}
         agentId={agentId}
@@ -5924,6 +6074,7 @@ function ConversationChatBodyAt({
                 onQueryChange={chatFind.setQuery}
                 status={chatFind.status}
                 hasMatches={chatFind.hasMatches}
+                underBand
                 onNext={chatFind.findNext}
                 onPrevious={chatFind.findPrevious}
                 onClose={chatFind.close}
@@ -5958,7 +6109,7 @@ function ConversationChatBodyAt({
               // A selection of the conversation copies as the markdown it was
               // rendered from; anything else is the browser's to copy.
               onCopy={(event) => copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)}
-              className="relative min-h-0 flex-1"
+              className="transcript-under-band relative min-h-0 flex-1"
             >
               {/* A long-lived agent's thread can leave no rows from a page of turns in which it only
                   worked. The list stays then, so that its Load earlier stays. */}
@@ -6058,7 +6209,6 @@ function ConversationChatBodyAt({
                           <OutlineButton
                             size="xs"
                             busy={loadingEarlier}
-                            disabled={loadingEarlier}
                             onClick={() => {
                               void loadEarlier().catch(() => undefined)
                             }}
@@ -6135,6 +6285,7 @@ function ConversationChatBodyAt({
                     skills={chatSkills}
                     loading={conversationCommands.loading || pairedSkillInventory.loading}
                     error={chatSkills.length === 0 ? (commandCatalog?.error ?? null) : null}
+                    onRetry={conversationCommands.refresh}
                     onPick={pickChatSkill}
                     onClose={closeSkillsCard}
                     // Adding installs on this machine, so a chat listed by
@@ -6409,12 +6560,7 @@ function ConversationChatBodyAt({
                   <ComposerTrayRow
                     tone="neutral"
                     actions={
-                      <OutlineButton
-                        size="xs"
-                        busy={restoringClipped}
-                        disabled={restoringClipped}
-                        onClick={showClippedWhole}
-                      >
+                      <OutlineButton size="xs" busy={restoringClipped} onClick={showClippedWhole}>
                         {restoringClipped
                           ? appCopy.panels.agentChatView.reading
                           : appCopy.panels.agentChatView.showInFull}
@@ -6486,6 +6632,7 @@ function ConversationChatBodyAt({
                 <ComposerAttachmentStrip
                   attachments={attachments}
                   reading={attachingCount}
+                  adding={addingFiles}
                   onRemove={removeAttachment}
                   files={draftMetadata.files}
                   onRemoveFile={removeDraftFile}
@@ -6527,15 +6674,17 @@ function ConversationChatBodyAt({
                       // always was; once one is taken, everything that came with
                       // it is taken as a drop of it would be — a path typed, a
                       // file with no path uploaded or said — and none dropped.
-                      const pasted =
-                        imagesEnabled || filesEnabled
-                          ? sortFiles(filesFromDataTransfer(event.clipboardData), fileSorting)
-                          : null
-                      if (pasted && (pasted.images.length > 0 || pasted.files.length > 0)) {
+                      const pasted = attachEnabled ? sortPaste(event.clipboardData, fileSorting) : null
+                      // A screenshot, where the agent reads no images: a browser
+                      // sends it up, and the app says why it can't be added,
+                      // where the paste used to do nothing.
+                      const alone = Boolean(
+                        pasted?.pathless.length && !event.clipboardData?.getData('text/plain').trim(),
+                      )
+                      if (pasted && (pasted.images.length > 0 || pasted.files.length > 0 || alone)) {
                         // A message copied from a chat brings its words with
                         // its picture: the field's own paste types them.
-                        const words = event.clipboardData?.getData('text/plain') ?? ''
-                        if (!pasteCarriesWordsWithPictures(pasted, words)) event.preventDefault()
+                        if (!pasted.words) event.preventDefault()
                         takeFiles(pasted)
                         return
                       }
@@ -6551,7 +6700,7 @@ function ConversationChatBodyAt({
                       )
                       if (!paths) return
                       event.preventDefault()
-                      void attachPastedPaths(paths, text, field.selectionStart, field.selectionEnd)
+                      void trackAttaching(attachPastedPaths(paths, text, field.selectionStart, field.selectionEnd))
                     }}
                     onChange={(value, caret) => {
                       detachRecall()
@@ -6561,7 +6710,7 @@ function ConversationChatBodyAt({
                     onSelectionChange={moveComposerCaret}
                     onContextMenu={(event, field) => void openComposerMenu(event, field)}
                     onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing) return
+                      if (isImeKey(event)) return
                       if (contextPicker.handleKeyDown(event)) return
                       // Paste with Shift keeps a long paste as words. Read here,
                       // since a Mac hands the page no paste for this chord.
@@ -6612,6 +6761,11 @@ function ConversationChatBodyAt({
                         return
                       }
                       if (handleRecallKeyDown(event)) return
+                      // Esc lets a send that waits for a file go, before it stops a turn.
+                      if (event.key === 'Escape' && !event.repeat && attachmentHold.cancel()) {
+                        event.preventDefault()
+                        return
+                      }
                       // Esc throws a recording away before it stops a turn.
                       if (
                         event.key === 'Escape' &&
@@ -6632,7 +6786,7 @@ function ConversationChatBodyAt({
                       // only once the message has gone or been queued.
                       if (keydownMatchesKeybindings(event, sendAndNewKeys, keyPlatform)) {
                         event.preventDefault()
-                        if (waitsForDictation('sendAndNew')) return
+                        if (waitsToSend('sendAndNew')) return
                         if (submitComposer()) runAppCommand('chat.new')
                         return
                       }
@@ -6679,15 +6833,14 @@ function ConversationChatBodyAt({
                     the "+" menu, and the file arrives after that menu has gone.
                     Any file where files attach by path, images alone where
                     only images do. */}
-                  {imagesEnabled || filesEnabled ? (
+                  {attachEnabled ? (
                     <HiddenFileInput
                       ref={fileInputRef}
-                      accept={filesEnabled ? undefined : ATTACHABLE_IMAGE_TYPES.join(',')}
+                      accept={filesEnabled || uploadsEnabled ? undefined : ATTACHABLE_IMAGE_TYPES.join(',')}
                       onFiles={onPickedFiles}
                     />
                   ) : null}
-                  {imagesEnabled ||
-                  filesEnabled ||
+                  {attachEnabled ||
                   supportsSkills ||
                   scheduleOption ||
                   sideQuestionOffered ||
@@ -6696,7 +6849,7 @@ function ConversationChatBodyAt({
                     <ComposerPlusMenu
                       ref={plusMenuRef}
                       placement="top-start"
-                      onAttach={imagesEnabled || filesEnabled ? openFilePicker : undefined}
+                      onAttach={attachEnabled ? openFilePicker : undefined}
                       schedule={scheduleOption}
                       skills={plusMenuSkills}
                       onOpenSkillsCard={skillsOffered ? openSkillsCardFromPlus : undefined}
@@ -6793,7 +6946,9 @@ function ConversationChatBodyAt({
                   ) : null}
                   {/* With a time picked the send schedules, whatever the turn is
                     doing: Stop is not what a press means then. */}
-                  {sendAt !== null ? (
+                  {sendAt !== null && attachmentHold.waiting ? (
+                    <WaitingSendButton />
+                  ) : sendAt !== null ? (
                     <SendButton
                       size="sm"
                       onClick={submitComposer}
@@ -6809,22 +6964,13 @@ function ConversationChatBodyAt({
                   ) : projection.activeTurn && !operate ? null : (
                     <>
                       {projection.activeTurn ? (
-                        <ComposerActionButton
-                          tone="neutral"
-                          ariaLabel={
-                            pending === 'stopping'
-                              ? appCopy.panels.agentChatView.stopping
-                              : appCopy.panels.agentChatView.stopResponding
-                          }
-                          onClick={stopResponding}
-                          disabled={pending === 'stopping'}
-                        >
-                          <StopGlyph className="icon-sm shrink-0" />
-                        </ComposerActionButton>
+                        <ComposerStopButton stopping={stopping} onStop={stopResponding} />
                       ) : null}
                       {/* While the agent works, the send says whether it queues
                         or steers. With nothing typed, Stop stands alone. */}
-                      {composerBusy || startupHolding ? (
+                      {attachmentHold.waiting ? (
+                        <WaitingSendButton />
+                      ) : composerBusy || startupHolding ? (
                         projection.activeTurn && sendAction.disabled ? null : declines !== null ? (
                           <SendButton
                             size="sm"
@@ -6847,18 +6993,25 @@ function ConversationChatBodyAt({
                           />
                         )
                       ) : sendAction.disabled && ready && operate && (hostOnHold || queueHeld) ? (
-                        <SendButton size="sm" onClick={resumeQueue} className="shrink-0 px-3">
+                        <SendButton
+                          size="sm"
+                          onClick={(event) => {
+                            if (!isSecondStopClick(event)) resumeQueue()
+                          }}
+                          className="shrink-0 px-3"
+                        >
                           {appCopy.panels.agentChatView.resume}
                         </SendButton>
                       ) : (
-                        <ComposerActionButton
-                          tone="accent"
+                        <ComposerSendButton
                           ariaLabel={sendAction.label}
-                          onClick={submitComposer}
+                          onClick={(event) => {
+                            if (!isSecondStopClick(event)) void submitComposer()
+                          }}
                           disabled={sendAction.disabled}
                         >
                           <SendGlyph className="icon-sm shrink-0" />
-                        </ComposerActionButton>
+                        </ComposerSendButton>
                       )}
                     </>
                   )}
@@ -6916,13 +7069,14 @@ function ConversationChatBodyAt({
                 assistantName={assistantName}
                 cli={chatCli}
                 onLeave={leaveReplay}
+                onRetry={() => startReplayRef.current()}
               />
             ) : null}
           </ChatShell>
         </SubagentTypesProvider>
         {skillReader.reader}
       </ConversationLinkProvider>
-    </ConversationTransportProvider>
+    </SameMachineTransportProvider>
   )
   return <ChatSubagentsProvider value={turnSubagents}>{view}</ChatSubagentsProvider>
 }

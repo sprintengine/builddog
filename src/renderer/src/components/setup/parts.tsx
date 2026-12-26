@@ -3,8 +3,10 @@ import React, { useRef } from 'react'
 import { CardButton } from '../ui/CardButton'
 import { CheckboxBox } from '../ui/Checkbox'
 import { OutlineButton, PrimaryButton } from '../ui/Buttons'
+import { InlineNotice } from '../ui/InlineNotice'
 import { Meter } from '../ui/Meter'
 import { RowButton } from '../ui/RowButton'
+import { RetryButton } from '../ui'
 
 // The pieces that setup's steps are drawn with. Each one is a kit primitive
 // (ui/) in setup's brand colours: the setup surface sets the app's colour
@@ -24,8 +26,12 @@ type SetupRowProps = {
   title: React.ReactNode
   /** One line under the title. Cut short with an ellipsis when it is too long. */
   description?: React.ReactNode
+  /** Let the description run past one line, as one that says what went wrong must. */
+  wrap?: boolean
   /** At the row's end: a `SetupSmallButton`, a `SetupTick`, a `SetupOk` or a `SetupProgressBar`. */
   trailing?: React.ReactNode
+  /** Drawn under the row, inside the card: how an install goes, or the choices that a row opens. */
+  below?: React.ReactNode
   /** Makes the whole row a button, as a row that ticks itself on and off is. */
   onClick?: () => void
   /** For a row that is a button and toggles: its state, for assistive technology. */
@@ -33,17 +39,36 @@ type SetupRowProps = {
 }
 
 /** One line of a card: a glyph, a title over a line of description, and whatever belongs at its end. */
-export function SetupRow({ glyph, title, description, trailing, onClick, checked }: SetupRowProps) {
+export function SetupRow({
+  glyph,
+  title,
+  description,
+  wrap = false,
+  trailing,
+  below,
+  onClick,
+  checked,
+}: SetupRowProps) {
   const content = (
     <>
       {glyph}
       <span className="setup-row-text">
         <span className="setup-row-title">{title}</span>
-        {description ? <span className="setup-row-description">{description}</span> : null}
+        {description ? (
+          <span className={`setup-row-description${wrap ? ' whitespace-normal' : ''}`}>{description}</span>
+        ) : null}
       </span>
       {trailing}
     </>
   )
+  if (below) {
+    return (
+      <div className="setup-row-group">
+        <div className="setup-row">{content}</div>
+        <div className="setup-row-below">{below}</div>
+      </div>
+    )
+  }
   if (!onClick) return <div className="setup-row">{content}</div>
   return (
     <RowButton
@@ -216,4 +241,22 @@ export function SetupQuestion({ children }: { children: React.ReactNode }) {
 /** A quiet sentence under the choices, for what a person should know before they go on. */
 export function SetupNote({ children }: { children: React.ReactNode }) {
   return <p className="setup-note">{children}</p>
+}
+
+/**
+ * Something that went wrong, with a way to try again where there is one. The
+ * same notice as everywhere else in the app, so a failure never passes for one
+ * of the quiet notes.
+ */
+export function SetupProblem({ children, onRetry }: { children: React.ReactNode; onRetry?: () => void }) {
+  return (
+    <InlineNotice
+      tone="error"
+      className="install-status"
+      noAction="control-beside"
+      action={onRetry ? <RetryButton onClick={onRetry} /> : null}
+    >
+      {children}
+    </InlineNotice>
+  )
 }

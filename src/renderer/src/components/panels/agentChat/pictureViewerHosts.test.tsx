@@ -101,7 +101,7 @@ test('a right-click in the viewer copies the picture that is shown, and never th
   await click('Open one.png')
   await press('ArrowRight')
   await rightClick(viewer()!.querySelector('img')!)
-  expect(menu()).toEqual(['Copy image'])
+  expect(menu()).toEqual(['Copy image', 'Save picture…', 'Open in another app'])
   await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')!.click())
   expect(clipboardWriteImage.mock.calls.map(([image]) => image.pngBase64)).toEqual([btoa('two')])
   expect(menu()).toEqual([])

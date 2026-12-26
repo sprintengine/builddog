@@ -7,6 +7,7 @@ import { Card, CardRow } from "../../components/Card";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { iconSize, PullRequestStateGlyph, StatusShape } from "../../components/glyphs";
 import { PrimaryButton } from "../../components/PrimaryButton";
+import { StateBlock } from "../../components/StateBlock";
 import { Screen } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -120,13 +121,13 @@ export function PullRequestScreen({
       {view.status === "loading" ? (
         <SkeletonRows label={copy.phone.pullRequests.pullRequestScreen.loadingPullRequest} />
       ) : view.status === "error" ? (
-        <View style={styles.block}>
-          <Text accessibilityRole="alert" style={styles.body}>
-            {view.message}
-          </Text>
-          {view.unsupported ? null : <PrimaryButton label={copy.phone.pullRequests.pullRequestScreen.tryAgain} onPress={refresh} variant="secondary" />}
-          <PrimaryButton label={copy.phone.pullRequests.pullRequestScreen.openOnGitHub} onPress={onOpenInBrowser} variant="ghost" />
-        </View>
+        <StateBlock
+          action={view.unsupported ? null : { label: copy.phone.pullRequests.pullRequestScreen.tryAgain, onPress: refresh, busy: refreshing }}
+          body={view.message}
+          failed
+          second={{ label: copy.phone.pullRequests.pullRequestScreen.openOnGitHub, onPress: onOpenInBrowser }}
+          title={copy.phone.pullRequests.pullRequestScreen.couldNotLoad}
+        />
       ) : (
         <PullRequestBody detail={view.detail} onOpenFile={onOpenFile} onOpenInBrowser={onOpenInBrowser} />
       )}
@@ -299,11 +300,11 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     subtitle: { flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0 },
     branches: { flexShrink: 1 },
-    sections: { gap: space["2xl"], paddingTop: space.lg },
+    sections: { gap: space["2xl"] },
     section: { gap: space.sm },
     sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.sm },
     sectionTitle: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textSubtle },
-    block: { gap: space.sm, paddingTop: space.xl },
+    block: { gap: space.sm },
     title: { ...typography.heading, color: colors.textPrimary },
     body: { ...typography.body, color: colors.textPrimary },
     rowTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },

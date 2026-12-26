@@ -7,6 +7,7 @@ import {
 } from "../../../../packages/conversation-protocol/src/public";
 import { STUDIO_MAX_CLIENT_FRAME_BYTES } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
+import { trimMessageText } from "../../../../src/shared/conversation/messageText";
 
 // The phone's own rules for what it sends a chat and how it reads the answer:
 // what a message may hold, how the person's line breaks go, and how a send
@@ -48,7 +49,7 @@ export function heldSendLanded(
 ): boolean {
   if (event.type !== "user_message" || event.seq === undefined || event.seq <= afterSeq) return false;
   const text = event.payload?.text;
-  const words = message.trim();
+  const words = trimMessageText(message);
   if (typeof text !== "string" || !words) return false;
   return `\n${text}\n`.includes(`\n${words}\n`);
 }

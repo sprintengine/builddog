@@ -34,7 +34,6 @@ test('GitChangesToolbar', async () => {
       commitMessageDraft: { drafting: false, unavailableReason: null },
       onWriteCommitMessage: NOOP,
       onStopCommitMessage: NOOP,
-      onRefresh: NOOP,
       onDiscard: NOOP,
       onStash: NOOP,
       onShowDiff: NOOP,
@@ -61,7 +60,6 @@ test('GitChangesToolbar', async () => {
     assert.deepEqual(
       labels(band),
       [
-        'Refresh the list of changes',
         'Discard changes in the selected files',
         'Move to another changelist',
         'Stash all changes',
@@ -71,14 +69,14 @@ test('GitChangesToolbar', async () => {
         'Expand all groups',
         'Collapse all groups',
       ],
-      'six that act on the files, then three that act on the view',
+      'five that act on the files, then three that act on the view',
     )
 
     assert.equal(band.getAttribute('aria-label'), 'Changed files', 'the band names the region, never "Toolbar"')
 
     // The divider is the only thing in a band of identical squares that can say
-    // which three are which, so there is exactly one and it is between six and
-    // seven.
+    // which three are which, so there is exactly one and it is after the
+    // ones that act on the files.
     const children = Array.from(band.children)
     const dividers = children.filter((child) => (child.getAttribute('class') ?? '').includes('w-px'))
     assert.equal(dividers.length, 1, 'one divider — a second would be a ladder')
@@ -86,7 +84,7 @@ test('GitChangesToolbar', async () => {
     const buttonsBeforeDivider = children
       .slice(0, children.indexOf(dividers[0]))
       .filter((child) => child.querySelector('button') !== null).length
-    assert.equal(buttonsBeforeDivider, 6, 'the divider falls after the sixth item')
+    assert.equal(buttonsBeforeDivider, 5, 'the divider falls after the fifth item')
 
     // Every item is glyph-only, so every one carries a name and a tooltip.
     for (const button of Array.from(band.querySelectorAll('button'))) {
@@ -168,7 +166,6 @@ const WRITE_PROPS: GitChangesToolbarProps = {
   commitMessageDraft: { drafting: false, unavailableReason: null },
   onWriteCommitMessage: () => {},
   onStopCommitMessage: () => {},
-  onRefresh: () => {},
   onDiscard: () => {},
   onStash: () => {},
   onShowDiff: () => {},
@@ -201,7 +198,7 @@ test('with something checked and an agent to ask, the button is live', () => {
 test('each reason it cannot draft is its accessible name, and it stays reachable', () => {
   for (const reason of [
     'check the files to commit first',
-    'text generation is off in Settings → Agents',
+    'text generation is off in Settings › Agents',
     'needs Claude Code or Codex installed',
   ]) {
     const button = writeButton({ commitMessageDraft: { drafting: false, unavailableReason: reason } })

@@ -30,7 +30,19 @@ import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { useRelativeNowFor } from '../../hooks/useRelativeNow'
 import { ScrollArea } from '../ui/ScrollArea'
 import { WorkspacePanel } from '../ui/WorkspacePanel'
-import { Badge, GhostButton, IconButton, RefreshIcon, RowButton, SegmentedControl, Spinner, Tooltip } from '../ui'
+import { SearchGlyph } from '../ui/CommonGlyphs'
+import { readSearch } from '../../../../shared/text-search'
+import {
+  Badge,
+  EmptyState,
+  GhostButton,
+  IconButton,
+  RefreshIcon,
+  RowButton,
+  SegmentedControl,
+  Spinner,
+  Tooltip,
+} from '../ui'
 import { KeyboardShortcutsTab } from './KeyboardShortcutsTab'
 import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
 import { CommitStyleRows, TextGenerationSettingsSection } from './TextGenerationSettingsSection'
@@ -99,11 +111,13 @@ import {
 } from '../AppIcons'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
-import { buildSettingsSearchIndex, searchSettings, spotlightSettings } from './settingsSearch'
+import { buildSettingsSearchIndex, focusFoundSetting, searchSettings, spotlightSettings } from './settingsSearch'
 import { SettingsSearchField } from './SettingsSearchField'
 import { TicketTrackerSection } from './TicketTrackerSection'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
-import { AppVersionRow } from './AppVersionRow'
+import { useAction } from '../actions/useAction'
+import { AppVersionRow, ServerVersionRow } from './AppVersionRow'
+import { OpenSourceLicencesRow } from './OpenSourceLicences'
 import { useCliVersionChecks } from './useCliVersionChecks'
 import { useSettingsUpdateBadges } from './useSettingsUpdateBadges'
 import { subscribeAppUpdateState, useAppUpdateStore } from '../../store/appUpdateStore'
@@ -113,6 +127,10 @@ import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogGlyph } from '../dog/DogGlyph'
 import { copy as appCopy } from '../../../../shared/copy'
+
+// Where Settings opens with no section named. General is about the desktop app,
+// so a browser tab, where it holds little more than a version, opens on Appearance.
+const firstSettingsTab = (): SettingsTabId => (clientSupports('window-controls') ? 'general' : 'appearance')
 
 interface Props {
   onClose: () => void
@@ -428,6 +446,7 @@ export default function SettingsPanel({
   const chatPills = useWorkspaceStore((s) => s.appSettings.appearance.chatPills)
   const setAppearanceChatPills = useWorkspaceStore((s) => s.setAppearanceChatPills)
   const isMac = window.api.platform === 'darwin'
+  const ownsApp = clientSupports('window-controls')
   const chatListView = useWorkspaceStore((s) => s.chatListView)
   const sidebarWorkingSection = useWorkspaceStore((s) => s.appSettings.sidebarWorkingSection)
   const setSidebarWorkingSection = useWorkspaceStore((s) => s.setSidebarWorkingSection)
@@ -445,7 +464,6 @@ export default function SettingsPanel({
   const updateState = useAppUpdateStore((s) => s.state)
   const setUpdateState = useAppUpdateStore((s) => s.setState)
   const updateBadges = useSettingsUpdateBadges()
-  const [updateActionPending, setUpdateActionPending] = useState(false)
   // Built-in tab ids plus `module-section:<id>` for contributed sections. An
   // initialTab may name either; unknown values fall back to the default tab.
   // (Deep-links to the folded MCPs / Skill packs / Extensions tabs are routed to
@@ -456,7 +474,7 @@ export default function SettingsPanel({
     // A deep-link may land on a contributed section; a section that isn't
     // actually visible falls back to the first visible tab via the effect below.
     if (typeof resolved === 'string' && resolved.startsWith(MODULE_SECTION_TAB_PREFIX)) return resolved
-    return 'general'
+    return firstSettingsTab()
   })
 
   // The section the person (or a rule of the page) chose, said to the page's
@@ -492,7 +510,7 @@ export default function SettingsPanel({
       }
     } else if (resolved === null) {
       // Back to a page that was opened plainly: its first section.
-      setActiveSettingsTab('general')
+      setActiveSettingsTab(firstSettingsTab())
     }
   }, [initialTab])
 
@@ -550,24 +568,34 @@ export default function SettingsPanel({
   // against the registry, and both lists read that answer back. The hourly
   // check never detects, so a CLI installed or removed outside the app shows
   // here once this is pressed.
-  const [agentsRechecking, setAgentsRechecking] = useState(false)
+  const agentsAction = useAction()
+  const agentsRechecking = agentsAction.busy('recheck')
   // Re-check asks a WSL machine's `gh` again too.
   const [agentsGhRecheck, setAgentsGhRecheck] = useState(0)
   const reloadAgentsMachine = agentsMachineCli.reload
-  const recheckAgentClis = useCallback(async () => {
-    setAgentsRechecking(true)
+  const runAgents = agentsAction.run
+  const recheckAgentClis = useCallback(() => {
     setAgentsGhRecheck((count) => count + 1)
-    try {
-      await refreshCliVersionAdvisories({ detect: true, ...(cliVersionChecks.value ? { force: true } : {}) })
-      await refreshCliAvailability({ cliRuntimes })
-      // After detection, so a CLI updated or signed in since is asked as it is
-      // now, and what it lists replaces what the pickers hold.
-      await forceCliModelRefresh(useWorkspaceStore)
-      reloadAgentsMachine()
-    } finally {
-      setAgentsRechecking(false)
-    }
-  }, [cliVersionChecks.value, cliRuntimes, refreshCliAvailability, refreshCliVersionAdvisories, reloadAgentsMachine])
+    void runAgents({
+      key: 'recheck',
+      failed: appCopy.settings.settingsPanel.couldNotRecheck,
+      act: async () => {
+        await refreshCliVersionAdvisories({ detect: true, ...(cliVersionChecks.value ? { force: true } : {}) })
+        await refreshCliAvailability({ cliRuntimes })
+        // After detection, so a CLI updated or signed in since is asked as it is
+        // now, and what it lists replaces what the pickers hold.
+        await forceCliModelRefresh(useWorkspaceStore)
+        reloadAgentsMachine()
+      },
+    })
+  }, [
+    cliVersionChecks.value,
+    cliRuntimes,
+    refreshCliAvailability,
+    refreshCliVersionAdvisories,
+    reloadAgentsMachine,
+    runAgents,
+  ])
 
   // If the active tab is no longer visible (e.g. the Mobile module was disabled
   // while its tab was active), fall back to the first visible tab so the panel
@@ -589,15 +617,20 @@ export default function SettingsPanel({
   // what a panel mounted on its own (tests, the door chrome) needs.
   useEffect(() => subscribeAppUpdateState(), [])
 
-  const checkForUpdates = useCallback(async () => {
-    setUpdateActionPending(true)
-    try {
-      const result = await window.api.updateCheck()
-      setUpdateState(result.state)
-    } finally {
-      setUpdateActionPending(false)
-    }
-  }, [setUpdateState])
+  // Each answer carries the update's new state, and the version row says what
+  // went wrong with the update itself from there. What is left is a call that
+  // never got an answer, which the action says.
+  const updateAction = useAction()
+  const runUpdate = updateAction.run
+  const askUpdater = useCallback(
+    (failed: string, ask: () => Promise<{ state: AppUpdateState }>) =>
+      runUpdate({ key: 'update', failed, act: async () => setUpdateState((await ask()).state) }),
+    [runUpdate, setUpdateState],
+  )
+  const checkForUpdates = useCallback(
+    () => askUpdater(appCopy.settings.appVersionRow.couldNotCheck, () => window.api.updateCheck()),
+    [askUpdater],
+  )
 
   useEffect(() => {
     if (typeof checkForUpdatesRequestId === 'number') {
@@ -617,34 +650,24 @@ export default function SettingsPanel({
     [setUpdateState],
   )
 
-  const downloadUpdate = useCallback(async () => {
-    setUpdateActionPending(true)
-    try {
-      const result = await window.api.updateDownload()
-      setUpdateState(result.state)
-    } finally {
-      setUpdateActionPending(false)
-    }
-  }, [setUpdateState])
-
   // The press shows at once (the button goes busy before main is asked), and
-  // main's `installing` state keeps it busy until the app hands over.
-  const restartToInstall = useCallback(async () => {
-    setUpdateActionPending(true)
-    try {
-      const result = await window.api.updateQuitAndInstall()
-      setUpdateState(result.state)
-    } finally {
-      setUpdateActionPending(false)
-    }
-  }, [setUpdateState])
+  // main's `installing` state keeps it busy until the app hands over. A second
+  // press while agents hold the restart ends the wait, so it has a key of its own.
+  const restartToInstall = () =>
+    void runUpdate({
+      key: updateState?.status === 'waiting' ? 'restart-now' : 'update',
+      failed: appCopy.settings.appVersionRow.couldNotRestart,
+      act: async () => setUpdateState((await window.api.updateQuitAndInstall()).state),
+    })
 
-  const setAutoDownload = useCallback(
-    async (enabled: boolean) => {
-      setUpdateState(await window.api.updateSetAutoDownload(enabled))
-    },
-    [setUpdateState],
-  )
+  const setAutoDownload = (enabled: boolean) =>
+    void runUpdate({
+      key: 'auto-download',
+      failed: appCopy.settings.mainOwnedSettingToggle.couldNotSave(
+        appCopy.settings.settingsPanel.downloadUpdatesAutomatically,
+      ),
+      act: async () => setUpdateState(await window.api.updateSetAutoDownload(enabled)),
+    })
 
   const activeTab = visibleSettingsTabs.find((tab) => tab.id === activeSettingsTab) ?? visibleSettingsTabs[0]
   // Search over the settings (settingsSearch.ts), shown by contrast (owner,
@@ -662,13 +685,22 @@ export default function SettingsPanel({
     [visibleSettingsTabs],
   )
   const searchResults = useMemo(() => searchSettings(searchIndex, searchQuery), [searchIndex, searchQuery])
-  const searching = searchQuery.trim() !== ''
+  // A quote just opened asks for nothing yet.
+  const searching = readSearch(searchQuery).words.length > 0
   searchingRef.current = searching
+  const nothingFound = searching && searchResults.length === 0
+  const searchFieldRef = useRef<HTMLDivElement | null>(null)
   // The sections that hold something found, in the order the rail draws them.
   const searchSections = useMemo(() => {
     const found = new Set(searchResults.map((result) => result.tab))
     return visibleSettingsTabs.map((tab) => tab.id).filter((id) => found.has(id))
   }, [searchResults, visibleSettingsTabs])
+  // How many settings each of them holds that were found, for its row in the rail.
+  const foundIn = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const result of searchResults) if (!result.section) counts.set(result.tab, (counts.get(result.tab) ?? 0) + 1)
+    return counts
+  }, [searchResults])
   // Typing moves the page to the best match, in place: a search is one stop in
   // the window's history, not one for each letter.
   const changeSearchQuery = useCallback(
@@ -678,6 +710,15 @@ export default function SettingsPanel({
       if (best) showSettingsTab(best.tab, { inPlace: true })
     },
     [searchIndex, showSettingsTab],
+  )
+  // A section chosen by hand is shown: a search that found nothing, which
+  // stands where the page was, gives way to it.
+  const chooseSettingsTab = useCallback(
+    (id: string, options?: { inPlace: boolean }) => {
+      if (nothingFound) setSearchQuery('')
+      showSettingsTab(id, options)
+    },
+    [nothingFound, showSettingsTab],
   )
   const stepSearchSection = useCallback(
     (direction: 1 | -1) => {
@@ -703,6 +744,36 @@ export default function SettingsPanel({
     return spotlightSettings(bodyRef.current, spotlightLayerRef.current, spotlightLabels)
   }, [spotlightLabels])
 
+  // Enter in the field goes on to what was found: the first lit setting, or the
+  // section when that is the result. Nothing found keeps the person typing.
+  const openFound = useCallback(() => {
+    if (searchResults.length === 0) return
+    if (bodyRef.current && focusFoundSetting(bodyRef.current, spotlightLabels)) return
+    tabRefs.current[activeSettingsTab]?.focus()
+  }, [searchResults, spotlightLabels, activeSettingsTab])
+  // "/" and Ctrl/Cmd+F go to the field. A field or a dialog that holds the focus
+  // keeps the key it was pressed for.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || !(event.target instanceof Element)) return
+      const primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+      const find = primary && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
+      const slash = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey
+      if (!find && !slash) return
+      if (event.target.closest('[aria-modal="true"]')) return
+      // not-copy: a selector.
+      const typing = event.target.closest('input, textarea, select, [contenteditable]')
+      if (slash && typing) return
+      const field = searchFieldRef.current?.querySelector('input')
+      if (!field) return
+      event.preventDefault()
+      field.focus()
+      field.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isMac])
+
   const onSettingsTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
       const keyToIndex: Record<string, number> = {
@@ -717,10 +788,10 @@ export default function SettingsPanel({
       if (nextIndex === undefined) return
       event.preventDefault()
       const nextTab = visibleSettingsTabs[nextIndex]
-      showSettingsTab(nextTab.id, { inPlace: true })
+      chooseSettingsTab(nextTab.id, { inPlace: true })
       window.requestAnimationFrame(() => tabRefs.current[nextTab.id]?.focus())
     },
-    [visibleSettingsTabs, showSettingsTab],
+    [visibleSettingsTabs, chooseSettingsTab],
   )
 
   // Flat index into visibleSettingsTabs for roving focus; the grouped rail
@@ -751,11 +822,11 @@ export default function SettingsPanel({
   // It scrolls here too — the category list outgrows a short window, and the
   // shell's aside does not scroll for it.
   const sectionsNode = (
-    <div
+    <ScrollArea
       role="tablist"
       aria-label={appCopy.settings.settingsPanel.settingsCategories}
       aria-orientation="vertical"
-      className="min-h-0 flex-1 overflow-y-auto px-1 py-2"
+      className="flex-1 px-1 py-2"
     >
       {railGroups.map((group) => (
         <div key={group.label} className="mt-3 first:mt-0">
@@ -769,15 +840,16 @@ export default function SettingsPanel({
                 tab={tab}
                 active={activeSettingsTab === tab.id}
                 dimmed={searching && !searchSections.includes(tab.id)}
+                found={foundIn.get(tab.id)}
                 badge={tab.id === 'general' ? updateBadges.general : tab.id === 'agents' ? updateBadges.agents : null}
-                onClick={() => showSettingsTab(tab.id)}
+                onClick={() => chooseSettingsTab(tab.id)}
                 onKeyDown={(event) => onSettingsTabKeyDown(event, tabIndexById.get(tab.id) ?? 0)}
               />
             ))}
           </div>
         </div>
       ))}
-    </div>
+    </ScrollArea>
   )
   // The search heads the column, outside the scrollport, so it stays put while
   // the sections or the results scroll under it.
@@ -787,7 +859,8 @@ export default function SettingsPanel({
         query={searchQuery}
         onQueryChange={changeSearchQuery}
         onStep={stepSearchSection}
-        nothingFound={searching && searchResults.length === 0}
+        onOpen={openFound}
+        fieldRef={searchFieldRef}
       />
       {sectionsNode}
     </>
@@ -804,8 +877,10 @@ export default function SettingsPanel({
       ? 'mx-auto max-w-[960px]'
       : 'mx-auto max-w-[720px]'
 
-  const bodyContent = (
-    <div className={`relative ${measure ?? ''}`} ref={bodyRef}>
+  // The section stays mounted behind an empty search, so that nothing typed in
+  // it and not saved yet is lost to a mistyped word.
+  const sectionContent = (
+    <div className={`relative ${measure ?? ''}`} ref={bodyRef} hidden={nothingFound}>
       {/* Built-in tabs self-title via their own section headings and the rail
           orientation, so they take no page header. Module-contributed sections
           render a third-party component with no title of its own, so the host
@@ -820,13 +895,23 @@ export default function SettingsPanel({
           className="space-y-5"
         >
           <SettingsPageHeader title={appCopy.settings.settingsPanel.appearance} />
-          <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
+          <section className="space-y-3">
+            <SettingsSectionTitle>{appCopy.settings.appThemePicker.theme}</SettingsSectionTitle>
+            <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
+          </section>
           <SystemThemeRows />
           {/* Only what changes how the app looks (owner, 2026-12-13). The
               message box's extras moved to Chats, and the reading rows that
               few people change to Advanced. */}
           <SettingCard>
-            <SettingsRow label={appCopy.settings.settingsPanel.windowMaterial}>
+            <SettingsRow
+              label={appCopy.settings.settingsPanel.windowMaterial}
+              help={
+                isMac
+                  ? appCopy.settings.settingsPanel.windowMaterialWhatMac
+                  : appCopy.settings.settingsPanel.windowMaterialWhat
+              }
+            >
               {/* A value choice, so the kit's segmented control: one tab stop,
                   arrow keys, and a neutral selected segment — not an
                   aria-pressed pair painted with the accent. Glass needs the
@@ -964,32 +1049,51 @@ export default function SettingsPanel({
           {/* The version row: identity on the left, the one state-driven action
               on the right — check, then Download, then Restart to update —
               with the download's progress under it (AppVersionRow). */}
-          <AppVersionRow
-            state={updateState}
-            pending={updateActionPending}
-            onCheck={() => void checkForUpdates()}
-            onDownload={() => void downloadUpdate()}
-            onRestart={() => void restartToInstall()}
-            onOpenReleaseNotes={() => void window.api.updateOpenReleaseNotes()}
-          />
-
-          <SettingCard className="mt-5">
-            <UpdateChannelSettings onResult={onUpdateChannelResult} />
-            {updateState ? (
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.downloadUpdatesAutomatically}
-                enabled={updateState.autoDownload}
-                onChange={(enabled) => void setAutoDownload(enabled)}
+          <SettingCard>
+            {ownsApp ? (
+              <AppVersionRow
+                state={updateState}
+                pending={updateAction.busy('update')}
+                onCheck={() => void checkForUpdates()}
+                onDownload={() =>
+                  void askUpdater(appCopy.settings.appVersionRow.couldNotDownload, () => window.api.updateDownload())
+                }
+                onRestart={restartToInstall}
+                onOpenReleaseNotes={() =>
+                  void runUpdate({
+                    key: 'notes',
+                    failed: appCopy.settings.appVersionRow.couldNotOpenReleaseNotes,
+                    act: () => window.api.updateOpenReleaseNotes(),
+                  })
+                }
               />
-            ) : null}
-            <SettingToggle
-              label={appCopy.settings.settingsRegistry.keepRunningWhenTheLast}
-              enabled={keepRunningInBackground}
-              onChange={setKeepRunningInBackground}
-            />
-            <QuitConfirmationSetting />
-            <KeepAwakeSetting />
+            ) : (
+              <ServerVersionRow />
+            )}
+            <OpenSourceLicencesRow />
           </SettingCard>
+
+          {/* Everything below is about the app's own process, which a browser tab has none of. */}
+          {ownsApp ? (
+            <SettingCard className="mt-5">
+              <UpdateChannelSettings onResult={onUpdateChannelResult} />
+              {updateState ? (
+                <SettingToggle
+                  label={appCopy.settings.settingsPanel.downloadUpdatesAutomatically}
+                  enabled={updateState.autoDownload}
+                  disabled={updateAction.busy('auto-download')}
+                  onChange={setAutoDownload}
+                />
+              ) : null}
+              <SettingToggle
+                label={appCopy.settings.settingsRegistry.keepRunningWhenTheLast}
+                enabled={keepRunningInBackground}
+                onChange={setKeepRunningInBackground}
+              />
+              <QuitConfirmationSetting />
+              <KeepAwakeSetting />
+            </SettingCard>
+          ) : null}
         </div>
       ) : null}
 
@@ -1101,9 +1205,13 @@ export default function SettingsPanel({
 
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
 
-      {activeSettingsTab === 'residents' ? <ResidentsSettingsTab /> : null}
+      {activeSettingsTab === 'residents' ? (
+        <ResidentsSettingsTab onOpenMachines={() => showSettingsTab('machines')} />
+      ) : null}
 
-      {activeSettingsTab === 'dictation' ? <DictationSettingsTab /> : null}
+      {activeSettingsTab === 'dictation' ? (
+        <DictationSettingsTab onOpenExtensions={() => setActiveSettingsTab('modules')} />
+      ) : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 
@@ -1181,6 +1289,32 @@ export default function SettingsPanel({
     </div>
   )
 
+  const bodyContent = (
+    <>
+      {nothingFound ? (
+        <div role="status">
+          <EmptyState
+            className="pt-8"
+            glyph={<SearchGlyph className="icon-lg" />}
+            title={appCopy.settings.settingsSearch.noSettingsMatch(searchQuery.trim())}
+            body={appCopy.settings.settingsSearch.tryAnotherWord}
+            action={
+              <GhostButton
+                onClick={() => {
+                  setSearchQuery('')
+                  searchFieldRef.current?.querySelector('input')?.focus()
+                }}
+              >
+                {appCopy.settings.settingsSearch.clearSearch}
+              </GhostButton>
+            }
+          />
+        </div>
+      ) : null}
+      {sectionContent}
+    </>
+  )
+
   // "Settings › <page>": the bar names the page, so the page does not open on
   // a second big title (SettingsPageHeader keeps its heading for a screen
   // reader). The bar carries no page controls: they sit in the page, beside
@@ -1202,7 +1336,7 @@ export default function SettingsPanel({
         <div className="shrink-0 px-1 pt-2">
           <RowButton density="nav" onClick={backToChats} className="text-body leading-5">
             <ChevronLeftIcon className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
-            <span className="min-w-0 truncate">{appCopy.settings.settingsPanel.chats}</span>
+            <span className="min-w-0 truncate">{appCopy.settings.settingsPanel.backToChats}</span>
           </RowButton>
         </div>
         {sidebarNode}
@@ -1211,7 +1345,7 @@ export default function SettingsPanel({
     return (
       <GlobalSurfaceShell
         ariaLabel={appCopy.settings.settingsPanel.settings}
-        bar={barFor(activeTab.label)}
+        bar={barFor(nothingFound ? appCopy.settings.settingsSearch.search : activeTab.label)}
         rail={pageRail}
       >
         <SettingsBarNamesPageContext.Provider value>
@@ -1244,15 +1378,17 @@ const SettingsTabButton = React.forwardRef<
     active: boolean
     /** A search is on and found nothing in this section: the row drops back. */
     dimmed?: boolean
+    /** How many of its settings the search found. It takes the badge's place meanwhile. */
+    found?: number
     /** An update waiting on this tab (owner ruling 2026-09-25): General's app
      *  update, Agents' CLI updates. Null or 0 draws nothing. */
     badge?: SettingsUpdateBadge | null
     onClick: () => void
     onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void
   }
->(function SettingsTabButton({ tab, active, dimmed, onClick, badge, onKeyDown }, ref) {
+>(function SettingsTabButton({ tab, active, dimmed, found, onClick, badge, onKeyDown }, ref) {
   const Icon = tab.icon ?? tab.moduleSection?.icon
-  const shownBadge = badge && badge.count > 0 ? badge : null
+  const shownBadge = !found && badge && badge.count > 0 ? badge : null
   return (
     <RowButton
       ref={ref}
@@ -1270,7 +1406,13 @@ const SettingsTabButton = React.forwardRef<
       // A badged tab names itself, the way a badged tab in the strip does: the
       // count is a named live region, and inside the button it would land in
       // the name-from-contents as well. The explicit name says it once.
-      aria-label={shownBadge ? `${tab.label}, ${shownBadge.detail}` : undefined}
+      aria-label={
+        found
+          ? appCopy.settings.settingsSearch.sectionFound(tab.label, found)
+          : shownBadge
+            ? `${tab.label}, ${shownBadge.detail}`
+            : undefined
+      }
       tabIndex={active ? 0 : -1}
       onClick={onClick}
       onKeyDown={onKeyDown}
@@ -1284,6 +1426,9 @@ const SettingsTabButton = React.forwardRef<
         />
       ) : null}
       <span className="min-w-0 truncate">{tab.label}</span>
+      {found ? (
+        <span className="ml-auto shrink-0 pl-1 text-meta tabular-nums text-[color:var(--text-muted)]">{found}</span>
+      ) : null}
       {shownBadge ? (
         // Trailing the label, as an Extensions drawer row wears its count.
         <span className="ml-auto flex shrink-0 pl-1">

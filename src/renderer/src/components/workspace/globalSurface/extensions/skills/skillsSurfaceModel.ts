@@ -39,10 +39,6 @@ export type SkillScanLoad =
 /** The source list read itself (one IPC call for every source). */
 export type SkillSourcesLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready' }
 
-export function pluralSkills(count: number): string {
-  return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.skillCount(count)
-}
-
 // ── The source page ──────────────────────────────────────────────────────────
 
 export type SkillListItem = {

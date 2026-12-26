@@ -2,7 +2,7 @@ import React from 'react'
 
 import { CloseGlyph } from '../../ui/CommonGlyphs'
 import { FolderGlyph } from '../../ui/FileTypeGlyph'
-import { CheckIcon, MachineServerGlyph } from '../../AppIcons'
+import { MachineServerGlyph } from '../../AppIcons'
 import {
   ComposerPlusGlyph,
   Input,
@@ -12,10 +12,11 @@ import {
   RepositoryGlyph,
   SlidingMenuRow,
   type SlidingMenuPage,
+  LoadingLine,
 } from '../../ui'
 import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { FrontTruncatedText } from '../../ui/FrontTruncatedText'
-import { showToast } from '../../../store/toastStore'
+import { reportFailure } from '../../../utils/reportFailure'
 import {
   listKnowledgeRepositories,
   readKnowledgeBase,
@@ -83,8 +84,8 @@ export type KnowledgeBaseModel = {
   /** Read it (again): when a menu that shows it opens. */
   load: () => void
   loadRepositories: () => void
-  /** Set it, or remove it with null; a refusal is a toast. */
-  set: (choice: KnowledgeBaseChoice | null) => Promise<void>
+  /** Set it, or remove it with null. Answers whether it was; a refusal is a toast. */
+  set: (choice: KnowledgeBaseChoice | null) => Promise<boolean>
   /**
    * A folder dialog for the machine the chat runs on: this window's own where
    * the machine is this one, and otherwise a dialog that walks that machine's
@@ -201,15 +202,15 @@ export function useKnowledgeBase(
 
   const set = React.useCallback(
     async (choice: KnowledgeBaseChoice | null) => {
-      if (route === null || folder === null) return
+      if (route === null || folder === null) return false
       const at = place.current
       const answer = await setKnowledgeBase({ route, name }, folder, choice)
       if (!answer.ok) {
-        showToast({ tone: 'error', title: words.couldNotSet, description: answer.message })
-        return
+        reportFailure(words.couldNotSet, new Error(answer.message))
+        return false
       }
       for (const listener of [...knowledgeBaseChanges]) listener({ route, from: self })
-      if (at !== place.current) return
+      if (at !== place.current) return true
       remember(answer.value)
       setLoaded((current) => ({
         state: 'ready',
@@ -220,6 +221,7 @@ export function useKnowledgeBase(
       }))
       // The choices (a folder now used) are read again for the next open.
       load()
+      return true
     },
     [route, name, folder, load, self, remember],
   )
@@ -370,7 +372,10 @@ export function KnowledgeBaseKinds({
           disabled={model.loaded.state === 'refused'}
           data-knowledge-kind={kind}
         >
-          {words.kinds[kind]}
+          <span className="block truncate">{words.kinds[kind]}</span>
+          <span className="block truncate text-micro leading-snug text-[color:var(--text-subtle)]">
+            {words.kindsWhat[kind]}
+          </span>
         </SlidingMenuRow>
       ))}
       {offerNone && current ? (
@@ -414,7 +419,6 @@ function ChoiceRow({
       checked={checked}
       selection="one-of"
       className="font-mono text-meta"
-      trailing={checked ? <CheckIcon className="icon-xs shrink-0 text-[color:var(--accent-primary)]" /> : undefined}
       onClick={onPick}
     >
       {label}
@@ -503,9 +507,7 @@ function RepositoryPage({ model, close }: { model: KnowledgeBaseModel; close: ()
           {model.repositories.state === 'refused' ? model.repositories.message : model.repositories.note}
         </p>
       ) : null}
-      {model.repositories.state === 'loading' ? (
-        <p className="px-2.5 pb-1.5 text-meta text-[color:var(--text-subtle)]">{words.readingRepositories}</p>
-      ) : null}
+      {model.repositories.state === 'loading' ? <LoadingLine place="menu" label={words.readingRepositories} /> : null}
       {shown.length > 0 ? (
         <div className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-0.5`}>{words.yourRepositories}</div>
       ) : null}

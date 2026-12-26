@@ -24,15 +24,15 @@ they appear alone, in unlike company, and in numbers the bar could not hold.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Chip | `.ds-chip-button` | yes — a `<button>` |
-| Variant | `--outline` / `--overlay` / `--raised` / `--pill` | no |
-| Tone | `--warn` / `--error` | no |
-| Leading mark | — | no — an identity colour dot or a glyph, sized by the caller. Never a status mark: the tone tints say the chip's state |
-| Label | — | yes, `font.size.micro`, sentence case |
+| Part         | Class                                             | Required                                                                                                              |
+| ------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Chip         | `.ds-chip-button`                                 | yes — a `<button>`                                                                                                    |
+| Variant      | `--outline` / `--overlay` / `--raised` / `--pill` | no                                                                                                                    |
+| Tone         | `--warn` / `--error`                              | no                                                                                                                    |
+| Leading mark | —                                                 | no — an identity colour dot or a glyph, sized by the caller. Never a status mark: the tone tints say the chip's state |
+| Label        | —                                                 | yes, `font.size.micro`, sentence case                                                                                 |
 
-`font.size.micro` and no lower. A chip is a label *about* the thing beside it,
+`font.size.micro` and no lower. A chip is a label _about_ the thing beside it,
 and it must not outweigh what it qualifies.
 
 ## Variants
@@ -138,7 +138,7 @@ sits in.
 The tone tints are the one narrow exception to "status is never a pill". The
 condition is that the chip **is the control that sets the state** — the person
 turned bypass on, and the chip is where they turn it off. A chip that merely
-*reports* a state, beside a row that also carries a status mark, is the
+_reports_ a state, beside a row that also carries a status mark, is the
 two-idioms collision the system rejects on sight.
 
 ## Identity tint
@@ -156,14 +156,14 @@ over it while it lasts — the same ordering the file tree's row washes follow.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Per variant and tone above |
-| Hover | `bg.hover` ground, ink one step up — **only while not thrown** |
-| Thrown | `bg.selected` (neutral tones) or the tone's soft tint, held through hover |
-| Focus-visible | The shared ring |
-| Disabled | 45% opacity, `not-allowed` |
-| Pressed | `scale(0.97)`, like every control (removed under reduced motion). `--raised` also steps its ground to `bg.active` while held |
+| State         | Treatment                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Rest          | Per variant and tone above                                                                                                   |
+| Hover         | `bg.hover` ground, ink one step up — **only while not thrown**                                                               |
+| Thrown        | `bg.selected` (neutral tones) or the tone's soft tint, held through hover                                                    |
+| Focus-visible | The shared ring                                                                                                              |
+| Disabled      | 45% opacity, `not-allowed`                                                                                                   |
+| Pressed       | `scale(0.97)`, like every control (removed under reduced motion). `--raised` also steps its ground to `bg.active` while held |
 
 ## Accessibility
 

@@ -9,7 +9,9 @@ import {
   BoltIcon,
   FolderGlyph,
   iconSize,
+  BrowserGlyph,
   RemoteMachineGlyph,
+  ScheduleIcon,
 } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
 import { SettingsCard, SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/SettingsRow";
@@ -88,6 +90,8 @@ export function SettingsScreen({
   const contentStyle = useListContentStyle(space.sm);
   const refreshControl = useRefreshControl(onRefreshFleet, isFleetRefreshing);
   const { preference, resolvedTheme } = useThemePreference();
+  // A desktop that turned this phone away waits for the person: said here, not two screens in.
+  const needPairing = sessions.filter((session) => session.status === "revoked" || session.status === "stale").length;
   const chatList =
     chatRowStyle === "line"
       ? appCopy.phone.settings.settingsScreen.groupingOnOneLine(CHAT_GROUPING_LABEL[chatGrouping])
@@ -104,13 +108,18 @@ export function SettingsScreen({
             icon={<RemoteMachineGlyph size={iconSize.md} />}
             onPress={onOpenDesktops}
             title={appCopy.phone.settings.settingsScreen.pairedDesktops}
-            value={String(sessions.length)}
+            {...(needPairing
+              ? {
+                  value: appCopy.phone.settings.settingsScreen.needsPairing(needPairing, sessions.length),
+                  valueTone: "warn" as const,
+                }
+              : { value: String(sessions.length) })}
           />
           {onOpenWeb ? (
             <SettingsRow
               accessibilityHint={appCopy.phone.settings.settingsScreen.devServersADesktopPublishes}
               chevron
-              icon={<RemoteMachineGlyph size={iconSize.md} />}
+              icon={<BrowserGlyph size={iconSize.md} />}
               onPress={onOpenWeb}
               title={appCopy.phone.settings.settingsScreen.web}
               value={String(webTargetCount ?? 0)}
@@ -120,7 +129,7 @@ export function SettingsScreen({
             <SettingsRow
               accessibilityHint={appCopy.phone.settings.settingsScreen.agentsDesktopsRunOnA}
               chevron
-              icon={<RemoteMachineGlyph size={iconSize.md} />}
+              icon={<ScheduleIcon size={iconSize.md} />}
               onPress={onOpenScheduled}
               title={appCopy.phone.settings.settingsScreen.scheduledAgents}
             />

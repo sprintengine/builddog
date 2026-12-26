@@ -115,7 +115,7 @@ test('relative time, skeleton, spinner, progress and an empty state', () => {
     ]),
   )
   expect(drawn.host.querySelector('time')!.textContent).toBe('5 minutes ago')
-  expect(drawn.host.querySelector('[role="status"][aria-label="Loading"]')).not.toBeNull()
+  expect(drawn.host.querySelector('[role="status"][aria-label="Loading…"]')).not.toBeNull()
   expect(drawn.host.querySelector('[aria-label="Fetching"]')).not.toBeNull()
   expect(drawn.host.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('40')
   expect(drawn.host.textContent).toContain('No deploys')

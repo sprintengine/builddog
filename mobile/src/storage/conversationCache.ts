@@ -10,6 +10,7 @@ import {
 } from "./conversationCacheModel";
 export {
   boundedConversationCache,
+  MAX_FAILED_SENDS,
   MAX_PENDING_SENDS,
   type CachedConversation,
 } from "./conversationCacheModel";

@@ -71,6 +71,17 @@ Series take the chart colours in order. They never mean good or bad.
 Short, and only to show what changed. Nothing moves for a person who asked for
 reduced motion.
 
+- What floats arrives and leaves: a dialog, menu, popover, card, toast and the
+  command palette fade out over `motion.duration.fast`. The surface itself goes
+  at once, and a still copy of it fades, so leaving never holds back a press, a
+  key or the return of focus (`useExitMotion`, `ui/motion.ts`).
+- A tooltip opens at once and closes at once.
+- A list of up to about sixty rows slides its rows to their new places when one
+  comes or goes (`useListMotion`, the same file).
+- What opens in place takes its height over `motion.duration.normal`
+  ([disclosure](../components/disclosure/component.md)), never in a transcript
+  that is still being written.
+
 ## Accessibility
 
 - Text meets WCAG 2.1 AA on the surface that it sits on, in every theme.

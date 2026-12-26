@@ -182,3 +182,16 @@ test("another environment's chat is a switch row at its address, found by its fo
     'build-box',
   )
 })
+
+test('a query with only some of its words in the title is explained by where the others are', () => {
+  const chat = {
+    name: 'Fix the page',
+    folderPath: '/work/login',
+    pullRequests: [pullRequest({ number: 482, title: 'Parser rewrite' })],
+    branch: 'agent/cafe',
+  }
+  expect(chatMatchReason(chat, 'login fix')).toEqual({ kind: 'folder', text: '/work/login' })
+  expect(chatMatchReason(chat, 'rewrite parser fix')).toMatchObject({ kind: 'pull-request' })
+  expect(chatMatchReason(chat, 'page fix')).toBeNull()
+  expect(chatPullRequestShown(chat.pullRequests, 'rewrite parser')?.number).toBe(482)
+})

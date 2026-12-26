@@ -1,11 +1,15 @@
-import { Linking, ScrollView, StyleSheet, Text } from "react-native";
+import { Linking, ScrollView } from "react-native";
 
 import { Card, CardRow } from "../../components/Card";
+import { writeClipboard } from "../../components/clipboard";
+import { BrowserGlyph, iconSize } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
-import { useThemedStyles } from "../../theme/ThemeProvider";
-import { space, typography, type Theme } from "../../theme/tokens";
+import { StateBlock } from "../../components/StateBlock";
+import { useToast } from "../../components/Toast";
 import { shortMachineName, type WebTarget } from "./webTargetsLogic";
 import { copy } from "../../../../src/shared/copy";
+
+const words = copy.phone.web.webTargetsScreen;
 
 /**
  * Web pages on the desktops this phone is paired with.
@@ -28,25 +32,34 @@ export function WebTargetsScreen({
   isRefreshing,
   onRefresh,
   onBack,
-  onOpen,
 }: {
   targets: WebTarget[];
   isRefreshing: boolean;
   onRefresh: () => void;
   onBack: () => void;
-  onOpen: (target: WebTarget) => void;
 }) {
-  const styles = useThemedStyles(createStyles);
+  const toast = useToast();
   const contentStyle = useListContentStyle();
   const refreshControl = useRefreshControl(onRefresh, isRefreshing);
+
+  // A phone with no browser set, or a browser that refuses, is said with the address to take elsewhere.
+  const onOpen = (target: WebTarget) =>
+    void Linking.openURL(target.url).catch(() =>
+      toast.show({
+        tone: "error",
+        title: words.didNotOpen(target.label),
+        action: {
+          label: words.copyAddress,
+          onPress: () => void writeClipboard(target.url).then((outcome) => outcome === "copied" && toast.show(words.copied, "success")),
+        },
+      }),
+    );
 
   return (
     <ScreenFrame backLabel={copy.phone.web.webTargetsScreen.backToSettings} count={targets.length} onBack={onBack} title={copy.phone.web.webTargetsScreen.web}>
       <ScrollView contentContainerStyle={contentStyle} refreshControl={refreshControl}>
         {targets.length === 0 ? (
-          <Card>
-            <Text style={styles.notice}>{copy.phone.web.webTargetsScreen.noWebPagesSharedYet}</Text>
-          </Card>
+          <StateBlock body={words.noWebPagesSharedYet} icon={<BrowserGlyph size={iconSize.md} tone="textMuted" />} title={words.noneTitle} />
         ) : (
           <Card variant="list">
             {targets.map((target, index) => (
@@ -66,18 +79,3 @@ export function WebTargetsScreen({
     </ScreenFrame>
   );
 }
-
-/** Hands a validated target to the system browser. */
-export function openWebTarget(target: WebTarget): void {
-  Linking.openURL(target.url).catch(() => undefined);
-}
-
-const createStyles = ({ colors }: Theme) =>
-  StyleSheet.create({
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      paddingVertical: space.sm,
-      textAlign: "center",
-    },
-  });

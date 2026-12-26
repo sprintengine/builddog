@@ -38,7 +38,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
     const [, , code, strong, strongAlt, strike, em, emAlt, linkLabel] = match
     if (code !== undefined)
       nodes.push(
-        <code key={key} className={CODE_CLASS}>
+        <code key={key} dir="ltr" className={CODE_CLASS}>
           {code.trim() || code}
         </code>,
       )

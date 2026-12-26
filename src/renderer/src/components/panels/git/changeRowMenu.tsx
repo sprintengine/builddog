@@ -1,7 +1,7 @@
 // The change row's right-click menu, and the group band's, declared as DATA
 // rather than as JSX in the middle of the list.
 //
-// DATA, NOT JSX, for one reason: the menu is sixteen items long and half of
+// DATA, NOT JSX, for one reason: the menu is long and half of
 // them are conditional on what the row IS (untracked or not) and on which
 // changelist it sits in. Expressed as JSX that logic would live inside the list
 // component, tangled with the rendering; expressed as an array it is a function
@@ -32,6 +32,7 @@
 //   SENTENCE CASE, and the labels say the SCOPE out loud when the selection is
 //   more than the row that was clicked.
 
+import { chordLabel } from '../../../commands/chordLabel'
 import React from 'react'
 
 import {
@@ -148,9 +149,7 @@ function changelistEntries(
   // shortcut that belongs to another command.
   options: { showEditHint: boolean },
 ): ChangeRowMenuEntry[] {
-  const lists = orderedChangelists(context.changelists)
-  const current = lists.find((list) => list.id === context.currentChangelistId) ?? null
-  const others = lists.filter((list) => list.id !== context.currentChangelistId)
+  const current = context.changelists.find((list) => list.id === context.currentChangelistId) ?? null
   const isDefault = context.currentChangelistId === DEFAULT_CHANGELIST_ID
   return [
     {
@@ -163,51 +162,40 @@ function changelistEntries(
     },
     {
       kind: 'item',
-      id: 'delete-changelist',
-      // The default list is not deletable, and the item says so by being
-      // disabled rather than by vanishing: a menu whose length changes with the
-      // row is a menu nobody learns the shape of.
-      label: isDefault
-        ? appCopy.panels.git.changeRowMenu.deleteChangelist
-        : appCopy.panels.git.changeRowMenu.deleteChangelist2(current?.name ?? ''),
-      icon: <DeleteChangelistGlyph className="icon-xs" />,
-      danger: !isDefault,
-      disabled: busy || isDefault || !current,
-      onSelect: () => context.onDeleteChangelist(context.currentChangelistId),
-    },
-    {
-      kind: 'item',
       id: 'edit-changelist',
-      label: appCopy.panels.git.changeRowMenu.editChangelist,
+      label: appCopy.panels.git.changeRowMenu.editChangelist(current?.name ?? ''),
       icon: <EditChangelistGlyph className="icon-xs" />,
       ...(options.showEditHint ? { shortcut: 'F2' } : {}),
       disabled: busy || !current,
       onSelect: () => context.onEditChangelist(context.currentChangelistId),
     },
-    others.length > 0
-      ? {
-          kind: 'submenu',
-          id: 'set-active-changelist',
-          label: appCopy.panels.git.changeRowMenu.setActiveChangelist,
-          icon: menuIconSlot(),
-          disabled: busy,
-          items: lists.map((list) => ({
+    // The list that new changes go into already says so on its band.
+    ...(current && !current.active
+      ? [
+          {
             kind: 'item' as const,
-            id: `set-active-${list.id}`,
-            label: list.active ? appCopy.panels.git.changeRowMenu.active(list.name) : list.name,
+            id: 'set-active-changelist',
+            label: appCopy.panels.git.changeRowMenu.newChangesGoHere(current.name),
             icon: menuIconSlot(),
-            disabled: busy || list.active,
-            onSelect: () => context.onSetActiveChangelist(list.id),
-          })),
-        }
-      : {
-          kind: 'item',
-          id: 'set-active-changelist',
-          label: appCopy.panels.git.changeRowMenu.setActiveChangelist,
-          icon: menuIconSlot(),
-          disabled: true,
-          onSelect: () => {},
-        },
+            disabled: busy,
+            onSelect: () => context.onSetActiveChangelist(current.id),
+          },
+        ]
+      : []),
+    // The default list is always there, so it is never offered for deletion.
+    ...(current && !isDefault
+      ? [
+          {
+            kind: 'item' as const,
+            id: 'delete-changelist',
+            label: appCopy.panels.git.changeRowMenu.deleteChangelist(current.name),
+            icon: <DeleteChangelistGlyph className="icon-xs" />,
+            danger: true,
+            disabled: busy,
+            onSelect: () => context.onDeleteChangelist(current.id),
+          },
+        ]
+      : []),
   ]
 }
 
@@ -296,7 +284,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
           ? appCopy.panels.git.changeRowMenu.discardChangesInSelectedFiles(context.selectedCount)
           : appCopy.panels.git.changeRowMenu.discardChanges2,
       icon: <RollbackGlyph className="icon-xs" />,
-      ...(context.partialOnly ? {} : { shortcut: '⌥⌘Z' }),
+      ...(context.partialOnly ? {} : { shortcut: chordLabel('Primary+Alt+Z') }),
       danger: !context.partialOnly,
       disabled: context.busy || context.partialOnly,
       onSelect: context.onDiscard,
@@ -314,7 +302,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
       id: 'show-diff',
       label: appCopy.panels.git.changeRowMenu.showDiff,
       icon: <ShowDiffGlyph className="icon-xs" />,
-      shortcut: '⌘D',
+      shortcut: chordLabel('Primary+D'),
       onSelect: context.onShowDiff,
     },
     {
@@ -322,7 +310,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
       id: 'open-in-editor',
       label: appCopy.panels.git.changeRowMenu.openInEditor,
       icon: <OpenInEditorGlyph className="icon-xs" />,
-      shortcut: '⌘↓',
+      shortcut: chordLabel('Primary+ArrowDown'),
       onSelect: context.onOpenInEditor,
     },
     {
@@ -368,7 +356,7 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
           ? appCopy.panels.git.changeRowMenu.deleteSelectedFiles(context.selectedCount)
           : appCopy.panels.git.changeRowMenu.delete2,
       icon: menuIconSlot(),
-      ...(context.partialOnly ? {} : { shortcut: '⌫' }),
+      ...(context.partialOnly ? {} : { shortcut: chordLabel('backspace') }),
       danger: !context.partialOnly,
       disabled: context.busy || context.partialOnly,
       onSelect: context.onDeleteFiles,
@@ -384,14 +372,21 @@ export function buildChangeRowMenu(context: ChangeRowMenuContext): ChangeRowMenu
               ? appCopy.panels.git.changeRowMenu.addSelectedFilesToGit(context.selectedCount)
               : appCopy.panels.git.changeRowMenu.addToGit,
             icon: menuIconSlot(),
-            shortcut: '⌥⌘A',
+            shortcut: chordLabel('Primary+Alt+A'),
             disabled: context.busy,
             onSelect: context.onAddToGit,
           },
         ]
       : []),
     { kind: 'divider', id: 'after-changelists' },
-    ...changelistEntries(context, context.busy, { showEditHint: true }),
+    // Behind one row: they act on the list, and this menu is about the file.
+    {
+      kind: 'submenu',
+      id: 'changelist',
+      label: appCopy.panels.git.changeRowMenu.changelist,
+      icon: <EditChangelistGlyph className="icon-xs" />,
+      items: changelistEntries(context, context.busy, { showEditHint: true }),
+    },
     {
       kind: 'item',
       id: 'create-patch',
@@ -484,7 +479,7 @@ export function buildChangeGroupMenu(context: ChangeGroupMenuContext): ChangeRow
             // The hint is legal here for the same reason the row menu's is: ⌘D
             // works with this menu CLOSED, on a focused group band, and the
             // panel routes it to this very action.
-            shortcut: '⌘D',
+            shortcut: chordLabel('Primary+D'),
             disabled: empty,
             onSelect: context.onShowChangelistDiff,
           },

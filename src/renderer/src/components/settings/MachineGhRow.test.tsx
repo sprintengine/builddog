@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { GH_NEEDED_FOR } from '../../../../shared/host-gh'
 import { MachineGhRow, WslGhSection } from './MachineGhRow'
@@ -142,4 +142,21 @@ test('a machine that does not answer is not called missing', async () => {
   await act(async () => root.render(<WslGhSection hostId="wsl:Ubuntu" label="WSL: Ubuntu" recheck={0} />))
   expect(host.textContent).toContain('WSL: Ubuntu couldn’t tell BuildDog whether gh is installed.')
   expect(host.textContent).not.toContain('Not installed')
+})
+
+test('a machine that can sign in from here offers the button in place of a command', () => {
+  const onPress = vi.fn()
+  const text = render(
+    <MachineGhRow
+      layout="setting"
+      status={{ installed: true, version: '2.62.0', signedIn: false }}
+      machine={{ kind: 'ssh', os: 'Linux' }}
+      machineLabel="build-box"
+      signIn={{ busy: false, onPress }}
+    />,
+  )
+  expect(text).toContain('Not signed in.')
+  expect(text).not.toContain('gh auth login')
+  act(() => host.querySelector('button')!.click())
+  expect(onPress).toHaveBeenCalled()
 })

@@ -43,7 +43,8 @@ export function ScopePill({ scope, missing = false, className }: ScopePillProps)
         // those means "a person can press this", which this cannot be. A
         // `min-h` rather than a height, so the pill grows with its line box in
         // a zoomed or larger-text context instead of clipping it.
-        'inline-flex min-h-icon-lg shrink-0 items-center rounded-full border px-2',
+        // Never cut (its spec): one longer than its place breaks onto a second line.
+        'inline-flex min-h-icon-lg max-w-full [overflow-wrap:anywhere] shrink-0 items-center rounded-full border px-2',
         'bg-[color:var(--bg-surface)] font-mono text-micro',
         missing
           ? 'border-[color:var(--border-subtle)] text-[color:var(--text-subtle)]'

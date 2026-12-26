@@ -192,7 +192,9 @@ and dark, at a small and a large window: its picture, its accessibility tree
 and the errors it put in the console. It also walks first-run setup on a fresh
 profile. The results go to `../.builddog-screens/<time>/` beside the checkout,
 never into it. Container screens use the machine's Docker and are skipped
-without it.
+without it. The screens of the web client, most of them at the width of a
+phone, need `npm run build:server` and `npm run build:web` too, and are skipped
+without them. `--only chat-,web-` walks the screens whose names start that way.
 
 To see what a change does to the screens, walk both builds and compare them:
 
@@ -212,12 +214,34 @@ request. It fails for a screen that can no longer be reached or that puts a new
 error in the console, and reports a changed one without failing.
 
 **A new screen needs a screen here.** `npm run lint` reads the app's Settings
-sections, pane kinds, pages, windows and dialogs from the source,
-and fails for one that no screen covers. Add it to the file for its part of the
+sections, pane kinds, pages, windows, dialogs, menus and popovers, the tabs
+inside pages and the pills above the message box from the source, and fails for
+one that no screen covers. A state that it cannot read, such as an empty or a
+failed one, is yours to add. Add it to the file for its part of the
 app in `scripts/screens/screens/`, and name what it shows in `covers`;
 `scripts/screens/screens.mjs` says how. A part that a throwaway profile cannot
-reach goes in `scripts/screens/not-pictured.mjs` with the reason. The phone app
-is not walked.
+reach goes in `scripts/screens/not-pictured.mjs` with the reason.
+
+**The phone app has a walk of its own**, `npm run screens` in `mobile/` (after
+`npm ci` there), with the same options and results, so `screens:compare` reads
+it too. It draws the app's own components in Chromium through
+`react-native-web`, over the fixture desktop, at the sizes of an Android phone
+and an iPhone. It needs no simulator, and it cannot show what the system draws:
+the keyboard, alerts, native scrolling and the moves between screens. The
+nightly workflow has a job for it, whose artifact is `phone-screens-changes`. A
+new route needs a screen in `mobile/scripts/screens/screens/`, or a reason in
+`NOT_PICTURED` beside them, and `npm run lint` at the root checks that as well.
+
+**The shared components are pictured too.** `npm run screens:components` draws
+the real components of `src/renderer/src/components/ui/` in their variants,
+sizes and states, in light and dark, in a headless Chromium, with no build of
+the app (the first time, `npx playwright-core install chromium`). It takes the
+same `--app`, `--passes` and `--out`, and `npm run screens:compare` compares two
+of its runs in the same way. The nightly workflow does it beside the screens.
+`npm run lint` fails for a component there that no picture shows: add it to the
+file for its family in `scripts/screens/components/specimens/`, or, when it
+draws nothing of its own, to `scripts/screens/components/not-pictured.mjs` with
+the reason. The words in a specimen are fixtures and stay out of `copy`.
 
 ## The design-system rule
 

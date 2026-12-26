@@ -3,7 +3,7 @@
 The column that shares the page. A side pane sits in the document flow beside
 a board or list, separated by one hairline — no portal, no scrim, no shadow,
 no layer. It is where a detail, a runner list, or an active review lives when
-the person needs it *and* the content it describes at the same time.
+the person needs it _and_ the content it describes at the same time.
 The app drew it as the workspace's aside column, which was retired when every
 tool became a tab of the chat's layout. An extension's `Drawer` with
 `placement: 'beside'` is drawn as one, where its panel has the room. Its header was the
@@ -24,14 +24,14 @@ rests (`patterns/selection`).
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Pane | `.ds-side-pane` | yes — `<aside>` for secondary content, `<section>` for a primary column; flex column, hairline on its inner edge |
-| Header | `.ds-side-pane-header` | no — title, optional count, close; simpler asides only |
-| Title | `.ds-side-pane-title` | with the header — `font.size.body` at `emphasis`, matching the panel-header rhythm so board and aside read as one family |
-| Count | `.ds-side-pane-count` | no — display-only, `tabular-nums`; never hosts a control |
-| Resize handle | `.ds-side-pane-resize-handle` | `--resizable` only — a `role="separator"` straddling the inner edge; its guideline is `.ds-side-pane-resize-line` |
-| Body | — | caller-owned scroll container: keyboard handlers and list semantics vary per surface, so the system does not pre-empt them |
+| Part          | Class                         | Required                                                                                                                   |
+| ------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Pane          | `.ds-side-pane`               | yes — `<aside>` for secondary content, `<section>` for a primary column; flex column, hairline on its inner edge           |
+| Header        | `.ds-side-pane-header`        | no — title, optional count, close; simpler asides only                                                                     |
+| Title         | `.ds-side-pane-title`         | with the header — `font.size.body` at `emphasis`, matching the panel-header rhythm so board and aside read as one family   |
+| Count         | `.ds-side-pane-count`         | no — display-only, `tabular-nums`; never hosts a control                                                                   |
+| Resize handle | `.ds-side-pane-resize-handle` | `--resizable` only — a `role="separator"` straddling the inner edge; its guideline is `.ds-side-pane-resize-line`          |
+| Body          | —                             | caller-owned scroll container: keyboard handlers and list semantics vary per surface, so the system does not pre-empt them |
 
 ## Variants
 
@@ -60,12 +60,12 @@ rests (`patterns/selection`).
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Hairline, inherited surface; nothing else |
-| Expanded | Full row, no hairline |
-| Handle hover (`--resizable`) | The guideline over the hairline fades in at 60% |
-| Resizing (`--resizable`) | `.ds-side-pane-resize-handle--active`: the guideline at full strength for the length of the drag |
+| State                        | Treatment                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| Rest                         | Hairline, inherited surface; nothing else                                                        |
+| Expanded                     | Full row, no hairline                                                                            |
+| Handle hover (`--resizable`) | The guideline over the hairline fades in at 60%                                                  |
+| Resizing (`--resizable`)     | `.ds-side-pane-resize-handle--active`: the guideline at full strength for the length of the drag |
 
 A preset pane's width is the preset's alone: it has no handle, so nothing
 overrides the percent and its pixel rails. A `--resizable` pane's width is
@@ -83,7 +83,7 @@ header's edge, so a board and its aside read as one family. A toolbar stacked
 under it is the second band the composition rules exist to prevent.
 
 **Element choice is a semantic claim.** `<aside>` for the pane that supports
-the main flow; `<section>` (with an accessible name) when the column *is* the
+the main flow; `<section>` (with an accessible name) when the column _is_ the
 main flow — an inbox column is not an aside to its own detail.
 
 **The resize drag is captured.** Panes routinely host iframes (and in the

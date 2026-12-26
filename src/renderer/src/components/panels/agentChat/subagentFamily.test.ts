@@ -91,7 +91,7 @@ test('a child says how it stands in words', () => {
   const { result } = family([], [], [chat, { ...chat, id: 'sub-2', status: 'needs_input' }])
   expect(result.children.map((member) => [member.state, member.words])).toEqual([
     ['working', 'Working'],
-    ['waiting', 'Waiting on you'],
+    ['waiting', 'Needs you'],
   ])
 })
 

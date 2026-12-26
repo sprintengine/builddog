@@ -32,6 +32,7 @@ async function inDom<T>(run: (dom: JSDOM) => Promise<T>): Promise<T> {
   const previous = Object.getOwnPropertyDescriptors(globalThis)
   const keys = [
     'window',
+    'Window',
     'document',
     'navigator',
     'HTMLElement',
@@ -46,6 +47,7 @@ async function inDom<T>(run: (dom: JSDOM) => Promise<T>): Promise<T> {
   ]
   Object.assign(globalThis, {
     window: dom.window,
+    Window: dom.window.Window,
     document: dom.window.document,
     navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement,
@@ -218,7 +220,7 @@ test('Enter saves the comment into the token; ⌘Enter saves and sends', async (
   })
 })
 
-test('Escape on a new quote takes the chip back out with the spaces it brought; on an existing one it keeps it', async () => {
+test('Escape on a new quote takes the chip back out with the spaces it brought; once a comment is typed it keeps both', async () => {
   await inDom(async (dom) => {
     const chat = await mountChat(dom, 'Hi')
     try {
@@ -233,10 +235,21 @@ test('Escape on a new quote takes the chip back out with the spaces it brought; 
       await chat.act(async () =>
         chat.host.querySelector<HTMLElement>('[aria-label="Edit comment on quote 1"]')!.click(),
       )
-      await chat.typeComment('never mind')
       await chat.press('Escape')
-      expect(collectQuotes(chat.state.draft)).toHaveLength(1)
       expect(collectQuotes(chat.state.draft)[0]?.comment).toBe('')
+      await chat.act(async () =>
+        chat.host.querySelector<HTMLElement>('[aria-label="Edit comment on quote 1"]')!.click(),
+      )
+      await chat.typeComment('look at the error path')
+      await chat.press('Escape')
+      expect(chat.editor()).toBeNull()
+      expect(collectQuotes(chat.state.draft)).toHaveLength(1)
+      expect(collectQuotes(chat.state.draft)[0]?.comment).toBe('look at the error path')
+      // A new quote's comment is kept in the same way.
+      await chat.cite()
+      await chat.typeComment('and this')
+      await chat.press('Escape')
+      expect(collectQuotes(chat.state.draft).map((each) => each.comment)).toContain('and this')
     } finally {
       await chat.unmount()
     }

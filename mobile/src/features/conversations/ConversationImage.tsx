@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -16,6 +16,7 @@ import { useReducedMotion } from "../../components/motion";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { fitPicture, type ToolPicture } from "./conversationImageLogic";
+import { ZoomablePicture } from "./ZoomablePicture";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 // A chat's pictures as the transcript draws them: read once from the paired
@@ -270,24 +271,28 @@ export function PictureViewer({
         <View style={styles.viewerBar}>
           <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={appCopy.phone.conversations.conversationImage.closePicture} onPress={onClose} />
         </View>
-        {/* A pinch looks closer. Android's scroll view has no zoom, and shows the picture whole. */}
-        <ScrollView
-          centerContent
-          contentContainerStyle={styles.viewerPicture}
-          maximumZoomScale={5}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-          style={styles.viewerPicture}
-        >
-          <Image
-            accessibilityIgnoresInvertColors
-            accessibilityLabel={label}
-            accessible
-            resizeMode="contain"
-            source={source}
-            style={styles.viewerImage}
-          />
-        </ScrollView>
+        {/* A pinch looks closer. An iPhone's scroll view does that itself; Android's does not. */}
+        {Platform.OS === "ios" ? (
+          <ScrollView
+            centerContent
+            contentContainerStyle={styles.viewerPicture}
+            maximumZoomScale={5}
+            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}
+            style={styles.viewerPicture}
+          >
+            <Image
+              accessibilityIgnoresInvertColors
+              accessibilityLabel={label}
+              accessible
+              resizeMode="contain"
+              source={source}
+              style={styles.viewerImage}
+            />
+          </ScrollView>
+        ) : (
+          <ZoomablePicture label={label} source={source} />
+        )}
         {caption ? (
           <ScrollView style={styles.viewerCaption}>
             <Text selectable style={styles.viewerCaptionText}>

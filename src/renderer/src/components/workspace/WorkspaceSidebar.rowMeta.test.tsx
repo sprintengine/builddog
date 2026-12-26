@@ -106,9 +106,9 @@ test('when the row owns the status, the line stops saying it — once per row, n
 
   // What survives: which terminal is waiting, on a row with more than one.
   const waiting = view({ needsInput: true }, { rowOwnsStatus: true, disambiguate: true })
-  assert.match(waiting, /Needs your input/, 'a multi-terminal row still says which line is waiting')
+  assert.match(waiting, /Needs you/, 'a multi-terminal row still says which line is waiting')
   const lone = view({ needsInput: true }, { rowOwnsStatus: true })
-  assert.match(lone, /sr-only[^>]*>Needs your input/, 'a single line says it in words alone — the row wash is the mark')
+  assert.match(lone, /sr-only[^>]*>Needs you/, 'a single line says it in words alone — the row wash is the mark')
 })
 
 test('a removed directory says so instead of a branch', () => {
@@ -278,10 +278,10 @@ test('the seat is the line’s own: the working mark, or how long idle', () => {
 
 test('a waiting line wears the warn dot only when the row has to say which line', () => {
   const alone = view({ needsInput: true })
-  assert.doesNotMatch(alone, /aria-label="Needs your input"/, 'one line: the row’s gold surface is the mark')
-  assert.match(alone, /sr-only">Needs your input/, 'still said in words')
+  assert.doesNotMatch(alone, /aria-label="Needs you"/, 'one line: the row’s gold surface is the mark')
+  assert.match(alone, /sr-only">Needs you/, 'still said in words')
   const among = view({ needsInput: true }, { disambiguate: true })
-  assert.match(among, /aria-label="Needs your input"/)
+  assert.match(among, /aria-label="Needs you"/)
 })
 
 test('the row’s revealed actions ride the first line’s seat, whose content steps aside for them', () => {

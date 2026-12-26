@@ -41,6 +41,7 @@ function fakeCreation(options: { engine?: boolean; recorded?: boolean } = {}) {
           branch: PIN.branch,
           headSha: PIN.headSha,
           uncommittedChanges: 0,
+          commits: 2,
           base: 'main',
           forge: 'github',
         }

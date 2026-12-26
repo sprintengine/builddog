@@ -1,3 +1,4 @@
+import { chordLabel } from '../../commands/chordLabel'
 import React, { type JSX } from 'react'
 
 import { ScheduleGlyph } from '../AppIcons'
@@ -31,9 +32,11 @@ import {
 } from './cliRuntimeCatalog'
 import { pickedModelTraits } from '../../../../shared/chat-model-traits'
 import type { AgentCli } from '../../../../shared/workspace'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { isImeKey } from '../../utils/imeKey'
 import { ScrollArea } from './ScrollArea'
 import { copy } from '../../../../shared/copy'
+import { everyWordIn } from '../../../../shared/text-search'
 import { isCustomAgentCli } from '../../../../shared/custom-agents'
 import { customAgentName } from '../../utils/customAgentNames'
 
@@ -144,6 +147,8 @@ export function buildModelRows(
       provider,
       mono: false,
       model: null,
+      // Among the models it leads, the agent's own name does not say what it picks.
+      ...(families.length > 0 ? { note: copy.ui.cliModelPicker.itsDefault } : {}),
     })
     for (const family of families) {
       rows.push({
@@ -184,13 +189,7 @@ function recentEntry(recent: RecentSetupRow): VisibleEntry {
 }
 
 function rowMatchesQuery(row: ModelRow, query: string): boolean {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return true
-  return (
-    row.name.toLowerCase().includes(needle) ||
-    row.provider.toLowerCase().includes(needle) ||
-    (row.model ?? '').toLowerCase().includes(needle)
-  )
+  return everyWordIn([row.name, row.provider, row.model], query)
 }
 
 export function CliModelPopoverSurface({
@@ -395,9 +394,9 @@ export function CliModelPopoverSurface({
 
   // `scrollIntoView` is optional-called: jsdom does not implement it, and the
   // node tests drive this surface for real rather than through a shim.
-  React.useEffect(() => {
-    activeRowRef.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [activeIndex])
+  const pointedAt = useActiveRowInView(visible[activeIndex]?.key ?? null, () =>
+    activeRowRef.current?.scrollIntoView?.({ block: 'nearest' }),
+  )
 
   const choose = ({ row }: VisibleEntry): void => {
     if (row.recent) {
@@ -425,7 +424,10 @@ export function CliModelPopoverSurface({
   const latestChoose = React.useRef(choose)
   latestChoose.current = choose
   const [rowActions] = React.useState<ModelRowActions>(() => ({
-    highlight: setActiveKey,
+    highlight: (entryKey) => {
+      pointedAt(entryKey)
+      setActiveKey(entryKey)
+    },
     toggleStar: toggleModelFavourite,
     leaveStar: () => searchRef.current?.focus(),
     choose: (row, entryKey) => latestChoose.current({ row, key: entryKey }),
@@ -581,7 +583,6 @@ export function CliModelPopoverSurface({
   ]
   const activeRail = searching ? null : activeFilter
   const railNote = activeRail === null ? null : groupNote?.(activeRail as AgentCli)
-  const chordModifier = quickSelectModifier()
 
   return (
     <div
@@ -673,7 +674,6 @@ export function CliModelPopoverSurface({
                 selected={isSelected(entry.row)}
                 active={activeIndex === index}
                 chord={index < QUICK_SELECT_LIMIT ? index + 1 : undefined}
-                chordModifier={chordModifier}
                 chordShown={chordsShown && index < QUICK_SELECT_LIMIT}
                 showId={repeatedNames.has(entry.row.name)}
                 showProvider={searching || activeFilter === FAVOURITES_FILTER}
@@ -820,7 +820,6 @@ const ModelRowView = React.memo(function ModelRowView({
   selected,
   active,
   chord,
-  chordModifier,
   chordShown,
   showId,
   showProvider,
@@ -836,7 +835,6 @@ const ModelRowView = React.memo(function ModelRowView({
   /** The keyboard highlight: this row is the search field's `aria-activedescendant`. */
   active: boolean
   chord?: number
-  chordModifier: string
   /** Whether the key hint is drawn. Its room is kept either way, so the row does not move. */
   chordShown: boolean
   /** True while another row in the list has the same name, so the id tells them apart. */
@@ -861,7 +859,9 @@ const ModelRowView = React.memo(function ModelRowView({
       data-model-row="true"
       data-active={active ? 'true' : undefined}
       onClick={() => actions.choose(row, entryKey)}
-      onPointerEnter={() => actions.highlight(entryKey)}
+      onPointerMove={() => {
+        if (!active) actions.highlight(entryKey)
+      }}
       className={[
         'interactive group/row flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 pl-2 pr-1.5 text-left',
         selected
@@ -905,8 +905,7 @@ const ModelRowView = React.memo(function ModelRowView({
         <kbd
           className={`shrink-0 rounded-xs bg-[color:var(--bg-active)] px-1 font-mono text-micro tracking-wide text-[color:var(--text-subtle)] ${chordShown ? '' : 'invisible'}`}
         >
-          {chordModifier}
-          {chord}
+          {chordLabel(`Primary+${chord}`)}
         </kbd>
       ) : null}
       {row.recent ? null : (
@@ -959,15 +958,6 @@ const ModelRowView = React.memo(function ModelRowView({
     </div>
   )
 })
-
-// The chord the rows advertise. Cmd on macOS, Ctrl elsewhere — the handler
-// accepts either, so a mislabelled platform is cosmetic, not a dead shortcut.
-// Read per render, never once at module load: preload publishes `window.api`
-// after this module is first evaluated, so a module constant freezes on the
-// wrong platform for the life of the session.
-function quickSelectModifier(): string {
-  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : copy.ui.cliModelPicker.ctrl
-}
 
 // Whether Cmd or Ctrl is down, which is when the rows show their key hints.
 // Heard on the window as the event goes down, because the search field stops

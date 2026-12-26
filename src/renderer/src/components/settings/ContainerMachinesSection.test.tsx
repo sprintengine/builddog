@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import type { ContainerUnpushed } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
-import { ConfirmDialogProvider } from '../ui'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { ContainerMachineDetail, type ContainerApi } from './ContainerMachinesSection'
 
 let root: Root
@@ -91,9 +91,10 @@ afterEach(() => {
 async function renderDetail() {
   await act(async () =>
     root.render(
-      <ConfirmDialogProvider>
+      <>
         <ContainerMachineDetail machine={sandbox} machines={[buildBox, sandbox]} api={api} />
-      </ConfirmDialogProvider>,
+        <ConfirmActionHost />
+      </>,
     ),
   )
 }
@@ -216,9 +217,10 @@ test("an SSH machine's containers are each deleted the same way before it is for
   }
   await act(async () =>
     root.render(
-      <ConfirmDialogProvider>
+      <>
         <Forget />
-      </ConfirmDialogProvider>,
+        <ConfirmActionHost />
+      </>,
     ),
   )
   // Forget, from the machine's More menu, then Forget again in the question it asks.

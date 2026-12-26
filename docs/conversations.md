@@ -1381,14 +1381,15 @@ it wakes. Mark unread is `conversation.markUnread` above. Copy link to chat link
 address on that machine (`builddog://chat/<environmentId>/<chatId>`), which
 opens it there and on any device that follows it, and is offered once that
 machine has said its environment id;
-Move to New Window opens it in a window of its own. New chat in project, on
+Move to new window opens it in a window of its own. New chat in project, on
 a chat whether a window there has it open or not and on the project's own
 header, opens that desktop's New chat on this machine and the project the
 chat stands in, where the pairing may start a chat here
 (`conversation:operate`); the chat is started with `conversation.create` as
-any New chat on a paired machine is. Reveal folder and Close workspace are
-about a workspace on the desktop doing the asking, and are not offered for a
-chat no window there has open. A machine whose BuildDog does not serve
+any New chat on a paired machine is. Reveal in Finder (Show in Explorer on
+Windows) and Close workspace are about a workspace on the desktop doing the
+asking: for a chat no window there has open, the first is shown off, saying
+why, and the second is not offered. A machine whose BuildDog does not serve
 `chat-lifecycle` (an older build) offers none of the four, and is asked to
 update.
 
@@ -1790,7 +1791,10 @@ conversation-files`, on `conversation:read`), the picker ranks the matches
   `conversation-message-files`, a file attached here by its path is a card, as
   in a local chat: the window reads it (25 MB at most, `readAttachedFile`),
   sends it up on its connection (`uploads.*`, as an attachment), and the send
-  names it, so the agent reads it there by that path. A chat at rest there
+  names it, so the agent reads it there by that path. A browser tab, which is
+  given no path for a file, holds it until the send (`utils/heldTabFiles.ts`)
+  and sends it up the same way; where that machine takes no files, the tab says
+  so and attaches nothing. A chat at rest there
   takes files once a message has woken it, as it takes pictures. A machine
   without one of these leaves that part of the composer as before: no @, the
   `/` menu with BuildDog's commands, a file typed as its path. A message holding

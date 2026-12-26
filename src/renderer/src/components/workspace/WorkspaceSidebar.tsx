@@ -11,7 +11,6 @@ import {
   WINDOW_STUDIO_ROUTE,
   type EnvironmentTarget,
 } from '../../studio/environmentStudio'
-import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { NewChatIcon, RemoteMachineGlyph, ScheduleGlyph } from '../AppIcons'
 import { FOCUS_AREA_ATTRIBUTE } from './focusAreas'
 import { usePairedAutoCompactStore } from './chatAutoCompact'
@@ -40,8 +39,9 @@ import { getRendererHost, selectModuleEnabled } from '../../modules'
 import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
-import { IconButton, RowButton, StatusDot, Tooltip } from '../ui'
-import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
+import { IconButton, InlineNotice, RowButton, StatusDot, Tooltip } from '../ui'
+import { SearchChatsButton } from './sidebar/SearchChatsButton'
+import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { ChatListGroupingMenu } from './sidebar/ChatListGroupingMenu'
@@ -70,7 +70,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useStableHandlers } from './sidebar/useStableHandlers'
 import { useRemoteSessions } from './otherMachines/useRemoteSessions'
 import { useEnvironments } from '../../hooks/useEnvironments'
-import { chatTransferMachines, moveChatToMachine, type ChatTransferMachine } from './otherMachines/chatTransfers'
+import { askToMoveChat, chatTransferMachines, type ChatTransferMachine } from './otherMachines/chatTransfers'
 import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
 import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { listedAgentsByChat } from './sidebar/restingChats'
@@ -105,7 +105,13 @@ import { chatSettleStep } from './chatSettleCommand'
 import { remoteNewChatTarget, type RemoteNewChat } from './sidebar/remoteNewChat'
 import { waitingChatCount, waitingLabel } from './sidebar/projectWaiting'
 import { chatStatusRank, orderByStatus } from './sidebar/statusOrder'
-import { canSnoozeWorkspace, isSnoozedWorkspace, snoozeWakeAt, workspaceWokeAt } from '../../utils/workspaceSnooze'
+import {
+  SNOOZE_COMMAND_PREFIX,
+  canSnoozeWorkspace,
+  isSnoozedWorkspace,
+  snoozeWakeAt,
+  workspaceWokeAt,
+} from '../../utils/workspaceSnooze'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../store/scheduledAgentsStore'
 import { showToast } from '../../store/toastStore'
 import { inWorkingSection } from './sidebar/workingSection'
@@ -113,6 +119,8 @@ import { CHAT_DATE_SECTION_LABEL, sectionChatsByDate } from './sidebar/dateSecti
 import { useSidebarBulkSelection } from './sidebar/sidebarBulkSelection'
 import { BulkChatContextMenu, type BulkChatAction, type BulkChatReach } from './sidebar/BulkChatContextMenu'
 import { ScheduledAgentRow } from './sidebar/ScheduledAgentRow'
+import { deleteScheduledAgent, runScheduledAgentNow, toggleScheduledAgentPause } from './scheduled/scheduledAgentActs'
+import { SCHEDULED_AGENTS_SURFACE_ID } from './scheduled/scheduledAgentsPlace'
 import { DraftsSection } from './sidebar/DraftsSection'
 import { setChatReferenceDragData } from '../../../../shared/chat-reference'
 import { parseChatAddress } from '../../../../../packages/studio-protocol/src/environment'
@@ -121,16 +129,11 @@ import { chatAddressIn, chatAddressOn } from '../panels/agentChat/chatMemoryKeys
 import { chatTargetOfRecord } from '../../../../shared/chat-views'
 import { windowEnvironmentIdsOf } from '../panels/agentChat/chatMemory'
 import { paneReachOf } from '../panels/agentChat/paneChat'
-import {
-  remoteScheduleActionWords,
-  useRemoteScheduledAgents,
-  type RemoteScheduledMachine,
-  type ScheduledAgentRef,
-} from './sidebar/useRemoteScheduledAgents'
+import { useRemoteScheduledAgents, type ScheduledAgentRef } from './sidebar/useRemoteScheduledAgents'
 import { PauseAllScheduledAgentsControl, ScheduledAgentsPausedNotice } from './sidebar/ScheduledPauseControls'
 import { setScheduledAgentPaused } from '../../utils/scheduledAgentsPause'
-import { scheduledAgentRunInProgress } from '../../utils/scheduledAgentRuns'
 import type { ScheduledAgentView } from '../../../../shared/scheduled-agents'
+import { scheduledAgentRunInProgress } from '../../utils/scheduledAgentRuns'
 import {
   buildFolderGroups,
   selectMeshPanesByWorkspaceId,
@@ -164,6 +167,7 @@ import { ConnectionFold, ShelfFold, type FlatProjectLine } from './sidebar/rowPa
 import { sectionChatsByConnection } from './sidebar/connectionSections'
 import { resolveChatRowLayout } from './sidebar/chatRowLayout'
 import { RemoteConversationRow } from './sidebar/RemoteConversationRow'
+import { RouteClock } from '../../studio/serverClock'
 import { DropLine } from './sidebar/rowParts'
 import { chatMenuTooltips } from './sidebar/chatMenuTooltips'
 import {
@@ -178,11 +182,12 @@ import {
   type ChatMoveOffer,
   type ChatMoveProject,
 } from './sidebar/contextMenus'
-import { schedulesApi } from '../../studio/schedules'
 import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspaceSync'
 import { copy as appCopy } from '../../../../shared/copy'
 import { rowOptionsEqual, type ChatRowHandlers, type ChatRowOptions, type DropSide } from './sidebar/chatRowProps'
 import { latestFinishOf, useUnseenDone } from './sidebar/useUnseenDone'
+import { pasteIntoOpenChat, typeIntoOpenChat } from '../panels/agentChat/mountedChatViews'
+import { chatRowPassesTyping } from '../panels/agentChat/typeToComposer'
 import { useSidebarResize } from './sidebar/useSidebarResize'
 import { WorkspaceRow, type RowGitSummaries, type TerminalRecency } from './sidebar/WorkspaceRow'
 
@@ -473,41 +478,6 @@ function WorkspaceSidebar({
   // Every scheduled agent paused at once, and until when (null: they are not).
   const scheduledAgentsPause = useScheduledAgentsPause()
   const scheduledPausedAll = scheduledAgentsEnabled ? scheduledAgentsPause : null
-  // Run now from a schedule's menu: the run is a chat of its own, started in
-  // the background as every run is, and it runs whether or not the schedule is
-  // paused — it was asked for.
-  const runScheduledAgentNow = useCallback((agent: ScheduledAgentView) => {
-    void schedulesApi
-      .runScheduledAgentNow(agent.id)
-      .then((result) => {
-        const failure = !result.ok ? result.message : !result.run.ok ? result.run.message : null
-        showToast(
-          failure === null
-            ? {
-                tone: 'good',
-                title: appCopy.workspace.workspaceSidebar.started,
-                description: appCopy.workspace.workspaceSidebar.itsChatIsInThe,
-              }
-            : { tone: 'error', title: appCopy.workspace.workspaceSidebar.didNotRun, description: failure },
-        )
-      })
-      .catch(() => {})
-  }, [])
-  // Closing a card is how a scheduled agent is switched off: removed at once,
-  // and said so. No Undo on the toast — the toast spec keeps its action row for
-  // its two named consumers, and an undo racing a dismissal timer is not one.
-  const closeScheduledAgent = useCallback((agent: ScheduledAgentView) => {
-    void schedulesApi
-      .removeScheduledAgent(agent.id)
-      .then((removed) => {
-        showToast(
-          removed.ok
-            ? { tone: 'neutral', title: appCopy.workspace.workspaceSidebar.scheduledAgentClosed }
-            : { tone: 'error', title: appCopy.workspace.workspaceSidebar.notClosed, description: removed.message },
-        )
-      })
-      .catch(() => {})
-  }, [])
   // The tree stays mounted while a door's rail owns the column: its folds and
   // scroll offset are the person's.
   const homeHidden = Boolean(contextRailActive)
@@ -1073,6 +1043,11 @@ function WorkspaceSidebar({
     // (rename input, row-action buttons) keep their own behavior.
     const row = event.target as HTMLElement
     if (row.getAttribute('role') !== 'treeitem') return
+    // Letters are for the open chat: the row does nothing with them.
+    if (chatRowPassesTyping(row) && typeIntoOpenChat(event.nativeEvent)) {
+      event.preventDefault()
+      return
+    }
     // The keyboard's menu key and Shift+F10 open the row's menu, which is
     // the only way to it from the keyboard now that rows have no "More
     // actions" button. Chromium turns them into a context-menu event only
@@ -1115,6 +1090,17 @@ function WorkspaceSidebar({
     event.preventDefault()
     next.focus()
   }
+  // A paste goes the same way. Heard on the document, because the browser aims
+  // it at the text selection, which need not be in the row with the keyboard.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const row = document.activeElement
+      if (event.defaultPrevented || !treeRef.current?.contains(row) || !chatRowPassesTyping(row)) return
+      if (pasteIntoOpenChat(event.clipboardData)) event.preventDefault()
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [])
   const resize = useSidebarResize({
     sidebarRef,
     sidebarCollapsed,
@@ -1231,47 +1217,13 @@ function WorkspaceSidebar({
         : environments,
     [environments, remoteLink],
   )
-  const remoteScheduled = useRemoteScheduledAgents({
+  const remoteScheduledMachines = useRemoteScheduledAgents({
     enabled: scheduledAgentsEnabled,
     environments: scheduledEnvironments,
   })
-  const refreshRemoteScheduled = remoteScheduled.refresh
-  const actOnRemoteScheduled = useCallback(
-    (machine: RemoteScheduledMachine, agent: ScheduledAgentView, action: 'run' | 'pause' | 'resume' | 'delete') => {
-      void pairedScheduledAgentAction(
-        machine.connectionId
-          ? { id: machine.connectionId, machineName: machine.machineName }
-          : { route: machine.route, name: machine.machineName },
-        agent.id,
-        action,
-      )
-        .then((result) => {
-          const titles = {
-            run: appCopy.workspace.workspaceSidebar.started,
-            pause: appCopy.workspace.workspaceSidebar.paused,
-            resume: appCopy.workspace.workspaceSidebar.resumed,
-            delete: appCopy.workspace.workspaceSidebar.scheduledAgentClosed,
-          }
-          const failed = {
-            run: appCopy.workspace.workspaceSidebar.didNotRun,
-            pause: appCopy.workspace.workspaceSidebar.notPaused,
-            resume: appCopy.workspace.workspaceSidebar.notResumed,
-            delete: appCopy.workspace.workspaceSidebar.notClosed,
-          }
-          showToast(
-            result.ok
-              ? {
-                  tone: action === 'run' ? 'good' : 'neutral',
-                  title: titles[action],
-                  description: remoteScheduleActionWords(action, machine.machineName),
-                }
-              : { tone: 'error', title: failed[action], description: result.message },
-          )
-          refreshRemoteScheduled(machine.route)
-        })
-        .catch(() => {})
-    },
-    [refreshRemoteScheduled],
+  const openScheduledAgentsPage = useCallback(
+    () => useWorkspaceStore.getState().openGlobalSurface(SCHEDULED_AGENTS_SURFACE_ID),
+    [],
   )
   // What each row says its agents are doing, and which finished a turn nobody
   // has seen: this window's own chats, which are its records.
@@ -1882,7 +1834,7 @@ function WorkspaceSidebar({
       transfer: chatTransferMachines({ route, workspaceId }),
       onTransfer: (machine: ChatTransferMachine) => {
         setChatMenu(null)
-        void moveChatToMachine({ route, workspaceId, agentId }, title, machine)
+        void askToMoveChat({ route, workspaceId, agentId }, title, machine)
       },
     }
   }
@@ -2243,6 +2195,49 @@ function WorkspaceSidebar({
           : appCopy.workspace.workspaceSidebar.itsMachineCannotNameIt(row!.machineName),
       })
   })
+  // `chat.markUnread`. The chat is the one being read, so nothing on its row
+  // moves until it is left, and the toast says so.
+  const markUnreadFromCommand = useStableCallback((id: WorkspaceId) => {
+    if (id !== activeWorkspaceId) return
+    const workspace = workspaceById.get(id)
+    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    const name = workspace?.name ?? row?.title
+    if (name === undefined) return
+    const marks = workspace ? canMarkWorkspaceUnread(workspace) : canMarkRemoteUnread(row!)
+    if (marks && workspace) markUnread(workspace)
+    else if (marks) markRemoteUnread(row!)
+    showToast(
+      marks
+        ? { tone: 'neutral', title: appCopy.workspace.workspaceSidebar.willBeMarkedUnread(name) }
+        : {
+            tone: 'neutral',
+            title: appCopy.workspace.workspaceSidebar.notMarkedUnread,
+            description: appCopy.workspace.workspaceSidebar.nothingToMarkUnread,
+          },
+    )
+  })
+  // `chat.snooze.<time>`, the row menu's Snooze for the chat on screen. A chat
+  // the menu would not offer it for says why instead.
+  const snoozeFromCommand = useStableCallback((id: WorkspaceId, time: string) => {
+    if (id !== activeWorkspaceId) return
+    const words = appCopy.workspace.workspaceSidebar
+    const workspace = workspaceById.get(id)
+    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    const name = workspace?.name ?? row?.title
+    if (name === undefined) return
+    const refuse = (description: string) =>
+      showToast({ tone: 'neutral', title: words.wasNotSnoozed(name), description })
+    // On a Sunday next week is tomorrow, and is offered under that name only.
+    const wakeAt =
+      snoozeWakeAt(`snooze:${time}`, Date.now()) ??
+      (time === 'next-week' ? snoozeWakeAt('snooze:tomorrow', Date.now()) : null)
+    if (row && !row.rowMenu) refuse(words.itsMachineDoesNotTakeSnooze(row.machineName))
+    else if (workspace && !canSnoozeWorkspace(workspace)) refuse(words.isAlreadySettled)
+    else if (workspace ? rowIsWorking(id) : row!.activity === 'working') showToast(stillWorkingToast(name))
+    else if (wakeAt === null) refuse(words.itIsAlreadyEvening)
+    else if (workspace) snoozeWorkspaceById(id, wakeAt)
+    else changeRemoteChatMarks(row!, row!, `snooze:${wakeAt}`)
+  })
   useEffect(() => {
     const onPanelCommand = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; workspaceId?: string }>).detail
@@ -2250,10 +2245,13 @@ function WorkspaceSidebar({
       if (detail.id === 'chat.settle') settleFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.star') starFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.regenerateTitle') regenerateTitleFromCommand(detail.workspaceId)
+      else if (detail.id === 'chat.markUnread') markUnreadFromCommand(detail.workspaceId)
+      else if (detail.id?.startsWith(SNOOZE_COMMAND_PREFIX))
+        snoozeFromCommand(detail.workspaceId, detail.id.slice(SNOOZE_COMMAND_PREFIX.length))
     }
     window.addEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
-  }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand])
+  }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand, markUnreadFromCommand, snoozeFromCommand])
 
   // False where the chat takes no name from here.
   const startRename = (key: string): boolean => {
@@ -2678,8 +2676,9 @@ function WorkspaceSidebar({
         // When a door-routed full-page surface owns the card region (epic
         // 1704), no workspace row is "current" — the door row carries the
         // selection, so a highlighted project row here would be a second,
-        // conflicting selected state.
-        active={!globalSurfaceActive && workspace.id === activeWorkspaceId}
+        // conflicting selected state. New chat over a chat is the same: the
+        // draft being written carries it.
+        active={workspace.id === onScreenWorkspaceId}
         activity={activityByWorkspaceId[workspace.id] ?? 'idle'}
         recency={terminalRecencyByWorkspaceId[workspace.id]}
         wokeAt={wokeAtOf(workspace)}
@@ -2708,19 +2707,20 @@ function WorkspaceSidebar({
   const renderRemoteConversationRow = (conversation: RemoteConversation, options: ChatRowOptions) => {
     const rowKey = `${options.keyPrefix ?? ''}remote-session-${conversation.key}`
     return (
-      <RemoteConversationRow
-        key={rowKey}
-        conversation={conversation}
-        options={stableRowOptions(rowKey, options)}
-        active={!globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId}
-        finishUnseen={remoteRowFinishUnseen(conversation, now)}
-        shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}
-        bulkSelected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
-        renameValue={renaming?.key === conversation.key ? renaming.value : null}
-        renameInputRef={renameInputRef}
-        pieceLayout={resolvedRowLayout}
-        handlers={rowHandlers}
-      />
+      <RouteClock key={rowKey} route={conversation.route}>
+        <RemoteConversationRow
+          conversation={conversation}
+          options={stableRowOptions(rowKey, options)}
+          active={conversation.layerId !== null && conversation.layerId === onScreenWorkspaceId}
+          finishUnseen={remoteRowFinishUnseen(conversation, now)}
+          shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}
+          bulkSelected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
+          renameValue={renaming?.key === conversation.key ? renaming.value : null}
+          renameInputRef={renameInputRef}
+          pieceLayout={resolvedRowLayout}
+          handlers={rowHandlers}
+        />
+      </RouteClock>
     )
   }
 
@@ -2842,7 +2842,7 @@ function WorkspaceSidebar({
   // until resumed); while it holds, a line under the fold says so with Resume,
   // folded or not, since it is about every schedule and not about a row.
   const renderScheduledSection = () => {
-    const remoteCount = remoteScheduled.machines.reduce((count, machine) => count + machine.agents.length, 0)
+    const remoteCount = remoteScheduledMachines.reduce((count, machine) => count + machine.agents.length, 0)
     if (scheduledAgents.length === 0 && remoteCount === 0) return null
     return (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.scheduledAgents}>
@@ -2852,7 +2852,20 @@ function WorkspaceSidebar({
           rowsLabel={appCopy.workspace.workspaceSidebar.scheduledAgents}
           count={scheduledAgents.length + remoteCount}
           flush
-          trailing={<PauseAllScheduledAgentsControl pause={scheduledPausedAll} />}
+          trailing={
+            <>
+              <Tooltip content={appCopy.workspace.workspaceSidebar.showScheduledAgents} placement="right">
+                <IconButton
+                  tone="quiet"
+                  aria-label={appCopy.workspace.workspaceSidebar.showScheduledAgents}
+                  onClick={openScheduledAgentsPage}
+                >
+                  <ScheduleGlyph className="icon-xs" />
+                </IconButton>
+              </Tooltip>
+              <PauseAllScheduledAgentsControl pause={scheduledPausedAll} />
+            </>
+          }
           notice={scheduledPausedAll ? <ScheduledAgentsPausedNotice pause={scheduledPausedAll} now={now} /> : null}
           {...shelf(SCHEDULED_SHELF_KEY)}
         >
@@ -2868,16 +2881,16 @@ function WorkspaceSidebar({
                   selected={openScheduledAgent?.route === null && openScheduledAgent.id === agent.id}
                   pausedAll={scheduledPausedAll !== null}
                   onOpen={() => onOpenScheduledAgent?.({ route: null, id: agent.id })}
-                  onClose={() => closeScheduledAgent(agent)}
-                  onTogglePause={() => void setScheduledAgentPaused(agent, agent.pausedAt === undefined)}
-                  onRunNow={() => runScheduledAgentNow(agent)}
+                  onClose={() => void deleteScheduledAgent(null, agent)}
+                  onTogglePause={() => void toggleScheduledAgentPause(null, agent)}
+                  onRunNow={() => void runScheduledAgentNow(null, agent)}
                 />
               ))}
               {/* A paired machine's, after this computer's: the same row with that
               machine's mark, driven over there. It opens in the same editor
               this computer's open in, and saves there. The pause of them all
               is that machine's, said on each of its rows. */}
-              {remoteScheduled.machines.flatMap((machine) =>
+              {remoteScheduledMachines.flatMap((machine) =>
                 machine.agents.map((agent) => (
                   <ScheduledAgentRow
                     key={`scheduled-${machine.route}-${agent.id}`}
@@ -2900,10 +2913,9 @@ function WorkspaceSidebar({
                           ...(onOpenScheduledAgent
                             ? { onOpen: () => onOpenScheduledAgent({ route: machine.route, id: agent.id }) }
                             : {}),
-                          onClose: () => actOnRemoteScheduled(machine, agent, 'delete'),
-                          onTogglePause: () =>
-                            actOnRemoteScheduled(machine, agent, agent.pausedAt === undefined ? 'pause' : 'resume'),
-                          onRunNow: () => actOnRemoteScheduled(machine, agent, 'run'),
+                          onClose: () => void deleteScheduledAgent(machine, agent),
+                          onTogglePause: () => void toggleScheduledAgentPause(machine, agent),
+                          onRunNow: () => void runScheduledAgentNow(machine, agent),
                         }
                       : {})}
                   />
@@ -2998,7 +3010,7 @@ function WorkspaceSidebar({
     if (entry.kind === 'remote') {
       const conversation = entry.conversation
       // The chat in front is being looked at, so it is not filed as finished unseen, as its row is not marked.
-      const active = !globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId
+      const active = conversation.layerId !== null && conversation.layerId === onScreenWorkspaceId
       return chatStatusRank({
         activity: remoteRowActivity(conversation),
         unseenDone: !active && remoteRowFinishUnseen(conversation, now),
@@ -3321,6 +3333,7 @@ function WorkspaceSidebar({
         // what the window holds of it.
         <EnvironmentChatContextMenu
           {...shared}
+          inFront={workspace.id === onScreenWorkspaceId}
           title={workspace.name}
           machineName={WINDOW_STUDIO_TARGET.name}
           starred={isStarred(workspace.highlight)}
@@ -3443,6 +3456,7 @@ function WorkspaceSidebar({
     return (
       <EnvironmentChatContextMenu
         {...shared}
+        inFront={conversation.layerId !== null && conversation.layerId === onScreenWorkspaceId}
         title={conversation.title}
         machineName={nameMachine(conversation.machine, shortMachineName(conversation.machineName))}
         canSettle={conversation.lifecycle}
@@ -3688,6 +3702,9 @@ function WorkspaceSidebar({
                 </span>
               </RowButton>
             </Tooltip>
+            {/* Find a chat (owner ruling 2026-12-09: the list carries Search and
+                New chat both). The palette, opened on the chats. */}
+            <SearchChatsButton />
             {/* The way in to scheduled agents (owner, 2026-09-30): a clock beside
                 New chat, which opens the same panel switched to Scheduled agent.
                 A scheduled agent is a New chat that starts itself, so it has no
@@ -3884,7 +3901,7 @@ function WorkspaceSidebar({
         />
       ) : null}
 
-      {/* Forget folder confirm */}
+      {/* Remove project confirm */}
       <Modal
         open={confirmForget !== null}
         onClose={() => setConfirmForget(null)}
@@ -3894,16 +3911,31 @@ function WorkspaceSidebar({
         {confirmForget
           ? (() => {
               const group = groups.find((g) => g.fullPath === confirmForget)
-              // Forgetting a folder closes its rows here.
+              // Removing a project closes its rows here, so the ones at work are named first.
               const count = group?.workspaces.length ?? 0
+              const atWork =
+                group?.workspaces.filter((workspace) => activityByWorkspaceId[workspace.id] === 'working') ?? []
               return (
                 <>
                   <ModalHeader
                     titleId="ws-forget-title"
-                    title={appCopy.workspace.workspaceSidebar.forgetFolder(folderDisplayName(confirmForget))}
+                    title={appCopy.workspace.workspaceSidebar.removeProject(folderDisplayName(confirmForget))}
                     subtitle={appCopy.workspace.workspaceSidebar.closesWorkspaceAndRemovesIt(count)}
                     onClose={() => setConfirmForget(null)}
                   />
+                  {atWork.length > 0 ? (
+                    <ModalBody>
+                      <InlineNotice tone="warn">
+                        {appCopy.workspace.workspaceSidebar.chatsStillWorking(
+                          atWork
+                            .slice(0, NAMED_WORKING_CHATS)
+                            .map((workspace) => workspace.name)
+                            .join(', '),
+                          Math.max(0, atWork.length - NAMED_WORKING_CHATS),
+                        )}
+                      </InlineNotice>
+                    </ModalBody>
+                  ) : null}
                   <ModalFooter>
                     <ModalButton onClick={() => setConfirmForget(null)}>
                       {appCopy.workspace.workspaceSidebar.cancel}
@@ -3916,7 +3948,7 @@ function WorkspaceSidebar({
                         if (path) onForgetFolder(path)
                       }}
                     >
-                      {appCopy.workspace.workspaceSidebar.forgetFolder2}
+                      {appCopy.workspace.workspaceSidebar.removeProject2}
                     </ModalButton>
                   </ModalFooter>
                 </>
@@ -3927,6 +3959,9 @@ function WorkspaceSidebar({
     </aside>
   )
 }
+
+/** How many of a project's working chats the question before removing it names. */
+const NAMED_WORKING_CHATS = 3
 
 const NO_SESSIONS: TerminalSessionSnapshot[] = []
 const NO_GIT_SUMMARIES: RowGitSummaries = {}

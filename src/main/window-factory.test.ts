@@ -12,7 +12,7 @@ const created: FakeWindow[] = []
 class FakeWindow {
   calls: Call[] = []
   minimized = false
-  private listeners = new Map<string, Array<() => void>>()
+  private listeners = new Map<string, Array<(event?: unknown) => void>>()
   webContentsEvents: string[] = []
   webRtcPolicy: string | null = null
   webContents = {
@@ -20,16 +20,21 @@ class FakeWindow {
     send: (channel: string) => this.calls.push(`send:${channel}`),
     on: (event: string) => this.webContentsEvents.push(event),
     setWindowOpenHandler: () => undefined,
+    session: {
+      setPermissionRequestHandler: () => undefined,
+      setPermissionCheckHandler: () => undefined,
+      setDisplayMediaRequestHandler: () => undefined,
+    },
   }
   constructor(public options: Record<string, unknown>) {
     created.push(this)
   }
-  on(event: string, listener: () => void): this {
+  on(event: string, listener: (event?: unknown) => void): this {
     this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener])
     return this
   }
-  emit(event: string): void {
-    for (const listener of this.listeners.get(event) ?? []) listener()
+  emit(event: string, detail?: unknown): void {
+    for (const listener of this.listeners.get(event) ?? []) listener(detail)
   }
   isDestroyed = () => false
   isMinimized = () => this.minimized
@@ -56,7 +61,13 @@ vi.mock('electron', () => ({
 vi.mock('./browser/browser-manager', () => ({ guestPreloadPath: () => '/tmp/guest.js' }))
 vi.mock('./window-material-store', () => ({ getWindowMaterial: () => 'solid', getWindowCanvasColor: () => '#000' }))
 
-const { isBrowserHostWebContents, isRendererShellTitle, openAuxWindow, openPanePopOutWindow } =
+const question = vi.hoisted(() => ({ answer: (_close: boolean) => undefined as void }))
+vi.mock('./unsaved-files', () => ({
+  guardUnsavedFiles: () => undefined,
+  mayCloseWindow: () => new Promise<boolean>((resolve) => (question.answer = resolve)),
+}))
+
+const { createMainWindow, isBrowserHostWebContents, isRendererShellTitle, openAuxWindow, openPanePopOutWindow } =
   await import('./window-factory')
 
 beforeEach(() => {
@@ -150,4 +161,18 @@ test("an aux window refuses the renderer shell's title under the old name and th
   assert.equal(isRendererShellTitle('BuildDog'), true)
   assert.equal(isRendererShellTitle(' BuildDog '), true)
   assert.equal(isRendererShellTitle('Commit: src/a.ts'), false)
+})
+
+test('a second window gives its chats away only once the person agrees to lose its unsaved files', async () => {
+  createMainWindow({ diagnosticsEnabled: false, windowId: 'second' } as never)
+  const [win] = created
+  for (const close of [false, true]) {
+    let prevented = false
+    win.emit('close', { preventDefault: () => (prevented = true) })
+    assert.ok(prevented)
+    assert.ok(!win.calls.includes('send:window:close-requested'))
+    question.answer(close)
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(win.calls.includes('send:window:close-requested'), close)
+  }
 })

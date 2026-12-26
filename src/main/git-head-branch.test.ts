@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -9,6 +9,7 @@ import { branchNameFromHeadRef } from './git-head-branch'
 import { copy } from '../shared/copy'
 import { pushGitBranch } from './git-branch-actions'
 import { getGitBranches, getGitCommitGraph } from './git-read-models'
+import { gitSpawnCounter } from './git-run'
 import { getGitRowSummary } from './git-status'
 import { runGitCommand } from './git-utils'
 
@@ -78,9 +79,36 @@ test('a detached HEAD is on no branch, and is not listed as one', async () => {
 
   assert.deepEqual(await getGitBranches(root), {
     current: null,
+    unpublished: false,
     branches: [{ name: 'main', current: false, upstream: null }],
     ahead: 0,
     behind: 0,
   })
   assert.equal((await pushGitBranch(root)).message, copy.main.gitBranchActions.cannotPushWhileHEADIs)
+})
+
+test('the branch is read without starting git, in a checkout, a worktree, detached and in a folder inside', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'git-head-branch-')))
+  roots.push(root)
+  await git(root, 'init', '--quiet', '--initial-branch=main')
+  await git(root, 'config', 'user.name', 'Developer')
+  await git(root, 'config', 'user.email', 'dev@example.com')
+  assert.equal(await readBranchName(root), 'main', 'a branch with no commit yet')
+  await git(root, 'commit', '--quiet', '--allow-empty', '-m', 'first')
+  const linked = join(root, 'linked')
+  await git(root, 'worktree', 'add', '--quiet', '-b', 'side/one', linked)
+  const detached = join(root, 'detached')
+  await git(root, 'worktree', 'add', '--quiet', '--detach', detached)
+
+  const reads = async (cwd: string) => {
+    const before = gitSpawnCounter.read
+    return { branch: await readBranchName(cwd), started: gitSpawnCounter.read - before }
+  }
+  assert.deepEqual(await reads(root), { branch: 'main', started: 0 })
+  assert.deepEqual(await reads(linked), { branch: 'side/one', started: 0 })
+  assert.deepEqual(await reads(detached), { branch: null, started: 0 })
+
+  // What the files do not say, git is asked.
+  await mkdir(join(root, 'src'))
+  assert.deepEqual(await reads(join(root, 'src')), { branch: 'main', started: 1 })
 })

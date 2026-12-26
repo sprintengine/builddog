@@ -246,7 +246,7 @@ test('a pick from the menu beside New chat regroups the list and is saved as the
   act(() => option('By status')!.click())
   await settle()
   assert.ok(byStatus(), 'the list regroups at once')
-  // The same setting Settings ▸ Appearance writes, which the settings
+  // The same setting Settings › Appearance writes, which the settings
   // envelope keeps across a closed window and a restart.
   assert.equal(useWorkspaceStore.getState().chatListView, 'status', 'the pick is the saved setting')
   assert.equal(trigger()!.getAttribute('aria-label'), 'Group chats', 'a saved pick is no filter, so nothing tints')

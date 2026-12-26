@@ -1,5 +1,6 @@
 import React from 'react'
-import { GhostButton, InlineNotice, OutlineButton } from '../../ui'
+import { GhostButton, InlineNotice, OutlineButton, RetryButton } from '../../ui'
+import { plainError } from '../../../utils/plainError'
 import { copy } from '../../../../../shared/copy'
 
 /**
@@ -11,19 +12,22 @@ import { copy } from '../../../../../shared/copy'
 export type EditorDiskNoticeState =
   | { kind: 'changed'; content: string }
   | { kind: 'deleted' }
-  /** An extension's `editor.save.before` hook refused the save: the edits stay unsaved. */
+  /** The save did not happen: the write failed, or an extension's `editor.save.before` hook refused it. The edits stay unsaved. */
   | { kind: 'refused'; message: string }
 
 export function EditorDiskNotice({
   notice,
   onReload,
   onKeepMine,
+  onSaveAgain,
 }: {
   notice: EditorDiskNoticeState
   onReload: () => void
   /** Keeps the edits; for a refused save, closes the notice. */
   onKeepMine: () => void
+  onSaveAgain: () => void
 }) {
+  const failure = notice.kind === 'refused' ? plainError(notice.message) : null
   return (
     <div className="shrink-0 px-3 pt-2 pb-1">
       {notice.kind === 'changed' ? (
@@ -45,11 +49,15 @@ export function EditorDiskNotice({
         <InlineNotice
           tone="warn"
           title={copy.panels.editor.editorDiskNotice.notSaved}
-          hint={notice.message}
+          hint={failure?.text}
+          {...(failure?.detail ? { detail: failure.detail } : {})}
           action={
-            <GhostButton size="xs" onClick={onKeepMine}>
-              {copy.panels.editor.editorDiskNotice.dismiss}
-            </GhostButton>
+            <>
+              <RetryButton onClick={onSaveAgain} />
+              <GhostButton size="xs" onClick={onKeepMine}>
+                {copy.panels.editor.editorDiskNotice.dismiss}
+              </GhostButton>
+            </>
           }
         />
       ) : (

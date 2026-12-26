@@ -9,9 +9,13 @@ import {
 } from './changeRowMenu'
 import type { Changelist } from '../../../../../shared/git/changelists'
 import type { GitChangeGroup, GitChangeRow } from './gitChangesModel'
-import { test } from 'vitest'
+import { afterEach, test, vi } from 'vitest'
+
+afterEach(() => vi.unstubAllGlobals())
+const onPlatform = (platform: string) => vi.stubGlobal('window', { api: { platform } })
 
 test('changeRowMenu', async () => {
+  onPlatform('darwin')
   // The row menu and the band menu, as DATA (adversarial review). They are built as arrays precisely so they can be read
   // without a DOM, and until now nothing read them.
   //
@@ -95,10 +99,7 @@ test('changeRowMenu', async () => {
         'after-file',
         'delete-files',
         'after-changelists',
-        'new-changelist',
-        'delete-changelist',
-        'edit-changelist',
-        'set-active-changelist',
+        'changelist',
         'create-patch',
         'copy-as-patch',
         'stash',
@@ -151,6 +152,16 @@ test('changeRowMenu', async () => {
     )
   }
 
+  // ── the hints are the keys of the keyboard in front of the person ───────────
+  {
+    onPlatform('linux')
+    assert.deepEqual(
+      rowMenu().flatMap((entry) => (entry.kind === 'item' && entry.shortcut ? [entry.shortcut] : [])),
+      ['Ctrl+Alt+Z', 'Ctrl+D', 'Ctrl+Down', 'Backspace'],
+    )
+    onPlatform('darwin')
+  }
+
   // ── the hints, and only where the key works with the menu closed ─────────────
   {
     const entries = rowMenu()
@@ -160,13 +171,12 @@ test('changeRowMenu', async () => {
     assert.deepEqual(
       Object.fromEntries(hints),
       {
-        discard: '⌥⌘Z',
+        discard: '⌘⌥Z',
         'show-diff': '⌘D',
         'open-in-editor': '⌘↓',
         'delete-files': '⌫',
-        'edit-changelist': 'F2',
       },
-      'two global commands (⌥⌘Z, ⌘D) and three keys the changes list itself owns',
+      'two global commands (⌥⌘Z, ⌘D) and two keys the changes list itself owns',
     )
     assert.equal(
       hints.has('move-to-changelist'),
@@ -175,9 +185,28 @@ test('changeRowMenu', async () => {
     )
     assert.equal(
       (find(rowMenu({ untracked: true }), 'add-to-git') as { shortcut?: string }).shortcut,
-      '⌥⌘A',
+      '⌘⌥A',
       'and the untracked-only item carries its own',
     )
+  }
+
+  // ── what a changelist offers for itself, and never what it cannot do ─────────
+  {
+    const listItems = (currentChangelistId: string): ChangeRowMenuEntry[] => {
+      const entry = find(rowMenu({ currentChangelistId }), 'changelist')
+      return entry.kind === 'submenu' ? entry.items : []
+    }
+    assert.deepEqual(
+      ids(listItems('default')),
+      ['new-changelist', 'edit-changelist'],
+      'the default list cannot be deleted, and new changes already go there',
+    )
+    assert.deepEqual(ids(listItems('spike')), [
+      'new-changelist',
+      'edit-changelist',
+      'set-active-changelist',
+      'delete-changelist',
+    ])
   }
 
   // ── busy takes the acting items and leaves the reading ones ──────────────────
@@ -235,15 +264,15 @@ test('changeRowMenu', async () => {
         'show-changelist-diff',
         'move-to-changelist',
         'new-changelist',
-        'delete-changelist',
         'edit-changelist',
         'set-active-changelist',
+        'delete-changelist',
         'after-group-repo',
         'refresh',
       ],
       'the three "all" actions, then the two that act on the LIST, then the changelist half',
     )
-    assert.equal((find(bandMenu(), 'commit-changelist') as { label: string }).label, 'Commit Spike…')
+    assert.equal((find(bandMenu(), 'commit-changelist') as { label: string }).label, 'Commit only “Spike”…')
     assert.equal(
       (find(bandMenu(), 'show-changelist-diff') as { shortcut?: string }).shortcut,
       '⌘D',

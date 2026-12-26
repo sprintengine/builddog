@@ -17,17 +17,17 @@ use this when the group is something they operate.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Band | `.ds-group-header` | yes |
-| Chevron | `.ds-group-header-twisty` | yes — a real `<button>` with `aria-expanded` and `aria-controls` |
-| Check | `.ds-group-header-check` | no — the kit `checkbox`, whole, tri-state |
-| Title | `.ds-group-header-title` | yes — `font.size.meta` at `font.weight.emphasis`, `text.primary` |
-| Count | `.ds-group-header-count` | no — `tabular-nums`, **regular** weight, `text.muted` |
-| Chip | `.ds-group-header-chip` | no — one [micro-chip](../micro-chip/component.md) |
-| Spacer | `.ds-group-header-spacer` | yes when there is a trailing slot |
-| Actions | `.ds-group-header-actions` | no — **one** control, revealed on hover and focus |
-| Action | `.ds-group-header-action` | — |
+| Part    | Class                      | Required                                                         |
+| ------- | -------------------------- | ---------------------------------------------------------------- |
+| Band    | `.ds-group-header`         | yes                                                              |
+| Chevron | `.ds-group-header-twisty`  | yes — a real `<button>` with `aria-expanded` and `aria-controls` |
+| Check   | `.ds-group-header-check`   | no — the kit `checkbox`, whole, tri-state                        |
+| Title   | `.ds-group-header-title`   | yes — `font.size.meta` at `font.weight.emphasis`, `text.primary` |
+| Count   | `.ds-group-header-count`   | no — `tabular-nums`, **regular** weight, `text.muted`            |
+| Chip    | `.ds-group-header-chip`    | no — one [micro-chip](../micro-chip/component.md)                |
+| Spacer  | `.ds-group-header-spacer`  | yes when there is a trailing slot                                |
+| Actions | `.ds-group-header-actions` | no — **one** control, revealed on hover and focus                |
+| Action  | `.ds-group-header-action`  | —                                                                |
 
 ## The height is 26px, and that is a decision
 
@@ -47,7 +47,7 @@ title stays at `font.size.meta` with the rows.
 ## The count is not bold
 
 The title is the group's name and is the only thing on the band at emphasis
-weight. The count is a *fact about* it, so it stays at regular weight in muted
+weight. The count is a _fact about_ it, so it stays at regular weight in muted
 ink. A bolded count reads as a second name, and a band with two names has no
 title.
 
@@ -81,7 +81,7 @@ in a `role="listbox"`. The band is **not** in it.
 A listbox may own `option`s and nothing else, and this band is three controls: a
 chevron `<button>`, the kit checkbox whole, and a trailing overflow control. Put
 between the runs of rows inside one listbox, they are invalid children of it —
-and the reason they are *allowed* to be real controls in the first place (one
+and the reason they are _allowed_ to be real controls in the first place (one
 per group, not one per row) is the reason they must not pretend to be options.
 
 So a grouped list is one keyboard owner (`role="group"`, `tabindex="0"`, the
@@ -91,7 +91,7 @@ stop per group, is drawn in
 [check-row → Where the group bands sit](../check-row/component.md).
 
 `aria-controls` still points at the region the chevron folds — which is the
-element *around* the listbox, so anything in the fold that is not a row (a cap
+element _around_ the listbox, so anything in the fold that is not a row (a cap
 notice, an empty line) has somewhere legal to live.
 
 ## Variants
@@ -102,15 +102,15 @@ closes up around whichever are absent.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Transparent ground; trailing slot invisible but holding its width |
-| Hover | `bg.hover`. The trailing control appears |
-| Focus-visible (chevron / check / action) | `focus.ring` on the control itself |
-| Focus-within (band) | The trailing control appears, exactly as on hover |
-| Expanded | `aria-expanded="true"`; the chevron rotates 90° |
-| Collapsed | `aria-expanded="false"`; the chevron points right — **and the count stays**, which is the whole reason a collapsed group is still useful |
-| Checked / mixed / unchecked | The checkbox's own three states |
+| State                                    | Treatment                                                                                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Rest                                     | Transparent ground; trailing slot invisible but holding its width                                                                        |
+| Hover                                    | `bg.hover`. The trailing control appears                                                                                                 |
+| Focus-visible (chevron / check / action) | `focus.ring` on the control itself                                                                                                       |
+| Focus-within (band)                      | The trailing control appears, exactly as on hover                                                                                        |
+| Expanded                                 | `aria-expanded="true"`; the chevron rotates 90°                                                                                          |
+| Collapsed                                | `aria-expanded="false"`; the chevron points right — **and the count stays**, which is the whole reason a collapsed group is still useful |
+| Checked / mixed / unchecked              | The checkbox's own three states                                                                                                          |
 
 **The band never takes the selection fill or the selection edge.** It is a header,
 not a row a person picks. A group header that looked selected would be a third
@@ -128,8 +128,8 @@ answer to "where am I" in a list that already has two.
   hiding.
 - **One chip, and only for a fact that was true before the person arrived**
   ("active"). Not a status, not a tone — `micro-chip`'s own argument.
-- The title truncates; the count, the chip and the trailing slot do not. What
-  is cut is the part with the most redundancy in it.
+- The count gives way first, then the title truncates; the chip and the
+  trailing slot do not. In a narrow band the name is what a person looks for.
 
 ## Accessibility
 
@@ -151,7 +151,7 @@ answer to "where am I" in a list that already has two.
 - The band itself takes no role and no tab stop: three controls sit in it, and
   a fourth wrapping them would be a composite widget nobody asked for. It is
   also outside the listbox those controls govern — see the ruling above.
-- Reduced motion removes the chevron's rotation *transition* and the reveal
+- Reduced motion removes the chevron's rotation _transition_ and the reveal
   fade, never the rotation or the reveal.
 
 ## Shipped implementation

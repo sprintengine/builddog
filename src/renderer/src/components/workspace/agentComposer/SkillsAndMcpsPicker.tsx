@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import { environmentWorkspaceExtensions } from '../../../studio/environmentDiscovery'
 
 import type { AgentCli, McpServerConfig, WorkspaceSkill } from '../../../../../shared/electron-api'
@@ -32,6 +33,8 @@ import {
   Spinner,
   StarGlyph,
   useWorkspaceSkills,
+  LoadingLine,
+  MenuNotice,
 } from '../../ui'
 import type { AgentComposerConnector } from './useAgentComposer'
 import { isImeKey } from '../../../utils/imeKey'
@@ -399,7 +402,7 @@ export function SkillsAndMcpsPicker({
   // The highlight is a moving mark the field owns; it must stay in view like
   // every other picker's (CommandPalette, CliModelPicker, Select).
   const highlightedKey = highlighted?.key ?? null
-  useEffect(() => {
+  const pointedAt = useActiveRowInView(highlightedKey, () => {
     if (!highlightedKey || !listRef.current) return
     // Keys are `skill:<id>` / `mcp:<id>`; ids are attribute-safe once quotes
     // are out (jsdom in tests has no `CSS.escape`).
@@ -407,7 +410,7 @@ export function SkillsAndMcpsPicker({
       `[data-picker-row="${highlightedKey.replace(/["\\]/g, '')}"]`,
     )
     row?.scrollIntoView?.({ block: 'nearest' })
-  }, [highlightedKey])
+  })
 
   const isChecked = useCallback(
     (row: PickerRow) =>
@@ -631,15 +634,10 @@ export function SkillsAndMcpsPicker({
           className="flex-1 py-1"
         >
           {tab === 'skills' && skillInventory.loading && rows.length === 0 ? (
-            <div className="flex items-center gap-2 px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
-              <Spinner />
-              {words.loading}
-            </div>
+            <LoadingLine place="menu" label={words.loading} />
           ) : null}
           {tab === 'skills' && skillInventory.error ? (
-            <div className="px-2.5 py-2 text-meta text-[color:var(--tone-error)]" role="status">
-              {skillInventory.error}
-            </div>
+            <MenuNotice onRetry={skillInventory.retry}>{skillInventory.error}</MenuNotice>
           ) : null}
           {tab === 'browse' ? (
             <MarketplaceList
@@ -659,6 +657,12 @@ export function SkillsAndMcpsPicker({
                 : tab === 'mcp'
                   ? words.noMCPServersYet
                   : words.noSkillsYet}
+              {/* The next step is a tab away; another machine's chat has no such tab. */}
+              {tab === 'skills' && !remote && !query.trim() ? (
+                <LinkButton className="ml-1.5" onClick={() => setTab('browse')}>
+                  {words.browseSkills}
+                </LinkButton>
+              ) : null}
             </div>
           ) : null}
           {(['installed', 'available', 'mcp'] as const).map((group) => {
@@ -692,7 +696,9 @@ export function SkillsAndMcpsPicker({
                     onToggle={() => toggle(row)}
                     onHover={() => {
                       const index = actionable.findIndex((candidate) => candidate.key === row.key)
-                      if (index >= 0) setHighlight(index)
+                      if (index < 0) return
+                      pointedAt(row.key)
+                      setHighlight(index)
                     }}
                   />
                 ))}
@@ -906,7 +912,9 @@ export function useRemoteExtensions(
   cli: string | null,
   active: boolean,
   read = 0,
-): { skills: WorkspaceSkill[]; servers: AgentMcpServer[]; loading: boolean; error: string | null } {
+): { skills: WorkspaceSkill[]; servers: AgentMcpServer[]; loading: boolean; error: string | null; retry: () => void } {
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((count) => count + 1), [])
   const [state, setState] = useState<{
     skills: WorkspaceSkill[]
     servers: AgentMcpServer[]
@@ -954,8 +962,8 @@ export function useRemoteExtensions(
     return () => {
       cancelled = true
     }
-  }, [active, cli, route, workspaceId, folder, agentId, machineName, read])
-  return state
+  }, [active, cli, route, workspaceId, folder, agentId, machineName, read, attempt])
+  return useMemo(() => ({ ...state, retry }), [state, retry])
 }
 
 /**
@@ -971,8 +979,10 @@ function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void 
     loading: boolean
     error: string | null
   }>({ plugins: [], installed: new Set(), loading: true, error: null })
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let cancelled = false
+    setState((current) => ({ ...current, loading: true, error: null }))
     Promise.all([
       extensionsApi.readMarketplaceRegistry(),
       extensionsApi.readMarketplacePluginUpdateStates().catch(() => null),
@@ -998,7 +1008,7 @@ function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void 
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
   const normalized = query.trim().toLowerCase()
   const shown = state.plugins.filter(
     (plugin) =>
@@ -1007,19 +1017,8 @@ function MarketplaceList({ query, onOpen }: { query: string; onOpen: () => void 
         text.toLowerCase().includes(normalized),
       ),
   )
-  if (state.loading)
-    return (
-      <div className="flex items-center gap-2 px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">
-        <Spinner />
-        {words.loading}
-      </div>
-    )
-  if (state.error)
-    return (
-      <div className="px-2.5 py-2 text-meta text-[color:var(--tone-error)]" role="status">
-        {state.error}
-      </div>
-    )
+  if (state.loading) return <LoadingLine place="menu" label={words.loading} />
+  if (state.error) return <MenuNotice onRetry={() => setAttempt((count) => count + 1)}>{state.error}</MenuNotice>
   if (shown.length === 0)
     return (
       <div className="px-2.5 py-3 text-meta text-[color:var(--text-muted)]" role="status">

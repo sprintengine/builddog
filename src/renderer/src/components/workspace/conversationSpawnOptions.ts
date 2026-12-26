@@ -1,6 +1,7 @@
 import type { WorkspaceSkill } from '../../../../shared/electron-api'
 import type { AgentConversationRuntime, AgentState, CliPermissionPreset } from '../../../../shared/workspace'
 import { conversationAgentRuntimePatch } from '../../../../shared/agent-state'
+import { trimMessageText } from '../../../../shared/conversation/messageText'
 
 // The fields that make a fresh agent a conversation-runtime agent live beside
 // the record they patch, so main writes a fork's record with the same ones.
@@ -23,7 +24,7 @@ export function conversationLaunchDraftPatch(
 ): Partial<AgentState> {
   return {
     ...(skills?.length ? { conversationSkills: skills.map((skill) => skill.id) } : {}),
-    ...(prompt?.trim() ? { chatStartupPrompt: prompt.trim() } : {}),
+    ...(prompt?.trim() ? { chatStartupPrompt: trimMessageText(prompt) } : {}),
     ...(images?.length ? { chatStartupImages: [...images] } : {}),
     ...(files?.length ? { chatStartupFiles: [...files] } : {}),
   }

@@ -57,7 +57,7 @@ async function leaveWorktree(ui) {
 /** Opens New chat set up for the stand-in agent in the demo project. */
 export async function newStandInChat(ui, { mainCheckout = false, engine = 'OpenCode' } = {}) {
   await ui.newChat()
-  const toConversation = ui.page.locator('[aria-label="Start as a conversation instead of terminal"]')
+  const toConversation = ui.page.locator('[aria-label^="Start as a conversation instead of"]')
   if (await toConversation.count()) await toConversation.first().evaluate((button) => button.click())
   await pickEngine(ui, engine)
   await pickProject(ui)
@@ -98,7 +98,7 @@ export async function deleteChat(ui, text) {
   if (await stop.count()) await stop.click()
   await ui.wait(600)
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Settle', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^Settle\b/ }).click()
   await ui.wait(600)
   // Settling the chat that shows moves on to another. Back shows it again, and
   // its row with it, which is where a settled chat can be deleted from.

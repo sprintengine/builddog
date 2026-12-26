@@ -220,11 +220,14 @@ export const fakeWorkspacesApi: WorkspacesApi = {
     VERIFY_FOLDERS[path] = [];
     return { ok: true as const, data: { path, warning: null } };
   },
-  // Signed in, with a few of acme's repositories, most recently changed first.
+  // Signed in, with a few of acme's repositories, most recently changed first;
+  // EXPO_PUBLIC_VERIFY_GITHUB=signed-out or failed is a desktop where that is not so.
   async readGitHubAccount() {
+    if (process.env.EXPO_PUBLIC_VERIFY_GITHUB === "signed-out") return { ok: true as const, data: "signed-out" as const };
     return { ok: true as const, data: "signed-in" as const };
   },
   async listRepositories() {
+    if (process.env.EXPO_PUBLIC_VERIFY_GITHUB === "failed") return { ok: false as const, message: "GitHub didn’t answer the desktop." };
     const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
     const repository = (name: string, hours: number) => ({
       fullName: `acme/${name}`,
@@ -242,9 +245,10 @@ export const fakeWorkspacesApi: WorkspacesApi = {
     };
   },
   async startGitHubSignIn() {
-    return { ok: true as const, data: { id: "sign-in-1", url: "https://github.com/login/device", code: "ABCD-1234" } };
+    return { ok: true as const, data: { id: "sign-in-1", url: "about:blank", code: "ABCD-1234" } };
   },
   async waitForSignIn() {
+    if (process.env.EXPO_PUBLIC_VERIFY_GITHUB === "signed-out") return new Promise<never>(() => undefined);
     return { ok: true as const, data: null };
   },
   async cancelSignIn() {},

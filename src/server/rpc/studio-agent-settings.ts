@@ -21,14 +21,18 @@ export function createStudioAgentSettingsHandlers(
   const customAgents = settings?.customAgents
   const draftKey = (grant: StudioGrant, draftId: string) => `${grant.clientId}:${draftId}`
   return {
-    'cliRuntimes.detect': ({ cli, runtime }) =>
-      serve('cliRuntimes.detect', runtimes, (clis) => clis.detect(cli, runtime)),
+    'cliRuntimes.detect': ({ cli, runtime, afterInstall }) =>
+      serve('cliRuntimes.detect', runtimes, (clis) =>
+        afterInstall ? clis.detectAfterInstall(cli, runtime) : clis.detect(cli, runtime),
+      ),
     'cliRuntimes.installMethods': ({ cli, runtime }) =>
       serve('cliRuntimes.installMethods', runtimes, async (clis) => ({
         methods: await clis.installMethods(cli, runtime),
       })),
     'cliRuntimes.install': ({ cli, methodId, runtime }) =>
       serve('cliRuntimes.install', runtimes, (clis) => clis.install({ cli, methodId }, runtime)),
+    'cliRuntimes.cancelInstall': ({ cli, runtime }) =>
+      serve('cliRuntimes.cancelInstall', runtimes, (clis) => ({ cancelled: clis.cancelInstall(cli, runtime) })),
     'cliRuntimes.update': ({ cli, runtime }) =>
       serve('cliRuntimes.update', runtimes, (clis) => clis.update(cli, runtime)),
     'cliRuntimes.updateAll': () => serve('cliRuntimes.updateAll', runtimes, (clis) => clis.updateAll()),

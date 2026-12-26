@@ -158,7 +158,7 @@ export type WorkspaceSyncCommand =
         windowId: WorkspaceWindowId
         activate: boolean
         /**
-         * `windowId` is a window being made now (Move to New Window): the
+         * `windowId` is a window being made now (Move to new window): the
          * registry makes it. Without it, an open into a window the registry
          * does not know (one closed meanwhile) is refused.
          */

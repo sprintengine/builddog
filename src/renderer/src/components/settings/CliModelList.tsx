@@ -20,9 +20,10 @@ import {
   NewChip,
   OutlineButton,
   RefreshIcon,
-  Spinner,
   Switch,
   Tooltip,
+  EmptyState,
+  Heading,
 } from '../ui'
 import { DefaultChip } from '../ui/DefaultChip'
 import { StarGlyph } from '../ui/StarGlyph'
@@ -180,15 +181,17 @@ export function CliModelList({
     <section aria-label={words.modelsFor(name)} className="px-3 py-2.5 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h4 className="text-body font-medium text-[color:var(--text-strong)]">{words.models}</h4>
+          <Heading step="section" level={4}>
+            {words.models}
+          </Heading>
           <p className="mt-0.5 text-meta leading-5 text-[color:var(--text-muted)]">{countParts.join(' · ')}</p>
           <p aria-live="polite" className="text-meta leading-5 text-[color:var(--text-subtle)]">
             {line(now)}
           </p>
         </div>
-        <OutlineButton size="xs" disabled={refreshing} onClick={onRefresh} className="shrink-0">
-          {refreshing ? <Spinner className="icon-sm" /> : <RefreshIcon className="icon-xs" />}
-          {refreshing ? words.refreshing : words.refresh}
+        <OutlineButton size="xs" busy={refreshing} onClick={onRefresh} className="shrink-0">
+          <RefreshIcon className="icon-xs" />
+          {words.refresh}
         </OutlineButton>
       </div>
 
@@ -266,11 +269,9 @@ export function CliModelList({
       ) : null}
 
       {listing.rows.length === 0 && listing.needsUpdate.length === 0 ? (
-        <p className="mt-2 border-y border-[color:var(--border-subtle)] py-3 text-body text-[color:var(--text-muted)]">
-          {allowTyping ? words.noModelsYetAddOne : words.noModels}
-        </p>
+        <EmptyState density="list" title={allowTyping ? words.noModelsYetAddOne : words.noModels} />
       ) : shown.length === 0 && updateRows.length === 0 ? (
-        <p className="mt-2 py-3 text-body text-[color:var(--text-muted)]">{words.noModelMatches(filter.trim())}</p>
+        <EmptyState density="list" title={words.noModelMatches(filter.trim())} />
       ) : (
         <>
           <ModelGroup label={words.favourites} rows={favouriteRows} render={renderRow} />
@@ -283,7 +284,9 @@ export function CliModelList({
           <ModelGroup label={words.hiddenFromPicker} rows={hiddenRows} render={renderRow} />
           {updateRows.length > 0 ? (
             <div className="mt-3">
-              <h5 className="text-meta font-medium text-[color:var(--text-muted)]">{words.needsAnUpdate(name)}</h5>
+              <Heading step="group" level={5}>
+                {words.needsAnUpdate(name)}
+              </Heading>
               <ul className="mt-1 divide-y divide-[color:var(--border-subtle)] border-y border-[color:var(--border-subtle)]">
                 {updateRows.map((row) => (
                   <NeedsUpdateRow key={row.id} row={row} onUpdate={onUpdateCli} running={updateRunning} name={name} />
@@ -316,7 +319,11 @@ function ModelGroup({
   if (rows.length === 0) return null
   return (
     <div className="mt-3">
-      {label ? <h5 className="text-meta font-medium text-[color:var(--text-muted)]">{label}</h5> : null}
+      {label ? (
+        <Heading step="group" level={5}>
+          {label}
+        </Heading>
+      ) : null}
       <ul
         aria-label={ariaLabel ?? label ?? undefined}
         className="mt-1 divide-y divide-[color:var(--border-subtle)] border-y border-[color:var(--border-subtle)]"
@@ -416,8 +423,7 @@ function NeedsUpdateRow({
       <ModelName id={row.id} label={row.label} />
       <span className="shrink-0 text-meta text-[color:var(--text-muted)]">{words.needsVersion(row.minCliVersion)}</span>
       {onUpdate ? (
-        <OutlineButton size="xs" disabled={running} onClick={onUpdate} aria-label={words.updateFor(name, row.id)}>
-          {running ? <Spinner className="icon-sm" /> : null}
+        <OutlineButton size="xs" busy={running} onClick={onUpdate} aria-label={words.updateFor(name, row.id)}>
           {words.update}
         </OutlineButton>
       ) : null}

@@ -716,7 +716,8 @@ export class BuildDogUpdateService {
    * "Restart to update". Pressed again while the install waits for working
    * agents, it is "Update now": the wait ends and the install starts.
    */
-  quitAndInstall(): Promise<AppUpdateCheckResult> {
+  /** `mayLeave` is asked once the wait for agents is over, since files may have been edited during it. */
+  quitAndInstall(mayLeave?: () => boolean | Promise<boolean>): Promise<AppUpdateCheckResult> {
     const refused = this.policyRefusal()
     if (refused) return Promise.resolve({ ok: false, state: this.getState(), message: refused })
     if (this.installing) {
@@ -735,7 +736,15 @@ export class BuildDogUpdateService {
     }
     // With nothing to count agents by, nothing is waited for.
     this.installing = this.workingAgents
-      ? this.waitForAgents().then(() => this.install(autoUpdater))
+      ? this.waitForAgents().then(async () => {
+          const leave = mayLeave?.() ?? true
+          if (leave === true) return this.install(autoUpdater)
+          // Nothing is waited for while the person is asked.
+          this.updateState({ status: 'downloaded', errorMessage: null })
+          if (await leave) return this.install(autoUpdater)
+          this.installing = null
+          return { ok: false, state: this.getState(), message: copy.main.unsavedFiles.saveThenUpdate }
+        })
       : this.install(autoUpdater)
     return this.installing
   }

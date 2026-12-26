@@ -316,6 +316,28 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
         CREATE INDEX chat_transfers_chat ON chat_transfers (workspace_id, agent_id);
       `),
   },
+  {
+    id: 14,
+    name: 'chat-search-folded',
+    // The search index again, empty, for messages folded as searches are. It
+    // is filled once the server is up (`chat-search.ts`), never here, because a
+    // long history takes minutes. It keeps no copy of what it is given.
+    up: (db) =>
+      db.exec(`
+        DROP TRIGGER chat_search_docs_added;
+        DROP TRIGGER chat_search_docs_removed;
+        DROP TRIGGER chat_search_docs_changed;
+        DROP TABLE chat_search;
+        CREATE VIRTUAL TABLE chat_search USING fts5(
+          body, content = '', contentless_delete = 1, tokenize = 'trigram case_sensitive 1'
+        );
+        CREATE TRIGGER chat_search_docs_removed AFTER DELETE ON chat_search_docs BEGIN
+          DELETE FROM chat_search WHERE rowid = old.id;
+        END;
+        CREATE TABLE chat_search_fill (next INTEGER NOT NULL);
+        INSERT INTO chat_search_fill SELECT id FROM chat_search_docs ORDER BY id DESC LIMIT 1;
+      `),
+  },
 ]
 
 /** Run the migrations `connection` has not had, in order; returns the ids it ran. */

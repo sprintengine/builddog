@@ -1,7 +1,6 @@
 import React from 'react'
 
-import type { Tone } from '../ui/tokens'
-import { sessionCounts, sessionsAttentionTone } from './workspaceManagerHelpers'
+import { sessionCounts } from './workspaceManagerHelpers'
 import {
   REMOTE_PAGE_WIDTH,
   remoteGlyphState,
@@ -137,11 +136,9 @@ export function useAccountSurfaces({
   }, [setAccountOpen])
   const closeMenu = React.useCallback(() => setAccountOpen(false), [setAccountOpen])
 
-  // Counted apart: a failed session wants looking at, but it is not running.
   const sessionCount = sessionCounts(sessions)
-  const sessionsListed = sessionCount.running + sessionCount.failed
-  const sessionsMeta =
-    sessionsListed > 0 ? copy.workspace.accountSurfaces.sessionsMeta(sessionCount.running, sessionCount.failed) : null
+  const sessionsMeta = sessions.length > 0 ? copy.workspace.accountSurfaces.sessionsMeta(sessionCount) : null
+  const sessionsWaiting = sessionCount.needsYou + sessionCount.failed
   // Absent while the feature is off and no machine is paired, as the glyph was:
   // not present-but-empty. A pair request either way keeps it, so the page an
   // OS notification about one asks for is always there.
@@ -199,7 +196,6 @@ export function useAccountSurfaces({
           width: SESSIONS_PAGE_WIDTH,
         }
       : null
-  const sessionsTone: Tone = sessionsAttentionTone(sessions as SessionItem[])
   const badge: AccountBadge | null =
     remoteState.requestCount > 0
       ? {
@@ -210,11 +206,11 @@ export function useAccountSurfaces({
               ? copy.workspace.accountSurfaces.n1PairRequest
               : copy.workspace.accountSurfaces.pairRequests(remoteState.requestCount),
         }
-      : sessionsListed > 0
+      : sessionsWaiting > 0
         ? {
-            count: sessionsListed,
-            tone: sessionsTone,
-            label: copy.workspace.accountSurfaces.sessionsBadge(sessionCount.running, sessionCount.failed),
+            count: sessionsWaiting,
+            tone: sessionCount.needsYou > 0 ? 'warn' : 'error',
+            label: copy.workspace.accountSurfaces.sessionsBadge(sessionCount.needsYou, sessionCount.failed),
           }
         : null
 

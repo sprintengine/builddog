@@ -1,4 +1,5 @@
 import { getRendererHost } from '../modules'
+import { everyWordIn, foldForSearch, holdsEveryWord, readSearch } from '../../../shared/text-search'
 import type { Workspace } from '../../../shared/workspace'
 import { sortWorkspacesByUserMessage } from '../utils/workspaceRecency'
 
@@ -32,9 +33,10 @@ export interface CommandSearchFields {
   keywords?: string
 }
 
-/** True when the (case-insensitive, trimmed) query appears in the command's
- *  label, description, or hidden keyword text. An empty query matches every
- *  command, which is how the palette shows its no-query preview.
+/** True when every word of the query is in the command's label, description,
+ *  or hidden keyword text, in any order (`shared/text-search.ts`). An empty
+ *  query matches every command, which is how the palette shows its no-query
+ *  preview.
  *
  *  It is now the scorer's own predicate rather than a second implementation of
  *  it: "does it match" and "how well" must never be able to disagree. */
@@ -203,7 +205,8 @@ export function workspaceSwitchRowId(workspaceId: string): string {
 // Two tiers, because where a word matched says more than that it matched: the
 // visible name outranks every hidden field, and inside each field an exact
 // answer outranks a prefix, a prefix a word start, and a word start a match
-// buried mid-word ("git" in "digit").
+// buried mid-word ("git" in "digit"). Below them sit the rows that hold every
+// word but not side by side: what was typed, found whole, comes first.
 
 /** The score bands, exported so a test names them rather than magic numbers. */
 export const PALETTE_SCORE = {
@@ -213,21 +216,25 @@ export const PALETTE_SCORE = {
   labelPrefix: 800,
   labelWord: 600,
   labelSubstring: 400,
+  /** Every word is in the visible name, apart or in another order. */
+  labelWords: 350,
   detailExact: 300,
   detailPrefix: 250,
   detailWord: 200,
   detailSubstring: 100,
+  /** Every word is somewhere in the row, not all in one place. */
+  scatteredWords: 50,
   none: 0,
 } as const
 
 type MatchTier = 'exact' | 'prefix' | 'word' | 'substring'
 
-/** Where (and how cleanly) the query sits inside one field; null when absent. */
-function matchTier(text: string | undefined, normalizedQuery: string): MatchTier | null {
+/** Where (and how cleanly) the phrase sits inside one field; null when it is not there whole. */
+function matchTier(text: string | undefined, phrase: string): MatchTier | null {
   if (!text) return null
-  const haystack = text.toLowerCase()
-  if (haystack === normalizedQuery) return 'exact'
-  const at = haystack.indexOf(normalizedQuery)
+  const haystack = foldForSearch(text)
+  if (haystack === phrase) return 'exact'
+  const at = haystack.indexOf(phrase)
   if (at === -1) return null
   if (at === 0) return 'prefix'
   // A word start is a match preceded by anything that is not a letter or digit
@@ -265,16 +272,18 @@ const DETAIL_SCORE: Record<MatchTier, number> = {
  * same, which is what keeps the no-query preview in group order.
  */
 export function scoreCommandMatch(command: CommandSearchFields, query: string): number {
-  const normalized = query.trim().toLowerCase()
-  if (!normalized) return PALETTE_SCORE.empty
-  const label = bestTier(matchTier(command.label, normalized), matchTier(command.searchLabel, normalized))
-  if (label) return LABEL_SCORE[label]
-  const description = matchTier(command.description, normalized)
-  const keywords = matchTier(command.keywords, normalized)
-  return Math.max(
-    description ? DETAIL_SCORE[description] : PALETTE_SCORE.none,
-    keywords ? DETAIL_SCORE[keywords] : PALETTE_SCORE.none,
-  )
+  const { phrase, words } = readSearch(query)
+  if (words.length === 0) return PALETTE_SCORE.empty
+  const { label, searchLabel, description, keywords } = command
+  const named = bestTier(matchTier(label, phrase), matchTier(searchLabel, phrase))
+  if (named) return LABEL_SCORE[named]
+  const several = words.length > 1
+  if (several && everyWordIn([label, searchLabel], query)) return PALETTE_SCORE.labelWords
+  const detail = bestTier(matchTier(description, phrase), matchTier(keywords, phrase))
+  if (detail) return DETAIL_SCORE[detail]
+  return several && everyWordIn([label, searchLabel, description, keywords], query)
+    ? PALETTE_SCORE.scatteredWords
+    : PALETTE_SCORE.none
 }
 
 /**
@@ -336,7 +345,7 @@ export function matchesVisibleName(
   query: string,
 ): boolean {
   return (
-    scoreCommandMatch({ label: command.label, searchLabel: command.searchLabel }, query) >= PALETTE_SCORE.labelSubstring
+    scoreCommandMatch({ label: command.label, searchLabel: command.searchLabel }, query) >= PALETTE_SCORE.labelWords
   )
 }
 
@@ -344,7 +353,7 @@ export function matchesVisibleName(
  * The in-memory rows that matched, with the transcript search's rows folded
  * in: one row per chat.
  *
- * - A transcript row whose message no longer contains the query is dropped.
+ * - A transcript row whose message no longer holds the query's words is dropped.
  *   The runner keeps a provider's rows from the last keystroke up while the
  *   next search is in flight, and every message has a "w" in it: a search for
  *   "wave" used to show the rows "w" found, under "wave", until it finished.
@@ -360,12 +369,11 @@ export function foldConversationMatches<T extends FoldableRow>(
   provided: readonly T[],
   query: string,
 ): T[] {
-  const needle = query.trim().toLowerCase()
   const byChat = new Map<string, T>()
   for (const row of provided) {
     const workspaceId = row.mark?.kind === 'chat' ? row.mark.workspaceId : undefined
     if (!row.conversationMatch || !workspaceId) continue
-    if (!row.conversationMatch.snippet.toLowerCase().includes(needle)) continue
+    if (!holdsEveryWord(row.conversationMatch.snippet, query)) continue
     byChat.set(workspaceId, row)
   }
   const rows: T[] = []

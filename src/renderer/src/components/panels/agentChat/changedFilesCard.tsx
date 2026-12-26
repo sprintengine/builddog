@@ -14,6 +14,7 @@ import {
   ShowDiffGlyph,
   Spinner,
   Tooltip,
+  TruncatedText,
 } from '../../ui'
 import { FileTreeRow } from '../../ui/FileTree'
 import { useConfirmDialog } from '../../ui/ConfirmDialog'
@@ -72,29 +73,43 @@ function RevertTurnButton({
   const dialog = useConfirmDialog()
   const [pending, setPending] = useState(false)
   async function revert() {
+    const undo = reverted
     const revertTurn = transport.revert
     const key = chatKeyOf(context)
     if (!key || running || pending || !revertTurn) return
     setPending(true)
     try {
-      let preview = await revertTurn({ key, turnSeq, undo: reverted })
+      let preview = await revertTurn({ key, turnSeq, undo })
       let drift: string | undefined
       // The runtime acts only on the exact paths the dialog showed. When the
       // files moved while it was open, show the new list and ask again.
       for (;;) {
         if (!preview.ok) throw new Error(preview.message)
         const shown = preview.files
-        const replacesLaterWork = reverted && overwritesLaterWork
+        // A question over an empty list asks about nothing: say why there is none.
+        if (shown.length === 0) {
+          showToast({
+            tone: 'neutral',
+            title: undo
+              ? copy.panels.agentChat.changedFilesCard.nothingToPutBack
+              : copy.panels.agentChat.changedFilesCard.nothingToRevert,
+            description: undo
+              ? copy.panels.agentChat.changedFilesCard.filesAreAlreadyAsBeforeTheRevert
+              : copy.panels.agentChat.changedFilesCard.filesAreAlreadyAsBefore,
+          })
+          return
+        }
+        const replacesLaterWork = undo && overwritesLaterWork
         const accepted = await dialog.confirm({
           title: replacesLaterWork
             ? copy.panels.agentChat.changedFilesCard.undoThisRevertAndReplace
-            : reverted
+            : undo
               ? copy.panels.agentChat.changedFilesCard.undoThisRevert
               : copy.panels.agentChat.changedFilesCard.revertToBeforeThisTurn,
           tone: 'danger',
           confirmLabel: replacesLaterWork
             ? copy.panels.agentChat.changedFilesCard.replaceLaterChanges
-            : reverted
+            : undo
               ? copy.panels.agentChat.changedFilesCard.undoRevert
               : copy.panels.agentChat.changedFilesCard.revertFiles,
           body: (
@@ -106,10 +121,14 @@ function RevertTurnButton({
                   harmless undo of a moment ago. */}
               {replacesLaterWork ? <p>{copy.panels.agentChat.changedFilesCard.filesChangedSinceThisRevert}</p> : null}
               <p>{copy.panels.agentChat.changedFilesCard.theseFilesWillBeRestored}</p>
-              <ul className="max-h-60 overflow-auto">
+              <ul className="mt-2 max-h-60 overflow-auto rounded-md border border-[color:var(--border-subtle)] py-1">
                 {shown.map((file) => (
-                  <li key={file.path}>
-                    {file.path} · +{formatDiffCount(file.addedLines)} −{formatDiffCount(file.removedLines)}
+                  <li
+                    key={file.path}
+                    className="flex items-center gap-2 px-2.5 py-1 text-meta text-[color:var(--text-default)]"
+                  >
+                    <TruncatedText text={file.path} className="min-w-0 flex-1 font-mono" />
+                    <DiffStat addedLines={file.addedLines} removedLines={file.removedLines} />
                   </li>
                 ))}
               </ul>
@@ -120,19 +139,19 @@ function RevertTurnButton({
         const result = await revertTurn({
           key,
           turnSeq,
-          undo: reverted,
+          undo,
           confirmed: true,
           files: shown.map((file) => file.path),
         })
         if (!result.ok && result.changed) {
           drift = result.message
-          preview = await revertTurn({ key, turnSeq, undo: reverted })
+          preview = await revertTurn({ key, turnSeq, undo })
           continue
         }
         if (!result.ok) throw new Error(result.message)
         showToast({
           tone: 'good',
-          title: reverted
+          title: undo
             ? copy.panels.agentChat.changedFilesCard.revertUndone
             : copy.panels.agentChat.changedFilesCard.filesReverted,
         })

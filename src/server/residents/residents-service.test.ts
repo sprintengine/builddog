@@ -216,6 +216,7 @@ async function fakeContainer() {
       }
       return { ok: true, environmentId: ENV }
     },
+    check: async () => ({ problem: { words: 'Docker is not running.', canFix: true } }),
     async stop() {
       it.stops += 1
       it.sleep()

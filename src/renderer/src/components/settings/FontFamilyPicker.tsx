@@ -1,4 +1,5 @@
 import React from 'react'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 
 import { showToast } from '../../store/toastStore'
 import { fontStackFor, normalizeFontFamilyPreference } from '../../utils/fontFamilyPreference'
@@ -8,8 +9,9 @@ import {
   loadInstalledFontFamilies,
   type InstalledFontFamilies,
 } from '../../utils/localFonts'
-import { CheckIcon, ChevronDownIcon } from '../AppIcons'
-import { Input, MenuOption, Popover, ScrollArea, TriggerButton } from '../ui'
+import { ChevronDownIcon } from '../AppIcons'
+import { MenuTick } from '../ui/MenuTick'
+import { Input, MenuOption, Popover, ScrollArea, TriggerButton, LoadingLine } from '../ui'
 import { fontPickerOptions, selectedFontOptionKey, type FontPickerOption } from './fontPickerModel'
 import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
@@ -138,12 +140,22 @@ export function FontFamilyPicker({
     [options],
   )
 
-  React.useEffect(() => {
-    if (!open || activeIndex < 0) return
-    const row = document.getElementById(optionId(options[activeIndex]!.key))
-    // Optional-called: jsdom has no `scrollIntoView`.
-    row?.scrollIntoView?.({ block: 'nearest' })
-  }, [open, activeIndex, options, optionId])
+  const activeRow = open && activeIndex >= 0 ? options[activeIndex]!.key : null
+  const pointedAt = useActiveRowInView(
+    activeRow,
+    () => {
+      // Optional-called: jsdom has no `scrollIntoView`.
+      if (activeRow !== null) document.getElementById(optionId(activeRow))?.scrollIntoView?.({ block: 'nearest' })
+    },
+    options,
+  )
+  const onHighlight = React.useCallback(
+    (key: string) => {
+      pointedAt(key)
+      setActiveKey(key)
+    },
+    [pointedAt],
+  )
 
   const onQueryKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
     if (isImeKey(event)) return
@@ -257,7 +269,7 @@ export function FontFamilyPicker({
           monospace={monospace}
           loading={list.status === 'loading'}
           optionId={optionId}
-          onHighlight={setActiveKey}
+          onHighlight={onHighlight}
           onChoose={onChooseKey}
         />
       </div>
@@ -356,7 +368,7 @@ function FontOptionList({
   }, [listRef, monospace])
 
   return (
-    <ScrollArea ref={listRef} id={listId} role="listbox" aria-label={label} className="max-h-72 py-1">
+    <ScrollArea ref={listRef} id={listId} role="listbox" aria-label={label} className="max-h-56 py-1">
       {options.map((option) => (
         <FontOptionRow
           key={option.key}
@@ -372,9 +384,7 @@ function FontOptionList({
         />
       ))}
       {loading ? (
-        <p className="m-0 px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]" role="status">
-          {copy.settings.fontFamilyPicker.readingInstalledFonts}
-        </p>
+        <LoadingLine place="menu" label={copy.settings.fontFamilyPicker.readingInstalledFonts} />
       ) : options.length === 0 ? (
         <p className="m-0 px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]" role="status">
           {copy.settings.fontFamilyPicker.noFontsMatch}
@@ -423,7 +433,9 @@ const FontOptionRow = React.memo(function FontOptionRow({
       data-font-option={option.key}
       // Focus stays in the search field; a press on a row must not take it.
       onMouseDown={(event) => event.preventDefault()}
-      onMouseEnter={() => onHighlight(option.key)}
+      onMouseMove={() => {
+        if (!active) onHighlight(option.key)
+      }}
       onClick={() => onChoose(option.key)}
       // `content-visibility`: a row far from the view is not laid out, so its
       // face is not loaded until the list scrolls to it.
@@ -435,7 +447,7 @@ const FontOptionRow = React.memo(function FontOptionRow({
           {option.kind === 'default' ? copy.settings.fontFamilyPicker.default2 : null}
           {option.kind === 'typed' ? copy.settings.fontFamilyPicker.useThisName : null}
           {mono ? copy.settings.fontFamilyPicker.monospace : null}
-          <CheckIcon className={`icon-xs ${selected ? 'text-[color:var(--accent-primary)]' : 'invisible'}`} />
+          <MenuTick on={selected} />
         </span>
       }
     >

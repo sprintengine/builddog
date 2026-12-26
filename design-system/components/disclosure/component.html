@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Disclosure</title>
+    <link rel="stylesheet" href="../../foundations/tokens.css" />
+    <link rel="stylesheet" href="component.css" />
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--sem-font-family-ui);
+      }
+      .demo-stage {
+        padding: var(--sem-space-3xl);
+        background: var(--sem-color-bg-app);
+        color: var(--sem-color-text-default);
+        font-size: var(--sem-font-size-body);
+      }
+      .demo-control {
+        display: flex;
+        align-items: center;
+        gap: var(--sem-space-xs);
+        border: 0;
+        padding: var(--sem-space-xs) 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-stage" data-mode="light">
+      <button type="button" class="demo-control" aria-expanded="false">
+        <svg class="ds-disclosure-chevron" data-open="false" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M6 4l4 4-4 4"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Advanced
+      </button>
+      <div class="ds-disclosure" data-open="false" aria-hidden="true">
+        <div>The port and the user name to sign in with.</div>
+      </div>
+      <button type="button" class="demo-control" aria-expanded="true">
+        <svg class="ds-disclosure-chevron" data-open="true" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M6 4l4 4-4 4"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Advanced
+      </button>
+      <div class="ds-disclosure" data-open="true"><div>The port and the user name to sign in with.</div></div>
+    </div>
+    <div class="demo-stage" data-mode="dark">
+      <button type="button" class="demo-control" aria-expanded="false">
+        <svg class="ds-disclosure-chevron" data-open="false" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M6 4l4 4-4 4"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Advanced
+      </button>
+      <div class="ds-disclosure" data-open="false" aria-hidden="true">
+        <div>The port and the user name to sign in with.</div>
+      </div>
+      <button type="button" class="demo-control" aria-expanded="true">
+        <svg class="ds-disclosure-chevron" data-open="true" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M6 4l4 4-4 4"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Advanced
+      </button>
+      <div class="ds-disclosure" data-open="true"><div>The port and the user name to sign in with.</div></div>
+    </div>
+  </body>
+</html>

@@ -19,6 +19,8 @@ import {
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, space, typography, type Theme, type ThemeColors } from "../../theme/tokens";
 import { monoFontFamily } from "../../theme/fonts";
+import { KnowledgeBasePageView, type PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
+import { knowledgePageTitle, type KnowledgeBasePage } from "./knowledgeBaseLogic";
 import { copy } from "../../../../src/shared/copy";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./launchLogic";
@@ -177,6 +179,8 @@ type ChatPillsProps = {
   scheduledRows: ReactNode;
   /** Where the chat's knowledge base is, as a person reads it: the Knowledge pill shows while there is one. */
   knowledge?: string | null;
+  /** The same, to change it from the pill's sheet; absent where this phone may not. */
+  knowledgeModel?: PhoneKnowledgeBase | null;
   /**
    * The chat's MCP servers, for a chat with no composer to put the MCP
    * button beside: the row carries it then, and it opens the same sheet.
@@ -194,11 +198,14 @@ export function ChatPills({
   onStopBackground,
   scheduledRows,
   knowledge = null,
+  knowledgeModel = null,
   mcp = null,
 }: ChatPillsProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [openId, setOpen] = useState<ChatStatusPillId | "knowledge" | null>(null);
+  // The page of choices that Change leads to, inside the Knowledge sheet.
+  const [knowledgePage, setKnowledgePage] = useState<KnowledgeBasePage | null>(null);
   // The room the row has, and the width its pills want. While they fit, the
   // row is a plain row that lets a touch in its padding or between its pills
   // reach the conversation. Only once they overflow is it a scroll view,
@@ -364,7 +371,7 @@ export function ChatPills({
       <MinimiseButton filled label={words.hide} onPress={() => onShownChange(false)} />
     </>
   );
-  const sheetTitle = open === "knowledge" ? desktopWords.knowledgeBase : open ? face(open).label : "";
+  const sheetTitle = open === "knowledge" ? knowledgePageTitle(knowledgePage ?? "kinds") : open ? face(open).label : "";
   return (
     <>
       <View
@@ -395,7 +402,15 @@ export function ChatPills({
           </View>
         )}
       </View>
-      <BottomSheet visible={open !== null} onClose={() => setOpen(null)} title={sheetTitle}>
+      <BottomSheet
+        visible={open !== null}
+        onBack={knowledgePage ? () => setKnowledgePage(knowledgePage === "kinds" ? null : "kinds") : undefined}
+        onClose={() => {
+          setOpen(null);
+          setKnowledgePage(null);
+        }}
+        title={sheetTitle}
+      >
         {open === "agents"
           ? facts.agents.map((agent) => (
               <Pressable
@@ -512,10 +527,23 @@ export function ChatPills({
           </View>
         ) : null}
         {open === "scheduled" ? <View style={styles.sheetBody}>{scheduledRows}</View> : null}
-        {open === "knowledge" && knowledge ? (
-          <Text selectable style={styles.knowledgeLocation}>
-            {knowledge}
-          </Text>
+        {open === "knowledge" && knowledge && knowledgeModel && knowledgePage ? (
+          <KnowledgeBasePageView
+            model={knowledgeModel}
+            onDone={() => setKnowledgePage(null)}
+            onPage={setKnowledgePage}
+            page={knowledgePage}
+          />
+        ) : open === "knowledge" && knowledge ? (
+          <View style={styles.sheetBody}>
+            <Text style={styles.knowledgeWhat}>{copy.phone.knowledgeBase.whatItIs}</Text>
+            <Text selectable style={styles.knowledgeLocation}>
+              {knowledge}
+            </Text>
+            {knowledgeModel ? (
+              <PrimaryButton label={copy.phone.knowledgeBase.change} onPress={() => setKnowledgePage("kinds")} variant="secondary" />
+            ) : null}
+          </View>
         ) : null}
       </BottomSheet>
     </>
@@ -604,6 +632,7 @@ function createStyles(theme: Theme) {
     stepText: { ...typography.meta, color: colors.textMuted, flex: 1 },
     stepDone: { color: colors.textSubtle },
     stepNow: { color: colors.textPrimary },
+    knowledgeWhat: { ...typography.body, color: colors.textDefault },
     knowledgeLocation: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textPrimary, paddingVertical: space.sm },
   });
 }

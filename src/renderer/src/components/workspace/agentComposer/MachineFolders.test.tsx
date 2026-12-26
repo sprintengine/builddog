@@ -155,7 +155,7 @@ test('a name narrows the list, Enter takes the one left, and a half path says wh
   enter(field(view.root))
   assert.equal(view.picks.length, 1, 'nothing is picked from two matches')
   type(field(view.root), 'nothing-there')
-  assert.match(view.root.textContent ?? '', /No matching projects\./u)
+  assert.match(view.root.textContent ?? '', /No projects match/u)
   enter(field(view.root))
   assert.match(
     view.root.querySelector('[role="alert"]')?.textContent ?? '',
@@ -349,7 +349,7 @@ test('an empty field offers the home folder as the way in, and a path lists the 
   type(field(view.root), '~/.')
   assert.deepEqual(browsed(view.root), ['.config'], 'a dot shows the hidden ones')
   type(field(view.root), '~/zzz')
-  assert.match(view.root.textContent ?? '', /No matching folders\./u)
+  assert.match(view.root.textContent ?? '', /No folders match/u)
   assert.deepEqual(disk.asked(), [], 'one ask for the folder, however much is typed in it')
 })
 

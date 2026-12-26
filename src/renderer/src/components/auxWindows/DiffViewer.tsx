@@ -1,3 +1,4 @@
+import { chordLabel } from '../../commands/chordLabel'
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { DiffOnMount } from '@monaco-editor/react'
 import type { DiffEditorHandle } from './diffEditorHandle'
@@ -7,7 +8,6 @@ import { hunkOwnerId, normalizeChangelistPath, type Changelist } from '../../../
 import { basename } from '../../../../shared/paths'
 import {
   CenteredError,
-  CenteredMessage,
   contentAcrossTargetChange,
   DiffBody,
   loadDiffContent,
@@ -60,6 +60,7 @@ import {
   Tooltip,
   UnifiedGlyph,
   roveMenuFocus,
+  LoadingOverlay,
 } from '../ui'
 import { MENU_LIST_CLASS } from '../ui/menuClasses'
 import { FOCUS_RING_INSET_CLASS } from '../ui/tokens'
@@ -465,6 +466,8 @@ export function DiffSourceViewer({
   const currentItem = currentIndex >= 0 ? (items[currentIndex] ?? null) : null
 
   const [content, setContent] = useState<DiffContent>({ state: 'loading' })
+  // Counts the presses of Try again on a file that could not be read.
+  const [readAttempt, setReadAttempt] = useState(0)
   // Viewed marks (diffViewedMarks.ts): working-tree and commit-step files can
   // be ticked off as read; a tour's stops are the agent's, not a review list.
   const viewedEnabled = Boolean(source.viewed) && !tourState.items
@@ -647,6 +650,7 @@ export function DiffSourceViewer({
     (currentItem as BranchDiffItem | null)?.originalRev,
     (currentItem as BranchDiffItem | null)?.modifiedRev,
     currentTurnSpan,
+    readAttempt,
   ])
 
   // Live content. The file LIST re-read when the working tree moved; the open
@@ -1602,12 +1606,7 @@ export function DiffSourceViewer({
             {/* An agent's new tour, waiting: at the front of the band, where a
                 narrow window cannot clip it off. */}
             {tour.offerChip}
-            <Tooltip
-              content={appCopy.auxWindows.diffViewer.previousChange(
-                isMac ? '⇧F7' : appCopy.auxWindows.diffViewer.shiftF7,
-              )}
-              placement="bottom"
-            >
+            <Tooltip content={appCopy.auxWindows.diffViewer.previousChange(chordLabel('Shift+F7'))} placement="bottom">
               <ToolbarButton
                 ariaLabel={appCopy.auxWindows.diffViewer.previousChange2}
                 disabled={noFiles}
@@ -1628,7 +1627,7 @@ export function DiffSourceViewer({
             <ToolbarDivider />
             {/* The FILE steppers, as opposed to the change steppers beside them. */}
             <Tooltip
-              content={appCopy.auxWindows.diffViewer.previousFile(isMac ? '⌘↑' : appCopy.auxWindows.diffViewer.ctrlUp)}
+              content={appCopy.auxWindows.diffViewer.previousFile(chordLabel('Primary+ArrowUp'))}
               placement="bottom"
             >
               <ToolbarButton
@@ -1640,7 +1639,7 @@ export function DiffSourceViewer({
               </ToolbarButton>
             </Tooltip>
             <Tooltip
-              content={appCopy.auxWindows.diffViewer.nextFile(isMac ? '⌘↓' : appCopy.auxWindows.diffViewer.ctrlDown)}
+              content={appCopy.auxWindows.diffViewer.nextFile(chordLabel('Primary+ArrowDown'))}
               placement="bottom"
             >
               <ToolbarButton
@@ -1669,14 +1668,18 @@ export function DiffSourceViewer({
             <SegmentedControl<DiffViewMode>
               iconOnly
               ariaLabel={appCopy.auxWindows.diffViewer.diffView}
-              value={diffView}
+              // What is drawn, which is not always what was picked: see `bodyView`.
+              value={bodyView}
               onChange={setDiffView}
               items={[
                 {
                   value: 'side-by-side',
                   label: appCopy.auxWindows.diffViewer.sideBySide,
                   icon: <SideBySideGlyph />,
-                  tooltip: appCopy.auxWindows.diffViewer.sideBySide,
+                  disabled: !roomForTwoColumns,
+                  tooltip: roomForTwoColumns
+                    ? appCopy.auxWindows.diffViewer.sideBySide
+                    : appCopy.auxWindows.diffViewer.sideBySideNeedsRoom,
                 },
                 {
                   value: 'unified',
@@ -1725,6 +1728,7 @@ export function DiffSourceViewer({
                 checked={boxInclude.checked}
                 indeterminate={boxInclude.indeterminate}
                 onChange={toggleInclude}
+                label={appCopy.auxWindows.diffViewer.inTheCommit}
                 ariaLabel={
                   listStageRef.current.list && filterList
                     ? appCopy.auxWindows.diffViewer.includeSChangesToIn(filterList.name, currentItem.relativePath)
@@ -1735,18 +1739,18 @@ export function DiffSourceViewer({
           ) : null}
           {viewedEnabled && currentItem ? (
             <span className="app-no-drag flex shrink-0 items-center gap-2 px-1 text-meta">
-              <span
-                className="whitespace-nowrap tabular-nums text-[color:var(--text-muted)]"
-                aria-label={appCopy.auxWindows.diffViewer.viewedOf(viewedCount, items.length)}
-              >
-                {viewedCount}/{items.length}
-              </span>
               <Checkbox
                 label={appCopy.auxWindows.diffViewer.viewed}
                 checked={currentViewed}
                 disabled={contentFingerprint === null}
                 onChange={toggleViewed}
               />
+              <span
+                className="whitespace-nowrap tabular-nums text-[color:var(--text-muted)]"
+                aria-label={appCopy.auxWindows.diffViewer.viewedOf(viewedCount, items.length)}
+              >
+                {viewedCount}/{items.length}
+              </span>
             </span>
           ) : null}
           {/* Not a live region: the file steppers already announce every move. */}
@@ -1771,7 +1775,7 @@ export function DiffSourceViewer({
             window took. Whichever failed last is what is shown, and changing
             file clears it. */}
         {bandError ? (
-          <InlineNotice tone="error" className="mx-3 mb-2 shrink-0">
+          <InlineNotice noAction="control-beside" tone="error" className="mx-3 mb-2 shrink-0">
             {bandError}
           </InlineNotice>
         ) : null}
@@ -1802,7 +1806,7 @@ export function DiffSourceViewer({
               <CenteredError message={source.failure} />
             ) : !tour.active && changelists?.pending ? (
               // The lists are one IPC read behind the status snapshot.
-              <CenteredMessage>{appCopy.auxWindows.diffViewer.loadingChangesU2026}</CenteredMessage>
+              <LoadingOverlay label={appCopy.auxWindows.diffViewer.loadingChangesU2026} />
             ) : !tour.active && filteredEmpty ? (
               <EmptyState
                 title={appCopy.auxWindows.diffViewer.noChangesIn(
@@ -1826,6 +1830,7 @@ export function DiffSourceViewer({
                 monacoTheme={monacoTheme}
                 options={editorOptions}
                 stepLoading={Boolean(scopes?.loading)}
+                onRetry={() => setReadAttempt((count) => count + 1)}
               />
             )}
             {/* Renders nothing of its own — only portals into the widget nodes

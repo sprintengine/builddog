@@ -28,6 +28,7 @@
   --bg-selected: var(--brand-card);
   --composer-surface: var(--brand-card);
   --composer-surface-hover: var(--brand-card);
+  --bg-field: var(--brand-card);
   --selection-edge: var(--brand-orange);
   --border-subtle: color-mix(in srgb, var(--brand-ink) 8%, transparent);
   --border-default: color-mix(in srgb, var(--brand-ink) 12%, transparent);
@@ -294,8 +295,21 @@ body:has(> .setup-surface) {
   padding: var(--sem-space-md) var(--sem-space-lg);
 }
 
-.setup-row + .setup-row {
+:is(.setup-row, .setup-row-group) + :is(.setup-row, .setup-row-group) {
   border-top: 1px solid var(--border-default);
+}
+
+/* What a row opens or reports starts under its title, past the glyph. */
+.setup-row-below {
+  padding: 0 var(--sem-space-lg) var(--sem-space-md) calc(var(--sem-space-lg) * 2 + var(--sem-size-control-md));
+}
+
+.setup-row-below:empty {
+  display: none;
+}
+
+.setup-row-below > * + * {
+  margin-top: var(--sem-space-md);
 }
 
 .setup-row-text {
@@ -395,7 +409,6 @@ body:has(> .setup-surface) {
 }
 
 .setup-note {
-  margin: 0;
   color: var(--text-muted);
 }
 
@@ -411,10 +424,6 @@ body:has(> .setup-surface) {
   gap: var(--sem-space-md);
   padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
-}
-
-.setup-hub-tile:first-child {
-  grid-column: span 2;
 }
 
 .setup-hub-summary {

@@ -5,7 +5,8 @@
 // no account and sends nothing anywhere: every reply is made up here.
 //
 // A message gets one short reply that quotes it, and a side question gets the
-// same answer every time. A one-shot call (`-p`, which writes chat titles)
+// same answer every time. `!plan` proposes a plan and waits for its answer, and
+// `!key` reports a session that an API key pays for. A one-shot call (`-p`, which writes chat titles)
 // fails, so a chat keeps the name of its first message.
 'use strict'
 const { randomUUID } = require('node:crypto')
@@ -48,15 +49,37 @@ const controls = {
   }),
 }
 
+const PLAN = `# Keep each token’s start offset
+
+1. Count the characters before each word in \`src/lexer.ts\`.
+2. Add \`start\` to the \`Token\` type.
+3. Test a line that begins with spaces.
+
+Nothing else reads a token yet, so no other file changes.`
+
+function askForPlan(toolUseId) {
+  send({
+    type: 'control_request',
+    request_id: randomUUID(),
+    request: {
+      subtype: 'can_use_tool',
+      tool_name: 'ExitPlanMode',
+      tool_use_id: toolUseId,
+      input: { plan: PLAN },
+    },
+  })
+}
+
 function reply(content) {
   const said = typeof content === 'string' ? content : content.map((block) => block.text ?? '').join('\n')
+  const command = said.trim().split(/\s/u)[0]
   const text = `Stand-in agent (no real model): you said "${said.trim()}".`
   const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
   send({
     type: 'system',
     subtype: 'init',
     uuid: randomUUID(),
-    apiKeySource: 'none',
+    apiKeySource: command === '!key' ? 'ANTHROPIC_API_KEY' : 'none',
     claude_code_version: '99.0.0',
     cwd: process.cwd(),
     tools: [],
@@ -68,6 +91,8 @@ function reply(content) {
     skills: [],
     plugins: [],
   })
+  const plans = command === '!plan'
+  const toolUseId = `toolu_${randomUUID()}`
   send({
     type: 'assistant',
     uuid: randomUUID(),
@@ -77,12 +102,16 @@ function reply(content) {
       type: 'message',
       role: 'assistant',
       model: 'default',
-      content: [{ type: 'text', text }],
-      stop_reason: 'end_turn',
+      content: plans
+        ? [{ type: 'tool_use', id: toolUseId, name: 'ExitPlanMode', input: { plan: PLAN } }]
+        : [{ type: 'text', text }],
+      stop_reason: plans ? 'tool_use' : 'end_turn',
       stop_sequence: null,
       usage,
     },
   })
+  // The turn stays open until the plan is answered, or Stop ends it.
+  if (plans) return askForPlan(toolUseId)
   send({
     type: 'result',
     subtype: 'success',

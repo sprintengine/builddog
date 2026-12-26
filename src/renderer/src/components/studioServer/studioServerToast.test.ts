@@ -77,7 +77,7 @@ test('a crash shows one error toast that stays, with Retry and Open log, and goe
   assert.equal(toast.description, "Restarting it. Chats can't run until it's back.")
   assert.deepEqual(
     toast.actions?.map((action) => action.label),
-    ['Retry', 'Open log'],
+    ['Try again', 'Open log'],
   )
   for (const action of toast.actions ?? []) action.run()
   assert.deepEqual(run.pressed, ['retry', 'open-log'])

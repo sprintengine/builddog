@@ -8,6 +8,7 @@ import { Meter } from '../../../ui/Meter'
 import { Tooltip } from '../../../ui/Tooltip'
 import { WorkingMark } from '../../../ui/WorkingMark'
 import { LiveElapsed, formatElapsedMs } from '../liveElapsed'
+import { ThisComputersClock } from '../../../../studio/serverClock'
 import type { DictationSession } from './dictationSession'
 import type { DictationBinding, DictationSendAction } from './useDictation'
 
@@ -51,7 +52,11 @@ export function DictationButton({
             aria-label={words.stopAndPutTheTextIn}
             data-dictation="recording"
             glyph={<VoiceLevel session={session} />}
-            label={<LiveElapsed startedAt={snapshot.startedAt ?? Date.now()} />}
+            label={
+              <ThisComputersClock>
+                <LiveElapsed startedAt={snapshot.startedAt ?? Date.now()} />
+              </ThisComputersClock>
+            }
             onMouseDown={keepFocus}
             onClick={dictation.press}
           />

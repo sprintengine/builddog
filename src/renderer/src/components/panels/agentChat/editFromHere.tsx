@@ -64,7 +64,7 @@ function EditFromHereButton({ entry, running, canRestoreFiles, onRestoreDraft, c
           : copy.panels.agentChat.editFromHere.goBackToBeforeThis
       }
     >
-      <span className={className}>
+      <span className={className} data-message-action="">
         <GhostButton
           size="inline"
           disabled={running || edit.pending}

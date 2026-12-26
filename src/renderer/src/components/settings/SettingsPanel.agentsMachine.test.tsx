@@ -11,7 +11,7 @@ import { adoptExtensionsDouble } from '../../studio/extensions.double'
 vi.mock('../../studio/extensions', () => import('../../studio/extensions.double'))
 adoptExtensionsDouble(() => (window as unknown as { api?: object }).api)
 
-// Settings ▸ Agents' machine switcher and Settings ▸ Machines' link into it,
+// Settings › Agents' machine switcher and Settings › Machines' link into it,
 // wired together through the panel itself. Every IPC the panel reaches for on
 // mount answers "nothing" unless a test names it: a subscription returns its
 // unsubscribe, anything else a promise of undefined.

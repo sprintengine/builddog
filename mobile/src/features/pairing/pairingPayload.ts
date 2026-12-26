@@ -56,6 +56,19 @@ export function parsePairingPayload(payload: string): PairingParseResult {
   return parseTailnetUrlPayload(url);
 }
 
+/**
+ * Why what is in the link field cannot be paired with, or null while there is
+ * nothing to say: it is empty, it is good, or it is the start of a pairing link
+ * still being typed. Said without a tap, because a link that does not read also
+ * turns the button off, and a dead button does not say why.
+ */
+export function pairingLinkProblem(input: string): string | null {
+  const typed = input.trim();
+  if (!typed || `${TAILNET_PAIRING_SCHEME}//`.startsWith(typed.toLowerCase())) return null;
+  const parsed = parsePairingPayload(typed);
+  return parsed.ok ? null : parsed.message;
+}
+
 const NOT_A_PAIRING_LINK =
   copy.phone.pairing.pairingPayload.thatIsNotABuildDog;
 

@@ -91,5 +91,10 @@ test('keybindings', async () => {
   assert.equal(isModifierTapChord('g i'), false)
   assert.equal(isModifierTapChord('Primary+K'), false)
 
+  // A chord somebody records with the key a Mac calls Command.
+  assert.equal(renderKeybinding('Meta+K', 'darwin'), '⌘K')
+  assert.equal(renderKeybinding('Meta+K', 'windows'), 'Win+K')
+  assert.equal(renderKeybinding('Meta+K', 'linux'), 'Super+K')
+
   console.log('keybinding tests passed')
 })

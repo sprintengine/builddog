@@ -1,5 +1,8 @@
+import { hostPlatform } from '../../clientCapabilities'
+import { revealLabel } from '../../utils/revealLabel'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { EMPTY_CHAT_TEMPLATE } from '../../../../shared/layouts/templates'
+import { Disclosure } from '../ui/Disclosure'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { windowOfWorkspace } from '../../store/windowChatViews'
 import type { WorktreeEntry as StoredWorktreeEntry } from '../../../../shared/workspace'
@@ -30,9 +33,9 @@ import {
   OverflowMenu,
   PrimaryButton,
   Select,
-  Spinner,
   type LifecycleState,
   type SelectItem,
+  LoadingLine,
 } from '../ui'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { openTerminal } from '../../studio/terminals'
@@ -88,8 +91,14 @@ const terminalRows = 30
 
 function branchLabel(row: WorktreeRow): string {
   if (row.branch) return row.branch
-  if (row.head) return row.head.slice(0, 8)
-  return 'detached'
+  return appCopy.worktree.worktreeManager.noBranch(row.head?.slice(0, 8) ?? null)
+}
+
+// A worktree kept ready for the next chat is on no branch: its commit would say nothing to anyone.
+function rowLabel(row: WorktreeRow, slot: WorktreePoolSlotView | null): string {
+  return slot?.state === 'idle' && !row.branch
+    ? appCopy.worktree.worktreeManager.spareWorktree(slot.id)
+    : branchLabel(row)
 }
 
 // Status is earned: only the exceptional, action-needing states carry a glyph.
@@ -214,7 +223,12 @@ export default function WorktreeManager({
   const [message, setMessage] = useState<WorktreeMessage | null>(null)
   const [creating, setCreating] = useState(false)
   const [worktreeName, setWorktreeName] = useState('')
-  const [branchName, setBranchName] = useState('')
+  // The branch follows the name until someone types a branch of their own.
+  const [ownBranchName, setBranchName] = useState<string | null>(null)
+  const slug = slugifyWorktreeName(worktreeName)
+  const branchName = ownBranchName ?? (slug ? `builddog/${slug}` : '')
+  // Set when Create was pressed with something missing.
+  const [asked, setAsked] = useState(false)
   const [baseRef, setBaseRef] = useState(currentBranch ?? 'HEAD')
   const [copyIncludedFiles, setCopyIncludedFiles] = useState(true)
 
@@ -232,15 +246,6 @@ export default function WorktreeManager({
   useEffect(() => {
     if (!baseRef || baseRef === 'HEAD') setBaseRef(currentBranch ?? 'HEAD')
   }, [baseRef, currentBranch])
-
-  useEffect(() => {
-    const slug = slugifyWorktreeName(worktreeName)
-    if (!slug) {
-      setBranchName('')
-      return
-    }
-    setBranchName(`builddog/${slug}`)
-  }, [worktreeName])
 
   const refreshWorktrees = useCallback(async () => {
     setLoading(true)
@@ -377,13 +382,17 @@ export default function WorktreeManager({
     }
   }
 
+  const closeForm = () => {
+    setWorktreeName('')
+    setBranchName(null)
+    setAsked(false)
+    setCreating(false)
+  }
+
   const handleCreate = async () => {
-    const slug = slugifyWorktreeName(worktreeName)
     const branch = branchName.trim()
-    if (!slug || !branch) {
-      setMessage({ tone: 'error', text: appCopy.worktree.worktreeManager.enterAWorktreeNameAnd })
-      return
-    }
+    setAsked(true)
+    if (!slug || !branch) return
 
     await runWorktreeAction(appCopy.worktree.worktreeManager.creatingWorktree, async () => {
       const destinationPath = pathJoin(containerPath, slug)
@@ -409,9 +418,7 @@ export default function WorktreeManager({
         createdAt: now,
         updatedAt: now,
       })
-      setWorktreeName('')
-      setBranchName('')
-      setCreating(false)
+      closeForm()
       await refreshWorktrees()
       await onChanged()
     })
@@ -645,7 +652,18 @@ export default function WorktreeManager({
 
   const formDisabled = Boolean(busy) || loading
   const onlyMain = rows.length === 1 && rows[0].isMain
-  const canCreate = !formDisabled && Boolean(worktreeName.trim()) && Boolean(branchName.trim())
+  // Under the form while it is open, so that what went wrong stands beside what was typed.
+  const notice = !message ? null : message.tone === 'error' ? (
+    <InlineNotice noAction="control-beside" tone="error" className="mt-2 [overflow-wrap:anywhere]">
+      {message.text}
+    </InlineNotice>
+  ) : (
+    // Success and neutral outcomes are copy, not notices: the notice
+    // vocabulary has no info or success tone (ui/InlineNotice).
+    <p role="status" className="mt-2 px-1 text-meta text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
+      {message.text}
+    </p>
+  )
 
   return (
     <section className="min-h-0">
@@ -659,11 +677,11 @@ export default function WorktreeManager({
         <div className="flex shrink-0 items-center gap-1">
           <GhostButton
             size="xs"
-            onClick={() => setCreating((current) => !current)}
+            onClick={() => (creating ? closeForm() : setCreating(true))}
             disabled={formDisabled}
             aria-expanded={creating}
           >
-            {creating ? appCopy.worktree.worktreeManager.cancel : appCopy.worktree.worktreeManager.newWorktree}
+            {appCopy.worktree.worktreeManager.newWorktree}
           </GhostButton>
           <OverflowMenu
             ariaLabel={appCopy.worktree.worktreeManager.worktreeListActions}
@@ -691,9 +709,13 @@ export default function WorktreeManager({
         </div>
       </div>
 
-      {creating ? (
+      <Disclosure open={creating}>
         <div className="mb-3 space-y-3 rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] p-3">
-          <Field label={appCopy.worktree.worktreeManager.name} htmlFor="worktree-name">
+          <Field
+            label={appCopy.worktree.worktreeManager.name}
+            htmlFor="worktree-name"
+            error={asked && !slug ? appCopy.worktree.worktreeManager.giveItAName : undefined}
+          >
             <Input
               value={worktreeName}
               onChange={(event) => setWorktreeName(event.target.value)}
@@ -702,7 +724,13 @@ export default function WorktreeManager({
               className="min-w-0"
             />
           </Field>
-          <Field label={appCopy.worktree.worktreeManager.branch} htmlFor="worktree-branch">
+          <Field
+            label={appCopy.worktree.worktreeManager.branch}
+            htmlFor="worktree-branch"
+            error={
+              asked && slug && !branchName.trim() ? appCopy.worktree.worktreeManager.giveTheBranchAName : undefined
+            }
+          >
             <Input
               value={branchName}
               onChange={(event) => setBranchName(event.target.value)}
@@ -725,29 +753,37 @@ export default function WorktreeManager({
               className="w-full"
             />
           </div>
-          <Checkbox
-            checked={copyIncludedFiles}
-            onChange={setCopyIncludedFiles}
-            disabled={formDisabled}
-            label={appCopy.worktree.worktreeManager.copyWorktreeincludeFiles}
-            className="w-fit"
-          />
+          <div>
+            <Checkbox
+              checked={copyIncludedFiles}
+              onChange={setCopyIncludedFiles}
+              disabled={formDisabled}
+              label={appCopy.worktree.worktreeManager.copyWorktreeincludeFiles}
+              ariaDescribedBy="worktree-include-hint"
+              className="w-fit"
+            />
+            <p id="worktree-include-hint" className="mt-1 text-micro text-[color:var(--text-subtle)]">
+              {appCopy.worktree.worktreeManager.copyWorktreeincludeHint}
+            </p>
+          </div>
           <div className="flex items-center justify-end gap-1.5 pt-0.5">
-            <GhostButton onClick={() => setCreating(false)} disabled={formDisabled}>
+            <GhostButton onClick={closeForm} disabled={formDisabled}>
               {appCopy.worktree.worktreeManager.cancel}
             </GhostButton>
-            <PrimaryButton onClick={() => void handleCreate()} disabled={!canCreate}>
+            <PrimaryButton
+              onClick={() => void handleCreate()}
+              busy={busy === appCopy.worktree.worktreeManager.creatingWorktree}
+              disabled={loading}
+            >
               {appCopy.worktree.worktreeManager.createWorktree}
             </PrimaryButton>
           </div>
+          {message?.tone === 'error' ? notice : null}
         </div>
-      ) : null}
+      </Disclosure>
 
       {loading ? (
-        <div className="flex items-center gap-2 px-1 py-3 text-micro text-[color:var(--text-subtle)]">
-          <Spinner size={14} label={appCopy.worktree.worktreeManager.loadingWorktrees} />
-          {appCopy.worktree.worktreeManager.loadingWorktrees2}
-        </div>
+        <LoadingLine label={appCopy.worktree.worktreeManager.loadingWorktrees2} />
       ) : rows.length === 0 ? (
         <EmptyState density="list" title={appCopy.worktree.worktreeManager.noWorktreesReportedByGit} />
       ) : (
@@ -820,7 +856,7 @@ export default function WorktreeManager({
                     }`}
                     title={row.path}
                   >
-                    {branchLabel(row)}
+                    {rowLabel(row, poolSlot)}
                   </div>
                   {meta ? (
                     <div className="truncate text-micro text-[color:var(--text-subtle)]" title={reason}>
@@ -830,11 +866,11 @@ export default function WorktreeManager({
                 </div>
                 <span className="shrink-0 opacity-60 transition-opacity group-hover/wt:opacity-100 focus-within:opacity-100">
                   <OverflowMenu
-                    ariaLabel={appCopy.worktree.worktreeManager.actionsForWorktree(branchLabel(row))}
+                    ariaLabel={appCopy.worktree.worktreeManager.actionsForWorktree(rowLabel(row, poolSlot))}
                     items={[
                       {
                         id: 'reveal',
-                        label: appCopy.worktree.worktreeManager.revealInFileManager,
+                        label: revealLabel(hostPlatform()),
                         onSelect: () => void handleReveal(row),
                         disabled: formDisabled || !canUsePath,
                       },
@@ -863,7 +899,9 @@ export default function WorktreeManager({
                         : []),
                       {
                         id: 'remove',
-                        label: appCopy.worktree.worktreeManager.removeWorktree,
+                        label: row.isMain
+                          ? appCopy.worktree.worktreeManager.mainCannotBeRemoved
+                          : appCopy.worktree.worktreeManager.removeWorktree,
                         destructive: true,
                         onSelect: () => void handleRemove(row),
                         disabled: formDisabled || !canRemove,
@@ -884,19 +922,7 @@ export default function WorktreeManager({
         </p>
       ) : null}
 
-      {message ? (
-        message.tone === 'error' ? (
-          <InlineNotice tone="error" className="mt-2 [overflow-wrap:anywhere]">
-            {message.text}
-          </InlineNotice>
-        ) : (
-          // Success and neutral outcomes are copy, not notices: the notice
-          // vocabulary has no info or success tone (ui/InlineNotice).
-          <p role="status" className="mt-2 px-1 text-meta text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
-            {message.text}
-          </p>
-        )
-      ) : null}
+      {creating && message?.tone === 'error' ? null : notice}
     </section>
   )
 }

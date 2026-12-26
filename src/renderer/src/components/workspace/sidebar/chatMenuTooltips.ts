@@ -13,6 +13,7 @@
 // a paragraph (owner ruling 2026-11-15). The two menus become one when this
 // computer's chats are read from its own Studio like any other environment's.
 
+import { fileManagerName } from '../../../../../shared/file-manager'
 import type { HighlightColor } from '../../../../../shared/workspace'
 import { getHighlightSwatch } from '../../../utils/highlight'
 import { hostPlatform } from '../../../clientCapabilities'
@@ -43,15 +44,6 @@ function markKept(where: ChatMenuPlace): string | null | undefined {
   return where.marks ? where.machineName : null
 }
 
-function fileManager(): string {
-  const platform = hostPlatform()
-  // not-copy: the name of the macOS file manager, which stays as Apple spells it.
-  if (platform === 'darwin') return 'Finder'
-  // not-copy: the name of the Windows file manager, which stays as Microsoft spells it.
-  if (platform === 'win32') return 'Explorer'
-  return words.yourFileManager
-}
-
 export const chatMenuTooltips = {
   open: (where: ChatMenuPlace = LOCAL) =>
     where.kind === 'local' ? words.openThisChat : words.followHere(where.machineName),
@@ -65,7 +57,7 @@ export const chatMenuTooltips = {
       : where.kind === 'environment'
         ? words.newChatInThisProjectOn(where.machineName)
         : words.newChatInThisProject,
-  reveal: () => words.showFolderIn(fileManager()),
+  reveal: () => words.showFolderIn(fileManagerName(hostPlatform())),
   /** Why Reveal folder is off: the folder is on another machine, or gone. */
   revealUnavailable: (where: ChatMenuPlace) =>
     where.kind === 'environment' ? words.folderIsOn(where.machineName) : words.folderNoLongerExists,
@@ -88,8 +80,7 @@ export const chatMenuTooltips = {
       : where.kind === 'environment'
         ? words.fileUnderAnotherProjectOn(where.machineName)
         : words.fileUnderAnotherProject,
-  continueOnAnotherMachine: (possible: boolean) =>
-    possible ? words.continueOnAnotherMachine : words.noOtherMachineHasIt,
+  continueOnAnotherMachine: () => words.continueOnAnotherMachine,
   continueOn: (machineName: string) => words.continueOn(machineName),
   moveTo: (project: string) => words.moveTo(project),
   movedAlready: () => words.itIsInThisProject,
@@ -103,8 +94,7 @@ export const chatMenuTooltips = {
   // Studio's own compaction before a cache expires (conversation-auto-compact.ts):
   // idle, Claude only, at least 100k tokens, a minute or five before expiry.
   // A chat left to the default follows Settings ▸ Agents until switched here.
-  autoCompact: (claude: boolean, byDefault = false) =>
-    claude ? words.compactWhileIdle(byDefault) : words.claudeChatsOnly,
+  autoCompact: (byDefault = false) => words.compactWhileIdle(byDefault),
   highlight: (color: HighlightColor | null, where: ChatMenuPlace = LOCAL) =>
     words.highlight(color === null ? null : getHighlightSwatch(color).label, markKept(where)),
   typeAction: (label: string) => label,

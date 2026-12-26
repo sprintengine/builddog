@@ -37,6 +37,8 @@ test("the desktop's list has taken a message when one entry carries its words as
   assert.equal(heldByDesktop(held, "draft the phone side"), true);
   assert.equal(heldByDesktop(held, " check the gateway \n"), true);
   assert.equal(heldByDesktop(held, "draft the phone"), false);
+  const code = { id: "code", text: "  if (a) {\n    b()\n  }", createdAt: 3 };
+  assert.equal(heldByDesktop([code], "\n  if (a) {\n    b()\n  }\n"), true, "pasted code, held with its indentation");
   assert.equal(heldByDesktop([], "anything"), false);
 });
 
@@ -164,7 +166,7 @@ test("a carried message goes without asking only while it is young, and one with
 
 test("a sent message says whether it waits on a turn, and one not sent says when it was written", () => {
   assert.equal(pendingLine({}, T0), "Waiting to send…");
-  assert.equal(pendingLine({ waiting: true }, T0), "Waiting for the agent's turn to end");
+  assert.equal(pendingLine({ waiting: true }, T0), "Waiting for the agent’s turn to end");
   assert.equal(pendingLine({ stale: true, queuedAt: T0 - 23 * HOUR }, T0), "Not sent · written 23h ago");
   assert.equal(pendingLine({ stale: true, waiting: true }, T0), "Not sent");
 });

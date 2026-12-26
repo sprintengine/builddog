@@ -1,7 +1,11 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
 import type { GitCommandResult, GitRepoOperation, GitResetMode } from './git'
 import { gitPushTarget, originDefaultBranch } from './git-push-target'
-import { getGitBranches } from './git-read-models'
-import { gitRefusal, runGitCommand } from './git-utils'
+import { getGitBranches, gitRemotes, NOT_ON_A_REMOTE } from './git-read-models'
+import { explainCommitFailure, explainRemoteFailure } from './git-remote-failure'
+import { gitRefusal, runGitCommand, toFilesystemPath } from './git-utils'
 import { readBranchName } from './git-branch-span'
 import { copy } from '../shared/copy'
 
@@ -47,10 +51,25 @@ export async function commitGitChanges(repoRoot: string, message: string): Promi
     return gitRefusal(copy.main.gitBranchActions.enterACommitMessage)
   }
 
-  return runGitCommand(repoRoot, ['commit', '-m', trimmedMessage])
+  return explainCommitFailure(await runGitCommand(repoRoot, ['commit', '-m', trimmedMessage]))
 }
 
-export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult> {
+/**
+ * How a person's Stop reaches a push, fetch or pull. The signal ends git while
+ * it talks to the remote; from the moment `writingFiles` is set, a pull is
+ * changing the working tree and is let finish.
+ */
+export type GitActionStop = { signal: AbortSignal; writingFiles: boolean }
+
+const NEVER_STOPPED: GitActionStop = { signal: new AbortController().signal, writingFiles: false }
+
+export async function pushGitBranch(repoRoot: string, stop: GitActionStop = NEVER_STOPPED): Promise<GitCommandResult> {
+  // Without arguments a push goes where the branch pulls from; the others go to the branch's own name.
+  const push = async (args: string[], pushedCommitCount: number): Promise<GitCommandResult> => {
+    const result = await runGitCommand(repoRoot, ['push', ...args], undefined, { signal: stop.signal })
+    if (result.stopped) return { ...result, message: copy.main.gitBranchActions.pushStopped }
+    return result.ok ? { ...result, pushedCommitCount } : explainRemoteFailure('push', result, args.length === 0)
+  }
   const branchSnapshot = await getGitBranches(repoRoot)
   const currentBranch = branchSnapshot.current
 
@@ -58,12 +77,12 @@ export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult>
     return gitRefusal(copy.main.gitBranchActions.cannotPushWhileHEADIs)
   }
 
+  const out = async (cwd: string, args: string[]) => {
+    const result = await runGitCommand(cwd, args)
+    return result.ok ? result.stdout.trim() : null
+  }
   const branch = branchSnapshot.branches.find((candidate) => candidate.current)
   if (branch?.upstream) {
-    const out = async (cwd: string, args: string[]) => {
-      const result = await runGitCommand(cwd, args)
-      return result.ok ? result.stdout.trim() : null
-    }
     const [merge, pushDefault, originHead] = await Promise.all([
       out(repoRoot, ['config', '--get', `branch.${currentBranch}.merge`]),
       out(repoRoot, ['config', '--get', 'push.default']),
@@ -89,32 +108,49 @@ export async function pushGitBranch(repoRoot: string): Promise<GitCommandResult>
         const pushedCommitCount = await countCommitsToPush(repoRoot, counted)
         // `--` so the remote, read from the repository's config, is never
         // taken for an option, whatever slipped past the push target's check.
-        const result = await runGitCommand(repoRoot, [
-          'push',
-          ...(target.setUpstream ? ['-u'] : []),
-          '--',
-          target.remote,
-          `HEAD:refs/heads/${currentBranch}`,
-        ])
-        return result.ok ? { ...result, pushedCommitCount } : result
+        return push(
+          [...(target.setUpstream ? ['-u'] : []), '--', target.remote, `HEAD:refs/heads/${currentBranch}`],
+          pushedCommitCount,
+        )
       }
     }
-    const pushedCommitCount = await countCommitsToPush(repoRoot, branch.upstream)
-    const result = await runGitCommand(repoRoot, ['push'])
-    return result.ok ? { ...result, pushedCommitCount } : result
+    return push([], await countCommitsToPush(repoRoot, branch.upstream))
   }
 
-  return gitRefusal(copy.main.gitBranchActions.branchHasNoUpstreamSet(currentBranch))
+  // A branch that was never pushed goes out under its own name and tracks it
+  // from then on. Every new branch starts here, so it is no reason to stop.
+  const remotes = await gitRemotes(repoRoot)
+  if (remotes.length === 0) return gitRefusal(copy.main.gitRemoteFailure.noRemote)
+  const target = await gitPushTarget(out, repoRoot, currentBranch, null)
+  if (!target.ok) return gitRefusal(target.message)
+  let remote = target.remote
+  if (remote === 'origin' && !remotes.includes('origin')) {
+    const only = remotes.length === 1 ? remotes[0] : undefined
+    if (!only) return gitRefusal(copy.main.gitBranchActions.chooseARemoteToPushTo(currentBranch, remotes))
+    remote = only
+  }
+  // `--` for the same reason as above.
+  return push(
+    [...(target.setUpstream ? ['-u'] : []), '--', remote, `HEAD:refs/heads/${currentBranch}`],
+    await countCommits(repoRoot, NOT_ON_A_REMOTE),
+  )
 }
 
-async function countCommitsToPush(repoRoot: string, upstream: string): Promise<number> {
-  const result = await runGitCommand(repoRoot, ['rev-list', '--count', `${upstream}..HEAD`])
+const countCommitsToPush = (repoRoot: string, upstream: string) => countCommits(repoRoot, [`${upstream}..HEAD`])
+
+async function countCommits(repoRoot: string, range: readonly string[]): Promise<number> {
+  const result = await runGitCommand(repoRoot, ['rev-list', '--count', ...range])
   if (!result.ok) return 0
   return Number.parseInt(result.stdout.trim(), 10) || 0
 }
 
-export async function fetchGitRemotes(repoRoot: string): Promise<GitCommandResult> {
-  return runGitCommand(repoRoot, ['fetch', '--prune'])
+export async function fetchGitRemotes(
+  repoRoot: string,
+  stop: GitActionStop = NEVER_STOPPED,
+): Promise<GitCommandResult> {
+  const result = await runGitCommand(repoRoot, ['fetch', '--prune'], undefined, { signal: stop.signal })
+  if (result.stopped) return { ...result, message: copy.main.gitBranchActions.fetchStopped }
+  return explainRemoteFailure('fetch', result)
 }
 
 function appendGitCommandOutput(parts: string[], label: string, result: GitCommandResult): void {
@@ -122,15 +158,73 @@ function appendGitCommandOutput(parts: string[], label: string, result: GitComma
   if (output) parts.push(`${label}:\n${output}`)
 }
 
-export async function pullGitBranchWithStash(repoRoot: string): Promise<GitCommandResult> {
+/**
+ * Whether the upstream holds what the fetch just made brought for this branch.
+ * It does not when the remote has deleted the branch, or when the repository
+ * keeps no copy of it, and `git pull` has the words or the way for those.
+ * `FETCH_HEAD` alone cannot be merged: every fetch in this repository writes
+ * the same file, so another chat's can put another branch there meanwhile.
+ */
+async function upstreamWasFetched(repoRoot: string): Promise<boolean> {
+  const [upstream, at] = await Promise.all([
+    runGitCommand(repoRoot, ['rev-parse', '--verify', '--quiet', '@{upstream}^{commit}']),
+    runGitCommand(repoRoot, ['rev-parse', '--git-path', 'FETCH_HEAD']),
+  ])
+  if (!upstream.ok || !at.ok) return false
+  try {
+    const listed = await readFile(toFilesystemPath(resolve(repoRoot, at.stdout.trim())), 'utf8')
+    // A line is a commit, whether it is to be merged, and where it came from.
+    const toMerge = listed.split('\n').filter((line) => line.trim() && !line.includes('\tnot-for-merge\t'))
+    return toMerge.length === 1 && toMerge[0]?.split('\t')[0] === upstream.stdout.trim()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether the person set git to keep submodules in step. `git pull` then moves
+ * them to the commits that it took in, and `git merge` leaves them behind,
+ * where committing everything would move them back for everyone.
+ */
+async function wantsSubmodules(repoRoot: string): Promise<boolean> {
+  const set = await runGitCommand(repoRoot, ['config', '--type=bool', '--get', 'submodule.recurse'])
+  return set.ok && set.stdout.trim() === 'true'
+}
+
+/**
+ * What `git pull` does, in its two halves. The fetch, which can fail or hang,
+ * comes first and touches no file, so it can be stopped, and the person's
+ * uncommitted changes are only put aside once there is something to take in.
+ * They are put back whether or not the merge then goes through, unless it
+ * stopped on conflicts: the files are the merge's until it is resolved.
+ */
+export async function pullGitBranchWithStash(
+  repoRoot: string,
+  stop: GitActionStop = NEVER_STOPPED,
+): Promise<GitCommandResult> {
+  const outputs: string[] = []
+  const stopped = (result: GitCommandResult): GitCommandResult => ({
+    ...result,
+    ok: false,
+    stopped: true,
+    message: copy.main.gitBranchActions.pullStopped,
+  })
+
+  const fetchResult = await runGitCommand(repoRoot, ['fetch'], undefined, { signal: stop.signal })
+  appendGitCommandOutput(outputs, 'fetch', fetchResult)
+  if (stop.signal.aborted) return stopped(fetchResult)
+  if (!fetchResult.ok) return explainRemoteFailure('pull', fetchResult)
+
+  const mergeArgs = (await upstreamWasFetched(repoRoot))
+    ? ['merge', '--ff', '--no-edit', '@{upstream}']
+    : ['pull', '--no-rebase', '--ff', '--no-edit']
   const statusResult = await runGitCommand(repoRoot, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
   if (!statusResult.ok) return statusResult
+  if (stop.signal.aborted) return stopped(fetchResult)
+  stop.writingFiles = true
 
-  const hasLocalChanges = statusResult.stdout.length > 0
-  const outputs: string[] = []
   let stashCreated = false
-
-  if (hasLocalChanges) {
+  if (statusResult.stdout.length > 0) {
     const stashResult = await runGitCommand(repoRoot, [
       'stash',
       'push',
@@ -143,44 +237,44 @@ export async function pullGitBranchWithStash(repoRoot: string): Promise<GitComma
     stashCreated = !/No local changes to save/i.test(`${stashResult.stdout}\n${stashResult.stderr}`)
   }
 
-  const pullResult = await runGitCommand(repoRoot, ['pull', '--no-rebase', '--ff', '--no-edit'])
+  const mergeResult = await explainConflictStop(repoRoot, 'merge', await runGitCommand(repoRoot, mergeArgs))
+  const pullResult =
+    mergeResult.ok && mergeArgs[0] === 'merge' && (await wantsSubmodules(repoRoot))
+      ? await runGitCommand(repoRoot, ['submodule', 'update', '--recursive', '--checkout'])
+      : mergeResult
   appendGitCommandOutput(outputs, 'pull', pullResult)
-  if (!pullResult.ok) {
+  if (pullResult.stoppedOnConflicts) {
     return {
       ...pullResult,
       stdout: outputs.join('\n\n'),
       message: stashCreated
-        ? copy.main.gitBranchActions.pullFailedChangesStashed(pullResult.message)
+        ? copy.main.gitBranchActions.pullStoppedOnConflictsChangesStashed(pullResult.message)
         : pullResult.message,
     }
   }
 
-  if (!stashCreated) {
+  const popResult = stashCreated ? await runGitCommand(repoRoot, ['stash', 'pop']) : null
+  // not-copy: The label is the git command that ran.
+  if (popResult) appendGitCommandOutput(outputs, 'stash pop', popResult)
+  const stdout = outputs.join('\n\n')
+
+  if (!pullResult.ok) {
     return {
       ...pullResult,
-      stdout: outputs.join('\n\n') || pullResult.stdout,
+      stdout,
+      message:
+        popResult?.ok === false
+          ? copy.main.gitBranchActions.pullFailedChangesStashed(pullResult.message)
+          : pullResult.message,
     }
   }
-
-  const popResult = await runGitCommand(repoRoot, ['stash', 'pop'])
-  // not-copy: The label is the git command that ran.
-  appendGitCommandOutput(outputs, 'stash pop', popResult)
-  if (!popResult.ok) {
-    return {
-      ...popResult,
-      stdout: outputs.join('\n\n'),
-      message: copy.main.gitBranchActions.stashReapplyDidNotFinish(popResult.message),
-    }
+  if (popResult?.ok === false) {
+    return { ...popResult, stdout, message: copy.main.gitBranchActions.stashReapplyDidNotFinish(popResult.message) }
   }
-
-  return {
-    ...popResult,
-    stdout: outputs.join('\n\n'),
-    message: null,
-  }
+  return { ...pullResult, stdout: stdout || pullResult.stdout, message: null }
 }
 
-export async function switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult> {
+export async function switchGitBranch(repoRoot: string, branchName: string, create = false): Promise<GitCommandResult> {
   const trimmedBranch = branchName.trim()
   if (!trimmedBranch) {
     return gitRefusal(copy.main.gitBranchActions.chooseABranch)
@@ -190,7 +284,9 @@ export async function switchGitBranch(repoRoot: string, branchName: string): Pro
   const invalid = validateRefName(trimmedBranch, 'branch')
   if (invalid) return invalid
 
-  return runGitCommand(repoRoot, ['switch', trimmedBranch])
+  // `--no-track`: a new branch follows nothing until it is pushed, whatever
+  // `branch.autoSetupMerge` says, so its first push goes to its own name.
+  return runGitCommand(repoRoot, ['switch', ...(create ? ['--no-track', '-c'] : []), trimmedBranch])
 }
 
 const COMMIT_HASH_PATTERN = /^[0-9a-f]{7,40}$/i
@@ -377,7 +473,12 @@ export async function continueGitOperation(repoRoot: string, operation: GitRepoO
   if (!GIT_OPERATIONS.includes(operation)) {
     return gitRefusal(copy.main.gitBranchActions.noContinuableOperation)
   }
-  return runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV)
+  // A rebase of several commits stops again at the next one that conflicts.
+  return explainConflictStop(
+    repoRoot,
+    operation,
+    await runGitCommand(repoRoot, [operation, '--continue'], NO_EDITOR_ENV),
+  )
 }
 
 export async function abortGitOperation(repoRoot: string, operation: GitRepoOperation): Promise<GitCommandResult> {

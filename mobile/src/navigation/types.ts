@@ -1,7 +1,7 @@
 import type { DoorToOpen } from "../features/doors/machineDoors";
 
 // The gate carries Settings' whole stack too: a phone whose only desktop went
-// offline still needs the desktop screen's diagnostics and its Forget button,
+// offline still needs the desktop screen's diagnostics and its Remove button,
 // which is the one place that gets it un-stuck.
 export type GateStackParamList = {
   Welcome: undefined;

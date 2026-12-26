@@ -218,3 +218,22 @@ test('Esc returns the keyboard to where it was when the bar opened', async () =>
   await act(async () => find!.close())
   expect(focusFallback).toHaveBeenCalledTimes(1)
 })
+
+test('Primary+G steps from anywhere in the chat, only while the bar is open and never with Shift', async () => {
+  await mount(rows)
+  const next = { key: 'g', code: 'KeyG', ctrlKey: true }
+  expect(find!.takeKey(next)).toBe(false)
+  await act(async () => find!.openFind())
+  await act(async () => find!.setQuery('deploy'))
+  await advance(120)
+  expect(find!.status).toBe('1 of 5')
+  let took = false
+  await act(async () => {
+    took = find!.takeKey(next)
+  })
+  expect(took).toBe(true)
+  expect(find!.status).toBe('2 of 5')
+  // The Git panel's key, and a plain letter, are not the find's.
+  expect(find!.takeKey({ ...next, shiftKey: true })).toBe(false)
+  expect(find!.takeKey({ ...next, ctrlKey: false })).toBe(false)
+})

@@ -8,9 +8,9 @@ import {
   InlineNotice,
   PrimaryButton,
   ScrollArea,
-  Spinner,
   StatusDot,
   TruncatedText,
+  LoadingLine,
 } from '../ui'
 import { Modal, ModalFooter, ModalHeader } from '../ui/Modal'
 import { mcpMonogram } from '../ui/mcpMonogram'
@@ -26,7 +26,7 @@ import {
 import { extensionsApi, windowHasStudio } from '../../studio/extensions'
 import { useArtworkSrc } from '../../studio/remoteArtwork'
 import { copy as appCopy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainReason } from '../../utils/reportFailure'
 
 // The registry plugin detail panel + trust-gate install flow, rendered by the
 // Connectors surface next to its browse rows. The detail data comes from the
@@ -95,7 +95,7 @@ export function PluginDetailPanel({
       } catch (error) {
         setFlow({
           status: 'error',
-          message: errorMessage(error, appCopy.settings.browseStorefront.theInstallCouldNotBe),
+          message: plainReason(appCopy.settings.browseStorefront.theInstallCouldNotBe, error),
         })
       }
     },
@@ -114,7 +114,7 @@ export function PluginDetailPanel({
     } catch (error) {
       setFlow({
         status: 'error',
-        message: errorMessage(error, appCopy.settings.browseStorefront.couldNotVerifyThisExtension),
+        message: plainReason(appCopy.settings.browseStorefront.couldNotVerifyThisExtension, error),
       })
       return
     }
@@ -199,7 +199,7 @@ export function PluginDetailPanel({
                 <span>{installView.notice.message}</span>
               </div>
             ) : (
-              <InlineNotice tone={installView.notice.tone}>
+              <InlineNotice noAction="control-beside" tone={installView.notice.tone}>
                 <div>{installView.notice.message}</div>
                 {installView.notice.issues?.length ? (
                   <ul className="mt-1 list-disc pl-4">
@@ -218,12 +218,7 @@ export function PluginDetailPanel({
             </p>
           ) : null}
 
-          {installView.busy ? (
-            <div className="flex items-center gap-2 text-body text-[color:var(--text-muted)]" role="status">
-              <Spinner size={14} />
-              {installView.busyLabel}
-            </div>
-          ) : null}
+          {installView.busy ? <LoadingLine place="bare" label={installView.busyLabel ?? ''} /> : null}
 
           {claudePlugin && installView.action?.kind === 'install' ? (
             <p className="text-meta leading-4 text-[color:var(--text-subtle)]">

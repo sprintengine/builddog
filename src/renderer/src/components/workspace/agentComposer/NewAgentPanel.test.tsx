@@ -146,7 +146,7 @@ test('NewAgentPanel', async () => {
     },
   })
 
-  // This computer's machines (Settings ▸ Machines). Empty reads as one
+  // This computer's machines (Settings › Machines). Empty reads as one
   // machine, which is every platform but a Windows with WSL turned on.
   let hostsAnswer: { hosts: Array<Record<string, unknown>>; wsl: unknown } = { hosts: [], wsl: null }
   const detectCalls: unknown[] = []
@@ -1075,7 +1075,7 @@ test('NewAgentPanel', async () => {
         plugins: [{ id: 'acme-cli', displayName: 'Acme CLI', source: 'bundled', version: 1, binary: 'acme' }],
       })
       const view = await render({ initialSelection: { kind: 'conversation' } })
-      assert.ok(view.text().includes('No agent CLI on this machine can run as a chat.'))
+      assert.ok(view.text().includes('No agent on this machine can run as a chat.'))
       assert.ok(
         view.container.querySelector('[data-new-chat-composer]')?.classList.contains('hidden'),
         'and hides the prompt that cannot run',
@@ -1774,7 +1774,7 @@ test('NewAgentPanel', async () => {
       seedStore({ plugins: [] })
       const view = await render({ initialSelection: { kind: 'general' } })
       const text = view.text()
-      assert.ok(text.includes('No agent CLI is installed'), 'it says so plainly')
+      assert.ok(text.includes('No agent is installed'), 'it says so plainly')
       assert.ok(
         view.container.querySelector('[data-new-chat-composer]')?.classList.contains('hidden'),
         'and hides the prompt that cannot run',
@@ -2301,7 +2301,7 @@ test('NewAgentPanel', async () => {
       },
     )
 
-    // An SSH machine to aim at, as Settings ▸ Machines lists one, for the checks below.
+    // An SSH machine to aim at, as Settings › Machines lists one, for the checks below.
     const withSshMachine = async (run: () => Promise<void>) => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
       const before = {

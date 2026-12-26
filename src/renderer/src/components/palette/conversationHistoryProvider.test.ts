@@ -87,20 +87,36 @@ test('no environment able to answer is said as the palette says a failed search'
   expect(await none.load('parser', context, undefined)).toEqual([])
 })
 
-test('a superseded search asks no further environment and returns nothing', async () => {
-  let release: () => void = () => {}
-  const second = vi.fn(async () => answer(['rw1', 'Lexer', 1]))
+test('every environment is asked at once, and a slow one holds up neither the others nor their order', async () => {
+  const release: Array<() => void> = []
+  const slow = (name: string) => () =>
+    new Promise<MeshConversationSearchResult>((done) => release.push(() => done(answer([name, name, 1]))))
   const provider = createConversationHistoryProvider({
-    getPlaces: () => [
-      place(null, () => new Promise((done) => (release = () => done(answer(['ws1', 'Parser', 1]))))),
-      place('build-box', second),
-    ],
+    getPlaces: () => [place(null, slow('one')), place('mac-mini', slow('two')), place('build-box', slow('three'))],
   })
-  const first = provider.load('parser', context, undefined)
+  const published: string[][] = []
+  const loading = provider.load('parser', context, (rows) => void published.push(rows.map((row) => row.label)))
+  expect(release).toHaveLength(3)
+  release[2]!()
+  await vi.waitFor(() => expect(published).toEqual([['three']]))
+  release[0]!()
+  await vi.waitFor(() => expect(published).toHaveLength(2))
+  release[1]!()
+  expect((await loading).map((row) => row.label)).toEqual(['one', 'two', 'three'])
+  expect(published).toEqual([['three'], ['one', 'three'], ['one', 'two', 'three']])
+})
+
+test('a superseded search publishes and returns nothing', async () => {
+  let release: () => void = () => {}
+  const provider = createConversationHistoryProvider({
+    getPlaces: () => [place(null, () => new Promise((done) => (release = () => done(answer(['ws1', 'Parser', 1])))))],
+  })
+  const publish = vi.fn()
+  const first = provider.load('parser', context, publish)
   provider.cancel?.()
   release()
   expect(await first).toEqual([])
-  expect(second).not.toHaveBeenCalled()
+  expect(publish).not.toHaveBeenCalled()
 })
 
 test('it waits for a second character and for a pause in typing', () => {

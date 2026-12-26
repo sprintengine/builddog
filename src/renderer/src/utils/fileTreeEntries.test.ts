@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { buildPathTreeRows, folderPathsSharedWithFiles, treeRowKey, type FileTreeEntry } from './fileTreeEntries'
+import {
+  buildPathTreeRows,
+  folderPathsSharedWithFiles,
+  toTreeEntries,
+  treeRowKey,
+  type FileTreeEntry,
+} from './fileTreeEntries'
 
 // Found files as a tree: the Diff tab's changed files and the Files tab's
 // search results. A diff can hold a file and a folder at one path — the file
@@ -58,5 +64,13 @@ test('a folder that shares its path with a file is keyed apart from it; every ot
   assert.deepEqual(
     plain.map((row) => treeRowKey(row.entry, folderPathsSharedWithFiles(plain))),
     plain.map((row) => row.entry.path),
+  )
+})
+
+test('a listing leaves out git’s own folder and installed packages, and keeps other hidden files', () => {
+  const names = ['.git', 'node_modules', '.gitignore', 'src'].map((name) => ({ name, isDir: !name.includes('ignore') }))
+  assert.deepEqual(
+    toTreeEntries(names, ROOT).map((entry) => entry.name),
+    ['src', '.gitignore'],
   )
 })

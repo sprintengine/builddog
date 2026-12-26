@@ -57,6 +57,8 @@ export type PhoneChatOffers = ChatCapabilities & {
   linkedFiles: boolean;
   /** Settle, Mark unread, Snooze and visit stamps: the Studio keeps its chats' rest (`chat-lifecycle`) and the grant reaches it. */
   manage: boolean;
+  /** What was said in its chats is searched there (`conversation.searchChats`). */
+  searchChats: boolean;
   /** A chat is handed off to a fresh session there (`conversation.handoff`): the "+"'s Hand off. */
   handoff: boolean;
   /** A chat is taken back to before one of its messages there (`conversation.rewind`): Rewind to…. */
@@ -139,6 +141,7 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
       studioOffers(welcome!, "files.readText") &&
       studioOffers(welcome!, "files.readImage"),
     manage: !!welcome && studioOffers(welcome, "conversation.markUnread"),
+    searchChats: !!welcome && studioOffers(welcome, "conversation.searchChats"),
     handoff: chat.operate && serves(CONVERSATION_HANDOFF_CAPABILITY) && studioOffers(welcome!, "conversation.handoff"),
     rewind: chat.operate && serves(CONVERSATION_REWIND_CAPABILITY) && studioOffers(welcome!, "conversation.rewind"),
     fork: chat.operate && serves(CONVERSATION_FORK_CAPABILITY) && studioOffers(welcome!, "conversation.fork"),

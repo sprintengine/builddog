@@ -10,6 +10,7 @@ import {
   formatBytes,
   inventoryRootsOf,
   planFreeSpace,
+  removedByLimits,
   rowMatches,
   worktreeTotals,
   type WorktreeChatSource,
@@ -142,12 +143,12 @@ test('slots sort in use, busy, held, then ready (most recent first), each tied t
   expect(row('pool-01').chat?.title).toBe('Fix the login redirect loop')
   expect(row('pool-01').usedBy).toBe('Fix the login redirect loop')
   expect(row('pool-02').chat?.workspaceId).toBe('w2')
-  expect(row('pool-03').stateLabel).toBe('Holding work')
+  expect(row('pool-03').stateLabel).toBe('Unsaved work')
   expect(row('pool-03').branch).toBe('agent/copy')
   expect(row('pool-04').usedBy).toBe('Last used 25m ago')
   expect(row('pool-04').branch).toBeNull()
   expect(row('pool-04').branchNote).toBe('at origin/main a41c9e2')
-  expect(row('pool-06').stateLabel).toBe('Getting ready')
+  expect(row('pool-06').stateLabel).toBe('Getting ready…')
 })
 
 test('only ready slots and clean, unused worktrees outside the pool can be removed, each with its reason', () => {
@@ -306,4 +307,21 @@ test('a slot an agent leased itself is credited to that agent’s chat, not to a
   ]
   const [view] = buildWorktreeProjects(leased, chats, NOW)
   expect(view.poolRows[0].chat?.workspaceId).toBe('w-b')
+})
+
+test('what a lower limit removes: the least recently used spares of each project, then by the disk', () => {
+  const projects = buildWorktreeProjects(inventory, workspaces, NOW)
+  const limits = { enabled: true, keepIdle: 3, maxSlots: 12, diskLimitGb: null }
+  const names = (patch: Partial<typeof limits> | { diskLimitGb: number }) =>
+    removedByLimits(projects, { ...limits, ...patch })
+      .map((row) => row.name)
+      .sort()
+  expect(names({})).toEqual([])
+  expect(names({ keepIdle: 1 })).toEqual(['pool-05'])
+  // Four slots are in use, held or moving, so five leaves room for one spare.
+  expect(names({ maxSlots: 5 })).toEqual(['pool-05'])
+  expect(names({ enabled: false })).toEqual(['pool-04', 'pool-05'])
+  // Seven gigabytes in all: the oldest spare is two of them, and that is enough for five.
+  expect(names({ diskLimitGb: 5 })).toEqual(['pool-05'])
+  expect(names({ diskLimitGb: 1 })).toEqual(['pool-04', 'pool-05'])
 })

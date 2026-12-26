@@ -2,7 +2,7 @@
 
 The pick-**and**-mark row, at the 24px hit-target floor: a file the person both
 chooses and ticks. The Git changes list is the surface it was drawn for — the
-tick *is* the index, checked means staged, mixed means partly staged.
+tick _is_ the index, checked means staged, mixed means partly staged.
 
 Two questions live on one 24px line, and the whole component is about keeping
 them apart: **the tick is a value the row carries; the fill and the edge are
@@ -12,28 +12,28 @@ another.
 
 **Why neither existing row could be it.** [list-row](../list-row/component.md)
 caps at four visual elements at rest, and this row spends five before it has
-said anything — box, glyph, name, directory, trailing — and its row *is* the
+said anything — box, glyph, name, directory, trailing — and its row _is_ the
 `<button>`, which a checkbox may not sit inside. [row-button](../row-button/component.md)
 owns no height at all, and the floor is the point here: four hundred files step
 at one pitch or the list reads as noise.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Row | `.ds-check-row` | yes — a `<div>` with `role="option"`, never a `<button>` |
-| Cursor | `.ds-check-row-cursor` | no — the keyboard cursor mark, `aria-hidden` |
-| Check | `.ds-check-row-check` | yes — the 16px box slot, holding `components/checkbox`'s box |
-| Glyph | `.ds-check-row-glyph` | yes — a reserved 16px slot, present whether or not it is filled |
-| Name | `.ds-check-row-name` | yes — `flex: none`; never the part that truncates |
-| Directory | `.ds-check-row-dir` | no — `text.muted`, takes the remaining width, truncates first |
-| Trailing | `.ds-check-row-trailing` | no — display only: a status letter, a size, a count |
-| Body | `.ds-check-row-body` | no — a `<button>` wrapping glyph/name/directory, for a row outside a composite widget |
-| List | `.ds-check-row-list` | `--described` only — the surface the rows sit in: `border.subtle`, `radius.shell`, `bg.surface-raised`, hairlines between rows |
-| Text | `.ds-check-row-text` | `--described` only — the two-line stack that replaces the single `-name` |
-| Title | `.ds-check-row-title` | `--described` only — the name, at `font.weight.medium` on `text.primary` |
-| Scope | `.ds-check-row-scope` | `--described`, optional — the mono name of what the row grants, `font.size.micro` on `text.subtle`, beside the title |
-| Supporting | `.ds-check-row-supporting` | `--described` only — ONE line, `font.size.meta` on `text.muted` |
+| Part       | Class                      | Required                                                                                                                       |
+| ---------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Row        | `.ds-check-row`            | yes — a `<div>` with `role="option"`, never a `<button>`                                                                       |
+| Cursor     | `.ds-check-row-cursor`     | no — the keyboard cursor mark, `aria-hidden`                                                                                   |
+| Check      | `.ds-check-row-check`      | yes — the 16px box slot, holding `components/checkbox`'s box                                                                   |
+| Glyph      | `.ds-check-row-glyph`      | yes — a reserved 16px slot, present whether or not it is filled                                                                |
+| Name       | `.ds-check-row-name`       | yes — `flex: none`; never the part that truncates                                                                              |
+| Directory  | `.ds-check-row-dir`        | no — `text.muted`, takes the remaining width, truncates first                                                                  |
+| Trailing   | `.ds-check-row-trailing`   | no — display only: a status letter, a size, a count                                                                            |
+| Body       | `.ds-check-row-body`       | no — a `<button>` wrapping glyph/name/directory, for a row outside a composite widget                                          |
+| List       | `.ds-check-row-list`       | `--described` only — the surface the rows sit in: `border.subtle`, `radius.shell`, `bg.surface-raised`, hairlines between rows |
+| Text       | `.ds-check-row-text`       | `--described` only — the two-line stack that replaces the single `-name`                                                       |
+| Title      | `.ds-check-row-title`      | `--described` only — the name, at `font.weight.medium` on `text.primary`                                                       |
+| Scope      | `.ds-check-row-scope`      | `--described`, optional — the mono name of what the row grants, `font.size.micro` on `text.subtle`, beside the title           |
+| Supporting | `.ds-check-row-supporting` | `--described` only — ONE line, `font.size.meta` on `text.muted`                                                                |
 
 **Five elements at rest.** Four are read (glyph, name, directory, trailing mark)
 and the fifth is a **control**, which answers in 16px a question the row would
@@ -79,7 +79,7 @@ This is a ruling because the two components were quietly contradicting each
 other. This page says the list is one tab stop and the row's box is a drawing
 so it cannot be the 401st; that page says its band carries a real `<button>`
 chevron, the kit checkbox **whole**, and a trailing control in the tab order.
-Both are right, and the Git panel's first spelling put the bands *inside* the
+Both are right, and the Git panel's first spelling put the bands _inside_ the
 `role="listbox"` — which made every band three non-`option` children of a
 listbox (`aria-required-children`, invalid) and turned a thirteen-file panel
 into thirteen tab stops that were never meant to be one walk.
@@ -103,7 +103,7 @@ The shape that keeps both promises:
   person happens to have.
 - **The rows' listbox owns `option`s and nothing else.** Anything that is not a
   row — a cap notice, an empty-group line, a footer — goes in the folded region
-  *beside* the listbox, not inside it.
+  _beside_ the listbox, not inside it.
 - **The band's controls are real, focusable controls.** That is the whole point
   of them being per-GROUP: a handful of tab stops buys the keyboard a real
   chevron and a real tri-state box, where per-ROW controls would have cost four
@@ -158,20 +158,20 @@ walk; four hundred is the reason the composite spelling exists at all.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Transparent ground, `text.default` name, `text.muted` directory |
-| Hover | `bg.hover`. Background only — no shadow, scale, or border that shifts the row |
-| Focus-visible | `focus.ring`, drawn **inward**: the row is full-bleed against its list's edges, which clip an outset ring |
-| Selected (focused pane) | `bg.selected` + a 2px inset `accent.primary` edge + `text.primary`. The edge reads through `--ds-selection-edge` (defaulting to the accent), so a host can neutralise it for the resting tier rather than owning two rules |
-| Selected (resting pane) | `bg.selected-resting`, **no edge**, `text.default` |
-| Cursored | `.ds-check-row-cursor` — a 2px `text.primary` mark in the leading gutter |
-| Checked | `aria-checked="true"` — the box takes the accent fill and the tick |
-| Mixed | `aria-checked="mixed"` — the accent fill and the dash. Mixed outranks checked |
-| Disabled | `aria-disabled="true"`, `opacity: 0.5`, `not-allowed`. Stays in the walk |
-| Described, rest | `bg.surface-raised` from the list beneath it, `text.primary` title, `text.muted` supporting, `text.subtle` scope |
-| Described, hover | `bg.hover` across the whole row — the row is the label, so anything less would advertise a smaller target than the click has |
-| Described, focus-visible | The row rings inward on the INPUT's `:focus-visible`, not the box's. Space toggles, natively, because the input is real |
+| State                    | Treatment                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rest                     | Transparent ground, `text.default` name, `text.muted` directory                                                                                                                                                            |
+| Hover                    | `bg.hover`. Background only — no shadow, scale, or border that shifts the row                                                                                                                                              |
+| Focus-visible            | `focus.ring`, drawn **inward**: the row is full-bleed against its list's edges, which clip an outset ring                                                                                                                  |
+| Selected (focused pane)  | `bg.selected` + a 2px inset `accent.primary` edge + `text.primary`. The edge reads through `--ds-selection-edge` (defaulting to the accent), so a host can neutralise it for the resting tier rather than owning two rules |
+| Selected (resting pane)  | `bg.selected-resting`, **no edge**, `text.default`                                                                                                                                                                         |
+| Cursored                 | `.ds-check-row-cursor` — a 2px `text.primary` mark in the leading gutter                                                                                                                                                   |
+| Checked                  | `aria-checked="true"` — the box takes the accent fill and the tick                                                                                                                                                         |
+| Mixed                    | `aria-checked="mixed"` — the accent fill and the dash. Mixed outranks checked                                                                                                                                              |
+| Disabled                 | `aria-disabled="true"`, `opacity: 0.5`, `not-allowed`. Stays in the walk                                                                                                                                                   |
+| Described, rest          | `bg.surface-raised` from the list beneath it, `text.primary` title, `text.muted` supporting, `text.subtle` scope                                                                                                           |
+| Described, hover         | `bg.hover` across the whole row — the row is the label, so anything less would advertise a smaller target than the click has                                                                                               |
+| Described, focus-visible | The row rings inward on the INPUT's `:focus-visible`, not the box's. Space toggles, natively, because the input is real                                                                                                    |
 
 Every one of these is [list-row](../list-row/component.md)'s, verbatim and
 deliberately. A second selection idiom on the row beside the rail would be a
@@ -222,13 +222,17 @@ elements, and the row would move under the pointer.
 
 ## Accessibility
 
+- `resting` decides how a selected row is drawn, so a row given both is the
+  quieter one and is still announced as selected.
+- One ring on a described row: the row's, following the list's corners.
+
 - The row is a `<div role="option">`, never a `<button>` — so the box may sit inside it, and so the list
   can be one tab stop.
 - **The list is one tab stop** — in a grouped list, the `role="group"` that
   holds the per-group listboxes is that stop (see the ruling above). It carries `tabindex="0"`, drives the row with
   `aria-activedescendant`, and each row carries a stable `id`. Arrow keys move
   the cursor, Space toggles the cursored row's `aria-checked`, and Enter opens.
-- `aria-checked` is `true` / `false` / `"mixed"` and is the *only* announced
+- `aria-checked` is `true` / `false` / `"mixed"` and is the _only_ announced
   form of the tick in composite mode; the drawn box is `aria-hidden`, so it is
   never met twice.
 - Selection is `aria-selected`, which is a different question from

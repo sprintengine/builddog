@@ -78,7 +78,7 @@
  * keys as often as with the pointer, and two different highlights for "the row
  * about to be activated" is the split this spec exists to close. */
 .ds-menu-item:hover,
-.ds-menu-item[data-active="true"] {
+.ds-menu-item[data-active='true'] {
   background: var(--sem-color-bg-hover);
   color: var(--sem-color-text-primary);
 }
@@ -90,14 +90,14 @@
 
 /* A flyout trigger holds the highlight while its nested menu is open, so the
  * path back to the parent stays visible. */
-.ds-menu-item[aria-expanded="true"] {
+.ds-menu-item[aria-expanded='true'] {
   background: var(--sem-color-bg-hover);
   color: var(--sem-color-text-primary);
 }
 
 /* The whole row dims rather than only its ink: a row is label PLUS leading
  * glyph plus hint, and a colour rule reaches only the label. */
-.ds-menu-item[aria-disabled="true"],
+.ds-menu-item[aria-disabled='true'],
 .ds-menu-item:disabled {
   cursor: not-allowed;
   opacity: 0.45;
@@ -106,7 +106,7 @@
 
 /* Destructive is ink, never a fill. A red row in a list of black ones is read
  * before it is aimed at; a red BLOCK is read as already-happened. */
-.ds-menu-item[data-destructive="true"] {
+.ds-menu-item[data-destructive='true'] {
   color: var(--sem-color-status-danger);
 }
 

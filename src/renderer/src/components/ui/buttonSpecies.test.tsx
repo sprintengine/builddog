@@ -87,7 +87,7 @@ test('buttonSpecies', async () => {
       PrimaryButton,
       SendButton,
     } = await import('./Buttons')
-    const { ComposerActionButton } = await import('../panels/agentChat/composerControls')
+    const { ComposerSendButton } = await import('../panels/agentChat/composerControls')
     const { RowButton } = await import('./RowButton')
     const { MenuOption } = await import('./MenuOption')
     const { TriggerButton } = await import('./TriggerButton')
@@ -215,9 +215,9 @@ test('buttonSpecies', async () => {
 
     run('the open composer’s send is one disc: one width and one inline padding', () => {
       const classes = classesOf(
-        <ComposerActionButton tone="accent" ariaLabel="Send" onClick={() => {}}>
+        <ComposerSendButton ariaLabel="Send" onClick={() => {}}>
           <svg />
-        </ComposerActionButton>,
+        </ComposerSendButton>,
       )
       assert.match(classes, /rounded-\[var\(--sem-radius-pill\)\]/)
       assert.deepEqual(duplicateUtilities(classes), [])
@@ -889,14 +889,14 @@ test('buttonSpecies', async () => {
       }
       assert.match(
         css,
-        /\.interactive:active:not\(:disabled\):not\(\[aria-disabled="true"\]\) \{\s*transform: scale\(0\.97\);/,
+        /\.interactive:active:not\(:disabled\):not\(\[aria-disabled=.true.\]\) \{\s*transform: scale\(0\.97\);/,
         'the press scale excludes nothing but a disabled control',
       )
       // The only rule that sets the press back to `none` lives in the
       // reduced-motion block; the test does not try to parse the nesting.
       assert.match(
         css,
-        /prefers-reduced-motion: reduce[\s\S]*\.interactive:active:not\(:disabled\):not\(\[aria-disabled="true"\]\) \{\s*transform: none;/,
+        /prefers-reduced-motion: reduce[\s\S]*\.interactive:active:not\(:disabled\):not\(\[aria-disabled=.true.\]\) \{\s*transform: none;/,
         'and stands still under reduced motion',
       )
       assert.equal(block('.control-raised').trim(), '.control-raised {\n  box-shadow: var(--shadow-control-primary);')

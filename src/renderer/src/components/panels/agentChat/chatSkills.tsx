@@ -18,6 +18,7 @@
 // (`chatSkills.ts`), which the phone runs too.
 
 import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 
 import {
   chatSkillOffered,
@@ -49,9 +50,13 @@ import {
   LinkButton,
   RowButton,
   SkillMark,
-  Spinner,
   Tooltip,
+  EmptyState,
+  OutlineButton,
+  LoadingLine,
+  MenuNotice,
 } from '../../ui'
+import { isImeKey } from '../../../utils/imeKey'
 
 const words = copy.panels.agentChat.chatSkills
 
@@ -268,6 +273,8 @@ export type ChatSkillsCardProps = {
   loading: boolean
   /** Why the CLI's list could not be read, when it could not. */
   error?: string | null
+  /** Asks for the list again after `error`. */
+  onRetry?: () => void
   onPick: (skill: ChatSkillEntry) => void
   /** Closes the card; `focusBack` hands focus to what opened it. */
   onClose: (focusBack: boolean) => void
@@ -288,6 +295,7 @@ export function ChatSkillsCard({
   skills,
   loading,
   error,
+  onRetry,
   onPick,
   onClose,
   onAddSkills,
@@ -327,10 +335,9 @@ export function ChatSkillsCard({
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [])
-  useEffect(() => {
-    if (active < 0) return
-    listRef.current?.querySelector(`[data-skill-index="${active}"]`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [active])
+  const pointedAt = useActiveRowInView(active, () =>
+    listRef.current?.querySelector(`[data-skill-index="${active}"]`)?.scrollIntoView?.({ block: 'nearest' }),
+  )
 
   const ownTitle = words.yourSkills
   const empty = flat.length === 0
@@ -354,7 +361,7 @@ export function ChatSkillsCard({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return
+              if (isImeKey(event)) return
               if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && flat.length) {
                 event.preventDefault()
                 const delta = event.key === 'ArrowDown' ? 1 : -1
@@ -377,7 +384,7 @@ export function ChatSkillsCard({
                 {words.mcpServers}
               </LinkButton>
             ) : null}
-            {onAddSkills ? (
+            {onAddSkills && skills.length > 0 ? (
               <LinkButton ink="quiet" onClick={onAddSkills} className="shrink-0 text-meta">
                 {words.addSkills}
               </LinkButton>
@@ -409,21 +416,22 @@ export function ChatSkillsCard({
               </div>
             </section>
           ) : null}
-          {loading && empty ? (
-            <p role="status" className="flex items-center gap-2 px-2 py-2 text-meta text-[color:var(--text-muted)]">
-              <Spinner />
-              {words.reading}
-            </p>
-          ) : null}
-          {error && empty ? (
-            <p role="status" className="px-2 py-2 text-meta text-[color:var(--tone-error)]">
-              {words.couldNotRead(error)}
-            </p>
-          ) : null}
+          {loading && empty ? <LoadingLine place="menu" label={words.reading} /> : null}
+          {error && empty ? <MenuNotice onRetry={onRetry}>{words.couldNotRead(error)}</MenuNotice> : null}
           {!loading && !error && empty ? (
-            <p role="status" className="px-2 py-2 text-meta text-[color:var(--text-muted)]">
-              {query.trim() ? words.noMatch(query.trim()) : words.none}
-            </p>
+            query.trim() || !onAddSkills ? (
+              <EmptyState density="menu" title={query.trim() ? words.noMatch(query.trim()) : words.none} />
+            ) : (
+              <EmptyState
+                density="list"
+                title={words.none}
+                action={
+                  <OutlineButton size="sm" onClick={onAddSkills}>
+                    {words.addSkills}
+                  </OutlineButton>
+                }
+              />
+            )
           ) : null}
           <div id={listId} role="listbox" aria-label={words.cardLabel} className="flex flex-col">
             {card.groups.map((group) => {
@@ -439,7 +447,7 @@ export function ChatSkillsCard({
                   {card.groups.length > 1 ? (
                     <div className="px-2 pb-0.5 pt-1.5 text-micro text-[color:var(--text-subtle)]">{title}</div>
                   ) : null}
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-1">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-1">
                     {group.skills.map((skill) => {
                       const index = flat.indexOf(skill)
                       return (
@@ -453,7 +461,10 @@ export function ChatSkillsCard({
                           selected={index === active}
                           data-skill-index={index}
                           data-chat-skill={skill.name}
-                          onMouseMove={() => setHighlight(index)}
+                          onMouseMove={() => {
+                            pointedAt(index)
+                            setHighlight(index)
+                          }}
                           onClick={() => onPick(skill)}
                           className="min-w-0"
                         >

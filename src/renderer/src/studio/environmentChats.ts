@@ -36,6 +36,7 @@ import { browseEnvironment, type EnvironmentBrowse } from './environmentDiscover
 import {
   environmentRefusal,
   holdEnvironmentStudio,
+  onEnvironmentStudioWake,
   WINDOW_STUDIO_ROUTE,
   type EnvironmentAsk,
   type EnvironmentHold,
@@ -764,7 +765,14 @@ export function createEnvironmentChatSource(
       if (now.visible) flushChanges()
       if (now.visible && sessionsMissed) schedule()
     })
+    // With no connection to wake, because none was ever made or it closed for good, reading makes one.
+    const stopWake = onEnvironmentStudioWake((route) => {
+      if (hold !== null || (route !== null && route !== target.route)) return
+      read()
+      readRows()
+    })
     following = () => {
+      stopWake()
       stopSessions()
       stopChanges()
       stopOpen()

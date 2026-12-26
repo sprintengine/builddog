@@ -104,6 +104,17 @@ test('metricsHistoryStore', async () => {
     assert.equal(growth.heapBytesPerMin, 30 * MIB, '+30 MiB heap over 1 minute')
   })
 
+  run('growth rate null until the samples span long enough to mean something', () => {
+    const at = (sampledAt: number, rss: number): MetricsSample => ({
+      ...deriveMetricsSample(snapshot(sampledAt), null),
+      totalRssBytes: rss,
+    })
+    const opening = [at(NOW - 2_000, 100 * MIB), at(NOW, 130 * MIB)]
+    assert.equal(computeGrowthRates(opening, { now: NOW }).rssBytesPerMin, null, 'two samples just after opening')
+    const settled = [at(NOW - 30_000, 100 * MIB), ...opening]
+    assert.equal(computeGrowthRates(settled, { now: NOW }).rssBytesPerMin, 60 * MIB)
+  })
+
   run('growth rate null with fewer than two samples in window', () => {
     const only: MetricsSample = deriveMetricsSample(snapshot(NOW), null)
     const growth = computeGrowthRates([only], { now: NOW })

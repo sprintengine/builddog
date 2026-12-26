@@ -6,20 +6,20 @@ about one thing. Extracted from the shipped `DefinitionList` primitive
 
 Use it when each label appears once, describing one subject. Rows of many
 subjects sharing the same columns are a table; a user-editable pair is a
-form field. And a definition list is the *replacement* for the caption
+form field. And a definition list is the _replacement_ for the caption
 disease the copy principles reject — a screen where every element gets a
 sentence. State the fact, not a paragraph about it.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| List | `.ds-definition-list` | yes — a real `<dl>` |
-| Pair | `.ds-definition-pair` | yes — groups each `<dt>`/`<dd>` (and is the grid's cell unit in the compact layout) |
-| Term | `.ds-definition-term` | yes — a `<dt>`, `font.size.micro`, `text.muted`, sentence case |
-| Definition | `.ds-definition-detail` | yes — a `<dd>`, `font.size.meta`, `text.primary` |
+| Part       | Class                   | Required                                                                            |
+| ---------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| List       | `.ds-definition-list`   | yes — a real `<dl>`                                                                 |
+| Pair       | `.ds-definition-pair`   | yes — groups each `<dt>`/`<dd>` (and is the grid's cell unit in the compact layout) |
+| Term       | `.ds-definition-term`   | yes — a `<dt>`, `font.size.micro`, `text.muted`, sentence case                      |
+| Definition | `.ds-definition-detail` | yes — a `<dd>`, `font.size.meta`, `text.primary`                                    |
 
-The hierarchy is inverted from prose: the *value* is the content and takes
+The hierarchy is inverted from prose: the _value_ is the content and takes
 the stronger ink; the label is scaffolding and steps down to `text.muted`
 micro type. A layout where the labels shout and the values whisper has it
 backwards.
@@ -36,7 +36,7 @@ Three layouts — same parts, same tokens, different geometry:
 - **`--compact`** — a two-column grid of stacked pairs, values at
   `font.weight.medium`. For short stat groups in a dialog or detail header
   — four to six facts, glanceable. Values wrap anywhere
-  (`overflow-wrap: anywhere`) because these cells hold hashes and paths that
+  (`overflow-wrap: anywhere`), as in every layout, because these cells hold hashes and paths that
   have no spaces to break at.
 
 ## States

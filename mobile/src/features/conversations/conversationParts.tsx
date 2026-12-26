@@ -5,6 +5,7 @@ import { CliLogo } from "../../components/glyphs/CliLogo";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import type { StudioSignInDone, StudioSignInStarted } from "../../../../packages/studio-protocol/src/public";
 import { useSecondsClock } from "../../components/useNow";
+import { useDesktopClock } from "./desktopClock";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import type { ReplyFiles } from "../../components/document/replyFiles";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -54,6 +55,7 @@ import {
   subagentStartFacts,
   type SubagentTone,
 } from "./subagentLogic";
+import { messageTimeLabel } from "./chatActionsLogic";
 import { cliForChatProvider } from "./launchLogic";
 import type { ChatSecretAsks } from "./SecretAskCard";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
@@ -107,7 +109,7 @@ function useLinkBlocked(onNotice: (message: string) => void): () => void {
 }
 
 /** The line that opens and closes what is under it: its words, and the chevron at its end. */
-function DisclosureLine({
+export function DisclosureLine({
   open,
   onToggle,
   label,
@@ -341,10 +343,11 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
             <Text numberOfLines={1} style={styles.groupHead}>
               {group.head}
               {group.rest.length ? <Text style={styles.groupRest}> · {group.rest.join(" · ")}</Text> : null}
-              {group.failed ? (
-                <Text style={styles.errorInk}> · {copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
-              ) : null}
             </Text>
+            {/* Its own words, so that a long line is cut before them and never in them. */}
+            {group.failed ? (
+              <Text style={[styles.groupHead, styles.groupFailed]}>{copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
+            ) : null}
             {group.lines ? <LineCountPill counts={group.lines} label={lines} /> : null}
           </DisclosureLine>
           {open ? (
@@ -609,7 +612,7 @@ export function AgentNoticeRow({
   const onLinkBlocked = useLinkBlocked(onNotice);
   const title = agentNoticeTitle(notice);
   const reply = notice.reply?.trim() ?? "";
-  const time = at ? new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const time = messageTimeLabel(at || undefined, Date.now());
   const glyph = notice.cli ? (
     <CliLogo cli={notice.cli} size={iconSize.sm} />
   ) : (
@@ -663,8 +666,9 @@ function StatusText({ status }: { status: { text: string; tone: SubagentTone } }
 }
 
 function LaneStatus({ lane, now }: { lane: AgentLane; now: number }) {
+  const ahead = useDesktopClock();
   const tick = useSecondsClock(lane.status === "running");
-  return <StatusText status={laneStatus(lane, Math.max(now, tick))} />;
+  return <StatusText status={laneStatus(lane, Math.max(now, tick) + ahead())} />;
 }
 
 /** A spoken agent: who it is, how it is doing, and its task where it has one. */
@@ -742,11 +746,12 @@ export function AgentLaneCard({
   cli: string | null;
 }) {
   const styles = useThemedStyles(createStyles);
+  const ahead = useDesktopClock();
   const detail = laneDetail(lane);
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : undefined}
-      accessibilityLabel={spokenLane(lane, now)}
+      accessibilityLabel={spokenLane(lane, now + ahead())}
       disabled={!onOpen}
       onPress={onOpen}
       style={({ pressed }) => [styles.lane, pressed ? styles.pressed : null]}
@@ -788,9 +793,10 @@ export function AgentListRow({
   first: boolean;
   cli: string | null;
 }) {
+  const ahead = useDesktopClock();
   return (
     <AgentRow
-      label={spokenLane(lane, now)}
+      label={spokenLane(lane, now + ahead())}
       cli={cli}
       name={laneLabel(lane)}
       status={<LaneStatus lane={lane} now={now} />}
@@ -823,8 +829,9 @@ export function SubagentStartRow({
 }) {
   const styles = useThemedStyles(createStyles);
   const { cli, words } = subagentStartFacts(tool, chatCli);
+  const ahead = useDesktopClock();
   const tick = useSecondsClock(!!subagent && !subagentEnded(subagent.status) && subagent.endedAt === undefined);
-  const status = subagent ? chatSubagentStatus(subagent, Math.max(now, tick)) : null;
+  const status = subagent ? chatSubagentStatus(subagent, Math.max(now, tick) + ahead()) : null;
   return (
     <Pressable
       accessibilityRole={onOpen ? "button" : "text"}
@@ -858,8 +865,9 @@ export function SubagentChatRow({
   onOpen: () => void;
   first: boolean;
 }) {
+  const ahead = useDesktopClock();
   const tick = useSecondsClock(!subagentEnded(subagent.status) && subagent.endedAt === undefined);
-  const status = chatSubagentStatus(subagent, Math.max(now, tick));
+  const status = chatSubagentStatus(subagent, Math.max(now, tick) + ahead());
   const name = chatSubagentName(subagent);
   const task = subagent.task.trim() === name ? "" : subagent.task.trim();
   const readOnly = subagent.readOnly ? copy.phone.conversations.conversationParts.readOnly : null;
@@ -907,6 +915,7 @@ const createStyles = (theme: Theme) => {
     },
     failedTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
     failedSentence: { ...typography.body, color: colors.textMuted },
+    failedActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs },
     failedDetail: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textSubtle },
     // A sign-in in place of a failure: the button alone, with no box around it.
     signInCard: { gap: space.xs },
@@ -922,6 +931,7 @@ const createStyles = (theme: Theme) => {
       color: colors.textPrimary,
     },
     signInShownCode: { ...typography.body, fontFamily: monoFontFamily, color: colors.textPrimary },
+    groupFailed: { flexShrink: 0, color: colors.toneError },
     groupRest: { color: colors.textSubtle },
     sideQuestionLabel: { color: colors.textDefault, fontWeight: fontWeight.medium },
     sideQuestion: { ...typography.body, fontSize: 14, color: colors.textPrimary, paddingTop: space.xs },
@@ -1008,18 +1018,21 @@ const createStyles = (theme: Theme) => {
 /**
  * A turn that failed, as the desktop's card says it: what went wrong as a
  * title, one sentence of what to do, and the provider's own words folded under
- * Details for a bug report. The actions are the desktop's to carry out; the
- * sentence names them.
+ * Details for a bug report. The chat's latest one can be tried again from here;
+ * what only its desktop can mend names that desktop.
  */
 export const FailedTurnCard = memo(function FailedTurnCard({
   title,
   sentence,
   detail,
   signIn,
+  again,
 }: {
   title: string;
   sentence: string;
   detail?: string;
+  /** The ways on from the chat's latest failed turn; an older one is only a record. */
+  again?: FailedTurnAgain;
   /** The agent's own sign-in, shown in place of the title and the sentence, for an agent that is not signed in. */
   signIn?: PhoneChatSignIn;
 }) {
@@ -1034,6 +1047,17 @@ export const FailedTurnCard = memo(function FailedTurnCard({
         <>
           <Text style={styles.failedTitle}>{title}</Text>
           <Text style={styles.failedSentence}>{sentence}</Text>
+          {again?.fixOn ? <Text style={styles.failedSentence}>{words.doThisOn(again.fixOn)}</Text> : null}
+          {again?.onRetry || again?.onCompact ? (
+            <View style={styles.failedActions}>
+              {again.onCompact ? (
+                <PrimaryButton label={words.compactTheChat} variant="secondary" onPress={again.onCompact} />
+              ) : null}
+              {again.onRetry ? (
+                <PrimaryButton label={words.retryTheMessage} variant="secondary" onPress={again.onRetry} />
+              ) : null}
+            </View>
+          ) : null}
         </>
       )}
       {detail ? (
@@ -1051,6 +1075,16 @@ export const FailedTurnCard = memo(function FailedTurnCard({
     </View>
   );
 });
+
+/** What can be done about the chat's latest failed turn from here. */
+export type FailedTurnAgain = {
+  /** Sends its message again, or puts it back in the box where it cannot be repeated exactly. */
+  onRetry?: () => void;
+  /** Shortens a chat that has outgrown its model. */
+  onCompact?: () => void;
+  /** The desktop where the fix has to be made: an agent to install or update, a file to mend. */
+  fixOn?: string;
+};
 
 /**
  * One chat's sign-in, on the machine that runs the chat: what it signs in to

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, test } from 'vitest'
 import type { AppUpdateCheckResult, AppUpdateTrack } from '../../../../shared/electron-api'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
 
-// Settings → General, the update channel row: it reads the channel main
+// Settings › General, the update channel row: it reads the channel main
 // resolved, writes a pick back through main, and hands the state that check
 // produced to the version row above it.
 

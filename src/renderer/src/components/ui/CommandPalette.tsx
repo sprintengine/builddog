@@ -81,6 +81,7 @@ import {
 } from '../../utils/useSkillInAgent'
 import { requestTerminalFocus, type TerminalFocusTarget } from '../../utils/terminalFocusRequest'
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { isLiveTerminal, useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { PaletteChatRow, PaletteFileHeading, PaletteResultRow, PaletteTextRow } from '../palette/PaletteResultRow'
 import { getExtensionsSurfaceHost } from '../workspace/globalSurface/extensions/extensionsSurfaceHost'
@@ -93,12 +94,18 @@ import {
   resumeAllScheduledAgents,
   setScheduledAgentPaused,
 } from '../../utils/scheduledAgentsPause'
+import { SCHEDULED_AGENTS_SURFACE_ID } from '../workspace/scheduled/scheduledAgentsPlace'
 import { scheduledAgentPaletteCommands } from '../palette/scheduledAgentsCommands'
+import { isImeKey } from '../../utils/imeKey'
+import { chatPaletteCommands } from '../palette/chatCommands'
 import { layoutTemplatePaletteCommands } from '../palette/layoutTemplateCommands'
 import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActions'
 import { WorkingMark } from './WorkingMark'
 import { SearchGlyph } from './CommonGlyphs'
+import { formatRelativeMs } from '../../utils/relativeTime'
+import { shortMachineName } from '../remote/machineRowModel'
 import { FocusTrap } from './FocusTrap'
+import { useExitMotion } from './motion'
 import { Tabs, type TabItem } from './Tabs'
 import {
   INSTALLED_SKILLS_RESULTS_ID,
@@ -106,7 +113,6 @@ import {
   type InstalledSkillsPanelHandle,
 } from '../palette/InstalledSkillsPanel'
 import { OVERLAY_SHELL_CHROME_CLASS, overlayWidthStyle } from './tokens'
-import { isImeKey } from '../../utils/imeKey'
 import { canOpenAnyFile } from '../../utils/openAnyFile'
 import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
@@ -205,6 +211,8 @@ interface Props {
    * the shell took it, like `runCommand`.
    */
   onRunCommand: (commandId: string) => boolean
+  /** Open New chat with these words in its box. */
+  onStartChatWith: (text: string) => void
   /** Settings, opened on the Remote tab: the machines this one is paired with. */
   onOpenRemoteConnections: () => void
   /** Open another environment's chat as its sidebar row does; the id of the chat here that shows it, or null. */
@@ -243,6 +251,7 @@ const modeOfRow = (row: RemoteConversation): WorkspaceMode => (row.mode ?? 'stan
 export default function CommandPalette({
   onClose,
   onRunCommand,
+  onStartChatWith,
   onOpenRemoteConnections,
   onOpenEnvironmentChat,
   workspaceWindowId,
@@ -262,11 +271,13 @@ export default function CommandPalette({
   const selectedRowRef = useRef<HTMLDivElement>(null)
   // Choosing a tab — from the strip, or from a row that IS a tab — narrows
   // in place and hands the caret back to the field.
-  const selectScope = (next: PaletteScope) => {
+  const selectScope = useCallback((next: PaletteScope) => {
     setScope(next)
     setSelected(0)
     inputRef.current?.focus()
-  }
+  }, [])
+  // Ages are counted from here, so the rows do not redraw as the clock ticks.
+  const [openedAt] = useState(() => Date.now())
   useEffect(() => {
     inputRef.current?.focus()
   }, [scope])
@@ -417,6 +428,8 @@ export default function CommandPalette({
   // the scrim's. `isAlive` is the self-heal: a hold whose dialog has left the
   // document is reclaimed by the store's watchdog.
   const dialogRef = useRef<HTMLDivElement>(null)
+  const scrimRef = useRef<HTMLDivElement>(null)
+  const attachScrim = useExitMotion(scrimRef, 'shell')
   // Over a conversation, and only then, the scrim blurs as well as darkens
   // (owner ruling 2026-10-21): read once, from what is drawn beneath as the
   // palette opens. A terminal in view keeps the plain tone — the pause above
@@ -443,7 +456,7 @@ export default function CommandPalette({
       // A child surface (menu, popover) that already handled Escape marks the
       // event; the palette must not also close — same guard Modal carries.
       if (event.defaultPrevented) return
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || isImeKey(event)) return
       if (agentChoiceOpenRef.current) {
         event.preventDefault()
         dismissAgentChoiceRef.current()
@@ -657,6 +670,10 @@ export default function CommandPalette({
     // Pause every scheduled agent for a while, or one of them; or resume.
     const scheduledAgentCommands: UngroupedCommand[] = selectModuleEnabled(moduleEnablement, 'scheduled-agents')
       ? scheduledAgentPaletteCommands(scheduledAgents, scheduledAgentsPause, Date.now(), {
+          showAll: () => {
+            useWorkspaceStore.getState().openGlobalSurface(SCHEDULED_AGENTS_SURFACE_ID)
+            onClose()
+          },
           pauseAll: (choice) => {
             void pauseAllScheduledAgents(choice)
             onClose()
@@ -681,6 +698,12 @@ export default function CommandPalette({
         })
       : []
 
+    // Mark unread and Snooze for the chat in front, as its row's menu has them.
+    const chatCommands: UngroupedCommand[] = chatPaletteCommands(Date.now(), {
+      shortcutFor,
+      run: runShellCommand,
+    }).filter((command) => panelCommandEnabled(command.id))
+
     const registryCommands: Command[] = [
       ...panelToggleCommands,
       ...gitCommands,
@@ -688,6 +711,8 @@ export default function CommandPalette({
       ...moduleCommands,
       ...scheduledAgentCommands,
       ...layoutTemplateCommands,
+      // Last: six rows for the one chat would push the everyday ones out of sight.
+      ...chatCommands,
     ].map((command) => ({
       ...command,
       group: 'commands' as const,
@@ -1353,6 +1378,37 @@ export default function CommandPalette({
     return { cli: fromSession?.cli ?? null, chat: false }
   }
 
+  // A search that found nothing says so and stays useful: what was typed can
+  // still be the first message of a chat, or be looked for inside the files.
+  const typed = query.trim()
+  const nothingFound = Boolean(typed) && !agentChoice && filtered.length === 0 && !provided.loading && !provided.error
+  const wordsInstead = useMemo((): Command[] => {
+    if (!nothingFound) return []
+    return [
+      {
+        id: 'instead.chat',
+        label: appCopy.ui.commandPalette.startAChatWith(typed),
+        mark: { kind: 'new-chat' },
+        group: 'actions',
+        run: () => {
+          onStartChatWith(typed)
+          onClose()
+        },
+      },
+      ...(scope === 'all'
+        ? []
+        : [
+            {
+              id: 'instead.everywhere',
+              label: appCopy.ui.commandPalette.searchEverywhere,
+              mark: { kind: 'search' as const },
+              group: 'actions' as const,
+              run: () => selectScope('all'),
+            },
+          ]),
+    ]
+  }, [nothingFound, typed, scope, onStartChatWith, onClose, selectScope])
+
   const restingPage = !query.trim() && scope === 'all' && !agentChoice
   const groupedResults = useMemo((): { key: CommandGroup; label: string; items: Command[] }[] => {
     if (agentChoice) return [{ key: 'agents', label: agentChoice.title, items: agentChoice.options }]
@@ -1367,6 +1423,8 @@ export default function CommandPalette({
           : []),
       ]
     }
+    if (wordsInstead.length > 0)
+      return [{ key: 'actions', label: appCopy.ui.commandPalette.nothingMatches(typed), items: wordsInstead }]
     const order: CommandGroup[] = []
     const items = new Map<CommandGroup, Command[]>()
     filtered.forEach((command) => {
@@ -1378,7 +1436,7 @@ export default function CommandPalette({
       }
     })
     return order.map((key) => ({ key, label: PALETTE_GROUP_LABELS[key], items: items.get(key) ?? [] }))
-  }, [filtered, agentChoice, restingPage, commands, liveWorkspaces])
+  }, [filtered, agentChoice, restingPage, commands, liveWorkspaces, wordsInstead, typed])
 
   // The rows on screen, in the order they are drawn — which is what the arrow
   // keys traverse. Grouping compacts the ranked list (a group's rows are drawn
@@ -1402,18 +1460,19 @@ export default function CommandPalette({
   const highlighted = clampPaletteSelection(selected, visible.length)
   if (highlighted !== selected) setSelected(highlighted)
 
-  // Keep the highlighted row in view as the selection moves by keyboard. The
+  // Keep the highlighted row in view as the selection moves by keyboard, not
+  // by the pointer. The
   // first row of a group brings its group's name with it: arrowing back up to
   // it otherwise stops just short, with the name left under the list's top
   // fade, and at the first result the list is scrolled all the way back.
-  useEffect(() => {
+  const pointedAt = useActiveRowInView(highlighted, () => {
     const row = selectedRowRef.current
     if (!row) return
     row.scrollIntoView({ block: 'nearest' })
     const group = row.closest('[role="group"]')
     if (group?.querySelector('[role="option"]') === row)
       (group.firstElementChild as HTMLElement | null)?.scrollIntoView({ block: 'nearest' })
-  }, [highlighted])
+  })
 
   const handleKey = (event: React.KeyboardEvent) => {
     if (isImeKey(event)) return
@@ -1458,9 +1517,15 @@ export default function CommandPalette({
   // changed would be drawn again on each move. The index is read as it is now.
   const flatIndexRef = useRef(flatIndexById)
   flatIndexRef.current = flatIndexById
-  const highlightRow = useCallback((commandId: string) => {
-    setSelected(flatIndexRef.current.get(commandId) ?? -1)
-  }, [])
+  const highlightRow = useCallback(
+    (commandId: string) => {
+      const index = flatIndexRef.current.get(commandId)
+      if (index === undefined) return
+      pointedAt(index)
+      setSelected(index)
+    },
+    [pointedAt],
+  )
 
   // How many lines matched in each file, for its heading.
   const hitsByPath = useMemo(() => {
@@ -1490,6 +1555,10 @@ export default function CommandPalette({
         marked={scope !== 'conversations'}
         agentCli={agent.cli}
         agentChat={agent.chat}
+        machine={listed && !listed.here ? shortMachineName(listed.row.machineName) : null}
+        activity={listed?.row.activity ?? 'idle'}
+        failed={listed?.row.failed ?? false}
+        age={formatRelativeMs(listed?.row.recencyAt, openedAt)}
       />
     )
   }
@@ -1506,7 +1575,8 @@ export default function CommandPalette({
 
   return (
     <div
-      className={`overlay-scrim ${blurBackdrop ? 'scrim-glass ' : ''}fixed inset-0 z-[var(--z-modal)] flex items-start justify-center pt-[15vh]`}
+      ref={attachScrim}
+      className={`overlay-scrim overlay-scrim-enter ${blurBackdrop ? 'scrim-glass ' : ''}fixed inset-0 z-[var(--z-modal)] flex items-start justify-center pt-[15vh]`}
       // `mousedown`, matching `Modal`: on `click`, a drag that STARTED inside
       // the palette (selecting the query text) and was released over the scrim
       // dismisses it, which reads as the palette closing itself.
@@ -1533,7 +1603,7 @@ export default function CommandPalette({
           // above). `overflow-hidden` is the other
           // local addition: the bands' hairlines have to be clipped by the
           // shell's corners.
-          className={`${OVERLAY_SHELL_CHROME_CLASS} surface-glass overflow-hidden outline-none`}
+          className={`overlay-shell-enter overlay-shell-enter-fast ${OVERLAY_SHELL_CHROME_CLASS} surface-glass overflow-hidden outline-none`}
         >
           {/* One band of chrome, two lines: the scope strip and the field. No
               rule under the field: the palette is an overlay, so space
@@ -1610,7 +1680,7 @@ export default function CommandPalette({
               id={resultsId}
               role="listbox"
               aria-label={appCopy.ui.commandPalette.searchResults}
-              className="max-h-[360px] py-1"
+              className="max-h-[360px] pb-2 pt-1"
             >
               {/* An action that failed says so where the person is looking, and
                 the list stays up: a skill whose install was refused must not
@@ -1632,8 +1702,8 @@ export default function CommandPalette({
                 </p>
               )}
               {visible.length === 0 ? (
-                // "No results" is only true once the search that would have
-                // produced them has finished; a failure says what failed instead.
+                // A search that found nothing has rows of its own (`wordsInstead`),
+                // so this is a failure, a search in flight or a tab waiting for words.
                 // A search in flight is the working mark, not a static ellipsis:
                 // the marker the system already uses for "alive right now".
                 <p
@@ -1648,7 +1718,7 @@ export default function CommandPalette({
                       <WorkingMark label={appCopy.ui.commandPalette.searching} />
                     </>
                   ) : (
-                    appCopy.ui.commandPalette.noResults
+                    appCopy.ui.commandPalette.typeToSearch
                   )}
                 </p>
               ) : (

@@ -652,7 +652,7 @@ test('a worktree that could not be made says why in the chat and gives the promp
     expect(chat.host.textContent).toContain('Could not fetch origin.')
     expect(chat.draft(), 'the message is back in the composer').toBe('fix the login')
     expect(chat.agent().chatStartupPrompt).toBeUndefined()
-    expect(chat.button('Retry')).toBeDefined()
+    expect(chat.button('Try again')).toBeDefined()
     expect(conversationSessionStart).not.toHaveBeenCalled()
 
     // Start in the project: the chat runs in the checkout, as asked, and the
@@ -745,7 +745,7 @@ test('a chat still waiting on its worktree when the app went away comes back fai
     expect(chat.draft()).toBe('fix the login')
     expect(worktree.createGitWorktree).not.toHaveBeenCalled()
 
-    await chat.act(async () => chat.button('Retry')!.click())
+    await chat.act(async () => chat.button('Try again')!.click())
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(worktree.createGitWorktree).toHaveBeenCalledOnce()
     // Its message is the composer's again, so there is no first bubble to work under.
@@ -2620,6 +2620,108 @@ test('a pasted path to an image in the workspace is typed, not attached', async 
   }
 })
 
+/** Pastes the path of a picture, which is read when `read` answers. */
+async function pastePictureRead(chat: Awaited<ReturnType<typeof mountChat>>, read: () => Promise<string>) {
+  ;(chat.dom.window as unknown as { api: Record<string, unknown> }).api.readImageDataUrl = read
+  const paste = new chat.dom.window.Event('paste', { bubbles: true, cancelable: true })
+  Object.defineProperty(paste, 'clipboardData', {
+    value: { items: [], files: [], types: ['text/plain'], getData: () => '/Users/dev/Desktop/shot.png' },
+  })
+  await chat.act(async () => void chat.field().dispatchEvent(paste))
+}
+
+test('a message sent while a picture is being read waits for the picture, and goes with it', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const chat = await mountChat({ capabilities: { images: true }, sendTurn })
+  const picture = Promise.withResolvers<string>()
+  try {
+    await pastePictureRead(chat, () => picture.promise)
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    expect(sendTurn, 'nothing goes without the picture').not.toHaveBeenCalled()
+    expect(chat.draft(), 'the words stay until it goes').toBe('What is this?')
+    expect(chat.host.querySelector('button[aria-label="Sends once your files are added"]')).not.toBeNull()
+    await chat.act(async () => picture.resolve('data:image/png;base64,iVBORw0KGgo='))
+    expect(sendTurn).toHaveBeenCalledOnce()
+    expect(sendTurn.mock.calls[0][0]).toMatchObject({
+      message: 'What is this?',
+      attachments: [{ mediaType: 'image/png', name: 'shot.png' }],
+    })
+    expect(chat.draft()).toBe('')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('a picture that cannot be read calls the waiting message off, and says so', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const chat = await mountChat({ capabilities: { images: true }, sendTurn })
+  const picture = Promise.withResolvers<string>()
+  try {
+    await pastePictureRead(chat, () => picture.promise)
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    await chat.act(async () => picture.reject(new Error('That file is gone.')))
+    expect(sendTurn).not.toHaveBeenCalled()
+    expect(chat.draft()).toContain('What is this?')
+    expect(chat.host.textContent).toContain('Your message wasn’t sent.')
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('Escape stops a message that waits for a picture, and the picture still arrives', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const chat = await mountChat({ capabilities: { images: true }, sendTurn })
+  const picture = Promise.withResolvers<string>()
+  try {
+    await pastePictureRead(chat, () => picture.promise)
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    await chat.act(
+      async () =>
+        void chat
+          .field()
+          .dispatchEvent(
+            new chat.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+          ),
+    )
+    await chat.act(async () => picture.resolve('data:image/png;base64,iVBORw0KGgo='))
+    expect(sendTurn).not.toHaveBeenCalled()
+    expect(chat.draft()).toBe('What is this?')
+    expect(chat.host.querySelector('[aria-label="Remove shot.png"]')).not.toBeNull()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test('in a browser, a chat whose agent reads no pictures still takes files: they go up and a send waits for them', async () => {
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const upload = Promise.withResolvers<string[]>()
+  const chat = await mountChat({
+    capabilities: {},
+    sendTurn,
+    api: { clientCapabilities: ['file-uploads'], getPathForFile: () => '', uploadFiles: () => upload.promise },
+  })
+  try {
+    const input = chat.host.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(input, 'files can be attached').not.toBeNull()
+    expect(input!.accept, 'of any kind').toBe('')
+    const file = new chat.dom.window.File(['x'], 'shot.png', { type: 'image/png' })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    await chat.act(async () => void input!.dispatchEvent(new chat.dom.window.Event('change', { bubbles: true })))
+    expect(chat.host.textContent).toContain('Adding 1 file…')
+    await chat.act(async () => chat.type('What is this?'))
+    await chat.act(async () => chat.enter())
+    expect(sendTurn).not.toHaveBeenCalled()
+    await chat.act(async () => upload.resolve(['/srv/up/shot.png']))
+    expect(sendTurn).toHaveBeenCalledOnce()
+    expect(sendTurn.mock.calls[0][0].message).toContain('What is this? /srv/up/shot.png')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a pasted image path that can no longer be read goes in as text, with the reason', async () => {
   const chat = await mountChat({ capabilities: { images: true } })
   const readImageDataUrl = vi.fn(async () => {
@@ -2660,11 +2762,11 @@ test('a send that fails offers Retry, which sends that message again and empties
     await chat.act(async () => chat.enter())
     expect(chat.host.textContent).toContain('The provider is restarting.')
     expect(chat.draft(), 'the message is handed back').toBe('Rerun the migration')
-    await chat.act(async () => chat.button('Retry')!.click())
+    await chat.act(async () => chat.button('Try again')!.click())
     expect(sendTurn).toHaveBeenCalledTimes(2)
     expect(sendTurn.mock.calls[1][0]).toMatchObject({ message: 'Rerun the migration' })
     expect(chat.draft()).toBe('')
-    expect(chat.button('Retry')).toBeUndefined()
+    expect(chat.button('Try again')).toBeUndefined()
   } finally {
     await chat.unmount()
   }
@@ -2678,10 +2780,10 @@ test('a failed send is a row of the composer tray, and × puts it away', async (
     await chat.act(async () => chat.enter())
     const alert = chat.host.querySelector<HTMLElement>('[data-composer-tray] [role="alert"]')!
     expect(alert.textContent).toContain('The provider is restarting.')
-    expect(chat.button('Retry')).toBeDefined()
+    expect(chat.button('Try again')).toBeDefined()
     await chat.act(async () => alert.querySelector<HTMLButtonElement>('[aria-label="Dismiss"]')!.click())
     expect(chat.host.textContent).not.toContain('The provider is restarting.')
-    expect(chat.button('Retry')).toBeUndefined()
+    expect(chat.button('Try again')).toBeUndefined()
     // The next failure is news again.
     await chat.act(async () => chat.enter())
     expect(chat.host.textContent).toContain('The provider is restarting.')
@@ -2700,11 +2802,13 @@ test('a context window past 90% says so in the composer tray until it is put awa
   })
   try {
     const tray = () => chat.host.querySelector<HTMLElement>('[data-composer-tray]')
-    expect(tray()?.textContent).toContain('Context 92% full · 184k of 200k tokens')
+    expect(tray()?.textContent).toContain(
+      'This chat is 92% full. The agent may soon lose track of what came first. Start a new chat',
+    )
     // A model provider runs no /compact, so none is offered.
     expect(chat.button('Compact')).toBeUndefined()
     await chat.act(async () => chat.button('Not now')!.click())
-    expect(tray()?.textContent ?? '').not.toContain('Context 92% full')
+    expect(tray()?.textContent ?? '').not.toContain('This chat is 92% full')
   } finally {
     await chat.unmount()
   }
@@ -2720,7 +2824,7 @@ test('Retry sends the failed message as it was, even after the composer was edit
     await chat.act(async () => chat.type('Rerun the migration'))
     await chat.act(async () => chat.enter())
     await chat.act(async () => chat.type('Something else entirely'))
-    await chat.act(async () => chat.button('Retry')!.click())
+    await chat.act(async () => chat.button('Try again')!.click())
     expect(sendTurn.mock.calls[1][0]).toMatchObject({ message: 'Rerun the migration' })
     expect(chat.draft()).toBe('Something else entirely')
   } finally {
@@ -2735,11 +2839,11 @@ test('a Retry refused again leaves the edited draft as it is, with the message s
     await chat.act(async () => chat.type('Rerun the migration'))
     await chat.act(async () => chat.enter())
     await chat.act(async () => chat.type('Something else entirely'))
-    await chat.act(async () => chat.button('Retry')!.click())
+    await chat.act(async () => chat.button('Try again')!.click())
     expect(sendTurn).toHaveBeenCalledTimes(2)
     // Only a queued message the person let go of goes back ahead of a draft.
     expect(chat.draft()).toBe('Something else entirely')
-    expect(chat.button('Retry')).toBeDefined()
+    expect(chat.button('Try again')).toBeDefined()
   } finally {
     await chat.unmount()
   }
@@ -2767,7 +2871,7 @@ test('Retry after an edit takes the failed send’s images with it, so the next 
     await chat.act(async () => chat.enter())
     expect(attached(), 'a failed send hands its image back').not.toBeNull()
     await chat.act(async () => chat.type('Something else entirely'))
-    await chat.act(async () => chat.button('Retry')!.click())
+    await chat.act(async () => chat.button('Try again')!.click())
     expect(sendTurn.mock.calls[1][0]).toMatchObject({ message: 'What is wrong in this screenshot?' })
     expect(chat.draft()).toBe('Something else entirely')
     expect(attached(), 'the retry took the image').toBeNull()
@@ -2795,7 +2899,7 @@ test('an error that is not a failed send has no Retry', async () => {
       chat.field().dispatchEvent(paste)
     })
     expect(chat.host.textContent).toContain("Couldn't attach Screenshot.png")
-    expect(chat.button('Retry'), 'nothing to send again').toBeUndefined()
+    expect(chat.button('Try again'), 'nothing to send again').toBeUndefined()
     expect(sendTurn).not.toHaveBeenCalled()
   } finally {
     await chat.unmount()
@@ -2943,7 +3047,7 @@ test('a view opened on a chat already waiting on a request answers it, and Stop 
   try {
     await settleStudio(chat.act)
     const allow = Array.from(chat.host.querySelectorAll('button')).find(
-      (button) => button.getAttribute('aria-label') === 'Allow once',
+      (button) => button.textContent?.trim() === 'Allow once',
     )
     expect(allow, 'the request card is up').toBeDefined()
     await chat.act(async () => allow!.click())
@@ -3458,7 +3562,7 @@ test('the "+" schedules the next message: Enter hands it to the chat\'s Studio f
     const tray = chat.host.querySelector<HTMLElement>('[role="group"][aria-label="Scheduled message"]')
     expect(tray?.textContent).toContain('Sends ')
     expect(tray?.textContent).toContain('Carry on with the migration.')
-    const edit = Array.from(tray!.querySelectorAll('button')).find((item) => item.textContent?.trim() === 'Edit')
+    const edit = tray!.querySelector<HTMLButtonElement>('button[aria-label^="Edit: "]')
     await chat.act(async () => edit!.click())
     await settleStudio(chat.act)
     expect(studio.commands[1]).toEqual({ kind: 'cancelScheduled', scheduledId: 'sm-1' })
@@ -3686,7 +3790,7 @@ test('Retry after a failed resume from Studio asks again as the person, without 
     sendTurn,
   })
   try {
-    const retry = chat.button('Retry')
+    const retry = chat.button('Try again')
     expect(retry, 'the failed turn offers Retry').toBeDefined()
     await chat.act(async () => retry!.click())
     expect(sendTurn).toHaveBeenCalledTimes(1)
@@ -3713,7 +3817,7 @@ test('Retry after a failed turn on a launched agent’s news asks to carry on, r
     sendTurn,
   })
   try {
-    const retry = chat.button('Retry')
+    const retry = chat.button('Try again')
     expect(retry, 'the failed turn offers Retry').toBeDefined()
     await chat.act(async () => retry!.click())
     expect(sendTurn).toHaveBeenCalledTimes(1)
@@ -3745,7 +3849,7 @@ test('Retry re-sends a failed message’s stored images', async () => {
     ],
   })
   try {
-    const retry = chat.button('Retry')
+    const retry = chat.button('Try again')
     expect(retry, 'a Retry is offered').toBeDefined()
     await chat.act(async () => retry!.click())
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
@@ -3759,7 +3863,7 @@ test('Retry re-sends a failed message’s stored images', async () => {
   }
 })
 
-test('a WSL chat’s CLI update opens Settings ▸ Agents on that distribution’s list', async () => {
+test('a WSL chat’s CLI update opens Settings › Agents on that distribution’s list', async () => {
   const chat = await mountChat({
     folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
     events: [

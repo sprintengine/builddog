@@ -356,6 +356,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   let state: 'hello' | 'open' | 'incompatible' | 'closed' = 'hello'
   let clientId: string | null = null
   let clientName = ''
+  // The client's process run, the same across its reconnects; none for a client that names none.
+  let clientRun: string | undefined
   let frameSequence = 0
   const pending: Array<LiveEntry | BulkEntry> = []
   let liveFrames = 0
@@ -1149,7 +1151,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     const current = () => holds(subscription)
     let follow: StudioTerminalFollow | null = null
     let repainting = false
-    follow = terminals.follow(options.connectionId, params.sessionId, (event) => {
+    const follower = { connectionId: options.connectionId, run: clientRun }
+    follow = terminals.follow(follower, params.sessionId, (event) => {
       if (!current() || !grantReaching('terminal.output')) return
       if (event.type === 'replay') {
         repainting = false
@@ -1634,6 +1637,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     if (options.ownViewFor) settleView(options.ownViewFor(outcome.grant))
     clientId = outcome.grant.clientId
     clientName = outcome.grant.name
+    // Under its client id: one client's name for its run never reaches another's.
+    if (frame.client.instanceId) clientRun = `${clientId}\0${frame.client.instanceId}`
     if (outcome.pairingToken) options.audit?.({ clientId, clientName, tool: 'studio.paired', ok: true, durationMs: 0 })
     // Revocation and a narrowed grant reach a connection that is open now,
     // not just its next request.

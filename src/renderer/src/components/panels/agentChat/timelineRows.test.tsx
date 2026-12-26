@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
 import { formatMessageDateTime } from './liveElapsed'
@@ -120,7 +120,7 @@ test('opened reasoning reads as markdown, not as its raw marks', async () => {
   expect(body.textContent).not.toContain('**')
 })
 
-test('a reply the connection cut off wears the mark a stopped turn has, and a whole one does not', async () => {
+test('a reply the connection cut off says so, and a whole one does not', async () => {
   const cut = await mount(
     <AssistantTurnBlock
       entry={assistant({ text: 'The migration adds two col', cutOff: true })}
@@ -129,11 +129,33 @@ test('a reply the connection cut off wears the mark a stopped turn has, and a wh
       chrome={chrome}
     />,
   )
-  expect(cut.textContent).toContain('Interrupted')
+  expect(cut.textContent).toContain('Cut off')
   await act(async () =>
     root!.render(<AssistantTurnBlock entry={assistant()} tools={[]} decisions={[]} chrome={chrome} />),
   )
-  expect(cut.textContent).not.toContain('Interrupted')
+  expect(cut.textContent).not.toContain('Cut off')
+})
+
+test('the turn that was stopped offers to carry on, while it is the latest and nothing runs', async () => {
+  const onContinue = vi.fn()
+  const stopped = assistant({ text: 'The migration adds two col', status: 'interrupted' })
+  const draw = (more: Partial<TimelineChrome>) => (
+    <AssistantTurnBlock
+      entry={stopped}
+      tools={[]}
+      decisions={[]}
+      chrome={{ ...chrome, onContinue, latestTurnId: stopped.turnId, retryDisabled: false, ...more }}
+    />
+  )
+  const view = await mount(draw({}))
+  expect(view.textContent).toContain('Stopped')
+  await click(button(view, 'Continue'))
+  expect(onContinue).toHaveBeenCalledTimes(1)
+  for (const more of [{ conversationRunning: true }, { latestTurnId: 'a-later-turn' }, { retryDisabled: true }]) {
+    await act(async () => root!.render(draw(more)))
+    expect(view.textContent).toContain('Stopped')
+    expect(view.textContent).not.toContain('Continue')
+  }
 })
 
 // What a rich write's HTML would paste as, without the charset line.
@@ -151,6 +173,27 @@ async function rightClick(element: Element | null | undefined): Promise<void> {
 
 const menuItem = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === name)
+
+test('a right-click on a message offers what its row offers on hover, and presses that very button', async () => {
+  const pressed = vi.fn()
+  const row = document.createElement('div')
+  row.setAttribute('data-conversation-row-kind', 'user')
+  const view = await mount(<UserTimelineRow entry={user()} chrome={chrome} />)
+  view.replaceWith(row)
+  row.append(view)
+  const hover = document.createElement('span')
+  hover.setAttribute('data-message-action', '')
+  hover.innerHTML = '<button>Edit from here</button><button disabled>Fork from here</button>'
+  hover.querySelector('button')!.addEventListener('click', pressed)
+  view.append(hover)
+  await rightClick(view.querySelector('[data-quote-chip-holder]'))
+  expect(
+    menuItem('Fork from here')?.getAttribute('aria-disabled') ?? menuItem('Fork from here')?.hasAttribute('disabled'),
+  ).toBeTruthy()
+  await click(menuItem('Edit from here'))
+  expect(pressed).toHaveBeenCalledOnce()
+  expect(menuItem('Edit from here')).toBeUndefined()
+})
 
 test('a message offers a copy glyph named for what it copies', async () => {
   const view = await mount(<UserTimelineRow entry={user()} chrome={chrome} />)

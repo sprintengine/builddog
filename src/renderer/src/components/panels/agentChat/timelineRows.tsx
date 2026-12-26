@@ -63,6 +63,7 @@ import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
 import { ForkMessageAction, ForkReplyAction, type ForkFromHereTarget } from './forkFromHere'
+import { settledRequestText } from './pendingDock'
 import { ResolvedPlanCard } from './planCard'
 import { SubagentLaneResult, subagentRunsOn } from './subagentResult'
 import { isSubagentStart, SubagentStartRow } from './subagentStartRow'
@@ -108,6 +109,8 @@ export type TimelineChrome = {
   // Only the latest failed turn is retryable (retry re-sends the last message).
   retryTurnId?: string
   onRetry: () => void
+  // Asks the agent to carry on from a turn that was stopped or cut off.
+  onContinue?: () => void
   retryDisabled: boolean
   // The provider can go back to before a user message ("Edit from here"), and
   // where that puts the message once it has: back into the composer.
@@ -538,9 +541,19 @@ export function AssistantTurnBlock({
       ) : null}
       {/* A reply the connection cut off part way wears the same mark. */}
       {entry.status === 'interrupted' || entry.cutOff ? (
-        <span data-copy-exclude="" className="text-micro text-[color:var(--text-subtle)]">
-          {words.interrupted}
-        </span>
+        <div data-copy-exclude="" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
+          <span>{entry.status === 'interrupted' ? words.stopped : words.cutOff}</span>
+          {chrome.onContinue &&
+          chrome.latestTurnId === entry.turnId &&
+          !chrome.conversationRunning &&
+          !chrome.retryDisabled ? (
+            <Tooltip content={words.continueHint} placement="top">
+              <OutlineButton size="xs" onClick={chrome.onContinue}>
+                {words.continueTurn}
+              </OutlineButton>
+            </Tooltip>
+          ) : null}
+        </div>
       ) : null}
       {entry.status !== 'streaming' ? (
         // The meta line is the view's, not the reply's: a copied turn is its
@@ -1403,8 +1416,8 @@ export function ResolvedDecisionRow({ entry }: { entry: Extract<TranscriptEntry,
             findSegment={chatFindSegmentKey.plan(entry.requestId)}
           />
         ) : (
-          <div className="text-meta leading-5 text-[color:var(--text-muted)]">
-            {entry.requestKind === 'plan' ? words.proposedAPlan : entry.summary}
+          <div className="whitespace-pre-wrap text-meta leading-5 text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
+            {entry.requestKind === 'plan' ? words.proposedAPlan : settledRequestText(entry)}
           </div>
         )}
         {entry.status === 'approved' ? (
@@ -1552,7 +1565,6 @@ export function StopAgentButton({
         size={size}
         aria-label={stopping ? words.stoppingThisAgent2 : words.stopThisAgent}
         busy={stopping}
-        disabled={stopping}
         className="shrink-0"
         onClick={() => {
           setStopping(true)

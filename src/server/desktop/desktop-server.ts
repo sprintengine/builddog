@@ -29,7 +29,7 @@ import {
 } from '../../main/terminal-runtime'
 import { setSessionPullRequestReader } from '../../main/terminal-session'
 import { createTailnetTools, type TailnetToolsFrontDoor } from '../../main/automation/tailnet/tailnet-tools'
-import { createConversationAttentionListener } from '../../main/conversation-attention'
+import { conversationSessionReader, createConversationAttentionListener } from '../../main/conversation-attention'
 import { setDiagnosticsLogName, writeDiagnosticLog } from '../../main/diagnostics-service'
 import { GitHubTokenStore } from '../../main/github-token-store'
 import { findPersonalTool } from '../../main/forge-cli-install'
@@ -795,6 +795,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   conversations.onEvent(
     createConversationAttentionListener({
       onAgentPhase: (event) => rpc.emit(SERVER_EVENTS.attentionPhase, event),
+      sessionOf: conversationSessionReader(conversations),
     }),
   )
   terminals?.runtime.registerAgentPhaseListener((event) => rpc.emit(SERVER_EVENTS.attentionPhase, event))

@@ -82,6 +82,8 @@ export type CliDetectResult = {
   /** The machine the probe ran on (`local`, or a WSL distribution). */
   hostId: ExecutionHostId
   error: string | null
+  /** With `afterInstall`: the program is there and does not start, so it is not called installed. */
+  doesNotStart?: boolean
 }
 
 /**
@@ -94,7 +96,8 @@ export type CliInstallMethodInfo = {
   label: string
   /** Whether the method's prerequisite (`npm`, `brew`) is on PATH. */
   available: boolean
-  unavailableReason: string | null
+  /** The prerequisite that is not there, when the method is not available. */
+  needs: string | null
   recommended: boolean
   commandPreview: string
   /** The platform bucket this method was resolved from (`darwin`, `linux`, `win32`, `wsl`). */
@@ -111,6 +114,27 @@ export type CliInstallInput = { cli: AgentCli; methodId: string }
  * run by hand. Absent on an install.
  */
 export type CliUpdateOutcome = 'updated' | 'up_to_date' | 'unchanged' | 'manual' | 'failed'
+
+/**
+ * Why an install did not work, for a client to say in words and to choose what
+ * it offers next. `failed` is a reason that nothing here recognised.
+ */
+export const CLI_INSTALL_PROBLEMS = [
+  'no_connection',
+  'certificate',
+  'download_refused',
+  'no_permission',
+  'disk_full',
+  'old_node',
+  'unsupported',
+  'missing_tool',
+  'timed_out',
+  'left_running',
+  'not_found_after',
+  'does_not_start',
+  'failed',
+] as const
+export type CliInstallProblem = (typeof CLI_INSTALL_PROBLEMS)[number]
 
 export type CliInstallResult = {
   ok: boolean
@@ -135,6 +159,10 @@ export type CliInstallResult = {
    * with a code other than 0.
    */
   exitCode?: number
+  /** Why an install failed. Absent on an update, and on an install that worked or was stopped. */
+  problem?: CliInstallProblem
+  /** A person stopped the install (`cliRuntimes.cancelInstall`). */
+  cancelled?: true
 }
 
 /** Where one CLI's update stands. */
@@ -696,8 +724,15 @@ export type PersonSettings = {
 // ── Methods ─────────────────────────────────────────────────────────────────
 
 export type StudioAgentSettingsMethodMap = {
-  /** Probe one CLI on one machine; the Studio's shared answer takes the result on. */
-  'cliRuntimes.detect': { params: { cli: AgentCli; runtime?: CliRuntimeTarget }; result: CliDetectResult }
+  /**
+   * Probe one CLI on one machine; the Studio's shared answer takes the result
+   * on. `afterInstall` looks as an install does when it ends: in the folders
+   * that installers use too, and whether it starts.
+   */
+  'cliRuntimes.detect': {
+    params: { cli: AgentCli; runtime?: CliRuntimeTarget; afterInstall?: boolean }
+    result: CliDetectResult
+  }
   'cliRuntimes.installMethods': {
     params: { cli: AgentCli; runtime?: CliRuntimeTarget }
     result: { methods: CliInstallMethodInfo[] }
@@ -711,6 +746,15 @@ export type StudioAgentSettingsMethodMap = {
   'cliRuntimes.install': {
     params: Commanded<CliInstallInput & { runtime?: CliRuntimeTarget }>
     result: CliInstallResult
+  }
+  /**
+   * Stop a CLI's running install on one machine, and what it started. The
+   * install's own answer then says `cancelled`. Nothing happens when none runs,
+   * and an update is left to finish.
+   */
+  'cliRuntimes.cancelInstall': {
+    params: Commanded<{ cli: AgentCli; runtime?: CliRuntimeTarget }>
+    result: { cancelled: boolean }
   }
   /** Update a CLI: its own updater where it has one, else its install again. As `install` for the rest. */
   'cliRuntimes.update': { params: Commanded<{ cli: AgentCli; runtime?: CliRuntimeTarget }>; result: CliInstallResult }
@@ -1061,7 +1105,16 @@ const update: StudioMethodDefinition<StudioAgentSettingsMethodMap['cliRuntimes.u
 }
 
 export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSettingsMethodMap> = {
-  'cliRuntimes.detect': { ...runtimes('providers:read', false), params: cliAndRuntime },
+  'cliRuntimes.detect': {
+    ...runtimes('providers:read', false),
+    params: (value) => {
+      const parsed = cliAndRuntime(value)
+      if (!parsed.ok) return parsed
+      if (value.afterInstall !== undefined && typeof value.afterInstall !== 'boolean')
+        return refuse('"afterInstall" is true or false.')
+      return studioParams({ ...parsed.params, ...(value.afterInstall ? { afterInstall: true } : {}) })
+    },
+  },
   'cliRuntimes.installMethods': { ...runtimes('providers:read', false), params: cliAndRuntime },
   'cliRuntimes.install': {
     ...runtimes('environment:maintain', true),
@@ -1072,6 +1125,7 @@ export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSetting
       return studioParams({ ...parsed.params, methodId: value.methodId })
     }),
   },
+  'cliRuntimes.cancelInstall': { ...runtimes('environment:maintain', true), params: commanded(cliAndRuntime) },
   'cliRuntimes.update': update,
   'cliRuntimes.updateAll': {
     ...runtimes('environment:maintain', true),

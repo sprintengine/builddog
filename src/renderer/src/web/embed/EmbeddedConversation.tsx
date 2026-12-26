@@ -19,6 +19,7 @@ import { createStudioChatServices, createStudioConversationParts } from '../../c
 import { SubagentTypesProvider } from '../../components/panels/agentChat/subagentStatus'
 import { TimelineRow, type TimelineChrome } from '../../components/panels/agentChat/timelineRows'
 import { useConversationSession } from '../../components/panels/agentChat/useConversationSession'
+import { ServerClockProvider } from '../../studio/serverClock'
 import { hostPlatform } from '../../clientCapabilities'
 import { copy } from '../../../../shared/copy'
 
@@ -99,7 +100,9 @@ export function EmbeddedConversation({
   const transport = useMemo(() => embedTransport(client), [client])
   return (
     <ConversationTransportProvider value={transport}>
-      <EmbeddedTimeline conversation={conversation} onState={onState} />
+      <ServerClockProvider value={client.clockOffset}>
+        <EmbeddedTimeline conversation={conversation} onState={onState} />
+      </ServerClockProvider>
     </ConversationTransportProvider>
   )
 }
@@ -136,7 +139,8 @@ function EmbeddedTimeline({
   const turns = rows.filter((row) => row.kind === 'user').length
   useEffect(() => onState?.({ turns, working: projection.activeTurn }), [onState, turns, projection.activeTurn])
 
-  if (session.error) return <InlineNotice tone="error" title={session.error} className="m-4" />
+  if (session.error)
+    return <InlineNotice noAction="retries-itself" tone="error" title={session.error} className="m-4" />
   if (session.hydrated && rows.length === 0)
     return <EmptyState title={copy.web.embed.embeddedConversation.thisConversationHasNoMessages} />
   return (

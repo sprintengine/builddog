@@ -195,11 +195,17 @@ const Row = React.memo(function Row({
                 <Markdown key={index} text={text} onLink={onLink} />
               ))}
               <ul className="se-steps" aria-label="Steps">
-                {part.tools.map((tool) => (
-                  <li key={tool.id} className={stepWentWrong(tool) ? 'se-step-failed' : undefined}>
-                    {toolVerb(tool.name, tool.status === 'running')} <code>{toolObject(tool) || tool.name}</code>
-                  </li>
-                ))}
+                {part.tools.map((tool) => {
+                  const verb = toolVerb(tool.name, tool.status === 'running')
+                  // "Called Sleep" and "Proposed a plan" already say what ran;
+                  // "Ran" alone does not.
+                  const object = toolObject(tool) || (verb.includes(' ') ? '' : tool.name)
+                  return (
+                    <li key={tool.id} className={stepWentWrong(tool) ? 'se-step-failed' : undefined}>
+                      {verb} {object ? <code>{object}</code> : null}
+                    </li>
+                  )
+                })}
               </ul>
             </React.Fragment>
           ))}

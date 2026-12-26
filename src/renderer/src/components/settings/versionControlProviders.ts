@@ -32,11 +32,10 @@ export type VersionControlProviderSpec = {
   label: string
   /** The binary, named on a state line that has to say what is missing. */
   binary: string
-  /** Mono mark. The repo ships no brand logo for any provider, and a two-or
-   *  three-letter mono monogram is the house stand-in (see `Monogram` in
-   *  TrackerConnectionsTab); it reads as the binary's own name rather than as a
-   *  decorative glyph. */
+  /** The command's name in two or three letters, which first-run setup's tile wears. */
   monogram: string
+  /** The brand mark that the app ships for it (`ui/mcpBrandIcons.ts`). */
+  brand: string
   section: VersionControlSectionId
   /** The one command that installs it, keyed by `window.api.platform`. A
    *  platform whose package manager cannot be named honestly (Linux: apt, dnf,
@@ -54,6 +53,7 @@ const PROVIDER_SPECS: Record<VersionControlProviderId, VersionControlProviderSpe
     label: copy.settings.versionControlProviders.git,
     binary: 'git',
     monogram: 'git',
+    brand: 'git',
     section: 'vcs',
     installCommand: { darwin: 'brew install git', win32: 'winget install Git.Git' },
   },
@@ -62,6 +62,7 @@ const PROVIDER_SPECS: Record<VersionControlProviderId, VersionControlProviderSpe
     label: copy.settings.versionControlProviders.gitHub,
     binary: 'gh',
     monogram: 'gh',
+    brand: 'github',
     section: 'forge',
     installCommand: { darwin: 'brew install gh', win32: 'winget install GitHub.cli' },
     authCommand: 'gh auth login',
@@ -71,6 +72,7 @@ const PROVIDER_SPECS: Record<VersionControlProviderId, VersionControlProviderSpe
     label: copy.settings.versionControlProviders.gitLab,
     binary: 'glab',
     monogram: 'gl',
+    brand: 'gitlab',
     section: 'forge',
     installCommand: { darwin: 'brew install glab', win32: 'winget install glab.glab' },
     authCommand: 'glab auth login',
@@ -82,6 +84,7 @@ const PROVIDER_SPECS: Record<VersionControlProviderId, VersionControlProviderSpe
     label: copy.settings.versionControlProviders.giteaAndForgejo,
     binary: 'tea',
     monogram: 'tea',
+    brand: 'gitea',
     section: 'forge',
     installCommand: { darwin: 'brew install tea' },
     authCommand: 'tea login add',

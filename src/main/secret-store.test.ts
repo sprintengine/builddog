@@ -164,7 +164,7 @@ test('secret-store', async () => {
     }
 
     const result = await store.setSecret('openai-compatible', 'sk-failing-secret')
-    assert.deepEqual(result, { ok: false, message: 'Could not store provider secret.' })
+    assert.deepEqual(result, { ok: false, message: 'Couldn’t store provider secret.' })
     assert.doesNotMatch(JSON.stringify(result), /sk-failing-secret/)
     const status = await store.getStatus('openai-compatible')
     assert.equal(status.ok, true)

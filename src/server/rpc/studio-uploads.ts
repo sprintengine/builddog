@@ -17,10 +17,16 @@ import { copy } from '../../shared/copy'
 // connection's: as many uploads as one send may carry, twice over, at the
 // largest size each may be, so one window cannot spend another's. An append
 // from a new connection of the same client takes the upload into that
-// connection's budget. When a connection closes, what it staged and did not
-// send is kept only a minute, for its reconnect to take up. Anything left
-// unsent goes after ten minutes; a sweep runs on a timer, not only when the
-// next upload arrives. `uploads.discard` lets a client give back what it will
+// connection's budget. When a connection closes, an upload that it had not
+// finished is kept only a minute, for its reconnect to take up, and one left
+// unfinished goes after ten minutes in any case.
+//
+// A finished picture or file waits an hour, connection or none: a phone drops
+// its connection each time it is put away, and the message that it was
+// attached to may still be being written. What waits with no connection counts
+// in nobody's budget, so it is bounded by itself, for each client and in all;
+// the oldest go first. A sweep runs on a timer, not only when the next upload
+// arrives. `uploads.discard` lets a client give back what it will
 // not send.
 //
 // A send spends its uploads under its command id. Once the runtime holds that
@@ -30,13 +36,17 @@ import { copy } from '../../shared/copy'
 // receipt (nothing ran), its uploads go back to unsent, for a retry to carry.
 
 const UPLOAD_TTL_MS = 10 * 60_000
-/** How long a closed connection's unsent uploads wait for its reconnect. */
+/** How long a finished picture or file waits for the send that carries it, as the host keeps a paired device's. */
+const FINISHED_TTL_MS = 60 * 60_000
+/** How long a closed connection's unfinished uploads wait for its reconnect. */
 const ORPHAN_GRACE_MS = 60_000
 /** How long a spent upload's record outlives its send, so a second send naming it is told it was sent. */
 const SPENT_GRACE_MS = 10 * 60_000
 const SWEEP_EVERY_MS = 30_000
 const MAX_OPEN_UPLOADS = STUDIO_MAX_UPLOADS_PER_SEND * 2
 const MAX_STAGED_BYTES = STUDIO_MAX_UPLOADS_PER_SEND * STUDIO_MAX_UPLOAD_BYTES
+/** What may wait with no connection, of every client's together. */
+const MAX_ORPHANED_BYTES = 4 * MAX_STAGED_BYTES
 
 type Upload = {
   id: string
@@ -69,6 +79,10 @@ function bytesOf(upload: Upload): Buffer {
   if (upload.chunks.length > 1) upload.chunks = [Buffer.concat(upload.chunks)]
   return upload.chunks[0] ?? Buffer.alloc(0)
 }
+
+/** A picture or file that is whole, and is sent once the person sends the message it is attached to. */
+const waitsForItsMessage = (upload: Upload): boolean =>
+  upload.received === upload.byteLength && (upload.purpose === 'picture' || upload.purpose === 'attachment')
 
 /** Who is asking: the client an upload belongs to, and the connection whose budget it is counted in. */
 export type StudioUploadHolder = { client: string; connection: string }
@@ -112,7 +126,7 @@ export type StudioUploads = {
    * uploads are unsent again.
    */
   settle(owner: string, commandId: string, recorded: boolean): void
-  /** A connection closed: what it staged and did not send waits a minute for its reconnect. */
+  /** A connection closed: what it staged and did not send waits for its client to come back. */
   release(connection: string): void
   /** Stop the sweep's timer and let go of everything. */
   close(): void
@@ -129,9 +143,28 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
     for (const [id, upload] of uploads) {
       const expired = upload.spentBy
         ? at - upload.spentBy.at > SPENT_GRACE_MS
-        : at - upload.at > UPLOAD_TTL_MS ||
-          (upload.orphanedAt !== undefined && at - upload.orphanedAt > ORPHAN_GRACE_MS)
+        : waitsForItsMessage(upload)
+          ? at - upload.at > FINISHED_TTL_MS
+          : at - upload.at > UPLOAD_TTL_MS ||
+            (upload.orphanedAt !== undefined && at - upload.orphanedAt > ORPHAN_GRACE_MS)
       if (expired) uploads.delete(id)
+    }
+  }
+  /** Let go of the oldest that wait with no connection, until the rest are within the bounds. */
+  function boundOrphans(): void {
+    let total = 0
+    const byClient = new Map<string, number>()
+    const newestFirst = [...uploads.values()]
+      .filter((upload) => upload.orphanedAt !== undefined && !upload.spentBy)
+      .sort((a, b) => b.at - a.at)
+    for (const upload of newestFirst) {
+      const own = (byClient.get(upload.owner) ?? 0) + upload.received
+      if (own > MAX_STAGED_BYTES || total + upload.received > MAX_ORPHANED_BYTES) {
+        uploads.delete(upload.id)
+        continue
+      }
+      byClient.set(upload.owner, own)
+      total += upload.received
     }
   }
   const timer = setInterval(sweep, options.sweepEveryMs ?? SWEEP_EVERY_MS)
@@ -283,8 +316,11 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
         } else {
           delete upload.spentBy
           upload.at = now()
+          // Its connection closed while the send ran: it waits with none, inside the bounds of those.
+          if (upload.connection === null) upload.orphanedAt = upload.at
         }
       }
+      if (!recorded) boundOrphans()
     },
 
     release(connection) {
@@ -294,6 +330,7 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
         upload.connection = null
         if (!upload.spentBy) upload.orphanedAt = at
       }
+      boundOrphans()
     },
 
     close() {

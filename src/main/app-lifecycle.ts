@@ -25,7 +25,7 @@ import { emptyBackgroundStatus, type BackgroundStatus } from '../shared/backgrou
 import { writeDiagnosticLog } from './diagnostics-service'
 import { createMainThreadStallMonitor } from './main-thread-stall-monitor'
 import { bindPollerToActivity, gateStallMonitorOnActivity, powerActivity } from './power-activity'
-import { sendWindowHidden } from './ipc/window-ipc'
+import { sendComputerWoke, sendWindowHidden } from './ipc/window-ipc'
 import type { BuildDogUpdateService } from './update-service'
 import { registerUnaskedQuits, type QuitConfirmation } from './quit-confirmation'
 import type { ShutdownLegReport } from './update-install-progress'
@@ -838,6 +838,7 @@ function bindElectronPowerActivity(): void {
   powerMonitor.on('resume', () => {
     powerActivity.noteResume()
     syncFocus()
+    for (const win of BrowserWindow.getAllWindows()) sendComputerWoke(win)
   })
   powerMonitor.on('on-battery', () => powerActivity.noteBattery(true))
   powerMonitor.on('on-ac', () => powerActivity.noteBattery(false))

@@ -46,6 +46,7 @@ function harness(overrides: Partial<ConversationPullRequestToolsDeps> = {}) {
           branch: 'agent/remote-pr',
           headSha: 'abc1234def',
           uncommittedChanges: 0,
+          commits: 1,
           base: 'main',
           forge: 'github',
         }

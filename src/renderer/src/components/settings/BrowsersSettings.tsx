@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { WebDevicesStatus } from '../../../../shared/web-client'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { relativeFromNow } from '../../utils/relativeTime'
 import { webDevicesApi } from '../../studio/webDevices'
-import { GhostButton, InlineNotice, Input, OutlineButton, useConfirmDialog } from '../ui'
+import { reportDone } from '../../utils/reportFailure'
+import { confirmAction } from '../actions/confirmAction'
+import { UnreadableRow } from '../actions/StateRows'
+import { useAction } from '../actions/useAction'
+import { useRead } from '../actions/useRead'
+import { GhostButton, Input, OutlineButton } from '../ui'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 
 // Settings → Remote, in a web tab: the browsers paired with this server.
 // Every paired browser is listed with where it paired from and when it was
@@ -17,88 +21,87 @@ import { errorMessage } from '../../../../shared/errors'
 // pairing link (a one-time credential), so a stolen session cannot mint one.
 // On the machine itself, `studio-server pair` prints one.
 //
-// Only a server running the web listener answers these; a desktop window
-// asks, is refused, and draws nothing.
+// Only a server running the web listener answers these, so Settings draws this
+// in a tab and never in a desktop window.
+
+const words = copy.settings.browsersSettings
+const readStatus = () => webDevicesApi.webDevicesStatus()
 
 export function BrowsersSettings() {
-  const [status, setStatus] = useState<WebDevicesStatus | null>(null)
+  const { value: status, error, reading, retry, set: setStatus } = useRead<WebDevicesStatus>(readStatus)
   const [codes, setCodes] = useState<Record<string, string>>({})
-  const [error, setError] = useState<string | null>(null)
-  const dialog = useConfirmDialog()
+  const action = useAction()
 
-  const refresh = useCallback(async () => {
-    try {
-      setStatus(await webDevicesApi.webDevicesStatus())
-    } catch {
-      setStatus(null)
-    }
-  }, [])
-
-  useEffect(() => {
-    void refresh()
-    return webDevicesApi.onWebDevicesChanged((next) => setStatus(next))
-  }, [refresh])
+  useEffect(() => webDevicesApi.onWebDevicesChanged(setStatus), [setStatus])
 
   // "last seen 2 minutes ago" and "pairing ends in 3 days" move with the
   // clock while the panel stays open, not only when the device list changes.
-  // A desktop window draws nothing here, so its clock does not tick.
-  const now = useRelativeNow(30_000, status !== null)
+  const now = useRelativeNow(30_000, status !== undefined)
 
-  if (!status) return null
+  if (!status)
+    return error ? (
+      <section className="space-y-3">
+        <SettingsSectionTitle>{words.browsers}</SettingsSectionTitle>
+        <SettingCard>
+          <UnreadableRow label={words.browsers} error={error} reading={reading} onRetry={retry} />
+        </SettingCard>
+      </section>
+    ) : null
 
-  const act = async (work: () => Promise<{ ok: boolean; message?: string } | boolean>) => {
-    setError(null)
-    try {
-      const result = await work()
-      if (typeof result === 'object' && !result.ok)
-        setError(result.message ?? copy.settings.browsersSettings.thatDidNotWork)
-      await refresh()
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }
-
-  const revoke = async (id: string, name: string, current: boolean) => {
-    const confirmed = await dialog.confirm({
-      title: current ? copy.settings.browsersSettings.removeThisBrowser : copy.settings.browsersSettings.remove(name),
-      body: current
-        ? copy.settings.browsersSettings.disconnectsThisBrowserNowPair
-        : copy.settings.browsersSettings.disconnectsItNowPairIt,
-      confirmLabel: copy.settings.browsersSettings.remove2,
-      tone: 'danger',
+  const approve = (requestId: string, name: string) =>
+    void action.run({
+      key: requestId,
+      failed: words.couldNotLetIn(name),
+      act: () => webDevicesApi.webDevicesApprove(requestId, codes[requestId] ?? ''),
+      done: retry,
     })
-    if (confirmed) await act(() => webDevicesApi.webDevicesRevoke(id))
+  const decline = (requestId: string, name: string) =>
+    void action.run({
+      key: requestId,
+      failed: words.couldNotDecline(name),
+      act: () => webDevicesApi.webDevicesDecline(requestId),
+      done: retry,
+    })
+  const revoke = async (id: string, name: string, current: boolean) => {
+    const did = await confirmAction({
+      title: current ? words.removeThisBrowser : words.remove(name),
+      body: current ? words.disconnectsThisBrowserNowPair : words.disconnectsItNowPairIt,
+      confirmLabel: words.remove2,
+      pendingLabel: words.removing,
+      failed: words.couldNotRemove(name),
+      act: () => webDevicesApi.webDevicesRevoke(id),
+    })
+    if (!did) return
+    reportDone(words.removed(name))
+    retry()
   }
 
   return (
     <section aria-labelledby="browsers-settings-title" className="space-y-3">
       <SettingsSectionTitle id="browsers-settings-title" count={status.devices.length}>
-        {copy.settings.browsersSettings.browsers}
+        {words.browsers}
       </SettingsSectionTitle>
-      {error ? <InlineNotice tone="error" title={error} /> : null}
 
       {status.requests.length > 0 ? (
         <SettingCard>
           {status.requests.map((request) => (
             <SettingsRow
               key={request.requestId}
-              label={copy.settings.browsersSettings.asksToPair(request.name)}
+              label={words.asksToPair(request.name)}
               help={[
-                request.route === 'tailnet'
-                  ? copy.settings.browsersSettings.overTheTailnet
-                  : copy.settings.browsersSettings.onThisMachine,
-                copy.settings.browsersSettings.typeTheSixDigitsItShows,
+                request.route === 'tailnet' ? words.overTheTailnet : words.onThisMachine,
+                words.typeTheSixDigitsItShows,
               ].join(' · ')}
             >
               <form
                 className="flex items-center gap-2"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  void act(() => webDevicesApi.webDevicesApprove(request.requestId, codes[request.requestId] ?? ''))
+                  approve(request.requestId, request.name)
                 }}
               >
                 <Input
-                  aria-label={copy.settings.browsersSettings.theCodeShows(request.name)}
+                  aria-label={words.theCodeShows(request.name)}
                   inputMode="numeric"
                   autoComplete="off"
                   size="sm"
@@ -112,11 +115,18 @@ export function BrowsersSettings() {
                     }))
                   }
                 />
-                <OutlineButton type="submit" disabled={(codes[request.requestId] ?? '').length !== 6}>
-                  {copy.settings.browsersSettings.letIn}
+                <OutlineButton
+                  type="submit"
+                  busy={action.busy(request.requestId)}
+                  disabled={action.busy(request.requestId) || (codes[request.requestId] ?? '').length !== 6}
+                >
+                  {words.letIn}
                 </OutlineButton>
-                <GhostButton onClick={() => void act(() => webDevicesApi.webDevicesDecline(request.requestId))}>
-                  {copy.settings.browsersSettings.decline}
+                <GhostButton
+                  disabled={action.busy(request.requestId)}
+                  onClick={() => decline(request.requestId, request.name)}
+                >
+                  {words.decline}
                 </GhostButton>
               </form>
             </SettingsRow>
@@ -128,31 +138,24 @@ export function BrowsersSettings() {
         {status.devices.map((device) => (
           <SettingsRow
             key={device.id}
-            label={device.current ? copy.settings.browsersSettings.thisBrowser(device.name) : device.name}
+            label={device.current ? words.thisBrowser(device.name) : device.name}
             help={[
-              device.route === 'tailnet'
-                ? copy.settings.browsersSettings.overTheTailnet
-                : copy.settings.browsersSettings.onThisMachine,
-              device.lastSeenAt
-                ? copy.settings.browsersSettings.lastSeen(relativeFromNow(Date.parse(device.lastSeenAt), now))
-                : null,
-              copy.settings.browsersSettings.pairingEnds(relativeFromNow(Date.parse(device.expiresAt), now)),
+              device.route === 'tailnet' ? words.overTheTailnet : words.onThisMachine,
+              device.lastSeenAt ? words.lastSeen(relativeFromNow(Date.parse(device.lastSeenAt), now)) : null,
+              words.pairingEnds(relativeFromNow(Date.parse(device.expiresAt), now)),
             ]
               .filter(Boolean)
               .join(' · ')}
           >
             <GhostButton tone="danger" onClick={() => void revoke(device.id, device.name, device.current)}>
-              {copy.settings.browsersSettings.remove2}
+              {words.remove2}
             </GhostButton>
           </SettingsRow>
         ))}
       </SettingCard>
 
       <SettingCard>
-        <SettingsRow
-          label={copy.settings.browsersSettings.pairAnotherBrowser}
-          help={copy.settings.browsersSettings.openThisServerToPair(status.origins[0])}
-        >
+        <SettingsRow label={words.pairAnotherBrowser} help={words.openThisServerToPair(status.origins[0])}>
           {null}
         </SettingsRow>
       </SettingCard>

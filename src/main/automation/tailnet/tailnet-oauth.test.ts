@@ -454,7 +454,7 @@ test('the full sign-in: approved in Studio, tokens, and the MCP endpoint over St
     assert.match(tokens.json.refresh_token, /^mcrt_/u)
     assert.equal(tokens.headers['cache-control'], 'no-store')
 
-    // The client is a device in Settings → Remote, held to the node that redeemed the code.
+    // The client is a device in Settings › Remote, held to the node that redeemed the code.
     const device = gateway.devices.listDevices().find((entry) => entry.origin.kind === 'oauth')
     assert.ok(device)
     assert.equal(device.name, 'Claude Code (studio)')

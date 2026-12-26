@@ -1,5 +1,5 @@
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
-import type { ResidentComputer } from '../../../packages/studio-protocol/src/public'
+import type { ResidentComputer, ResidentComputerCheck } from '../../../packages/studio-protocol/src/public'
 
 /**
  * The container that the long-lived agents share, as the desktop's server uses
@@ -15,6 +15,8 @@ export type ResidentsComputerPort = {
    * words that the person reads.
    */
   wake(): Promise<{ ok: true; environmentId: string } | { ok: false; message: string }>
+  /** Whether it could be made or started now. Nothing is. */
+  check(): Promise<ResidentComputerCheck>
   /** Close its browser and stop it. Nothing is deleted. */
   stop(): Promise<void>
   /** Delete the container with its home and its logins. */

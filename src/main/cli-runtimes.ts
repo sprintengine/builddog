@@ -9,7 +9,7 @@ import type {
   CliVersionAdvisoriesResult,
 } from '../shared/electron-api'
 import { recordCliDetection } from './cli-availability'
-import { cliInstallMethods, detectCli, installCli, updateCli } from './cli-runtime-install'
+import { cliInstallMethods, detectCli, detectCliAfterInstall, installCli, updateCli } from './cli-runtime-install'
 import {
   noteCliDetected,
   onCliVersionAdvisoriesChanged,
@@ -29,7 +29,7 @@ type Runtime = Partial<CliRuntimeSettings> | undefined
 
 type ModelDiscovery = (input: CliModelDiscoveryInput) => Promise<unknown>
 
-type CliRun = { kind: 'install' | 'update'; result: Promise<CliInstallResult> }
+type CliRun = { kind: 'install' | 'update'; result: Promise<CliInstallResult>; stop: AbortController }
 
 /**
  * The agent CLIs on this machine and its WSL distributions, as the Studio
@@ -41,8 +41,12 @@ type CliRun = { kind: 'install' | 'update'; result: Promise<CliInstallResult> }
  */
 export type CliRuntimes = {
   detect(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
+  /** Detect a CLI as an install does when it ends, for a person who ran its command themselves. */
+  detectAfterInstall(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
   installMethods(cli: AgentCli, runtime?: Runtime): Promise<CliInstallMethodInfo[]>
   install(input: CliInstallInput, runtime?: Runtime): Promise<CliInstallResult>
+  /** Stop the running install of a CLI. False when none runs; an update is left to finish. */
+  cancelInstall(cli: AgentCli, runtime?: Runtime): boolean
   update(cli: AgentCli, runtime?: Runtime): Promise<CliInstallResult>
   updateAll(): Promise<CliUpdateAllResult>
   advisories(input: CliVersionAdvisoriesInput): Promise<CliVersionAdvisoriesResult>
@@ -92,21 +96,22 @@ export function createCliRuntimes(
     kind: CliRun['kind'],
     cli: AgentCli,
     runtime: Runtime,
-    start: (onData: (chunk: string) => void) => Promise<CliInstallResult>,
+    start: (onData: (chunk: string) => void, signal: AbortSignal) => Promise<CliInstallResult>,
   ): Promise<CliInstallResult> => {
     const hostId = runtimeHostId(runtime)
     const key = `${cli}\0${hostId}`
     const running = runs.get(key)
     if (running) return running.kind === kind ? running.result : Promise.resolve(alreadyRunning(cli, running.kind))
+    const stop = new AbortController()
     const result = start((chunk) => {
       for (const listener of outputListeners) listener(cli, hostId, chunk)
-    })
+    }, stop.signal)
       .then((done) => {
         afterInstall(cli, runtime, done, discoverModels)
         return done
       })
       .finally(() => runs.delete(key))
-    runs.set(key, { kind, result })
+    runs.set(key, { kind, result, stop })
     return result
   }
 
@@ -172,21 +177,30 @@ export function createCliRuntimes(
     return { ok: true, items: items.map((item) => ({ ...item })) }
   }
 
+  const kept = (runtime: Runtime, result: CliDetectResult): CliDetectResult => {
+    // A changed answer schedules the version check's comparison (app-services).
+    // One that does not start is there all the same, which is what the shared answer says.
+    if (result.error === null && !result.doesNotStart) recordCliDetection(runtime, result)
+    return result
+  }
+
   return {
     // A row's own detection (opening it, or its Re-check): a probe of this one
     // CLI on this one machine, which the shared answer takes on, so the list,
     // the pickers and the version check agree with what the row just found.
-    async detect(cli, runtime) {
-      const result = await detectCli(cli, runtime)
-      // A changed answer schedules the version check's comparison (app-services).
-      if (result.error === null) recordCliDetection(runtime, result)
-      return result
-    },
+    detect: async (cli, runtime) => kept(runtime, await detectCli(cli, runtime)),
+    detectAfterInstall: async (cli, runtime) => kept(runtime, await detectCliAfterInstall(cli, runtime)),
     installMethods: (cli, runtime) => cliInstallMethods(cli, runtime),
     install: (input, runtime) =>
-      exclusive('install', input.cli, runtime, (onData) =>
-        installCli({ cli: input.cli, methodId: input.methodId }, runtime, onData),
+      exclusive('install', input.cli, runtime, (onData, signal) =>
+        installCli({ cli: input.cli, methodId: input.methodId }, runtime, onData, { signal }),
       ),
+    cancelInstall(cli, runtime) {
+      const running = runs.get(`${cli}\0${runtimeHostId(runtime)}`)
+      if (running?.kind !== 'install') return false
+      running.stop.abort()
+      return true
+    },
     // The update that fits where the CLI lives (updateCli), on the same
     // output an install writes.
     update: (cli, runtime) => exclusive('update', cli, runtime, (onData) => updateCli(cli, runtime, onData)),

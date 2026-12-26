@@ -34,8 +34,14 @@ export class ConversationSecretStream {
       const joins = held !== undefined && runOf(held.event) === runOf(event)
       const before = held && !joins ? [this.release(chat, held)] : []
       const [text, rest] = this.split((joins ? held.text : '') + String(event.payload!.text))
-      if (rest) this.deltas.set(chat, { event, text: rest })
+      // Text the event takes back goes with its first piece alone: said again
+      // with the held rest, it would take back what the reply has since said.
+      const { withdraws, ...plain } = event.payload!
+      const kept = withdraws === undefined ? event : { ...event, payload: plain }
+      if (rest) this.deltas.set(chat, { event: kept, text: rest })
       else this.deltas.delete(chat)
+      if (typeof withdraws === 'string')
+        return [...before, { ...event, payload: { ...plain, text, withdraws: this.mask.text(withdraws) } }]
       return text ? [...before, { ...event, payload: { ...event.payload, text } }] : before
     }
     const before = held ? [this.release(chat, held)] : []

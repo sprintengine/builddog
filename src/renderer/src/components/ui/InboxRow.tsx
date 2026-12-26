@@ -1,6 +1,6 @@
 import React from 'react'
 import { StatusDot } from './StatusDot'
-import { FOCUS_RING_CLASS, type Tone } from './tokens'
+import { FOCUS_RING_INSET_CLASS, type Tone } from './tokens'
 
 type InboxRowProps = {
   /** Leading dot tone. Use `neutral` when the row has no live state. */
@@ -89,7 +89,7 @@ export function InboxRow({
   )
 
   const className = [
-    'group flex w-full items-start gap-2 px-3 py-2 text-left transition-colors',
+    'group flex w-full items-start rounded-sm gap-2 px-3 py-2 text-left transition-colors',
     // Selection is the neutral fill, the title's ink lift, and the accent edge
     // (owner ruling 2026-09-05 — the fill alone lost to any row wearing a
     // status tint, so the row a person was driving was not the one they saw).
@@ -103,7 +103,7 @@ export function InboxRow({
     // so letting it win would dim the row the pointer is over.
     interactive && !selected ? 'hover:bg-[color:var(--bg-hover)]' : '',
     disabled ? 'cursor-not-allowed opacity-50' : '',
-    interactive ? FOCUS_RING_CLASS : '',
+    interactive ? FOCUS_RING_INSET_CLASS : '',
   ].join(' ')
 
   if (Element === 'button') {

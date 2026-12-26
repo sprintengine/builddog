@@ -90,7 +90,9 @@ export function diffEditorOptions(
     scrollBeyondLastLine: false,
     automaticLayout: true,
     contextmenu: false,
-    renderOverviewRuler: true,
+    // The side by side view has none, and this one's marks are painted in the
+    // library's own lime and red, which no theme of ours can reach.
+    renderOverviewRuler: false,
     // The lane the per-hunk include boxes hang in. Always on rather than
     // conditional: the gutter holds the include boxes, and a margin that
     // appeared and vanished with the file would shift the code sideways every
@@ -240,32 +242,27 @@ export function shortRev(rev: string): string {
  * `loadDiffContent` already picked for this item — never re-derived, so the
  * names cannot disagree with the diff under them.
  *
- *   staged    HEAD            → the staged version   (HEAD ↔ index)
- *   unstaged  Staged version  → Current version      (index ↔ worktree)
- *   branch    <sha>           → <sha> or Current version
+ *   staged    Last commit     → the ticked version   (HEAD ↔ index)
+ *   unstaged  Ticked version  → Now      (index ↔ worktree)
+ *   branch    <sha>           → <sha> or Now
  *
  * A side that is not there — an addition's original, a deletion's modified — is
- * said in words rather than given a revision it never had: never `HEAD` beside
- * a file HEAD has never heard of.
+ * said in words rather than given a revision it never had.
  */
 export function diffSideNames(item: DiffFileItem): { base: string; current: string } {
   const words = copy.auxWindows.diffToolbarModel
   if (item.kind === 'branch') {
     const { originalRev, modifiedRev } = item as BranchDiffItem
+    const named = (rev: string) => (rev === 'HEAD' ? words.lastCommit : shortRev(rev))
     return {
-      base: originalRev === null ? words.newFile : shortRev(originalRev),
+      base: originalRev === null ? words.newFile : named(originalRev),
       current:
-        modifiedRev === null
-          ? words.deleted
-          : modifiedRev === 'worktree'
-            ? words.currentVersion
-            : shortRev(modifiedRev),
+        modifiedRev === null ? words.deleted : modifiedRev === 'worktree' ? words.currentVersion : named(modifiedRev),
     }
   }
   const staged = item.kind === 'staged'
   return {
-    // not-copy: HEAD is git's own name for the commit, shown as a revision like the short hashes beside it.
-    base: item.status === 'new' ? words.newFile : staged ? 'HEAD' : words.stagedVersion,
+    base: item.status === 'new' ? words.newFile : staged ? words.lastCommit : words.stagedVersion,
     current: item.status === 'deleted' ? words.deleted : staged ? words.stagedVersion : words.currentVersion,
   }
 }

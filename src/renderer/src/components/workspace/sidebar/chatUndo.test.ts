@@ -62,6 +62,18 @@ test('each new action shows the toast afresh, so it stays five seconds after the
   expect(toasts()[0]?.id).not.toBe(first)
 })
 
+test('a toast whose count goes down keeps the time that it had', () => {
+  vi.stubGlobal('window', { localStorage: { getItem: () => null, setItem: () => {} } })
+  recordUndoable('settle', { chat: 'a', restore: () => {} })
+  recordUndoable('settle', { chat: 'b', restore: () => {} })
+  const before = toasts()[0]!
+  expect(before.autoDismissMs).toBeGreaterThan(5000)
+  asked.listener?.('a', 'rest')
+  expect(titles()).toEqual(['Settled 1 chat'])
+  expect(toasts()[0]!.autoDismissMs).toBe(before.autoDismissMs)
+  vi.unstubAllGlobals()
+})
+
 test('a newer change to a chat cancels the undo of an older one', () => {
   const restored: string[] = []
   recordUndoable('snooze', { chat: 'a', restore: () => restored.push('a') })
@@ -86,6 +98,16 @@ test('a chat that no longer reads as the action left it is skipped', () => {
   expect(restored).toEqual(['b'])
 })
 
+test('a chat deleted since is not counted when another joins its group', () => {
+  let there = true
+  recordUndoable('settle', { chat: 'a', restore: () => {}, stillAsLeft: () => there })
+  there = false
+  recordUndoable('settle', { chat: 'b', restore: () => {}, stillAsLeft: () => true })
+  expect(titles()).toEqual(['Settled 1 chat'])
+  recordUndoable('settle', { chat: 'c', restore: () => {}, stillAsLeft: () => true })
+  expect(titles()).toEqual(['Settled 2 chats'])
+})
+
 test('a group whose toast has gone can no longer be undone', () => {
   const restored: string[] = []
   recordUndoable('settle', { chat: 'a', restore: () => restored.push('a') })
@@ -93,4 +115,24 @@ test('a group whose toast has gone can no longer be undone', () => {
   useToastStore.getState().dismissToast(id)
   expect(undoNewest()).toBe(false)
   expect(restored).toEqual([])
+})
+
+test('the first settles say where the chat went; later ones do not', () => {
+  const kept = new Map<string, string>()
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    },
+  })
+  const said: boolean[] = []
+  for (const chat of ['a', 'b', 'c']) {
+    recordUndoable('settle', { chat, restore: () => {} })
+    said.push(toasts()[0]?.description !== undefined)
+    resetChatUndo()
+  }
+  expect(said).toEqual([true, true, false])
+  recordUndoable('snooze', { chat: 'd', restore: () => {} })
+  expect(toasts()[0]?.description).toBeUndefined()
+  vi.unstubAllGlobals()
 })

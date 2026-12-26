@@ -117,7 +117,7 @@ test('NewAgentPanel interaction', async () => {
     },
   })
 
-  // This computer's machines (Settings ▸ Machines). Empty reads as one
+  // This computer's machines (Settings › Machines). Empty reads as one
   // machine, which is every platform but a Windows with WSL turned on.
   let hostsAnswer: { hosts: Array<Record<string, unknown>>; wsl: unknown } = { hosts: [], wsl: null }
   const detectCalls: unknown[] = []
@@ -762,6 +762,46 @@ test('NewAgentPanel interaction', async () => {
       assert.equal(view.launches[0]?.prompt, 'see')
       assert.deepEqual(view.launches[0]?.images, ['/tmp/shot.png'])
       view.unmount()
+    })
+
+    await check('a start pressed while a screenshot is being read waits for it, and says so', async () => {
+      seedStore()
+      const api = (dom.window as unknown as { api: { saveDroppedImage: () => Promise<string> } }).api
+      const save = api.saveDroppedImage
+      const saved = Promise.withResolvers<string>()
+      api.saveDroppedImage = () => saved.promise
+      const view = await render({ initialSelection: { kind: 'conversation' } })
+      try {
+        const file = new dom.window.File([new Uint8Array([137, 80, 78, 71])], 'pasted.png', { type: 'image/png' })
+        const event = new dom.window.Event('paste', { bubbles: true, cancelable: true })
+        Object.defineProperty(event, 'clipboardData', {
+          value: {
+            items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }],
+            files: [file],
+            types: ['Files'],
+            getData: () => '',
+          },
+        })
+        await act(async () => {
+          composerField(view.container).dispatchEvent(event)
+        })
+        const field = await typeInto(view, 'see')
+        await act(async () => {
+          field.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+        assert.equal(view.launches.length, 0, 'the chat does not start without its picture')
+        assert.ok(view.container.querySelector('button[aria-label="Sends once your files are added"]'))
+        saved.resolve('/tmp/shot.png')
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+        assert.equal(view.launches.length, 1)
+        assert.equal(view.launches[0]?.prompt, 'see')
+        assert.deepEqual(view.launches[0]?.images, ['/tmp/shot.png'])
+      } finally {
+        api.saveDroppedImage = save
+        view.unmount()
+      }
     })
 
     // ── Drafts ────────────────────────────────────────────────────────────────

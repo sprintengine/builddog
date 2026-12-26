@@ -8,7 +8,7 @@ import type { DiffViewMode } from '../../store/slices/settingsSlice'
 import { detectLanguage, isImageFile } from '../../utils/files'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
 import { DiffEditor } from '../editor/MonacoEditor'
-import { EmptyState, InlineNotice } from '../ui'
+import { EmptyState, InlineNotice, LoadingOverlay, RetryButton } from '../ui'
 import type { DiffEditorHandle } from './diffEditorHandle'
 import type { DiffFileItem } from './diffFileList'
 import type { DiffSource } from './diffSource'
@@ -60,10 +60,16 @@ export function CenteredMessage({ children }: { children: React.ReactNode }) {
   return <EmptyState title={children} />
 }
 
-export function CenteredError({ message }: { message: string }) {
+export function CenteredError({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="flex h-full items-center justify-center px-6">
-      <InlineNotice tone="error" className="max-w-md">
+      <InlineNotice
+        tone="error"
+        className="max-w-md"
+        // A source that cannot be asked says in its own words what would help.
+        noAction="words-say"
+        action={onRetry ? <RetryButton onClick={onRetry} /> : null}
+      >
         {message}
       </InlineNotice>
     </div>
@@ -108,6 +114,7 @@ export function DiffBody({
   monacoTheme,
   options,
   stepLoading,
+  onRetry,
 }: {
   content: DiffContent
   repoState: GitRepoState
@@ -121,20 +128,22 @@ export function DiffBody({
   options: Monaco.editor.IStandaloneDiffEditorConstructionOptions
   /** A branch step's file list is still being read. */
   stepLoading?: boolean
+  /** Reads the file on screen again after a failure. */
+  onRetry?: () => void
 }) {
   if (repoState === 'not-git')
     return <CenteredMessage>{appCopy.auxWindows.diffViewer.notAGitRepository}</CenteredMessage>
   if (!currentItem) {
     if (repoState === 'loading' || repoState === 'idle')
-      return <CenteredMessage>{appCopy.auxWindows.diffViewer.loadingChanges}</CenteredMessage>
+      return <LoadingOverlay label={appCopy.auxWindows.diffViewer.loadingChanges} />
     // `repoState` goes ready as soon as `git status` returns, which is well
     // before a step's own diff resolves. Without this the pane asserts "No
     // changed files." — confidently, and wrongly — for the whole of that read.
-    if (stepLoading) return <CenteredMessage>{appCopy.auxWindows.diffViewer.loadingChanges}</CenteredMessage>
+    if (stepLoading) return <LoadingOverlay label={appCopy.auxWindows.diffViewer.loadingChanges} />
     return <CenteredMessage>{appCopy.auxWindows.diffViewer.noChangedFiles}</CenteredMessage>
   }
-  if (content.state === 'loading') return <CenteredMessage>{appCopy.auxWindows.diffViewer.loadingDiff}</CenteredMessage>
-  if (content.state === 'error') return <CenteredError message={content.message} />
+  if (content.state === 'loading') return <LoadingOverlay label={appCopy.auxWindows.diffViewer.loadingDiff} />
+  if (content.state === 'error') return <CenteredError message={content.message} onRetry={onRetry} />
   if (content.state === 'binary')
     return <CenteredMessage>{appCopy.auxWindows.diffViewer.binaryFileDiffNotShown}</CenteredMessage>
   if (content.state === 'too-large')

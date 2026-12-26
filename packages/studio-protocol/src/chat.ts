@@ -1268,6 +1268,8 @@ export type StudioChatAttention = {
   /** The chat's turn ended, and not because the person stopped it. */
   turnEnd: boolean
   turnFailure: boolean
+  /** The chat still has background agents, or a monitor that will wake it, at work, whatever its phase says. */
+  backgroundWork?: boolean
   ts: number
   /**
    * The chat's title as its list shows it, empty when it has none; null for a

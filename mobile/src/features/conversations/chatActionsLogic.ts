@@ -18,6 +18,8 @@ import {
   type ChatCommand,
   type TranscriptEntry,
 } from "../../../../packages/conversation-timeline/src/public";
+import { clockTime } from "../../components/formatTimestamp";
+import { copy } from "../../../../src/shared/copy";
 
 export { CHAT_MENU_ACTIONS, type ChatActionId, type ChatActionMessage, type ChatCommand };
 
@@ -118,14 +120,14 @@ function calendarDaysBetween(earlier: number, later: number): number {
  * When a message was sent, worded as the desktop's Fork from… and Rewind to…
  * word it: the clock alone today, "Yesterday" and then the weekday within the
  * week, and the date past that, with the year once it is not this one.
- * `yesterday` is the word, from the copy file.
+ * A reply's footer and the news about an agent say theirs the same way.
  */
-export function messageTimeLabel(createdAt: number | undefined, now: number, yesterday: string): string {
+export function messageTimeLabel(createdAt: number | undefined, now: number): string {
   if (createdAt === undefined || !Number.isFinite(createdAt)) return "";
-  const clock = new Date(createdAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const clock = clockTime(createdAt);
   const days = calendarDaysBetween(createdAt, now);
   if (days === 0) return clock;
-  if (days === 1) return `${yesterday} ${clock}`;
+  if (days === 1) return `${copy.phone.conversations.chatActions.yesterday} ${clock}`;
   if (days > 1 && days < 7) return `${new Date(createdAt).toLocaleDateString([], { weekday: "short" })} ${clock}`;
   const sameYear = new Date(createdAt).getFullYear() === new Date(now).getFullYear();
   const day = new Date(createdAt).toLocaleDateString(

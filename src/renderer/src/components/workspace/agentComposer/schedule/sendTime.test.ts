@@ -6,7 +6,6 @@ import {
   defaultSendAt,
   laterSendTimes,
   laterTimeHint,
-  quickSendTimes,
   sendTimeWords,
   withDay,
   withMinutesOfDay,
@@ -19,18 +18,6 @@ const at = (hours: number, minutes = 0, day = 7) => new Date(2026, 9, day, hours
 test('the picker opens on the next whole hour at least half an hour away', () => {
   assert.equal(defaultSendAt(NOW), at(15))
   assert.equal(defaultSendAt(new Date(2026, 9, 7, 14, 40).getTime()), at(16))
-})
-
-test('the quick times land on five minutes past, and tomorrow morning is 9 AM', () => {
-  assert.deepEqual(
-    quickSendTimes(NOW).map((choice) => [choice.label, choice.at]),
-    [
-      ['In 1 hour', at(15, 25)],
-      ['In 3 hours', at(17, 25)],
-      ['In 5 hours', at(19, 25)],
-      ['Tomorrow 9 AM', at(9, 0, 8)],
-    ],
-  )
 })
 
 test('a day and a time of day move the moment and keep the rest', () => {

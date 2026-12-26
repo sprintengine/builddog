@@ -1,7 +1,7 @@
 import React, { useId } from 'react'
 import { AGENT_TAB_CLASS, AGENT_TAB_RING_CLASS, AgentPill } from './AgentPresence'
 import { Badge } from './Badge'
-import { CloseGlyph } from './CommonGlyphs'
+import { CloseGlyph, EditedGlyph } from './CommonGlyphs'
 import { Tooltip } from './Tooltip'
 import { FOCUS_RING_CLASS, FOCUS_RING_INSET_CLASS } from './tokens'
 import { useFadingScroll } from './useFadingScroll'
@@ -306,7 +306,7 @@ export function Tabs<T extends string = string>({
                 aria-label={item.modifiedLabel}
                 className="pointer-events-none absolute right-2 top-1/2 inline-flex size-icon-sm -translate-y-1/2 items-center justify-center text-[color:var(--tone-warn)]"
               >
-                •
+                <EditedGlyph className="size-icon-xs" />
               </span>
             </span>
           )

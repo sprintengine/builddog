@@ -245,7 +245,7 @@ test('a fitted card moves in rather than spill past either end of the row', () =
   expect(fitCardLeft({ rowWidth: 300, pillLeft: 150, pillWidth: 60, cardWidth: 300 })).toBe(0)
 })
 
-test('the scheduled card offers Send now, Edit and Delete for each message', () => {
+test('the scheduled card draws each message as a queued one: its words edit it, Send now sends it, × removes it', () => {
   const onSendNow = vi.fn()
   const onDelete = vi.fn()
   const message = { id: 's1', text: 'Check CI and merge if green', sendAt: Date.now() + 3_600_000 }
@@ -261,7 +261,8 @@ test('the scheduled card offers Send now, Edit and Delete for each message', () 
   )
   act(() => pill('scheduled')!.click())
   const buttons = Array.from(card()!.querySelectorAll('button')).map((button) => button.textContent)
-  expect(buttons).toEqual(expect.arrayContaining(['Send now', 'Edit', 'Delete']))
+  expect(buttons).toEqual(expect.arrayContaining(['Check CI and merge if green', 'Send now']))
+  expect(card()!.querySelector('button[aria-label="Edit: Check CI and merge if green"]')).not.toBeNull()
   act(() =>
     Array.from(card()!.querySelectorAll('button'))
       .find((button) => button.textContent === 'Send now')!

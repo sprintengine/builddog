@@ -20,6 +20,7 @@
 import React, { type JSX } from 'react'
 
 import { Checkbox } from './Checkbox'
+import { Chevron } from './Disclosure'
 import { FOCUS_RING_CLASS, FOCUS_RING_INSET_CLASS } from './tokens'
 import { copy } from '../../../../shared/copy'
 
@@ -94,15 +95,7 @@ export function GroupHeader({
         // chevron sit in a 26px band and still be comfortably clickable.
         className={`-ml-1 grid size-[var(--hit-target-min)] shrink-0 place-items-center rounded-xs text-[color:var(--text-subtle)] hover:text-[color:var(--text-strong)] ${FOCUS_RING_CLASS}`}
       >
-        <svg
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          aria-hidden="true"
-          className={`size-icon-xs transition-transform ${expanded ? 'rotate-90' : ''}`}
-        >
-          <path d="M6.2 3.8 10.4 8l-4.2 4.2" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Chevron open={expanded} />
       </button>
 
       {checked !== undefined ? (
@@ -119,9 +112,14 @@ export function GroupHeader({
         />
       ) : null}
 
-      <span className="min-w-0 flex-none truncate font-semibold text-[color:var(--text-strong)]">{title}</span>
+      <span className="min-w-0 flex-initial truncate font-semibold text-[color:var(--text-strong)]" title={title}>
+        {title}
+      </span>
       {count !== undefined ? (
-        <span className="shrink-0 font-normal tabular-nums text-[color:var(--text-muted)]">{count}</span>
+        // Without the width for both, the count gives way before the name does.
+        <span className="min-w-0 shrink-[1000] truncate font-normal tabular-nums text-[color:var(--text-muted)]">
+          {count}
+        </span>
       ) : null}
       {chip ? <span className="shrink-0">{chip}</span> : null}
 

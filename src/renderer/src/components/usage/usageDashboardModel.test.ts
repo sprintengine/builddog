@@ -166,7 +166,7 @@ test('each machine says where its figures came from, and why one is not counted'
   }
   assert.deepEqual(line({ status: 'local' }), ['This machine', 'muted', false])
   assert.deepEqual(line({}), ['Logs read t1', 'muted', false])
-  assert.deepEqual(line({ scanning: true }), ['Reading its logs…', 'muted', true])
+  assert.deepEqual(line({ scanning: true }), ['Loading its logs…', 'muted', true])
   assert.deepEqual(line({ status: 'cached' }), ['Offline, figures from t2', 'warn', false])
   assert.deepEqual(line({ status: 'cached' }, true), ['Asking… (figures from t2)', 'muted', true])
   assert.deepEqual(line({ status: 'offline', fetchedAt: null }), ['Offline, no figures yet', 'warn', false])

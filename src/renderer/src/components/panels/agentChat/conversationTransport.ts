@@ -1,7 +1,15 @@
-import { createContext, useContext, useSyncExternalStore } from 'react'
+import {
+  createContext,
+  createElement,
+  useContext,
+  useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 
 import { negotiateChatCapabilities, type ChatCapabilities } from '../../../../../../packages/client-runtime/src/public'
 import { watchWindowStudioWelcome, windowStudioWelcome } from '../../../studio/windowStudioClient'
+import { RouteClock } from '../../../studio/serverClock'
 import { followWindowStudioPush } from '../../../studio/windowStudioPush'
 import type {
   EnvironmentId,
@@ -646,7 +654,27 @@ export type ChatForkResult = { ok: true; address: ConversationAddress; name: str
 
 const ConversationTransportContext = createContext<ConversationTransport>(localConversationTransport)
 
-export const ConversationTransportProvider = ConversationTransportContext.Provider
+/**
+ * Another transport to the machine that the view around it already reads, whose
+ * clock therefore stands. The chat's body draws this at each keystroke, so it is
+ * the context alone, with no component of its own to redraw.
+ */
+export const SameMachineTransportProvider = ConversationTransportContext.Provider
+
+/** What a chat's view reads the chat through, and whose clock its running times count on: its machine's. */
+export function ConversationTransportProvider({
+  value,
+  children,
+}: {
+  value: ConversationTransport
+  children?: ReactNode
+}): ReactElement {
+  return createElement(
+    ConversationTransportContext.Provider,
+    { value },
+    createElement(RouteClock, { route: value.environment.route }, children),
+  )
+}
 
 const windowApi = (): object | null =>
   typeof window === 'undefined' ? null : ((window.api as object | undefined) ?? null)

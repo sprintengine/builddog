@@ -47,8 +47,21 @@ export type BranchDiffItem = DiffFileItem & {
  * A checkout with no commits of its own and nothing uncommitted has one entry —
  * the span — rather than none, so the surface always has something selected and
  * never renders a strip that cannot be operated.
+ *
+ * `asked`: a commit picked out of the history, which is often not one of the
+ * branch's own. It comes last, under its own subject.
  */
-export function stripEntriesFrom(snapshot: BranchStepsSnapshot | null): StripEntry[] {
+export function stripEntriesFrom(snapshot: BranchStepsSnapshot | null, asked?: DiffScopeSelection): StripEntry[] {
+  const entries = branchEntriesFrom(snapshot)
+  if (asked?.kind !== 'commit' || asked.subject === undefined) return entries
+  if (entries.some((entry) => sameSelection(entry.selection, asked))) return entries
+  return [
+    ...entries,
+    { label: asked.subject.trim() || asked.hash.slice(0, 7), hint: asked.hash.slice(0, 7), selection: asked },
+  ]
+}
+
+function branchEntriesFrom(snapshot: BranchStepsSnapshot | null): StripEntry[] {
   const steps = snapshot?.steps ?? []
 
   // With no commits ahead of the base, the span and the tail read the SAME diff
@@ -273,7 +286,7 @@ export function branchStepScopes(
   // The chat's turns that changed files, oldest first; none for a diff that belongs to no chat.
   turns: { list: readonly ConversationTurnCheckpoint[]; loading: boolean } = { list: [], loading: false },
 ): DiffSourceScopes {
-  const entries = stripEntriesFrom(steps.snapshot)
+  const entries = stripEntriesFrom(steps.snapshot, opened)
   return {
     groups: scopeGroupsFrom(entries, turns.list),
     selected: steps.turn ? turnScopeIdOf(steps.turn) : scopeIdOf(steps.selection),

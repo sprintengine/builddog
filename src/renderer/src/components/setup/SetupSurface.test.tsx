@@ -7,14 +7,17 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-const fixtures = vi.hoisted(() => ({ offerOpen: false, skipped: 0, left: 0 }))
+const fixtures = vi.hoisted(() => ({ offerOpen: false, skipped: 0, left: 0, refuses: false }))
 
 vi.mock('./steps', async () => {
-  const { useSetupSkip } = await import('./setupStep')
+  const { useSetupContinue, useSetupSkip } = await import('./setupStep')
   const words = (name: string) => ({ headline: [name, ''], sentence: '' })
   function OfferBody() {
     useSetupSkip(() => {
       fixtures.skipped += 1
+    })
+    useSetupContinue(() => {
+      if (fixtures.refuses) throw new Error('The disk is full.')
     })
     return <p>offer body</p>
   }
@@ -34,7 +37,7 @@ vi.mock('./steps', async () => {
   return {
     SETUP_STEPS: Object.fromEntries(Object.entries(steps).map(([id, step]) => [id, { ...step, id }])),
     SETUP_ORDER: order,
-    SETUP_CORE_STEPS: ['agentSetup', 'agents', 'look'],
+    SETUP_MARKED_STEPS: ['agentSetup', 'agents', 'look'],
   }
 })
 
@@ -54,6 +57,7 @@ beforeEach(() => {
   fixtures.offerOpen = false
   fixtures.skipped = 0
   fixtures.left = 0
+  fixtures.refuses = false
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -91,6 +95,20 @@ test('a step that shows is walked to, and Skip gives its answer before moving on
   expect(marks()).toBe('Step 1 of 3')
   await press('Skip')
   expect(fixtures.skipped).toBe(1)
+  expect(host.textContent).toContain('agents body')
+})
+
+test('a step whose choices could not be applied says why, and goes on once they can be', async () => {
+  fixtures.offerOpen = true
+  fixtures.refuses = true
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  await act(async () => root.render(<SetupSurface />))
+  await press('Go')
+  await press('Continue')
+  expect(host.textContent).toContain('offer body')
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The disk is full.')
+  fixtures.refuses = false
+  await press('Continue')
   expect(host.textContent).toContain('agents body')
 })
 

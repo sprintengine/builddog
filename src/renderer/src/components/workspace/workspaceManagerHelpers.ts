@@ -160,14 +160,16 @@ function conversationSessionStatus(summary: ConversationSessionSummary): Session
 }
 
 /**
- * What the Sessions row and the avatar's badge say: the rows that run (with a
- * turn open or a live process), and apart from them the ones that failed,
- * which still want looking at but are not running.
+ * The rows by what they are doing. The Sessions row says all four; the avatar's
+ * badge counts only the two that want the person, because an agent at rest and
+ * one at work ask nothing of them.
  */
-export function sessionCounts(items: readonly Pick<SessionItem, 'status'>[]): { running: number; failed: number } {
-  let failed = 0
-  for (const item of items) if (item.status === 'failed') failed += 1
-  return { running: items.length - failed, failed }
+export function sessionCounts(
+  items: readonly Pick<SessionItem, 'status'>[],
+): Record<'needsYou' | 'failed' | 'working' | 'idle', number> {
+  const counts = { needsYou: 0, failed: 0, working: 0, idle: 0 }
+  for (const item of items) counts[item.status === 'needs-input' ? 'needsYou' : item.status] += 1
+  return counts
 }
 
 // Attention-first comparator for rows within a workspace group: needs-input →
@@ -178,14 +180,6 @@ export function compareSessionItemsByAttention(a: SessionItem, b: SessionItem): 
   const aRecency = a.lastActivityAt ?? a.activitySince
   const bRecency = b.lastActivityAt ?? b.activitySince
   return bRecency - aRecency
-}
-
-// Trigger-badge tone: the badge must not repeat the "everything is fine" lie.
-// Warn when anything needs the user, error when anything crashed, else good.
-export function sessionsAttentionTone(items: SessionItem[]): 'good' | 'warn' | 'error' {
-  if (items.some((item) => item.status === 'needs-input')) return 'warn'
-  if (items.some((item) => item.status === 'failed')) return 'error'
-  return 'good'
 }
 
 export function getWorkspaceActivity(

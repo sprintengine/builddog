@@ -423,3 +423,78 @@ for (const [line, path, position] of [
 test('a word with non-ASCII letters and no separator is still not a path', () => {
   assert.equal(findTerminalFileReferences('le rapport était prêt.md', { workspaceRoot: '/repo' }).length, 0)
 })
+
+const POSITION_ROOTS = { workspaceRoot: '/repo', executionRoot: '/repo' }
+const readLinks = (line: string) =>
+  findTerminalFileReferences(line, POSITION_ROOTS).map(({ text, resolvedPath, line: at, column }) => ({
+    text,
+    path: resolvedPath,
+    at: [at, column],
+  }))
+
+test('a position in brackets after the path is its line and column', () => {
+  assert.deepEqual(readLinks('src/a.ts(10,5): error TS2304: Cannot find name'), [
+    { text: 'src/a.ts(10,5)', path: '/repo/src/a.ts', at: [10, 5] },
+  ])
+  assert.deepEqual(readLinks('/repo/src/a.cs(10, 5): warning'), [
+    { text: '/repo/src/a.cs(10, 5)', path: '/repo/src/a.cs', at: [10, 5] },
+  ])
+  assert.deepEqual(readLinks('see src/app/(group)/page.tsx(7).'), [
+    { text: 'src/app/(group)/page.tsx(7)', path: '/repo/src/app/(group)/page.tsx', at: [7, undefined] },
+  ])
+  assert.deepEqual(readLinks('wrote out/copy(1).ts'), [
+    { text: 'out/copy(1).ts', path: '/repo/out/copy(1).ts', at: [undefined, undefined] },
+  ])
+})
+
+test('a Python traceback gives its file and line', () => {
+  assert.deepEqual(readLinks('  File "/x/app.py", line 42, in main'), [
+    { text: '/x/app.py', path: '/x/app.py', at: [42, undefined] },
+  ])
+  assert.deepEqual(readLinks('  File "/x/My App/app.py", line 42, in main'), [
+    { text: '/x/My App/app.py', path: '/x/My App/app.py', at: [42, undefined] },
+  ])
+})
+
+test('a path in Markdown bold is linked without its stars, and a pattern is not a path', () => {
+  assert.deepEqual(readLinks('Changed **src/a.ts** and *src/b.ts:3*.'), [
+    { text: 'src/a.ts', path: '/repo/src/a.ts', at: [undefined, undefined] },
+    { text: 'src/b.ts:3', path: '/repo/src/b.ts', at: [3, undefined] },
+  ])
+  assert.deepEqual(readLinks('ignored: **/dist/a.js'), [])
+})
+
+test('a file whose name ends in brackets opens as itself when it exists', async () => {
+  const opened: Array<{ resolvedPath: string; line?: number }> = []
+  const open = async (existing: string) => {
+    const text = 'out/backup(2)'
+    const provider = createTerminalFileLinkProvider({
+      terminal: {
+        cols: 40,
+        buffer: {
+          active: {
+            getLine: (y: number) =>
+              y === 0
+                ? {
+                    isWrapped: false,
+                    getCell: (x: number) => ({ getChars: () => text[x] ?? '', getWidth: () => 1 }),
+                  }
+                : undefined,
+          },
+        },
+      } as unknown as Terminal,
+      workspaceRoot: '/repo',
+      inspectPath: async (path) => ({ exists: path === existing, isDirectory: false }),
+      onActivate: ({ resolvedPath, line }) => void opened.push({ resolvedPath, line }),
+    })
+    const links = await new Promise<ILink[] | undefined>((resolve) => provider.provideLinks(1, resolve))
+    links![0]!.activate({ clientX: 0, clientY: 0 } as MouseEvent, text)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  await open('/repo/out/backup(2)')
+  await open('/repo/out/backup')
+  assert.deepEqual(opened, [
+    { resolvedPath: '/repo/out/backup(2)', line: undefined },
+    { resolvedPath: '/repo/out/backup', line: 2 },
+  ])
+})

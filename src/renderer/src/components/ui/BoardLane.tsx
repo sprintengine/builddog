@@ -144,7 +144,7 @@ export function BoardLane({
   const sectionClass = [
     'flex min-h-0 flex-1 flex-col transition-colors',
     surface ? 'rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]' : '',
-    state === 'legal-drop-target' ? 'ring-1 ring-[color:var(--accent-primary)]' : '',
+    state === 'legal-drop-target' ? 'rounded-md ring-1 ring-[color:var(--accent-primary)]' : '',
     state === 'dimmed' ? 'opacity-40' : '',
   ]
     .filter(Boolean)

@@ -152,7 +152,7 @@ test("a clone's progress is said in words and as one bar across its stages", () 
     describeCloneProgress({ stage: "receiving", detail: "12.30 MiB | 5.00 MiB/s" }),
     "Receiving objects · 12.30 MiB | 5.00 MiB/s",
   );
-  assert.equal(describeCloneProgress({ stage: "checkout", detail: null }), "Checking out files");
+  assert.equal(describeCloneProgress({ stage: "checkout", detail: null }), "Checking out files…");
   assert.equal(cloneProgressShare(null), null);
   assert.equal(cloneProgressShare({ stage: "connecting", percent: null }), null);
   assert.equal(cloneProgressShare({ stage: "receiving", percent: 0 }), 3);

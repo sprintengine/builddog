@@ -78,6 +78,15 @@ test("a read-only pairing is told it may not", async () => {
   closeDesktopStudios();
 });
 
+test("a search of what was said asks the desktop's own method, with the words alone", async () => {
+  const found = { chats: [{ workspaceId: "w1", chatTitle: "Icons", hits: [], count: 0 }], truncated: false };
+  const desktop = fakeDesktopStudio({ scopes: ["conversation:read"], answer: () => found });
+  const api = createChatLifecycleApi(target(), { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket });
+  assert.deepEqual(await api.searchChats("login fix"), { ok: true, data: found });
+  assert.deepEqual(desktop.requests, [{ method: "conversation.searchChats", params: { query: "login fix" } }]);
+  closeDesktopStudios();
+});
+
 test("a snooze wakes at a whole millisecond, or now", () => {
   assert.equal(snoozeInstant(1_234.9), 1_234);
   assert.equal(snoozeInstant(null), null);

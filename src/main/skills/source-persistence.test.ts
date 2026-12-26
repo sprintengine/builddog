@@ -190,7 +190,10 @@ test('source-persistence', async () => {
     await run('adding a repository twice without replace is still refused', async () => {
       const userData = await mkdtemp(join(tmpdir(), 'builddog-source-persistence-'))
       const service = serviceOver(userData)
-      assert.equal((await service.addSource({ repo: ADDED_REPO })).ok, true)
+      const first = await service.addSource({ repo: ADDED_REPO })
+      assert.ok(first.ok && first.created, 'the first add put it in the list')
+      const reread = await service.addSource({ repo: ADDED_REPO, replace: true })
+      assert.ok(reread.ok && !reread.created, 'a source that was there is only read again')
       const again = await service.addSource({ repo: ADDED_REPO })
       assert.equal(again.ok, false, 'a source already in the list is reported, not silently re-added')
     })

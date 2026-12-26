@@ -162,7 +162,12 @@ test('SplitButton', async () => {
       pair.getAttribute('class')?.trim(),
       'the same group: the hit-target floor, the chip radius, the overflow clip',
     )
-    assert.equal(buttons[0].getAttribute('class'), halves(pair)[0].getAttribute('class'), 'and the same half inside it')
+    // All of its corners are round now, where half of a pair has two.
+    assert.equal(
+      buttons[0].getAttribute('class')?.replace('rounded-xs', 'rounded-l-xs'),
+      halves(pair)[0].getAttribute('class'),
+      'and the same half inside it',
+    )
     assert.equal(buttons[0].getAttribute('aria-label'), 'Open in VS Code')
     assert.equal(halves(group({ items: [] })).length, 1, 'no targets at all is the same shape')
   })

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
+  STUDIO_PROTOCOL_VERSION,
   STUDIO_SCOPES,
   createStudioChunkAssembler,
   parseStudioServerFrame,
@@ -347,7 +348,7 @@ export async function connectLineClient(path: string): Promise<LineClient> {
 }
 
 export function hello(auth: { token: string } | { pairingCode: string }, extra: Record<string, unknown> = {}) {
-  return { t: 'hello', protocolVersion: 1, client: { name: 'test-app' }, auth, ...extra }
+  return { t: 'hello', protocolVersion: STUDIO_PROTOCOL_VERSION, client: { name: 'test-app' }, auth, ...extra }
 }
 
 /** A server on a fresh temp data directory, torn down with `dispose`. */

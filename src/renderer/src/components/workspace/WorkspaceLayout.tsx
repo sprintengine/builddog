@@ -34,7 +34,7 @@ import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
 import { guardsExtensionEditorClose } from '../../modules/extension-editors'
-import { samePath } from '../../utils/paths'
+import { basename, samePath } from '../../utils/paths'
 import { isServerDocument } from '../../utils/serverDocuments'
 import { EXTENSIONS_BROWSE_DEEPLINK, MODULES_SETTINGS_TAB } from '../settings/extensionsRoute'
 import { ModuleNotInstalledSurface, workspaceModuleAbsence } from './ModuleAbsenceSurfaces'
@@ -53,6 +53,7 @@ import type { EditorState, HighlightColor, Workspace } from '../../../../shared/
 import {
   NEW_AGENT_TAB_COMPONENT,
   consumePendingAgentReveal,
+  focusOrAddGitConflictTab,
   layoutHealedOwnChatTabs,
   layoutSeededFromAgents,
   registerLayoutSwap,
@@ -68,7 +69,7 @@ import { dropClosedTabLaunches } from './agentComposer/newAgentTabLaunch'
 import { getHighlightSwatch } from '../../utils/highlight'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { ChatGlyph, GitBranchGlyph } from '../AppIcons'
-import { AgentPill, EmptyState as KitEmptyState, MachineGlyph, PrimaryButton } from '../ui'
+import { AgentPill, EditedGlyph, EmptyState as KitEmptyState, MachineGlyph, PrimaryButton } from '../ui'
 import { ViewedAgentTabLogo, ViewedAgentTabName } from '../panels/agentChat/ViewedAgentTab'
 import { useAgentFileTrail } from '../panels/useAgentFileTrail'
 import { normalizePathKey } from '../../hooks/useGitStatus'
@@ -144,6 +145,7 @@ import { getCurrentWorkspaceWindowIdForSlice } from '../../store/slices/workspac
 import { usePaneDiffCount } from './pane/paneDiffCount'
 import { useAgentPresentTabIds } from './pane/agentPresence'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
+import { formatDateTime } from '../../utils/clockFormat'
 
 const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type: 'row', children: [] } }
 
@@ -171,7 +173,7 @@ interface Props {
   renderNewAgentPanel?: (tabId: string, agentName?: string) => React.ReactNode
   /**
    * Moves this chat, by the layer's id, into another workspace window, or into
-   * a new window when `windowId` is null, as the sidebar's Move to New Window
+   * a new window when `windowId` is null, as the sidebar's Move to new window
    * does. Absent for a layer that has no row in the sidebar.
    */
   onMoveToWindow?: (layerId: string, windowId: string | null) => void
@@ -555,7 +557,7 @@ function TabRecencyText({ at, label }: { at: number; label: string }): React.Rea
   return (
     <span
       className="ml-0.5 shrink-0 text-micro tabular-nums text-[color:var(--text-subtle)]"
-      title={`${label} ${formatRelativeMsAgo(at, now)} (${new Date(at).toLocaleString()})`.trim()}
+      title={`${label} ${formatRelativeMsAgo(at, now)} (${formatDateTime(at)})`.trim()}
       aria-label={`${label} ${formatRelativeMsAgo(at, now)}`.trim()}
     >
       {text}
@@ -1049,6 +1051,11 @@ function WorkspaceLayoutBody({
                   repoRoot={config.repoRoot}
                   filePath={config.filePath}
                   onFinished={() => removeGitConflictTab(workspaceId, config.repoRoot!, config.filePath!)}
+                  onNext={(path, relativePath) => {
+                    const name = copy.panels.gitPanel.resolve(basename(relativePath))
+                    if (focusOrAddGitConflictTab(workspaceId, config.repoRoot!, path, name))
+                      removeGitConflictTab(workspaceId, config.repoRoot!, config.filePath!)
+                  }}
                 />,
               )
             : DISABLED_SURFACE
@@ -1845,11 +1852,12 @@ function WorkspaceLayoutBody({
             ) : null}
             {file?.isDirty && (
               <span
+                role="img"
                 className="shrink-0 text-[color:var(--tone-warn)]"
                 aria-label={copy.workspace.workspaceLayout.unsavedChanges}
                 title={copy.workspace.workspaceLayout.unsavedChanges}
               >
-                •
+                <EditedGlyph className="size-icon-xs" />
               </span>
             )}
           </span>

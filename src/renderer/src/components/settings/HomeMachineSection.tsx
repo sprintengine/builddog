@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 
 import type { HomeMachineState, HomeMachineWaiting } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainReason } from '../../utils/reportFailure'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { showToast } from '../../store/toastStore'
@@ -134,7 +134,7 @@ export function HomeMachineCard({
     try {
       await chooseHomeMachine(environmentId)
     } catch (error) {
-      showToast({ tone: 'error', title: words.couldNotChoose(errorMessage(error)) })
+      showToast({ tone: 'error', title: words.couldNotChoose(plainReason(words.couldNotChoose(''), error)) })
     } finally {
       setChoosing(false)
     }
@@ -206,7 +206,7 @@ function KeepOwnToggle({
       enabled={!state.takesPart}
       onChange={(keep) =>
         void setDesktopTakesPart(target, !keep).catch((error: unknown) =>
-          showToast({ tone: 'error', title: words.couldNotKeepOwn(errorMessage(error)) }),
+          showToast({ tone: 'error', title: words.couldNotKeepOwn(plainReason(words.couldNotKeepOwn(''), error)) }),
         )
       }
     />

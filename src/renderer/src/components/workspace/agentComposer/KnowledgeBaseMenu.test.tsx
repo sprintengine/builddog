@@ -76,7 +76,7 @@ const STATE: KnowledgeBaseState = {
 }
 
 function model(overrides: Partial<KnowledgeBaseModel> = {}, state: KnowledgeBaseState | null = STATE) {
-  const set = vi.fn(async () => undefined)
+  const set = vi.fn(async () => true)
   const load = vi.fn()
   const loadRepositories = vi.fn()
   const value: KnowledgeBaseModel = {
@@ -156,7 +156,13 @@ test('the "+" row says where the knowledge base is, and slides to the kinds', ()
   const labels = rows().map(
     (entry) => entry.getAttribute('aria-label') ?? entry.textContent?.replace(/~.*$/u, '').trim(),
   )
-  assert.deepEqual(labels, ['Back', 'Folder', 'GitHub repository', 'MCP server', "Don't use a knowledge base"])
+  assert.deepEqual(labels, [
+    'Back',
+    'FolderNotes or documents in a folder',
+    'GitHub repositoryFiles in a repository',
+    'MCP serverNotes or a wiki a server can read',
+    "Don't use a knowledge base",
+  ])
 })
 
 test('a folder is set by clicking it, and the menu closes with no Save', () => {
@@ -334,7 +340,7 @@ test('a write answered after the menu moved to another machine is not shown ther
     host.remove()
   })
   await React.act(async () => root.render(<Probe route="machine-a" />))
-  let writing: Promise<void> | null = null
+  let writing: Promise<unknown> | null = null
   await React.act(async () => {
     writing = seen!.set({ kind: 'mcp', serverId: 'docs-search' })
   })

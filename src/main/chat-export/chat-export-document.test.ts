@@ -154,7 +154,7 @@ test('the second reply answers its question and says it was stopped', () => {
   assert.deepEqual(parts, [
     { kind: 'note', text: 'Which channel should it go to? — nightly' },
     { kind: 'prose', blocks: [{ kind: 'paragraph', content: [{ kind: 'text', text: 'Publishing to nightly.' }] }] },
-    { kind: 'note', text: 'Interrupted' },
+    { kind: 'note', text: 'Stopped' },
   ])
 })
 

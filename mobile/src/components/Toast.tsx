@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloseIcon, iconSize, StatusShape, type StatusShapeTone } from "./glyphs";
 import { useKeyboardCover } from "./KeyboardRoom";
+import { dragsAcross, toastGoes } from "./dragAwayLogic";
 import { motionDurations, useReducedMotion } from "./motion";
+import { toastArrives, toastLeaves } from "./toastQueue";
 import { useThemedStyles } from "../theme/ThemeProvider";
-import { radius, space, typography, type Theme, fontWeight } from "../theme/tokens";
+import { radius, space, touchSlop, typography, type Theme, fontWeight } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
 
 export type ToastTone = "neutral" | "success" | "warn" | "error";
@@ -57,12 +59,19 @@ const TOAST_AUTO_DISMISS_MS: Record<ToastTone, number> = {
   error: 10_000,
 };
 
+/** How far a toast rises as it arrives. */
+const RISE = 24;
+
 /**
  * One transient-feedback surface for the whole app: the studio's `Toast` — a
  * glass card with a tone shape, a bold title, a muted line and a dismiss —
- * pinned above the tab bar and announced as a live region. Pressing and
- * holding the card holds its clock; letting go starts the full time again, so
- * a toast being read is never pulled out from under a thumb.
+ * pinned above the tab bar and read out as it arrives. Pressing and holding
+ * the card holds its clock; letting go starts the full time again, so a toast
+ * being read is never pulled out from under a thumb. A swipe to either side
+ * puts it away.
+ *
+ * One with something to press keeps its place, and the next one waits for it
+ * (`toastQueue.ts`).
  *
  * It is the near half of notices. The far half is the bell, which
  * holds the same events after the toast has gone. Neither is a store: both are
@@ -73,11 +82,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   // Above the keyboard while it is up, or the toast would be drawn behind it.
   const keyboardCover = useKeyboardCover();
-  const reducedMotion = useReducedMotion();
-  const [message, setMessage] = useState<ToastMessage | null>(null);
-  const opacity = useRef(new Animated.Value(0)).current;
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const idRef = useRef(0);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const message = toasts[0];
 
   const show = useCallback((input: string | ToastInput, tone: ToastTone = "neutral") => {
     idRef.current += 1;
@@ -85,73 +92,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       typeof input === "string"
         ? { id: idRef.current, title: input, tone }
         : { ...input, tone: input.tone ?? tone, id: idRef.current };
-    setMessage(next);
+    setToasts((current) => toastArrives(current, next));
   }, []);
-
-  const clearClock = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const dismiss = useCallback(() => {
-    clearClock();
-    setMessage(null);
-    opacity.setValue(0);
-  }, [clearClock, opacity]);
-
-  // The whole time again, from now: on show, and each time a held toast is let go.
-  const startClock = useCallback(
-    (current: ToastMessage) => {
-      clearClock();
-      const duration = current.autoDismissMs ?? TOAST_AUTO_DISMISS_MS[current.tone ?? "neutral"];
-      if (duration === false) return;
-
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        if (reducedMotion) {
-          setMessage(null);
-          opacity.setValue(0);
-          return;
-        }
-        // Only clear when the fade-out actually completed: a show() or a press
-        // landing in this fade-out window interrupts the animation, and its
-        // callback still fires (finished: false) — unguarded, it would null the
-        // NEW message, or the one being held.
-        Animated.timing(opacity, { toValue: 0, duration: motionDurations.base, useNativeDriver: true }).start(
-          ({ finished }) => {
-            if (finished) {
-              setMessage(null);
-            }
-          },
-        );
-      }, duration);
-    },
-    [clearClock, opacity, reducedMotion],
-  );
-
-  // A thumb on the card stops the clock, and stops a fade already under way.
-  const hold = useCallback(() => {
-    clearClock();
-    opacity.stopAnimation();
-    opacity.setValue(1);
-  }, [clearClock, opacity]);
-
-  useEffect(() => {
-    if (!message) {
-      return;
-    }
-
-    if (reducedMotion) {
-      opacity.setValue(1);
-    } else {
-      Animated.timing(opacity, { toValue: 1, duration: motionDurations.fast, useNativeDriver: true }).start();
-    }
-    startClock(message);
-
-    return clearClock;
-  }, [message, opacity, reducedMotion, startClock, clearClock]);
+  const leave = useCallback((id: number) => setToasts((current) => toastLeaves(current, id)), []);
+  const dismiss = useCallback(() => setToasts((current) => current.slice(1)), []);
 
   const api = useMemo<ToastApi>(() => ({ show, dismiss }), [dismiss, show]);
 
@@ -159,54 +103,163 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       {message ? (
-        <Animated.View pointerEvents="box-none" style={[styles.host, { bottom: (keyboardCover || insets.bottom) + space["4xl"], opacity }]}>
-          <Pressable
-            accessibilityLabel={[message.title, message.message].filter(Boolean).join(". ")}
-            accessibilityLiveRegion="polite"
-            accessibilityRole={message.onPress ? "button" : "alert"}
-            // Never disabled, even with nowhere to go: a toast that only says
-            // something still has to hold its clock while it is pressed.
-            onPress={
-              message.onPress
-                ? () => {
-                    message.onPress?.();
-                    dismiss();
-                  }
-                : undefined
-            }
-            onPressIn={hold}
-            onPressOut={() => startClock(message)}
-            style={styles.toast}
-          >
-            <View style={styles.shape}>
-              <StatusShape size={iconSize.sm} tone={SHAPE_TONE[message.tone ?? "neutral"]} />
-            </View>
-            <View style={styles.text}>
-              <Text style={styles.title}>{message.title}</Text>
-              {message.message ? <Text style={styles.line}>{message.message}</Text> : null}
-            </View>
-            {message.action ? (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={space.sm}
-                onPress={() => {
-                  message.action?.onPress();
-                  dismiss();
-                }}
-                style={({ pressed }) => [styles.action, pressed ? styles.actionPressed : null]}
-              >
-                <Text style={styles.actionText}>{message.action.label}</Text>
-              </Pressable>
-            ) : null}
-            <Pressable accessibilityLabel={copy.phone.components.toast.dismiss} accessibilityRole="button" onPress={dismiss} style={styles.close}>
-              <CloseIcon size={iconSize.sm} tone="textSubtle" />
-            </Pressable>
-          </Pressable>
-        </Animated.View>
+        <View pointerEvents="box-none" style={[styles.host, { bottom: (keyboardCover || insets.bottom) + space["4xl"] }]}>
+          <ToastCard key={message.id} message={message} onGone={leave} />
+        </View>
       ) : null}
     </ToastContext.Provider>
   );
 }
+
+function ToastCard({ message, onGone }: { message: ToastMessage; onGone: (id: number) => void }) {
+  const styles = useThemedStyles(createStyles);
+  const reducedMotion = useReducedMotion();
+  // 0 away, 1 in place; and how far a thumb has pushed it sideways.
+  const [here] = useState(() => new Animated.Value(0));
+  const [across] = useState(() => new Animated.Value(0));
+  const width = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopClock = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  const go = useCallback(
+    (side: -1 | 0 | 1 = 0, speed = 0) => {
+      stopClock();
+      const gone = () => onGone(message.id);
+      if (reducedMotion) return gone();
+      const duration = Math.abs(speed) > 1 ? motionDurations.fast : motionDurations.base;
+      const easing = Easing.in(Easing.quad);
+      const leaving = side
+        ? Animated.timing(across, { toValue: side * (width.current + space["4xl"]), duration, easing, useNativeDriver: true })
+        : Animated.timing(here, { toValue: 0, duration, easing, useNativeDriver: true });
+      // Held again before it had gone, it stays (`finished` is false).
+      leaving.start(({ finished }) => {
+        if (finished) gone();
+      });
+    },
+    [across, here, message.id, onGone, reducedMotion, stopClock],
+  );
+  // The whole time again, from now: as it arrives, and each time a held toast is let go.
+  const startClock = useCallback(() => {
+    stopClock();
+    const stays = message.autoDismissMs ?? TOAST_AUTO_DISMISS_MS[message.tone ?? "neutral"];
+    if (stays !== false) timer.current = setTimeout(() => go(), stays);
+  }, [go, message, stopClock]);
+  // A thumb on the card stops the clock, and stops a leave already under way.
+  const hold = useCallback(() => {
+    stopClock();
+    here.stopAnimation();
+    here.setValue(1);
+  }, [here, stopClock]);
+
+  const spoken = [message.title, message.message].filter(Boolean).join(". ");
+  useEffect(() => {
+    // A live region is Android's alone. An error is said over whatever is being read; the rest waits its turn.
+    AccessibilityInfo.announceForAccessibilityWithOptions(spoken, { queue: message.tone !== "error" });
+  }, [message.tone, spoken]);
+  useEffect(() => {
+    if (reducedMotion) here.setValue(1);
+    else
+      Animated.timing(here, {
+        toValue: 1,
+        duration: motionDurations.base,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    startClock();
+    return stopClock;
+  }, [here, reducedMotion, startClock, stopClock]);
+
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        // In the capture phase, since the card's own press already holds the touch.
+        onMoveShouldSetPanResponderCapture: (_event, { dx, dy }) => dragsAcross(dx, dy),
+        onPanResponderGrant: hold,
+        onPanResponderMove: (_event, { dx }) => across.setValue(dx),
+        onPanResponderRelease: (_event, { dx, vx }) => {
+          const side = toastGoes(dx, vx, width.current);
+          if (side) return go(side, vx);
+          Animated.spring(across, { toValue: 0, overshootClamping: true, useNativeDriver: true }).start();
+          startClock();
+        },
+        onPanResponderTerminate: () => {
+          across.setValue(0);
+          startClock();
+        },
+      }),
+    [across, go, hold, startClock],
+  );
+
+  return (
+    <Animated.View
+      {...swipe.panHandlers}
+      onLayout={({ nativeEvent }) => {
+        width.current = nativeEvent.layout.width;
+      }}
+      style={{
+        opacity: here,
+        transform: [
+          { translateY: here.interpolate({ inputRange: [0, 1], outputRange: [RISE, 0] }) },
+          { translateX: across },
+        ],
+      }}
+    >
+      <Pressable
+        accessibilityLabel={spoken}
+        accessibilityRole={message.onPress ? "button" : "alert"}
+        // Never disabled, even with nowhere to go: a toast that only says
+        // something still has to hold its clock while it is pressed.
+        onPress={
+          message.onPress
+            ? () => {
+                message.onPress?.();
+                go();
+              }
+            : undefined
+        }
+        onPressIn={hold}
+        onPressOut={startClock}
+        style={styles.toast}
+      >
+        <View style={styles.shape}>
+          <StatusShape size={iconSize.sm} tone={SHAPE_TONE[message.tone ?? "neutral"]} />
+        </View>
+        <View style={styles.text}>
+          <Text style={styles.title}>{message.title}</Text>
+          {message.message ? <Text style={styles.line}>{message.message}</Text> : null}
+        </View>
+        {message.action ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={space.sm}
+            onPress={() => {
+              message.action?.onPress();
+              go();
+            }}
+            style={({ pressed }) => [styles.action, pressed ? styles.actionPressed : null]}
+          >
+            <Text style={styles.actionText}>{message.action.label}</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityLabel={copy.phone.components.toast.dismiss}
+          accessibilityRole="button"
+          hitSlop={touchSlop(CLOSE_BOX, CLOSE_BOX)}
+          onPress={() => go()}
+          style={styles.close}
+        >
+          <CloseIcon size={iconSize.sm} tone="textSubtle" />
+        </Pressable>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** The dismiss mark's drawn box; its touch area pads out to the floor. */
+const CLOSE_BOX = 32;
 
 const SHAPE_TONE: Record<ToastTone, StatusShapeTone> = {
   neutral: "neutral",
@@ -286,8 +339,8 @@ const createStyles = (theme: Theme) => {
       textDecorationLine: "underline",
     },
     close: {
-      width: 32,
-      height: 32,
+      width: CLOSE_BOX,
+      height: CLOSE_BOX,
       alignItems: "center",
       justifyContent: "center",
     },

@@ -53,6 +53,7 @@ import { useEditFromHere, type EditFromHereDraft } from './editFromHere'
 import { forkTargetAtMessage, type ForkFromHereTarget } from './forkFromHere'
 import { formatMessageDateTime, formatMessageTime } from './liveElapsed'
 import { useConversationTransport } from './conversationTransport'
+import { isImeKey } from '../../../utils/imeKey'
 
 const words = copy.panels.agentChat.chatActions
 
@@ -413,7 +414,7 @@ export function ChatActionsCard({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return
+                if (isImeKey(event)) return
                 if (event.key === 'ArrowDown') {
                   event.preventDefault()
                   cardRows()[0]?.focus()

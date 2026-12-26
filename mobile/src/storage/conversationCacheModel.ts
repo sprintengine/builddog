@@ -40,9 +40,20 @@ export interface CachedConversation {
      * Discard, across a restart, and no stream sends it until then.
      */
     stale?: true;
+    /**
+     * Why the desktop refused it. It is kept, and never offered again by
+     * itself, until the person edits it, sends it again or removes it.
+     */
+    failed?: string;
   }[];
 }
+/** The most messages of one chat that wait to go. */
 export const MAX_PENDING_SENDS = 20;
+/** The most refused messages of one chat that wait for the person, before a new one is turned away. */
+export const MAX_FAILED_SENDS = 20;
+// Every message that waits may be refused, and each refused one sent again
+// stands twice until its first entry goes.
+const MAX_KEPT_SENDS = MAX_FAILED_SENDS + 2 * MAX_PENDING_SENDS;
 export const MAX_CACHE_CHARS = 1_000_000;
 const MAX_EVENTS = 300;
 const MAX_THREADS = 20;
@@ -65,7 +76,7 @@ function validCache(value: unknown): value is CachedConversation {
         value.generation.length > 200)) ||
     !Array.isArray(value.events) ||
     !Array.isArray(value.pending) ||
-    value.pending.length > MAX_PENDING_SENDS
+    value.pending.length > MAX_KEPT_SENDS
   )
     return false;
   const ids = new Set<string>();
@@ -84,7 +95,8 @@ function validCache(value: unknown): value is CachedConversation {
       (item.heldAfter !== undefined &&
         !(Number.isSafeInteger(item.heldAfter) && Number(item.heldAfter) >= 0)) ||
       (item.queuedAt !== undefined && !integer(item.queuedAt)) ||
-      (item.stale !== undefined && item.stale !== true)
+      (item.stale !== undefined && item.stale !== true) ||
+      (item.failed !== undefined && typeof item.failed !== "string")
     )
       return false;
     ids.add(frame.commandId);
@@ -119,7 +131,11 @@ export function boundedConversationCache(
       previous.sessionId === event.sessionId &&
       previous.payload?.turnId === event.payload?.turnId &&
       typeof previous.payload?.text === "string" &&
-      typeof event.payload?.text === "string"
+      typeof event.payload?.text === "string" &&
+      // One that takes text back (`withdraws`) says so of the reply as it
+      // stood then, so it stays an event of its own.
+      previous.payload.withdraws === undefined &&
+      event.payload.withdraws === undefined
     ) {
       events[events.length - 1] = {
         ...event,

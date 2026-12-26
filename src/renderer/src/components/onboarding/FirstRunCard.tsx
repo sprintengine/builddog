@@ -1,5 +1,6 @@
 import type React from 'react'
 
+import { ScrollArea } from '../ui/ScrollArea'
 import { useHoldCliUpdateToasts } from '../workspace/manager/cliUpdateToast'
 
 /**
@@ -33,7 +34,7 @@ export function FirstRunCard({
           <h2 className="text-title font-semibold text-[color:var(--text-strong)]">{title}</h2>
           {detail ? <p className="mt-0.5 text-meta leading-5 text-[color:var(--text-muted)]">{detail}</p> : null}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">{children}</div>
+        <ScrollArea className="flex-1 px-5 py-2">{children}</ScrollArea>
         <div className="flex items-center justify-end gap-2 px-5 pb-4 pt-2">{footer}</div>
       </div>
     </div>

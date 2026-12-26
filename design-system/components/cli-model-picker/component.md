@@ -23,28 +23,28 @@ surface's foot, not on a second control beside the trigger.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Trigger | `.ds-trigger.ds-cli-model-trigger` | yes — a [trigger button](../trigger-button/component.md) at the 32px step |
-| Trigger mark | `.ds-cli-model-trigger-mark` | yes — the runtime's mark, `icon.size.sm`, `text.muted` |
-| Trigger value | `.ds-trigger-value` | yes — the model's name, else the runtime's; truncates |
-| Trigger chevron | `.ds-trigger-chevron` | yes — `text.disabled`, `aria-hidden` |
-| Surface | `.ds-cli-model-picker` | yes — inside a [popover](../popover/component.md) with `role="dialog"` |
-| Rail | `.ds-cli-model-rail` | yes — `role="radiogroup"`, vertical, a `border.subtle` hairline on its right |
-| Rail button | `.ds-cli-model-rail-button` | yes — one per runtime, `role="radio"`; the recent entry leads when the host passes recent setups, then the starred entry when anything is starred |
-| Search row | `.ds-cli-model-search` | yes — a glyph and the search field |
-| Search field | `.ds-cli-model-search-input` | yes — `role="combobox"`, the surface's one focus home |
-| Group note | `.ds-cli-model-note` | no — a host's quiet line over one runtime's rows |
-| List | `.ds-cli-model-list` | yes — `role="listbox"`, a [scroll area](../scroll-area/component.md) |
-| Model row | `.ds-cli-model-row` | yes — `role="option"` |
-| Row mark | `.ds-cli-model-row-mark` | yes — the row's runtime mark |
-| Row name | `.ds-cli-model-row-name` | yes — `--mono` for a model nothing labelled |
-| Row id | `.ds-cli-model-row-id` | no — the mono second line |
-| Row setup | `.ds-cli-model-row-setup` | on a recent row — its settings in words |
-| Row note | `.ds-cli-model-row-note` | no — "Not listed" for a remembered model the catalogue dropped |
-| Key hint | `.ds-cli-model-key` | on the first nine rows — seen only while the key is held |
-| Star button | `.ds-cli-model-star` | on every row but a recent one — the row's one control |
-| Foot | `.ds-cli-model-foot` | when the model has an axis — the context window, the effort, a host's permission control |
+| Part            | Class                              | Required                                                                                                                                          |
+| --------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trigger         | `.ds-trigger.ds-cli-model-trigger` | yes — a [trigger button](../trigger-button/component.md) at the 32px step                                                                         |
+| Trigger mark    | `.ds-cli-model-trigger-mark`       | yes — the runtime's mark, `icon.size.sm`, `text.muted`                                                                                            |
+| Trigger value   | `.ds-trigger-value`                | yes — the model's name, else the runtime's; truncates                                                                                             |
+| Trigger chevron | `.ds-trigger-chevron`              | yes — `text.disabled`, `aria-hidden`                                                                                                              |
+| Surface         | `.ds-cli-model-picker`             | yes — inside a [popover](../popover/component.md) with `role="dialog"`                                                                            |
+| Rail            | `.ds-cli-model-rail`               | yes — `role="radiogroup"`, vertical, a `border.subtle` hairline on its right                                                                      |
+| Rail button     | `.ds-cli-model-rail-button`        | yes — one per runtime, `role="radio"`; the recent entry leads when the host passes recent setups, then the starred entry when anything is starred |
+| Search row      | `.ds-cli-model-search`             | yes — a glyph and the search field                                                                                                                |
+| Search field    | `.ds-cli-model-search-input`       | yes — `role="combobox"`, the surface's one focus home                                                                                             |
+| Group note      | `.ds-cli-model-note`               | no — a host's quiet line over one runtime's rows                                                                                                  |
+| List            | `.ds-cli-model-list`               | yes — `role="listbox"`, a [scroll area](../scroll-area/component.md)                                                                              |
+| Model row       | `.ds-cli-model-row`                | yes — `role="option"`                                                                                                                             |
+| Row mark        | `.ds-cli-model-row-mark`           | yes — the row's runtime mark                                                                                                                      |
+| Row name        | `.ds-cli-model-row-name`           | yes — `--mono` for a model nothing labelled                                                                                                       |
+| Row id          | `.ds-cli-model-row-id`             | no — the mono second line                                                                                                                         |
+| Row setup       | `.ds-cli-model-row-setup`          | on a recent row — its settings in words                                                                                                           |
+| Row note        | `.ds-cli-model-row-note`           | no — "Not listed" for a remembered model the catalogue dropped                                                                                    |
+| Key hint        | `.ds-cli-model-key`                | on the first nine rows — seen only while the key is held                                                                                          |
+| Star button     | `.ds-cli-model-star`               | on every row but a recent one — the row's one control                                                                                             |
+| Foot            | `.ds-cli-model-foot`               | when the model has an axis — the context window, the effort, a host's permission control                                                          |
 
 ### Trigger
 
@@ -148,22 +148,22 @@ where a chat is started.
 
 ## States
 
-| Part | State | Treatment |
-|---|---|---|
-| Trigger | rest, hover, open, focus, disabled | Those of the [trigger button](../trigger-button/component.md): the ground does not change on hover |
-| Rail button | rest | `text.muted`, no ground |
-| Rail button | hover | `bg.hover`, `text.default` |
-| Rail button | selected | `bg.selected`, `text.primary`, held under the pointer |
-| Rail button | while searching | none selected: a search spans every runtime |
-| Model row | hover | `bg.hover`, `text.primary` |
-| Model row | highlighted | the same as hover: `data-active="true"`, the field's `aria-activedescendant` |
-| Model row | selected | `bg.selected`, `text.primary`, held under the pointer and the highlight |
-| Key hint | rest | hidden, its place kept (`visibility: hidden`) |
-| Key hint | ⌘ or `Ctrl` held | shown |
-| Star | rest | hidden (`opacity: 0`) |
-| Star | revealed | on the row's hover, on the highlight, on its own focus: `text.disabled`, `text.default` under the pointer |
-| Star | starred | always shown, `text.muted`, the star filled |
-| List | empty | one line in `text.subtle`: no model matches the search, or none is offered here |
+| Part        | State                              | Treatment                                                                                                 |
+| ----------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Trigger     | rest, hover, open, focus, disabled | Those of the [trigger button](../trigger-button/component.md): the ground does not change on hover        |
+| Rail button | rest                               | `text.muted`, no ground                                                                                   |
+| Rail button | hover                              | `bg.hover`, `text.default`                                                                                |
+| Rail button | selected                           | `bg.selected`, `text.primary`, held under the pointer                                                     |
+| Rail button | while searching                    | none selected: a search spans every runtime                                                               |
+| Model row   | hover                              | `bg.hover`, `text.primary`                                                                                |
+| Model row   | highlighted                        | the same as hover: `data-active="true"`, the field's `aria-activedescendant`                              |
+| Model row   | selected                           | `bg.selected`, `text.primary`, held under the pointer and the highlight                                   |
+| Key hint    | rest                               | hidden, its place kept (`visibility: hidden`)                                                             |
+| Key hint    | ⌘ or `Ctrl` held                   | shown                                                                                                     |
+| Star        | rest                               | hidden (`opacity: 0`)                                                                                     |
+| Star        | revealed                           | on the row's hover, on the highlight, on its own focus: `text.disabled`, `text.default` under the pointer |
+| Star        | starred                            | always shown, `text.muted`, the star filled                                                               |
+| List        | empty                              | one line in `text.subtle`: no model matches the search, or none is offered here                           |
 
 The highlight reveals the star because ArrowRight from the field is the star's
 only keyboard path, and an affordance that appears only under a pointer cannot

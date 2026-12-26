@@ -26,6 +26,14 @@ export function WelcomeScreen({ onStartPairing }: { onStartPairing: () => void }
           <BuildDogLogo />
         </View>
         <Text style={styles.lead}>{copy.phone.pairing.welcomeScreen.pairWithStudioOnA}</Text>
+        <View style={styles.steps}>
+          {copy.phone.pairing.welcomeScreen.steps.map((step, index) => (
+            <View key={step} accessible accessibilityLabel={`${index + 1}. ${step}`} style={styles.step}>
+              <Text style={styles.number}>{index + 1}</Text>
+              <Text style={styles.stepText}>{step}</Text>
+            </View>
+          ))}
+        </View>
         <PrimaryButton label={copy.phone.pairing.welcomeScreen.pairWithADesktop} onPress={onStartPairing} />
       </Card>
     </View>
@@ -40,10 +48,14 @@ const createStyles = ({ colors }: Theme) =>
       padding: space.xl,
     },
     card: { gap: space.xl },
+    steps: { gap: space.lg },
+    step: { flexDirection: "row", gap: space.lg },
+    number: { ...typography.body, minWidth: 16, textAlign: "center", color: colors.textSubtle, fontVariant: ["tabular-nums"] },
+    stepText: { ...typography.body, color: colors.textDefault, flex: 1 },
     logo: { paddingVertical: space.md },
     lead: {
       ...typography.body,
-      color: colors.textMuted,
+      color: colors.textPrimary,
       textAlign: "center",
     },
   });

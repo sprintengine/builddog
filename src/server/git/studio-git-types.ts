@@ -2,6 +2,7 @@ import type {
   CloneProgress,
   GitCheckoutChange,
   GitHubTokenStatus,
+  GitWorkingChat,
   StudioGitMethod,
   StudioMethodParams,
   StudioMethodResult,
@@ -28,6 +29,8 @@ export type StudioGitOptions = {
   dataDir(): string
   /** The GitHub token this Studio keeps; without it, `github.*` but cloning is answered without an account. */
   githubTokens?: GitHubTokens
+  /** The chats working in a checkout here (`working-chats.ts`); absent, none are known. */
+  workingChats?(repoRoot: string): Promise<GitWorkingChat[]>
 }
 
 export type StudioGit = {

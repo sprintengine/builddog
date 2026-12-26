@@ -6,16 +6,19 @@
 // composer strip and the sent bubble alike, so the lazily-loaded launch surface
 // pulls in the card and not the chat panel.
 
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useState, type MouseEvent } from 'react'
 
 import { opensInDefaultApp, type AttachedFilePreview } from '../../../../../shared/attached-files'
 import { clientSupports, hostPlatform } from '../../../clientCapabilities'
 import { showToast } from '../../../store/toastStore'
+import { filesApi } from '../../../studio/files'
 import { attachedFileName, attachedFileType, middleTruncateFileName } from '../../../utils/attachedFiles'
 import { revealLabel } from '../../../utils/revealLabel'
 import { AttachmentFileCard } from '../../ui/AttachmentChip'
+import { MediaButton } from '../../ui/Buttons'
 import { ContextMenu, MenuItem } from '../../ui/ContextMenu'
 import { FileTypeGlyph, FolderGlyph } from '../../ui/FileTypeGlyph'
+import { ComposerRemoveBadge } from './ComposerRemoveBadge'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
 
@@ -76,6 +79,25 @@ function useAttachedFilePreview(path: string): AttachedFilePreview | null {
   return previews.get(path)?.preview ?? null
 }
 
+/** The picture at a path, read when `wanted`; null until it is here, and where it cannot be read. */
+function usePicture(path: string, wanted: boolean): string | null {
+  const [read, setRead] = useState<{ path: string; url: string } | null>(null)
+  useEffect(() => {
+    if (!wanted) return
+    let live = true
+    void filesApi.readImageDataUrl(path, { purpose: 'attach' }).then(
+      (url) => {
+        if (live) setRead({ path, url })
+      },
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [path, wanted])
+  return wanted && read?.path === path ? read.url : null
+}
+
 // The click's action: main's answer once it has one, and until then (or for a
 // file that has gone, whose open says so) the name's — only a kind a click
 // may open is opened, and anything else is shown in its folder.
@@ -113,6 +135,8 @@ async function openAttachedFile(path: string): Promise<void> {
 }
 
 const NAME_CHARS = 24
+// The kinds a composer attaches as pictures where the agent reads them.
+const PICTURE_NAME = /\.(?:png|jpe?g|webp|gif)$/iu
 
 export const ComposerFileChip = memo(function ComposerFileChip({
   path,
@@ -131,31 +155,58 @@ export const ComposerFileChip = memo(function ComposerFileChip({
   const canReveal = clientSupports('reveal-in-folder')
   const reveal = revealLabel(hostPlatform())
   const glyphClass = 'icon-lg shrink-0'
+  const picture = Boolean(onRemove) && !folder && PICTURE_NAME.test(name)
+  // Only macOS and Windows draw thumbnails: elsewhere the picture is read itself.
+  const own = usePicture(path, picture && preview?.kind === 'file' && !preview.thumbnailDataUrl)
+  const drawn = preview?.thumbnailDataUrl ?? own
+  const face = drawn ? (
+    <img src={drawn} alt="" className="h-full w-full object-cover" />
+  ) : folder ? (
+    <FolderGlyph className={glyphClass} />
+  ) : (
+    <FileTypeGlyph kind={type.kind} tone="kind" className={glyphClass} />
+  )
+  const actionLabel = revealOnly ? `${reveal}: ${name}` : copy.panels.agentChat.composerFileChip.open(name)
+  const removeLabel = copy.panels.agentChat.composerFileChip.remove(name)
+  const onOpen = () => void (revealOnly ? revealAttachedFile(path) : openAttachedFile(path))
+  const onContextMenu = (event: MouseEvent) => {
+    if (revealOnly && !canReveal && !onRemove) return
+    event.preventDefault()
+    setMenu({ x: event.clientX, y: event.clientY })
+  }
   return (
     <>
-      <AttachmentFileCard
-        preview={
-          preview?.thumbnailDataUrl ? (
-            <img src={preview.thumbnailDataUrl} alt="" className="h-full w-full object-cover" />
-          ) : folder ? (
-            <FolderGlyph className={glyphClass} />
-          ) : (
-            <FileTypeGlyph kind={type.kind} tone="kind" className={glyphClass} />
-          )
-        }
-        name={middleTruncateFileName(name, NAME_CHARS)}
-        fullName={name}
-        typeLabel={folder ? copy.panels.agentChat.composerFileChip.folder : type.label}
-        actionLabel={revealOnly ? `${reveal}: ${name}` : copy.panels.agentChat.composerFileChip.open(name)}
-        onOpen={() => void (revealOnly ? revealAttachedFile(path) : openAttachedFile(path))}
-        onContextMenu={(event) => {
-          if (revealOnly && !canReveal && !onRemove) return
-          event.preventDefault()
-          setMenu({ x: event.clientX, y: event.clientY })
-        }}
-        removeLabel={copy.panels.agentChat.composerFileChip.remove(name)}
-        onRemove={onRemove ? () => onRemove(path) : undefined}
-      />
+      {onRemove && picture ? (
+        // A picture goes by its path where the agent does not read images. It
+        // is a picture on the message all the same, so it is the thumbnail that
+        // one is anywhere else (ComposerAttachmentStrip), not a file's card.
+        <span className="relative inline-flex">
+          <MediaButton
+            aria-label={actionLabel}
+            title={name}
+            onClick={onOpen}
+            onContextMenu={onContextMenu}
+            className="h-12 w-12"
+          >
+            <span className="flex h-full w-full items-center justify-center bg-[color:var(--bg-selected)] text-[color:var(--text-muted)]">
+              {face}
+            </span>
+          </MediaButton>
+          <ComposerRemoveBadge label={removeLabel} onRemove={() => onRemove(path)} />
+        </span>
+      ) : (
+        <AttachmentFileCard
+          preview={face}
+          name={middleTruncateFileName(name, NAME_CHARS)}
+          fullName={name}
+          typeLabel={folder ? copy.panels.agentChat.composerFileChip.folder : type.label}
+          actionLabel={actionLabel}
+          onOpen={onOpen}
+          onContextMenu={onContextMenu}
+          removeLabel={removeLabel}
+          onRemove={onRemove ? () => onRemove(path) : undefined}
+        />
+      )}
       {menu ? (
         <ContextMenu x={menu.x} y={menu.y} ariaLabel={name} onClose={() => setMenu(null)}>
           {revealOnly ? null : (

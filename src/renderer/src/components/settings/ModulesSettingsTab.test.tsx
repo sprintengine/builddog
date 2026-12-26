@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings → Extensions, driven the way a person does: review and approve,
+// Settings › Extensions, driven the way a person does: review and approve,
 // the one switch, the glyphs and what they name, the details (what its
 // extension.json declares), the restart line, the one list of what is
 // installed and what the catalogues offer, the search and its filter, the
@@ -12,6 +12,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CapabilityManifest, ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import { copy } from '../../../../shared/copy'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useToastStore } from '../../store/toastStore'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import { ModulesSettingsTab } from './ModulesSettingsTab'
 import { COMING_SOON_IDS, MODULE_CATEGORY_GROUPS } from './ModuleControls'
@@ -302,6 +304,7 @@ beforeEach(() => {
       moduleSettings: { 'module:local.decision-log': { theme: 'dark' } },
     },
   }))
+  useToastStore.setState({ toasts: [] })
 })
 
 afterEach(async () => {
@@ -321,6 +324,7 @@ async function mount(): Promise<void> {
     created.render(
       <ConfirmDialogProvider>
         <ModulesSettingsTab />
+        <ConfirmActionHost />
       </ConfirmDialogProvider>,
     ),
   )
@@ -342,14 +346,22 @@ const click = async (element: Element | undefined | null) => {
   await act(async () => {})
 }
 const modal = () => document.querySelector('[role="dialog"][aria-modal="true"]')
-/** The names in the one list, in order: an installed row's name, a listing's, or a line's words. */
+/** What the toasts say, in one string. */
+const toasted = () =>
+  useToastStore
+    .getState()
+    .toasts.map((toast) => `${toast.title} ${toast.description ?? ''}`)
+    .join('\n')
+/** The names on the page, in order: what is installed, then what the catalogues offer. */
 const rowNames = () =>
-  [...list('Extensions')!.querySelectorAll(':scope > li')].map((li) => {
-    const first = li.querySelector('button')
-    const label = first?.getAttribute('aria-label') ?? ''
-    if (label.startsWith('Show details for ')) return label.slice('Show details for '.length)
-    return (first?.textContent ?? li.textContent ?? '').trim()
-  })
+  ['Installed', 'Available']
+    .flatMap((label) => [...(list(label)?.querySelectorAll(':scope > li') ?? [])])
+    .map((li) => {
+      const first = li.querySelector('button')
+      const label = first?.getAttribute('aria-label') ?? ''
+      if (label.startsWith('Show details for ')) return label.slice('Show details for '.length)
+      return (first?.textContent ?? li.textContent ?? '').trim()
+    })
 const filterButton = () => panel().querySelector<HTMLButtonElement>('button[aria-label^="Filter extensions"]')
 /** Ticks or unticks one box in the filter's menu, and closes the menu again. */
 const toggleFilter = async (label: string) => {
@@ -398,10 +410,10 @@ test('the page is Extensions: a search with its filter, Install and More, and no
   expect(buttons().some((candidate) => (candidate.textContent?.trim() ?? '').endsWith('…'))).toBe(false)
 })
 
-test('one list: what waits for approval first, with Review and no switch, then what is installed, then what the catalogues offer', async () => {
+test('what waits for approval first, with Review and no switch, then what is installed, then what the catalogues offer', async () => {
   await mount()
   expect(rowNames()).toEqual(['Insights', 'Task Board', 'Tampered', 'Decision Log', 'PR Radar', 'Notes'])
-  const review = [...list('Extensions')!.querySelectorAll(':scope > li')].slice(0, 3)
+  const review = [...list('Installed')!.querySelectorAll(':scope > li')].slice(0, 3)
   expect(review.every((li) => li.querySelector('[role="switch"]') === null)).toBe(true)
   expect(button('Review Insights', review[0])).toBeTruthy()
   // An invalid signature can never be approved: words, and no Review.
@@ -558,8 +570,8 @@ test('the search narrows what is installed and what the catalogues offer alike',
   await typeInto(input, 'take notes')
   expect(rowNames()).toEqual(['Notes'])
   await typeInto(input, 'nowhere at all')
-  expect(list('Extensions')).toBeNull()
-  expect(panel().textContent).toContain('Nothing matches “nowhere at all”.')
+  expect(rowNames()).toEqual([])
+  expect(panel().textContent).toContain('Nothing matches “nowhere at all”')
 })
 
 test('the Installed filter keeps to what is installed, and the glyph says that the list is filtered', async () => {
@@ -619,17 +631,22 @@ test('under Installed, an extension from a git URL and a development folder stay
   expect(rowNames()).toEqual(['From Git', 'In Development'])
 })
 
-test('a catalogue that could not be read says so in one line of the list', async () => {
+test('catalogues that could not be read are one notice, in plain words, with the way to ask again', async () => {
+  const error = 'getaddrinfo ENOTFOUND github.com'
   cataloguesServed = [
-    { id: 'official', kind: 'official', name: 'Official', error: 'the network is down', entries: [] },
-    { id: 'community', kind: 'community', name: 'Community', entries: [NOTES_LISTING] },
+    { id: 'official', kind: 'official', name: 'Official', error, entries: [] },
+    { id: 'community', kind: 'community', name: 'Community', error, entries: [NOTES_LISTING] },
   ]
   await mount()
-  expect(rowNames()).toContain("Couldn't load Official: the network is down")
+  expect(panel().textContent?.match(/Couldn’t load/g)).toHaveLength(1)
+  expect(panel().textContent).toContain('This is the list from last time.')
   expect(rowNames()).toContain('Notes')
-  // Turned off, it has nothing to say.
-  await toggleFilter('Official')
-  expect(rowNames().some((name) => name?.includes("Couldn't load"))).toBe(false)
+  // A catalogue that is turned off has nothing to say.
+  await toggleFilter('Community')
+  expect(panel().textContent).toContain('Couldn’t load the Official catalogue')
+  cataloguesServed = [{ id: 'official', kind: 'official', name: 'Official', entries: [] }]
+  await click(button('Try again', panel()))
+  expect(panel().textContent).not.toContain('Couldn’t load')
 })
 
 test('the More menu removes the community catalogue after asking', async () => {
@@ -642,20 +659,26 @@ test('the More menu removes the community catalogue after asking', async () => {
   )
   expect(modal()?.textContent).toContain('Remove the community catalogue?')
   expect(modal()?.textContent).toContain('Extensions you installed from it stay, but they won’t update anymore.')
-  // Refused, the list says why, and goes on saying it.
+  // Refused, the question stays and says why.
   removeCatalogueAnswer = { ok: false, message: 'An administrator chose the catalogues.' }
   await click(button('Remove', modal()!))
-  expect(rowNames()).toContain('An administrator chose the catalogues.')
+  expect(modal()?.textContent).toContain('An administrator chose the catalogues.')
+})
+
+test('built-in modules are open when the page has nothing else', async () => {
+  installed = []
+  cataloguesServed = []
+  await mount()
+  expect(button('Built in', panel())!.getAttribute('aria-expanded')).toBe('true')
 })
 
 test('built-in modules are folded away until asked for', async () => {
   await mount()
   const toggle = button('Built in', panel())!
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
-  expect(list('Built in')!.closest('[hidden]')).toBeTruthy()
+  expect(list('Built in')).toBeFalsy()
   await click(toggle)
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
-  expect(list('Built in')!.closest('[hidden]')).toBeNull()
   expect(list('Built in')!.textContent).toContain('Always on')
 })
 
@@ -692,7 +715,7 @@ test('a built-in row shows what the Studio runs, and a switch the Studio refused
   setEnabledAnswer = { ok: false, message: 'Couldn’t save your choice.' }
   await click(row.querySelector('[role="switch"]'))
   expect(enableCalls).toContainEqual([manifest.id, false])
-  expect(panel().textContent).toContain('Couldn’t save your choice.')
+  expect(toasted()).toContain('Couldn’t save your choice.')
   expect(useWorkspaceStore.getState().appSettings.modules?.[manifest.id]).toBe(true)
 })
 
@@ -743,7 +766,7 @@ test('a browser tab installs, approves, switches and uninstalls on the Studio, a
   setEnabledAnswer = { ok: false, message: 'Couldn’t save your choice.' }
   await click(rowOf('Decision Log').querySelector('[role="switch"]'))
   expect(enableCalls.at(-1)).toEqual(['local.decision-log', false])
-  expect(panel().textContent).toContain('Couldn’t save your choice.')
+  expect(toasted()).toContain('Couldn’t save your choice.')
   expect(useWorkspaceStore.getState().appSettings.modules['local.decision-log']).toBe(true)
   setEnabledAnswer = { ok: true, module: null }
   await click(rowOf('Decision Log').querySelector('[role="switch"]'))
@@ -798,7 +821,7 @@ test('a folder the Studio refuses says why', async () => {
   await click(
     [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'From a folder'),
   )
-  expect(panel().textContent).toContain('It needs BuildDog 9.0.0 or newer.')
+  expect(toasted()).toContain('It needs BuildDog 9.0.0 or newer.')
 })
 
 test('an install link opens the extension’s page and installs nothing until Install is pressed', async () => {
@@ -827,7 +850,7 @@ test('an install link opens the extension’s page and installs nothing until In
 
 test('a catalogue row installs from the list, pinned to the release that it lists, and the rest of the row opens its page', async () => {
   await mount()
-  const rows = list('Extensions')
+  const rows = list('Available')
   expect(rows).toBeTruthy()
   // The row that the Extensions page draws: the name opens the page, and Install sits beside it.
   expect(rows?.textContent).toContain('Notes')
@@ -846,7 +869,7 @@ test('a catalogue row installs from the list, pinned to the release that it list
     },
   ])
   expect(panel().querySelector('article[aria-label="Notes"]')).toBeNull()
-  await click(button('Show details for Notes', list('Extensions')!))
+  await click(button('Show details for Notes', list('Available')!))
   expect(panel().querySelector('article[aria-label="Notes"]')).toBeTruthy()
 })
 

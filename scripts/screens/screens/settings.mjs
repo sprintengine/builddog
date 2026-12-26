@@ -1,10 +1,12 @@
 // Every Settings section, and what opens over them.
 // What a screen is made of is said in ../screens.mjs.
 
-import { resolve } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 import { plantSavedSessions, removeSavedSessions } from '../plant.mjs'
-import { closeTool, openPane } from '../ui.mjs'
+import { STAND_IN_CLAUDE, useClaudeCommand } from './chat.mjs'
+import { closeTool, installExtension, openPane, uninstallExtension } from '../ui.mjs'
 
 // An extension that asks for enough to need a review: its code runs on the
 // machine, and it steps in on what agents do.
@@ -38,6 +40,35 @@ const SETTINGS_SECTIONS = [
   'remote',
   'advanced',
 ]
+
+// The sections that are longer than the window, seen from their end.
+const LONG_SECTIONS = ['appearance', 'chats', 'dictation', 'shortcuts', 'agents', 'worktrees', 'remote', 'advanced']
+
+const toEnd = (ui) =>
+  ui.page.evaluate(() => {
+    const longest = [...document.querySelectorAll('*')]
+      .filter((each) => /auto|scroll/.test(getComputedStyle(each).overflowY) && each.scrollHeight > each.clientHeight)
+      .sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
+    longest?.scrollTo(0, longest.scrollHeight)
+  })
+
+/** A menu, a picker or a form that opens from a button of a section. */
+const opened = ({ section, press, until, leave, ...screen }) => ({
+  group: 'Settings',
+  ...screen,
+  run: async (ui) => {
+    await ui.settings(section)
+    if (section === 'modules') await ui.wait(2500)
+    await ui.click(press)
+    await ui.waitFor(until(ui))
+    // A form that opened below the window's edge.
+    await until(ui).first().scrollIntoViewIfNeeded()
+    await ui.moveMouseAway()
+  },
+  ...(leave ? { after: leave } : {}),
+})
+
+const menuItem = (ui, name) => ui.page.getByRole('menuitem', { name })
 
 export default [
   ...SETTINGS_SECTIONS.map((id) => ({
@@ -100,8 +131,8 @@ export default [
     covers: ['component:OpenSourceLicences'],
     run: async (ui) => {
       await ui.settings('general')
-      await ui.click('Open-source licences')
-      await ui.waitFor(dialog(ui, 'Open-source licences').locator('pre'))
+      await ui.click('View')
+      await ui.waitFor(dialog(ui, 'Open-source licences').locator('li button').first())
     },
   },
   {
@@ -111,10 +142,10 @@ export default [
     run: async (ui) => {
       plantSavedSessions(ui.world)
       await ui.settings('agents')
-      await ui.click('Choose conversations…')
+      await ui.click('Choose chats…')
       await ui.click('Choose them yourself')
-      await ui.click('Choose sessions in parser-kit')
-      await ui.waitFor(ui.button('Import 2 conversations'))
+      await ui.click('Choose chats in parser-kit')
+      await ui.waitFor(ui.button('Import 2 chats'))
     },
     after: async (ui) => removeSavedSessions(ui.world),
   },
@@ -185,5 +216,215 @@ export default [
       await ui.click('Show details for build-box')
       await ui.waitFor(dialog(ui, 'build-box').getByRole('button', { name: 'Try again' }))
     },
+  },
+  ...LONG_SECTIONS.map((id) => ({
+    name: `settings-${id}-end`,
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.settings(id)
+      await toEnd(ui)
+      await ui.wait(400)
+    },
+  })),
+  {
+    name: 'settings-search-none',
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.settings('general')
+      await ui.page.getByPlaceholder('Search').filter({ visible: true }).first().fill('zzzz')
+      await ui.waitFor(ui.page.getByText('No settings match “zzzz”'))
+    },
+  },
+  {
+    name: 'settings-theme-picker',
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.settings('appearance')
+      await ui.page.getByRole('combobox', { name: 'Theme in light mode' }).click()
+      await ui.waitFor(ui.page.getByRole('option', { name: 'Paper' }))
+    },
+  },
+  opened({
+    name: 'settings-font-picker',
+    covers: ['menu:FontFamilyPicker'],
+    section: 'appearance',
+    press: /^Interface font/,
+    until: (ui) => ui.page.getByRole('listbox', { name: 'Interface font' }),
+  }),
+  opened({
+    name: 'settings-agent-details',
+    section: 'agents',
+    press: 'Claude Code details',
+    until: (ui) => ui.page.getByRole('textbox', { name: 'Claude Code command override' }),
+    leave: (ui) => ui.click('Claude Code details'),
+  }),
+  opened({
+    name: 'settings-agents-add',
+    covers: ['component:CustomAgentsSection'],
+    section: 'agents',
+    press: 'Add an agent',
+    until: (ui) => ui.page.getByPlaceholder('Search for an agent'),
+    leave: (ui) => ui.click('Close'),
+  }),
+  {
+    // Only Claude Code and Codex can name chats, so there is no choice without one.
+    name: 'settings-text-model',
+    group: 'Settings',
+    run: async (ui) => {
+      await useClaudeCommand(ui, STAND_IN_CLAUDE, STAND_IN_CLAUDE)
+      await ui.click(/^Text generation model/)
+      await ui.waitFor(ui.page.getByRole('listbox', { name: 'Text generation model options' }))
+      await ui.moveMouseAway()
+    },
+    after: async (ui) => {
+      await ui.dismiss()
+      await useClaudeCommand(ui, 'claude', 'Couldn’t find claude')
+    },
+  },
+  opened({
+    name: 'settings-shortcut-record',
+    section: 'shortcuts',
+    press: 'Change the Open settings shortcut',
+    until: (ui) => ui.page.getByText('Press keys, Esc to cancel'),
+  }),
+  opened({
+    name: 'settings-git-provider',
+    section: 'git',
+    press: 'GitHub details',
+    until: (ui) => ui.page.getByText('Access token'),
+    leave: (ui) => ui.click('GitHub details'),
+  }),
+  opened({
+    name: 'settings-knowledge-menu',
+    covers: ['menu:KnowledgeBaseChip'],
+    section: 'knowledge',
+    press: /^Set a knowledge base for/,
+    until: (ui) => menuItem(ui, 'GitHub repository'),
+  }),
+  opened({
+    name: 'settings-modules-install-menu',
+    covers: ['menu:ModulesSettingsTab'],
+    section: 'modules',
+    press: 'Install',
+    until: (ui) => menuItem(ui, 'As a development folder'),
+  }),
+  opened({
+    name: 'settings-machine-menu',
+    covers: ['menu:MachinesSettingsTab'],
+    section: 'machines',
+    press: 'More for This computer',
+    until: (ui) => menuItem(ui, 'Agent CLIs on this machine'),
+  }),
+  opened({
+    name: 'settings-pair-menu',
+    needs: 'tailnet',
+    section: 'remote',
+    press: 'More ways to pair',
+    until: (ui) => menuItem(ui, 'Paste a pairing link'),
+  }),
+  opened({
+    name: 'settings-pair-app',
+    covers: ['component:PairAppDialog'],
+    section: 'remote',
+    press: 'Pair an app',
+    until: (ui) => ui.page.getByPlaceholder('release-bot'),
+    leave: (ui) => ui.click('Cancel'),
+  }),
+  opened({
+    name: 'settings-add-mcp-client',
+    covers: ['component:AddMcpClientDialog'],
+    section: 'remote',
+    press: 'Add a client',
+    until: (ui) => ui.page.getByPlaceholder('editor'),
+    leave: (ui) => ui.click('Cancel'),
+  }),
+  opened({
+    name: 'settings-log-menu',
+    covers: ['menu:LogSettingsTab'],
+    section: 'advanced',
+    press: 'More log actions',
+    until: (ui) => menuItem(ui, 'Open log folder'),
+  }),
+  {
+    // The question before something that does not come back: what goes, what stays.
+    name: 'settings-log-clear',
+    group: 'Settings',
+    covers: ['component:confirmAction'],
+    run: async (ui) => {
+      await ui.settings('advanced')
+      await ui.click('More log actions')
+      await menuItem(ui, 'Clear log…').click()
+      await ui.waitFor(dialog(ui, 'Clear the log?'))
+    },
+    after: (ui) => dialog(ui, 'Clear the log?').getByRole('button', { name: 'Cancel' }).click(),
+  },
+  {
+    // A key that another command holds, with the question on the row.
+    name: 'settings-shortcut-taken',
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.settings('shortcuts')
+      await ui.click('Change the Open settings shortcut')
+      await ui.page.keyboard.press('ControlOrMeta+K')
+      await ui.waitFor(ui.button('Replace'))
+    },
+    after: (ui) => ui.page.getByRole('alert').getByRole('button', { name: 'Cancel' }).click(),
+  },
+  opened({
+    name: 'settings-machines-learned-menu',
+    covers: ['menu:LearnedPlaces'],
+    section: 'machines',
+    press: 'More for build-box',
+    until: (ui) => ui.page.getByRole('menuitem').first(),
+  }),
+  {
+    // The project's own worktrees, once its row is opened, and the menu of one.
+    name: 'settings-worktrees-project',
+    group: 'Settings',
+    covers: ['menu:WorktreesSettingsTab'],
+    run: async (ui) => {
+      await ui.settings('worktrees')
+      await ui.waitFor(ui.button('Measure every worktree again'))
+      await ui.click('parser-kit')
+      await ui.button(/^More for /, { exact: false }).click()
+      await ui.waitFor(ui.page.getByRole('menu'))
+    },
+    after: async (ui) => {
+      await ui.settings('worktrees')
+      await ui.click('parser-kit')
+    },
+  },
+  {
+    // An extension that was installed, with its menu open.
+    name: 'settings-modules-extension-menu',
+    group: 'Settings',
+    covers: ['menu:ExtensionRow'],
+    run: async (ui) => {
+      await installExtension(ui)
+      await ui.click('More for Token count')
+      await ui.waitFor(ui.page.getByRole('menuitem'))
+    },
+    after: async (ui) => {
+      await ui.page.keyboard.press('Escape')
+      await uninstallExtension(ui)
+    },
+  },
+  {
+    // The hosts of the person's own SSH configuration, offered for a new machine.
+    name: 'settings-machines-ssh-hosts',
+    group: 'Settings',
+    covers: ['menu:SshMachinesSection'],
+    run: async (ui) => {
+      mkdirSync(join(ui.world.home, '.ssh'), { recursive: true })
+      const hosts = ['build-box', 'gpu-box'].map(
+        (name) => `Host ${name}\n  HostName ${name}.example.ts.net\n  User dev\n`,
+      )
+      writeFileSync(join(ui.world.home, '.ssh', 'config'), hosts.join('\n'))
+      await ui.settings('machines')
+      await ui.click('Add an SSH machine')
+      await dialog(ui, 'Add an SSH machine').getByRole('combobox', { name: 'SSH host or alias' }).fill('b')
+      await ui.waitFor(ui.page.getByRole('option', { name: /gpu-box|build-box/ }))
+    },
+    after: async (ui) => rmSync(join(ui.world.home, '.ssh'), { recursive: true, force: true }),
   },
 ]

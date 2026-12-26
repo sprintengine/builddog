@@ -22,6 +22,7 @@ export default function ConversationImportCard({
     <FirstRunCard
       widthClassName="max-w-[520px]"
       title={copy.onboarding.conversationImportCard.importYourConversations}
+      detail={copy.onboarding.conversationImportCard.originalsStay}
       footer={
         <>
           <GhostButton size="sm" disabled={importing} onClick={onDone}>
@@ -29,16 +30,15 @@ export default function ConversationImportCard({
           </GhostButton>
           <PrimaryButton
             size="sm"
-            disabled={importing || selected.size === 0}
+            busy={importing}
+            disabled={!importing && selected.size === 0}
             onClick={() => {
               void runImport().then((imported) => {
                 if (imported) onDone()
               })
             }}
           >
-            {importing
-              ? copy.onboarding.conversationImportCard.importing
-              : copy.onboarding.conversationImportCard.importSessions(selected.size)}
+            {copy.onboarding.conversationImportCard.importSessions(selected.size)}
           </PrimaryButton>
         </>
       }

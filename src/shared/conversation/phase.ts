@@ -16,11 +16,15 @@ export function phaseWithBackgroundWork(phase: ConversationPhase, backgroundWork
   return backgroundWork && (phase === 'completed' || phase === 'idle') ? 'running' : phase
 }
 
+/** Whether a chat has background agents, or a monitor that will wake it, at work: not a server its agent left running. */
+export function conversationBackgroundWork(
+  summary: Pick<ConversationSessionSummary, 'backgroundAgents' | 'backgroundTasks'>,
+): boolean {
+  return Boolean(summary.backgroundAgents) || backgroundTasksWakeAgent(summary.backgroundTasks)
+}
+
 export function conversationSummaryPhase(summary: ConversationSessionSummary): ConversationPhase {
-  return phaseWithBackgroundWork(
-    summary.phase ?? statusPhase(summary),
-    Boolean(summary.backgroundAgents) || backgroundTasksWakeAgent(summary.backgroundTasks),
-  )
+  return phaseWithBackgroundWork(summary.phase ?? statusPhase(summary), conversationBackgroundWork(summary))
 }
 
 /** Whether a phase is the agent at work: what a sidebar row's working mark and its count are drawn for. */
@@ -78,11 +82,7 @@ export function conversationTurnOpen(summary: ConversationSessionSummary): boole
  */
 export function conversationSessionWorking(summary: ConversationSessionSummary): boolean {
   if (summary.status === 'stopped') return false
-  return (
-    (summary.backgroundAgents ?? 0) > 0 ||
-    backgroundTasksWakeAgent(summary.backgroundTasks) ||
-    conversationTurnInProgress(summary)
-  )
+  return conversationBackgroundWork(summary) || conversationTurnInProgress(summary)
 }
 
 /**

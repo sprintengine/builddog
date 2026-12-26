@@ -3,9 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card, StatusDot } from "../../components/Card";
 import { Chip } from "../../components/Chip";
-import { FolderGlyph, iconSize } from "../../components/glyphs";
-import { ScreenFrame, useListContentStyle } from "../../components/Screen";
+import { BellIcon, FolderGlyph, RemoteMachineGlyph, iconSize } from "../../components/glyphs";
+import { ScreenFrame, useListContentStyle, useRefreshControl } from "../../components/Screen";
 import { SegmentedToggle } from "../../components/SegmentedToggle";
+import { SkeletonRows } from "../../components/Skeleton";
+import { CantReach, StateBlock } from "../../components/StateBlock";
 import { useNow } from "../../components/useNow";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, touchSlop, typography, type Theme, fontWeight } from "../../theme/tokens";
@@ -16,7 +18,7 @@ import { copy } from "../../../../src/shared/copy";
 /**
  * The bell.
  *
- * A big title, the desktop as its subtitle, and a two-segment toggle between
+ * The machines its notices come from under the title, and a two-segment toggle between
  * what needs you and what can wait. Everything on it is derived from the chat
  * list the phone already holds, so there is no notification store: a chat that
  * no longer waits is simply no longer listed.
@@ -25,39 +27,63 @@ export function NoticesScreen({
   chats,
   residents,
   openedAt,
-  desktopName,
+  machines,
   readIds,
   onMarkAllRead,
   onBack,
   onOpenChat,
+  loaded,
+  unanswered,
+  onRefresh,
 }: {
   chats: readonly ChatListRow[];
   residents: NoticeBuildInput["residents"];
   openedAt: Record<string, number>;
-  desktopName: string | null;
+  /** Every paired machine's name by its id. */
+  machines: ReadonlyMap<string, string>;
   readIds: string[];
   onMarkAllRead: (ids: string[]) => void;
   onBack: () => void;
   onOpenChat: (target: Notice["target"]) => void;
+  /** Whether the desktops' chats have been read at all: before that, an empty list is not news. */
+  loaded: boolean;
+  /** The desktops that did not answer the last read, whose chats are not in here. */
+  unanswered: readonly string[];
+  onRefresh: () => Promise<void>;
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
   const now = useNow(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => {
+    setRefreshing(true);
+    void onRefresh()
+      .catch(() => undefined)
+      .finally(() => setRefreshing(false));
+  };
+  const refreshControl = useRefreshControl(refresh, refreshing);
   const [lane, setLane] = useState<NoticeLane>("needs-you");
 
-  const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now }), [chats, residents, now, openedAt]);
+  const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now, machines }), [chats, residents, now, openedAt, machines]);
   const lanes = splitNotices(notices, readIds);
   const rows = lane === "needs-you" ? lanes.needsYou : lanes.canWait;
+  const noneAnswered = loaded && notices.length === 0 && machines.size > 0 && unanswered.length >= machines.size;
   const unreadIds = new Set(lanes.unreadCanWait.map((notice) => notice.id));
 
   return (
-    <ScreenFrame backLabel={copy.phone.notices.noticesScreen.backToChats} flush onBack={onBack}>
-      <ScrollView contentContainerStyle={contentStyle}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.h1}>{copy.phone.notices.noticesScreen.notices}</Text>
-          <Text style={styles.sub}>{desktopName ?? copy.phone.notices.noticesScreen.noDesktopPaired}</Text>
-        </View>
-
+    <ScreenFrame
+      backLabel={copy.phone.notices.noticesScreen.backToChats}
+      onBack={onBack}
+      subtitle={
+        <Text numberOfLines={1} style={styles.sub}>
+          {machines.size > 1
+            ? copy.phone.notices.noticesScreen.fromMachines(machines.size)
+            : ([...machines.values()][0] ?? copy.phone.notices.noticesScreen.noDesktopPaired)}
+        </Text>
+      }
+      title={copy.phone.notices.noticesScreen.notices}
+    >
+      <ScrollView contentContainerStyle={contentStyle} refreshControl={refreshControl}>
         <SegmentedToggle
           onChange={setLane}
           options={[
@@ -67,9 +93,8 @@ export function NoticesScreen({
           value={lane}
         />
 
-        <View style={styles.sectionRow}>
-          <Text accessibilityRole="header" style={styles.section}>{copy.phone.notices.noticesScreen.open}</Text>
-          {lane === "can-wait" && lanes.unreadCanWait.length > 0 ? (
+        {lane === "can-wait" && lanes.unreadCanWait.length > 0 ? (
+          <View style={styles.sectionRow}>
             <Pressable
               accessibilityLabel={copy.phone.notices.noticesScreen.markAllRead}
               accessibilityRole="button"
@@ -78,17 +103,23 @@ export function NoticesScreen({
             >
               <Text style={styles.markRead}>{copy.phone.notices.noticesScreen.markAllRead}</Text>
             </Pressable>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
 
-        {rows.length === 0 ? (
-          <Card>
-            <Text style={styles.empty}>
-              {lane === "needs-you"
+        {!loaded && rows.length === 0 ? (
+          <SkeletonRows label={copy.phone.notices.noticesScreen.reading} />
+        ) : noneAnswered ? (
+          <CantReach names={unanswered} onRetry={refresh} retrying={refreshing} />
+        ) : rows.length === 0 ? (
+          <StateBlock
+            body={lane === "needs-you" ? copy.phone.notices.noticesScreen.needsYouBody : copy.phone.notices.noticesScreen.canWaitBody}
+            icon={<BellIcon size={iconSize.md} tone="textMuted" />}
+            title={
+              lane === "needs-you"
                 ? copy.phone.notices.noticesScreen.nothingIsWaitingOnYou
-                : copy.phone.notices.noticesScreen.nothingNewSinceYouLast}
-            </Text>
-          </Card>
+                : copy.phone.notices.noticesScreen.nothingNewSinceYouLast
+            }
+          />
         ) : (
           <Card variant="list">
             {rows.map((notice, index) => (
@@ -103,6 +134,9 @@ export function NoticesScreen({
             ))}
           </Card>
         )}
+        {loaded && !noneAnswered && unanswered.length > 0 ? (
+          <Text style={styles.footnote}>{copy.phone.notices.noticesScreen.notHeardFrom(unanswered)}</Text>
+        ) : null}
       </ScrollView>
     </ScreenFrame>
   );
@@ -127,7 +161,7 @@ function NoticeRow({
   return (
     <Pressable
       accessibilityHint={waiting ? copy.phone.notices.noticesScreen.opensTheChatThatIs : copy.phone.notices.noticesScreen.opensIt}
-      accessibilityLabel={[notice.title, notice.message, notice.context].filter(Boolean).join(", ")}
+      accessibilityLabel={[notice.title, notice.message, notice.context, notice.machine].filter(Boolean).join(", ")}
       accessibilityRole="button"
       onPress={onOpen}
       style={({ pressed }) => [
@@ -152,9 +186,10 @@ function NoticeRow({
             {notice.message}
           </Text>
         ) : null}
-        {notice.context ? (
+        {notice.context || notice.machine ? (
           <View style={styles.rowChips}>
-            <Chip icon={<FolderGlyph size={iconSize.xs} />} label={notice.context} />
+            {notice.context ? <Chip icon={<FolderGlyph size={iconSize.xs} />} label={notice.context} /> : null}
+            {notice.machine ? <Chip icon={<RemoteMachineGlyph size={iconSize.xs} />} label={notice.machine} /> : null}
           </View>
         ) : null}
       </View>
@@ -165,44 +200,22 @@ function NoticeRow({
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    head: {
-      gap: space["3xs"],
-      paddingBottom: space.sm,
-    },
-    h1: {
-      fontSize: 30,
-      lineHeight: 34,
-      fontWeight: fontWeight.emphasis,
-      letterSpacing: -0.5,
-      color: colors.textPrimary,
-    },
-    sub: {
-      ...typography.body,
-      fontSize: 16,
-      color: colors.textMuted,
-    },
+    sub: { ...typography.meta, color: colors.textMuted },
     sectionRow: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
+      justifyContent: "flex-end",
       paddingHorizontal: space["2xs"],
       paddingTop: space.sm,
-    },
-    section: {
-      fontSize: 20,
-      lineHeight: 26,
-      fontWeight: fontWeight.emphasis,
-      color: colors.textPrimary,
     },
     markRead: {
       ...typography.meta,
       color: colors.accentPrimary,
       fontWeight: fontWeight.medium,
     },
-    empty: {
+    footnote: {
       ...typography.meta,
-      color: colors.textMuted,
-      paddingVertical: space.sm,
+      color: colors.textSubtle,
       textAlign: "center",
     },
     row: {

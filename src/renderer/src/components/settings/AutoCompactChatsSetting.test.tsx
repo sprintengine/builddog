@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { AutoCompactChatsSetting } from './AutoCompactChatsSetting'
 
-// Settings ▸ Agents' default for Auto compact: what it does in one line, and
+// Settings › Agents' default for Auto compact: what it does in one line, and
 // the switch every chat left unset follows.
 
 let root: Root

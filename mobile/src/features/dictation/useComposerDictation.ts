@@ -64,6 +64,8 @@ export function useComposerDictation(
     /** A recording that the desktop did not write out waits for the next tap. */
     retry: throughDesktop && machine.retry,
     error: phone.error ?? machine.error,
+    /** The error is one that only the phone's Settings can put right. */
+    needsSettings: phone.error ? phone.needsSettings : machine.needsSettings,
     errorTone: phone.error ? phone.errorTone : machine.errorTone,
     toggle: live.toggle,
     stop,

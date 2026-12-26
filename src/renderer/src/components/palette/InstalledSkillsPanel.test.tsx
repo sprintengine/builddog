@@ -156,7 +156,7 @@ test('lists the focused CLI’s installations under the palette’s field, Proje
 test('the palette’s query filters the inventory', async () => {
   await render('skill-03')
   expect(options().map((option) => option.textContent)).toEqual([expect.stringContaining('skill-03')])
-  expect(host.querySelector('[aria-label="Global skills"]')?.textContent).toContain('No matching skills.')
+  expect(host.querySelector('[aria-label="Global skills"]')?.textContent).toContain('No skills match')
 })
 
 test('each scope shows ten rows and a Show more row the keyboard reaches; a new query folds it back', async () => {
@@ -233,10 +233,13 @@ test('switching focused CLIs clears the old inventory while the next read is pen
   fixtures.sessions[0].cli = 'claude-code'
   await render()
   expect(options()).toHaveLength(0)
-  expect(host.textContent).toContain('Reading installed skills')
+  expect(host.textContent).toContain('Loading installed skills')
   expect(host.textContent).toContain('Claude Code skills')
   await act(async () => complete({ ok: true, skills: [], diagnostics: [] }))
-  expect(host.textContent).toContain('No skills installed here.')
+  // Said once, with the way to one, and no caution about restarting agents for skills that are not there.
+  expect(host.textContent?.match(/No skills installed/g)).toHaveLength(1)
+  expect(host.textContent).toContain('Browse skills')
+  expect(host.textContent).not.toContain('restart')
 })
 
 test('with no agent in focus the most recent agent’s CLI is listed, not an empty prompt', async () => {
@@ -271,8 +274,8 @@ test("a session on a named WSL machine asks for that distribution's skills", asy
 test('read failures stay visible instead of claiming no skills are installed', async () => {
   list.mockResolvedValue({ ok: false, message: 'Permission denied' })
   await render()
-  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Permission denied')
-  expect(host.textContent).not.toContain('No skills installed here.')
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Permission deniedTry again')
+  expect(host.textContent).not.toContain('No skills installed')
 })
 
 test('Backspace is left to the palette, which steps back to All', async () => {

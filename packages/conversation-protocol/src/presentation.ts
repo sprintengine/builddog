@@ -14,6 +14,8 @@ export type PresentableTool = {
   /** An MCP tool's own title, and its server's name, where the provider names them. */
   displayTitle?: string
   serverName?: string
+  /** The agent is still writing the call, or never finished it (`drafting` on its start): nothing ran. */
+  drafting?: boolean
 }
 export type ToolPresentation = {
   icon: ConversationToolKind
@@ -51,9 +53,19 @@ function shorten(value: string, maximum = 72, keepEnd = 0) {
   }
   return value.slice(0, Math.max(1, maximum - 1)) + '…'
 }
+// Claude Code's tools for its own conversation, whose names are code: what each
+// did, and what it is doing.
+const PLAIN_ACTIONS: ReadonlyMap<string, readonly [done: string, live: string]> = new Map([
+  ['EnterPlanMode', ['Started planning', 'Starting to plan']],
+  ['ExitPlanMode', ['Proposed a plan', 'Proposing a plan']],
+  ['AskUserQuestion', ['Asked a question', 'Asking a question']],
+])
+
 // Steps with no kind of their own that still say what they did better than
 // their tool's name does.
 function otherTitle(name: string, input: Record<string, unknown>, live: boolean): string {
+  const plain = PLAIN_ACTIONS.get(name)
+  if (plain) return plain[live ? 1 : 0]
   if (name === 'GenerateImage') return live ? 'Generating image' : 'Generated image'
   if (name === 'Sleep') {
     const ms = typeof input.durationMs === 'number' ? input.durationMs : 0
@@ -136,14 +148,18 @@ export function presentToolItem(
   const kind = presentedToolKind(item)
   const input = fields(safe.input)
   const live = safe.status === 'running'
-  const verb = verbs[kind][live ? 1 : 0]
+  const drafting = safe.drafting === true
+  const verb = drafting ? (live ? 'Writing' : 'Didn’t finish') : verbs[kind][live ? 1 : 0]
   const path = read(input, 'path', 'file_path', 'filePath')
   const legacy =
     typeof safe.summary === 'string'
       ? safe.summary.replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: `), '')
       : ''
   let title: string
-  switch (kind) {
+  switch (drafting ? 'draft' : kind) {
+    case 'draft':
+      title = `${verb} ${kind === 'command' ? 'a command' : basename(path) || 'a file'}`
+      break
     case 'command': {
       const command = read(input, 'command', 'cmd') || legacy
       const label = labelCommand?.(command) ?? describeCommand(command).label
@@ -156,9 +172,11 @@ export function presentToolItem(
     case 'file_write':
       title = `${verb} ${basename(path || legacy) || 'file'}`
       break
-    case 'search':
-      title = `${verb} for “${read(input, 'pattern', 'query') || legacy}”`
+    case 'search': {
+      const sought = read(input, 'pattern', 'query') || legacy
+      title = sought ? `${verb} for “${sought}”` : verb
       break
+    }
     case 'list':
       title = `${verb} ${read(input, 'path', 'directory') || legacy || 'files'}`
       break
@@ -201,6 +219,8 @@ export function presentToolItem(
 }
 
 export function toolActionVerb(name: string, live: boolean): string {
+  const plain = PLAIN_ACTIONS.get(name)
+  if (plain) return plain[live ? 1 : 0]
   if (name === 'WebSearch') return live ? 'Searching' : 'Searched'
   if (name === 'Skill') return live ? 'Using skill' : 'Used skill'
   const kind = inferConversationToolKind(name)

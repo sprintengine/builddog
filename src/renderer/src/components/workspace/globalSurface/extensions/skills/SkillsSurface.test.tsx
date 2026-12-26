@@ -119,7 +119,7 @@ test('SkillsSurface', async () => {
     assert.ok(markup.includes('aria-label="Files in this skill"'))
     assert.ok(markup.includes('>SKILL.md<') && markup.includes('>LOGIC.md<'))
     assert.ok(markup.includes('>scripts/run.sh<'), 'the files it would run are listed too')
-    assert.ok(markup.includes('>Entry<'), 'SKILL.md is marked as the entry')
+    assert.ok(markup.includes('>Starts here<'), 'SKILL.md is marked as where to start')
     // The entry row is the current one, and the reader is already reading it.
     const entryRow = markup.slice(markup.indexOf('<button'), markup.indexOf('>SKILL.md<'))
     assert.ok(entryRow.includes('aria-current="true"'))
@@ -217,7 +217,7 @@ test('SkillsSurface', async () => {
     const installed = page(true, true)
     assert.ok(installed.includes('>Use in agent<'), 'an installed skill offers itself to a running agent')
     assert.ok(
-      /<button[^>]*aria-haspopup="menu"[^>]*>Use in agent<\/button>/.test(installed),
+      /<button[^>]*aria-haspopup="menu"[^>]*><span[^>]*>Use in agent<\/span><\/button>/.test(installed),
       'it is a menu button: several agents is a question, answered by a menu',
     )
     assert.ok(installed.includes('>Reinstall<'), 'and Install becomes a refresh')
@@ -306,7 +306,7 @@ test('SkillsSurface', async () => {
     )
     assert.ok(markup.includes('must match its folder name'), 'the mismatch is stated')
     assert.ok(
-      /<button(?:(?!<\/button>)[\s\S])*?>Install skill<\/button>/.test(markup),
+      /<button(?:(?!<\/button>)[\s\S])*?>Install skill<\/span><\/button>/.test(markup),
       'and it is a warning, never a refusal — Install is still a live control',
     )
     // `disabled=""` is the attribute; `disabled:` in the class list is the kit's
@@ -567,7 +567,7 @@ test('SkillsSurface', async () => {
 
   run('a search that matched nothing says which query, in its own words', () => {
     const markup = searchResults({ status: 'ready', query: 'yodelling', result: hitResult([]) })
-    assert.ok(markup.includes('No SKILL.md on GitHub matches “yodelling”.'))
+    assert.ok(markup.includes('No skills on GitHub match “yodelling”'))
   })
 
   run('Scan opens the Add-a-source modal on that repository', () => {

@@ -309,6 +309,25 @@ test("a carried send whose turn ended while the phone was away is not offered ei
   done(stream);
 });
 
+test("a desktop whose clock is ahead does not make a turn that ended before the send look like the one it waited on", async () => {
+  const ahead = 5 * MINUTE;
+  const f = fixture({
+    now: () => T0 + MINUTE,
+    clockAhead: ahead,
+    // Ended a minute before the send was written, by the phone's clock.
+    follow: () => [{ type: "event", event: event(5, "turn_completed", {}, T0 - MINUTE + ahead) }, fence(5)],
+  });
+  const stream = f.open(
+    { generation: "g1", pendingSends: [{ commandId: "c", command: { kind: "send", message: "next" }, queuedAt: T0 }] },
+    3,
+  );
+  await live(f);
+  await until(() => f.sent("conversation.send").length === 1, "the send");
+  assert.deepEqual(f.stale, []);
+  assert.ok(Math.abs(stream.clockOffset() - ahead) < 1_000, "and the chat's times are counted on that clock");
+  done(stream);
+});
+
 test("a carried hand-over the chat shows the desktop already sent is settled, and never offered again", async () => {
   const f = fixture({
     now: () => T0 + MINUTE,
@@ -437,8 +456,11 @@ test("an upload is begun with its size and sent in the pieces the desktop names,
     answer: (method, params) =>
       method === "uploads.begin" ? { uploadId: "u-9", chunkBytes: 512 } : { received: params.offset + Buffer.from(params.dataBase64, "base64").length },
   });
-  const id = await f.api.uploadImage({ uri: "file:///photo.jpg", name: "photo.jpg", mediaType: "image/jpeg" });
+  const shares = [];
+  const id = await f.api.uploadImage({ uri: "file:///photo.jpg", name: "photo.jpg", mediaType: "image/jpeg" }, (share) => shares.push(share));
   assert.equal(id, "u-9");
+  // How far it has got, told as each piece lands, and never past the whole.
+  assert.deepEqual(shares.map((share) => Math.round(share * 100)), [39, 79, 100]);
   assert.deepEqual(f.sent("uploads.begin")[0].params, {
     mediaType: "image/jpeg",
     byteLength: 1_300,
@@ -457,6 +479,126 @@ test("an upload is begun with its size and sent in the pieces the desktop names,
   await f.api.uploadFile({ uri: "file:///notes.pdf", name: "notes.pdf", mediaType: "application/pdf" });
   assert.equal(f.sent("uploads.begin")[1].params.purpose, "attachment");
   closeDesktopStudios();
+});
+
+/** A desktop that takes uploads and refuses a send naming one that is no longer in `staged`. */
+function uploadingDesktop(staged) {
+  let made = 0;
+  return (method, params) => {
+    if (method === "uploads.begin") {
+      const uploadId = `u-${++made}`;
+      staged.add(uploadId);
+      return { uploadId, chunkBytes: 512 };
+    }
+    if (method === "uploads.append") return { received: params.offset + Buffer.from(params.dataBase64, "base64").length };
+    if (method === "conversation.send" && (params.uploadIds ?? []).some((id) => !staged.has(id)))
+      return { error: { code: "not_found", message: "That upload is not here." } };
+    return {};
+  };
+}
+test("a photo the desktop let go of before its message went is uploaded again, and the message goes once under its id", async () => {
+  files.set("file:///pocket.jpg", Buffer.alloc(600, 1).toString("base64"));
+  const staged = new Set();
+  const f = fixture({ answer: uploadingDesktop(staged) });
+  const stream = f.open();
+  await live(f);
+  const id = await f.api.uploadImage({ uri: "file:///pocket.jpg", name: "pocket.jpg", mediaType: "image/jpeg" });
+  staged.clear();
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-1");
+  await until(() => f.answers().length === 1, "the answer");
+  assert.deepEqual(
+    f.sent("conversation.send").map((request) => [request.params.commandId, request.params.uploadIds]),
+    [["s-1", ["u-1"]], ["s-1", ["u-2"]]],
+  );
+  assert.deepEqual(f.answers().map((frame) => frame.ok), [true]);
+  done(stream);
+});
+
+test("a photo older than the desktop keeps one is uploaded again before the message is offered", async () => {
+  files.set("file:///old.jpg", Buffer.alloc(10, 1).toString("base64"));
+  let at = T0;
+  const f = fixture({ answer: uploadingDesktop(new Set()), now: () => at });
+  const stream = f.open();
+  await live(f);
+  const id = await f.api.uploadImage({ uri: "file:///old.jpg", name: "old.jpg", mediaType: "image/jpeg" });
+  at += 30 * MINUTE;
+  stream.command({ kind: "send", message: "soon", uploadIds: [id] }, "s-0");
+  await until(() => f.answers().length === 1, "the first send");
+  assert.deepEqual(f.sent("conversation.send")[0].params.uploadIds, ["u-1"], "the desktop has it for an hour");
+  at += 30 * MINUTE;
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-1");
+  await until(() => f.sent("conversation.send").length === 2, "the send");
+  assert.deepEqual(f.sent("conversation.send")[1].params.uploadIds, ["u-2"]);
+  done(stream);
+});
+
+test("an old photo that this phone no longer has goes as the desktop's own copy, and is asked for only once that is gone", async () => {
+  files.set("file:///kept.jpg", Buffer.alloc(10, 1).toString("base64"));
+  let at = T0;
+  const staged = new Set();
+  const f = fixture({ answer: uploadingDesktop(staged), now: () => at });
+  const stream = f.open();
+  await live(f);
+  const id = await f.api.uploadImage({ uri: "file:///kept.jpg", name: "kept.jpg", mediaType: "image/jpeg" });
+  files.delete("file:///kept.jpg");
+  at += 60 * MINUTE;
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-1");
+  await until(() => f.answers().length === 1, "the answer");
+  assert.equal(f.answers()[0].ok, true);
+  assert.deepEqual(f.sent("conversation.send").map((request) => request.params.uploadIds), [["u-1"]]);
+  staged.clear();
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-2");
+  await until(() => f.answers().length === 2, "the second answer");
+  assert.equal(f.answers()[1].ok, false);
+  assert.match(f.answers()[1].message, /Attach it again/u);
+  done(stream);
+});
+
+test("a photo taken out of the box is given back to the desktop", async () => {
+  const f = fixture({ answer: () => ({ discarded: 1 }) });
+  f.api.discardUploads([]);
+  f.api.discardUploads(["u-1"]);
+  await until(() => f.sent("uploads.discard").length === 1, "the discard");
+  assert.deepEqual(f.sent("uploads.discard")[0].params, { uploadIds: ["u-1"] });
+  closeDesktopStudios();
+});
+
+test("a photo gone from the phone too leaves the message not sent, saying to attach it again", async () => {
+  files.set("file:///cleared.jpg", Buffer.alloc(10, 1).toString("base64"));
+  const staged = new Set();
+  const f = fixture({ answer: uploadingDesktop(staged) });
+  const stream = f.open();
+  await live(f);
+  const id = await f.api.uploadImage({ uri: "file:///cleared.jpg", name: "cleared.jpg", mediaType: "image/jpeg" });
+  staged.clear();
+  files.delete("file:///cleared.jpg");
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-1");
+  await until(() => f.answers().length === 1, "the answer");
+  const answer = f.answers()[0];
+  assert.equal(answer.ok, false);
+  assert.match(answer.message, /Attach it again/u);
+  // What was written after it still goes.
+  stream.command({ kind: "send", message: "never mind" }, "s-2");
+  await until(() => f.sent("conversation.send").length === 2, "the next send");
+  done(stream);
+});
+
+test("a chat that is itself gone is not asked for again and again", async () => {
+  files.set("file:///gone.jpg", Buffer.alloc(10, 1).toString("base64"));
+  const f = fixture({
+    answer: (method, params) => {
+      if (method === "conversation.send") return { error: { code: "not_found", message: "This chat is gone." } };
+      return uploadingDesktop(new Set())(method, params);
+    },
+  });
+  const stream = f.open();
+  await live(f);
+  const id = await f.api.uploadImage({ uri: "file:///gone.jpg", name: "gone.jpg", mediaType: "image/jpeg" });
+  stream.command({ kind: "send", message: "look", uploadIds: [id] }, "s-1");
+  await until(() => f.answers().length === 1, "the answer");
+  assert.equal(f.sent("conversation.send").length, 2);
+  assert.equal(f.answers()[0].message, "This chat is gone.");
+  done(stream);
 });
 
 test("no more than two pictures cross from the desktop at once", async () => {

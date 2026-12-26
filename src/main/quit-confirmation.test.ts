@@ -329,3 +329,17 @@ test('the question names the schedules and watches that stop, and how many more'
       '“Fix the login”, “Bump deps”, “Docs” and 1 more until BuildDog opens again.',
   )
 })
+
+test('unsaved files are asked about by name, with the switch off as well', async () => {
+  const h = harness({ count: 0, unsavedFiles: () => ['a.ts', 'b.ts'] })
+  h.setEnabled(false)
+  const decision = h.confirmation.confirm()
+  await settle()
+  assert.deepEqual(h.asked[0]?.stopping, { agents: 0, schedules: [], watches: [], unsaved: ['a.ts', 'b.ts'] })
+  assert.equal(
+    quitConfirmationDetail(h.asked[0]!.stopping),
+    '2 files have changes you haven’t saved: “a.ts” and “b.ts”. They will be lost.',
+  )
+  h.answer({ quit: false, dontAskAgain: false })
+  assert.equal(await decision, 'stay')
+})

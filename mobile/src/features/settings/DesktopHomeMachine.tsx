@@ -9,7 +9,7 @@ import {
 import type { MobileSession } from "../../api/types";
 import { BottomSheet } from "../../components/BottomSheet";
 import { PrimaryButton } from "../../components/PrimaryButton";
-import { SettingsCard, SettingsNote, SettingsRow } from "../../components/SettingsRow";
+import { SettingsCard, SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/SettingsRow";
 import { SheetOption } from "../../components/SheetOption";
 import { Toggle } from "../../components/Toggle";
 import { useThemedStyles } from "../../theme/ThemeProvider";
@@ -39,6 +39,7 @@ export function DesktopHomeMachine({ session }: { session: MobileSession }) {
   if (answer.needsUpdate) {
     return (
       <View style={styles.section}>
+        <SettingsGroupLabel>{words.sharedSettings}</SettingsGroupLabel>
         <SettingsCard>
           <SettingsRow meta={words.updateFirstWhy} metaWraps title={words.updateFirst(session.desktopName)} />
         </SettingsCard>
@@ -68,6 +69,7 @@ export function DesktopHomeMachine({ session }: { session: MobileSession }) {
 
   return (
     <View style={styles.section}>
+      <SettingsGroupLabel>{words.sharedSettings}</SettingsGroupLabel>
       <SettingsCard>
         <SettingsRow
           accessibilityLabel={home.detail ? `${home.title}. ${home.detail}` : home.title}

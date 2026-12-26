@@ -9,6 +9,7 @@ import { cliForChatProvider } from "./launchLogic";
 import { CONVERSATION_LOCAL_HOST_ID } from "./chatMarks";
 import { copy } from "../../../../src/shared/copy";
 import { isDogFolder } from "../../../../src/shared/dog-folder";
+import { everyWordIn } from "../../../../src/shared/text-search";
 import { formatTimestamp } from "../../components/formatTimestamp";
 import { projectFolderOf } from "../projects/worktreeProjectLogic";
 
@@ -146,6 +147,8 @@ export interface ChatProjectGroup {
   projectHue: number | null;
   /** The "No project" group, which wears that mark rather than a folder. */
   projectless?: boolean;
+  /** The desktop it is on. */
+  desktopName: string;
   rows: ChatListRow[];
 }
 
@@ -167,6 +170,7 @@ export function groupChatsByProject(rows: readonly ChatListRow[], now: number): 
         key,
         projectName: row.projectName ?? copy.phone.conversations.conversationListLogic.other,
         projectHue: row.projectHue ?? null,
+        desktopName: row.desktopName,
         ...(row.projectless ? { projectless: true } : {}),
         rows: [],
       };
@@ -208,6 +212,8 @@ export function chatConnection(row: Pick<ChatListRow, "deviceId" | "desktopName"
 export interface ChatConnectionGroup {
   key: string;
   name: string;
+  /** The desktop that the machine belongs to, where it is not the desktop itself. */
+  desktopName: string | null;
   rows: ChatListRow[];
 }
 
@@ -222,7 +228,7 @@ export function groupChatsByConnection(rows: readonly ChatListRow[], now: number
     const { key, name } = chatConnection(row);
     const group = groups.get(key);
     if (group) group.rows.push(row);
-    else groups.set(key, { key, name, rows: [row] });
+    else groups.set(key, { key, name, desktopName: key === row.deviceId ? null : row.desktopName, rows: [row] });
   }
   return groupsInOrder(groups, now);
 }
@@ -797,12 +803,11 @@ export function chatDateSections(rows: readonly ChatListRow[], now: number): Cha
   });
 }
 
-/** Search covers what the row shows: the title that it goes by, the chat's title summary, the agent, the project, the machine and the CLI. */
+/** Every word typed, in any order. Search covers what the row shows: the title that it goes by, the chat's title summary, the agent, the project, the machine and the CLI. */
 export function matchesChatSearch(row: ChatListRow, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return [row.thread.agentTitle, row.thread.chatTitle, row.workspaceTitle, row.thread.title, row.projectName, row.desktopName, chatCliMark(row.thread).label].some((value) =>
-    value?.toLowerCase().includes(needle),
+  return everyWordIn(
+    [row.thread.agentTitle, row.thread.chatTitle, row.workspaceTitle, row.thread.title, row.projectName, row.desktopName, chatCliMark(row.thread).label],
+    query,
   );
 }
 

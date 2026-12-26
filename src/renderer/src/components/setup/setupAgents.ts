@@ -1,24 +1,11 @@
-import { useSyncExternalStore } from 'react'
-
-import type { CliInstallMethodInfo, CliInstallResult } from '../../../../shared/electron-api'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../shared/workspace'
-import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
-import { agentSettingsApi } from '../../studio/agentSettings'
-import { useWorkspaceStore } from '../../store/workspaceStore'
-import { preferredMethodId } from '../settings/CliInstallControl'
-import { cliRuntimeForPlugin } from '../workspace/newWorkspace/cliRuntimeOptions'
+import { cliInstalls, useCliInstalls, type CliInstallRun } from '../settings/cliInstalls'
 
 // What the agents step of first-run setup knows beyond what it draws: which
-// agents it lists first, which one is the default, and the installs that it
-// started.
-//
-// An install is held here rather than in the step's body, because pressing
-// Continue must not wait for one and must not lose it. The body is gone once
-// the person moves on, but the install goes on in the server. When it ends,
-// what it found is kept, as Settings ▸ Agents keeps it, whichever step is
-// showing then. Going Back to the step shows the install where it has got to,
-// so nobody starts a second one.
+// agents it lists first, which one is the default, and the installs that are
+// running. The installs themselves are held in settings/cliInstalls.ts, so
+// pressing Continue neither waits for one nor loses it, and going Back shows it
+// where it has got to.
 
 /** The plain terminal is in the catalogue too, but it is not an agent that anyone installs. */
 const NOT_AN_AGENT = 'generic-shell'
@@ -52,15 +39,6 @@ export function splitAgentRows(
 }
 
 /**
- * The version number in what a CLI prints for its version, such as
- * `codex-cli 0.61.0` or `2.4.1 (Claude Code)`, or the whole of it when no
- * number can be found.
- */
-export function shortVersion(printed: string): string {
-  return /\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?/u.exec(printed)?.[0] ?? printed.trim()
-}
-
-/**
  * The agent that a new chat starts with, as the step shows it: the one that
  * the person picked, else the app's own default, as long as it is installed,
  * else the first installed agent in the list. Null when none is installed.
@@ -75,102 +53,13 @@ export function shownDefaultAgent(
   return installedInOrder[0] ?? null
 }
 
-export type AgentInstall =
-  { status: 'installing' } | { status: 'installed'; version: string | null } | { status: 'failed'; message: string }
+/** The install of an agent that this window started, as it stands now. */
+export type AgentInstall = CliInstallRun
 
-type AgentInstallDeps = {
-  methods(cli: string, command: string): Promise<CliInstallMethodInfo[]>
-  install(cli: string, methodId: string, command: string): Promise<CliInstallResult>
-  /** The command set for the CLI in Settings, or '' for the one on PATH. */
-  command(cli: string): string
-  /** Keep what an install found: the path it put the CLI at, and the fresh availability. */
-  installed(cli: string, result: CliInstallResult, command: string): void
-}
+export const setupAgentInstall = (cli: string): AgentInstall | undefined => cliInstalls.get(cli)
 
-/** The installs that setup started, and a way to start one. */
-export function createAgentInstalls(deps: AgentInstallDeps) {
-  const installs = new Map<string, AgentInstall>()
-  const listeners = new Set<() => void>()
-  let version = 0
-
-  const put = (cli: string, install: AgentInstall) => {
-    installs.set(cli, install)
-    version += 1
-    for (const listener of listeners) listener()
-  }
-
-  /**
-   * Install an agent by the method that Settings would pick for it: the
-   * recommended one that can run here, else any that can. A second press while
-   * one is running does nothing.
-   */
-  async function install(cli: string, displayName: string): Promise<void> {
-    if (installs.get(cli)?.status === 'installing') return
-    put(cli, { status: 'installing' })
-    const words = copy.setup.agents
-    try {
-      const command = deps.command(cli)
-      const methods = await deps.methods(cli, command)
-      const method = methods.find((candidate) => candidate.id === preferredMethodId(methods))
-      if (!method) {
-        put(cli, { status: 'failed', message: words.noInstaller(displayName) })
-        return
-      }
-      if (!method.available) {
-        put(cli, {
-          status: 'failed',
-          message: words.methodUnavailable(displayName, method.label, method.unavailableReason),
-        })
-        return
-      }
-      const result = await deps.install(cli, method.id, command)
-      if (!result.installed) {
-        put(cli, { status: 'failed', message: words.installFailed(displayName, result.error) })
-        return
-      }
-      deps.installed(cli, result, command)
-      put(cli, { status: 'installed', version: result.version })
-    } catch (error) {
-      put(cli, {
-        status: 'failed',
-        message: words.installFailed(displayName, errorMessage(error)),
-      })
-    }
-  }
-
-  return {
-    install,
-    get: (cli: string): AgentInstall | undefined => installs.get(cli),
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    version: () => version,
-  }
-}
-
-const agentInstalls = createAgentInstalls({
-  methods: (cli, command) => agentSettingsApi.cliInstallMethods(cli, { command }),
-  install: (cli, methodId, command) => agentSettingsApi.cliInstall({ cli, methodId }, { command }),
-  command: (cli) => cliRuntimeForPlugin(cli, useWorkspaceStore.getState().appSettings.cliRuntimes).command,
-  installed: (cli, result, command) => {
-    const store = useWorkspaceStore.getState()
-    // As Settings ▸ Agents does: an install that put the CLI somewhere is
-    // remembered there, unless a command was set by hand.
-    if (result.resolvedPath && !command) store.setCliRuntime(cli, { command: result.resolvedPath })
-    void store.refreshPluginCatalog()
-    void store.refreshCliAvailability({ cliRuntimes: useWorkspaceStore.getState().appSettings.cliRuntimes })
-  },
-})
-
-/** Start installing an agent. It keeps going whichever step is showing. */
-export const installSetupAgent = agentInstalls.install
-
-/** The install that setup started for an agent, as it stands now. */
-export const setupAgentInstall = agentInstalls.get
-
-/** Every install that setup started, by CLI, redrawn as one moves. */
+/** Every install that this window started, by CLI, redrawn as one moves. */
 export function useSetupAgentInstalls(): (cli: string) => AgentInstall | undefined {
-  useSyncExternalStore(agentInstalls.subscribe, agentInstalls.version, agentInstalls.version)
-  return agentInstalls.get
+  const installs = useCliInstalls()
+  return (cli) => installs.get(cli)
 }

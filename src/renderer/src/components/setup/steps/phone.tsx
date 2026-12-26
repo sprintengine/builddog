@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainError } from '../../../utils/plainError'
+import { plainReason } from '../../../utils/reportFailure'
+import { LoadingLine } from '../../ui'
 import { encodeQrCode } from '../../../../../shared/qr-code'
 import type { TailnetPairingOfferView, TailnetRemoteStatus } from '../../../../../shared/tailnet'
 import { tailnetApi } from '../../../studio/tailnet'
 import { STANDARD_SCOPES } from '../../remote/scopePickerModel'
 import { QrSquare } from '../../settings/RemoteTailnetSettingsTab'
 import { tailnetReadiness } from '../../settings/tailnetPanelModel'
-import { SetupCard, SetupNote, SetupOk, SetupRow, SetupSmallButton } from '../parts'
-import { useSetupState, type SetupStep } from '../setupStep'
+import { SetupCard, SetupNote, SetupOk, SetupProblem, SetupRow, SetupSmallButton } from '../parts'
+import { openLink, useSetupState, type SetupStep } from '../setupStep'
+import { TAILSCALE_DOWNLOAD, TAILSCALE_WATCH_MS } from './machinesModel'
 
 // The phone sub-step of the pack: the code that pairs a phone with this
 // computer, drawn in the step. It is the pairing that Settings ▸ Remote makes
@@ -34,26 +37,33 @@ function PhoneBody() {
   // The devices that were paired when the step opened, so that a new one is news.
   const [pairedBefore, setPairedBefore] = useState<ReadonlySet<string> | null>(null)
 
-  useEffect(() => {
-    let open = true
-    void tailnetApi
-      .tailnetGetStatus()
-      .then((read) => {
-        if (!open) return
-        setStatus(read)
-        setPairedBefore(new Set(read.devices.map((device) => device.id)))
-      })
-      .catch((cause: unknown) => {
-        if (open) setError(errorMessage(cause, words.couldNotMakeCode))
-      })
-    const stop = tailnetApi.onTailnetEvent((payload) => setStatus(payload.status))
-    return () => {
-      open = false
-      stop()
-    }
+  const read = useCallback(async () => {
+    const answer = await tailnetApi.tailnetGetStatus()
+    setStatus(answer)
+    setPairedBefore((before) => before ?? new Set(answer.devices.map((device) => device.id)))
   }, [])
 
+  /** Read where remote access stands, or clear a code that could not be made, which makes one again. */
+  const tryAgain = useCallback(() => {
+    setError(null)
+    void read().catch((cause: unknown) => setError(plainReason(words.couldNotMakeCode, cause)))
+  }, [read])
+
+  useEffect(() => {
+    tryAgain()
+    return tailnetApi.onTailnetEvent((payload) => setStatus(payload.status))
+  }, [tryAgain])
+
   const readiness = tailnetReadiness(status)
+
+  // Until Tailscale is running, look again every few seconds, so that the step
+  // carries on by itself once it is.
+  const watching = readiness.state === 'no-tailnet'
+  useEffect(() => {
+    if (!watching) return
+    const timer = setInterval(() => void read().catch(() => undefined), TAILSCALE_WATCH_MS)
+    return () => clearInterval(timer)
+  }, [watching, read])
   // An offer that was cancelled or replaced from anywhere else no longer pairs anything.
   const live = offer !== null && offer.pairingUrl !== null && status?.pairing?.expiresAt === offer.expiresAt
 
@@ -66,7 +76,7 @@ function PhoneBody() {
         // The status names the new offer, which is what makes it live here.
         setStatus(await tailnetApi.tailnetGetStatus())
       } catch (cause) {
-        setError(errorMessage(cause, words.couldNotMakeCode))
+        setError(plainReason(words.couldNotMakeCode, cause))
       } finally {
         setBusy(false)
       }
@@ -82,7 +92,7 @@ function PhoneBody() {
     tailnetApi
       .tailnetSetEnabled(true)
       .then(setStatus)
-      .catch((cause: unknown) => setError(errorMessage(cause, words.notListening)))
+      .catch((cause: unknown) => setError(plainReason(words.notListening, cause)))
       .finally(() => setBusy(false))
   }
 
@@ -100,17 +110,37 @@ function PhoneBody() {
 
   switch (readiness.state) {
     case 'loading':
-      return error ? <SetupNote>{error}</SetupNote> : null
+      return error ? <SetupProblem onRetry={tryAgain}>{error}</SetupProblem> : <LoadingLine label={words.looking} />
     case 'no-tailnet':
-      return <SetupNote>{words.noTailscale}</SetupNote>
+      return (
+        <SetupCard>
+          <SetupRow
+            title={words.noTailscale}
+            description={words.noTailscaleNext}
+            wrap
+            trailing={
+              <SetupSmallButton onClick={() => openLink(TAILSCALE_DOWNLOAD)}>
+                {copy.setup.machines.getTailscale}
+              </SetupSmallButton>
+            }
+          />
+        </SetupCard>
+      )
     case 'off':
     case 'not-listening':
       return (
         <SetupCard>
           <SetupRow
-            title={error ?? (readiness.state === 'off' ? words.off : (status?.lastError ?? words.notListening))}
+            title={error ?? (readiness.state === 'off' ? words.off : words.notListening)}
+            // Why it isn't listening, such as a port that something else uses.
+            description={
+              !error && readiness.state === 'not-listening' && status?.lastError
+                ? plainError(status.lastError).text
+                : undefined
+            }
+            wrap
             trailing={
-              <SetupSmallButton busy={busy} disabled={busy} onClick={turnOn}>
+              <SetupSmallButton busy={busy} onClick={turnOn}>
                 {readiness.state === 'off' ? words.turnOn : words.tryAgain}
               </SetupSmallButton>
             }
@@ -121,8 +151,8 @@ function PhoneBody() {
       break
   }
 
-  if (error) return <SetupNote>{error}</SetupNote>
-  if (!url || !matrix) return null
+  if (error) return <SetupProblem onRetry={tryAgain}>{error}</SetupProblem>
+  if (!url || !matrix) return <LoadingLine label={words.makingCode} />
 
   return (
     <>

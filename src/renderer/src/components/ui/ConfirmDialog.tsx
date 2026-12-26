@@ -149,6 +149,7 @@ function ConfirmDialog({
       onClose={pending ? () => {} : onCancel}
       labelledBy={titleId}
       size="confirm"
+      asks
       contained={contained}
     >
       <ModalHeader title={title} titleId={titleId} onClose={pending ? undefined : onCancel} />
@@ -156,7 +157,10 @@ function ConfirmDialog({
         <ModalBody>
           <div className="text-body leading-5 text-[color:var(--text-default)]">{body}</div>
         </ModalBody>
-      ) : null}
+      ) : (
+        // No body: the question still needs its space above the answers.
+        <div className="h-3" />
+      )}
       <ModalFooter>
         <ModalButton type="button" onClick={onCancel} disabled={pending}>
           {cancelLabel}
@@ -360,7 +364,7 @@ function PromptDialog({
   const shownError = touched ? validationError : null
 
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId} size="confirm" contained={options.contained}>
+    <Modal open onClose={onCancel} labelledBy={titleId} size="confirm" asks contained={options.contained}>
       <form
         onSubmit={(event) => {
           event.preventDefault()

@@ -159,7 +159,7 @@ test("an unpaired phone, and a desktop that does not answer", async () => {
   const nameless = fakeDesktopStudio({ answer: () => ({ conversation: { ...launched, agentId: "" } }) });
   assert.equal(
     (await createConversation(target(), { workspaceId: "w" }, { fetchImpl: nameless.fetchImpl, WebSocket: nameless.WebSocket })).title,
-    "mac-mini didn't say which chat it started.",
+    "mac-mini didn’t say which chat it started.",
   );
   closeDesktopStudios();
 });

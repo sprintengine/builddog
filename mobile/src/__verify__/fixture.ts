@@ -37,5 +37,8 @@ export const verifySessions: MobileSession[] = [
 ];
 
 export const verifySnapshot: DesktopSnapshot = {
-  webTargets: [],
+  webTargets: [
+    { id: "5173", label: "5173 · vite", url: "https://dev-macbook-air.tail1234.ts.net:5173", localPort: 5173, machine: "dev-macbook-air.tail1234.ts.net" },
+    { id: "6006", label: "6006 · storybook", url: "https://dev-macbook-air.tail1234.ts.net:6006", localPort: 6006, machine: "dev-macbook-air.tail1234.ts.net" },
+  ],
 };

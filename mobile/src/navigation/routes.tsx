@@ -178,7 +178,7 @@ export function DesktopRoute({
       <DesktopDetailScreen
         isActive={deviceId === activeDeviceId}
         onBack={onBack}
-        onForget={() => {
+        onRemove={() => {
           removeSession(deviceId);
           onBack();
         }}

@@ -10,7 +10,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
   // Highlight color, Snooze, Auto-settle, Mark unread and Settle, on that
   // machine's Studio (`chat-lifecycle`), asked by this window's own client.
   // Only what is about a workspace here, which the row does not have until it
-  // is opened, is left out: New chat in project, Reveal folder (the
+  // is opened, is left out: New chat in project, Reveal in Finder (the
   // folder is on the other machine), and Close workspace.
   //
   // This mounts the real sidebar because the row and its menu are drawn there,
@@ -236,7 +236,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
 
       const surface = await openMenuOf('Review the parser')
       const items = itemsOf(surface)
-      for (const label of ['Open', 'Mark unread', 'Move to New Window', 'Star', 'Settle', 'Snooze', 'Auto-settle'])
+      for (const label of ['Open', 'Mark unread', 'Move to new window', 'Star', 'Settle', 'Snooze', 'Auto-settle'])
         assert.ok(
           items.some((item) => item.startsWith(label)),
           `the menu offers ${label}: ${items.join(', ')}`,
@@ -245,11 +245,11 @@ test('WorkspaceSidebar.remoteMenu', async () => {
       // Rename is the machine's own (its Studio keeps the name); these are a workspace here's.
       for (const label of ['Close workspace', 'New chat in project'])
         assert.ok(!items.some((item) => item.startsWith(label)), `and not ${label}, a workspace here's`)
-      // Reveal folder is there, off, saying why: the folder is on the Mini.
+      // Reveal in Finder is there, off, saying why: the folder is on the Mini.
       const reveal = [...surface.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) =>
-        (item.textContent ?? '').startsWith('Reveal folder'),
+        (item.textContent ?? '').startsWith('Reveal in Finder'),
       )
-      assert.ok(reveal?.disabled, 'Reveal folder is shown off')
+      assert.ok(reveal?.disabled, 'Reveal in Finder is shown off')
       assert.ok((reveal.textContent ?? '').includes('On mac-mini'), `with its reason: ${reveal.textContent}`)
 
       // Star asks the machine, and the row moves to Starred at once.
@@ -316,9 +316,9 @@ test('WorkspaceSidebar.remoteMenu', async () => {
       assert.equal(new Date(snoozed.params.until).getMinutes(), 0, 'the whole hour that the page opens on')
       assert.ok(snoozed.params.until > Date.now())
 
-      // Move to New Window opens it in a window of its own.
+      // Move to new window opens it in a window of its own.
       const moveMenu = await openMenuOf('Review the parser')
-      await click(moveMenu, 'Move to New Window')
+      await click(moveMenu, 'Move to new window')
       assert.equal((opened.at(-1) as { place: unknown }).place, 'new-window')
       assert.equal((opened.at(-1) as { spec: { chatId: string } }).spec.chatId, 'rw1')
 
@@ -381,7 +381,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
       )
       assert.ok(olderMenu, 'the older machine’s chat opens a menu')
       const olderItems = itemsOf(olderMenu)
-      assert.ok(olderItems.includes('Move to Main Window'), `from a window of its own: ${olderItems.join(', ')}`)
+      assert.ok(olderItems.includes('Move to main window'), `from a window of its own: ${olderItems.join(', ')}`)
       assert.ok(olderItems.includes('Settle'))
       for (const label of ['Star', 'Snooze', 'Auto-settle', 'Mark unread'])
         assert.ok(!olderItems.some((item) => item.startsWith(label)), `and no ${label}`)

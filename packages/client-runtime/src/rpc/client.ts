@@ -139,9 +139,9 @@ export type ConnectOptions = {
    * just opened) and nothing at all has been heard for 3 s since it was asked,
    * the ping goes out then rather than at the end of `intervalMs`. It has the
    * same `timeoutMs`, so a slow request on a line that works is only pinged.
-   * Leave it off for a client that shows terminals: a server that has not yet
-   * noticed the old socket go keeps a terminal's output on it, so a connection
-   * made again that soon is sent none.
+   * The server may take a minute more to notice the old socket go; a terminal's
+   * output does not wait for that, because the server knows this client's run
+   * by its `instanceId` and moves the output to its new connection.
    *
    * `wakeTimeoutMs` is how long a wake's ping may go unanswered; absent, it is
    * `timeoutMs`. It is for a client whose sockets rarely outlive a sleep, such
@@ -165,6 +165,13 @@ export type ConnectOptions = {
    * reconnecting rather than park until the network is back. Default on.
    */
   parkWhenOffline?: boolean
+  /**
+   * Ask the server's time as each connection opens (one `server.ping`), so
+   * `clockOffset()` is known from the start rather than from the first ping of
+   * the heartbeat. For a client that shows times of a Studio on another
+   * machine. Default off.
+   */
+  measureClock?: boolean
 }
 
 /** The ref-level conversation service, plus the reads only a Studio serves. */
@@ -239,6 +246,13 @@ export type StudioClient = AgentConversations & {
    * Nothing once closed.
    */
   wake(): void
+  /**
+   * How far the clock of Studio's machine is ahead of this one's, in ms (behind,
+   * if negative), as its last answer to a ping said. A time that Studio stamped
+   * is read against `Date.now() + clockOffset()`. 0 until it is known, and
+   * where the time that the ping took explains the difference by itself.
+   */
+  clockOffset(): number
   close(): void
   /** Settles when the client has closed for good; rejects with why, if it was not asked to. */
   readonly closed: Promise<void>
@@ -395,6 +409,9 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   // The open connection's own ping, sent before the quiet spell is up.
   let pingEarly: (() => void) | null = null
   let droppedEarlyAt = Number.NEGATIVE_INFINITY
+  // The open connection's pings not answered yet, by id, and when each went out.
+  const pings = new Map<string, number>()
+  let clockOffset = 0
   const requests = new Map<string, Pending>()
   const streams = new Map<string, Stream>()
   const pushes = new Map<string, Push>()
@@ -606,6 +623,8 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   }
 
   function answer(frame: Extract<StudioParsedServerFrame, { t: 'res' }>): void {
+    const pingedAt = pings.get(frame.id)
+    if (pingedAt !== undefined) return pingAnswered(frame, pingedAt)
     const pending = requests.get(frame.id)
     if (!pending) return
     if (!frame.ok && frame.error.code === 'busy' && pending.busyRetries < BUSY_RETRIES) {
@@ -628,6 +647,27 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   }
 
   // ── Liveness ──────────────────────────────────────────────────────────────
+
+  /** Any frame is an answer, a refusal of the method included; one that says the time there sets the clock's offset. */
+  function sendPing(): void {
+    const id = `ping${++sequence}`
+    pings.set(id, Date.now())
+    send({ t: 'req', id, method: 'server.ping', params: {} })
+  }
+
+  function pingAnswered(frame: Extract<StudioParsedServerFrame, { t: 'res' }>, sentAt: number): void {
+    pings.delete(frame.id)
+    const at = frame.ok ? (frame.result as { at?: unknown } | null)?.at : undefined
+    const took = Date.now() - sentAt
+    if (typeof at !== 'number' || !Number.isFinite(at) || took < 0) return
+    // It was stamped at some moment of the ping's way there and back, so it is
+    // good to half of that. The offset already held (none, at first) stands while
+    // that explains it: a time on screen does not jump with each ping, and a slow
+    // ping does not undo what a quick one said.
+    const measured = at - (sentAt + took / 2)
+    if (Math.abs(measured - clockOffset) <= took / 2) return
+    clockOffset = Math.abs(measured) <= took / 2 ? 0 : Math.round(measured)
+  }
 
   function stopHeartbeat(): void {
     if (heartbeatTimer) clearTimeout(heartbeatTimer)
@@ -675,8 +715,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     const ping = (early: boolean) => {
       pinging = true
       const asked = Date.now()
-      // Any frame is an answer, a refusal of the method included.
-      send({ t: 'req', id: `ping${++sequence}`, method: 'server.ping', params: {} })
+      sendPing()
       heartbeatTimer = quietly(
         setTimeout(() => {
           heartbeatTimer = null
@@ -715,7 +754,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     if (transport !== opened || paused) return Promise.resolve()
     return new Promise<void>((resolve) => {
       hearers.add(resolve)
-      send({ t: 'req', id: `ping${++sequence}`, method: 'server.ping', params: {} })
+      sendPing()
     })
   }
 
@@ -820,6 +859,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
   function disconnected(): void {
     transport = null
     hearers.clear()
+    pings.clear()
     stopHeartbeat()
     tools.dropped()
   }
@@ -1037,6 +1077,8 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     const unanswered = [...requests.values()]
     setState('open')
     startHeartbeat(attempt)
+    // Before what follows it, which can be large: a ping that waits behind it says less.
+    if (options.measureClock) sendPing()
     // What this client offers goes first: a call Studio sends again after the
     // drop finds its toolset, and an agent's next call finds it at all.
     tools.reoffer()
@@ -1251,6 +1293,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     rpc: createStudioRpcClient(request),
     tools: tools.api,
     wake,
+    clockOffset: () => clockOffset,
     subscribe(topic, params, listener) {
       // Kept beside every other topic's: a payload is the topic's own, as the
       // table defines it, and goes back only to the listener that asked for it.

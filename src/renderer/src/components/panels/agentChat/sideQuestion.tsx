@@ -18,7 +18,7 @@ import type {
   ConversationSideQuestionExchange,
   ConversationSideQuestionResult,
 } from '../../../../../shared/conversation-runtime'
-import { GhostButton, InlineNotice, PrimaryButton, Textarea, Tooltip, WorkingMark } from '../../ui'
+import { EmptyState, GhostButton, InlineNotice, PrimaryButton, Textarea, Tooltip, WorkingMark } from '../../ui'
 import { ConversationGlyph } from '../../ui/ComposerGlyphs'
 import { Drawer } from '../../ui/Drawer'
 import { ConversationMarkdown } from './conversationLinks'
@@ -27,6 +27,7 @@ import { turnPreviewText } from './turnNavigation'
 import { errorMessage } from '../../../../../shared/errors'
 import { prefixedId } from '../../../../../shared/random-id'
 import { copy } from '../../../../../shared/copy'
+import { isImeKey } from '../../../utils/imeKey'
 
 /** A side question the chat keeps, as its transcript reads it. */
 export type KeptSideQuestion = Extract<TranscriptEntry, { kind: 'sideQuestion' }>
@@ -255,11 +256,14 @@ export function SideQuestionDrawer({
     >
       <Drawer.Body className="flex flex-col gap-4">
         {entries.length === 0 ? (
-          <p className="text-body leading-5 text-[color:var(--text-muted)]">
-            {kept
-              ? copy.panels.agentChat.sideQuestion.askAboutThisChat
-              : copy.panels.agentChat.sideQuestion.askAboutThisChatNotKept}
-          </p>
+          <EmptyState
+            title={copy.panels.agentChat.sideQuestion.askWithoutStoppingTheAgent}
+            body={
+              kept
+                ? copy.panels.agentChat.sideQuestion.askAboutThisChat
+                : copy.panels.agentChat.sideQuestion.askAboutThisChatNotKept
+            }
+          />
         ) : null}
         {entries.map((entry) => (
           <section key={entry.id} className="flex flex-col gap-2" data-side-question-entry={entry.id}>
@@ -271,7 +275,7 @@ export function SideQuestionDrawer({
                 <AnswerText text={entry.answer} truncated={entry.truncated} />
               </div>
             ) : entry.error !== undefined ? (
-              <InlineNotice tone="error" title={entry.error} />
+              <InlineNotice noAction="control-beside" tone="error" title={entry.error} />
             ) : (
               <p role="status" className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
                 <WorkingMark label={copy.panels.agentChat.sideQuestion.answering} />
@@ -302,13 +306,13 @@ export function SideQuestionDrawer({
             data-side-question-input="true"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event)) {
                 event.preventDefault()
                 submit()
               }
             }}
           />
-          {continueError ? <InlineNotice tone="error" title={continueError} /> : null}
+          {continueError ? <InlineNotice noAction="control-beside" tone="error" title={continueError} /> : null}
           <div className="flex items-center gap-2">
             {continueAction}
             <span className="flex-1" />

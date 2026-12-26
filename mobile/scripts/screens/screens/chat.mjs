@@ -1,0 +1,116 @@
+// A chat: each kind of message in it, and the screens that open from one.
+
+const group = 'Chat'
+const running = { EXPO_PUBLIC_VERIFY_CONVERSATION: '1' }
+const settled = { EXPO_PUBLIC_VERIFY_CONVERSATION: 'idle' }
+const asking = { EXPO_PUBLIC_VERIFY_CONVERSATION: 'plan' }
+const path = '/conversation'
+const PULL_REQUEST = encodeURIComponent('https://github.com/acme/multicode/pull/42')
+
+/** A chat of the fixture list, which both fixture desktops hold, opened by its link. */
+const listed = (name, workspaceId, shows, more = {}) => ({
+  name,
+  group,
+  path: `/chat/${workspaceId}`,
+  opens: 'Open chat',
+  shows,
+  ...more,
+  run: async (phone) => {
+    await phone.tap(/ on MBP-M3$/)
+    await more.run?.(phone)
+  },
+})
+
+// Longer than a sent message shows before it folds.
+const LONG_MESSAGE = Array.from({ length: 30 }, (_, line) => `${line + 1}. Pairing step ${line + 1}, see https://example.com/steps/${line + 1}`).join('\n')
+
+export default [
+  { name: 'chat-running', group, path, env: running, covers: ['Conversation'], shows: 'See subagents' },
+  { name: 'chat-running-top', group, path, env: running, opens: 'See subagents', run: (phone) => phone.dragTo('top'), shows: /Context compacted/ },
+  {
+    name: 'chat-steps-open',
+    group,
+    path,
+    env: running,
+    opens: 'See subagents',
+    run: async (phone) => {
+      await phone.dragTo('top')
+      await phone.tap('Edited 2 files')
+    },
+    shows: /Ran npm run test:mobile/,
+  },
+  { name: 'chat-queued-failed', group, path, env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'queued-failed' }, shows: /Not sent/ },
+  {
+    name: 'chat-refused',
+    group,
+    path,
+    env: settled,
+    opens: 'View changed files',
+    run: async (phone) => {
+      await phone.type('Message', 'Try the pairing tests once more')
+      await phone.tap('Send')
+    },
+    shows: 'Send again',
+  },
+  {
+    name: 'chat-long-message',
+    group,
+    path,
+    env: settled,
+    opens: 'View changed files',
+    run: async (phone) => {
+      await phone.type('Message', LONG_MESSAGE)
+      await phone.tap('Send')
+    },
+    shows: 'Show full message',
+  },
+  { name: 'chat-offline', group, path, env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'offline' }, shows: 'Try now' },
+  {
+    name: 'chat-asking-refused',
+    group,
+    path,
+    env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'plan-refused' },
+    opens: 'Permission needed',
+    run: async (phone) => {
+      await phone.tap('Next request')
+      await phone.tap('Approve plan')
+    },
+    shows: /The agent stopped before/,
+  },
+  { name: 'chat-settled', group, path, env: settled, shows: 'View changed files' },
+  { name: 'chat-asking', group, path, env: asking, shows: 'Permission needed' },
+  { name: 'chat-asking-next', group, path, env: asking, opens: 'Permission needed', run: (phone) => phone.tap('Next request'), shows: '2 / 2' },
+  { name: 'chat-asking-top', group, path, env: asking, opens: 'Permission needed', run: (phone) => phone.scrollTo('top'), shows: 'Open plan' },
+  { name: 'chat-details', group, path, env: running, opens: 'See subagents', run: (phone) => phone.tap('Remote conversation launch, chat details'), shows: 'Library' },
+  {
+    name: 'chat-details-end',
+    group,
+    path,
+    env: running,
+    opens: 'See subagents',
+    run: async (phone) => {
+      await phone.tap('Remote conversation launch, chat details')
+      await phone.scrollTo('end')
+    },
+    shows: 'Usage',
+  },
+  listed('chat-unread', 'ws-docs', 'New'),
+  listed('chat-failed', 'ws-flaky', 'Fix the flaky pairing test'),
+  listed('chat-diagrams', 'ws-rich', 'Diagrams and math in a reply', { run: (phone) => phone.scrollTo('top') }),
+  listed('chat-diagrams-end', 'ws-rich', 'Diagrams and math in a reply', { run: (phone) => phone.scrollTo('end') }),
+  listed('chat-notices', 'ws-notices', 'Audit the pairing flow'),
+  listed('chat-files', 'ws-files', 'Compare the quarter against the plan'),
+  { name: 'chat-link-two-desktops', group, path: '/chat-twins/ws-docs', covers: ['ChatLink'], shows: /several desktops/ },
+  { name: 'chat-link-nowhere', group, path: '/chat/ws-nowhere', shows: 'Couldn’t find that chat' },
+  { name: 'subagents', group, path: '/agents', env: running, covers: ['ConversationAgents'], shows: 'Finished' },
+  { name: 'subagent-steps', group, path: '/agent/agent-gateway', env: running, covers: ['ConversationAgent'], shows: 'Stop this subagent' },
+  { name: 'subagent-failed', group, path: '/agent/agent-tests', env: running, shows: /Failed/ },
+  { name: 'subagent-chat', group, path: '/subagent/sub-review', env: running, shows: 'Subagent of' },
+  { name: 'plan', group, path: '/plan/plan', env: asking, covers: ['ConversationPlan'], shows: 'Tests' },
+  { name: 'changed-files', group, path: '/changes/1', env: running, covers: ['ConversationChanges'], shows: 'toastTimers.ts' },
+  { name: 'changed-file', group, path: `/diff/1/${encodeURIComponent('src/components/Toast.tsx')}`, env: running, covers: ['ConversationFileDiff'], shows: 'Next file' },
+  { name: 'pull-request', group, path: `/pull-request/dev_verify/${PULL_REQUEST}`, covers: ['PullRequest'], shows: 'Launch a chat from the phone' },
+  { name: 'pull-request-end', group, path: `/pull-request/dev_verify/${PULL_REQUEST}`, opens: 'Launch a chat from the phone', run: (phone) => phone.scrollTo('end'), shows: 'legacyLaunch.ts' },
+  { name: 'pull-request-file', group, path: `/pull-request-file/dev_verify/${PULL_REQUEST}/${encodeURIComponent('src/launch.ts')}`, covers: ['PullRequestFile'], shows: 'launch.ts' },
+  { name: 'pull-request-away', group, path: `/pull-request/dev_mini/${PULL_REQUEST}`, shows: /Try again/ },
+]

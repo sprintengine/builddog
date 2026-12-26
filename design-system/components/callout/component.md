@@ -10,24 +10,24 @@ info or success notice. A panel's author still needs a box for "read this
 first", so the callout's `warning` and `danger` are the notice's own treatment
 (its soft fill, and the notice's role), and its `neutral`, `accent` and
 `success` stay content: a hairline box on the surface, with the tone in the
-title's ink only, never a tinted field.
+glyph only, never a tinted field. The words are always neutral ink.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Box | `.ds-callout` | yes — `border.subtle` hairline, `radius.control`, `bg.surface` |
-| Glyph | `.ds-callout-glyph` | no — `icon.size.sm`, before the title |
-| Title | `.ds-callout-title` | no — `text.primary` at `font.weight.emphasis` |
-| Body | `.ds-callout-body` | yes — the note's content |
+| Part  | Class               | Required                                                                                                               |
+| ----- | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Box   | `.ds-callout`       | yes — `border.subtle` hairline, `radius.control`, `bg.surface`                                                         |
+| Glyph | `.ds-callout-glyph` | on every tone but neutral — `icon.size.sm`, in the tone's ink, on the first line. A caller's own glyph takes its place |
+| Title | `.ds-callout-title` | no — `text.primary` at `font.weight.emphasis`                                                                          |
+| Body  | `.ds-callout-body`  | yes — the note's content                                                                                               |
 
 ## Variants
 
 - **Neutral** (default) — the box alone.
-- **`--accent`** — the title in `accent.primary` ink.
-- **`--success`** — the title in `status.good` ink.
-- **`--warning`** — the inline notice's warn treatment: `status.warn-soft` ground.
-- **`--danger`** — the inline notice's error treatment: `status.danger-soft` ground.
+- **`--accent`** — an i in a circle, `accent.primary`.
+- **`--success`** — a tick in a circle, `status.good`.
+- **`--warning`** — the inline notice's warn treatment: `status.warn-soft` ground and its glyph.
+- **`--danger`** — the inline notice's error treatment: `status.danger-soft` ground and its glyph.
 
 ## States
 
@@ -44,4 +44,5 @@ A callout is not interactive. A control inside it keeps its own states.
 
 - `danger` is `role="alert"`, `warning` is `role="status"`, the rest
   `role="note"`.
-- The tone is never colour alone: the title or the body says it in words.
+- The tone is never colour alone: each has a glyph of its own shape, and the
+  title or the body says it in words.

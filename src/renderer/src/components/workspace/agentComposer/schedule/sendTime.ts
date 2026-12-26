@@ -4,7 +4,7 @@
 // by and the one the person reads the time off.
 
 import { formatUsageResetIn } from '../../../../../../shared/usage-limits'
-import { formatTimeOfDay } from '../../../../utils/clockFormat'
+import { formatDay, formatTimeOfDay } from '../../../../utils/clockFormat'
 import { copy } from '../../../../../../shared/copy'
 
 const MINUTE_MS = 60_000
@@ -38,22 +38,6 @@ export function defaultSendAt(now: number): number {
 
 export type SendTimeChoice = { label: string; at: number }
 
-/**
- * The times most sends want, one press each. Five hours is a session usage
- * limit's length: a message written as the limit is hit goes out once it has
- * reset.
- */
-export function quickSendTimes(now: number): SendTimeChoice[] {
-  const tomorrowMorning = new Date(now + DAY_MS)
-  tomorrowMorning.setHours(9, 0, 0, 0)
-  return [
-    { label: copy.workspace.agentComposer.schedule.sendTime.in1Hour, at: upToFiveMinutes(now + HOUR_MS) },
-    { label: copy.workspace.agentComposer.schedule.sendTime.in3Hours, at: upToFiveMinutes(now + 3 * HOUR_MS) },
-    { label: copy.workspace.agentComposer.schedule.sendTime.in5Hours, at: upToFiveMinutes(now + 5 * HOUR_MS) },
-    { label: copy.workspace.agentComposer.schedule.sendTime.tomorrow9AM, at: tomorrowMorning.getTime() },
-  ]
-}
-
 /** Which of the "+" menu's later times a row is. */
 export type LaterTimeId = 'half-hour' | 'hour' | 'evening' | 'tomorrow' | 'monday'
 
@@ -68,8 +52,8 @@ function dayAt(now: number, days: number, hour: number): number {
 }
 
 /**
- * The times the "+" menu's Schedule page offers, one press each (owner ruling
- * 2026-12-03): in 30 minutes, in an hour, this evening, tomorrow morning and
+ * The times that the "+" menu's Schedule page and the send time's own editor
+ * offer, one press each (owner ruling 2026-12-03): in 30 minutes, in an hour, this evening, tomorrow morning and
  * Monday morning. This evening is 6 PM, offered only while it is more than an
  * hour away, as a chat's Snooze offers it; Monday morning is left out on a
  * Sunday, when it is tomorrow morning.
@@ -93,7 +77,7 @@ export function laterSendTimes(now: number): LaterTime[] {
 export function laterTimeHint(at: number, now: number): string {
   const time = formatTimeOfDay(new Date(at))
   if (new Date(at).toDateString() === new Date(now).toDateString()) return time
-  return `${new Date(at).toLocaleDateString([], { weekday: 'short' })} ${time}`
+  return `${formatDay(at, { weekday: 'short' })} ${time}`
 }
 
 /** The day, as a date field holds it: "2026-10-07". */
@@ -133,8 +117,8 @@ export function sendTimeWords(at: number, now: number): string {
   if (day === new Date(now).toDateString()) return copy.workspace.agentComposer.schedule.sendTime.today(time)
   if (day === new Date(now + DAY_MS).toDateString())
     return copy.workspace.agentComposer.schedule.sendTime.tomorrow(time)
-  const weekday = date.toLocaleDateString([], { weekday: 'short' })
-  const dayMonth = date.toLocaleDateString([], { day: 'numeric', month: 'short' })
+  const weekday = formatDay(date, { weekday: 'short' })
+  const dayMonth = formatDay(date, { day: 'numeric', month: 'short' })
   return `${weekday} ${dayMonth}, ${time}`
 }
 

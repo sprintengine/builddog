@@ -56,16 +56,27 @@ async function copyPicture(image: ClipboardImage): Promise<void> {
   showToast(copied ? { tone: 'good', title: words.imageCopied } : { tone: 'error', title: words.couldNotCopyThatImage })
 }
 
+/** Saves the picture as a file, through the save that a window or a browser tab has of its own. */
+function savePicture(image: ClipboardImage, name: string): void {
+  const link = document.createElement('a')
+  link.href = `data:${image.mediaType};base64,${image.dataBase64}`
+  const kind = image.mediaType.split('/')[1]?.replace(/\+.*$/u, '').replace('jpeg', 'jpg') ?? 'png'
+  link.download = /\.[a-z0-9]{2,5}$/iu.test(name) ? name : `${name}.${kind}`
+  link.click()
+}
+
 /** A picture's own menu, on a right-click. */
 export function PictureMenu({
   at,
   name,
   image,
+  elsewhere,
   onClose,
 }: {
   at: { x: number; y: number }
   name: string
   image: ClipboardImage
+  elsewhere?: PictureElsewhere
   onClose: () => void
 }) {
   return (
@@ -78,6 +89,24 @@ export function PictureMenu({
       >
         {appCopy.panels.composerAttachmentStrip.copyImage}
       </MenuItem>
+      <MenuItem
+        onClick={() => {
+          onClose()
+          savePicture(image, name)
+        }}
+      >
+        {appCopy.panels.agentChat.pictureViewer.savePicture}
+      </MenuItem>
+      {elsewhere ? (
+        <MenuItem
+          onClick={() => {
+            onClose()
+            elsewhere.open()
+          }}
+        >
+          {elsewhere.label}
+        </MenuItem>
+      ) : null}
     </ContextMenu>
   )
 }
@@ -245,7 +274,9 @@ function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at
             className={size ? 'max-w-none' : 'max-w-full'}
             style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
           />
-          {menuAt && image ? <PictureMenu at={menuAt} name={picture.name} image={image} onClose={closeMenu} /> : null}
+          {menuAt && image ? (
+            <PictureMenu at={menuAt} name={picture.name} image={image} elsewhere={elsewhere} onClose={closeMenu} />
+          ) : null}
         </>
       )}
     </DrawingViewer>

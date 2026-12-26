@@ -8,7 +8,7 @@ shipped `InboxRow` and `InboxSearchInput` primitives
 **When is a row an inbox-row and when is it a `list-row`?** A `list-row` is
 the pick-an-item row: one line, the title claims the width, the supporting
 clause shares its baseline, and per-row actions reveal on hover. An
-inbox-row is the *triage* row: every item carries live state (the leading
+inbox-row is the _triage_ row: every item carries live state (the leading
 mark), a summary worth its own line, and a freshness stamp — two stacked
 lines, no action host. Rails, source lists, and settings lists are
 list-rows; notification queues, attention inboxes, and run feeds are
@@ -20,14 +20,14 @@ the second part of the `patterns/list-surface` anatomy these rows sit under.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Row | `.ds-inbox-row` | yes — a `<button>` when interactive, a `<div>` when display-only |
-| Leading | `.ds-inbox-row-leading` | no — a `status-dot` status mark (default) or a lifecycle glyph; one idiom per surface |
-| Text block | `.ds-inbox-row-text` | yes |
-| Title | `.ds-inbox-row-title` | yes — `font.size.body` at `font.weight.medium`, one line, truncates |
-| Supporting | `.ds-inbox-row-supporting` | no — one line, `font.size.meta`, `text.muted`, truncates |
-| Trailing | `.ds-inbox-row-trailing` | no — timestamp or count, tabular `font.size.micro`; display-only, never interactive |
+| Part       | Class                      | Required                                                                              |
+| ---------- | -------------------------- | ------------------------------------------------------------------------------------- |
+| Row        | `.ds-inbox-row`            | yes — a `<button>` when interactive, a `<div>` when display-only                      |
+| Leading    | `.ds-inbox-row-leading`    | no — a `status-dot` status mark (default) or a lifecycle glyph; one idiom per surface |
+| Text block | `.ds-inbox-row-text`       | yes                                                                                   |
+| Title      | `.ds-inbox-row-title`      | yes — `font.size.body` at `font.weight.medium`, one line, truncates                   |
+| Supporting | `.ds-inbox-row-supporting` | no — one line, `font.size.meta`, `text.muted`, truncates                              |
+| Trailing   | `.ds-inbox-row-trailing`   | no — timestamp or count, tabular `font.size.micro`; display-only, never interactive   |
 
 Rows align to the top (`flex-start`), not the center: the leading mark
 belongs to the first line, and a two-line row with a centered mark floats it
@@ -48,14 +48,14 @@ One `--selected` row per screen, as everywhere — see `patterns/selection`.
 
 ## States
 
-| State | Treatment |
-|---|---|
-| Rest | Transparent, title at `text.default` — one real step below the selected title's lift |
-| Hover | `bg.hover`, interactive rows only — and not on the selected row, whose fill already outranks it |
-| Focus-visible | `focus.ring` |
-| Selected / resting | As the variants above |
-| Disabled | `opacity: 0.5`, `cursor: not-allowed`, stays in layout |
-| Unread | `bg.unread` under the row and the title at `text.primary`; read rows step their ink down. For a catch-up list in an overlay (the notification popover). A tint of the ink, not a solid: in light mode a raised popover is the same white as a surface, and a solid step there did not show |
+| State              | Treatment                                                                                                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rest               | Transparent, title at `text.default` — one real step below the selected title's lift                                                                                                                                                                                                       |
+| Hover              | `bg.hover`, interactive rows only — and not on the selected row, whose fill already outranks it                                                                                                                                                                                            |
+| Focus-visible      | `focus.ring`, drawn inward on `radius.control`, as the row's fill                                                                                                                                                                                                                          |
+| Selected / resting | As the variants above                                                                                                                                                                                                                                                                      |
+| Disabled           | `opacity: 0.5`, `cursor: not-allowed`, stays in layout                                                                                                                                                                                                                                     |
+| Unread             | `bg.unread` under the row and the title at `text.primary`; read rows step their ink down. For a catch-up list in an overlay (the notification popover). A tint of the ink, not a solid: in light mode a raised popover is the same white as a surface, and a solid step there did not show |
 
 **Row actions are revealed, not standing.** In a catch-up list a row's actions
 appear on hover and on keyboard focus, over the row's trailing metadata (the

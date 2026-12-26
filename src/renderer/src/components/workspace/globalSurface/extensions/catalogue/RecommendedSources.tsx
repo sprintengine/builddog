@@ -34,10 +34,11 @@ import { skillSourceMonogram, type ScanResult, type SkillSource } from '../../..
 import { GhostButton, InlineNotice, SettingCard, Spinner } from '../../../../ui'
 import { ConnectorRow, ConnectorSectionHeading } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { SourceMonogram } from '../skills/SourceMonogram'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
 import { copy as appCopy } from '../../../../../../../shared/copy'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 /** What a recommendation's `kind` is called on the row. */
 const KIND_LABEL: Record<HostedSource['kind'], string> = {
@@ -115,12 +116,12 @@ export function RecommendedSources({
         // re-adding it would hide that rather than report it.
         const result = await agentSkillsApi.skillsAddSource({ repo: source.repo })
         if (!result.ok) {
-          setFailure({ repo: source.repo, message: result.message })
+          setFailure({ repo: source.repo, message: plainReason(extensionsFailed.couldNotReadSource, result.message) })
           return
         }
         onAdded(result.source, result.scan)
       } catch (error) {
-        setFailure({ repo: source.repo, message: errorMessage(error) })
+        setFailure({ repo: source.repo, message: plainReason(extensionsFailed.couldNotReadSource, error) })
       } finally {
         setBusyRepo(null)
       }
@@ -147,6 +148,7 @@ export function RecommendedSources({
       />
       {failure ? (
         <InlineNotice
+          noAction="control-beside"
           tone="error"
           title={appCopy.workspace.globalSurface.extensions.catalogue.recommendedSources.thatSourceWasNotAdded}
           hint={failure.message}

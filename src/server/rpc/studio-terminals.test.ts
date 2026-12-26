@@ -103,10 +103,10 @@ type Client = {
   subscribe(topic: string, params?: unknown): Promise<string>
 }
 
-async function client(path: string, token: string): Promise<Client> {
+async function client(path: string, token: string, instanceId?: string): Promise<Client> {
   const line = await connectLineClient(path)
   cleanups.push(() => line.close())
-  line.send(hello({ token }))
+  line.send(hello({ token }, instanceId ? { client: { name: 'test-app', instanceId } } : {}))
   const welcome = await line.next((frame) => frame.t === 'welcome' || frame.t === 'bye')
   let seq = 0
   return {
@@ -506,4 +506,53 @@ test('a window that follows no output for a terminal speaks for it as a pane tha
   assert.ok(said.viewer && said.viewer !== routed, 'not as the pane the terminal streams to')
   assert.equal(said.viewer.isGone(), true, 'so the routing rule holds it to that pane')
   assert.equal(runtime.terminals.get('term-1')!.viewer, routed)
+})
+
+test('a client back on a new connection takes its terminals over from the one it left, though that still looks open', async () => {
+  const { started, runtime } = await serve()
+  const before = await client(started.path, OWNER_TOKEN, 'sdk-window-1-0123456789')
+  await before.subscribe('terminal.output', { sessionId: 'term-1' })
+  await before.request('terminal.open', open('term-1'))
+  const routed = runtime.terminals.get('term-1')!.viewer!
+  // Its line dies in silence: the server has not noticed when the client is back.
+  const back = await client(started.path, OWNER_TOKEN, 'sdk-window-1-0123456789')
+  const sub = await back.subscribe('terminal.output', { sessionId: 'term-1' })
+  await back.request('terminal.setVisible', { sessionId: 'term-1', visible: true, freshPane: true })
+  assert.equal(routed.isGone(), true)
+  runtime.emit('term-1', 'still here')
+  const pushed = await back.line.next(
+    (frame) => frame.t === 'push' && frame.sub === sub && (frame.payload as TerminalOutputEvent).type === 'data',
+  )
+  assert.equal(pushed.t === 'push' && (pushed.payload as { data: string }).data, 'still here')
+  // The old connection's end, noticed at last, leaves the terminal where it is.
+  const now = runtime.terminals.get('term-1')!.viewer!
+  before.line.close()
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  assert.equal(now.isGone(), false)
+  // And the next return takes over from this one.
+  const again = await client(started.path, OWNER_TOKEN, 'sdk-window-1-0123456789')
+  await again.subscribe('terminal.output', { sessionId: 'term-1' })
+  await again.request('terminal.status', { sessionId: 'term-1' })
+  assert.equal(now.isGone(), true)
+})
+
+test('another window, or another client under the same run name, takes no terminal over by following it', async () => {
+  const { started, runtime } = await serve()
+  const showing = await client(started.path, OWNER_TOKEN, 'sdk-window-1-0123456789')
+  await showing.subscribe('terminal.output', { sessionId: 'term-1' })
+  await showing.request('terminal.open', open('term-1'))
+  const routed = runtime.terminals.get('term-1')!.viewer!
+  const token = pairFakeClient(started.auth, 'laptop', [...STUDIO_SCOPES])
+  started.auth.grants.get('laptop')!.owner = true
+  for (const [credential, run] of [
+    [OWNER_TOKEN, 'sdk-window-2-0123456789'],
+    [OWNER_TOKEN, undefined],
+    [token, 'sdk-window-1-0123456789'],
+  ] as const) {
+    const other = await client(started.path, credential, run)
+    await other.subscribe('terminal.output', { sessionId: 'term-1' })
+    await other.request('terminal.setVisible', { sessionId: 'term-1', visible: true })
+    assert.equal(routed.isGone(), false)
+    assert.equal(runtime.terminals.get('term-1')!.viewer, routed)
+  }
 })

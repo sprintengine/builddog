@@ -1,11 +1,32 @@
-import { useEffect, type ReactNode } from "react";
-import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Animated,
+  Dimensions,
+  Easing,
+  Keyboard,
+  Modal,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
-import { useReducedMotion } from "./motion";
+import { dragsDown, sheetGoes, sheetOffset } from "./dragAwayLogic";
+import { motionDurations, useReducedMotion } from "./motion";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { space, typography, type Theme } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
+
+const InSheet = createContext(false);
+
+/** Whether this is drawn straight on a sheet, whose rows line their words up with its title. */
+export const useInSheet = () => useContext(InSheet);
+
+/** How far a sheet's row reaches out past the sheet's own margin, for its fill. */
+export const SHEET_ROW_REACH = space.lg;
 
 interface BottomSheetProps {
   visible: boolean;
@@ -36,45 +57,140 @@ interface BottomSheetProps {
  * one puts away the keyboard of whatever it opened over (the composer's), which
  * otherwise stayed up and covered half the sheet; a field inside the sheet
  * brings it back when tapped.
+ *
+ * The scrim fades where it is while the panel springs up over it, and the two
+ * leave the same way. The panel's top edge can be pulled down to put it away.
+ * What it held stays drawn while it leaves, whatever the caller has already
+ * cleared, so a sheet about one chat never goes blank on its way out.
  */
 export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, onBack, children }: BottomSheetProps) {
   const styles = useThemedStyles(createStyles);
   const reducedMotion = useReducedMotion();
   const footInset = useFootInset();
+  // Up until the panel has gone, which is later than `visible`.
+  const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
+  const [offset] = useState(() => new Animated.Value(Dimensions.get("window").height));
+  const height = useRef(0);
+  // The scrim's fade is measured against the panel's height, so it is drawn again once that is known.
+  const [, redraw] = useState(0);
+  const wanted = useRef(visible);
+  wanted.current = visible;
+
+  const settle = useCallback(() => {
+    if (reducedMotion) offset.setValue(0);
+    else
+      Animated.spring(offset, {
+        toValue: 0,
+        damping: 30,
+        stiffness: 320,
+        mass: 0.9,
+        overshootClamping: true,
+        useNativeDriver: true,
+      }).start();
+  }, [offset, reducedMotion]);
+
   useEffect(() => {
-    if (visible) Keyboard.dismiss();
-  }, [visible]);
+    if (visible) {
+      Keyboard.dismiss();
+      if (height.current > 0) settle();
+      return;
+    }
+    const gone = () => {
+      height.current = 0;
+      setMounted(false);
+    };
+    if (reducedMotion || height.current === 0) {
+      gone();
+      return;
+    }
+    const leaving = Animated.timing(offset, {
+      toValue: height.current,
+      duration: motionDurations.base,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    });
+    leaving.start(({ finished }) => {
+      if (finished) gone();
+    });
+    return () => leaving.stop();
+  }, [offset, reducedMotion, settle, visible]);
+
+  const close = useRef(onClose);
+  close.current = onClose;
+  const drag = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, { dx, dy }) => dragsDown(dx, dy),
+        onPanResponderMove: (_event, { dy }) => offset.setValue(sheetOffset(dy)),
+        onPanResponderRelease: (_event, { dy, vy }) => {
+          if (!sheetGoes(dy, vy, height.current)) return settle();
+          close.current();
+          // A sheet that may not close now (it is saving) comes back up.
+          setTimeout(() => {
+            if (wanted.current) settle();
+          }, 50);
+        },
+        onPanResponderTerminate: settle,
+      }),
+    [offset, settle],
+  );
+
+  const held = useRef({ title, children });
+  if (visible) held.current = { title, children };
+  const shown = held.current;
+  const scrim = offset.interpolate({
+    inputRange: [0, Math.max(height.current, 1)],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
 
   return (
     <Modal
-      animationType={reducedMotion ? "none" : "slide"}
+      animationType="none"
       onDismiss={onDismiss}
       onRequestClose={onBack ?? onClose}
+      statusBarTranslucent
       transparent
-      visible={visible}
+      visible={mounted}
     >
-      <Pressable
-        accessibilityLabel={closeLabel ?? copy.phone.components.bottomSheet.close(title)}
-        accessibilityRole="button"
-        onPress={onClose}
-        style={styles.scrim}
-      />
+      <Animated.View style={[styles.scrim, { opacity: scrim }]}>
+        <Pressable
+          accessibilityLabel={closeLabel ?? copy.phone.components.bottomSheet.close(shown.title)}
+          accessibilityRole="button"
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
       <KeyboardRoom ownWindow pointerEvents="box-none" style={styles.keyboard}>
-        <View style={[styles.sheet, { paddingBottom: footInset + space.xl }]}>
-          <View accessibilityRole="header" style={styles.handleRow}>
+        <Animated.View
+          accessibilityViewIsModal
+          onLayout={({ nativeEvent }) => {
+            const first = height.current === 0;
+            height.current = nativeEvent.layout.height;
+            if (!first || !wanted.current) return;
+            // Off the foot of the screen by its own height, now that it is known.
+            offset.setValue(height.current);
+            settle();
+            redraw((count) => count + 1);
+          }}
+          pointerEvents={visible ? "auto" : "none"}
+          style={[styles.sheet, { paddingBottom: footInset + space.xl, transform: [{ translateY: offset }] }]}
+        >
+          <View {...drag.panHandlers} style={styles.grip}>
             <View style={styles.handle} />
+            <Text accessibilityRole="header" style={styles.title}>
+              {shown.title}
+            </Text>
           </View>
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
           <ScrollView
             contentContainerStyle={styles.body}
             keyboardShouldPersistTaps="handled"
             style={styles.bodyScroll}
           >
-            {children}
+            <InSheet.Provider value>{shown.children}</InSheet.Provider>
           </ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardRoom>
     </Modal>
   );
@@ -102,13 +218,16 @@ const createStyles = ({ colors, depth }: Theme) =>
       backgroundColor: colors.bgSurfaceRaised,
       boxShadow: depth.sheet,
       paddingHorizontal: space["2xl"],
+    },
+    // The panel's own padding is part of what can be pulled.
+    grip: {
+      marginHorizontal: -space["2xl"],
+      paddingHorizontal: space["2xl"],
       paddingTop: space.sm,
     },
-    handleRow: {
-      alignItems: "center",
-      paddingBottom: space.sm,
-    },
     handle: {
+      alignSelf: "center",
+      marginBottom: space.sm,
       width: 36,
       height: 4,
       borderRadius: 2,
@@ -122,9 +241,11 @@ const createStyles = ({ colors, depth }: Theme) =>
     },
     bodyScroll: {
       flexGrow: 0,
+      marginHorizontal: -SHEET_ROW_REACH,
     },
     body: {
       gap: space.sm,
+      paddingHorizontal: SHEET_ROW_REACH,
       paddingBottom: space.sm,
     },
   });

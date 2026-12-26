@@ -15,10 +15,10 @@ import {
 } from '../../../../../shared/usage-limits'
 import { useRelativeNow, useRelativeNowFor } from '../../../hooks/useRelativeNow'
 import { askUsageLimits, retainUsageLimits, useUsageLimitsStore } from '../../../store/usageLimitsStore'
-import { GhostButton, Popover, Tooltip } from '../../ui'
+import { EmptyState, GhostButton, Popover, Tooltip } from '../../ui'
 import { Meter } from '../../ui/Meter'
 import { Modal, ModalBody, ModalHeader } from '../../ui/Modal'
-import { formatTimeOfDay } from '../../../utils/clockFormat'
+import { formatDay, formatTimeOfDay } from '../../../utils/clockFormat'
 import { copy } from '../../../../../shared/copy'
 
 // The subscription's usage limits — the five-hour session window and the
@@ -77,9 +77,7 @@ export function usageReadingAge(observedAt: number, now: number): string | null 
   const sameDay = new Date(now).toDateString() === at.toDateString()
   const time = formatTimeOfDay(at)
   const words = copy.panels.agentChat.usageLimits
-  return sameDay
-    ? words.asOfTime(time)
-    : words.asOfDayAndTime(at.toLocaleDateString([], { month: 'short', day: 'numeric' }), time)
+  return sameDay ? words.asOfTime(time) : words.asOfDayAndTime(formatDay(at, { month: 'short', day: 'numeric' }), time)
 }
 
 /** How full a provider's fullest window is, as the tooltip says it: "19%", and "100%" at the limit. */
@@ -177,9 +175,13 @@ export function UsageLimitsPanel({
   const snapshots = providerFirst(state?.snapshots ?? [], first)
   if (snapshots.length === 0) {
     return (
-      <p className="text-meta text-[color:var(--text-subtle)]" data-usage-empty="">
-        {copy.panels.agentChat.usageLimits.noUsageLimitsYetThey}
-      </p>
+      <div data-usage-empty="">
+        <EmptyState
+          density="list"
+          title={copy.panels.agentChat.usageLimits.noUsageLimitsYet}
+          body={copy.panels.agentChat.usageLimits.theyAppearAfterYouUse}
+        />
+      </div>
     )
   }
   return (

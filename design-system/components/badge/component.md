@@ -16,10 +16,10 @@ says the same thing.
 
 Two species under one name, because the audit found two:
 
-| | Shape | Fill | Ink |
-|---|---|---|---|
-| **Count** | circle at one digit, pill beyond | solid `tone.*` | `text.on-accent` |
-| **Label** | pill | `tone.*-soft` with a `tone.*` hairline | `text.muted` |
+|           | Shape                            | Fill                                   | Ink              |
+| --------- | -------------------------------- | -------------------------------------- | ---------------- |
+| **Count** | circle at one digit, pill beyond | solid `tone.*`                         | `text.on-accent` |
+| **Label** | pill                             | `tone.*-soft` with a `tone.*` hairline | `text.muted`     |
 
 `tabular-nums` on counts, so 1 → 2 does not jog the row. A `max` caps the
 number ("99+") rather than letting the badge widen past its trigger.
@@ -28,7 +28,7 @@ number ("99+") rather than letting the badge widen past its trigger.
 `radius.chip` (3px); every badge actually shipping is `rounded-full`, and a
 one-digit counter has to be a circle for the docked corner position to read as
 a badge rather than a clipped square. `radius.chip` is the right token for a
-*rectangular* chip; this is not one.
+_rectangular_ chip; this is not one.
 
 **Ruling — a count's ink is `text.on-accent`, not `bg.app`.** All three shipped
 counters hardcoded `bg.app` as their foreground, which is only legible while the
@@ -36,7 +36,7 @@ badge sits on a saturated tone. `text.on-accent` is the token that means
 "foreground for a filled surface" and holds on every theme.
 
 **Corner mode** docks the badge to the top-right of a positioned trigger with a
-1px border in the surface behind it, so it reads as sitting *on* the control. A
+1px border in the surface behind it, so it reads as sitting _on_ the control. A
 box-shadow ring would hold the box at exactly 16px, but the token lint's
 `no-glow-shadow` rule forbids that spelling — and every counter this replaces
 already used a border.
@@ -96,13 +96,13 @@ waiting to be installed — an agent CLI behind its published release, or a newe
 BuildDog — from wherever the person is, down to the control that
 installs it:
 
-| Where | Counts | Drawn as |
-|---|---|---|
-| The Settings gear at the app rail's foot | every outstanding update | `--corner`, ringed in `bg.canvas` like a rail square ("2 updates available") |
-| General in the Settings nav | the app update | trailing the label, as a drawer row wears its count ("Update available") |
-| Agents in the Settings nav | the CLI updates | trailing the label ("2 CLI updates available") |
-| A machine's segment on the Agents switcher | that machine's CLI updates | trailing the segment's label (segmented-control, "Badged segment") |
-| A CLI's row | that CLI | beside its **Update** button, not on the mark ("Codex — update available: 0.41.0") |
+| Where                                      | Counts                     | Drawn as                                                                           |
+| ------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------- |
+| The Settings gear at the app rail's foot   | every outstanding update   | `--corner`, ringed in `bg.canvas` like a rail square ("2 updates available")       |
+| General in the Settings nav                | the app update             | trailing the label, as a drawer row wears its count ("Update available")           |
+| Agents in the Settings nav                 | the CLI updates            | trailing the label ("2 CLI updates available")                                     |
+| A machine's segment on the Agents switcher | that machine's CLI updates | trailing the segment's label (segmented-control, "Badged segment")                 |
+| A CLI's row                                | that CLI                   | beside its **Update** button, not on the mark ("Codex — update available: 0.41.0") |
 
 One derivation feeds all five, so the gear, the nav, the switcher and the rows
 cannot disagree about how many there are. Every one is the **accent** tone —
@@ -130,13 +130,18 @@ is showing names itself with the count in it ("Agents, 2 CLI updates
 available"), the same call the tab strip makes: the count is a named live
 region, and inside the button it would otherwise land in the name twice.
 
+## Long words (2026-12-26)
+
+A pill is one line. A word longer than its place is cut inside the pill, which
+never wraps and never leaves its row.
+
 ## Only a count is a live region (2026-09-02)
 
 The two species announce differently, and this is the part a consumer gets
 wrong in both directions.
 
 - **Count** — `role="status"`, so a value changing in place beside its trigger
-  (a rail square's count) is announced. This is what an announcement is *for*: the
+  (a rail square's count) is announced. This is what an announcement is _for_: the
   number moved while the reader was elsewhere.
 - **Label** — never a live region. `role="img"` when it carries an `ariaLabel`
   (a bare `<span>` has no role for the name to hang on), plain text otherwise.

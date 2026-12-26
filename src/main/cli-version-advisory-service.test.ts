@@ -262,7 +262,7 @@ test('with checks off a read answers nothing, unless forced', async () => {
   assert.ok(forced.ok && forced.advisories.local?.codex)
 })
 
-test('the machines are the ones Settings ▸ Agents lists, from the launch settings alone', () => {
+test('the machines are the ones Settings › Agents lists, from the launch settings alone', () => {
   const settings = {
     cliRuntimes: { codex: { command: '/opt/codex' } },
     hosts: {

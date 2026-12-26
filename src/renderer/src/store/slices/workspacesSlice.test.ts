@@ -939,13 +939,13 @@ test('workspacesSlice', async () => {
   useWorkspaceStore
     .getState()
     .autoTitleWorkspaceFromPrompt(autoId, 'so can you fix the git stash panel dropping its hash')
-  assert.equal(nameOf(autoId), 'Fix the git stash panel dropping')
+  assert.equal(nameOf(autoId), 'Fix the git stash panel dropping…')
   assert.equal(lockedOf(autoId), true, 'auto-titling locks the name')
 
   // Frozen: a second prompt — from this terminal or a newly added one — never
   // renames the workspace again.
   useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(autoId, 'now migrate the settings store')
-  assert.equal(nameOf(autoId), 'Fix the git stash panel dropping', 'a later prompt never retitles')
+  assert.equal(nameOf(autoId), 'Fix the git stash panel dropping…', 'a later prompt never retitles')
 
   // The New chat button names the workspace itself, with a per-folder ordinal
   // that never matches the store's own global fallback. That name is still the
@@ -959,7 +959,7 @@ test('workspacesSlice', async () => {
   assert.equal(nameOf(buttonNamedId), 'Chat 63')
   assert.notEqual(lockedOf(buttonNamedId), true, 'an app-minted "Chat N" name starts unlocked')
   useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(buttonNamedId, 'have a look at all the chat titles')
-  assert.equal(nameOf(buttonNamedId), 'Have a look at all the', 'the first prompt names a button-created chat')
+  assert.equal(nameOf(buttonNamedId), 'Have a look at all…', 'the first prompt names a button-created chat')
   assert.equal(lockedOf(buttonNamedId), true)
 
   // A workspace created WITH a name is locked from birth.
@@ -1005,7 +1005,7 @@ test('workspacesSlice', async () => {
     const interim = useWorkspaceStore
       .getState()
       .autoTitleWorkspaceFromPrompt(genId, 'so can you fix the git stash panel dropping its hash')
-    assert.equal(interim, 'Fix the git stash panel dropping', 'the heuristic returns the title it applied')
+    assert.equal(interim, 'Fix the git stash panel dropping…', 'the heuristic returns the title it applied')
     assert.equal(nameOf(genId), interim)
     assert.equal(
       useWorkspaceStore.getState().autoTitleWorkspaceFromPrompt(genId, 'now migrate the settings store'),

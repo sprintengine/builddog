@@ -2,9 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Card, CardRow } from "../../components/Card";
+import { writeClipboard } from "../../components/clipboard";
+import { FolderGlyph, iconSize } from "../../components/glyphs";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame, useListContentStyle, useScreenBottomInset } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
+import { StateBlock } from "../../components/StateBlock";
+import { useToast } from "../../components/Toast";
 import type { CloneProgress, VersionControlRepository } from "../../../../packages/studio-protocol/src/public";
 import { monoFontFamily } from "../../theme/fonts";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -31,10 +35,10 @@ const words = copy.phone.conversations.gitImportScreen;
 
 type Listing =
   | { state: "loading" }
-  | { state: "listed"; repositories: VersionControlRepository[]; more: boolean; pages: number; reading: boolean }
-  | { state: "failed" };
+  | { state: "listed"; repositories: VersionControlRepository[]; more: boolean; pages: number; reading: boolean; broke: boolean }
+  | { state: "failed"; message: string };
 
-type SignIn = { state: "idle" } | { state: "starting" } | { state: "waiting"; code: string | null };
+type SignIn = { state: "idle" } | { state: "starting" } | { state: "waiting"; code: string | null; url: string };
 
 type Clone =
   | { state: "idle" }
@@ -48,10 +52,10 @@ type Clone =
  * on that desktop is tapped. Typing in the field also narrows the list.
  *
  * The list is what the desktop's `gh` reaches. Where `gh` is signed out, one
- * line offers to sign it in: the sign-in runs on the desktop, and its page
- * opens in this phone's browser. Where `gh` is not there, or the list cannot
- * be read, nothing is listed and nothing is said, and a pasted URL still
- * clones.
+ * block offers to sign it in: the sign-in runs on the desktop, and its page
+ * opens in this phone's browser. Where `gh` is not there nothing is listed and
+ * nothing is said; where the list cannot be read, why is said with a way to
+ * ask again. A pasted URL clones either way.
  *
  * The clone goes into the desktop's folder for new projects, in a folder
  * named after the repository, which the line at the foot says.
@@ -84,12 +88,13 @@ export function GitImportScreen({
   const [parent, setParent] = useState<{ state: "loading" } | { state: "known"; path: string } | { state: "unknown" }>({
     state: "loading",
   });
-  const [account, setAccount] = useState<GitHubAccount | "checking">(offers.listRepositories ? "checking" : "absent");
+  const [account, setAccount] = useState<GitHubAccount | "checking" | { problem: string }>(offers.listRepositories ? "checking" : "absent");
   const [accountRead, setAccountRead] = useState(0);
   const [listing, setListing] = useState<Listing>({ state: "loading" });
   const [signIn, setSignIn] = useState<SignIn>({ state: "idle" });
   const [signInProblem, setSignInProblem] = useState<string | null>(null);
   const [clone, setClone] = useState<Clone>({ state: "idle" });
+  const toast = useToast();
   const live = useRef(true);
   // Set from the first tap until the clone ends: two taps in one frame would clone twice.
   const cloning = useRef(false);
@@ -129,7 +134,10 @@ export function GitImportScreen({
     let current = true;
     setAccount("checking");
     void api.readGitHubAccount().then((answer) => {
-      if (current) setAccount(answer.ok && answer.data ? answer.data : "absent");
+      if (!current) return;
+      setAccount(
+        answer.ok && answer.data ? answer.data : { problem: answer.message ?? copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer },
+      );
     });
     return () => {
       current = false;
@@ -139,13 +147,15 @@ export function GitImportScreen({
   const readPage = useCallback(
     async (page: number) => {
       if (!api) return;
-      if (page > 1) setListing((now) => (now.state === "listed" ? { ...now, reading: true } : now));
+      if (page > 1) setListing((now) => (now.state === "listed" ? { ...now, reading: true, broke: false } : now));
       const answer = await api.listRepositories(page);
       if (!live.current) return;
       setListing((now) => {
         if (!answer.ok || !answer.data) {
-          // A first page that cannot be read lists nothing; a later one ends the reading where it is.
-          return now.state === "listed" && page > 1 ? { ...now, more: false, reading: false } : { state: "failed" };
+          // A first page that cannot be read is said; a later one ends the reading where it is, with a way on.
+          return now.state === "listed" && page > 1
+            ? { ...now, more: false, reading: false, broke: true }
+            : { state: "failed", message: answer.message ?? copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer };
         }
         const before = now.state === "listed" && page > 1 ? now.repositories : [];
         return {
@@ -154,6 +164,7 @@ export function GitImportScreen({
           more: answer.data.more,
           pages: page,
           reading: false,
+          broke: false,
         };
       });
     },
@@ -176,6 +187,19 @@ export function GitImportScreen({
     if (readMore) void readPage(nextPage);
   }, [readMore, nextPage, readPage]);
 
+  const openSignInPage = (url: string) =>
+    void Linking.openURL(url).catch(() => toast.show(words.pageDidNotOpen, "error"));
+  const cancelSignIn = () => {
+    const waiting = waitingSignIn.current;
+    waitingSignIn.current = null;
+    setSignIn({ state: "idle" });
+    if (waiting) void api?.cancelSignIn(waiting);
+  };
+  const copyCode = async (code: string) => {
+    const outcome = await writeClipboard(code);
+    toast.show(outcome === "copied" ? words.codeCopied : words.codeNotCopied, outcome === "copied" ? "success" : "error");
+  };
+
   const startSignIn = async () => {
     if (!api || signIn.state !== "idle") return;
     setSignIn({ state: "starting" });
@@ -189,11 +213,13 @@ export function GitImportScreen({
     }
     const { id, url, code } = started.data;
     waitingSignIn.current = id;
-    setSignIn({ state: "waiting", code });
-    void Linking.openURL(url).catch(() => undefined);
+    setSignIn({ state: "waiting", code, url });
+    openSignInPage(url);
     const done = await api.waitForSignIn(id);
-    if (waitingSignIn.current === id) waitingSignIn.current = null;
     if (!live.current) return;
+    // The person cancelled it here: its end is not news, and another may have started since.
+    if (waitingSignIn.current !== id) return;
+    waitingSignIn.current = null;
     setSignIn({ state: "idle" });
     if (!done.ok) setSignInProblem(done.message ?? copy.phone.api.tailnetWorkspaces.theDesktopDidNotAnswer);
     // Read again either way: a wait that was cut off may still have ended in a sign-in.
@@ -249,6 +275,14 @@ export function GitImportScreen({
 
   const busy = clone.state === "cloning";
   const canClone = !!api && !!parentPath && !busy;
+  const checking = account === "checking" || (account === "signed-in" && listing.state === "loading");
+  const accountProblem = typeof account === "object" ? account.problem : null;
+  const listProblem = accountProblem ?? (account === "signed-in" && listing.state === "failed" ? listing.message : null);
+  const readAgain = () => {
+    if (accountProblem) return setAccountRead((count) => count + 1);
+    setListing({ state: "loading" });
+    void readPage(1);
+  };
   const share = clone.state === "cloning" ? cloneProgressShare(clone.progress) : null;
 
   return (
@@ -306,7 +340,7 @@ export function GitImportScreen({
         ) : typed.kind === "source" ? (
           <PrimaryButton disabled={!canClone} label={words.clone} onPress={submit} />
         ) : null}
-        {busy ? null : account === "checking" || (account === "signed-in" && listing.state === "loading") ? (
+        {busy ? null : checking ? (
           <SkeletonRows label={words.readingTheRepositories} />
         ) : account === "signed-in" && shown.length > 0 ? (
           <Card variant="list">
@@ -330,21 +364,61 @@ export function GitImportScreen({
               );
             })}
           </Card>
+        ) : listProblem ? (
+          <StateBlock
+            action={{ label: words.tryAgain, onPress: readAgain }}
+            body={`${listProblem} ${words.canStillPaste}`}
+            failed
+            title={words.cantList}
+          />
+        ) : account === "signed-in" && listing.state === "listed" && typed.kind !== "source" ? (
+          listing.reading || readMore ? (
+            <SkeletonRows label={words.readingTheRepositories} />
+          ) : (
+            <StateBlock
+              body={text.trim() ? words.noneMatch(text.trim()) : words.noneFoundBody}
+              icon={<FolderGlyph size={iconSize.md} tone="textMuted" />}
+              title={words.noneFound}
+            />
+          )
         ) : account === "signed-out" && offers.signIn ? (
-          <View style={styles.signIn}>
-            {signIn.state === "waiting" ? (
-              <Text style={styles.signInWaiting}>
-                {signIn.code ? words.enterCodeOnThePage(signIn.code) : words.finishOnThePage}
-              </Text>
-            ) : signIn.state === "starting" ? (
-              <Text style={styles.signInWaiting}>{words.startingTheSignIn}</Text>
-            ) : (
-              <Text accessibilityRole="link" onPress={() => void startSignIn()} style={styles.link}>
-                {words.signInToGitHubOn(desktopName)}
-              </Text>
-            )}
-            {signInProblem ? <Text style={styles.problem}>{signInProblem}</Text> : null}
-          </View>
+          signIn.state === "waiting" ? (
+            <Card>
+              <View style={styles.signIn}>
+                <Text accessibilityRole="header" style={styles.progressName}>
+                  {words.signInWaitingTitle}
+                </Text>
+                <Text style={styles.signInWaiting}>{signIn.code ? words.enterCodeOnThePage : words.finishOnThePage}</Text>
+                {signIn.code ? (
+                  <Text selectable style={styles.code}>
+                    {signIn.code}
+                  </Text>
+                ) : null}
+                {signIn.code ? <PrimaryButton label={words.copyCode} onPress={() => void copyCode(signIn.code!)} /> : null}
+                <PrimaryButton label={words.openThePage} onPress={() => openSignInPage(signIn.url)} variant="secondary" />
+                <PrimaryButton label={words.cancelSignIn} onPress={cancelSignIn} variant="ghost" />
+              </View>
+            </Card>
+          ) : (
+            <StateBlock
+              action={{
+                label: signIn.state === "starting" ? words.startingTheSignIn : words.signInToGitHubOn(desktopName),
+                onPress: () => void startSignIn(),
+                busy: signIn.state === "starting",
+              }}
+              body={signInProblem ?? words.signInBody(desktopName)}
+              failed={signInProblem !== null}
+              title={signInProblem ? words.signInFailed : words.signInTitle}
+            />
+          )
+        ) : null}
+        {!busy && listing.state === "listed" && listing.broke ? (
+          <PrimaryButton
+            accessibilityLabel={`${words.moreFailed} ${words.tryAgain}`}
+            label={`${words.moreFailed} ${words.tryAgain}`}
+            onPress={() => void readPage(listing.pages + 1)}
+            variant="ghost"
+          />
         ) : null}
       </ScrollView>
       {parent.state === "loading" ? null : (
@@ -405,13 +479,16 @@ const createStyles = ({ colors }: Theme) =>
       backgroundColor: colors.toneAccent,
     },
     signIn: {
-      gap: space.xs,
-      paddingHorizontal: space["2xs"],
-      paddingTop: space.sm,
+      gap: space.md,
     },
-    link: {
+    code: {
       ...typography.body,
-      color: colors.accentPrimary,
+      fontFamily: monoFontFamily,
+      fontSize: 24,
+      lineHeight: 32,
+      letterSpacing: 2,
+      textAlign: "center",
+      color: colors.textPrimary,
     },
     signInWaiting: {
       ...typography.body,
@@ -422,7 +499,7 @@ const createStyles = ({ colors }: Theme) =>
       color: colors.textSubtle,
     },
     foot: {
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space["2xl"],
       paddingTop: space.md,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,

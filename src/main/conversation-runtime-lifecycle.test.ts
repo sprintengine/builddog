@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 import type { ConversationEvent, ConversationEventType } from '../shared/conversation-runtime'
+import type { MachineRouteReader } from './machine-route'
 import { ConversationRuntime } from './conversation-runtime'
 import { ConversationOutbox } from './conversation-outbox'
 import { conversationSummaryPhase } from '../shared/conversation/phase'
@@ -55,6 +56,7 @@ async function withRuntime(
     now?: () => number
     transcriptLimits?: { pageBytes: number }
     outbox?: (database: ReturnType<typeof testChatDatabase>) => ConversationOutbox
+    machineRoute?: MachineRouteReader
   } = {},
 ): Promise<void> {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-lifecycle-'))
@@ -68,6 +70,7 @@ async function withRuntime(
       getStatus: async () => ({ ok: false, message: 'unused' }),
     },
     ...(options.now ? { now: options.now } : {}),
+    ...(options.machineRoute ? { machineRoute: options.machineRoute } : {}),
     ...(options.transcriptLimits ? { transcriptLimits: options.transcriptLimits } : {}),
   })
   try {
@@ -251,6 +254,50 @@ test('the idle sweep leaves a chat whose background agent is still running', asy
       assert.deepEqual(provider.disposed, [sessionId])
     },
     { now: () => clock },
+  )
+})
+
+test('an agent at rest is started again when the network it last answered over is gone', async () => {
+  const provider = backgroundAgentProvider()
+  let network = 'home'
+  const machineRoute = {
+    current: async () => ({ address: network, interfaceName: 'en0' }),
+    lost: async (before: { address: string }) => before.address !== network,
+  }
+  await withRuntime(
+    [provider.adapter],
+    async ({ runtime, workspaceRoot }) => {
+      const started = await runtime.startSession({
+        workspaceRoot,
+        workspaceId: 'workspace',
+        agentId: 'agent',
+        providerId: 'agent-provider',
+        modelId: 'model',
+      })
+      assert.ok(started.ok)
+      const sessionId = started.session.sessionId
+      const send = async () => assert.ok((await runtime.sendTurn({ sessionId, message: 'go on' })).ok)
+      await send()
+      await send()
+      assert.deepEqual(provider.disposed, [], 'the network is the same')
+
+      provider.agent('running')
+      await until(() => backgroundAgents(runtime) === 1)
+      network = 'cafe'
+      await send()
+      assert.deepEqual(provider.disposed, [], 'an agent still working in it is not lost')
+      provider.agent('completed')
+      await until(() => !backgroundAgents(runtime))
+      await send()
+      assert.deepEqual(provider.disposed, [], 'it answered over the new network')
+
+      network = 'office'
+      await send()
+      assert.deepEqual(provider.disposed, [sessionId])
+      await send()
+      assert.deepEqual(provider.disposed, [sessionId], 'once for each change')
+    },
+    { machineRoute },
   )
 })
 

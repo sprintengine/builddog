@@ -16,7 +16,10 @@ import {
   SlidingMenuRow,
   Tooltip,
   type SlidingMenuPage,
+  EmptyState,
+  LoadingLine,
 } from '../../ui'
+import { followCloneInToast, type RunningClone } from './cloneToast'
 import { FolderTypeIcon, NoProjectGlyph } from '../../AppIcons'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../shared/projectless-chats'
 import type { ProjectColor } from '../../../utils/projectColor'
@@ -319,10 +322,14 @@ export function useCloneDraft() {
   // Still mounted? State writes after an unmount are no-ops in React 18, but
   // `onClose` into a host that already closed the popover is not.
   const mounted = React.useRef(true)
+  // The clone this page started, until it ends: closing the menu does not stop
+  // it, so a toast takes over saying how far it is.
+  const running = React.useRef<RunningClone | null>(null)
   React.useEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
+      if (running.current) followCloneInToast(running.current)
     }
   }, [])
 
@@ -340,6 +347,7 @@ export function useCloneDraft() {
     cloneError,
     setCloneError,
     mounted,
+    running,
   }
 }
 
@@ -388,6 +396,7 @@ export function CloneStep({
     cloneError,
     setCloneError,
     mounted,
+    running,
   } = draft
   const fieldId = React.useId()
 
@@ -422,17 +431,24 @@ export function CloneStep({
       setCloneError({ message: words.chooseWhereToCloneIt })
       return
     }
-    const id = nextCloneId()
-    setCloning({ id, progress: null, sources })
+    const asked = { url: source.url, parentDir, folderName: folderName.trim(), branch: branch || null }
+    const start = (): RunningClone => {
+      const id = nextCloneId()
+      return {
+        id,
+        name: asked.folderName,
+        sources,
+        ended: onClone({ ...asked, cloneId: id }),
+        again: start,
+        openExisting: onOpenExisting,
+      }
+    }
+    const clone = start()
+    running.current = clone
+    setCloning({ id: clone.id, progress: null, sources })
     setCloneError(null)
     try {
-      const cloned = await onClone({
-        url: source.url,
-        parentDir,
-        folderName: folderName.trim(),
-        branch: branch || null,
-        cloneId: id,
-      })
+      const cloned = await clone.ended
       if (!mounted.current) return
       if (!cloned.ok) {
         // A cancel is the person's own doing, not news; anything else is
@@ -444,6 +460,7 @@ export function CloneStep({
       }
       onDone()
     } finally {
+      running.current = null
       if (mounted.current) setCloning(null)
     }
   }
@@ -637,9 +654,11 @@ export function CloneStep({
             )
           })}
           {matches.length === 0 ? (
-            <p className="px-2.5 py-1.5 text-meta text-[color:var(--text-muted)]">
-              {github.loading ? words.loadingYourRepositories : words.noneOfYoursMatch}
-            </p>
+            github.loading ? (
+              <LoadingLine place="menu" label={words.loadingYourRepositories} />
+            ) : (
+              <EmptyState density="menu" title={words.noneOfYoursMatch} />
+            )
           ) : null}
         </div>
       ) : null}

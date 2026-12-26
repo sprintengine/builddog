@@ -17,7 +17,7 @@
 // Gallery ruling (owner, 2026-11-03). The catalogue's frame is a gallery
 // rather than a page of tabs and cards. It opened as a modal until the owner
 // ruled out pop-up windows (2026-12-03); it is a page in the main area now,
-// which the Extensions page's "Browse catalogue" opens:
+// which the Extensions page's "Browse plugins and skills" opens:
 //
 //   - the bar holds the page's name and the Plugins / Skills switch;
 //   - one search field across the page, and under it Installed and the
@@ -49,6 +49,7 @@ import {
   TabPanel,
   Tooltip,
   Badge,
+  Heading,
 } from '../../../../ui'
 import { ConnectorRowGalleryContext, ConnectorSectionHeading } from '../../../../panels/ConnectorsPanel/ConnectorRow'
 import { GlobalSurfaceShell } from '../../GlobalSurfaceShell'
@@ -294,10 +295,17 @@ export function CatalogueSurface<T>({
   const content = body ?? (paged ? pagedBody() : galleryBody())
 
   return (
-    <GlobalSurfaceShell ariaLabel={title} bar={{ title }} onBack={back.onBack} canGoBack={back.canGoBack}>
+    <GlobalSurfaceShell
+      ariaLabel={title}
+      // The page that Browse on the Extensions page opens, so the bar says so.
+      bar={{ title: copy.extensions.extensionsPage.extensions, crumb: title }}
+      onBack={back.onBack}
+      canGoBack={back.canGoBack}
+    >
       <ConnectorRowGalleryContext.Provider value={true}>
         <div className="flex h-full min-h-0 flex-col">
-          <div className="shrink-0 space-y-3 px-6 pb-3 pt-5">
+          {/* The width of the Extensions page, so that nothing jumps on the way here. */}
+          <div className="mx-auto w-full max-w-4xl shrink-0 space-y-3 px-6 pb-3 pt-5">
             <div className="flex items-center gap-2">
               {viewSwitch ? (
                 <SegmentedControl<CatalogueView>
@@ -358,9 +366,9 @@ export function CatalogueSurface<T>({
                     </svg>
                   </IconButton>
                 </Tooltip>
-                <h3 className="truncate text-title font-semibold tracking-tight text-[color:var(--text-strong)]">
+                <Heading step="page" className="truncate">
                   {openedSection.label}
-                </h3>
+                </Heading>
               </div>
             ) : tabs.length > 0 ? (
               <SourcePills
@@ -381,11 +389,13 @@ export function CatalogueSurface<T>({
               tabId={activeTabId}
               active
               ref={sized}
-              className="group/catalogue min-h-0 min-w-0 flex-1 overflow-y-auto px-6 pb-6 pt-2 contain-inline-size"
+              className="group/catalogue min-h-0 min-w-0 flex-1 overflow-y-auto pb-6 pt-2 contain-inline-size"
             >
-              {head && !openedSection ? <div className="mb-6">{head}</div> : null}
-              {notices ? <div className="mb-4 space-y-2">{notices}</div> : null}
-              {content}
+              <div className="mx-auto w-full max-w-4xl px-6">
+                {head && !openedSection ? <div className="mb-6">{head}</div> : null}
+                {notices ? <div className="mb-4 space-y-2">{notices}</div> : null}
+                {content}
+              </div>
             </TabPanel>
             {detail}
           </div>
@@ -631,7 +641,9 @@ export function CatalogueHead({
     <div className="flex items-center gap-4">
       {monogram}
       <div className="min-w-0 flex-1">
-        <h3 className="truncate text-title font-semibold tracking-tight text-[color:var(--text-strong)]">{name}</h3>
+        <Heading step="page" className="truncate">
+          {name}
+        </Heading>
         {stateLine ? <p className="mt-0.5 truncate text-body text-[color:var(--text-muted)]">{stateLine}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}

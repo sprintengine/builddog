@@ -10,6 +10,7 @@ import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
 import { AgentListRow, SubagentChatRow } from "./conversationParts";
 import { chatThreadCli } from "./launchLogic";
+import { ChatDesktopClock } from "./desktopClock";
 import { useLiveConversation, type LiveConversationKey } from "./liveConversation";
 import {
   directLanes,
@@ -93,7 +94,7 @@ export function ConversationAgentsScreen({
         <Card variant="list">{items.map(row)}</Card>
       </View>
     ) : null;
-  return (
+  const screen = (
     <Screen
       title={copy.phone.conversations.conversationAgentsScreen.subagents}
       subtitle={live ? <Text numberOfLines={1} style={styles.meta}>{live.effectiveThread.title}</Text> : undefined}
@@ -120,6 +121,7 @@ export function ConversationAgentsScreen({
       ) : null}
     </Screen>
   );
+  return <ChatDesktopClock chat={live}>{screen}</ChatDesktopClock>;
 }
 
 const createStyles = ({ colors }: Theme) =>

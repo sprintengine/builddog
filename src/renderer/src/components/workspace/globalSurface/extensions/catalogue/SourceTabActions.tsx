@@ -26,12 +26,14 @@ import {
 } from '../../../../../../../shared/skills'
 import { serversUnchangedDuringSync } from '../../../../../../../shared/mcp/server-from-scanned'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
+import { confirmAction } from '../../../../actions/confirmAction'
 import { OutlineButton, OverflowMenu } from '../../../../ui'
 import { skillSourceCommitsUrl } from '../skills/skillsSurfaceModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
 import { isGithubDotComPage } from '../../../../../../../shared/skill-repo'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 /**
  * Whether the overflow offers "Remove source" for this source.
@@ -121,7 +123,7 @@ export function useSourceSync({
         mcpServers: sent,
       })
       if (!result.ok) {
-        onSyncFailed(source, result.message)
+        onSyncFailed(source, plainReason(extensionsFailed.couldNotReadSource, result.message))
         return
       }
       // The servers this source installed, as the sync left them: fresh
@@ -147,13 +149,27 @@ export function useSourceSync({
         mcpMissing: mcp.missing.filter((id) => !stale.has(id)).length,
       })
     } catch (error) {
-      onSyncFailed(source, errorMessage(error))
+      onSyncFailed(source, plainReason(extensionsFailed.couldNotReadSource, error))
     } finally {
       setSyncingId(null)
     }
   }
 
   return { syncingId, run }
+}
+
+/** Asks before a source leaves the list. What was installed from it stays, and the question says so. */
+export function confirmRemoveSource(source: SkillSource): Promise<boolean> {
+  const words = copy.workspace.globalSurface.extensions.catalogue.sourceTabActions
+  const name = source.repo || source.name
+  return confirmAction({
+    title: words.removeSourceTitle(name),
+    body: words.removeSourceBody,
+    confirmLabel: words.removeSource,
+    pendingLabel: words.removing,
+    failed: words.couldNotRemoveSource(name),
+    act: () => agentSkillsApi.skillsRemoveSource({ sourceId: source.id }),
+  })
 }
 
 export function SourceTabActions({
@@ -183,22 +199,22 @@ export function SourceTabActions({
     try {
       onCheckReport(source, sourceUpdateCheckLine(await agentSkillsApi.skillsCheckSourceUpdates(), source.id))
     } catch (error) {
-      onFailed(source, errorMessage(error))
+      onFailed(source, plainReason(extensionsFailed.couldNotReadSource, error))
     }
   }
 
   const remove = async (): Promise<void> => {
-    const result = await agentSkillsApi.skillsRemoveSource({ sourceId: source.id })
-    if (!result.ok) {
-      onFailed(source, result.message)
-      return
-    }
-    onRemoved()
+    if (await confirmRemoveSource(source)) onRemoved()
   }
 
   return (
     <>
-      <OutlineButton size="sm" onClick={() => void sync.run(source)} disabled={syncing}>
+      <OutlineButton
+        size="sm"
+        onClick={() => void sync.run(source)}
+        busy={sync.syncingId === source.id}
+        disabled={syncing && sync.syncingId !== source.id}
+      >
         {sync.syncingId === source.id
           ? copy.workspace.globalSurface.extensions.catalogue.sourceTabActions.syncing
           : sourceHasUpdate(source)

@@ -37,6 +37,8 @@ const react = {
       own[i] = { deps, cleanup: run() };
     });
   },
+  createContext: (value) => ({ Provider: "Fragment", value }),
+  useContext: (context) => context.value,
   isValidElement: (value) => Boolean(value && value.type),
   Children: { toArray: (children) => [children].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false) },
 };
@@ -63,9 +65,17 @@ const stubs = {
 };
 const stubFor = (name) => {
   if (Object.hasOwn(stubs, name)) return stubs[name];
-  if (name.endsWith("/ThemeProvider")) return { useThemedStyles: () => styles };
+  if (name.endsWith("/ThemeProvider")) return { useThemedStyles: () => styles, useTheme: () => ({ colors: {} }) };
   if (name.endsWith("/FocusRing")) return { FocusRing: () => null, useFocusRing: () => ({ focused: false, focusProps: {} }) };
   if (name.endsWith("/KeyboardRoom")) return { KeyboardRoom: "View", useFootInset: () => 0 };
+  // The sheet's own motion and drag have their own tests; here it is the card's Modal, open or not.
+  if (name.endsWith("/BottomSheet"))
+    return {
+      useInSheet: () => false,
+      BottomSheet: ({ visible, title, onClose, onBack, children }) =>
+        jsx("Modal", { visible, onRequestClose: onBack ?? onClose, children: [jsx("Text", { children: title }, "title"), children] }),
+    };
+  if (name.endsWith("/WorkingMark")) return { WorkingMark: () => null };
   if (name.endsWith("/motion")) return { useReducedMotion: () => true };
   if (name.endsWith("/glyphs")) return { CheckIcon: () => null, ChevronIcon: () => null, iconSize: {} };
   if (name.endsWith("/Popout")) return { useInPopout: () => false };
@@ -137,7 +147,12 @@ async function draw(t, state, over = {}) {
   const find = (label) => controls().find((node) => node.props.accessibilityLabel === label);
   return {
     asked,
-    words: () => nodes.filter((node) => "text" in node).map((node) => node.text),
+    // What the card says under its heading, which every state has.
+    words: () => {
+      const [heading, ...said] = nodes.filter((node) => "text" in node).map((node) => node.text);
+      if (heading !== undefined) assert.equal(heading, "Shared settings");
+      return said;
+    },
     labels: () => controls().map((node) => node.props.accessibilityLabel),
     find,
     sheet: () => nodes.find((node) => node.type === "Modal"),

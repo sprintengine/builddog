@@ -544,6 +544,7 @@ test('extensionsCatalogue', async () => {
     root = createRoot(container as unknown as Element)
     const { useWorkspaceStore } = await import('../../../../../store/workspaceStore')
     const { default: ExtensionsGlobalSurface } = await import('../ExtensionsGlobalSurface')
+    const { ConfirmActionHost } = await import('../../../../actions/confirmAction')
     const { dispatchExtensionsSurfaceTarget, consumePendingExtensionsSurfaceTarget } =
       await import('../extensionsSurfaceTarget')
 
@@ -563,7 +564,7 @@ test('extensionsCatalogue', async () => {
     // ── The three views are one page ────────────────────────────────────────────
 
     await run('Plugins names itself on the chrome row and its search reads every source', () => {
-      assert.equal(title(), 'Plugins')
+      assert.equal(title(), 'Extensions›Plugins')
       const search = container.querySelector('input[type="search"]')
       assert.ok(search, 'the search field is in the bar, beside the name')
       assert.equal(
@@ -739,13 +740,13 @@ test('extensionsCatalogue', async () => {
       const toggle = container.querySelector('p[role="status"] button[aria-expanded]') as HTMLButtonElement | null
       assert.ok(toggle, 'the causes sit behind a disclosure')
       assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'closed until asked')
-      const details = document.getElementById(toggle.getAttribute('aria-controls') ?? '')
-      assert.ok(details?.hasAttribute('hidden'), 'and the details are hidden with it')
+      const details = () => document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+      assert.equal(details(), null, 'and the details are not drawn until then')
       await act(async () => {
         toggle.click()
       })
       assert.equal(toggle.getAttribute('aria-expanded'), 'true')
-      assert.equal(details?.hasAttribute('hidden'), false)
+      assert.ok(details())
       assert.ok(
         text().includes('1 is left for later syncs. Without a GitHub token, each sync reads about 20 repositories.'),
         'the one a later scan will read says what holds it back',
@@ -802,6 +803,9 @@ test('extensionsCatalogue', async () => {
         tabNamed('acme/hub')?.click()
       })
       await settle()
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('p[role="status"] button[aria-expanded]')?.click()
+      })
       assert.ok(
         text().includes('Without a GitHub token, each sync reads about 20 repositories.'),
         'the advice survives a status call that threw',
@@ -867,7 +871,7 @@ test('extensionsCatalogue', async () => {
     await openView('skills')
 
     await run('Skills is the same page, and its tab row is the same tab row', () => {
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.deepEqual(tabNames(), ['Installed', 'BuildDog', 'acme/skills', 'acme/hub'])
       assert.ok(container.querySelector('button[aria-label="Add source"]'), 'the plus is here too')
     })
@@ -937,7 +941,7 @@ test('extensionsCatalogue', async () => {
     // ── Agent CLIs left the door ────────────────────────────────────────────────
 
     await run('a link that still names the retired Agent CLIs view does not move the door', async () => {
-      // Settings ▸ Agents lists the CLIs now (owner ruling 2026-09-25). A stale
+      // Settings › Agents lists the CLIs now (owner ruling 2026-09-25). A stale
       // target is ignored rather than landing on a view that is not there.
       const before = title()
       consumePendingExtensionsSurfaceTarget()
@@ -1026,7 +1030,7 @@ test('extensionsCatalogue', async () => {
 
     await run('and a switch between Plugins and Skills', async () => {
       await openView('skills')
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.equal(searchInput().value, 'read one')
       assert.ok(text().includes('Nothing matches “read one”'), 'the Skills view searched every source for it')
       assert.ok(text().includes('Searched all 3 sources'))
@@ -1095,7 +1099,7 @@ test('extensionsCatalogue', async () => {
         dispatchExtensionsSurfaceTarget({ view: 'plugins', sourceId: HUB_SOURCE.id, pluginId: 'read-one' })
       })
       await settle()
-      assert.equal(title(), 'Plugins')
+      assert.equal(title(), 'Extensions›Plugins')
       assert.equal(tabNamed('acme/hub')?.getAttribute('aria-selected'), 'true')
       assert.equal(searchInput().value, '', 'a link that names a place clears the search standing in front of it')
       assert.equal(dialog()?.querySelector('#plugin-detail-title')?.textContent, 'Read one')
@@ -1130,7 +1134,7 @@ test('extensionsCatalogue', async () => {
         dispatchExtensionsSurfaceTarget({ view: 'skills', sourceId: 'github:gone/gone', skillId: 'skills/x' })
       })
       await settle()
-      assert.equal(title(), 'Skills')
+      assert.equal(title(), 'Extensions›Skills')
       assert.equal(dialog(), null)
       assert.ok(text().includes('isn’t in your list any more'))
       assert.ok(
@@ -1195,15 +1199,68 @@ test('extensionsCatalogue', async () => {
     })
 
     await run('a removed skill is reported on the source it was opened from, and not as a warning', async () => {
-      api.skillsUninstall = async () => ({ ok: true })
       await openSkill('skills/engineering/skill-0')
+      let removals = 0
+      api.skillsUninstall = async () => {
+        removals += 1
+        return { ok: true }
+      }
+      // Asked first, in a dialog over the page, and nothing is removed until the yes.
+      const host = createRoot(container.appendChild(dom.window.document.createElement('div')) as unknown as Element)
+      await act(async () => host.render(React.createElement(ConfirmActionHost)))
+      const question = (): Element =>
+        [...dom.window.document.querySelectorAll('[role="dialog"]')].find((each) =>
+          each.textContent?.includes('Remove skill-0?'),
+        )!
       await press(buttonNamed('Remove', dialog()!))
+      assert.ok(question())
+      await press(buttonNamed('Cancel', question()))
+      assert.equal(removals, 0)
+      await press(buttonNamed('Remove', dialog()!))
+      await press(buttonNamed('Remove', question()))
+      assert.equal(removals, 1)
+      await act(async () => host.unmount())
       await closeDialog()
       assert.ok(text().includes('skill-0 removed.'))
       await press(tabNamed('acme/hub')!)
       assert.equal(text().includes('skill-0 removed.'), false, 'another source’s tab does not carry it')
       delete api.skillsUninstall
       api.workspaceSkillsList = async () => ({ ok: true, skills: [] })
+    })
+
+    await run('Cancel while a repository is read adds nothing, and one that was there already stays', async () => {
+      const landed: Array<(answer: unknown) => void> = []
+      const taken: string[] = []
+      api.skillsAddSource = () => new Promise((resolve) => landed.push(resolve))
+      api.skillsRemoveSource = async ({ sourceId }: { sourceId: string }) => {
+        taken.push(sourceId)
+        return { ok: true }
+      }
+      const readAndCancel = async (repo: string, id: string, created: boolean): Promise<void> => {
+        await press(container.querySelector('button[aria-label="Add source"]') as HTMLElement)
+        await press(buttonNamed('Add skill source from GitHub…'))
+        const field = dialog()?.querySelector('input') as HTMLInputElement
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')?.set?.call(field, repo)
+          field.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+        })
+        await press(buttonNamed('Add', dialog()!))
+        await press(buttonNamed('Cancel', dialog()!))
+        await act(async () =>
+          landed.pop()!({ ok: true, source: { ...ACME_SOURCE, id, repo }, scan: ACME_SCAN, created }),
+        )
+        await settle()
+      }
+      const open = tabNames()
+      await readAndCancel('acme/new-one', 'github:acme/new-one', true)
+      assert.deepEqual(taken, ['github:acme/new-one'], 'what the read added is taken out again')
+      await readAndCancel('acme/skills', ACME_SOURCE.id, false)
+      // Added in another way while this read ran, under an address that reads differently.
+      await readAndCancel('https://github.com/acme/later', 'github:acme/later', false)
+      assert.deepEqual(taken, ['github:acme/new-one'], 'a source that was in the list is left there')
+      assert.deepEqual(tabNames(), open)
+      delete api.skillsAddSource
+      delete api.skillsRemoveSource
     })
 
     await run('a repository added again shows the scan it just got, not the one it had', async () => {
@@ -1259,6 +1316,51 @@ test('extensionsCatalogue', async () => {
       await settle()
       assert.ok(buttonNamed('Remove plugin', dialog()!), 'it can be removed')
       await closeDialog()
+    })
+
+    await run('an install that fails after its dialog was closed is said over the list', async () => {
+      let answer: (value: unknown) => void = () => {}
+      const { components } = HUB_SCAN.plugins![0]!
+      components.mcpServers = [
+        {
+          id: 'one',
+          name: 'one',
+          description: '',
+          transport: 'http',
+          command: '',
+          args: [],
+          url: 'https://mcp.example.com',
+          env: {},
+          envVarNames: [],
+          headers: {},
+          declaredIn: '.mcp.json',
+          declaredBy: 'read-one',
+        },
+      ]
+      api.skillsInstallPlugin = () => new Promise((resolve) => (answer = resolve))
+      api.skillsListInstalledPlugins = async () => ({ ok: true, plugins: [] })
+      await act(async () => root.render(React.createElement(ExtensionsGlobalSurface, { key: 'closed-early' })))
+      const open = async (): Promise<void> => {
+        await act(async () =>
+          dispatchExtensionsSurfaceTarget({ view: 'plugins', sourceId: HUB_SOURCE.id, pluginId: 'read-one' }),
+        )
+        await settle()
+        await press(buttonNamed('Install plugin', dialog()!))
+      }
+      await open()
+      await act(async () => answer({ ok: false, message: 'The disk is full.' }))
+      await settle()
+      assert.ok(dialog()?.textContent?.includes('The disk is full.'))
+      assert.equal(text().includes('The disk is full.'), false, 'said once, in the dialog')
+      await closeDialog()
+      await open()
+      await closeDialog()
+      await act(async () => answer({ ok: false, message: 'The disk is full.' }))
+      await settle()
+      assert.equal(dialog(), null)
+      assert.ok(text().includes('The disk is full.'))
+      delete api.skillsInstallPlugin
+      components.mcpServers = []
     })
 
     await act(async () => {
@@ -1321,7 +1423,10 @@ test('extensionsCatalogue', async () => {
       })
       await settle()
       assert.ok(scanCalls.includes(LATE_SOURCE.id), 'selecting the tab is what starts the read')
-      assert.ok(lateText().includes('Reading late/plugins…'), 'the tab says it is reading')
+      assert.ok(
+        lateContainer.querySelector('[role="status"][aria-label="Reading late/plugins…"]') !== null,
+        'the tab says it is reading',
+      )
       assert.equal(dialog(), null, 'nothing has opened yet')
       assert.equal(lateText().includes('can’t be opened'), false, 'and nothing has been declared missing')
     })

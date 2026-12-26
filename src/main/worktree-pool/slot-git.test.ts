@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { GitCommandResult } from '../git'
-import { fetchBase, parallelCheckoutConfig, type SlotGitRunner } from './slot-git'
+import { defaultCheckoutWorkers, fetchBase, parallelCheckoutConfig, type SlotGitRunner } from './slot-git'
 
 /** A git that answers `config --get checkout.workers` with `answer`, recording every call. */
 function fakeGit(answer: GitCommandResult): { run: SlotGitRunner; calls: string[][] } {
@@ -16,10 +16,20 @@ function fakeGit(answer: GitCommandResult): { run: SlotGitRunner; calls: string[
 
 const UNSET: GitCommandResult = { ok: false, stdout: '', stderr: '', message: 'Git command failed.' }
 
-test('a repository with no checkout.workers checks out on one worker per core', async () => {
+test('a repository with no checkout.workers checks out on the machine’s own number of workers', async () => {
   const git = fakeGit(UNSET)
-  assert.deepEqual(await parallelCheckoutConfig(git.run, '/Users/dev/unset'), ['-c', 'checkout.workers=0'])
+  assert.deepEqual(await parallelCheckoutConfig(git.run, '/Users/dev/unset'), [
+    '-c',
+    `checkout.workers=${defaultCheckoutWorkers()}`,
+  ])
   assert.deepEqual(git.calls, [['config', '--get', 'checkout.workers']])
+})
+
+test('a checkout uses one worker per core, and on macOS no more than six', () => {
+  assert.equal(defaultCheckoutWorkers('linux', 16), '0')
+  assert.equal(defaultCheckoutWorkers('win32', 16), '0')
+  assert.equal(defaultCheckoutWorkers('darwin', 4), '4')
+  assert.equal(defaultCheckoutWorkers('darwin', 16), '6')
 })
 
 test('a checkout.workers the person set is passed through', async () => {
@@ -41,7 +51,10 @@ test('checkout.workers is read once per repository', async () => {
 
 test('a read of checkout.workers that failed is tried again next time', async () => {
   const git = fakeGit({ ok: false, stdout: '', stderr: 'fatal: bad config line 3', message: 'fatal' })
-  assert.deepEqual(await parallelCheckoutConfig(git.run, '/Users/dev/broken'), ['-c', 'checkout.workers=0'])
+  assert.deepEqual(await parallelCheckoutConfig(git.run, '/Users/dev/broken'), [
+    '-c',
+    `checkout.workers=${defaultCheckoutWorkers()}`,
+  ])
   await parallelCheckoutConfig(git.run, '/Users/dev/broken')
   assert.equal(git.calls.length, 2)
 })

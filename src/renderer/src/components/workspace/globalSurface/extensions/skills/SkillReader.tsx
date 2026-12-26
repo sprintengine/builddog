@@ -20,7 +20,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 
 import type { ScannedSkill, SkillFileRef, SkillSource } from '../../../../../../../shared/skills'
-import { GhostButton, InlineNotice, RowButton, ScrollArea, Spinner, Tooltip } from '../../../../ui'
+import { GhostButton, InlineNotice, RowButton, ScrollArea, Tooltip, LoadingLine } from '../../../../ui'
 import { renderMarkdown, type MarkdownLinkResolver } from '../../../../../utils/markdown'
 import {
   defaultSkillFilePath,
@@ -31,9 +31,10 @@ import {
   resolveSkillLink,
   stripSkillFrontmatter,
 } from './skillsSurfaceModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { copy } from '../../../../../../../shared/copy'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 type SkillFileRead = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; content: string }
 
@@ -71,16 +72,21 @@ export function SkillReader({
     if (pane) pane.scrollTop = 0
   }, [activePath])
 
+  // A list of one file has nothing to choose, so the file takes the whole dialog.
+  const railShown = Boolean(rail) || files.length > 1
+
   // Both columns are ScrollAreas: the dialog around them draws no rule under
   // its header or above its footer, so each column marks its own scroll edges
   // with a fade, and only while something is hidden past them.
   return (
-    <div className="grid h-full min-h-0 min-w-0 grid-cols-[280px_minmax(0,1fr)]">
-      <ScrollArea className="flex flex-col gap-5 border-r border-[color:var(--border-subtle)] py-5 pl-6 pr-5">
-        {rail}
-        <SkillFileList files={files} activePath={active?.path ?? ''} onOpen={setActivePath} />
-      </ScrollArea>
-      <ScrollArea ref={documentPane} className="min-w-0 px-8 py-5">
+    <div className={`grid h-full min-h-0 min-w-0 ${railShown ? 'grid-cols-[280px_minmax(0,1fr)]' : ''}`}>
+      {railShown ? (
+        <ScrollArea className="flex flex-col gap-5 border-r border-[color:var(--border-subtle)] py-5 pl-6 pr-5">
+          {rail}
+          <SkillFileList files={files} activePath={active?.path ?? ''} onOpen={setActivePath} />
+        </ScrollArea>
+      ) : null}
+      <ScrollArea ref={documentPane} className={`min-w-0 py-5 ${railShown ? 'px-8' : 'px-6'}`}>
         <div className="max-w-[74ch] min-w-0">
           {!active ? (
             <p className="text-body text-[color:var(--text-subtle)]">
@@ -131,7 +137,7 @@ function SkillFileList({
                   </span>
                   {file.isEntry ? (
                     <span className="shrink-0 text-meta text-[color:var(--text-subtle)]">
-                      {copy.workspace.globalSurface.extensions.skills.skillReader.entry}
+                      {copy.workspace.globalSurface.extensions.skills.skillReader.startsHere}
                     </span>
                   ) : null}
                   {/* A size is drawn only when one is known. A repository read
@@ -186,12 +192,7 @@ export function SkillDocument({
   )
 
   if (read.status === 'loading') {
-    return (
-      <div className="flex items-center gap-2 py-6 text-body text-[color:var(--text-muted)]">
-        <Spinner size={14} />
-        {copy.workspace.globalSurface.extensions.skills.skillReader.reading(file.path)}
-      </div>
-    )
+    return <LoadingLine label={copy.workspace.globalSurface.extensions.skills.skillReader.reading(file.path)} />
   }
 
   if (read.status === 'error') {
@@ -263,7 +264,7 @@ function useSkillFile(
       .then((result) => {
         if (cancelled) return
         if (!result.ok) {
-          setRead({ status: 'error', message: result.message })
+          setRead({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSkill, result.message) })
           return
         }
         cache.current.set(key, result.content)
@@ -271,7 +272,7 @@ function useSkillFile(
       })
       .catch((error: unknown) => {
         if (cancelled) return
-        setRead({ status: 'error', message: errorMessage(error) })
+        setRead({ status: 'error', message: plainReason(extensionsFailed.couldNotReadSkill, error) })
       })
     return () => {
       cancelled = true

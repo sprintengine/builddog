@@ -9,6 +9,7 @@ import {
   type ConversationUsageLimitSnapshot,
 } from "../../../packages/conversation-protocol/src/public";
 import { quoteToken } from "../../../src/shared/chat-quotes";
+import { holdsEveryWord } from "../../../src/shared/text-search";
 import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 
 // The conversation the screenshot harness opens. EXPO_PUBLIC_VERIFY_CONVERSATION
@@ -19,6 +20,11 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 //          a queued message floating over the transcript
 //   idle   the same chat settled, its prompt cache about to go cold
 //   plan   a turn waiting on a permission, a question and a plan
+//   uploads  the settled chat, whose desktop takes no picture (the first is
+//          refused, the next never gets past 62%) and whose phone has no
+//          camera to give
+//   offline  the settled chat, whose desktop has gone
+//   plan-refused  the plan's chat, whose desktop refuses every answer
 //   queued-failed  the turn at work, with a message the desktop held from an
 //          earlier turn that the chat refused when its turn came
 //
@@ -71,7 +77,11 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 // as the desktop does. Opened and left, the green row's chat can be marked
 // unread from its row's long press or its More menu, and opened again on the
 // "New" divider above its second turn.
-const scenario = process.env.EXPO_PUBLIC_VERIFY_CONVERSATION;
+/** The one message that the fixture desktop refuses, for the screen that shows one not sent. */
+const REFUSED_WORDS = "Try the pairing tests once more";
+const asked = process.env.EXPO_PUBLIC_VERIFY_CONVERSATION;
+const scenario =
+  asked === "uploads" || asked === "offline" ? "idle" : asked === "plan-refused" ? "plan" : asked;
 const launchedAt = Date.now();
 const at = (agoMs: number) => launchedAt - agoMs;
 const seconds = 1000;
@@ -354,6 +364,12 @@ export const fakeLifecycleApi: ChatLifecycleApi = {
     if (until === null) snoozedUntil.delete(workspaceId);
     else snoozedUntil.set(workspaceId, until);
     return { ok: true, data: { workspaceId, snoozedUntil: until } };
+  },
+  async searchChats(query) {
+    const text = "Swap the mark on the pinned row: I think the giraffe icon reads better than the arrow.";
+    const hits = holdsEveryWord(text, query) ? [{ agentId: "agent-docs", seq: 3, snippet: text, from: "person" as const }] : [];
+    const chats = hits.length ? [{ workspaceId: "ws-docs", chatTitle: "Docs", hits, count: hits.length }] : [];
+    return { ok: true, data: { chats, truncated: false } };
   },
   async move(workspaceId, folder) {
     return { ok: true, data: { workspaceId, folderPath: folder, project: folder } };
@@ -1277,6 +1293,7 @@ export const fakeConversationsApi: ConversationApi = {
       });
       handlers.onFrame({ type: "synchronized", seq: sequence });
       handlers.onState("live");
+      if (asked === "offline") setTimeout(() => handlers.onState("offline"), 50);
       tellHeld();
       // The main chat's subagents and its plan's usage, to a stream that asks.
       if (key.agentId === verifyConversation.agentId)
@@ -1351,6 +1368,10 @@ export const fakeConversationsApi: ConversationApi = {
       command(command, suppliedId?: string) {
         const commandId = suppliedId ?? `fixture-command-${++counter}`;
         queueMicrotask(() => {
+          if (asked === "plan-refused" && (command.kind === "resolvePlan" || command.kind === "resolveApproval")) {
+            handlers.onFrame({ type: "commandResult", commandId, ok: false, message: "The agent stopped before it got your answer. Send it a message to carry on." });
+            return;
+          }
           if (command.kind === "resolveApproval" || command.kind === "answerQuestion" || command.kind === "resolvePlan") {
             publish(
               event("approval_resolved", {
@@ -1410,6 +1431,9 @@ export const fakeConversationsApi: ConversationApi = {
             tellHeld();
             if (sent)
               publish(event("user_message", { turnId: "turn-one", text: sent.text, commandId }, 0, owner));
+          } else if (command.kind === "send" && command.message === REFUSED_WORDS) {
+            handlers.onFrame({ type: "commandResult", commandId, ok: false, message: "The chat’s agent didn’t start. Try again in a moment." });
+            return;
           } else if (command.kind === "send" && command.steer && chat.turnOpen) {
             publish(event("user_message", { turnId: "turn-one", text: command.message, commandId }, 0, owner));
           } else if (command.kind === "send" && command.queue) {
@@ -1452,12 +1476,18 @@ export const fakeConversationsApi: ConversationApi = {
       },
     };
   },
-  async uploadImage() {
+  async uploadImage(file, onProgress) {
+    if (asked === "uploads") {
+      if (file.name.includes("notes")) throw new Error("The connection dropped.");
+      onProgress?.(0.62);
+      return new Promise(() => {});
+    }
     return "fixture-upload";
   },
   async uploadFile() {
     return "fixture-file-upload";
   },
+  discardUploads() {},
   async picture() {
     return { ok: true, uri: fixturePicture };
   },

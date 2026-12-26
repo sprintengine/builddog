@@ -333,14 +333,14 @@ export async function worldOf(ui) {
 /**
  * Starts a second app on a fresh profile that is past first-run setup and has
  * no chats, and returns its window at the main window's size once it shows
- * `heading`. `plant` puts files in its world before it starts, and
- * `closeFreshApps` ends it.
+ * `heading`. With `firstRun` it starts in first-run setup instead. `plant` puts
+ * files in its world before it starts, and `closeFreshApps` ends it.
  */
-export async function openFreshApp(ui, { name, plant, heading }) {
+export async function openFreshApp(ui, { name, plant, heading, firstRun = false }) {
   const { root, work } = await worldOf(ui)
   const at = join(dirname(work), name)
   rmSync(at, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
-  const world = prepareWorld(root, at)
+  const world = prepareWorld(root, at, { firstRun })
   await plant({ ...world, bin: join(at, 'bin') })
   const { app, page } = await launchApp(root, world)
   APP_OF.set(page, app)
@@ -371,8 +371,8 @@ export async function setStandIn(ui, name, there) {
   if (there && !existsSync(link)) symlinkSync(resolve(HERE, '../../tests/docker/bin/opencode'), link)
   if (!there) rmSync(link, { force: true })
   await ui.settings('agents')
-  await ui.click(/^Re-check every CLI/)
-  const missing = ui.page.getByText(`Couldn’t find ${name} on PATH`).first()
+  await ui.click(/^Check every CLI/)
+  const missing = ui.page.getByText(`Couldn’t find ${name}`).first()
   await missing.waitFor({ state: there ? 'hidden' : 'visible', timeout: STEP_MS })
 }
 

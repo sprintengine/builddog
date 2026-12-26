@@ -21,6 +21,8 @@ import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { copy } from '../shared/copy'
 import { spellcheckAllowed } from './spellcheck-policy'
 import { installAppWindowContextMenu } from './app-window-context-menu'
+import { askToLoseUnsavedFiles } from './quit-confirmation-electron'
+import { guardUnsavedFiles, mayCloseWindow } from './unsaved-files'
 import { isFittedToFirstRunSetup } from './first-run-setup-window'
 import { reloadWhenRendererGone } from './renderer-gone'
 import {
@@ -196,6 +198,7 @@ function prepareAppWindow(win: BrowserWindow): void {
   // bootstrap and policy keep the constructors out of reach.)
   win.webContents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   installAppWindowContextMenu(win)
+  guardUnsavedFiles(win, { quitting: () => appQuitInProgress, ask: askToLoseUnsavedFiles })
   guardPrivilegedWindow(win.webContents, appDocument(), (url) => shell.openExternal(url))
 }
 
@@ -360,7 +363,11 @@ export function createMainWindow({
   win.on('close', (event) => {
     if (windowId === 'primary' || appQuitInProgress || forceCloseWindowIds.has(win)) return
     event.preventDefault()
-    win.webContents.send('window:close-requested')
+    // Asked first: on this message the page gives its chats to the main window,
+    // and a window that then stayed open would have none.
+    void mayCloseWindow(win).then((close) => {
+      if (close && !win.isDestroyed()) win.webContents.send('window:close-requested')
+    })
   })
 
   if (diagnosticsEnabled) {
@@ -546,7 +553,8 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
   const safeBounds = normalizeWindowBounds(bounds)
   const win = new BrowserWindow({
     title: AUX_WINDOW_TITLES[kind],
-    width: safeBounds?.width ?? 1100,
+    // Wide enough for a diff's file list and its two sides beside it.
+    width: safeBounds?.width ?? 1280,
     height: safeBounds?.height ?? 720,
     ...(safeBounds ? { x: safeBounds.x, y: safeBounds.y } : {}),
     minWidth: 700,

@@ -4,8 +4,14 @@ import { MenuOption, Popover } from '../../../ui'
 import { ScheduleGlyph } from '../../../AppIcons'
 import { describeCronSchedule, parseCronSchedule } from '../../../../../../shared/cron'
 import { scheduleSuggestionsFor, type ScheduleSuggestion } from '../../../../../../shared/schedule-phrases'
+import { readSchedule } from './SchedulePicker'
 import { readRecentSchedules } from './recentSchedules'
 import { copy } from '../../../../../../shared/copy'
+
+function firstRunWords(cron: string): string {
+  const read = readSchedule(cron, Intl.DateTimeFormat().resolvedOptions().timeZone, Date.now())
+  return read.ok ? copy.workspace.agentComposer.schedule.scheduleSlashPicker.next(read.next[0] ?? '') : ''
+}
 
 export type ScheduleSlashPickerHandle = {
   /** Move the highlight; false when there is nothing to move through. */
@@ -63,7 +69,7 @@ export const ScheduleSlashPicker = React.forwardRef<
           if (!open) onDismiss()
         }}
         ariaLabel={copy.workspace.agentComposer.schedule.scheduleSlashPicker.scheduleThisAgent}
-        popupRole="menu"
+        popupRole="listbox"
         placement="top-start"
         material="glass"
         className="w-full"
@@ -87,7 +93,7 @@ export const ScheduleSlashPicker = React.forwardRef<
               {options.map((option, index) => (
                 <MenuOption
                   key={option.cron}
-                  role="menuitemradio"
+                  role="option"
                   selected={index === clamped}
                   tabIndex={-1}
                   onMouseEnter={() => setActive(index)}
@@ -102,7 +108,10 @@ export const ScheduleSlashPicker = React.forwardRef<
                     />
                   }
                   trailing={
-                    <span className="shrink-0 font-mono text-micro text-[color:var(--text-subtle)]">{option.cron}</span>
+                    // When it would first run, which is what shows that the words were read right.
+                    <span className="shrink-0 text-micro tabular-nums text-[color:var(--text-subtle)]">
+                      {firstRunWords(option.cron)}
+                    </span>
                   }
                 >
                   {option.words}

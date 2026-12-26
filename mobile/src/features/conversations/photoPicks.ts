@@ -64,32 +64,3 @@ export function readPickedImages(
   }
   return { images: kept, problem: problems.length ? problems.join(" ") : null };
 }
-
-/**
- * Uploads each picture in turn, handing each to `added` the moment it is on
- * the desktop, so a failure part way keeps those already sent in the tray.
- * Answers why any did not go, or null when all did.
- */
-export async function uploadEach<Picked extends { name: string }, Uploaded>(
-  images: readonly Picked[],
-  upload: (image: Picked) => Promise<Uploaded>,
-  added: (uploaded: Uploaded) => void,
-): Promise<string | null> {
-  const failures: { name: string; reason: string }[] = [];
-  for (const image of images) {
-    try {
-      added(await upload(image));
-    } catch (error) {
-      failures.push({
-        name: image.name,
-        reason: error instanceof Error && error.message ? error.message : copy.phone.conversations.photoPicks.imageUploadFailed,
-      });
-    }
-  }
-  if (!failures.length) return null;
-  if (images.length === 1) return failures[0].reason;
-  const reasons = [...new Set(failures.map((failure) => failure.reason))].join(" ");
-  return failures.length === images.length
-    ? copy.phone.conversations.photoPicks.noneOfThePhotosUploaded(images.length, reasons)
-    : copy.phone.conversations.photoPicks.didNotUpload(failures.map((failure) => failure.name).join(", "), reasons);
-}

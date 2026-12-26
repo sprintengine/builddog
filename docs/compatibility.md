@@ -957,7 +957,9 @@ id — around the conversation contract, which it depends on and re-exports rath
 than copies: a stream's frames are the conversation lane's own server frames,
 and a command's params are read by the lane's own validator.
 
-`STUDIO_PROTOCOL_VERSION` is 1, and a peer on any other version is refused;
+`STUDIO_PROTOCOL_VERSION` is 2 (since 2026-12-26, when an install method that
+cannot run began to say what it `needs`, and a git branch's `ahead` to count the
+commits that no remote has), and a peer on any other version is refused;
 `checkStudioProtocolVersion` refuses it at the
 handshake, naming both numbers, and the server answers that refusal as `bye {
 code: 'unsupported_protocol_version' }`, or, to a client that asked to be kept,
@@ -971,8 +973,7 @@ unchanged. A client reads what a chat may offer off the welcome alone
 offered where the BuildDog serves the method behind it and the grant reaches
 that method, never by `grant.owner`, and a chat on the client's own machine is
 read the same way as any other. A method or topic that machines may differ in
-serving is a capability. Client tools are one such capability within version
-1: `client-tools` adds the `tools.*` methods and stream, the server frames
+serving is a capability. Client tools are one such capability: `client-tools` adds the `tools.*` methods and stream, the server frames
 `call` and `cancel`, and the client frames `reply` and `progress`. A BuildDog
 sends `call` only to a connection that offered a toolset, and the SDK sends
 `reply` only to a BuildDog that advertised the capability, so neither end is
@@ -1140,7 +1141,7 @@ pieces. An owner's connection other than the app's own window is never sent a
 session's `lastPrompt` or its launch record's MCP settings. `agent-runtimes` and
 `agent-settings` (2026-11-12) add the agent CLIs and the launch settings.
 `agent-runtimes` is `cliRuntimes.detect`, `.installMethods`, `.install`,
-`.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
+`.cancelInstall` (which stops a running install), `.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
 machine) and `cliRuntimes.updateAllProgress`, and `cliVersions.advisories` and
 `.setEnabled` with `cliVersions.changed`. It is also the catalogue that a
 window's pickers list (`cliPlugins.list`, `.availability`, `.launchPreview`),
@@ -1170,7 +1171,9 @@ can run is `providers:read`; a title or a commit message is
 only inside the folders the BuildDog knows. An older BuildDog may
 still mark a chat with `dog` in `workspaces.list` and advertise `dog` and
 `dog-mark`. Nothing reads them since 2026-12-24, when the orchestrator that they
-stood for was removed. An update's answer (`cliRuntimes.update`)
+stood for was removed. An install's answer that failed carries a
+`problem` from a closed list (`CLI_INSTALL_PROBLEMS`), and one that a person
+stopped says `cancelled`. An update's answer (`cliRuntimes.update`)
 carries optional members since 2026-11-29: `outcome` (`updated`, `up_to_date`,
 `unchanged`, `manual`, `failed`), the `command` that ran, the `manualCommand` to
 run by hand, and `previousVersion` and `latestVersion`. An advisory's
@@ -1390,7 +1393,9 @@ pairing that holds `machine:operate` reaches them, as only it reaches the
 desktop's terminals. `git` (2026-11-13) is git on a BuildDog's machine, by the repository's
 folder: the reads under `files:read` with the `git.checkoutChanged` and
 `git.changelistsChanged` streams; staging, commits, resolved conflicts, stashing
-and changelists under `files:write`. What moves a branch, rewrites history or
+and changelists under `files:write`. A push, fetch or pull may carry an
+`actionId`, and `git.stopAction` (2026-12-26) ends the one it names; `git.workingChats` (an owner's) names the chats at work in
+a checkout, which a branch switch and a pull are confirmed against. What moves a branch, rewrites history or
 discards work, reaches a remote, touches the agents' worktrees, or uses the
 GitHub account BuildDog holds (`github.*`) is an owner's as well. The machine's
 version-control CLIs are `versionControl.*` under `providers:read`. A client
@@ -1423,7 +1428,7 @@ open to hear it. It is the one way any machine's chat opens in a window: another
 machine's chat opens at its address, with no record here, and this Studio's own
 chat opens only while its record is here (`no_chat_record` otherwise). It
 refuses an open into a window it does not know (`unknown_window`), unless the
-open says it makes that window (`newWindow`, Move to New Window).
+open says it makes that window (`newWindow`, Move to new window).
 `chat_view.close {chat}` takes a view out of its window and the registry
 (`chat_view.closed`); a window does it when it has deleted another machine's
 chat there (or that machine said it was gone already). No signal tells a desktop

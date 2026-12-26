@@ -83,9 +83,9 @@ async function paneElsewhere() {
   const listener = createStudioWindowListener({
     attach: (stream, authenticator, windowKey) => server.attach(stream, { authenticator, ownWindow: true, windowKey }),
   })
-  const sockets: Array<{ close(): void }> = []
-  const NodeWebSocket = (globalThis as unknown as { WebSocket: new (url: string, init: unknown) => { close(): void } })
-    .WebSocket
+  const sockets: WebSocket[] = []
+  const stalled = new Set<WebSocket>()
+  const NodeWebSocket = globalThis.WebSocket as unknown as new (url: string, init: unknown) => WebSocket
   const api = {
     environmentsTicket: async () => {
       const ticket = await listener.ticket({ windowKey: 'window-1-1', origin: 'file://' })
@@ -96,6 +96,9 @@ async function paneElsewhere() {
     WebSocket: class {
       constructor(url: string) {
         const socket = new NodeWebSocket(url, { headers: { origin: 'file://' } })
+        socket.addEventListener('message', (event) => {
+          if (stalled.has(socket)) event.stopImmediatePropagation()
+        })
         sockets.push(socket)
         return socket as never
       }
@@ -141,6 +144,13 @@ async function paneElsewhere() {
     print: (data: string) => pty!.emit(data),
     connections: () => sockets.length,
     cut: () => sockets.at(-1)!.close(),
+    /** The line dies in silence: this end gives it up, and the other still holds it open. */
+    stall: () => {
+      const socket = sockets.at(-1)!
+      stalled.add(socket)
+      socket.close = () => undefined
+      socket.dispatchEvent(Object.assign(new Event('close'), { code: 1006, reason: '' }))
+    },
   }
 }
 
@@ -190,4 +200,17 @@ test('output is painted once and in order however the connection drops', async (
   await until(() => pane.screen.length >= printed.length, 'the end of the output')
   await pause(100)
   assert.ok(pane.screen === printed, `painted ${pane.screen.length} of ${printed.length}`)
+})
+
+test('a pane whose line died in silence goes on, though the other machine still holds the old line open', async () => {
+  const { pane, print, stall, connections } = await paneElsewhere()
+  print('before\r\n')
+  await until(() => pane.screen === 'before\r\n', 'the first output')
+  const before = connections()
+  stall()
+  print('while away\r\n')
+  await until(() => connections() > before, 'the reconnect')
+  await until(() => pane.screen === 'before\r\nwhile away\r\n', 'what it missed')
+  print('after\r\n')
+  await until(() => pane.screen === 'before\r\nwhile away\r\nafter\r\n', 'what came next')
 })

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { afterEach, test, vi } from 'vitest'
 
-import { STUDIO_MAX_UPLOAD_BYTES, STUDIO_MAX_UPLOADS_PER_SEND } from '../../../packages/studio-protocol/src/public'
+import {
+  STUDIO_MAX_UPLOAD_BYTES,
+  STUDIO_MAX_UPLOADS_PER_SEND,
+  STUDIO_UPLOAD_CHUNK_BYTES,
+} from '../../../packages/studio-protocol/src/public'
 import { createStudioUploads, type StudioUploads } from './studio-uploads'
 import { pngHeader } from '../../../tests/image-headers'
 
@@ -57,12 +61,17 @@ test('a discarded upload is gone; one already sent, or another client’s, is pa
   assert.equal(!gone.ok && gone.code, 'not_found')
 })
 
-test('unsent uploads expire on a timer, and a closed window’s wait only a minute for its reconnect', () => {
+test('unfinished uploads expire on a timer, and a closed window’s wait only a minute for its reconnect', () => {
   vi.useFakeTimers()
   const uploads = staged({ now: () => Date.now(), sweepEveryMs: 1_000 })
-  finished(uploads)
-  const orphan = finished(uploads, { client: 'owner', connection: 'w2' })
-  const adopted = finished(uploads, { client: 'owner', connection: 'w3' })
+  const begun = (connection: string) => {
+    const upload = uploads.begin({ client: 'owner', connection }, png(6))
+    assert.ok(upload.ok)
+    return upload.uploadId
+  }
+  begun('w1')
+  const orphan = begun('w2')
+  const adopted = begun('w3')
   uploads.release('w2')
   uploads.release('w3')
   // The reconnect takes up one of its old connection's uploads.
@@ -74,7 +83,81 @@ test('unsent uploads expire on a timer, and a closed window’s wait only a minu
   const lost = uploads.spend('owner', [orphan], 'owner:c1')
   assert.equal(!lost.ok && lost.code, 'not_found')
   vi.advanceTimersByTime(10 * 60_000)
-  assert.equal(uploads.size(), 0, 'nothing unsent outlives ten minutes')
+  assert.equal(uploads.size(), 0, 'nothing unfinished outlives ten minutes')
+})
+
+test('a finished picture waits an hour for its message, across a dropped connection, and a recording does not', () => {
+  vi.useFakeTimers()
+  const uploads = staged({ now: () => Date.now(), sweepEveryMs: 1_000 })
+  const phone = { client: 'phone', connection: 'p1' }
+  const picture = finished(uploads, phone)
+  const late = finished(uploads, phone)
+  const audio = uploads.begin(phone, { ...png(), purpose: 'audio' })
+  assert.ok(audio.ok)
+  assert.ok(uploads.append(phone, { uploadId: audio.uploadId, offset: 0, dataBase64: 'AAAA' }).ok)
+  uploads.release('p1')
+  vi.advanceTimersByTime(50 * 60_000)
+  assert.equal(uploads.size(), 2)
+  assert.ok(uploads.spend('phone', [picture], 'phone:c1').ok)
+  vi.advanceTimersByTime(11 * 60_000)
+  const gone = uploads.spend('phone', [late], 'phone:c2')
+  assert.equal(!gone.ok && gone.code, 'not_found')
+})
+
+test('what waits with no connection is bounded for each client, the oldest going first', () => {
+  let at = 1
+  const uploads = staged({ now: () => at })
+  const whole = Buffer.alloc(STUDIO_UPLOAD_CHUNK_BYTES)
+  const stage = (connection: string, client = 'phone') => {
+    at++
+    const holder = { client, connection }
+    const begun = uploads.begin(holder, png(STUDIO_MAX_UPLOAD_BYTES))
+    assert.ok(begun.ok)
+    for (let offset = 0; offset < STUDIO_MAX_UPLOAD_BYTES; offset += whole.length)
+      assert.ok(
+        uploads.append(holder, {
+          uploadId: begun.uploadId,
+          offset,
+          dataBase64: whole.subarray(0, Math.min(whole.length, STUDIO_MAX_UPLOAD_BYTES - offset)).toString('base64'),
+        }).ok,
+      )
+    return begun.uploadId
+  }
+  const first = stage('p0')
+  const theirs = stage('t1', 'tablet')
+  uploads.release('p0')
+  uploads.release('t1')
+  const later = Array.from({ length: STUDIO_MAX_UPLOADS_PER_SEND }, () => stage('p1'))
+  uploads.release('p1')
+  assert.deepEqual(uploads.discard('phone', [first]), { discarded: 0 })
+  assert.deepEqual(uploads.discard('phone', later), { discarded: STUDIO_MAX_UPLOADS_PER_SEND })
+  assert.deepEqual(uploads.discard('tablet', [theirs]), { discarded: 1 })
+})
+
+test('a picture whose connection closed during a send that did not run is bounded with the others', () => {
+  let at = 1
+  const uploads = staged({ now: () => at })
+  const whole = Buffer.alloc(STUDIO_UPLOAD_CHUNK_BYTES)
+  const ids = Array.from({ length: STUDIO_MAX_UPLOADS_PER_SEND + 1 }, (_, index) => {
+    at++
+    const holder = { client: 'phone', connection: `p${index}` }
+    const begun = uploads.begin(holder, png(STUDIO_MAX_UPLOAD_BYTES))
+    assert.ok(begun.ok)
+    for (let offset = 0; offset < STUDIO_MAX_UPLOAD_BYTES; offset += whole.length)
+      uploads.append(holder, {
+        uploadId: begun.uploadId,
+        offset,
+        dataBase64: whole.subarray(0, Math.min(whole.length, STUDIO_MAX_UPLOAD_BYTES - offset)).toString('base64'),
+      })
+    assert.ok(uploads.spend('phone', [begun.uploadId], `phone:c${index}`, 'picture').ok)
+    uploads.release(holder.connection)
+    return begun.uploadId
+  })
+  for (const [index] of ids.entries()) {
+    at++
+    uploads.settle('phone', `phone:c${index}`, false)
+  }
+  assert.deepEqual(uploads.discard('phone', ids), { discarded: STUDIO_MAX_UPLOADS_PER_SEND })
 })
 
 test('a recorded send lets its bytes go but keeps that they were sent; an unrecorded one hands them back', () => {

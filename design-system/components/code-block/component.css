@@ -7,7 +7,9 @@
   background: var(--sem-color-bg-well);
   color: var(--sem-syntax-foreground);
   margin-block: var(--sem-space-lg);
-  overflow: hidden;
+  /* Clipped rather than hidden: a hidden box is a scroller of its own, which the
+   * header would stick to instead of the page. */
+  overflow: clip;
 }
 
 /* The header is chrome inside the same surface, set off from the source by a
@@ -26,6 +28,20 @@
   color: var(--sem-color-text-muted);
   user-select: none;
 }
+
+/* The header stays in reach while a long block scrolls past, so Copy is always a
+ * press away. It lies over the source then, so it needs an opaque ground, and a
+ * wrong one would show as a band in the card at rest: a surface that knows the
+ * colour under its blocks asks for this (--code-block-header: sticky) and names
+ * the colour (--code-block-ground), and where its top edge is when something
+ * covers it (--code-block-top). Anywhere else the header scrolls with the block. */
+.ds-code-block__header {
+  position: var(--code-block-header, static);
+  top: var(--code-block-top, 0px);
+  z-index: 1;
+  background: var(--code-block-ground, transparent);
+}
+
 .ds-code-block__label {
   display: flex;
   align-items: center;

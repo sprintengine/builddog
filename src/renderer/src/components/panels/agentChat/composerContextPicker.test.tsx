@@ -241,6 +241,8 @@ async function mountCommandPicker() {
   const onPickCommand = vi.fn()
   const onPickReference = vi.fn()
   const onOpen = vi.fn()
+  const onPickMention = vi.fn()
+  const onSend = vi.fn()
   let picker!: ReturnType<typeof useComposerContextPicker>
   const status = { cliLabel: 'Claude Code', loading: false, answered: true, reportedCount: 2 }
   function Harness({ draft, commands = true }: { draft: string; commands?: boolean }) {
@@ -251,7 +253,8 @@ async function mountCommandPicker() {
       skillsEnabled: true,
       commandMenu: commands ? { commands: COMMANDS, status, onOpen } : null,
       onPickSkill: () => undefined,
-      onPickMention: () => undefined,
+      onPickMention,
+      onSend,
       chat: { chatId: 'ws-1', agentId: 'agent-1' },
       onPickReference,
       onPickCommand,
@@ -267,6 +270,9 @@ async function mountCommandPicker() {
     const event = {
       key: name,
       shiftKey,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
       nativeEvent: { isComposing: false },
       preventDefault: vi.fn(),
       stopPropagation: vi.fn(),
@@ -288,6 +294,8 @@ async function mountCommandPicker() {
     highlighted,
     onPickCommand,
     onPickReference,
+    onPickMention,
+    onSend,
     onOpen,
     async unmount() {
       await act(async () => root.unmount())
@@ -380,7 +388,7 @@ test('with no command matching, Enter falls through and the message is sent as t
     await menu.render('/zzz')
     expect(menu.picker().trigger?.kind).toBe('slash')
     expect(menu.options()).toHaveLength(0)
-    expect(menu.dom.window.document.body.textContent).toContain('No command matches “/zzz”')
+    expect(menu.dom.window.document.body.textContent).toContain('No commands match “/zzz”')
     for (const name of ['Enter', 'Tab', 'ArrowUp', 'ArrowDown']) expect(await menu.key(name)).toBe(false)
     expect(menu.onPickCommand).not.toHaveBeenCalled()
   } finally {
@@ -523,5 +531,108 @@ test('# lists pull requests by number and a pick hands over its link', async () 
   } finally {
     await menu.unmount()
     rows.pullRequests = []
+  }
+})
+
+test('an Enter pressed before the file search answers waits for it: it picks what is found, else sends', async () => {
+  const menu = await mountCommandPicker()
+  const found: Record<string, string[]> = { ma: ['src/main.ts', 'src/mapper.ts'], main: ['src/main.ts'] }
+  const answers = new Map<string, () => void>()
+  const { act } = await import('react')
+  Object.assign((menu.dom.window as unknown as { api: object }).api, {
+    cancelFileSearch: async () => undefined,
+    searchFiles: (_root: string, query: string) =>
+      new Promise((resolve) =>
+        answers.set(query, () =>
+          resolve({
+            ok: true,
+            results: (found[query] ?? []).map(file),
+            truncated: false,
+            engine: 'ripgrep',
+            elapsedMs: 0,
+            resultCount: found[query]?.length ?? 0,
+          }),
+        ),
+      ),
+  })
+  const answer = async (query: string) => {
+    await vi.waitFor(() => expect(answers.has(query)).toBe(true))
+    await act(async () => answers.get(query)!())
+  }
+  const paths = () => menu.options().map((row) => row.textContent)
+  try {
+    await menu.render('see @ma')
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onPickMention).not.toHaveBeenCalled()
+    await answer('ma')
+    expect(menu.onPickMention).toHaveBeenCalledWith({ path: 'src/main.ts', kind: 'file' }, { start: 4, end: 7 })
+    expect(menu.onSend).not.toHaveBeenCalled()
+
+    // What was found stays listed while the next letters are searched for, and Enter picks from it.
+    expect(paths()).toEqual(expect.arrayContaining(['src/mapper.ts']))
+    await menu.render('see @main')
+    expect(paths()).toEqual(['src/main.ts'])
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onPickMention).toHaveBeenCalledTimes(2)
+    await answer('main')
+
+    // Typed on after the Enter: that Enter is let go.
+    await menu.render('ping @alic')
+    expect(await menu.key('Enter')).toBe(true)
+    await menu.render('ping @alice')
+    await answer('alice')
+    expect(menu.onSend).not.toHaveBeenCalled()
+    expect(await menu.key('Enter')).toBe(false)
+
+    // A name that is no file: the message goes once the search has said so.
+    await menu.render('ping @bob')
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onSend).not.toHaveBeenCalled()
+    await answer('bob')
+    expect(menu.onSend).toHaveBeenCalledWith({ primary: false })
+    expect(menu.onPickMention).toHaveBeenCalledTimes(2)
+  } finally {
+    await menu.unmount()
+  }
+})
+
+test('@ lists the files opened last and names each kind; with none it says how to find one, or that none match', async () => {
+  rows.chats = [
+    { key: 'chat:1', mark: { kind: 'chat' }, label: 'Fix login', markdown: '[@Fix login](x)' },
+  ] as ReferenceRow[]
+  const menu = await mountCommandPicker()
+  const { act } = await import('react')
+  Object.assign((menu.dom.window as unknown as { api: object }).api, {
+    cancelFileSearch: async () => undefined,
+    searchFiles: async () => ({
+      ok: true,
+      results: [],
+      truncated: false,
+      engine: 'ripgrep',
+      elapsedMs: 0,
+      resultCount: 0,
+    }),
+  })
+  const text = () => menu.dom.window.document.body.textContent ?? ''
+  try {
+    await menu.render('see @')
+    expect(text()).toContain('FilesType to find a file')
+    expect(text()).toContain('ChatsFix login')
+    expect(menu.options()).toHaveLength(1)
+
+    await menu.render('see @fix')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(text()).toContain('No matching files')
+    expect(text()).toContain('ChatsFix login')
+
+    rememberFileVisit('/Users/dev/project/src/main.ts', 50)
+    await menu.render('see @')
+    expect(menu.options().map((row) => row.textContent)).toEqual(['src/main.ts', 'Fix login'])
+    expect(text()).not.toContain('Type to find a file')
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onPickMention).toHaveBeenCalledWith({ path: 'src/main.ts', kind: 'file' }, { start: 4, end: 5 })
+  } finally {
+    await menu.unmount()
+    rows.chats = []
   }
 })

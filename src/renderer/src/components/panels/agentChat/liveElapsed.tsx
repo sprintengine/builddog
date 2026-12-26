@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { relativeNowClocks } from '../../../hooks/useRelativeNow'
 import { inHiddenRegion, observeLiveVisibility } from './liveVisibility'
 import { clockFormatter } from '../../../utils/clockFormat'
+import { useServerClock } from '../../../studio/serverClock'
 import { copy } from '../../../../../shared/copy'
 
 // Seconds since a step started, ticking once a second only while the row is on
@@ -15,15 +16,19 @@ import { copy } from '../../../../../shared/copy'
 // intersection observer cannot see `visibility: hidden`, so a counter in a
 // warm workspace layer (or a cold or inert one) stays subscribed but skips
 // its write; it is right again within a second of being shown.
+//
+// `startedAt` is on the clock of the machine that the chat runs on, or whichever
+// clock its place in the tree says (`serverClock.ts`).
 export function LiveElapsed({ startedAt }: { startedAt: number }) {
   const textRef = useRef<HTMLSpanElement | null>(null)
-  const initial = formatElapsedMs(Date.now() - startedAt)
+  const ahead = useServerClock()
+  const initial = formatElapsedMs(Date.now() + ahead() - startedAt)
   useEffect(() => {
     const element = textRef.current
     if (!element) return
     const update = (now: number) => {
       if (inHiddenRegion(element)) return
-      const text = formatElapsedMs(now - startedAt)
+      const text = formatElapsedMs(now + ahead() - startedAt)
       if (element.textContent !== text) element.textContent = text
     }
     let unsubscribe: (() => void) | undefined
@@ -38,7 +43,7 @@ export function LiveElapsed({ startedAt }: { startedAt: number }) {
       stop()
       unsubscribe?.()
     }
-  }, [startedAt])
+  }, [startedAt, ahead])
   return <span ref={textRef}>{initial}</span>
 }
 

@@ -3,21 +3,12 @@ import React, { useRef, useState } from 'react'
 import { MenuItem, Popover, Tooltip, ToolbarButton, TourGlyph, roveMenuFocus } from '../../ui'
 import { MENU_LIST_CLASS } from '../../ui/menuClasses'
 import { useRecentTours } from './useTourSession'
+import { formatRelativeMsAgo } from '../../../utils/relativeTime'
 import { copy } from '../../../../../shared/copy'
 
 // The toolbar's way back into a tour: this workspace's recent tours, newest
 // first. Read when the menu opens and not before — a diff opened for a file
 // makes no tour call at all.
-
-function ago(at: number, now: number): string {
-  const minutes = Math.round((now - at) / 60_000)
-  if (minutes < 1) return copy.auxWindows.tours.tourMenu.justNow
-  if (minutes < 60) return copy.auxWindows.tours.tourMenu.minutesAgo(minutes)
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return copy.auxWindows.tours.tourMenu.hoursAgo(hours)
-  const days = Math.round(hours / 24)
-  return copy.auxWindows.tours.tourMenu.daysAgo(days)
-}
 
 export function TourMenu({
   workspaceId,
@@ -68,7 +59,7 @@ export function TourMenu({
             key={tour.id}
             checked={tour.id === currentTourId}
             selection="one-of"
-            hint={`${copy.auxWindows.tours.tourMenu.steps(tour.stepCount)}${tour.authorName ? ` · ${tour.authorName}` : ''} · ${ago(tour.updatedAt, now)}${tour.closed ? copy.auxWindows.tours.tourMenu.closed : ''}`}
+            hint={`${copy.auxWindows.tours.tourMenu.steps(tour.stepCount)}${tour.authorName ? ` · ${tour.authorName}` : ''} · ${formatRelativeMsAgo(tour.updatedAt, now)}${tour.closed ? copy.auxWindows.tours.tourMenu.closed : ''}`}
             onClick={() => {
               setOpen(false)
               onOpen(tour.id)

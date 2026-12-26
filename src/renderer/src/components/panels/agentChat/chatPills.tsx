@@ -88,7 +88,7 @@ import { SubagentIcon } from './subagentIcon'
 import { laneName, LaneStatus } from './subagentStatus'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
-import { formatTimeOfDay } from '../../../utils/clockFormat'
+import { formatDateTime, formatTimeOfDay } from '../../../utils/clockFormat'
 
 const words = copy.panels.agentChat.chatPills
 const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
@@ -747,7 +747,7 @@ function calmPillFace(
         label: words.scheduled,
         count: messages.length,
         name: words.scheduledPill(messages.length),
-        tip: next ? words.nextScheduled(new Date(next.sendAt).toLocaleString(), next.text) : words.scheduled,
+        tip: next ? words.nextScheduled(formatDateTime(next.sendAt), next.text) : words.scheduled,
       }
     }
   }
@@ -918,7 +918,8 @@ export const ChatPillsRow = memo(function ChatPillsRow({
         <ChatPillCard
           ref={cardRef}
           id={cardId}
-          fit
+          // A scheduled message needs its line: its time and its words both.
+          fit={statusOpen !== 'scheduled'}
           ariaLabel={pillFace(statusOpen, facts).name}
           // The sub-agents card is its list and nothing else (owner request
           // 2026-12-10): its pill already says how many are working, the
@@ -935,7 +936,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
           }
           closeLabel={words.close}
           onClose={() => close(true)}
-          className="absolute bottom-full left-0 z-[var(--z-float)] mb-2"
+          className={`absolute bottom-full left-0 z-[var(--z-float)] mb-2 ${statusOpen === 'scheduled' ? 'w-full' : ''}`}
         >
           {open === 'agents' ? <AgentsCard facts={facts} /> : null}
           {open === 'tasks' ? <TasksCard facts={facts} /> : null}

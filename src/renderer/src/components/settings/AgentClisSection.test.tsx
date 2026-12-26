@@ -72,7 +72,7 @@ let root: Root
 let host: HTMLDivElement
 const hostWrites: Array<[string, ExecutionHostSettings | null]> = []
 const runtimeWrites: Array<[string, unknown]> = []
-const detectCalls: unknown[][] = []
+const methodCalls: unknown[][] = []
 const updateCalls: unknown[][] = []
 const availabilityReads: unknown[] = []
 const advisoryReads: unknown[] = []
@@ -80,7 +80,7 @@ const advisoryReads: unknown[] = []
 beforeEach(() => {
   hostWrites.length = 0
   runtimeWrites.length = 0
-  detectCalls.length = 0
+  methodCalls.length = 0
   updateCalls.length = 0
   availabilityReads.length = 0
   advisoryReads.length = 0
@@ -116,11 +116,20 @@ beforeEach(() => {
   ;(window as unknown as { api: Record<string, unknown> }).api = { platform: 'win32' }
   resetAgentSettingsDouble()
   Object.assign(studio, {
-    cliDetect: async (...args: unknown[]) => {
-      detectCalls.push(args)
-      return { installed: false }
+    cliInstallMethods: async (...args: unknown[]) => {
+      methodCalls.push(args)
+      return [
+        {
+          id: 'npm',
+          label: 'npm (requires Node.js)',
+          available: true,
+          needs: null,
+          recommended: true,
+          commandPreview: 'npm install -g codex',
+          platform: 'linux',
+        },
+      ]
     },
-    cliInstallMethods: async () => [],
     cliUpdate: async (...args: unknown[]) => {
       updateCalls.push(args)
       return { ok: true, cli: args[0], installed: true, version: '0.41.0', resolvedPath: null, log: '', error: null }
@@ -229,8 +238,8 @@ test('switching machines shows that machine’s CLIs and its own command overrid
   const field = host.querySelector<HTMLInputElement>('input[aria-label="Codex command override on WSL: Ubuntu"]')
   expect(field).toBeTruthy()
   expect(field!.value).toBe('/home/dev/.local/bin/codex')
-  // Detect and install run on that machine, with its command.
-  expect(detectCalls.at(-1)).toEqual(['codex', { command: '/home/dev/.local/bin/codex', hostId: 'wsl:Ubuntu' }])
+  // Its installers are looked up on that machine, with its command.
+  expect(methodCalls.at(-1)).toEqual(['codex', { command: '/home/dev/.local/bin/codex', hostId: 'wsl:Ubuntu' }])
   // Only what is the machine's: the CLI-wide rows stay with this PC.
   expect(host.querySelector('section[aria-label^="Models for"]')).toBe(null)
 
@@ -239,8 +248,57 @@ test('switching machines shows that machine’s CLIs and its own command overrid
     setValue.call(field, '/opt/codex')
     field!.dispatchEvent(new Event('input', { bubbles: true }))
   })
+  // Not on each letter: half of a path is not a command to look for.
+  expect(hostWrites).toEqual([])
+  await act(async () => field!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
   expect(hostWrites).toEqual([['wsl:Ubuntu', { enabled: true, cliCommands: { codex: '/opt/codex' }, env: {} }]])
   expect(runtimeWrites).toEqual([])
+})
+
+test('a failed install says why under its row on that machine, with nothing opened, and the list keeps its order', async () => {
+  const installs: unknown[][] = []
+  const answers = [
+    { ok: false, installed: false, version: null, resolvedPath: null, problem: 'no_connection', log: '', error: 'x' },
+    { ok: true, installed: true, version: '0.41.0', resolvedPath: '/home/dev/.local/bin/gemini', log: '', error: null },
+  ]
+  Object.assign(studio, {
+    cliInstall: async (...args: unknown[]) => {
+      installs.push(args)
+      return { cli: 'gemini', ...answers.shift() }
+    },
+  })
+  await renderSection(UBUNTU, ubuntuProbe)
+  const row = () => nameSpan('Gemini').closest('li')!
+  const press = (label: string) =>
+    act(async () =>
+      Array.from(row().querySelectorAll('button'))
+        .find((each) => each.textContent === label)!
+        .click(),
+    )
+  await press('Install')
+  expect(installs).toEqual([
+    [
+      { cli: 'gemini', methodId: 'npm' },
+      { command: '', hostId: 'wsl:Ubuntu' },
+    ],
+  ])
+  expect(row().querySelector('[role="alert"]')?.textContent).toContain('couldn’t reach the download site')
+  expect(host.querySelector('[aria-expanded="true"]')).toBe(null)
+  expect(reloads.count).toBe(0)
+
+  await press('Try again')
+  expect(row().textContent).toContain('Gemini 0.41.0 is installed.')
+  // The path that it was put at is kept for that machine, whose list is read again.
+  expect(hostWrites.at(-1)).toEqual([
+    'wsl:Ubuntu',
+    {
+      enabled: true,
+      cliCommands: { codex: '/home/dev/.local/bin/codex', gemini: '/home/dev/.local/bin/gemini' },
+      env: {},
+    },
+  ])
+  expect(reloads.count).toBe(1)
+  expect(rowNames()).toEqual(['Claude Code', 'Codex', 'Gemini'])
 })
 
 test('this PC’s override still writes the CLI runtime, as it always did', async () => {
@@ -253,6 +311,8 @@ test('this PC’s override still writes the CLI runtime, as it always did', asyn
     setValue.call(field, 'claude-dev')
     field!.dispatchEvent(new Event('input', { bubbles: true }))
   })
+  expect(runtimeWrites).toEqual([])
+  await act(async () => field!.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
   expect(runtimeWrites).toEqual([['claude', { command: 'claude-dev' }]])
   expect(hostWrites).toEqual([])
 })
@@ -275,7 +335,9 @@ test('an open row keeps its place when its own probe answers "missing"', async (
 
 test('a WSL probe that failed is said once, naming the machine', async () => {
   await renderSection(UBUNTU, { ...ubuntuProbe, map: {}, status: 'error', error: 'wsl.exe timed out', checkedAt: null })
-  expect(host.textContent).toContain("Couldn't check agent CLIs on WSL: Ubuntu: wsl.exe timed out")
+  expect(host.textContent).toContain(
+    'Couldn’t check which agents are installed on WSL: Ubuntu: It took too long to answer.',
+  )
 })
 
 test('a WSL machine still being asked reads as checking, not as missing', async () => {

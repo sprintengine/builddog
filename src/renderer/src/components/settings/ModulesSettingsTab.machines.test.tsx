@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings ▸ Extensions on another machine that the window reaches: the
+// Settings › Extensions on another machine that the window reaches: the
 // machine chip picks it, the page lists that machine's extensions, and
 // approving, switching, removing and installing from a typed folder happen
 // there, over the window's connection to it. The review names the machine.
@@ -14,6 +14,7 @@ import type { ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import { STUDIO_EXTENSION_HOST_CAPABILITY } from '../../../../../packages/studio-protocol/src/public'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import { ModulesSettingsTab } from './ModulesSettingsTab'
 import { DevFolderApprovalHost } from './DevFolderApprovalHost'
@@ -213,7 +214,14 @@ async function mount(element: React.ReactElement): Promise<void> {
   document.body.appendChild(host)
   const created = createRoot(host)
   root = created
-  await act(async () => created.render(<ConfirmDialogProvider>{element}</ConfirmDialogProvider>))
+  await act(async () =>
+    created.render(
+      <ConfirmDialogProvider>
+        {element}
+        <ConfirmActionHost />
+      </ConfirmDialogProvider>,
+    ),
+  )
   await settle()
 }
 

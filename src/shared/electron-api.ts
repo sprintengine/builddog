@@ -208,6 +208,8 @@ export type ElectronApi = {
   onWindowStateChanged: (cb: (state: WindowState) => void) => () => void
   /** Main's word on whether this window is minimized, hidden or behind a locked screen. */
   onWindowHiddenChanged: (cb: (hidden: boolean) => void) => () => void
+  /** The computer woke from sleep: every connection may have died meanwhile. */
+  onComputerWoke: (cb: () => void) => () => void
   onWindowPlacementChanged: (cb: (placement: WindowPlacement) => void) => () => void
   onWindowCloseRequested: (cb: () => void) => () => void
   /**
@@ -563,6 +565,9 @@ export type ElectronApi = {
   // Renderer → main mirror of `appSettings.keepRunningInBackground`.
   // Main reads it inside `window-all-closed`, when no renderer is left to ask.
   setBackgroundMode: (enabled: boolean) => Promise<void>
+  // The files this window holds unsaved edits of, for the questions main asks
+  // before a quit, a close or a reload loses them. A browser tab asks its own.
+  setUnsavedFiles?: (names: string[]) => void
   // "Ask before quitting while agents are working", which main owns: the quit
   // dialog's "Don't ask again" turns it off with no renderer involved. Both
   // answer with the value main now holds; null from a client with no quit of
@@ -578,6 +583,11 @@ export type ElectronApi = {
   /** Banners for a chat that finished or waits on the person (Settings → General); null where main has none. */
   getAgentNotifications: () => Promise<AgentNotificationMode | null>
   setAgentNotifications: (mode: AgentNotificationMode) => Promise<AgentNotificationMode | null>
+  /** Shows one banner now; `shown` is false when the system drew none that main heard of. */
+  testAgentNotification: () => Promise<{ shown: boolean }>
+  /** Whether a finished turn raises a banner too, or only a chat that waits on the person or failed; null where main has none. */
+  getFinishedTurnNotifications: () => Promise<boolean | null>
+  setFinishedTurnNotifications: (enabled: boolean) => Promise<boolean | null>
   // "Keep the computer awake while agents work", which main owns: it takes and
   // releases the power-save blocker as agents start and stop. Null from a
   // client whose machine is not this one to keep awake (a browser tab).

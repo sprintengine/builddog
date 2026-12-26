@@ -5,10 +5,11 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import type { DockerStatus } from '../../../../shared/containers'
 import type { SshEnvironmentSummary } from '../../../../shared/ssh-environments'
-import { ConfirmDialogProvider } from '../ui'
+import { ConfirmActionHost } from '../actions/confirmAction'
+import { useToastStore } from '../../store/toastStore'
 import { ContainerPlacesSection, type ContainerPlacesApi } from './ContainerPlacesSection'
 
-// Settings ▸ Machines ▸ Containers: each place says whether it can make
+// Settings › Machines ▸ Containers: each place says whether it can make
 // containers and offers its one next step, and the chat containers that no
 // chat owns are listed after the places, each with Delete.
 
@@ -23,7 +24,8 @@ const api = {
   containerDockerStatus: async () => status,
   containerStartDocker: async (place: unknown) => {
     calls.push(['start', place])
-    return { ...status, state: 'ready', canStart: null, version: '29.2.1', context: 'colima' }
+    status = { ...status, state: 'ready', canStart: null, version: '29.2.1', context: 'colima' }
+    return status
   },
   containerInstallDocker: async (place: unknown) => (calls.push(['install', place]), status),
   containerRepoCache: async () => cache,
@@ -91,9 +93,10 @@ afterEach(() => {
 async function render(machines: SshEnvironmentSummary[] = []) {
   await act(async () =>
     root.render(
-      <ConfirmDialogProvider>
+      <>
         <ContainerPlacesSection api={api} machines={machines} />
-      </ConfirmDialogProvider>,
+        <ConfirmActionHost />
+      </>,
     ),
   )
   await flush()
@@ -120,7 +123,7 @@ test('a PC with Docker Desktop stopped says so and offers Start Docker Desktop',
   expect(calls).toEqual([['start', { kind: 'local' }]])
 })
 
-test('a Start that did not work says why on the place row', async () => {
+test('a Start that did not work says why, with a way to try again', async () => {
   status = { state: 'stopped', words: '', imageReady: false, canStart: 'colima', os: 'Darwin' }
   const start = api.containerStartDocker
   api.containerStartDocker = async () =>
@@ -132,7 +135,10 @@ test('a Start that did not work says why on the place row', async () => {
     await render()
     await act(async () => buttons('Start Colima')[0]!.click())
     await flush()
-    expect(host.textContent).toContain("Colima didn't start: the VM could not boot.")
+    const said = useToastStore.getState().toasts.at(-1)
+    expect(said?.title).toBe('Couldn’t start Docker')
+    expect(said?.description).toContain("Colima didn't start: the VM could not boot.")
+    expect(said?.actions?.[0]?.label).toBe('Try again')
   } finally {
     api.containerStartDocker = start
   }
@@ -144,7 +150,10 @@ test('a Linux place with nothing installed is shown the command, and nothing is 
   expect(host.textContent).toContain(
     'You need Docker to make containers, and it isn’t installed. Install Docker with curl -fsSL https://get.docker.com | sh.',
   )
-  expect(host.querySelectorAll('button').length).toBe(0)
+  // Only to copy the command, and to look again once it has been run.
+  expect(
+    [...host.querySelectorAll('button')].map((each) => each.getAttribute('aria-label') ?? each.textContent),
+  ).toEqual(['Copy the command', 'Check again'])
 })
 
 test('the chat containers that no chat owns are listed with Delete, which says what would be lost first', async () => {
@@ -203,4 +212,36 @@ test('a place where Docker does not run offers no GitHub sign-in', async () => {
   gitHub = false
   await render()
   expect(buttons('Sign in to GitHub')).toEqual([])
+})
+
+test('Docker started by hand is noticed when the person comes back to the window', async () => {
+  status = { state: 'stopped', words: '', imageReady: false, canStart: null }
+  await render()
+  expect(host.textContent).toContain('is installed but not running.')
+  status = { state: 'ready', words: '', imageReady: true, canStart: null, version: '29.2.1' }
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  await flush()
+  expect(host.textContent).toContain('Docker 29.2.1 is running')
+})
+
+test('an install is still shown as running after the page was left and opened again', async () => {
+  status = { state: 'missing', words: '', imageReady: false, canStart: null, os: 'Darwin', homebrew: true }
+  let finish: (next: DockerStatus) => void = () => undefined
+  const install = api.containerInstallDocker
+  api.containerInstallDocker = () => new Promise<DockerStatus>((resolve) => (finish = resolve))
+  try {
+    await render()
+    await act(async () => buttons('Install Colima')[0]!.click())
+    act(() => root.unmount())
+    root = createRoot(host)
+    await render()
+    expect(host.textContent).toContain('Installing Colima and Docker with Homebrew.')
+    expect(buttons('Installing…')[0]!.disabled).toBe(true)
+    status = { state: 'ready', words: '', imageReady: true, canStart: null, version: '29.2.1' }
+    await act(async () => finish(status))
+    await flush()
+    expect(host.textContent).toContain('Docker 29.2.1 is running')
+  } finally {
+    api.containerInstallDocker = install
+  }
 })

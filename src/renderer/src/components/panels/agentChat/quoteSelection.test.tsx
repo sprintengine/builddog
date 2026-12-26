@@ -274,19 +274,19 @@ test('a quote goes to the composer and the selection is let go', () => {
   expect(quoteSelectionInto(view.log, view.selectBetween('Elsewhere', 'Elsewhere'), () => undefined)).toBe(false)
 })
 
-test('the toolbar sits under the selection when there is room, over it when there is not', () => {
+test('the toolbar sits over the selection, clear of the actions under a message, and under it near the top band', () => {
   const size = { width: 80, height: 26 }
   const viewport = { width: 900, height: 700 }
   expect(placeQuoteToolbar({ left: 100, right: 400, top: 200, bottom: 260 }, size, viewport)).toEqual({
-    left: 320,
-    top: 266,
-    side: 'below',
-  })
-  // Near the bottom of the window: above the first line, starting where it starts.
-  expect(placeQuoteToolbar({ left: 100, right: 400, top: 600, bottom: 690 }, size, viewport)).toEqual({
     left: 100,
-    top: 568,
+    top: 168,
     side: 'above',
+  })
+  // No room over it clear of the window's top band: under the last line, where it ends.
+  expect(placeQuoteToolbar({ left: 100, right: 400, top: 60, bottom: 120 }, size, viewport)).toEqual({
+    left: 320,
+    top: 126,
+    side: 'below',
   })
   // Kept inside the window's margins sideways.
   expect(placeQuoteToolbar({ left: 2, right: 30, top: 200, bottom: 220 }, size, viewport).left).toBe(8)

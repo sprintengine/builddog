@@ -20,6 +20,17 @@ name: Nightly screens
 # the same. Each side is walked twice, which tells what moves by itself, and
 # the walk is split in three to be done sooner. A part that did not finish
 # fails the run, and nothing is compared.
+#
+# The shared components are pictured beside the screens
+# (scripts/screens/components.mjs), each in its variants and states, and are
+# compared with them. They need no build of the app and no window, so one runner
+# does both sides. They are skipped when the screens that are walked are from
+# before the components could be pictured.
+#
+# The phone app has a job of its own: its screens are drawn in Chromium
+# (mobile/scripts/screens/), which takes minutes, so one runner does both sides
+# and compares them. Its artifact is `phone-screens-changes`. It is skipped
+# when either commit is from before the phone app could be drawn that way.
 on:
   schedule:
     # 04:41 UTC, after the performance nightly and off the top of the hour.
@@ -60,6 +71,8 @@ jobs:
       before: ${{ steps.resolve.outputs.before }}
       after: ${{ steps.resolve.outputs.after }}
       harness: ${{ steps.resolve.outputs.harness }}
+      phone: ${{ steps.resolve.outputs.phone }}
+      components: ${{ steps.resolve.outputs.components }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,8 +119,16 @@ jobs:
             run=false
             echo "Nothing has changed since ${before} was walked." >> "$GITHUB_STEP_SUMMARY"
           fi
+          phone=$run
+          for side in "$before" "$after" "$harness"; do
+            git cat-file -e "$side:mobile/scripts/screens/run.mjs" 2>/dev/null || phone=false
+          done
+          components=$run
+          git cat-file -e "$harness:scripts/screens/components.mjs" 2>/dev/null || components=false
           {
             echo "run=$run"
+            echo "phone=$phone"
+            echo "components=$components"
             echo "before=$before"
             echo "after=$after"
             echo "harness=$harness"
@@ -118,7 +139,7 @@ jobs:
     needs: resolve
     if: ${{ needs.resolve.outputs.run == 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -153,9 +174,10 @@ jobs:
         working-directory: harness
         run: npm ci --ignore-scripts
 
+      # The server and the web build are for the screens of the web client.
       - name: Install and build the app
         working-directory: app
-        run: npm ci && npm run build
+        run: npm ci && npm run build && npm run build:server && npm run build:web
 
       # Ubuntu 24.04 refuses the sandbox that Chromium makes for itself.
       - name: Let Electron start
@@ -176,9 +198,85 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  components:
+    name: Picture the components
+    needs: resolve
+    if: ${{ needs.resolve.outputs.components == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout the screens
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: harness
+
+      - name: Checkout the app from before
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.before }}
+          path: before
+
+      - name: Checkout the app from after
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.after }}
+          path: after
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: harness/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            harness/package-lock.json
+            before/package-lock.json
+            after/package-lock.json
+
+      # Nothing here is built or started but the components, so no install runs scripts.
+      - name: Install
+        run: |
+          set -euo pipefail
+          for checkout in harness before after; do
+            (cd "$checkout" && npm ci --ignore-scripts)
+          done
+
+      - name: Fetch Chromium
+        working-directory: harness
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Picture every component from before, twice
+        run: node harness/scripts/screens/components.mjs --app before --passes 2 --out "$RUNNER_TEMP/before"
+
+      - name: Picture every component from after, twice
+        if: ${{ !cancelled() }}
+        run: node harness/scripts/screens/components.mjs --app after --passes 2 --out "$RUNNER_TEMP/after"
+
+      # Named as the parts of the walk are, so that they are compared with them.
+      - name: Upload the pictures from before
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-before-components
+          path: ${{ runner.temp }}/before
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload the pictures from after
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-after-components
+          path: ${{ runner.temp }}/after
+          if-no-files-found: error
+          retention-days: 7
+
   compare:
     name: Compare the screens
-    needs: [resolve, walk]
+    needs: [resolve, walk, components]
     # A part that stopped early still has screens to compare.
     if: ${{ !cancelled() && needs.resolve.outputs.run == 'true' }}
     runs-on: ubuntu-latest
@@ -226,6 +324,82 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screens-changes
+          path: ${{ runner.temp }}/changes
+          if-no-files-found: warn
+          retention-days: 30
+
+  phone:
+    name: Walk the phone's screens
+    needs: resolve
+    if: ${{ needs.resolve.outputs.phone == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - name: Checkout the screens
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: harness
+
+      - name: Checkout the app from before
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.before }}
+          path: before
+
+      - name: Checkout the app from after
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.after }}
+          path: after
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: harness/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            harness/package-lock.json
+            harness/mobile/package-lock.json
+
+      # Nothing is built but the page, so no install runs its scripts.
+      - name: Install
+        run: |
+          set -euo pipefail
+          for folder in harness harness/mobile before/mobile after/mobile; do
+            (cd "$folder" && npm ci --ignore-scripts)
+          done
+
+      - name: Install the browser
+        working-directory: harness
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Walk every screen of each side, twice
+        run: |
+          set -euo pipefail
+          for side in before after; do
+            node harness/mobile/scripts/screens/run.mjs --app "$side" --passes 2 --out "$RUNNER_TEMP/$side"
+          done
+
+      - name: Compare
+        working-directory: harness
+        env:
+          BEFORE: ${{ needs.resolve.outputs.before }}
+          AFTER: ${{ needs.resolve.outputs.after }}
+        run: >-
+          npm run screens:compare --
+          "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+          --out "$RUNNER_TEMP/changes"
+          --title "Phone screens: ${BEFORE:0:9} to ${AFTER:0:9}"
+
+      - name: Upload the changes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-screens-changes
           path: ${{ runner.temp }}/changes
           if-no-files-found: warn
           retention-days: 30

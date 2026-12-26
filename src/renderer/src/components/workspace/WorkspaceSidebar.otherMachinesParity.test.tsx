@@ -680,3 +680,39 @@ test("marking another machine's chat unread while it is on screen marks it as th
   await draw(LOCAL(), 'w1')
   expect(asked()).toEqual(['markUnread u1'])
 })
+
+test("Snooze and Mark unread from a command ask the chat's own machine, and say why when they cannot", async () => {
+  const layer = layerOf(WSL, 'u1')
+  listed[WSL] = [far('u1', 'Ubuntu first', 2, { lastTurnEndedAt: Date.now() - HOUR })]
+  await readAgain(WSL)
+  await draw([record('w1', 'Alpha', 1)], layer)
+
+  act(() => dispatchPanelCommandEvent('chat.markUnread', layer))
+  expect(toasts()).toEqual(['Ubuntu first will be marked unread when you leave it'])
+
+  act(() => dispatchPanelCommandEvent('chat.snooze.hour', layer))
+  await settled()
+  const [snooze] = studio.writes().filter((call) => call.method === 'conversation.snooze')
+  const until = (snooze.params as { until: number }).until
+  expect(Math.abs(until - Date.now() - HOUR)).toBeLessThan(60_000)
+  // The person moves on to the next chat, as from the menu.
+  expect(opened).toHaveLength(1)
+
+  // This computer's, settled: there is nothing to put to sleep.
+  useToastStore.setState({ toasts: [] } as never)
+  await draw([{ ...record('w1', 'Alpha', 1), settledAt: Date.now() } as Workspace], 'w1')
+  act(() => dispatchPanelCommandEvent('chat.snooze.tomorrow', 'w1'))
+  await settled()
+  expect(toasts()).toEqual(['Alpha was not snoozed'])
+})
+
+test('the menu of the chat on screen shows the keys that do the same, and no other chat’s does', async () => {
+  await draw([], layerOf(WSL, 'u1'))
+  await chooseFromMenu('Ubuntu first')
+  const settleItem = () => menuItems().find((item) => item.textContent?.startsWith('Settle'))!.textContent
+  expect(settleItem()).toBe('SettleCtrl+Shift+S')
+  act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  await settled()
+  await chooseFromMenu('Ubuntu second')
+  expect(settleItem()).toBe('Settle')
+})

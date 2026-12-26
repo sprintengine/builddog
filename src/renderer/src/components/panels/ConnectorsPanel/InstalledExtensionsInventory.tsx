@@ -21,10 +21,10 @@ import {
   Pager,
   PrimaryButton,
   SettingCard,
-  Spinner,
   StatusDot,
   Tooltip,
   UseSkillInAgentMenu,
+  SkeletonRows,
 } from '../../ui'
 import {
   NO_WORKSPACE_FOLDER_MESSAGE,
@@ -55,6 +55,7 @@ import { errorMessage } from '../../../../../shared/errors'
 import { agentSkillsApi } from '../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { copy as appCopy } from '../../../../../shared/copy'
+import { confirmAction } from '../../actions/confirmAction'
 
 // Per-row actions, all optional: the host wires only the handlers that exist
 // today (no new IPC), and rows without a matching handler carry no affordance.
@@ -218,7 +219,7 @@ function NoticeList({ notices }: { notices: SourceNotice[] }) {
   return (
     <div className="space-y-2">
       {notices.map((notice) => (
-        <InlineNotice key={`${notice.kind}:${notice.message}`} tone={notice.tone}>
+        <InlineNotice noAction="words-say" key={`${notice.kind}:${notice.message}`} tone={notice.tone}>
           {notice.message}
         </InlineNotice>
       ))}
@@ -245,10 +246,12 @@ function InstalledView({
   const [position, setPosition] = useState({ key: '', page: 1 })
   if (view.status === 'loading') {
     return (
-      <div className="flex items-center gap-2 py-6 text-body text-[color:var(--text-muted)]">
-        <Spinner size={14} />
-        {appCopy.panels.connectorsPanel.installedExtensionsInventory.loadingInstalledExtensions}
-      </div>
+      <SkeletonRows
+        label={appCopy.panels.connectorsPanel.installedExtensionsInventory.loadingInstalledExtensions}
+        twoLine
+        leading
+        className="-mx-4"
+      />
     )
   }
 
@@ -378,7 +381,22 @@ function InstalledRow({
       />,
     )
   }
-  const remove = item.kind === 'mcp' ? actions.onRemoveMcpServer : actions.onRemoveSkill
+  const { onRemoveMcpServer } = actions
+  // A skill's own remove asks; a server's keys and address go with it, so it asks too.
+  const remove =
+    item.kind === 'mcp' && onRemoveMcpServer
+      ? (id: string) =>
+          void confirmAction({
+            title: appCopy.panels.connectorsPanel.installedExtensionsInventory.removeServerTitle(item.name),
+            body: appCopy.panels.connectorsPanel.installedExtensionsInventory.removeServerBody,
+            confirmLabel: appCopy.panels.connectorsPanel.installedExtensionsInventory.remove,
+            pendingLabel: appCopy.panels.connectorsPanel.installedExtensionsInventory.removing,
+            failed: appCopy.panels.connectorsPanel.installedExtensionsInventory.couldNotRemove(item.name),
+            act: async () => onRemoveMcpServer(id),
+          })
+      : item.kind === 'mcp'
+        ? undefined
+        : actions.onRemoveSkill
   if (remove) {
     rowActions.push(
       <RevealedAction key="remove">

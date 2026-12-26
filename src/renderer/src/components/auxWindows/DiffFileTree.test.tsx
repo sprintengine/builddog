@@ -159,7 +159,7 @@ test("the diff tree's menu is the Files tree's, with a deleted file's disk actio
     return items
   }
   const live = await menuFor('b.ts')
-  for (const item of ['Open', 'Reveal in file manager', 'New file', 'Copy', 'Rename', 'Delete', 'Refresh']) {
+  for (const item of ['Open', 'Reveal in Finder', 'New file', 'Copy', 'Rename', 'Delete', 'Refresh']) {
     assert.ok(live.includes(item), `${item} is offered on a file in the diff`)
   }
   const deleted = await menuFor('old.md')

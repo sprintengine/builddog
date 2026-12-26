@@ -18,7 +18,7 @@ import {
 import { isRecord } from '../shared/records'
 import { errorMessage } from '../shared/errors'
 import { writeFileAtomicSync } from '../server/platform/atomic-file'
-import type { BooleanFileSettingDeps } from './boolean-file-setting'
+import { createBooleanFileSetting, type BooleanFileSetting, type BooleanFileSettingDeps } from './boolean-file-setting'
 
 const FILE_NAME = 'agent-notifications.json'
 
@@ -63,4 +63,25 @@ export function createAgentNotificationsStore(deps: BooleanFileSettingDeps): Age
       }
     },
   }
+}
+
+/**
+ * Whether a finished turn raises a banner too, in a file of its own beside the
+ * mode. Off leaves the banners of a chat that waits on the person or failed.
+ */
+export function createFinishedTurnNotificationsStore(deps: BooleanFileSettingDeps): BooleanFileSetting {
+  return createBooleanFileSetting(
+    {
+      fileName: 'finished-turn-notifications.json',
+      key: 'finishedTurns',
+      fallback: true,
+      // not-copy: this only goes to the diagnostics log file, which no window shows.
+      notPersisted: {
+        title: 'Finished turns setting not persisted',
+        message:
+          'The setting for finished turns could not be written to disk; it applies for this session but will not survive a restart.',
+      },
+    },
+    deps,
+  )
 }

@@ -10,7 +10,7 @@ const compiled = path.resolve(
   "../../../.mobile-test-build/mobile/src/features/conversations/usePhoneConversation.js",
 );
 const localRequire = createRequire(compiled);
-const { createConversationCacheStore } = localRequire(
+const { createConversationCacheStore, MAX_FAILED_SENDS, MAX_PENDING_SENDS } = localRequire(
   "../../storage/conversationCacheModel.js",
 );
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -136,7 +136,8 @@ function fixture(options = {}) {
     },
   };
   const cache = {
-    MAX_PENDING_SENDS: 20,
+    MAX_PENDING_SENDS,
+    MAX_FAILED_SENDS,
     loadConversationCache: (_device, key) => store.load(key.agentId),
     updateConversationCache: async (_device, key, updater) => {
       if (holdUpdate) {
@@ -379,7 +380,7 @@ test("a message the desktop refuses after its chat closed waits in the cache for
   carried.handlers.onFrame({ type: "commandResult", commandId: id, ok: false, message: "This chat has stopped." });
   await settle();
   assert.equal(carried.closed, true);
-  assert.deepEqual((await h.store.load("a")).pending.map((item) => item.commandId), [id]);
+  assert.deepEqual((await h.store.load("a")).pending.map((item) => [item.commandId, item.failed]), [[id, "This chat has stopped."]]);
   h.unmount();
 });
 test("a chat closed with nothing queued opens no stream behind it", async () => {
@@ -465,10 +466,64 @@ test("a refused send is shown as failed with its reason until the person removes
   let view = h.render();
   assert.equal(view.optimistic.length, 1);
   assert.equal(view.optimistic[0].failed, "This message is too large for the desktop.");
+  assert.equal(view.notice, "", "said once, under the message");
   assert.equal(view.queued.length, 0);
-  assert.equal((await h.store.load("a")).pending.length, 0, "a refused send leaves the durable outbox");
+  assert.equal(
+    (await h.store.load("a")).pending[0].failed,
+    "This message is too large for the desktop.",
+    "kept with why, so leaving the chat does not lose the words",
+  );
   view.dismissFailed(id);
+  await settle();
   assert.equal(h.render().optimistic.length, 0);
+  assert.equal((await h.store.load("a")).pending.length, 0);
+  h.unmount();
+});
+test("a refused send is still there when its chat is opened again, is not offered by itself, and goes again once under an id of its own", async () => {
+  const h = fixture();
+  h.render();
+  await settle();
+  const id = await h.render().queueSend("hello", ["photo"]);
+  h.connections[0].handlers.onFrame({ type: "commandResult", commandId: id, ok: false, message: "Turned away." });
+  await settle();
+  h.render(thread("b"));
+  await settle();
+  h.render(thread("a"));
+  await settle();
+  const again = h.connections.at(-1);
+  assert.deepEqual(plain(again.options.pendingSends), [], "never offered without asking");
+  const view = h.render();
+  assert.deepEqual(plain(view.optimistic.map((item) => [item.text, item.uploads, item.failed])), [["hello", ["photo"], "Turned away."]]);
+  assert.deepEqual(plain(view.queued), []);
+  const sent = h.commands.length;
+  await Promise.all([view.sendAgain(id), view.sendAgain(id)]);
+  await settle();
+  assert.equal(h.commands.length, sent + 1, "a double tap sends one message");
+  assert.notEqual(h.commands.at(-1).id, id);
+  assert.deepEqual(plain(h.commands.at(-1).command.uploadIds), ["photo"]);
+  assert.deepEqual(plain(h.render().optimistic.map((item) => item.failed ?? null)), [null]);
+  h.unmount();
+});
+test("refused messages take no place from the ones on their way, and have a limit and words of their own", async () => {
+  const h = fixture();
+  h.render();
+  await settle();
+  const refuse = async () => {
+    const id = await h.render().queueSend("hello");
+    h.connections[0].handlers.onFrame({ type: "commandResult", commandId: id, ok: false, message: "Turned away." });
+    await settle();
+    return id;
+  };
+  // One waits all along, so that the refused ones reach the limit beside it.
+  await h.render().queueSend("waiting");
+  const ids = [];
+  for (let i = 0; i < MAX_FAILED_SENDS; i++) ids.push(await refuse());
+  await assert.rejects(h.render().queueSend("one more"), /weren’t sent/u);
+  await h.render().sendAgain(ids[0]);
+  await settle();
+  assert.equal(h.commands.at(-1).command.message, "hello", "one of them can still go again");
+  await h.render().queueSend("one more");
+  assert.equal((await h.store.load("a")).pending.length, MAX_FAILED_SENDS + 2);
   h.unmount();
 });
 const snapshotFrame = (events, generation, reset = true) => ({
@@ -592,7 +647,7 @@ test("a refused model switch says why and leaves the model where it was", async 
   });
   const result = await switching;
   assert.equal(result.ok, false);
-  assert.match(result.message, /That model isn't available for this chat on the desktop\./);
+  assert.match(result.message, /That model isn’t available for this chat on the desktop\./);
   assert.equal(h.render().effectiveThread.modelId, "model-a");
   assert.equal(h.render().notice, "", "the refusal belongs to the model control, not the banner");
   h.unmount();
@@ -1307,5 +1362,27 @@ test("an older page from the desktop is held to what a frame's events are before
   // A clock is any instant at or after the epoch; an event with no id is no event.
   assert.deepEqual(cached.events.map((item) => item.id), ["e1", "e2", "e5"]);
   assert.equal(h.render().notice, "");
+  h.unmount();
+});
+
+test("a second tap on Load earlier messages asks once, and the button is busy until the page is there", async () => {
+  const h = fixture();
+  h.render();
+  await settle();
+  h.connections[0].handlers.onFrame({ type: "snapshot", page: { events: [event(5, "user_message", { text: "hi" })], hasMore: true, beforeCursor: 5 } });
+  const asked = [];
+  let answer;
+  h.connections[0].reads = (input) => {
+    asked.push(input);
+    return new Promise((resolve) => (answer = resolve));
+  };
+  const view = h.render();
+  const first = view.loadEarlier();
+  await view.loadEarlier();
+  assert.equal(asked.length, 1);
+  assert.equal(h.render().loadingEarlier, true);
+  answer({ ok: true, page: { events: [event(1, "user_message", { text: "older" })], hasMore: false, beforeCursor: null } });
+  await first;
+  assert.equal(h.render().loadingEarlier, false);
   h.unmount();
 });

@@ -69,11 +69,11 @@ test("the notice's words are the desktop's", () => {
 
 test("the composer's tray says the reading in one line, as the desktop's does", () => {
   const expiring = promptCacheState({ ttl: "1h", expiresAt: 200_000, recacheTokens: 198_000 }, 0);
-  assert.equal(promptCacheLine(expiring, 0), "Cache expires in 3m · ~198k tokens cached");
+  assert.equal(promptCacheLine(expiring), "In 3m, this long chat (~198k tokens) costs more to continue. Compact it now to pay less.");
   const cold = promptCacheState({ ttl: "5m", expiresAt: 100_000, recacheTokens: 198_000 }, 100_000 + 13 * 60_000);
-  assert.equal(promptCacheLine(cold, 100_000 + 13 * 60_000), "Cache expired 13m ago · ~198k tokens uncached");
+  assert.equal(promptCacheLine(cold), "Your next message in this long chat (~198k tokens) costs more. Compact it to make later ones cheaper.");
   const unknown = promptCacheState({ ttl: null, expiresAt: null, recacheTokens: null }, 0);
-  assert.equal(promptCacheLine(unknown, 0), "Cache cold");
+  assert.equal(promptCacheLine(unknown), "Your next message in this long chat costs more. Compact it to make later ones cheaper.");
 });
 
 test("a chat the desktop compacts by itself is told so while its cache is about to go, past the size floor only", () => {

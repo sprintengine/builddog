@@ -15,11 +15,16 @@ const NEVER = 'never'
 const valueOf = (hours: number | null): string => (hours === null ? NEVER : String(hours))
 
 export function BrowserTabAutoCloseSetting() {
-  const { value: hours, change } = useMainOwnedSetting<number | null>(window.api?.getBrowserTabAutoClose, (next) =>
+  const words = copy.settings.agentBrowserSettings
+  const {
+    value: hours,
+    pending,
+    change,
+    unreadable,
+  } = useMainOwnedSetting<number | null>(words.closeUnusedTabs, window.api?.getBrowserTabAutoClose, (next) =>
     window.api.setBrowserTabAutoClose!(next),
   )
-  if (hours === undefined) return null
-  const words = copy.settings.agentBrowserSettings
+  if (hours === undefined) return unreadable
   const items: SelectItem[] = CHOICES.map((choice) => ({
     value: valueOf(choice),
     label: choice === null ? words.never : words.afterHours(choice),
@@ -30,6 +35,7 @@ export function BrowserTabAutoCloseSetting() {
         ariaLabel={words.closeUnusedTabsAfter}
         items={items}
         value={valueOf(hours)}
+        disabled={pending}
         onChange={(value) => change(value === NEVER ? null : Number(value))}
       />
     </SettingsRow>

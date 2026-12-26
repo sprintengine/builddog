@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { AgentSetupImportRuntime, AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
 import { agentSetupImportCli, agentSyncHoldsWords, agentSyncRuntimeName } from '../../../../../shared/agent-sync-words'
 import { copy } from '../../../../../shared/copy'
-import { errorMessage } from '../../../../../shared/errors'
+import { plainReason } from '../../../utils/reportFailure'
 import {
   answerAgentSetupImport,
   chooseWindowAgentSetup,
@@ -11,8 +11,9 @@ import {
   readWindowAgentSetup,
 } from '../../../studio/agentSetupImport'
 import CliIcon from '../../CliIcon'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupPick, SetupRow, SetupSmallButton, SetupTick } from '../parts'
+import { SetupCard, SetupGlyphTile, SetupPick, SetupProblem, SetupRow, SetupTick } from '../parts'
 import { useSetupContinue, useSetupSkip, useSetupState, type SetupStep } from '../setupStep'
+import { LoadingLine } from '../../ui'
 
 // The setup step: which setup this computer's agents read, and, with
 // BuildDog's own, what to bring over into it from each agent's global folder.
@@ -58,7 +59,7 @@ function AgentSetupBody() {
         if (alive) setRead({ setup, runtimes: offer?.runtimes ?? [] })
       },
       (error: unknown) => {
-        if (alive) setReadFailed(words.couldNotRead(errorMessage(error)))
+        if (alive) setReadFailed(words.couldNotRead(plainReason(words.reading, error)))
       },
     )
     return () => {
@@ -79,7 +80,7 @@ function AgentSetupBody() {
       await chooseWindowAgentSetup(choice)
       if (choice === 'builddog') await answerAgentSetupImport(ticked)
     } catch (error) {
-      setProblem(words.couldNotApply(errorMessage(error)))
+      setProblem(words.couldNotApply(plainReason(choiceWords.couldNotChoose, error)))
       return false
     }
     return true
@@ -96,13 +97,10 @@ function AgentSetupBody() {
 
   if (!read)
     return readFailed ? (
-      <SetupNote>
-        {readFailed}{' '}
-        <SetupSmallButton quiet onClick={() => setAttempt((n) => n + 1)}>
-          {words.tryAgain}
-        </SetupSmallButton>
-      </SetupNote>
-    ) : null
+      <SetupProblem onRetry={() => setAttempt((n) => n + 1)}>{readFailed}</SetupProblem>
+    ) : (
+      <LoadingLine label={words.reading} />
+    )
 
   return (
     <>
@@ -111,8 +109,8 @@ function AgentSetupBody() {
         value={choice}
         onChange={setChoice}
         options={[
-          { value: 'builddog', title: choiceWords.own, description: choiceWords.ownLine },
-          { value: 'global', title: choiceWords.existing, description: choiceWords.existingLine },
+          { value: 'builddog', title: choiceWords.own, description: words.ownLine },
+          { value: 'global', title: choiceWords.existing, description: words.existingLine },
         ]}
       />
       {choice === 'builddog' && runtimes.length > 0 ? (
@@ -138,7 +136,7 @@ function AgentSetupBody() {
           })}
         </SetupCard>
       ) : null}
-      {problem ? <SetupNote>{problem}</SetupNote> : null}
+      {problem ? <SetupProblem>{problem}</SetupProblem> : null}
     </>
   )
 }

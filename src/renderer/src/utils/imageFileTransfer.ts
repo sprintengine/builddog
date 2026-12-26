@@ -6,7 +6,7 @@ import { outgoingFileDragPayload } from './outgoingFileDrag'
 import { filesApi } from '../studio/files'
 import { copy as appCopy } from '../../../shared/copy'
 import { errorMessage } from '../../../shared/errors'
-import { bytesOfBase64 } from './clipboardImage'
+import { bytesOfBase64, isCopiedMessageHtml } from './clipboardImage'
 
 // DataTransfer plumbing shared by every surface that takes an image from a
 // paste or a drop — the chat composer (AgentChatView) and the new-chat launch
@@ -143,16 +143,36 @@ export function sortFiles(files: Iterable<File>, { attachImages, attachByPath }:
 }
 
 /**
- * Whether a paste is pictures with words beside them: a message copied whole
- * from a chat, or a document's selection. The pictures attach and the words
- * are left to the field's own paste, so neither is lost. A picture file copied
- * from the file manager is not one: its words are only its name, and it has a
- * path on disk, which a picture that exists only on the clipboard has not.
+ * A paste, sorted as `sortFiles` sorts its files, and whether its words go into
+ * the field as well (`words`).
+ *
+ * A picture that exists only on the clipboard, with words beside it, is one of
+ * two things. A word processor or a spreadsheet puts a picture OF the words
+ * there, for programs that take nothing else: the words are the paste, and the
+ * picture is left out. A picture that is in what was copied is attached beside
+ * its words: a message copied whole from a chat, or a selection whose HTML
+ * shows a picture. Words that only name the picture (its path, its address,
+ * its file name) are not typed at all.
+ *
+ * A picture file copied from the file manager has a path on disk, and is taken
+ * as a drop of it would be.
  */
-export function pasteCarriesWordsWithPictures(pasted: DroppedFiles, text: string): boolean {
-  if (!text.trim() || pasted.images.length === 0) return false
-  if (pasted.files.length > 0 || pasted.paths.length > 0 || pasted.pathless.length > 0) return false
-  return pasted.images.every((image) => !window.api.getPathForFile(image))
+export function sortPaste(data: DataTransfer | null, sorting: FileSorting): DroppedFiles & { words: boolean } {
+  const pasted = sortFiles(filesFromDataTransfer(data), sorting)
+  const text = data?.getData('text/plain').trim() ?? ''
+  if (!text || pasted.images.length === 0) return { ...pasted, words: false }
+  if (pasted.files.length > 0 || pasted.paths.length > 0 || pasted.pathless.length > 0)
+    return { ...pasted, words: false }
+  if (pasted.images.some((image) => window.api.getPathForFile(image))) return { ...pasted, words: false }
+  const html = data?.getData('text/html') ?? ''
+  if (isCopiedMessageHtml(html)) return { ...pasted, words: true }
+  const namesThePicture =
+    /^[a-z][a-z\d+.-]*:\/\/\S+$/iu.test(text) ||
+    pastedImagePaths(text) !== null ||
+    pasted.images.some((image) => image.name === text)
+  if (namesThePicture) return { ...pasted, words: false }
+  if (/<img\b/iu.test(html)) return { ...pasted, words: true }
+  return { ...pasted, images: [], words: true }
 }
 
 /**

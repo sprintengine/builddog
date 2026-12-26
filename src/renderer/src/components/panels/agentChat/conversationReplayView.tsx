@@ -4,10 +4,8 @@ import type { ConversationEvent } from '../../../../../shared/conversation-runti
 import { CloseIconButton, IconButton, OutlineButton } from '../../ui/Buttons'
 import { EmptyState } from '../../ui/EmptyState'
 import { InlineNotice } from '../../ui/InlineNotice'
-import { KbdChord } from '../../ui/KbdChord'
 import { Pager } from '../../ui/Pager'
 import { SegmentedControl } from '../../ui/SegmentedControl'
-import { Spinner } from '../../ui/Spinner'
 import { Switch } from '../../ui/Switch'
 import { Tooltip } from '../../ui/Tooltip'
 import { FOCUS_RING_INSET_CLASS } from '../../ui/tokens'
@@ -33,6 +31,7 @@ import { SubagentTypesProvider } from './subagentStatus'
 import { TimelineRow, type TimelineChrome } from './timelineRows'
 import { hostPlatform } from '../../../clientCapabilities'
 import { copy } from '../../../../../shared/copy'
+import { GhostButton, LoadingLine, RetryButton } from '../../ui'
 
 // The replay, drawn over the chat it replays. The live chat stays mounted and
 // running beneath it (inert while the replay is up), so leaving puts the person
@@ -50,12 +49,15 @@ export function ConversationReplayView({
   assistantName,
   cli,
   onLeave,
+  onRetry,
 }: {
   source: ConversationReplaySource
   title: string
   assistantName: string
   cli: string | null
   onLeave: () => void
+  /** Reads the conversation again after a failure. */
+  onRetry: () => void
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   // The replay takes focus so its keys work at once, and gives it back where
@@ -84,7 +86,7 @@ export function ConversationReplayView({
         }
       }}
       // design-tokens-allow: a focus target the replay takes itself (tabIndex -1), never a tab stop; a ring round the whole pane would mark nothing
-      className="absolute inset-0 z-[var(--z-float)] flex flex-col bg-[color:var(--agent-surface)] focus:outline-none"
+      className="absolute inset-0 z-[var(--z-float)] flex flex-col pt-[var(--band-clearance,0px)] bg-[color:var(--agent-surface)] focus:outline-none"
     >
       {source.status === 'ready' ? (
         <ReplayPlayer events={source.events} title={title} assistantName={assistantName} cli={cli} onLeave={onLeave} />
@@ -93,21 +95,25 @@ export function ConversationReplayView({
           <ReplayBand title={title} onLeave={onLeave} />
           <div className="flex min-h-0 flex-1 items-center justify-center p-6">
             {source.status === 'loading' ? (
-              <span className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
-                <Spinner size={14} />
-                {copy.panels.agentChat.conversationReplayView.readingTheWholeConversation}
-              </span>
+              <LoadingLine
+                place="bare"
+                label={copy.panels.agentChat.conversationReplayView.readingTheWholeConversation}
+              />
             ) : (
-              <div className="flex max-w-[420px] flex-col items-center gap-3">
-                <InlineNotice
-                  tone="error"
-                  title={copy.panels.agentChat.conversationReplayView.theConversationCouldNotBe}
-                  detail={source.message}
-                />
-                <OutlineButton size="xs" onClick={onLeave}>
-                  {copy.panels.agentChat.conversationReplayView.leaveReplay}
-                </OutlineButton>
-              </div>
+              <InlineNotice
+                tone="error"
+                className="max-w-[420px]"
+                title={copy.panels.agentChat.conversationReplayView.theConversationCouldNotBe}
+                detail={source.message}
+                action={
+                  <>
+                    <RetryButton onClick={onRetry} />
+                    <GhostButton size="sm" onClick={onLeave}>
+                      {copy.panels.agentChat.conversationReplayView.leaveReplay}
+                    </GhostButton>
+                  </>
+                }
+              />
             )}
           </div>
         </>
@@ -363,7 +369,7 @@ function ReplayPlayer({
           onScroll={onScroll}
           onWheel={onManualScroll}
           onTouchMove={onManualScroll}
-          className={`chat-column-gutter relative min-h-0 flex-1 overflow-y-auto py-4 focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
+          className={`chat-column-gutter relative min-h-0 flex-1 overflow-y-auto py-4 [--code-block-top:-1rem]! focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
         >
           {windowStart > 0 ? (
             <div className="flex justify-center pb-3">
@@ -390,7 +396,17 @@ function ReplayPlayer({
         </div>
       </SubagentTypesProvider>
 
-      {atEnd ? <ReplayEnd /> : null}
+      {atEnd ? (
+        <ReplayEnd
+          onReplay={() => {
+            act({ type: 'restart' })
+            act({ type: 'toggle' })
+            // The buttons go with the end, and the keys stay the player's.
+            playerRef.current?.focus({ preventScroll: true })
+          }}
+          onLeave={onLeave}
+        />
+      ) : null}
     </div>
   )
 }
@@ -441,6 +457,9 @@ const ReplayRow = memo(function ReplayRow({
   )
 })
 
+/** The air between the replay's band and the message that it stops at. */
+const MESSAGE_AIR_PX = 16
+
 /**
  * Keep the replay in view: the newest message at the top of the view, then the
  * end of its reply as it grows past the bottom — until the person scrolls
@@ -467,7 +486,7 @@ function useReplayFollow(rows: readonly { id: string; kind: string }[]) {
     anchorSeenRef.current = anchorId
     if (movedOn) followingRef.current = true
     if (!scroller || !end || !followingRef.current) return
-    const wanted = Math.max(anchorRef.current?.offsetTop ?? 0, end.offsetTop - scroller.clientHeight)
+    const wanted = Math.max((anchorRef.current?.offsetTop ?? 0) - MESSAGE_AIR_PX, end.offsetTop - scroller.clientHeight)
     // Where the scroll will actually stop, so the replay knows it has arrived.
     const top = Math.max(0, Math.min(wanted, scroller.scrollHeight - scroller.clientHeight))
     const distance = Math.abs(scroller.scrollTop - top)
@@ -509,20 +528,22 @@ function useReplayFollow(rows: readonly { id: string; kind: string }[]) {
 }
 
 /**
- * Where the composer was, once the replay has ended: the end said in words,
- * and Home, the one way back to the start that no button offers. Space, the
- * arrows and Esc have the band's buttons and tooltips.
+ * Where the composer was, once the replay has ended: the end said in words, and
+ * the two ways on. Home goes back to the start as well, without playing.
  */
-function ReplayEnd() {
+function ReplayEnd({ onReplay, onLeave }: { onReplay: () => void; onLeave: () => void }) {
   return (
-    <div className="chat-column-gutter flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 pb-4 pt-2 text-meta text-[color:var(--text-muted)]">
+    <div className="quiet-enter chat-column-gutter flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 pb-4 pt-2 text-meta text-[color:var(--text-muted)]">
       <span className="text-[color:var(--text-default)]">
         {copy.panels.agentChat.conversationReplayView.endOfTheConversation}
       </span>
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        {/* not-copy: A key cap's legend, drawn as the keyboard prints it and as the app's other key caps draw it. */}
-        <KbdChord keys={['Home']} />
-        {copy.panels.agentChat.conversationReplayView.fromTheStart}
+      <span className="inline-flex items-center gap-2">
+        <GhostButton size="sm" onClick={onLeave}>
+          {copy.panels.agentChat.conversationReplayView.leaveReplay}
+        </GhostButton>
+        <OutlineButton size="sm" onClick={onReplay}>
+          {copy.panels.agentChat.conversationReplayView.replayAgain}
+        </OutlineButton>
       </span>
     </div>
   )

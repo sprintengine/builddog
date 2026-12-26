@@ -12,10 +12,14 @@ export const appearanceApi = {
   // dialog's "Don't ask again" writes it, so Settings reads it back from main.
   getQuitConfirmation: () => ipc.invoke('app:get-quit-confirmation'),
   setQuitConfirmation: (enabled) => ipc.invoke('app:set-quit-confirmation', enabled),
+  setUnsavedFiles: (names) => ipc.send('app:unsaved-files', names),
   getAgentBrowserTools: () => ipc.invoke('app:get-agent-browser-tools'),
   setAgentBrowserTools: (enabled) => ipc.invoke('app:set-agent-browser-tools', enabled),
   getAgentNotifications: () => ipc.invoke('app:get-agent-notifications'),
   setAgentNotifications: (mode) => ipc.invoke('app:set-agent-notifications', mode),
+  testAgentNotification: () => ipc.invoke('app:test-agent-notification'),
+  getFinishedTurnNotifications: () => ipc.invoke('app:get-finished-turn-notifications'),
+  setFinishedTurnNotifications: (enabled) => ipc.invoke('app:set-finished-turn-notifications', enabled),
   // Main owns "Keep the computer awake while agents work" too: main holds
   // the blocker, with or without a window.
   getKeepAwake: () => ipc.invoke('app:get-keep-awake'),

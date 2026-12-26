@@ -64,7 +64,8 @@
   background: var(--sem-color-bg-surface-raised);
   box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-on-accent);
-  transition: background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
+  transition:
+    background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
     border-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard);
 }
 
@@ -164,7 +165,8 @@
   background: var(--sem-color-bg-surface-raised);
   box-shadow: var(--sem-shadow-control-lift);
   color: var(--sem-color-text-on-accent);
-  transition: background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
+  transition:
+    background-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard),
     border-color var(--sem-motion-duration-fast) var(--sem-motion-ease-standard);
 }
 

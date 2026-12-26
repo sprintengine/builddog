@@ -2,7 +2,7 @@ import React, { useDeferredValue, useMemo, useRef, useState } from 'react'
 
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { requestConversationJump } from '../../../../utils/conversationHistoryNavigation'
-import { EmptyState, InlineNotice, PanelHeader, RowButton, SegmentedControl, Spinner } from '../../../ui'
+import { EmptyState, InlineNotice, PanelHeader, RowButton, SegmentedControl, Spinner, LoadingLine } from '../../../ui'
 import { useLocalChatBinding } from '../../../panels/agentChat/chatBinding'
 import { deriveChatActivity, type ChatImage } from '../../../panels/agentChat/chatActivity'
 import { projectConversation } from '../../../panels/agentChat/conversationProjection'
@@ -13,9 +13,10 @@ import { useReadOnlyWhileCopyShown } from '../../../panels/agentChat/chatSource'
 import { useRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import { StoredAttachmentThumbnail } from '../../../panels/agentChat/storedAttachments'
 import { useToolImage } from '../../../panels/agentChat/useLocalImage'
-import { BrowserGlyph } from '../paneKinds'
+import { BrowserGlyph, LibraryGlyph } from '../paneKinds'
 import { agentDisplayTitle } from '../../../../../../shared/agent-state'
 import { copy } from '../../../../../../shared/copy'
+import { formatTimeOfDay } from '../../../../utils/clockFormat'
 
 // The Library tab: every picture in the focused chat, newest first — what the
 // person attached to their messages and what the agent's steps returned (its
@@ -53,6 +54,7 @@ export function LibraryTab({ workspaceId, active }: { workspaceId: string; activ
       <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-surface)]">
         <PanelHeader title={copy.workspace.pane.library.libraryTab.library} />
         <EmptyState
+          glyph={<LibraryGlyph className="icon-lg" />}
           title={copy.workspace.pane.library.libraryTab.noChatInFocus}
           body={copy.workspace.pane.library.libraryTab.openAChatToSee}
         />
@@ -108,20 +110,20 @@ function ChatLibrary({
       />
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-2">
         {!session.hydrated && !session.error ? (
-          <div className="flex items-center gap-2 px-1 py-3 text-meta text-[color:var(--text-muted)]">
-            <Spinner />
-            <span role="status">{copy.workspace.pane.library.libraryTab.readingTheChat}</span>
-          </div>
+          <LoadingLine label={copy.workspace.pane.library.libraryTab.readingTheChat} />
         ) : null}
         {session.error ? (
           <InlineNotice
             tone="error"
             title={copy.workspace.pane.library.libraryTab.couldnTReadThisChat}
+            hint={copy.ui.retryButton.triesItself}
             detail={session.error}
+            noAction="retries-itself"
           />
         ) : null}
         {session.hydrated && images.length === 0 ? (
           <EmptyState
+            glyph={<LibraryGlyph className="icon-lg" />}
             title={copy.workspace.pane.library.libraryTab.noPicturesYet}
             body={copy.workspace.pane.library.libraryTab.picturesYouAttachAndScreenshots}
           />
@@ -163,7 +165,7 @@ const SOURCE_LABEL: Record<ChatImage['from'], string> = {
 }
 
 function LibraryTile({ image, workspaceId, agentId }: { image: ChatImage; workspaceId: string; agentId: string }) {
-  const time = image.at ? new Date(image.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
+  const time = image.at ? formatTimeOfDay(image.at) : null
   const SourceGlyph = image.from === 'browser' ? BrowserGlyph : null
   const jump =
     image.turnSeq !== undefined ? () => requestConversationJump(workspaceId, agentId, image.turnSeq!) : undefined

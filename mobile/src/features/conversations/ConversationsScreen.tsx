@@ -11,21 +11,25 @@ import {
   ChevronIcon,
   CliLogo,
   FolderGlyph,
+  CollapseIcon,
   GearIcon,
   iconSize,
   LifecycleGlyph,
   MachineGlyph,
   NoProjectGlyph,
+  PencilIcon,
   PlusIcon,
   RemoteMachineGlyph,
   ScheduleIcon,
   SearchIcon,
+  StarIcon,
   WorktreeGlyph,
 } from "../../components/glyphs";
 import { motionDurations, useReducedMotion } from "../../components/motion";
 import { ScreenFrame, useListContentStyle, useRefreshControl, useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
 import { SkeletonBlock, SkeletonRows } from "../../components/Skeleton";
+import { CantReach, StateBlock } from "../../components/StateBlock";
 import { SwipeRow, type SwipeAction } from "../../components/SwipeRow";
 import { useNow } from "../../components/useNow";
 import { REAL_BACKGROUND_MS, watchForeground } from "../../components/appForeground";
@@ -68,6 +72,8 @@ import {
   type ChatRowState,
   type PickableProject,
 } from "./conversationListLogic";
+import { saidLineOf, useSaidSearch, type SaidLine } from "./chatSaidSearch";
+import { matchSegments } from "../../../../src/shared/conversation-snippet";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import type { ConversationTarget } from "./conversationLogic";
 import { SnoozeTimePicker } from "../scheduled/ScheduleSheet";
@@ -78,18 +84,27 @@ import type { ChatChange } from "../../api/chatLifecycle";
 import { conversationHighlightHexByTheme } from "./highlightColors";
 import { chatThreadCli } from "./launchLogic";
 
+const NO_TWINS: ReadonlySet<string> = new Set();
+
+const WORDS = appCopy.phone.conversations.conversationsScreen;
+
 type Section = {
   key: string;
   title: string | null;
   hue?: number | null;
   /** The "No project" group, which wears that mark. */
   projectless?: boolean;
+  /** The desktop that the group is on, said where chats come from more than one. */
+  on?: string | null;
   /** A group in the Connection view: the machine's mark, or null for a desktop, which wears the remote mark. */
   connection?: { mark: MachineMarkView | null };
   data: ChatListRow[];
   /** The Snoozed shelf: how many chats sleep on it, whether or not it is open. */
   shelf?: { count: number; open: boolean };
 };
+/** A row's own name in the list: one agent of one chat on one machine. */
+const rowKey = (row: ChatListRow) => JSON.stringify([row.deviceId, row.thread.workspaceId, row.thread.agentId]);
+
 // How long the list in front goes without reading its chats while an agent
 // works. It is a safety net: each desktop says when its list changes, and
 // the list reads then.
@@ -171,6 +186,7 @@ export function ConversationsScreen({
     transferChat,
     transferMachines,
     changeChat,
+    saidPlaces,
     recentWorkspaces,
     streamingDesktops,
     canStart,
@@ -187,6 +203,8 @@ export function ConversationsScreen({
   // The list filters on a deferred copy, so a keystroke paints in the field
   // before the list redraws for it.
   const deferredQuery = useDeferredValue(query);
+  // What was said in the chats, searched beside their names once the typing pauses.
+  const said = useSaidSearch(saidPlaces, deferredQuery);
   const search = useExpandingSearch(() => setQuery(""));
   // The chat a long press asked about: its sheet offers what the desktop's
   // row menu does for a paired machine's chat, as far as the desktop takes it.
@@ -251,10 +269,11 @@ export function ConversationsScreen({
   // The pull's own spinner, only for a pull: a read the list makes by itself
   // shows nothing over the chats, and the first one has the skeleton.
   const [pulled, setPulled] = useState(false);
-  const refreshControl = useRefreshControl(() => {
+  const pull = () => {
     setPulled(true);
     void refresh().finally(() => setPulled(false));
-  }, pulled);
+  };
+  const refreshControl = useRefreshControl(pull, pulled);
 
   // A desktop whose chats are last-known is not polled every few seconds for
   // them: its rows claim no live work, and its reads back off on the slow poll.
@@ -317,8 +336,30 @@ export function ConversationsScreen({
   // The Connection view's headers name the desktop or machine, so its rows do not.
   const showDesktop = streamingDesktops > 1 && view !== "connection";
   const lineDetail = chatRowStyle === "line" ? chatLineDetail : null;
+  // The line each chat found only by what was said in it shows, by row.
+  const saidLines = useMemo(
+    () =>
+      new Map(
+        rows.flatMap((row) => {
+          const line = saidLineOf(row, said, deferredQuery);
+          return line ? [[rowKey(row), line] as const] : [];
+        }),
+      ),
+    [deferredQuery, rows, said],
+  );
+  // One line has no room for its machine, so it is named only where two machines
+  // list a chat under one title, which would else be two rows alike.
+  const twins = useMemo(() => {
+    if (!lineDetail || !showDesktop || lineDetail === "connection" || lineDetail === "both") return NO_TWINS;
+    const homes = new Map<string, Set<string>>();
+    for (const row of rows) {
+      const { title } = chatRowTitle(row);
+      homes.set(title, (homes.get(title) ?? new Set()).add(row.deviceId));
+    }
+    return new Set([...homes].flatMap(([title, on]) => (on.size > 1 ? [title] : [])));
+  }, [lineDetail, rows, showDesktop]);
   const sections = useMemo<Section[]>(() => {
-    const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery));
+    const matching = rows.filter((row) => matchesChatSearch(row, deferredQuery) || saidLines.has(rowKey(row)));
     // Sleeping chats leave the list for a Snoozed shelf at its foot, soonest
     // to wake first, as they leave the desktop sidebar's for each project's.
     // A search opens it: a chat looked for by name is shown where it sleeps.
@@ -334,6 +375,7 @@ export function ConversationsScreen({
           title: group.projectName,
           hue: group.projectHue,
           projectless: group.projectless,
+          on: streamingDesktops > 1 ? group.desktopName : null,
           data: group.rows,
         })),
         ...shelf,
@@ -345,6 +387,7 @@ export function ConversationsScreen({
           key: `connection-${group.key}`,
           title: group.name,
           connection: { mark: chatHostMark(group.rows[0]?.thread.host) },
+          on: streamingDesktops > 1 ? group.desktopName : null,
           data: group.rows,
         })),
         ...shelf,
@@ -366,7 +409,7 @@ export function ConversationsScreen({
       ...(earlier.length ? [{ key: "earlier", title: appCopy.phone.conversations.conversationsScreen.earlier, data: earlier }] : []),
       ...shelf,
     ];
-  }, [now, deferredQuery, rows, shelfOpen, view]);
+  }, [now, deferredQuery, rows, saidLines, shelfOpen, streamingDesktops, view]);
 
   const open = useCallback(
     (row: ChatListRow) => {
@@ -416,11 +459,9 @@ export function ConversationsScreen({
   );
   // Move to project asks where: the desktop's projects, read as New reads
   // them. Choosing another moves the chat there; its own closes the sheet.
-  const askMove = useCallback(
+  const readMoveTo = useCallback(
     (row: ChatListRow) => {
-      setMenuRow(null);
       setMoveTo(null);
-      sheetHandoff.after(() => setMoveRow(row));
       const read = recentWorkspaces(row.deviceId);
       if (!read) {
         setMoveTo({ failed: appCopy.phone.conversations.chatsContext.theDesktopDidNotAnswer });
@@ -436,7 +477,15 @@ export function ConversationsScreen({
         )
         .catch(() => setMoveTo({ failed: appCopy.phone.conversations.chatsContext.theDesktopDidNotAnswer }));
     },
-    [recentWorkspaces, sheetHandoff],
+    [recentWorkspaces],
+  );
+  const askMove = useCallback(
+    (row: ChatListRow) => {
+      setMenuRow(null);
+      sheetHandoff.after(() => setMoveRow(row));
+      readMoveTo(row);
+    },
+    [readMoveTo, sheetHandoff],
   );
   const transferAsk = useRef(0);
   const askTransfer = useCallback(
@@ -551,34 +600,39 @@ export function ConversationsScreen({
           <CircleButton icon={<GearIcon size={iconSize.md} tone="textPrimary" />} label={appCopy.phone.conversations.conversationsScreen.settings} onPress={onOpenSettings} />
         </Animated.View>
       }
-      monogram
+      monogram={!search.open}
     >
       <SectionList<ChatListRow, Section>
-        contentContainerStyle={content}
+        // The last rows scroll clear of the New button.
+        contentContainerStyle={canStart ? [content, { paddingBottom: footInset + space["2xl"] + NEW_BUTTON + space.lg }] : content}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={shutSwipe}
         scrollEnabled={!swiping}
-        keyExtractor={(item) => JSON.stringify([item.deviceId, item.thread.workspaceId, item.thread.agentId])}
+        keyExtractor={rowKey}
         ListEmptyComponent={
           streamingDesktops && !loaded ? (
             <ChatListSkeleton line={chatRowStyle === "line"} />
-          ) : (
-            <Text style={styles.empty}>
-              {!streamingDesktops
-                ? appCopy.phone.conversations.conversationsScreen.updateBuildDogOnTheDesktop
-                : trimmed
-                  ? appCopy.phone.conversations.conversationsScreen.noChatsMatch(trimmed)
-                  : stale.length
-                    ? null
-                    : failures.length >= streamingDesktops
-                      ? // Nothing to list because no desktop answered: said
-                        // here, in the empty list, never above chats.
-                        appCopy.phone.conversations.conversationsScreen.noMachineIsAnswering
-                      : canStart
-                      ? appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne
-                      : appCopy.phone.conversations.conversationsScreen.noChatsYetStartOne2}
-            </Text>
+          ) : said.searching && streamingDesktops ? null : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
+            // Nothing to list because no desktop answered: said here, in the
+            // empty list, never above chats.
+            <CantReach names={failures} onRetry={pull} retrying={pulled} />
+          ) : !streamingDesktops ? (
+            <StateBlock body={WORDS.updateBuildDogOnTheDesktop} icon={<RemoteMachineGlyph size={iconSize.md} />} title={WORDS.chatsNotShared} />
+          ) : trimmed ? (
+            <StateBlock
+              body={said.failed ? WORDS.messagesNotSearched : WORDS.tryOtherWords}
+              icon={<SearchIcon size={iconSize.md} tone="textMuted" />}
+              second={{ label: WORDS.clearSearch, onPress: () => setQuery("") }}
+              title={said.failed ? WORDS.noChatNamesMatch(trimmed) : WORDS.noChatsMatch(trimmed)}
+            />
+          ) : stale.length ? null : (
+            <StateBlock
+              action={canStart ? { label: WORDS.newChat, onPress: onNew } : null}
+              body={canStart ? WORDS.noChatsYetStartOne : WORDS.noChatsYetStartOne2}
+              icon={<PlusIcon size={iconSize.md} tone="textMuted" />}
+              title={WORDS.noChatsYet}
+            />
           )
         }
         ListHeaderComponent={
@@ -602,6 +656,15 @@ export function ConversationsScreen({
             </View>
           ) : null
         }
+        // Below what is found already, so nothing moves while the rest is looked for.
+        ListFooterComponent={
+          said.searching && loaded ? (
+            <View accessibilityLiveRegion="polite" style={styles.searching}>
+              <Text style={styles.searchingText}>{appCopy.phone.conversations.conversationsScreen.searchingMessages}</Text>
+              <WorkingMark size={12} />
+            </View>
+          ) : null
+        }
         refreshControl={refreshControl}
         // The clock reaches a row only as the words it draws from it, so a
         // tick that moves no row's time or surface leaves every row as drawn.
@@ -622,7 +685,10 @@ export function ConversationsScreen({
               onSwiping={setSwiping}
               onWake={asleep && item.snoozable ? wake : undefined}
               lineDetail={lineDetail}
+              nameMachine={twins.has(chatRowTitle(item).title)}
+              query={saidLines.has(rowKey(item)) ? trimmed : undefined}
               row={item}
+              said={saidLines.get(rowKey(item))}
               settled={section.key === "earlier"}
               showConnection={view !== "connection" || asleep}
               showDesktop={showDesktop}
@@ -647,12 +713,13 @@ export function ConversationsScreen({
               open={section.shelf.open}
             />
           ) : section.connection ? (
-            <ConnectionHeader count={section.data.length} mark={section.connection.mark} name={section.title ?? ""} />
+            <ConnectionHeader count={section.data.length} mark={section.connection.mark} name={section.title ?? ""} on={section.on} />
           ) : view === "project" ? (
             <ProjectHeader
               count={section.data.length}
               hue={section.hue ?? null}
               name={section.title ?? "Other"}
+              on={section.on}
               projectless={section.projectless === true}
             />
           ) : section.title ? (
@@ -671,7 +738,7 @@ export function ConversationsScreen({
             icon={<PlusIcon size={iconSize.lg} tone="buttonInk" />}
             label={appCopy.phone.conversations.conversationsScreen.new}
             onPress={onNew}
-            size={60}
+            size={NEW_BUTTON}
             variant="primary"
           />
         </View>
@@ -684,18 +751,20 @@ export function ConversationsScreen({
       >
         {menuRow && offersMarkUnread(menuRow) ? (
           <SheetOption
+            icon={<BellIcon size={iconSize.sm} />}
             label={appCopy.phone.conversations.conversationsScreen.markUnread}
             onPress={() => markUnread(menuRow)}
           />
         ) : null}
         {menuRow?.settleable ? (
-          <SheetOption label={appCopy.phone.conversations.conversationsScreen.rename} onPress={() => askRename(menuRow)} />
+          <SheetOption icon={<PencilIcon size={iconSize.sm} />} label={appCopy.phone.conversations.conversationsScreen.rename} onPress={() => askRename(menuRow)} />
         ) : null}
         {/* A chat in a worktree stays with it, as on the desktop: the option
             says so rather than going missing. */}
         {menuRow?.movable ? (
           <SheetOption
             disabled={Boolean(menuRow.worktree)}
+            icon={<FolderGlyph size={iconSize.sm} />}
             label={appCopy.phone.conversations.conversationsScreen.moveToProject}
             onPress={() => askMove(menuRow)}
             sub={menuRow.worktree ? appCopy.phone.conversations.conversationsScreen.inAWorktree : undefined}
@@ -703,12 +772,14 @@ export function ConversationsScreen({
         ) : null}
         {menuRow?.transferable ? (
           <SheetOption
+            icon={<RemoteMachineGlyph size={iconSize.sm} />}
             label={appCopy.workspace.sidebar.contextMenus.continueOnAnotherMachine}
             onPress={() => askTransfer(menuRow)}
           />
         ) : null}
         {menuRow?.settleable ? (
           <SheetOption
+            icon={<StarIcon size={iconSize.sm} />}
             label={
               menuRow.thread.highlight?.starred
                 ? appCopy.phone.conversations.conversationsScreen.unstar
@@ -722,26 +793,31 @@ export function ConversationsScreen({
         ) : null}
         {menuRow?.settleable ? (
           <SheetOption
+            icon={<CheckIcon size={iconSize.sm} />}
             label={appCopy.phone.conversations.conversationsScreen.settle}
             onPress={() => settle(menuRow)}
+            sub={appCopy.phone.conversations.conversationScreen.settleSub(menuRow.desktopName)}
           />
         ) : null}
         {menuRow && !isChatSnoozed(menuRow.thread, now) && snoozeOffered(menuRow) ? (
           <SheetOption
+            icon={<ScheduleIcon size={iconSize.sm} />}
             label={appCopy.phone.conversations.conversationsScreen.snooze}
             onPress={() => askSnooze(menuRow, true)}
           />
         ) : null}
         {menuRow?.snoozable && isChatSnoozed(menuRow.thread, now) ? (
-          <SheetOption label={appCopy.phone.conversations.conversationsScreen.wakeNow} onPress={() => wake(menuRow)} />
+          <SheetOption icon={<ScheduleIcon size={iconSize.sm} />} label={appCopy.phone.conversations.conversationsScreen.wakeNow} onPress={() => wake(menuRow)} />
         ) : null}
         {menuRow?.settleable ? (
           <SheetOption
+            icon={<CheckIcon size={iconSize.sm} />}
             label={appCopy.phone.conversations.conversationsScreen.autoSettle}
             onPress={() => {
               const enabled = menuRow.thread.autoSettle !== true;
               changeInSheet(menuRow, { kind: "auto-settle", enabled }, { autoSettle: enabled ? true : undefined });
             }}
+            sub={WORDS.autoSettleSub}
             switchedOn={menuRow.thread.autoSettle === true}
           />
         ) : null}
@@ -750,16 +826,19 @@ export function ConversationsScreen({
         {menuRow?.settleable && menuRow.thread.autoCompact !== undefined ? (
           chatThreadCli(menuRow.thread) === "claude-code" ? (
             <SheetOption
+              icon={<CollapseIcon size={iconSize.sm} />}
               label={appCopy.phone.conversations.conversationsScreen.autoCompact}
               onPress={() => {
                 const enabled = !menuRow.thread.autoCompact;
                 changeInSheet(menuRow, { kind: "auto-compact", enabled }, { autoCompact: enabled });
               }}
+              sub={WORDS.autoCompactSub}
               switchedOn={menuRow.thread.autoCompact === true}
             />
           ) : (
             <SheetOption
               disabled
+              icon={<CollapseIcon size={iconSize.sm} />}
               label={appCopy.phone.conversations.conversationsScreen.autoCompact}
               onPress={() => undefined}
               sub={appCopy.phone.conversations.conversationsScreen.claudeOnly}
@@ -817,7 +896,14 @@ export function ConversationsScreen({
         {moveRow && moveTo === null ? (
           <View style={styles.sheetLoading}><SkeletonRows label={appCopy.phone.conversations.conversationsScreen.readingProjects} /></View>
         ) : null}
-        {moveRow && moveTo && "failed" in moveTo ? <Text style={styles.empty}>{moveTo.failed}</Text> : null}
+        {moveRow && moveTo && "failed" in moveTo ? (
+          <StateBlock
+            action={{ label: WORDS.tryAgain, onPress: () => readMoveTo(moveRow) }}
+            body={moveTo.failed}
+            failed
+            title={WORDS.couldNotReadProjects}
+          />
+        ) : null}
         {moveRow && moveTo && "projects" in moveTo
           ? moveTo.projects.length === 0 || moveTo.projects.every((project) => project.key === moveTo.current)
             ? [<Text key="none" style={styles.empty}>{appCopy.phone.conversations.conversationsScreen.noOtherProject}</Text>]
@@ -843,6 +929,9 @@ export function ConversationsScreen({
         {transferRow && transferTo?.length === 0
           ? [<Text key="none" style={styles.empty}>{appCopy.workspace.sidebar.chatMenuTooltips.noOtherMachineHasIt}</Text>]
           : null}
+        {transferRow && transferTo?.length ? (
+          <Text style={styles.empty}>{appCopy.panels.agentChat.chatTransfer.whatMovesTo}</Text>
+        ) : null}
         {transferRow && transferTo
           ? transferTo.map((machine) => (
               <SheetOption
@@ -925,14 +1014,16 @@ function HighlightSwatches({
             accessibilityState={{ selected: chosen }}
             key={color ?? "none"}
             onPress={() => (chosen ? undefined : onPick(color))}
-            style={[styles.swatchHit, chosen ? styles.swatchChosen : null]}
+            style={styles.swatchHit}
           >
-            <View
-              style={[
-                styles.swatch,
-                color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
-              ]}
-            />
+            <View style={[styles.swatchRing, chosen ? styles.swatchChosen : null]}>
+              <View
+                style={[
+                  styles.swatch,
+                  color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
+                ]}
+              />
+            </View>
           </Pressable>
         );
       })}
@@ -1042,6 +1133,8 @@ function useExpandingSearch(onClosed: () => void) {
  */
 const ChatRow = memo(function ChatRow({
   row,
+  said,
+  query,
   state,
   time,
   settled,
@@ -1050,6 +1143,7 @@ const ChatRow = memo(function ChatRow({
   showProject,
   showConnection,
   lineDetail,
+  nameMachine,
   onOpen,
   onMenu,
   onSettle,
@@ -1061,6 +1155,9 @@ const ChatRow = memo(function ChatRow({
   onOpenPullRequest,
 }: {
   row: ChatListRow;
+  /** The message that a search found the chat by, and what was searched for; absent on any other row. */
+  said?: SaidLine;
+  query?: string;
   /** `chatRowState` for this chat now. */
   state: ChatRowState;
   /** When it last moved, as the seat says it (`formatChatSettledAt`). */
@@ -1075,6 +1172,8 @@ const ChatRow = memo(function ChatRow({
   showConnection: boolean;
   /** What a one-line row shows before its title; null draws the row on two lines. */
   lineDetail: ChatLineDetail | null;
+  /** A one-line row whose title another machine's row has too: it names its machine. */
+  nameMachine: boolean;
   onOpen: (row: ChatListRow) => void;
   /** The row's long press: a sheet of what can be done to the chat. Absent where nothing can. */
   onMenu?: (row: ChatListRow) => void;
@@ -1167,6 +1266,7 @@ const ChatRow = memo(function ChatRow({
         accessibilityHint={ACCESSIBILITY_HINT[state]}
         accessibilityLabel={[
           title,
+          said ? [said.speaker, said.text].filter(Boolean).join(": ") : null,
           `${mark.label} chat`,
           chatModelName(thread),
           activity.text,
@@ -1215,7 +1315,16 @@ const ChatRow = memo(function ChatRow({
                 </Text>
               </View>
             ) : null}
-            {showProject && row.projectName && (lineDetail === "project" || lineDetail === "both") ? (
+            {/* In the project's place: both would leave the title no room. */}
+            {nameMachine ? (
+              <View style={styles.lineLead}>
+                <RemoteMachineGlyph size={iconSize.xs} />
+                <Text numberOfLines={1} style={styles.projectText}>
+                  {row.desktopName}
+                </Text>
+              </View>
+            ) : null}
+            {!nameMachine && showProject && row.projectName && (lineDetail === "project" || lineDetail === "both") ? (
               <View style={styles.lineLead}>
                 {row.projectless ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
                 <Text numberOfLines={1} style={styles.projectText}>
@@ -1235,7 +1344,7 @@ const ChatRow = memo(function ChatRow({
               <View style={styles.lineSeat}>
                 <LifecycleGlyph size={iconSize.xs} state="needs_input" />
                 <Text numberOfLines={1} style={[styles.activity, styles.activityWarn]}>
-                  {appCopy.phone.conversations.conversationsScreen.needsYou}
+                  {activity.text || WORDS.needsYou}
                 </Text>
               </View>
             ) : activity.tone === "failed" ? (
@@ -1333,6 +1442,16 @@ const ChatRow = memo(function ChatRow({
             </View>
           </>
         )}
+        {said ? (
+          <Text numberOfLines={1} style={styles.said}>
+            {said.speaker ? `${said.speaker}: ` : null}
+            {matchSegments(said.text, query ?? "").map((part, index) => (
+              <Text key={index} style={part.match ? styles.saidMatch : null}>
+                {part.text}
+              </Text>
+            ))}
+          </Text>
+        ) : null}
       </Pressable>
     </SwipeRow>
   );
@@ -1411,32 +1530,38 @@ function ShelfHeader({ count, open, onToggle }: { count: number; open: boolean; 
 }
 
 /** A connection's or a project's header: its mark, its name, and how many chats. */
-function GroupHeader({ name, mark, ink, count }: { name: string; mark: ReactNode; ink?: string; count: number }) {
+function GroupHeader({ name, on, mark, ink, count }: { name: string; on?: string | null; mark: ReactNode; ink?: string; count: number }) {
   const styles = useThemedStyles(createStyles);
   return (
-    <View accessibilityLabel={`${name}, ${count} ${count === 1 ? "chat" : "chats"}`} accessibilityRole="header" style={styles.projectHeader}>
+    <View accessibilityLabel={[name, on, `${count} ${count === 1 ? "chat" : "chats"}`].filter(Boolean).join(", ")} accessibilityRole="header" style={styles.projectHeader}>
       {mark}
       <Text numberOfLines={1} style={[styles.projectHeaderText, ink ? { color: ink } : styles.connectionHeaderText]}>
         {name}
       </Text>
+      {on ? (
+        <Text numberOfLines={1} style={[styles.projectCount, styles.groupOn]}>
+          {on}
+        </Text>
+      ) : null}
       <Text style={styles.projectCount}>{count}</Text>
     </View>
   );
 }
 
 /** A desktop or machine in the Connection view: its mark in its colour (a desktop wears the remote mark). */
-function ConnectionHeader({ name, mark, count }: { name: string; mark: MachineMarkView | null; count: number }) {
+function ConnectionHeader({ name, on, mark, count }: { name: string; on?: string | null; mark: MachineMarkView | null; count: number }) {
   return (
     <GroupHeader
       count={count}
       mark={mark ? <MachineGlyph colour={mark.colour} kind={mark.kind} size={iconSize.sm} /> : <RemoteMachineGlyph size={iconSize.sm} />}
       name={name}
+      on={on}
     />
   );
 }
 
 /** A project in the project view: its folder in its hue. */
-function ProjectHeader({ name, hue, count, projectless }: { name: string; hue: number | null; count: number; projectless: boolean }) {
+function ProjectHeader({ name, on, hue, count, projectless }: { name: string; on?: string | null; hue: number | null; count: number; projectless: boolean }) {
   const { colors, isDark } = useTheme();
   const ink = projectHueColor(hue, isDark ? "dark" : "light") ?? colors.textMuted;
   return (
@@ -1445,6 +1570,7 @@ function ProjectHeader({ name, hue, count, projectless }: { name: string; hue: n
       ink={ink}
       mark={projectless ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={ink} size={iconSize.sm} />}
       name={name}
+      on={on}
     />
   );
 }
@@ -1462,6 +1588,9 @@ const ACCESSIBILITY_HINT: Record<ChatRowState, string> = {
   working: appCopy.phone.conversations.conversationsScreen.workingNow,
   idle: appCopy.phone.conversations.conversationsScreen.opensTheChat,
 };
+
+/** The New button's disc. */
+const NEW_BUTTON = 60;
 
 const createStyles = (theme: Theme) => {
   const { colors, painting } = theme;
@@ -1551,6 +1680,26 @@ const createStyles = (theme: Theme) => {
     },
     modelPillText: {
       ...typography.micro,
+      color: colors.textMuted,
+    },
+    // The message a search found the chat by, its words picked out by ink alone.
+    said: {
+      ...typography.meta,
+      color: colors.textMuted,
+    },
+    saidMatch: {
+      color: colors.textPrimary,
+      fontWeight: fontWeight.emphasis,
+    },
+    searching: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.lg,
+    },
+    searchingText: {
+      ...typography.meta,
       color: colors.textMuted,
     },
     activity: {
@@ -1670,19 +1819,25 @@ const createStyles = (theme: Theme) => {
       paddingVertical: space.md,
       marginBottom: space.md,
     },
+    groupOn: { flexShrink: 1 },
     swatches: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      gap: space.sm,
-      paddingHorizontal: space.lg,
+      // The first ring starts a little left of the words above, so that its
+      // colour lines up with them.
+      marginLeft: -space.xs,
       paddingVertical: space.md,
     },
+    // All eight on one line on any phone: each takes an eighth of it.
     swatchHit: {
-      width: hitTargetMin,
+      flex: 1,
+      maxWidth: hitTargetMin,
       height: hitTargetMin,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: hitTargetMin / 2,
+    },
+    swatchRing: {
+      padding: space["3xs"],
+      borderRadius: 18,
       borderWidth: 2,
       borderColor: "transparent",
     },
@@ -1690,9 +1845,9 @@ const createStyles = (theme: Theme) => {
       borderColor: colors.textPrimary,
     },
     swatch: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 26,
+      height: 26,
+      borderRadius: 13,
     },
     swatchNone: {
       borderWidth: 1.5,

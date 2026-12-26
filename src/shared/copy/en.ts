@@ -56,14 +56,37 @@ function namesOf(names: readonly string[], count: number): string {
 }
 
 export const en = {
+  // src/renderer/src/components/actions/
+  actions: {
+    tryAgain: 'Try again',
+    cancel: 'Cancel',
+    close: 'Close',
+    checkAgain: 'Check again',
+    checking: 'Checking…',
+    couldNotRead: 'Couldn’t load this.',
+    revoke: 'Revoke',
+    revoking: 'Revoking…',
+    revokeTitle: (name: string) => `Revoke access for ${name}?`,
+    couldNotRevoke: (name: string) => `Couldn’t revoke access for ${name}`,
+    revoked: (name: string) => `${name} no longer has access`,
+    extensionsFailed: {
+      couldNotReadSource: 'Something from a source of extensions didn’t work',
+      couldNotReadPlugin: 'Couldn’t read a plugin',
+      couldNotAddPlugin: 'Couldn’t add a plugin',
+      couldNotReadSkill: 'Couldn’t read a skill',
+      couldNotSearchSkills: 'Couldn’t search for skills',
+      couldNotSaveMcpServer: 'Couldn’t save an MCP server',
+      mcpServerActionFailed: 'An MCP server didn’t do what was asked',
+    },
+  },
   appUpdate: {
     check: 'Check for updates',
     checking: 'Checking for updates…',
-    checkFailed: 'Update check failed — retry',
+    checkFailed: 'Update check failed — try again',
     upToDate: 'Up to date',
     available: (version: string | null) => (version ? `Download update ${version}` : 'Download update'),
     downloadFailed: (version: string | null) =>
-      version ? `${version} failed to download — retry` : 'Download failed — retry',
+      version ? `${version} failed to download — try again` : 'Download failed — try again',
     downloading: (percent: number) => `Downloading update… ${percent}%`,
     ready: (version: string | null) => (version ? `Restart to update to ${version}` : 'Restart to update'),
     installing: 'Installing update…',
@@ -164,7 +187,6 @@ export const en = {
       diff: 'Diff',
       hideChangedFiles: 'Hide changed files',
       showChangedFiles: 'Show changed files',
-      shiftF7: 'Shift+F7',
       previousChange: (value: unknown) => `Previous change (${value})`,
       previousChange2: 'Previous change',
       nextChangeF7: 'Next change (F7)',
@@ -174,14 +196,14 @@ export const en = {
       previousFileName: 'Previous file',
       nextFile: (shortcut: string) => `Next file (${shortcut})`,
       nextFileName: 'Next file',
-      ctrlUp: 'Ctrl+↑',
-      ctrlDown: 'Ctrl+↓',
       collapseUnchangedLines: 'Collapse unchanged lines',
       searchFiles: 'Search files',
       noFilesMatch: 'No files match',
       sidesCompared: (base: string, current: string) => `${base} → ${current}`,
       diffView: 'Diff view',
       sideBySide: 'Side by side',
+      sideBySideNeedsRoom: 'Make the window wider to see both sides',
+      inTheCommit: 'In the commit',
       unified: 'Unified',
       showOneChangelist: 'Show one changelist',
       thatChangelistIsGone: 'That changelist is gone',
@@ -239,8 +261,9 @@ export const en = {
       anAgentIsUsingThis: (name: unknown) => `${name}: an agent is using this`,
       unsavedChanges: 'Unsaved changes',
       close: (name: unknown) => `Close ${name}`,
-      dockCurrentFileBackInto: 'Dock current file back into the workspace',
-      dockIntoWorkspace: 'Dock into workspace',
+      save: 'Save',
+      saveWith: (shortcut: string) => `Save (${shortcut})`,
+      dockIntoWorkspace: 'Show in app',
       files: 'Files',
       openFiles: 'Open files',
       openFile: 'Open file…',
@@ -275,10 +298,6 @@ export const en = {
         noToursYet: 'No tours yet',
         closed: ' · closed',
         steps: (count: number) => (count === 1 ? '1 step' : `${count} steps`),
-        justNow: 'just now',
-        minutesAgo: (minutes: number) => `${minutes} min ago`,
-        hoursAgo: (hours: number) => `${hours} h ago`,
-        daysAgo: (days: number) => `${days} d ago`,
       },
       // src/renderer/src/components/auxWindows/tours/useTourMode.tsx
       useTourMode: {
@@ -298,8 +317,9 @@ export const en = {
     diffToolbarModel: {
       newFile: 'New file',
       deleted: 'Deleted',
-      currentVersion: 'Current version',
-      stagedVersion: 'Staged version',
+      lastCommit: 'Last commit',
+      currentVersion: 'Now',
+      stagedVersion: 'Ticked for the commit',
       noDifferences: 'No differences',
       differenceCount: (total: number) => (total === 1 ? '1 difference' : `${total} differences`),
       someIncluded: (differences: string, included: number) => `${differences}, ${included} included`,
@@ -339,6 +359,15 @@ export const en = {
       settleChatOrBringIt: 'Settle chat, or bring it back',
       undoSettleOrSnooze: 'Undo settle or snooze',
       starOrUnstarChat: 'Star or unstar chat',
+      markChatUnread: 'Mark chat unread',
+      // By the wake times that Snooze offers (utils/workspaceSnooze.ts).
+      snoozeChat: {
+        hour: 'Snooze chat for 1 hour',
+        'three-hours': 'Snooze chat for 3 hours',
+        evening: 'Snooze chat until this evening',
+        tomorrow: 'Snooze chat until tomorrow',
+        'next-week': 'Snooze chat until next week',
+      },
       regenerateChatTitle: 'Regenerate chat title',
       newConversation: 'New conversation',
       newTerminalAgent: 'New terminal agent',
@@ -412,7 +441,8 @@ export const en = {
       alt: 'Alt',
       ctrl: 'Ctrl',
       shift: 'Shift',
-      cmd: 'Cmd',
+      win: 'Win',
+      super: 'Super',
       left: 'Left',
       right: 'Right',
       up: 'Up',
@@ -428,85 +458,72 @@ export const en = {
   diagnostics: {
     // src/renderer/src/components/diagnostics/DiagnosticsContent.tsx
     diagnosticsContent: {
-      retainedReplay: 'Retained replay',
+      retainedReplay: 'Saved output',
       warnings: 'Warnings',
       activity: 'Activity',
       lastOutput: 'Last output',
-      workspace: 'Workspace',
+      workspace: 'Chat',
       needsAttention: (label: unknown) => `${label} needs attention`,
-      dashboard: 'Dashboard',
+      overview: 'Overview',
       memory: 'Memory',
-      rendering: 'Rendering',
+      rendering: 'Speed',
       terminals: 'Terminals',
-      workspaces: 'Workspaces',
-      subsystems: 'Subsystems',
-      performanceDiagnostics: 'Performance Diagnostics',
-      clearMemoryBaseline: 'Clear memory baseline',
-      markCurrentMetricsAsBaseline: 'Mark current metrics as baseline',
-      copyDiagnosticsReportToClipboard: 'Copy diagnostics report to clipboard',
-      live: 'Live',
-      runtimeVisible: 'Runtime-visible',
-      hiddenVisible: 'Hidden+visible',
-      largestReplay: 'Largest replay',
+      workspaces: 'Chats',
+      subsystems: 'Internals',
+      performanceDiagnostics: 'Performance diagnostics',
+      whatThisIs: 'How BuildDog is running on this computer. The figures behind it are on the other tabs.',
+      copyForABugReport: 'Copy for a bug report',
+      unnamedChat: 'A chat without a name',
+      muchSavedOutput: 'Much saved output',
+      idle6h: 'Idle over 6 hours',
+      unseen24h: 'Not looked at for a day',
+      isActive: 'busy',
+      isIdle: 'idle',
+      live: 'Running',
+      runtimeVisible: 'On screen',
+      hiddenVisible: 'Drawn while hidden',
+      largestReplay: 'Most saved output',
       diagnosticsSections: 'Diagnostics sections',
-      estimatedMemoryUtilization: 'Estimated memory utilization',
-      estimatedNonReclaimable: (usedBytes: unknown) => `${usedBytes} estimated non-reclaimable`,
-      sampling: 'sampling…',
-      reportedProcessMemory: 'Reported process memory',
-      rendererMainChildren: (rendererRssBytes: unknown, mainRssBytes: unknown, childRssBytes: unknown) =>
-        `renderer ${rendererRssBytes} · main ${mainRssBytes} · children ${childRssBytes}`,
-      growthRSS: 'Growth (RSS)',
-      overSSamples: (round: unknown, sampleCount: unknown) => `over ${round}s · ${sampleCount} samples`,
-      peakThisSession: 'Peak this session',
-      estimatedUtilization: (round: unknown) => `estimated utilization ${round}%`,
+      estimatedUtilization: (round: unknown) => `computer at ${round}%`,
       justNow: 'just now',
-      cPU: 'CPU',
-      rendererMain: (rendererCpuPercent: unknown, mainCpuPercent: unknown) =>
-        `renderer ${rendererCpuPercent}% · main ${mainCpuPercent}%`,
-      openRenderingTabToSample: 'open Rendering tab to sample',
-      mainThreadStalls: 'Main-thread stalls',
-      openRenderingTabToObserve: 'open Rendering tab to observe',
-      visibleHiddenVisible: (visibleTerminalCount: unknown, hiddenButVisibleCount: unknown) =>
-        `${visibleTerminalCount} visible · ${hiddenButVisibleCount} hidden+visible`,
-      seeTerminalsTab: 'see Terminals tab',
-      collectingSamples: 'Collecting samples…',
+      collectingSamples: 'Measuring…',
       processes: 'Processes',
       kind: 'Kind',
-      pID: 'PID',
-      typeName: 'Type / name',
+      pID: 'Process ID',
+      typeName: 'Name',
       cPU2: 'CPU %',
-      reportedMemory: 'Reported memory',
+      reportedMemory: 'Memory',
       threads: 'Threads',
-      fDs: 'FDs',
-      processMetricsUnavailable: 'Process metrics unavailable.',
-      memoryTrend: 'Memory trend',
-      reportedProcessMemory2: <T>(total: T) => ['Reported process memory ', total] as const,
-      rendererJSHeap: (bytes: string) => `renderer JS heap ${bytes}`,
+      fDs: 'Open files',
+      processMetricsUnavailable: 'Reading the processes…',
+      memoryTrend: 'Memory over time',
+      reportedProcessMemory2: <T>(total: T) => ['BuildDog and its programs ', total] as const,
+      rendererJSHeap: (bytes: string) => `page memory ${bytes}`,
       estimatedSystemUtilization: <T>(percent: T, used: string, total: string) =>
-        ['Estimated system utilization ', percent, ` (${used} / ${total} estimated non-reclaimable)`] as const,
-      estimatedAvailable: (bytes: string) => `estimated available ${bytes}`,
-      rendererRSSOverRecentSamples: 'Renderer RSS over recent samples',
-      gPURSSOverRecentSamples: 'GPU RSS over recent samples',
-      rendererJSHeapOverRecent: 'Renderer JS heap over recent samples',
-      growth: <T>(seconds: number, rate: T) => [`Growth (${seconds}s): RSS `, rate] as const,
-      rSSIsGrowing: 'RSS is growing',
-      peakThisSessionReportedMemory: (bytes: string) => `Peak this session: reported memory ${bytes}`,
-      vsBaseline: (ago: string) => `vs baseline (${ago || 'just now'}):`,
-      total: (change: string) => `Δ total ${change}`,
-      renderer: (change: string) => `Δ renderer ${change}`,
-      heap: (change: string) => `Δ heap ${change}`,
-      longTasksMainThreadStalls: (seconds: number) => `Long tasks (main-thread stalls > 50ms, last ${seconds}s)`,
-      longTasksRecorded: 'Long tasks recorded',
+        ['This computer ', percent, ` (${used} of ${total})`] as const,
+      estimatedAvailable: (bytes: string) => `free ${bytes}`,
+      rendererRSSOverRecentSamples: 'Memory of the windows lately',
+      gPURSSOverRecentSamples: 'Memory of the graphics lately',
+      rendererJSHeapOverRecent: 'Memory of the page lately',
+      growth: <T>(seconds: number, rate: T) => [`Growth over ${seconds} s: `, rate] as const,
+      rSSIsGrowing: 'Memory use keeps growing',
+      peakThisSessionReportedMemory: (bytes: string) => `Most this session: ${bytes}`,
+      vsBaseline: (ago: string) => `Since the mark (${ago || 'just now'}):`,
+      total: (change: string) => `all ${change}`,
+      renderer: (change: string) => `windows ${change}`,
+      heap: (change: string) => `page memory ${change}`,
+      longTasksMainThreadStalls: (seconds: number) => `Moments the window froze (over 50 ms, last ${seconds} s)`,
+      longTasksRecorded: 'The window froze',
       count: <T>(count: T) => ['Count ', count] as const,
-      blocking: (ms: unknown) => `Blocking ${ms} ms`,
-      max: (ms: string) => `Max ${ms} ms`,
-      renderingCadenceFramesLast: (seconds: number) => `Rendering cadence (frames, last ${seconds}s)`,
+      blocking: (ms: unknown) => `In all ${ms} ms`,
+      max: (ms: string) => `Longest ${ms} ms`,
+      renderingCadenceFramesLast: (seconds: number) => `Smoothness (last ${seconds} s)`,
       frameRateBelow50: 'Frame rate below 50',
-      fPS: <T>(fps: T) => ['FPS ', fps] as const,
-      longFramesRecorded: 'Long frames recorded',
-      longFrames: (count: unknown, percent: unknown) => `Long frames ${count} (${percent}%)`,
+      fPS: <T>(fps: T) => ['Frames a second ', fps] as const,
+      longFramesRecorded: 'Some frames were slow',
+      longFrames: (count: unknown, percent: unknown) => `Slow frames ${count} (${percent}%)`,
       frameDurationsMs: 'Frame durations (ms)',
-      perfEvents: (count: unknown) => `Perf events (${count})`,
+      perfEvents: (count: unknown) => `Timed steps (${count})`,
       scope: 'Scope',
       event: 'Event',
       count2: 'Count',
@@ -514,30 +531,30 @@ export const en = {
       p95Ms: 'p95 ms',
       maxMs: 'Max ms',
       lastMs: 'Last ms',
-      noPerfEventsYet: 'No perf events yet.',
+      noPerfEventsYet: 'Nothing timed yet.',
       terminals2: (count: unknown) => `Terminals (${count})`,
       sort: 'Sort',
       sortTerminalsBy: 'Sort terminals by',
-      agentTerm: 'Agent / term',
-      alive: 'Alive',
-      vis: 'Vis',
-      retained: 'Retained',
+      agentTerm: 'ID',
+      alive: 'Running',
+      vis: 'On screen',
+      retained: 'Saved output',
       limit: 'Limit',
-      tier: 'Tier',
-      runtimeVisibleButWorkspaceIs: 'Runtime-visible but workspace is hidden',
-      noTerminalSessions: 'No terminal sessions.',
-      reapedTerminals: (count: unknown) => `Reaped terminals (${count})`,
-      reaped: 'Reaped',
+      tier: 'Kept for',
+      runtimeVisibleButWorkspaceIs: 'Drawn although its chat is hidden',
+      noTerminalSessions: 'No terminals are open.',
+      reapedTerminals: (count: unknown) => `Terminals closed for you (${count})`,
+      reaped: 'Closed',
       reason: 'Reason',
-      idleUnseen: 'Idle / unseen',
-      nothingReapedYetThisSession: 'No terminals cleaned up this session.',
-      workspaces2: (count: unknown) => `Workspaces (${count})`,
-      active: 'Active',
+      idleUnseen: 'Unused for',
+      nothingReapedYetThisSession: 'None since BuildDog started. Terminals that nobody uses are closed after a while.',
+      workspaces2: (count: unknown) => `Chats with terminals (${count})`,
+      active: 'Busy',
       idle: 'Idle',
-      hiddenVis: 'Hidden+vis',
-      liveFor: 'Live for',
-      terminalsVisibleWhileTheWorkspace: 'Terminals visible while the workspace is hidden',
-      noWorkspaceTerminals: 'No workspace terminals.',
+      hiddenVis: 'Drawn while hidden',
+      liveFor: 'Open for',
+      terminalsVisibleWhileTheWorkspace: 'Terminals drawn while the chat is hidden',
+      noWorkspaceTerminals: 'No chat has a terminal running.',
       terminalSubsystem: 'Terminal subsystem',
       scrollback: <T>(instances: T, lines: string, bytes: string) =>
         ['Scrollback: ', instances, ` instances · ${lines} lines · ~${bytes} est.`] as const,
@@ -561,16 +578,16 @@ export const en = {
       maxWriteMs: 'Max write ms',
       liveBuffered: 'Live buffered',
       noReplayProfilesHereThey: 'No replay profiles here. They record in the window that owns the terminal.',
-      rendererMemory: (bytes: string) => `renderer ${bytes}`,
-      mainMemory: (bytes: string) => `main ${bytes}`,
-      gpuMemory: (bytes: string) => `gpu ${bytes}`,
-      childrenMemory: (bytes: string) => `children ${bytes}`,
+      rendererMemory: (bytes: string) => `windows ${bytes}`,
+      mainMemory: (bytes: string) => `BuildDog itself ${bytes}`,
+      gpuMemory: (bytes: string) => `graphics ${bytes}`,
+      childrenMemory: (bytes: string) => `agents and terminals ${bytes}`,
       compressedMemory: (bytes: string) => `compressed ${bytes}`,
       swapMemory: (bytes: string) => `swap ${bytes}`,
-      rendererTrend: 'renderer',
-      gpuTrend: 'gpu',
-      heapTrend: 'heap',
-      heapPerMin: (rate: string) => `heap ${rate}`,
+      rendererTrend: 'windows',
+      gpuTrend: 'graphics',
+      heapTrend: 'page memory',
+      heapPerMin: (rate: string) => `page memory ${rate}`,
       samples: (count: unknown) => `${count} samples`,
       p95: (ms: string) => `p95 ${ms} ms`,
       worst: (ms: string) => `worst ${ms} ms`,
@@ -582,33 +599,72 @@ export const en = {
       hiddenWrites: (bytes: string) => `hidden ${bytes}/s`,
       visibleWrites: (bytes: string) => `visible ${bytes}/s`,
       now: 'now',
-      clearBaseline: 'Clear baseline',
-      markBaseline: 'Mark baseline',
-      copied: 'Copied!',
+      clearBaseline: 'Clear the mark',
+      markBaseline: 'Compare from now',
+      copied: 'Copied',
       copy: 'Copy',
-      replayOver: (size: string) => `Replay > ${size}`,
-      main: 'Main',
-      renderer2: 'Renderer',
-      utility: 'Utility',
+      replayOver: (size: string) => `Over ${size} of saved output`,
+      main: 'BuildDog',
+      renderer2: 'Window',
+      utility: 'Helper',
       agent: 'Agent',
       terminal: 'Terminal',
       helper: 'Helper',
       other: 'Other',
-      hiddenWorkspaceRuntimeVisible: 'Hidden workspace, runtime-visible',
-      live6hAndIdle: 'Live > 6h and idle',
-      notSeen24h: 'Not seen > 24h',
-      idleSuspend: 'idle suspend',
-      idleDispose: 'idle dispose',
-      staleDispose: 'stale dispose',
-      fpsLast: (fps: unknown) => `${fps} fps last`,
+      hiddenWorkspaceRuntimeVisible: 'Drawn although its chat is hidden',
+      live6hAndIdle: 'Running for over 6 hours and idle',
+      notSeen24h: 'Not looked at for a day',
+      idleSuspend: 'paused while idle',
+      idleDispose: 'closed while idle',
+      staleDispose: 'not looked at for long',
+    },
+    // src/renderer/src/components/diagnostics/DiagnosticsOverview.tsx
+    diagnosticsOverview: {
+      looking: 'Looking at how BuildDog is running…',
+      runningWell: 'Everything is running well',
+      worthALook: (count: number) => (count === 1 ? 'One thing is worth a look' : `${count} things are worth a look`),
+      needsALook: 'Worth a look',
+      fine: 'Fine',
+      whatUsesTheMost: 'Chats that use the most memory',
+    },
+    // src/renderer/src/utils/diagnostics/healthSummary.ts
+    healthSummary: {
+      uses: (size: string) => `BuildDog uses ${size} of memory`,
+      allItsPrograms: 'That includes the agents and terminals it runs.',
+      computerUses: (percent: number) =>
+        `That includes the agents and terminals it runs. All the apps on this computer use ${percent}%.`,
+      computerIsNearlyFull: (percent: number) => `This computer’s memory is ${percent}% full`,
+      freeSomeMemory: (size: string) =>
+        `Things may get slow. Close apps and chats that you don’t need. BuildDog uses ${size} of it.`,
+      measuringGrowth: 'Watching how memory use changes…',
+      takesAMinute: 'This takes about a minute.',
+      growing: (perMinute: string) => `Memory use is growing by ${perMinute} a minute`,
+      ifItGoesOn: 'An agent may be doing heavy work. If it doesn’t stop, copy a bug report and restart BuildDog.',
+      steady: 'Memory use is steady',
+      overTheLastMinute: 'It didn’t keep growing over the last minute.',
+      busy: 'BuildDog is working hard',
+      whyBusy: 'It has been busy for 10 seconds without a break. If it feels slow, copy a bug report.',
+      notBusy: 'BuildDog’s own windows are running smoothly',
+      processorShare: (percent: number) =>
+        `They use ${percent}% of one processor core. Agents and terminals aren’t counted.`,
+      terminals: (count: number) =>
+        count === 0
+          ? 'No terminals are running'
+          : count === 1
+            ? '1 terminal is running'
+            : `${count} terminals are running`,
+      theyStopOnTheirOwn: 'Terminals that nobody uses are closed after a while.',
+      forgottenTerminals: (count: number) =>
+        count === 1
+          ? '1 terminal has been idle for over 6 hours'
+          : `${count} terminals have been idle for over 6 hours`,
+      closeTheOnes: 'Close the ones you don’t need. The Terminals tab lists them.',
     },
     // src/renderer/src/components/diagnostics/DiagnosticsOverlay.tsx
     diagnosticsOverlay: {
-      performanceDiagnostics: 'Performance diagnostics',
+      couldNotOpenAWindow: 'Couldn’t open the window',
       openDiagnosticsInASeparate: 'Open diagnostics in a separate window',
-      popOut: 'Pop out ⧉',
       closeDiagnostics: 'Close diagnostics',
-      close: 'Close',
     },
   },
   dog: {
@@ -643,9 +699,19 @@ export const en = {
     homeTooOld: (computer: string) => `Update BuildDog on ${computer} to make dog bots there.`,
     thisComputer: 'This computer',
     openSettings: 'Open Settings',
+    // Before the maker: whether the container that they work in can run there.
+    checkingDocker: 'Checking for Docker…',
+    cannotRunOn: (computer: string | null) => `Dog bots can’t run on ${computer ?? 'this computer'} yet`,
+    worksInAContainer: 'A dog bot works in a container, apart from your own files.',
+    setUpDocker: 'Set up Docker',
     // The maker.
+    whatItIs: 'A dog bot is a helper that keeps working for you, with its own chat, browser and routines.',
     name: 'Name',
+    needsName: 'Give your dog bot a name.',
     job: 'What should it look after?',
+    jobExample: 'Check the shop’s orders each morning and tell me what needs an answer.',
+    creating: 'Creating…',
+    saving: 'Saving…',
     surpriseMe: 'Surprise me',
     create: 'Create',
     save: 'Save',
@@ -884,15 +950,18 @@ export const en = {
       skills: 'Skills',
       searchExtensions: 'Search extensions, plugins, MCP servers and skills',
       searchPlaceholder: 'Search extensions, plugins, MCP servers and skills',
-      browseCatalogue: 'Browse catalogue',
-      browseCatalogueWithNews: (count: unknown) => `Browse catalogue, ${count} new`,
+      browseCatalogue: 'Browse plugins and skills',
+      browseCatalogueWithNews: (count: unknown) => `Browse plugins and skills, ${count} new`,
       showWhich: 'Show',
-      noExtensions: 'No extensions are installed.',
-      noPlugins: 'No plugins are installed in this project.',
-      noProjectForPlugins: 'Open a chat in a project to see its plugins.',
-      noMcpServers: 'No MCP servers yet.',
-      noSkills: 'No skills are installed in this project.',
-      nothingMatches: (query: unknown) => `Nothing matches “${query}”.`,
+      aboutExtensions: 'Extensions add pages, panels and buttons to BuildDog.',
+      aboutPlugins: 'A plugin is a set of skills and MCP servers that you install together.',
+      aboutMcpServers: 'An MCP server gives your agents tools, such as your issue tracker or a database.',
+      aboutSkills: 'A skill teaches your agents how to do one job, step by step.',
+      noProject: 'Open a chat in a project to see what is installed there.',
+      browseExtensions: 'Browse extensions',
+      browsePlugins: 'Browse plugins',
+      browseSkills: 'Browse skills',
+      nothingMatches: (query: unknown) => `Nothing matches “${query}”`,
       showAll: (count: unknown) => `Show all ${count}`,
       buildOne: 'Build one',
       addAServer: 'Add a server',
@@ -903,11 +972,10 @@ export const en = {
       mcpServer: 'MCP server',
       mcpServersLower: 'MCP servers',
       signIn: 'Sign in',
-      retry: 'Retry',
+      retry: 'Try again',
       turnOn: 'Turn on',
       working: 'Working',
       finishSigningIn: 'Go to your browser to finish signing in.',
-      thatDidNotWork: 'That didn’t work.',
       useServer: (name: unknown) => `Use ${name}`,
     },
     // src/renderer/src/components/extensions/McpServerForm.tsx
@@ -952,19 +1020,19 @@ export const en = {
         no: 'No',
         image: 'Image',
         isNotAvailableInThis: (name: unknown) => `${name} is not available in this copy of BuildDog.`,
-        loading: 'Loading',
+        loading: 'Loading…',
       },
       // src/renderer/src/components/extensions/components/componentsTable.tsx
       componentsTable: {
         yes: 'Yes',
         no: 'No',
         loadingMore: 'Loading more…',
-        loading: 'Loading',
+        loading: 'Loading…',
         nothingToShow: 'Nothing to show.',
       },
       // src/renderer/src/components/extensions/components/componentsTree.tsx
       componentsTree: {
-        loading: 'Loading',
+        loading: 'Loading…',
       },
       // src/renderer/src/components/extensions/components/componentsBoard.tsx
       componentsBoard: {
@@ -1036,7 +1104,7 @@ export const en = {
       actionTooLarge: 'That’s too much to send at once.',
       tooLarge: 'This panel is too big to show here.',
       ended: 'This panel can’t be shown here any more.',
-      loading: 'Opening the panel',
+      loading: 'Opening the panel…',
       noStudio: 'This window can’t reach the machine this panel is on.',
       unreadable: 'This window couldn’t read what the panel sent.',
       chatNotHere: 'That chat isn’t open in this window.',
@@ -1114,10 +1182,10 @@ export const en = {
       connecting: (called: unknown) => `Connecting to ${called}… Your messages will send once it connects.`,
       offline: (called: unknown) => `Can't reach ${called}. Your messages will send once it reconnects.`,
       notConnected: (called: unknown) =>
-        `${called} isn't connected. Your messages will wait until you connect it in Settings → Machines.`,
+        `${called} isn’t connected. Your messages will wait until you connect it in Settings › Machines.`,
       signedOut: (called: unknown) =>
-        `${called} didn't accept this device. Reconnect or pair again in Settings → Machines.`,
-      forgotten: (called: unknown) => `${called} was removed from Settings → Machines, so this chat can't reconnect.`,
+        `${called} didn’t accept this device. Reconnect or pair again in Settings › Machines.`,
+      forgotten: (called: unknown) => `${called} was removed from Settings › Machines, so this chat can’t reconnect.`,
       containerStopped: "This chat's container is stopped while you're not using it. Send a message to start it again.",
       containerStarting: "Starting this chat's container… Your message will send once it's ready.",
     },
@@ -1427,7 +1495,7 @@ export const en = {
       extensionHostGate: {
         isNotAHostMethod: (method: unknown) => `"${method}" is not a host method an extension may call.`,
         extensionIsNotApprovedAs: (extensionId: unknown, method: unknown) =>
-          `Extension "${extensionId}" is not approved as it is now, so BuildDog refused "${method}". Approve it in Settings → Extensions.`,
+          `Extension "${extensionId}" is not approved as it is now, so BuildDog refused "${method}". Approve it in Settings › Extensions.`,
         extensionWasNotApprovedFor: (extensionId: unknown, extension: unknown, method: unknown) =>
           `Extension "${extensionId}" was not approved for "${extension}", which "${method}" needs.`,
         actsWithTheSignIn: (method: unknown, label: unknown) =>
@@ -1957,7 +2025,7 @@ export const en = {
     // src/main/new-project.ts
     newProject: {
       noGitHubTokenIsConfigured: 'You haven’t added a GitHub token yet.',
-      gitHubRejectedTheSavedToken: 'GitHub didn’t accept your saved token. Check it in Settings → Git and issues.',
+      gitHubRejectedTheSavedToken: 'GitHub didn’t accept your saved token. Check it in Settings › Git and issues.',
       gitHubReturnedHTTP: (status: unknown) => `GitHub answered with an error (HTTP ${status}).`,
       gitHubReturnedAnUnexpectedResponse: 'GitHub sent an answer BuildDog can’t read.',
       couldNotReachGitHub: 'Couldn’t reach GitHub.',
@@ -1975,7 +2043,7 @@ export const en = {
       gitGaveNoReason: 'git gave no reason.',
       initialCommit: 'Initial commit',
       notPublishedTheGitHubRepository: 'Not published, because you didn’t confirm the GitHub repository.',
-      notPublishedAddAGitHub: 'Not published. Add a GitHub token in Settings → Git and issues, then publish it.',
+      notPublishedAddAGitHub: 'Not published. Add a GitHub token in Settings › Git and issues, then publish it.',
       theProjectIsMadeLocally: (message: unknown) => `The project was made on this computer. ${message}`,
       isOnGitHubButAdding: (fullName: unknown, stderr: unknown) =>
         `${fullName} is on GitHub, but adding it as origin failed: ${stderr}`,
@@ -2129,7 +2197,7 @@ export const en = {
           `${name} has an MCP server that runs from the plugin's own folder, and BuildDog couldn't read that folder from ${origin}.`,
         noSkillCouldBeCopied: 'Couldn’t copy any of the skills.',
         runsWhichIsNotOn: (name: unknown, command: unknown) =>
-          `${name} needs \`${command}\`, which isn't on this machine's PATH. It won't start until you install that.`,
+          `${name} needs \`${command}\`, which isn’t installed on this machine. It won’t start until you install that.`,
         itsRepository: 'its repository',
         theBuildDogMarketplaceWhichShips: 'the BuildDog marketplace, which doesn’t include plugin folders',
         itsSource: 'its source',
@@ -2282,7 +2350,7 @@ export const en = {
         couldNotReachGitHub: (detail: string) => `Couldn't reach GitHub. ${detail}`,
         gitHubRejectedTheSearch: (needsToken: string) => `GitHub didn't accept the search. ${needsToken}`,
         searchingInsideSkillFilesNeeds:
-          'Searching inside skill files needs a GitHub access token. Add one in Settings under GitHub.',
+          'Searching inside skill files needs a GitHub access token. Add one in Settings › Git and issues.',
         gitHubDidNotAnswerThe: 'GitHub took too long to answer the search.',
         gitHubReturnedASearchResult: 'GitHub sent search results BuildDog can’t read.',
         gitHubStoppedThisSearchEarly: 'GitHub stopped this search early, so some results may be missing.',
@@ -2315,7 +2383,7 @@ export const en = {
     },
     // src/main/plugin-registry.ts
     pluginRegistry: {
-      couldNotReadPluginJson: (err: unknown) => `Could not read plugin.json: ${err}`,
+      couldNotReadPluginJson: (err: unknown) => `Couldn’t read plugin.json: ${err}`,
       pluginIdDoesNotMatch: (id: unknown, entry: unknown) =>
         `Plugin id "${id}" does not match its containing directory "${entry}".`,
       pluginJsonIsNotValid: (err: unknown) => `plugin.json is not valid JSON: ${err}`,
@@ -2398,6 +2466,8 @@ export const en = {
           // Read in the middle of a sentence, such as "BuildDog couldn't reach the dog bots' computer".
           label: "the dog bots' computer",
           off: 'Dog bots are off. Turn them on in Settings › Dog bots.',
+          thisBuildCannot:
+            'This version of BuildDog can’t make the computer that dog bots work on. Install the latest version.',
           offByPolicy: "Your organization doesn't allow dog bots on this computer.",
           asleep: "The dog bots' computer is asleep. Open a dog bot to wake it.",
           notDeletedHere: "The dog bots' computer is deleted in Settings › Dog bots.",
@@ -2493,7 +2563,7 @@ export const en = {
             `The BuildDog server on ${label} is older than this app. Update it in Settings › Machines.`,
           didNotGiveThisWindow: (label: unknown, reason: unknown) =>
             `${label} didn't let this window connect: ${reason}`,
-          thisChatHasNoCLI: 'This chat has no agent CLI to sign in to.',
+          thisChatHasNoCLI: 'This chat has no agent to sign in to.',
           theBuildDogServerOnCannot: (label: unknown, over: unknown) =>
             `The BuildDog server on ${label} can't sign in to a CLI this way. ${over}`,
           theConnectionToWasLost: (label: unknown, reason: string) =>
@@ -2773,7 +2843,7 @@ export const en = {
     },
     // src/main/projectless-chat-folders.ts
     projectlessChatFolders: {
-      couldNotMakeAFolder: 'Could not make a folder for the chat.',
+      couldNotMakeAFolder: 'Couldn’t make a folder for the chat.',
     },
     providers: {
       // src/main/providers/claude-agent-provider.ts
@@ -2833,7 +2903,7 @@ export const en = {
         askModePermitsReadOnly: 'Ask mode permits read-only tools only.',
         manualModeAsksBeforeEvery: 'Manual mode asks before every action that changes something.',
         theProjectsChangedCommands: 'the project’s changed commands',
-        couldNotLeavePlanMode: 'Could not leave plan mode.',
+        couldNotLeavePlanMode: 'Couldn’t leave plan mode.',
         theNewEffort: 'the new effort',
         fastDidNotRun: {
           cooldown: 'Fast has reached its limit for now, so replies run at the normal speed until it resets.',
@@ -2943,6 +3013,10 @@ export const en = {
         codexStoppedAtTheGoals: 'Codex stopped because the goal used up its token budget.',
         use: (app: unknown) => `Use ${app}`,
         codexHitAnErrorAnd: (message: unknown) => `Codex hit an error and is retrying: ${message}`,
+        aHookStoppedThisTurn: (reason: string) =>
+          `One of your Codex hooks stopped this turn${reason ? `: ${reason}` : '.'}`,
+        mcpServerLeftOut: (name: string) =>
+          `Your Codex settings already have an MCP server named “${name}”, of another kind. Codex uses that one, and the one you added in BuildDog is left out. Rename one of them to use both.`,
         codexsMCPServerDidNot: (name: unknown, error: string) =>
           `Codex's MCP server “${name}” did not start${error ? `: ${error}` : '.'}`,
       },
@@ -3014,6 +3088,17 @@ export const en = {
       quit2: 'Quit',
       cancel: 'Cancel',
     },
+    // src/main/unsaved-files.ts, and the quit question
+    unsavedFiles: {
+      willBeLost: (count: number, list: string) =>
+        count === 1
+          ? `${list} has changes you haven’t saved. They will be lost.`
+          : `${count} files have changes you haven’t saved: ${list}. They will be lost.`,
+      close: { question: 'Close without saving?', goAhead: 'Close without saving' },
+      reload: { question: 'Reload without saving?', goAhead: 'Reload without saving' },
+      update: { question: 'Restart to update without saving?', goAhead: 'Restart without saving' },
+      saveThenUpdate: 'Save your files, then restart to update.',
+    },
     // src/main/quit-confirmation-store.ts
     quitConfirmationStore: {
       quitConfirmationSettingNotPersisted: 'Quit confirmation setting not saved',
@@ -3048,7 +3133,7 @@ export const en = {
     secretStore: {
       conversationProviderSecretIsNot: 'Conversation provider secret is not configured.',
       providerSecretValueIsRequired: 'Provider secret value is required.',
-      couldNotStoreProviderSecret: 'Could not store provider secret.',
+      couldNotStoreProviderSecret: 'Couldn’t store provider secret.',
       providerIdIsInvalid: 'Provider id is invalid.',
       conversationProviderIsNotInstalled: 'Conversation provider is not installed.',
       conversationProviderDoesNotDeclare: 'Conversation provider does not declare a secret.',
@@ -3090,7 +3175,7 @@ export const en = {
     },
     // src/main/settled-chat-worktrees.ts
     settledChatWorktrees: {
-      itHasChangesSoThe: 'It has changes, so BuildDog kept it. You can find it in Settings ▸ Worktrees.',
+      itHasChangesSoThe: 'It has changes, so BuildDog kept it. You can find it in Settings › Worktrees.',
       anotherBuildDogIsUsingIts: 'Another copy of BuildDog is managing its worktrees.',
       somethingStillRunsInIt: 'Something is still running in it. The next cleanup will try again.',
     },
@@ -3209,9 +3294,9 @@ export const en = {
       symbolicLinksAreNotAvailable: 'Symbolic links are not available through conversation file access.',
       onlyExistingRegularFilesAre: 'Only existing regular files are available through conversation file access.',
       fileParentIsNotA: 'File parent is not a directory.',
-      filePathChangedWhileOpening: 'File path changed while opening it. Retry after filesystem changes have stopped.',
+      filePathChangedWhileOpening: 'File path changed while opening it. Try again once nothing is changing it.',
       fileExceedsTheConversationRead: 'File exceeds the conversation read limit.',
-      fileChangedWhileReadingIt: 'File changed while reading it. Retry after filesystem changes have stopped.',
+      fileChangedWhileReadingIt: 'File changed while reading it. Try again once nothing is changing it.',
     },
     conversationImport: {
       // src/main/conversation-import/conversation-import-service.ts
@@ -3322,7 +3407,7 @@ export const en = {
     conversationSkills: {
       thisConversationProviderDoesNot: 'You can’t attach skills to this chat’s agent.',
       attachedSkillIdentityIsInvalid: 'Attached skill identity is invalid.',
-      couldNotAttach: (id: unknown, message: unknown) => `Could not attach ${id}: ${message}`,
+      couldNotAttach: (id: unknown, message: unknown) => `Couldn’t attach ${id}: ${message}`,
       skillCouldNotBeInstalled: (id: unknown, cli: unknown) => `Couldn't install skill ${id} for ${cli}.`,
       skillCouldNotBeInstalled2: (id: unknown) => `Couldn't install skill ${id} for this chat.`,
       skillMustBeInstalledBefore: (id: unknown) => `Install skill ${id} before you attach it.`,
@@ -3435,7 +3520,12 @@ export const en = {
     // src/main/git-branch-actions.ts
     gitBranchActions: {
       pullFailedChangesStashed: (message: string | null) =>
-        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash. They weren't put back because the pull didn't finish.`,
+        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash, but they couldn’t be put back cleanly. Find them under Stashes.`,
+      pullStoppedOnConflictsChangesStashed: (message: string | null) =>
+        `${message ?? 'The merge stopped on conflicts.'}\n\nYour uncommitted changes are safe in the Git stash. Once the conflicts are resolved, put them back from Stashes.`,
+      pushStopped: 'Push stopped. If it had already reached the remote, Fetch will show it.',
+      fetchStopped: 'Fetch stopped.',
+      pullStopped: 'Pull stopped. Your files haven’t changed.',
       stashReapplyDidNotFinish: (message: string | null) =>
         `${message ?? 'Git reapplied the stash with conflicts.'}\n\nThe pull finished, but your stashed changes couldn't be put back cleanly. Resolve any conflicts in your files. If there are conflicts, Git also keeps your changes in the stash.`,
       refNamesCannotStartWithDash: (kind: 'branch' | 'tag') =>
@@ -3443,15 +3533,15 @@ export const en = {
       cannotFindBranchOrCommit: (target: unknown) => `Cannot find branch or commit "${target}".`,
       enterACommitMessage: 'Enter a commit message.',
       cannotPushWhileHEADIs: 'You’re not on a branch (HEAD is detached), so you can’t push. Check out a branch first.',
-      branchHasNoUpstreamSet: (currentBranch: unknown) =>
-        `Branch "${currentBranch}" isn't linked to a remote branch (it has no upstream). Set one first, for example: git push --set-upstream origin ${currentBranch}`,
+      chooseARemoteToPushTo: (branch: string, remotes: readonly string[]) =>
+        `This repository has more than one remote (${remotes.join(', ')}), and Git doesn’t say which one this branch goes to. Choose one in a terminal: git push -u ${remotes[0]} ${branch}`,
       chooseABranch: 'Choose a branch.',
       invalidCommitHash: 'Invalid commit hash.',
       enterAName: (kind: unknown) => `Enter a ${kind} name.`,
       chooseABranchOrCommit: 'Choose a branch or commit to merge.',
       mergeTargetsCannotStartWith: 'The branch or commit to merge can’t start with a dash.',
       stoppedOnConflictsInResolve: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert', files: number) =>
-        `${{ merge: 'The merge', rebase: 'The rebase', 'cherry-pick': 'The cherry-pick', revert: 'The revert' }[operation]} stopped on conflicts in ${files === 1 ? '1 file' : `${files} files`}. Resolve them, then Continue, or Abort to go back.`,
+        `${{ merge: 'The merge', rebase: 'The rebase', 'cherry-pick': 'The cherry-pick', revert: 'The revert' }[operation]} stopped on conflicts in ${files === 1 ? '1 file' : `${files} files`}. Resolve them, then finish, or abort to go back.`,
       commitStashOrDiscardYour: 'Commit, stash, or discard your tracked changes before checking out a commit.',
       commitStashOrDiscardYour2: 'Commit, stash, or discard your tracked changes before creating a branch here.',
       cannotWhileHeadIsDetached: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'reset') =>
@@ -3473,7 +3563,7 @@ export const en = {
     // src/main/git-stash.ts
     gitStash: {
       appliedWithConflicts: (message: string | null) =>
-        `${message ?? 'Git applied the stash with conflicts.'}\n\nYour changes were applied with conflicts, and Git kept the stash entry. Resolve the conflicts, then drop the entry. Popping it again would apply the same changes twice.`,
+        `${message ?? 'Git applied the stash with conflicts.'}\n\nYour changes were applied with conflicts, and Git kept the stash entry. Resolve the conflicts, then delete that stash. Popping it again would apply the same changes twice.`,
       noLocalChangesToStash: 'No local changes to stash.',
       chooseAStashEntry: 'Choose a stash entry.',
       theStashListChangedSince: 'The stash list has changed, so we refreshed it. Try again.',
@@ -3501,7 +3591,7 @@ export const en = {
         `Git still lists a worktree at ${worktreePath} whose folder is gone. Prune worktrees from the Worktree manager, then open the chat again.`,
       somethingElseIsAtNow: (worktreePath: unknown) =>
         `Something else is at ${worktreePath} now, so the worktree can't be made there again.`,
-      couldNotLookUpBranch: (branch: unknown) => `Could not look up branch "${branch}".`,
+      couldNotLookUpBranch: (branch: unknown) => `Couldn’t look up branch "${branch}".`,
       branchNoLongerExistsSo: (branch: unknown) =>
         `Branch "${branch}" no longer exists, so the worktree can't be made again.`,
       branchIsCheckedOutAt: (branch: unknown, path: unknown) =>
@@ -3516,6 +3606,8 @@ export const en = {
       worktreeIsNotLocked: (worktreePath: unknown) => `Worktree is not locked: ${worktreePath}`,
       thisLockWasNotPlaced: 'BuildDog didn’t lock this worktree. Unlock it with git worktree unlock.',
       fileIsOutsideTheGit: 'File is outside the Git repository.',
+      conflictedFileChanged:
+        'This file changed after you opened it, so nothing was saved. Copy what you want to keep, then load the file again.',
       thisWorktreeIsBeingRemoved: 'this worktree is being removed',
       branchIsAlreadyCheckedOut: (branch: unknown, path: unknown) =>
         `Branch "${branch}" is already checked out at ${path}. Choose a different branch name or remove that worktree first.`,
@@ -3640,7 +3732,7 @@ export const en = {
           thisBuildDogIsNotServed: 'This BuildDog is not served over Tailscale Funnel. Reach it from your tailnet.',
           onlyAMachineOnThis: 'Only a machine on this tailnet is served here.',
           aPairedDeviceTokenOr:
-            'A paired device token or an OAuth access token is required. An MCP client that signs in with OAuth finds how from resource_metadata in WWW-Authenticate, and the person at this BuildDog approves it there. Anything else pairs in Settings → Remote access.',
+            'A paired device token or an OAuth access token is required. An MCP client that signs in with OAuth finds how from resource_metadata in WWW-Authenticate, and the person at this BuildDog approves it there. Anything else pairs in Settings › Remote access.',
           thatIsAPairingCode:
             'That is a pairing code, not a token. Redeem it once: POST /tailnet/v1/pair with {"pairingToken": "<the code>", "deviceName": "<a name>"} answers with a deviceToken, which is what goes after "Bearer". An MCP client that signs in with OAuth needs no code at all: give it this endpoint\'s URL, and approve it in BuildDog when it asks. Do not paste a pairing code anywhere else; anyone holding it can pair once.',
           thisDeviceHasTooMany: 'This device is asking for too much at once. Try again in a moment.',
@@ -3699,7 +3791,7 @@ export const en = {
           unnamedMachine: 'Unnamed machine',
           mCPClient: 'MCP client',
           thisDeviceTokenWasIssued:
-            'This pairing belongs to a different machine on your Tailscale network, so it doesn’t work from this one. Pair this machine in Settings → Remote access.',
+            'This pairing belongs to a different machine on your Tailscale network, so it doesn’t work from this one. Pair this machine in Settings › Remote access.',
           thisMachineCouldNotConfirm:
             'This machine couldn’t check with Tailscale who is connecting, so it didn’t let them in. Check that Tailscale is running on both machines and try again.',
         },
@@ -3757,7 +3849,7 @@ export const en = {
           theRequestBodyIsNot: 'The request body is not valid.',
           theRegistrationIsNotValid: 'The registration is not valid JSON.',
           thisBuildDogDoesNotAnswer2:
-            'That address doesn’t work for this BuildDog. Use the MCP URL from Settings → Remote access, and start the sign-in again from your MCP client.',
+            'That address doesn’t work for this BuildDog. Use the MCP URL from Settings › Remote access, and start the sign-in again from your MCP client.',
         },
         // src/main/automation/tailnet/tailnet-oauth.ts
         tailnetOauth: {
@@ -3804,7 +3896,7 @@ export const en = {
         tailnetRemoteClient: {
           theAnswerWasLargerThan: 'the answer was too big',
           noAnswerWithinS: (seconds: unknown) => `no answer within ${seconds}s`,
-          couldNotReach: (endpoint: unknown, error: unknown) => `Could not reach ${endpoint}: ${error}.`,
+          couldNotReach: (endpoint: unknown, error: unknown) => `Couldn’t reach ${endpoint}: ${error}.`,
           pairingWasRefusedHTTP: (status: unknown) => `The other machine didn't accept the pairing (HTTP ${status}).`,
           theRequestWasRefusedHTTP: (status: unknown) =>
             `The other machine didn't accept the request (HTTP ${status}).`,
@@ -3831,7 +3923,7 @@ export const en = {
         },
         // src/main/automation/tailnet/tailnet-settings.ts
         tailnetSettings: {
-          couldNotRead: (fileName: unknown, error: unknown) => `Could not read ${fileName}: ${error}`,
+          couldNotRead: (fileName: unknown, error: unknown) => `Couldn’t read ${fileName}: ${error}`,
           isMalformedTailnetRemoteControl: (fileName: unknown) =>
             `${fileName} is damaged, so remote control stays off.`,
           isNotValidJSONTailnet: (fileName: unknown, error: unknown) =>
@@ -3963,7 +4055,7 @@ export const en = {
         thatChatIsNotKnown: 'That chat is not known here.',
         thatChatHasNoFolder: 'That chat has no folder here.',
         textGenerationIsOffOn:
-          'Text generation is off on this machine (Settings → Agents → Text generation), so write the title and description yourself.',
+          'Text generation is off on this machine (Settings › Agents › Text generation), so write the title and description yourself.',
         noAgentHereCanWrite:
           'BuildDog needs Claude Code or Codex on this machine to write these for you, so write the title and description yourself.',
         thePullRequestIsOpen: (url: unknown, message: unknown) =>
@@ -3989,7 +4081,7 @@ export const en = {
       conversationImages: {
         imagesMustBeAList: (max: number) =>
           `"images" must be a list of at most ${max} absolute paths of image files on this machine.`,
-        couldNotReadImage: (path: string) => `Could not read the image file ${path}.`,
+        couldNotReadImage: (path: string) => `Couldn’t read the image file ${path}.`,
         imageTooLarge: (path: string, megabytes: number) =>
           `The image ${path} is larger than ${megabytes} MB, the most that a picture sent with a message may be.`,
         notAPicture: (path: string) => `${path} is not a PNG, JPEG, WebP or GIF picture.`,
@@ -4135,7 +4227,7 @@ export const en = {
       // src/main/automation/mcp-http-server.ts
       mcpHttpServer: {
         theMCPEndpointIs: (path: unknown) => `The MCP endpoint is ${path}.`,
-        aBearerTokenFromBuildDog: 'A bearer token from BuildDog Settings ▸ MCPs is required.',
+        aBearerTokenFromBuildDog: 'A bearer token from BuildDog Settings › MCPs is required.',
         thisEndpointAnswersPOSTedJSON: 'This endpoint answers POSTed JSON-RPC and opens no stream.',
         sendApplicationJson: 'Send application/json.',
         initializeANewSession: 'Initialize a new session.',
@@ -4171,7 +4263,7 @@ export const en = {
         extensionIsInstalledAndApproved: (id: unknown) =>
           `Extension "${id}" is installed and approved but registered nothing in the running app.`,
         extensionIsInstalledButWaits: (id: unknown) =>
-          `Extension "${id}" is installed but waits for your approval (Settings → Extensions).`,
+          `Extension "${id}" is installed but waits for your approval (Settings › Extensions).`,
         agentStartsCallerLinkedThen:
           'The agent starts when its worktree finishes installing dependencies, and the caller is linked to it then if it can be; agent.status says whether it was. Until it starts, read agent.status.',
         noTerminalSessionIsOpen: (sessionId: string) =>
@@ -4191,7 +4283,7 @@ export const en = {
         worktreeNameMustBeA: '"worktree.name" must be a string when provided.',
         worktreeBaseRefMustBeA: '"worktree.baseRef" must be a string when provided.',
         couldNotCreateAnIsolated: (error: unknown) =>
-          `Could not create an isolated worktree for the launch (${error}). The folder must be a git repository.`,
+          `Couldn’t create an isolated worktree for the launch (${error}). The folder must be a git repository.`,
         agentWasLaunchedInWorkspace: (agentId: unknown, workspaceId: unknown, timeoutMs: unknown) =>
           `Agent "${agentId}" was launched in workspace "${workspaceId}" but no live terminal session registered within ${timeoutMs}ms; treat the launch as unverified. Read agent.status for the current state.`,
         notifyParentMustBeABoolean: '"notifyParent" must be a boolean when provided.',
@@ -4225,7 +4317,7 @@ export const en = {
         registryState: (message: unknown, registryUrl: unknown, state: unknown) =>
           `${message} (registry ${registryUrl}, state ${state})`,
         scheduledAgentsAreSwitchedOff:
-          'Scheduled agents are switched off or not loaded in this app session; turn them on in Settings → Extensions.',
+          'Scheduled agents are switched off or not loaded in this app session; turn them on in Settings › Extensions.',
         onceMustBeAnISO: '"once" must be an ISO 8601 instant, such as 2026-10-07T15:30:00Z.',
         promptAndCronAreStrings: '"prompt" and "cron" are strings.',
         scheduledAgentRunsOnChange: (id: unknown, machine: unknown) =>
@@ -4429,7 +4521,7 @@ export const en = {
       // src/main/automation/studio-gateway-tools.ts
       studioGatewayTools: {
         theExtensionIsDisabledEnable: (moduleDisplayName: unknown, moduleId: unknown) =>
-          `The ${moduleDisplayName} extension is disabled. Enable it in Settings → Extensions to use ${moduleId} tools.`,
+          `The ${moduleDisplayName} extension is disabled. Enable it in Settings › Extensions to use ${moduleId} tools.`,
       },
       // src/main/automation/tour-tools.ts
       tourTools: {
@@ -4449,13 +4541,13 @@ export const en = {
       isAlreadyACloneOf: (folderName: unknown, path: unknown) => `${folderName} is already a clone of ${path}.`,
       alreadyExistsInThatFolder: (folderName: unknown) =>
         `${folderName} already exists in that folder. Choose another folder name.`,
-      couldNotCreateTheParent: 'Could not create the parent folder.',
+      couldNotCreateTheParent: 'Couldn’t create the parent folder.',
       gitIsNotInstalledOn: 'Git isn’t installed on this computer.',
       cloneCancelled: 'Clone cancelled.',
       stoppedSendingDataCheckYour: (host: unknown) =>
         `${host} stopped sending data. Check your connection, then try again.`,
       signInWithAToken: (host: string) =>
-        `Add a token in Settings → Git and issues, or run \`gh auth login --hostname ${host}\`.`,
+        `Add a token in Settings › Git and issues, or run \`gh auth login --hostname ${host}\`.`,
       signInWithCredentialManager: "Sign in with your Git credential manager, or use the repository's SSH URL.",
       hasNoBranchNamed: (where: string, branch: string | undefined) =>
         `${where} has no branch named ${branch ?? 'that branch'}. Clear the branch to clone the default one.`,
@@ -4463,7 +4555,7 @@ export const en = {
         `${host} didn't accept your SSH key. Load it with \`ssh-add\`, add it to your ${where} account, or use the https URL.`,
       isNotAKnownSshHost: (host: string) =>
         `${host} is not a known SSH host yet. Run \`ssh -T git@${host}\` once in a terminal to trust it, then try again.`,
-      couldNotReachHost: (host: string) => `Could not reach ${host}. Check the address and your network or VPN.`,
+      couldNotReachHost: (host: string) => `Couldn’t reach ${host}. Check the address and your network or VPN.`,
       certificateIsNotTrusted: (host: string) =>
         `${host}'s certificate isn't trusted on this computer (it may be self-signed or internal). Add it to your system's trusted certificates, or use SSH.`,
       askedForASignIn: (where: string, path: string, signIn: string) =>
@@ -4478,7 +4570,7 @@ export const en = {
     },
     // src/main/git-hunks.ts
     gitHunks: {
-      couldNotReadTheDiff: 'Could not read the diff.',
+      couldNotReadTheDiff: 'Couldn’t read the diff.',
       thatFileIsNotIn: 'That file is not in this repository.',
       aBinaryFileCannotBe: 'You can’t pick single changes in a binary file. Include the whole file.',
       onlyAnUnstagedChangeCan: 'Only an unstaged change can be included.',
@@ -4489,7 +4581,7 @@ export const en = {
     },
     // src/main/git-patch.ts
     gitPatch: {
-      couldNotReadTheDiff: 'Could not read the diff.',
+      couldNotReadTheDiff: 'Couldn’t read the diff.',
       nothingStagedInTheSelected: 'Nothing staged in the selected files.',
       noChangesInTheSelected: 'No changes in the selected files.',
     },
@@ -4507,6 +4599,38 @@ export const en = {
       gitExitedWithCode: (code: unknown) => `git exited with code ${code}.`,
       gitWasStopped: 'git was stopped.',
       gitCommandFailed: 'Git command failed.',
+    },
+    // src/main/git-remote-failure.ts
+    gitRemoteFailure: {
+      remoteHasNewerCommits: 'The remote has commits that you don’t have yet. Pull first, then push again.',
+      nameIsTaken:
+        'The remote already has a branch with this name, with commits that yours doesn’t have. Rename your branch, then push again.',
+      branchIsProtected:
+        'This branch is protected on the remote, so you can’t push to it directly. Push to another branch and open a pull request.',
+      remoteRefused: 'The remote refused this push. Its reason is below.',
+      unknownHost:
+        'This computer hasn’t connected to that server before, or the server’s key has changed. Run git fetch once in a terminal to check the key, then try again.',
+      notAllowed: (pushing: boolean) =>
+        `The account that Git is signed in with here isn’t allowed to ${pushing ? 'push to' : 'read'} this repository. Sign in with another account, or ask its owner for access.`,
+      signIn:
+        'Git couldn’t sign in to the remote. Sign in on the computer this repository is on (for GitHub, run gh auth login in a terminal), then try again.',
+      notFound:
+        'The remote has no such repository, or the account that Git is signed in with here can’t see it. Check its address, or sign in with another account.',
+      noRemote:
+        'This repository has no remote to talk to. Add one in a terminal with git remote add origin, followed by its address.',
+      unreachable: 'Couldn’t reach the remote. Check your connection, then try again.',
+      hookRefused:
+        'A check that this repository runs before each push refused it. Fix what it says below, then push again.',
+    },
+    gitCommitFailure: {
+      noName:
+        'Git needs your name and email before it can commit. Set them once in a terminal: git config --global user.name "Your Name", then git config --global user.email "you@example.com".',
+      busy: 'Another Git command is using this repository. Wait a moment, then commit again.',
+      notSigned: 'Git couldn’t sign the commit. Check your signing key, or turn off commit signing, then commit again.',
+      nothing: 'There’s nothing to commit. Tick the files you want in it first.',
+      conflicts: 'Some files still have conflicts. Resolve them, then commit.',
+      checkRefused:
+        'A check that this repository runs before each commit refused it. Fix what it says below, then commit again.',
     },
     // src/main/git-worktree-list.ts
     gitWorktreeList: {
@@ -4526,11 +4650,15 @@ export const en = {
     },
     // src/main/github-repos.ts
     githubRepos: {
+      gitHubDoesNotKnowThisToken:
+        'GitHub doesn’t accept this token. It may be mistyped, expired or deleted. The token wasn’t saved.',
+      couldNotReachGitHubToCheck:
+        'Couldn’t reach GitHub to check the token, so it wasn’t saved. Try again in a moment.',
       noGitHubTokenIsConfigured: 'You haven’t added a GitHub token.',
-      gitHubRejectedTheSavedToken: 'GitHub didn’t accept your saved token. Check it in Settings → Git and issues.',
+      gitHubRejectedTheSavedToken: 'GitHub didn’t accept your saved token. Check it in Settings › Git and issues.',
       gitHubReturnedHTTP: (status: unknown) => `GitHub answered with an error (HTTP ${status}).`,
       gitHubReturnedAnUnexpectedResponse: 'GitHub sent an answer that BuildDog can’t read.',
-      couldNotReachGitHub: 'Could not reach GitHub.',
+      couldNotReachGitHub: 'Couldn’t reach GitHub.',
     },
     // src/main/github-token-store.ts
     githubTokenStore: {
@@ -4650,7 +4778,7 @@ export const en = {
         chat: 'Chat',
         theTurnFailed: (reason: unknown) => `The agent’s reply failed: ${reason}`,
         theTurnFailed2: 'The agent’s reply failed',
-        interrupted: 'Interrupted',
+        interrupted: 'Stopped',
         dismissedWithoutAnswering: (question: unknown) => `${question} (dismissed without an answer)`,
         failedAfter: (took: string | undefined) => (took ? `Failed after ${took}` : 'Failed'),
         stoppedAfter: (took: string | undefined) => (took ? `Stopped after ${took}` : 'Stopped'),
@@ -4779,7 +4907,7 @@ export const en = {
       },
       // src/main/ipc/window-ipc.ts
       windowIpc: {
-        couldNotOpenLink: 'Could not open link.',
+        couldNotOpenLink: 'Couldn’t open link.',
       },
       // src/main/ipc/ipc-sender.ts
       ipcSender: {
@@ -4829,7 +4957,7 @@ export const en = {
     },
     conversationRuntime: {
       addedAgentIsNotHere: (name: string) =>
-        `${name} was removed from this computer, or was never added here. To go on with this chat, add it again under the same name in Settings, under Agents.`,
+        `${name} was removed from this computer, or was never added here. To go on with this chat, add it again under the same name in Settings › Agents.`,
       thatCommandIdWasAlready:
         'That command id was already used for a different command. Send this one under a new id.',
       // The phone reads a lost chat from this exact sentence (sendRules.ts), so it stays as it is.
@@ -5072,13 +5200,13 @@ export const en = {
       askAgainWhenSomeoneIs: 'Ask again when someone is at that device.',
       pairingWithDidNotComplete: (machine: unknown) => `Couldn’t finish pairing with ${machine}`,
       revokedThisDevice: (machineName: unknown) => `${machineName} removed this device’s access`,
-      itsPairingWasTakenBack: 'To connect again, pair it in Settings → Remote access.',
+      itsPairingWasTakenBack: 'To connect again, pair it in Settings › Remote access.',
     },
     // src/main/terminal-launch.ts
     terminalLaunch: {
       terminalWorkingDirectoryDoesNot: (dirPath: unknown) => `The terminal’s folder doesn’t exist: ${dirPath}`,
       theBuildDogServerInIsNotRunning: (distro: string | null | undefined) =>
-        `The BuildDog server in ${distro ?? 'this distribution'} isn’t running, so nothing can start there. Try again in a moment. If it keeps failing, see why in Settings ▸ Advanced.`,
+        `The BuildDog server in ${distro ?? 'this distribution'} isn’t running, so nothing can start there. Try again in a moment. If it keeps failing, see why in Settings › Advanced.`,
       workspacePathIsNotAvailable: (cwd: string, cli: string) =>
         `Windows can’t open "${cwd}", so ${cli} can’t run on This PC. Run this workspace on its WSL machine instead.`,
     },
@@ -5231,7 +5359,7 @@ export const en = {
     usage: {
       // src/main/usage/usage-mesh.ts
       usageMesh: {
-        couldNotBeReadOn: 'Could not be read on that machine.',
+        couldNotBeReadOn: 'Couldn’t be read on that machine.',
         answeredWithUsageThisBuild: (machineName: unknown) =>
           `${machineName} sent usage that this version of BuildDog can’t read. Update BuildDog on both machines.`,
       },
@@ -5249,8 +5377,8 @@ export const en = {
       },
       // src/main/usage/usage-scan.ts
       usageScan: {
-        couldNotRead: (path: string, reason: string) => `Could not read ${path}: ${reason}`,
-        couldNotOpen: (path: unknown) => `Could not open ${path}.`,
+        couldNotRead: (path: string, reason: string) => `Couldn’t read ${path}: ${reason}`,
+        couldNotOpen: (path: unknown) => `Couldn’t open ${path}.`,
       },
     },
     visual: {
@@ -5440,7 +5568,7 @@ export const en = {
         keptAsAnOrdinaryWorktree: 'You kept this worktree. BuildDog won’t reuse it or clean it up.',
         aIsInProgressFinish: (operation: unknown) =>
           `A ${operation} is in progress. Finish it in a terminal, or discard the changes.`,
-        couldNotCreateABranch: 'Could not create a branch.',
+        couldNotCreateABranch: 'Couldn’t create a branch.',
         gitAddFailed: 'git add failed.',
         gitCommitFailed: 'git commit failed.',
         gitStashFailed: 'git stash failed.',
@@ -5508,7 +5636,7 @@ export const en = {
         thisRepositoryHasNoDefault: 'This repository has no default branch to start from.',
         couldNotCreateAPool: 'Couldn’t create a worktree.',
         couldNotMoveANew: 'Couldn’t set up a new worktree.',
-        couldNotCreate: (branch: unknown) => `Could not create ${branch}.`,
+        couldNotCreate: (branch: unknown) => `Couldn’t create ${branch}.`,
         noPoolWorktreePassedIts: 'BuildDog couldn’t get a worktree ready.',
         thePoolIsCatchingThis: 'updating this worktree',
         theRepositoryHasNoDefault: 'This repository has no default branch to update from.',
@@ -5519,7 +5647,7 @@ export const en = {
           `Branch "${branch}" no longer exists, so the worktree can’t be made again.`,
         couldNotCheckTheWorktree:
           'Couldn’t check whether bringing back this chat’s branch would overwrite ignored files in its worktree.',
-        couldNotCheckOutAgain: (branch: unknown) => `Could not check out ${branch} again.`,
+        couldNotCheckOutAgain: (branch: unknown) => `Couldn’t check out ${branch} again.`,
         anotherBuildDogIsUsingThisPool: 'Another copy of BuildDog is managing this project’s worktrees.',
         anotherBuildDogIsUsingThisWorktreePool: 'Another copy of BuildDog is managing this project’s worktrees.',
         thePoolIsFull: (
@@ -5528,7 +5656,7 @@ export const en = {
           soonest: { slot: string; minutes: number } | null,
           forIgnoredFiles: boolean,
         ) =>
-          `All ${maxSlots} worktrees are in use. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else is using it.` : ''} Commit and push finished work, close chats you don’t need, or raise the limit in Settings ▸ Worktrees.${forIgnoredFiles ? ' To free worktrees kept for their ignored files, clear those files or turn off “Keep worktrees that have ignored files” there.' : ''}`,
+          `All ${maxSlots} worktrees are in use. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else is using it.` : ''} Commit and push finished work, close chats you don’t need, or raise the limit in Settings › Worktrees.${forIgnoredFiles ? ' To free worktrees kept for their ignored files, clear those files or turn off “Keep worktrees that have ignored files” there.' : ''}`,
         thePoolAlreadyHasWorktrees: (maxSlots: number) =>
           `This project already has ${maxSlots} worktrees, which is the limit.`,
         theWorktreeThisChatUsedIsHeld:
@@ -5538,7 +5666,7 @@ export const en = {
         theWorktreeThisChatUsedChanged:
           'This chat’s worktree changed while it wasn’t being used. You can find it in the Worktree manager.',
         theWorktreeThisChatUsedHasIgnoredFiles: (paths: string) =>
-          `This chat’s worktree has ignored files that its branch would overwrite (${paths}). Clear its ignored files in Settings ▸ Worktrees, then open the chat again.`,
+          `This chat’s worktree has ignored files that its branch would overwrite (${paths}). Clear its ignored files in Settings › Worktrees, then open the chat again.`,
         couldNotBeFetchedForked: (ref: string, reason: string | null) =>
           `couldn’t fetch ${ref} (${reason ?? 'no reason given'}), so this starts from the last copy, which may be out of date`,
         worktreesOnAWSLMachine: 'BuildDog can’t keep worktrees ready on a WSL machine.',
@@ -5600,9 +5728,9 @@ export const en = {
       slotGit: {
         gitStatusFailed: 'git status failed',
         aBranchNamedInThis: (blocker: unknown) =>
-          `A branch named “${blocker}” in this repository blocks BuildDog’s ${blocker}/… branches. Rename it (git branch -m ${blocker} <new-name>), or choose another branch prefix in Settings ▸ Git and issues, to start chats in a worktree.`,
+          `A branch named “${blocker}” in this repository blocks BuildDog’s ${blocker}/… branches. Rename it (git branch -m ${blocker} <new-name>), or choose another branch prefix in Settings › Git and issues, to start chats in a worktree.`,
         aBranchWouldHideThe: (branch: unknown, remote: unknown) =>
-          `A branch named “${branch}” would clash with this repository’s remote “${remote}”, and git would mix them up. Choose another branch prefix in Settings ▸ Git and issues, or another worktree name.`,
+          `A branch named “${branch}” would clash with this repository’s remote “${remote}”, and git would mix them up. Choose another branch prefix in Settings › Git and issues, or another worktree name.`,
       },
       // src/main/worktree-pool/worktree-inventory.ts
       worktreeInventory: {
@@ -5610,7 +5738,7 @@ export const en = {
         itIsInTheWorktree: 'BuildDog manages this worktree, so it can’t be removed here.',
         aTerminalOrAChat: 'A terminal or a chat is working in it. Close it first.',
         itsFolderIsGoneAlready: 'Its folder is already gone. Prune it instead.',
-        couldNotReadItsStatus: (message: unknown) => `Could not read its status: ${message}`,
+        couldNotReadItsStatus: (message: unknown) => `Couldn’t read its status: ${message}`,
         itHasUncommittedChangesCommit: 'It has uncommitted changes. Commit, stash or discard them first.',
         itHoldsCommitsNoBranch: 'It has commits that aren’t on any branch. Put them on a branch first.',
         itHasEditsGitStatus: (paths: unknown) =>
@@ -5736,7 +5864,7 @@ export const en = {
         theDownloadWas: (state: unknown) => `The download was ${state}.`,
         browserTabIsNotOpen: (tabId: unknown) => `Browser tab "${tabId}" is not open.`,
         devToolsIsOpenOnThis: 'DevTools is open on this tab; close it to let the agent drive the page.',
-        couldNotAttachToThe: (reason: unknown) => `Could not attach to the page: ${reason}`,
+        couldNotAttachToThe: (reason: unknown) => `Couldn’t attach to the page: ${reason}`,
         uncaughtException: 'Uncaught exception',
         thePageDidNotAnswer: (timeoutMs: unknown) => `The page did not answer within ${timeoutMs}ms.`,
         evaluationFailed: 'Evaluation failed',
@@ -5763,8 +5891,8 @@ export const en = {
         thePageHadNothingTo: 'There was nothing on the page to take a picture of.',
         theElementIsOutsideThe: 'That part of the page isn’t visible.',
         theCaptureFailed: 'Couldn’t take the picture.',
-        couldNotClearCookies: 'Could not clear cookies.',
-        couldNotClearTheCache: 'Could not clear the cache.',
+        couldNotClearCookies: 'Couldn’t clear cookies.',
+        couldNotClearTheCache: 'Couldn’t clear the cache.',
       },
       // src/main/browser/guest-context-menu.ts
       guestContextMenu: {
@@ -5855,11 +5983,15 @@ export const en = {
     cliRuntimeInstall: {
       noPluginManifestFoundFor: (cli: unknown) => `No plugin manifest found for "${cli}".`,
       noAnswer: 'No answer.',
-      noLoginShellAnsweredWith: 'Couldn’t read your shell’s PATH to look for the CLI.',
+      noLoginShellAnsweredWith: 'Couldn’t ask your terminal’s shell where your programs are.',
       noInstallMethodForOn: (methodId: unknown, cli: unknown, target: unknown) =>
         `No install method "${methodId}" for ${cli} on ${target}.`,
-      cLINotFoundOnPATH: 'The install finished, but the CLI isn’t on your PATH.',
-      cLINotFoundOnPATH2: 'The update finished, but the CLI isn’t on your PATH.',
+      installTookTooLong: 'The installer took more than 15 minutes, so BuildDog stopped it.',
+      installerLeftRunning: 'BuildDog couldn’t stop the installer, so it may still be running in WSL.',
+      installedButDoesNotStart: 'The installer finished, but the program doesn’t start.',
+      tryingOwnNpm: 'Your npm can’t install this here, so BuildDog is trying again with its own copy of npm.',
+      cLINotFoundOnPATH: 'The install finished, but BuildDog can’t find the program that it installed.',
+      cLINotFoundOnPATH2: 'The update finished, but BuildDog can’t find the program that it updated.',
       isNotInstalledHereSo: (displayName: unknown) =>
         `${displayName} is not installed here, so there is nothing to update.`,
       isStillAtAfterThe: (displayName: unknown, at: string | null | undefined, latest: unknown) =>
@@ -5873,12 +6005,11 @@ export const en = {
       noUpdatePathForOn: (cli: unknown, target: unknown) => `BuildDog doesn’t know how to update ${cli} on ${target}.`,
       cannotUpdateItself: (displayName: string, version: string | null | undefined) =>
         `This ${displayName} (${version ?? 'an older version'}) cannot update itself. Run its installer again to update it.`,
-      requiresOnPATH: (requires: unknown) => `Needs "${requires}" on your PATH`,
       installCommandExitedWithCode: (code: unknown) => `Install command exited with code ${code}.`,
       updateCommandExitedWithCode: (code: unknown, said: string) =>
         said ? `Update command exited with code ${code}: ${said}` : `Update command exited with code ${code}.`,
       couldNotFindOnYour: (product: string, tool: string) =>
-        `${product} could not find ${tool} on your PATH to run the update.`,
+        `${product} needs ${tool} to update, and couldn’t find it on this computer.`,
     },
     // src/main/agent-config-import.ts
     agentConfigImport: {
@@ -5919,7 +6050,7 @@ export const en = {
     // src/main/agent-launch-render.ts
     agentLaunchRender: {
       needsAnAPIKeyBefore: (displayName: unknown) =>
-        `${displayName} needs an API key before it can start. Add it in Settings → Agents.`,
+        `${displayName} needs an API key before it can start. Add it in Settings › Agents.`,
       noPluginManifestFoundFor: (cli: string, pluginId: string) =>
         `No plugin manifest found for "${cli}" (looked up as "${pluginId}"). Check that resources/plugins/${pluginId}/plugin.json is bundled.`,
       pluginDoesNotDeclareAResume: (pluginId: string) =>
@@ -6022,9 +6153,6 @@ export const en = {
         `BuildDog can’t open this kind of file, so ${name} is only shown in ${fileManager}.`,
       isNoLongerThere: (name: unknown) => `${name} is no longer there.`,
       isNotAFile: (name: unknown) => `${name} is not a file.`,
-      finder: 'Finder',
-      fileExplorer: 'File Explorer',
-      yourFileManager: 'your file manager',
     },
     // src/main/attachment-image-file.ts
     attachmentImageFile: {
@@ -6047,7 +6175,7 @@ export const en = {
     // src/main/cli-availability.ts
     cliAvailability: {
       isNotInstalledOnThis: (displayName: string) =>
-        `${displayName} isn’t installed on this computer, so nothing was started. Install it from Settings → Agents, or set its command there.`,
+        `${displayName} isn’t installed on this computer, so nothing was started. Install it from Settings › Agents, or set its command there.`,
       theBatchReturnedNoAnswer: 'Couldn’t check this CLI.',
     },
     // src/main/agent-notifications.ts
@@ -6055,6 +6183,8 @@ export const en = {
       waitingForYou: 'Waiting for you.',
       stoppedWithAnError: 'Stopped with an error.',
       finished: 'Finished.',
+      testTitle: 'Notifications work',
+      testBody: 'You’ll see one like this when a chat finishes or needs you.',
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
@@ -6116,7 +6246,7 @@ export const en = {
         'npx --no-install builddog-extension sign ./my-extension --key ./signing.pem',
         '```',
         '',
-        'Install an extension folder from **Settings → Extensions**, which copies it',
+        'Install an extension folder from **Settings › Extensions**, which copies it',
         'here; there you review the access each one requests and grant trust before',
         'its code runs.',
         '',
@@ -6141,7 +6271,7 @@ export const en = {
     // src/main/conversation-service.ts
     conversationService: {
       theCLIWasntFoundFrom: (displayName: unknown) =>
-        `BuildDog couldn’t find the ${displayName} CLI. Start BuildDog from a terminal, or set its command in Settings → Agents.`,
+        `BuildDog couldn’t find the ${displayName} CLI. Start BuildDog from a terminal, or set its command in Settings › Agents.`,
       cLIDefault: 'CLI default',
       conversationProviderIsNotInstalled: 'This chat’s agent isn’t installed.',
       providerDoesNotExposeA: 'This agent doesn’t share a list of its models.',
@@ -6381,7 +6511,7 @@ export const en = {
     },
     // src/renderer/src/modules/registry-snapshot.ts
     registrySnapshot: {
-      moduleIsNotEnabledSettings: (id: unknown) => `Extension "${id}" is not turned on (Settings → Extensions).`,
+      moduleIsNotEnabledSettings: (id: unknown) => `Extension "${id}" is not turned on (Settings › Extensions).`,
     },
     // src/renderer/src/modules/renderer-host.ts
     rendererHost: {
@@ -6392,7 +6522,7 @@ export const en = {
       thisWindowCannotOpenA: 'This window cannot open a chat yet.',
       onlyAnAbsoluteHttpS: 'Only an absolute http(s) URL can be opened.',
       thisWindowCannotOpenLinks: 'This window cannot open links yet.',
-      couldNotOpenTheLink: 'Could not open the link.',
+      couldNotOpenTheLink: 'Couldn’t open the link.',
       thisWindowHasNoStudio: 'This window has no BuildDog connection for extension calls.',
       hasAViewWithAn: (kind: unknown, surfaceId: unknown) => `${kind} "${surfaceId}" has a view with an empty id.`,
       viewMustHaveANon: (kind: unknown, surfaceId: unknown, id: unknown) =>
@@ -6505,12 +6635,12 @@ export const en = {
     // src/renderer/src/components/onboarding/conversationImport.ts
     conversationImport: {
       couldnTImport: (message: unknown) => `Couldn't import: ${message}`,
-      thoseConversationsAreAlreadyChats: 'Those conversations are already chats here.',
-      failed: (count: number) => `${count} conversation${count === 1 ? '' : 's'} failed. `,
-      importedConversations: (count: number) => `Imported ${count} conversation${count === 1 ? '' : 's'}.`,
-      couldNotImportConversations: (count: number) => `Couldn't import ${count} conversation${count === 1 ? '' : 's'}.`,
-      conversations: (count: number) => (count === 1 ? 'One conversation' : `${count} conversations`),
-      noConversations: 'No conversations',
+      thoseConversationsAreAlreadyChats: 'Those chats are already here.',
+      failed: (count: number) => `${count} chat${count === 1 ? '' : 's'} failed. `,
+      importedConversations: (count: number) => `Imported ${count} chat${count === 1 ? '' : 's'}.`,
+      couldNotImportConversations: (count: number) => `Couldn’t import ${count} chat${count === 1 ? '' : 's'}.`,
+      conversations: (count: number) => (count === 1 ? 'One chat' : `${count} chats`),
+      noConversations: 'No chats',
       countAndSize: (count: string, size: string) => `${count}, ${size}`,
       kilobytes: (amount: string) => `${amount} KB`,
       megabytes: (amount: string) => `${amount} MB`,
@@ -6518,45 +6648,45 @@ export const en = {
     },
     // src/renderer/src/components/onboarding/ConversationImportCard.tsx
     conversationImportCard: {
-      importYourConversations: 'Import your conversations into BuildDog.',
+      importYourConversations: 'Bring your chats along',
+      originalsStay: 'Pick up what you were doing with your agents. The originals stay where they are.',
       notNow: 'Not now',
-      importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
+      importSessions: (count: number) => (count === 1 ? 'Import one chat' : `Import ${count} chats`),
     },
     // src/renderer/src/components/onboarding/ConversationImportPicker.tsx
     conversationImportPicker: {
       couldnTImport: (value: unknown) => `Couldn’t import: ${value}`,
-      lookingForSavedSessions: 'Looking for your conversations…',
-      couldnTReadSavedSessions: 'Couldn’t read your conversations: ',
-      noConversationsToImport: 'There are no conversations on this computer to import.',
-      allConversationsImported: 'Every conversation on this computer is already here.',
-      howFarBack: 'Which conversations to import',
+      lookingForSavedSessions: 'Looking for your chats…',
+      couldnTReadSavedSessions: 'Couldn’t read your chats: ',
+      noConversationsToImport: 'There are no chats on this computer to import.',
+      allConversationsImported: 'Every chat on this computer is already here.',
+      howFarBack: 'Which chats to import',
       theLastDay: 'The last day',
       theLastWeek: 'The last week',
       theLastThirtyDays: 'The last 30 days',
       chooseThemYourself: 'Choose them yourself',
       sourceAndWhen: (source: string, when: string) => `${source}, ${when}`,
-      foldersWithSavedSessions: 'Folders with saved sessions',
-      hideSessions: 'Hide sessions',
-      chooseSessions: 'Choose sessions',
+      foldersWithSavedSessions: 'Folders with saved chats',
+      hideSessions: 'Hide chats',
+      chooseSessions: 'Choose chats',
       hide: 'Hide',
       choose: 'Choose',
-      sessionsIn: (value: unknown, name: unknown) => `${value} sessions in ${name}`,
-      sessionsIn2: (name: unknown) => `Sessions in ${name}`,
+      sessionsIn: (value: unknown, name: unknown) => `${value} chats in ${name}`,
+      sessionsIn2: (name: unknown) => `Chats in ${name}`,
       thisWindowCantReachBuildDog: "This window can't reach BuildDog.",
       allImported: 'All imported',
       imported: 'Imported',
     },
     // src/renderer/src/components/onboarding/FirstRunCliCard.tsx
     firstRunCliCard: {
-      setUpAnAgentCLI: 'Set up an agent CLI',
-      noAgentCLIIsInstalled: 'No agent CLI is installed. Install one to start.',
-      noAgentCLIsAreAvailable: 'There are no agent CLIs to install here.',
-      installing: 'Installing',
+      notInstalled: 'Not installed',
+      setUpAnAgent: 'Install an agent to start',
+      noAgentIsInstalled:
+        'Agents do the work in your chats, and this computer has none yet. Not sure? Take the first one.',
+      noAgentsAreAvailable: 'There are no agents to install here.',
+      showMore: (count: number) => (count === 1 ? 'Show one more agent' : `Show ${count} more agents`),
+      startAChat: 'Start a chat',
       notNow: 'Not now',
-      install: 'Install',
-      installingVia: (methodLabel: string | null | undefined) =>
-        `Installing${methodLabel ? ` via ${methodLabel}` : ''}…`,
     },
     // src/renderer/src/components/onboarding/useConversationImportScan.ts
     useConversationImportScan: {
@@ -6568,6 +6698,9 @@ export const en = {
     conversationResultRow: {
       pullRequest: (number: unknown) => `Pull request ${number}`,
       more: (count: unknown) => `+${count} more`,
+      needsYou: 'Needs you',
+      working: 'Working',
+      failed: 'Failed',
     },
     // src/renderer/src/components/palette/InstalledSkillsPanel.tsx
     installedSkillsPanel: {
@@ -6577,14 +6710,12 @@ export const en = {
       moveToTrash: 'Move to Trash',
       cancel: 'Cancel',
       useInAgent: 'Use in agent',
-      showFolder: 'Show folder',
       remove: 'Remove…',
       refresh: 'Refresh',
       browseSkills: 'Browse skills',
       installedSkillsByScope: 'Installed skills by scope',
       focusAnAgentToSee: 'Click an agent to see its installed skills.',
-      readingInstalledSkills: 'Reading installed skills ',
-      readingInstalledSkills2: 'Reading installed skills',
+      readingInstalledSkills: 'Loading installed skills…',
       projectSkills: 'Project skills',
       globalSkills: 'Global skills',
       showMore: 'Show more',
@@ -6601,12 +6732,15 @@ export const en = {
       project: 'Project',
       global: 'Global',
       noAgentInFocus: 'No agent in focus',
-      noMatchingSkills: 'No matching skills.',
+      noMatchingSkills: 'No skills match',
       openAProjectToSee: 'Open a project to see its skills.',
+      noSkillsYet: 'No skills installed yet',
+      whatASkillIs: 'A skill teaches your agents how to do one job, such as reviewing a pull request.',
       noSkillsInstalledHere: 'No skills installed here.',
     },
     // src/renderer/src/components/palette/scheduledAgentsCommands.ts
     scheduledAgentsCommands: {
+      showScheduledAgents: 'Show scheduled agents',
       resumeScheduledAgents: 'Resume scheduled agents',
       pauseAllScheduledAgents: (labelStart: string, labelRest: string) =>
         `Pause all scheduled agents ${labelStart}${labelRest}`,
@@ -6619,7 +6753,7 @@ export const en = {
     layoutTemplateCommands: {
       applyLayout: (name: string) => `Apply layout: ${name}`,
     },
-    // src/renderer/src/components/palette/conversationSnippet.ts
+    // src/shared/conversation-snippet.ts
     conversationSnippet: {
       you: 'You',
       agent: 'Agent',
@@ -6729,7 +6863,7 @@ export const en = {
         stop: 'Stop workflow',
         stopping: 'Stopping…',
         stopFailed: (why: string) => `Couldn’t stop the workflow: ${why}`,
-        ended: { completed: 'Finished', failed: 'Failed', stopped: 'Stopped' } as Record<
+        ended: { completed: 'Done', failed: 'Failed', stopped: 'Stopped' } as Record<
           'completed' | 'failed' | 'stopped',
           string
         >,
@@ -6767,10 +6901,10 @@ export const en = {
         addSkills: 'Add skills',
         mcpServers: 'MCP servers',
         close: 'Close',
-        reading: 'Reading the skills this chat can use…',
+        reading: 'Loading the skills this chat can use…',
         couldNotRead: (error: string) => `Couldn’t list the skills: ${error}`,
         none: 'This chat’s agent has no skills yet. Add skills to give it some.',
-        noMatch: (query: string) => `No skill matches “${query}”.`,
+        noMatch: (query: string) => `No skills match “${query}”`,
       },
       // src/renderer/src/components/panels/agentChat/chatMcp.tsx (the phone reads these too)
       chatMcp: {
@@ -6808,10 +6942,10 @@ export const en = {
         destructive: 'destructive',
         moreTools: (count: number) => `${count} more`,
         noTools: 'It has no tools.',
-        noMatchingTools: (query: string) => `None of its tools match “${query}”.`,
+        noMatchingTools: (query: string) => `None of its tools match “${query}”`,
         toolsNotListed: 'This agent doesn’t list its tools.',
         signIn: 'Sign in',
-        retry: 'Retry',
+        retry: 'Try again',
         finishSignIn: 'Finish signing in from your browser.',
         // For a chat on another machine: the browser's last page is that machine's own, so it does not load here.
         pasteAddress:
@@ -6824,10 +6958,16 @@ export const en = {
         signInTo: (server: string) => `Sign in to ${server}`,
         couldNotOpen: 'Couldn’t open the sign-in page. Try again.',
         actionFailed: (message: string) => `That didn’t work: ${message}`,
-        reading: 'Reading this chat’s MCP servers…',
+        reading: 'Loading this chat’s MCP servers…',
+        tryAgain: 'Try again',
+        opening: 'Opening the sign-in page…',
+        finishing: 'Finishing…',
+        signedIn: (server: string) => `Signed in to ${server}`,
+        signInOnItsMachine: 'Sign in to it on the machine that runs this chat.',
+        whatTheyAre: 'Extra tools this chat’s agent can use.',
         couldNotRead: (error: string) => `Couldn’t list the MCP servers: ${error}`,
         none: 'This chat’s agent has no MCP servers.',
-        noMatch: (query: string) => `No server or tool matches “${query}”.`,
+        noMatch: (query: string) => `No servers or tools match “${query}”`,
       },
       // src/renderer/src/components/panels/agentChat/chatActions.tsx (the phone reads the names too)
       chatActions: {
@@ -6859,8 +6999,8 @@ export const en = {
         close: 'Close',
         noActions: 'There are no actions for this chat here.',
         search: 'Search actions and commands',
-        noMatch: (query: string) => `Nothing matches “${query}”.`,
-        readingCommands: 'Reading the agent’s commands…',
+        noMatch: (query: string) => `Nothing matches “${query}”`,
+        readingCommands: 'Loading the agent’s commands…',
         rewindDialogTitle: 'Rewind to before this message?',
         rewindConfirm: 'Rewind',
       },
@@ -6877,6 +7017,10 @@ export const en = {
         theseFilesWillBeRestored: 'These files will be restored. Staged changes and the conversation are kept.',
         revertUndone: 'Revert undone',
         filesReverted: 'Files reverted',
+        nothingToRevert: 'Nothing to revert',
+        filesAreAlreadyAsBefore: 'Your files are already as they were before this turn.',
+        nothingToPutBack: 'Nothing to put back',
+        filesAreAlreadyAsBeforeTheRevert: 'Your files are already as they were before the revert.',
         someNewFilesWereLeft: 'Some new files were kept',
         gitIgnoredSoTheyMay: (join: unknown) => `Git ignores these, so they may be older than this turn: ${join}`,
         couldnTRestoreFiles: (value: unknown) => `Couldn't restore files: ${value}`,
@@ -6902,8 +7046,8 @@ export const en = {
         openThisTurnSChanges: "Open this turn's changes in the diff viewer",
         openDiff: 'Open diff',
         filesChangedByThisTurn: 'Files changed by this turn',
-        loadingTurnChanges: 'Loading turn changes',
-        retry: 'Retry',
+        loadingTurnChanges: 'Loading turn changes…',
+        retry: 'Try again',
         binaryFileChangedNoText: 'This file changed, but it isn’t text, so there’s no preview.',
         filesChanged: <T>(files: number, diffStat: T, reverted: boolean) =>
           [`${files} ${files === 1 ? 'file' : 'files'} changed · `, diffStat, reverted ? ' · Reverted' : ''] as const,
@@ -6947,7 +7091,7 @@ export const en = {
         installingForThisChatsContainer: (name: string) => `Installing ${name} for this chat's container…`,
         theWorktreeCouldnTBe: 'The worktree couldn’t be made',
         nothingWasSentYourMessage: ' Nothing was sent. Your message is still below.',
-        retry: 'Retry',
+        retry: 'Try again',
         startInTheProject: 'Start in the project',
         useAnotherModel: 'Use another model',
         conversationProvidersAreUnavailable: 'Couldn’t check which agents are available.',
@@ -6964,7 +7108,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/chatSubagents.tsx
       chatSubagents: {
-        waitingOnYou: 'Waiting on you',
+        waitingOnYou: 'Needs you',
         working: 'Working',
         // A sub-agent its parent resumed: one row, saying which task it is on.
         round: (round: number) => `Round ${round}`,
@@ -7004,9 +7148,15 @@ export const en = {
         attachedContext: 'Attached context',
         remove2: (path: unknown) => `Remove ${path}`,
         searchingFiles: 'Searching files…',
-        noMatches: 'Nothing matches.',
-        noMatchingPullRequests: 'No matching pull requests.',
+        noMatches: 'Nothing matches',
+        noMatchingPullRequests: 'No pull requests match',
         typeAName: 'Type the name of a file, a chat or a model.',
+        typeToFindAFile: 'Type to find a file',
+        noMatchingFiles: 'No matching files',
+        files: 'Files',
+        chats: 'Chats',
+        models: 'Models',
+        pullRequests: 'Pull requests',
         availableToInstall: 'Available to install',
         installed: 'Installed',
         folder: 'Folder',
@@ -7019,6 +7169,9 @@ export const en = {
         paste: 'Paste',
         selectAll: 'Select all',
         enter: 'Enter',
+        stopResponding: 'Stop responding',
+        stopEsc: 'Stop (Esc)',
+        stopping: 'Stopping…',
       },
       // src/renderer/src/components/panels/agentChat/ComposerDropOverlay.tsx
       composerDropOverlay: {
@@ -7046,6 +7199,12 @@ export const en = {
       apiBillingNotice: {
         dontShowAgain: "Don't show again",
       },
+      // src/renderer/src/components/panels/agentChat/useAttachmentHold.ts
+      attachmentHold: {
+        waiting: 'Sends once your files are added',
+        escToStop: 'Sends once your files are added. Press Esc to stop it.',
+        notSent: (reason: string) => `${reason} Your message wasn’t sent.`,
+      },
       // src/renderer/src/components/panels/agentChat/composerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
@@ -7070,7 +7229,7 @@ export const en = {
         showWhatFillsIt: (label: unknown) => `${label} — view context breakdown`,
         reportsHowFull: (agentName: unknown) =>
           `${agentName} reports how full the context window is, but not what is in it.`,
-        readingContext: 'Reading context usage…',
+        readingContext: 'Loading context usage…',
         usedOfTotal: (used: string, total: string) => `${used} of ${total}`,
         thisAgent: 'This agent',
         notLoaded: 'not loaded',
@@ -7085,8 +7244,9 @@ export const en = {
       contextWindowNotice: {
         compact: 'Compact',
         notNow: 'Not now',
-        contextFull: (percent: number, used: string, total: string) =>
-          `Context ${percent}% full · ${used} of ${total} tokens`,
+        contextFull: (percent: number) => `This chat is ${percent}% full.`,
+        compactToMakeRoom: 'Compact shortens what came before to a summary, to make room.',
+        startANewChatSoon: 'The agent may soon lose track of what came first. Start a new chat for the next task.',
       },
       // src/renderer/src/components/panels/agentChat/ConversationCodeBlock.tsx
       conversationCodeBlock: {
@@ -7097,7 +7257,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/conversationDiagram.tsx
       conversationDiagram: {
-        retry: 'Retry',
+        retry: 'Try again',
         shownAsSource: (problem: string) =>
           problem ? `Shown as source: ${problem}` : 'Shown as source: the diagram couldn’t be drawn',
       },
@@ -7126,7 +7286,7 @@ export const en = {
       conversationReplayView: {
         messagesNoun: (count: number) => (count === 1 ? 'message' : 'messages'),
         replayOf: (title: unknown) => `Replay of ${title}`,
-        readingTheWholeConversation: 'Reading the whole conversation…',
+        readingTheWholeConversation: 'Loading the whole conversation…',
         theConversationCouldNotBe: 'Couldn’t read the conversation.',
         leaveReplay: 'Leave replay',
         leaveReplayEsc: 'Leave replay (Esc)',
@@ -7144,12 +7304,12 @@ export const en = {
         conversationReplayed: (title: unknown) => `${title} conversation, replayed`,
         showEarlierMessages: 'Show earlier messages',
         endOfTheConversation: 'End of the conversation',
-        fromTheStart: 'From the start',
+        replayAgain: 'Replay again',
         replay: (title: unknown) => `Replay · ${title}`,
       },
       // src/renderer/src/components/panels/agentChat/conversationVisual.tsx
       conversationVisual: {
-        retry: 'Retry',
+        retry: 'Try again',
         shownAsSource: (error: unknown) => `Shown as source: ${error}`,
       },
       // src/renderer/src/components/panels/agentChat/createPullRequest.tsx
@@ -7164,6 +7324,13 @@ export const en = {
         description: 'Description',
         cancel: 'Cancel',
         create: 'Create',
+        hide: 'Hide',
+        writeANewDraft: 'Write a new draft',
+        writeATitleFirst: 'Write a title first',
+        branchInto: (branch: string, base: string, commits: number | null) =>
+          `${branch} into ${base}${commits ? ` · ${commits} commit${commits === 1 ? '' : 's'}` : ''}`,
+        couldNotCreate: (noun: string) => `Couldn’t create the ${noun}`,
+        isOpen: (noun: string) => `Your ${noun} is open`,
         createMR: 'Create MR',
         createPR: 'Create PR',
         pushingTheBranch: 'Pushing the branch…',
@@ -7205,6 +7372,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/pictureViewer.tsx
       pictureViewer: {
+        savePicture: 'Save picture…',
         previous: 'Previous picture',
         next: 'Next picture',
         place: (at: number, of: number) => `${at} of ${of}`,
@@ -7267,7 +7435,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/LaneChatView.tsx
       laneChatView: {
-        readingTheChat: 'Reading the chat…',
+        readingTheChat: 'Loading the chat…',
         couldnTReadThisChat: "Couldn't read this chat.",
         conversation: (name: unknown) => `${name} conversation`,
         theAnswerDidNotGo: 'Couldn’t send your response. Try again.',
@@ -7321,23 +7489,25 @@ export const en = {
         showFullPlan: 'Show full plan',
         answer: 'Answer',
         next: 'Next',
-        runCommand: 'Run command',
-        editFile: 'Edit file',
-        writeFile: 'Write file',
-        readFile: 'Read file',
-        fetchURL: 'Fetch URL',
-        webSearch: 'Web search',
-        toolRequest: 'Tool request',
-        permissionRequestShiftTabFrom: (action: unknown) =>
-          `Permission request: ${action}. Shift+Tab from the message box to review it.`,
+        more: 'More',
+        runThisCommand: 'Run this command?',
+        readIt: (file: string | null) => `Read ${file ?? 'this file'}?`,
+        editIt: (file: string | null) => `Edit ${file ?? 'this file'}?`,
+        writeIt: (file: string | null) => `Write ${file ?? 'this file'}?`,
+        openThisPage: 'Open this page?',
+        searchTheWeb: 'Search the web?',
+        useIt: (tool: string) => `Use ${tool}?`,
+        doIt: (action: string) => `${action}?`,
+        allowThis: 'Allow this?',
+        from: (origin: string) => `from ${origin}`,
+        permissionRequestShiftTabFrom: (action: string) =>
+          `Permission request: ${action} Shift+Tab from the message box to review it.`,
         remember: 'Remember',
         changePermissions: 'Change permissions',
         aPlanIsReadyFor: 'A plan is ready for review. Shift+Tab from the message box to review it.',
         theAgentAskedAQuestion: 'The agent asked a question. It is at the end of the conversation.',
         questionOf: (header: string | undefined, step: number, total: number) =>
           `Question${header ? ` · ${header}` : ''} · ${step} of ${total}`,
-        permissionEyebrow: (action: string, origin: string | null | undefined) =>
-          `Permission · ${action}${origin ? ` · from ${origin}` : ''}`,
         planReviewApprove: 'Plan · Review & approve',
       },
       // src/renderer/src/components/panels/agentChat/pendingFirstMessage.tsx
@@ -7563,9 +7733,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/scheduledMessages.tsx
       scheduledMessages: {
         scheduledMessage: 'Scheduled message',
-        takeItBackIntoThe: 'Move back to the message box',
-        edit: 'Edit',
-        delete: 'Delete',
+        sendItWithoutWaiting: 'Send this now, without waiting for its time',
+        tryToSendItAgain: 'Try to send this again',
         sentBy: (toLocaleString: unknown, machineName: unknown) => `${toLocaleString}, sent by ${machineName}`,
         sending: 'Sending…',
         couldNotSend: (reason: unknown) => `Couldn't send: ${reason}.`,
@@ -7573,7 +7742,7 @@ export const en = {
         sendsWhenTurnEnds: 'Sends when this turn ends',
         sendsWhenLimitResets: (when: unknown) => `Sends when the limit resets, ${when}`,
         sendsAt: (when: unknown) => `Sends ${when}`,
-        retry: 'Retry',
+        retry: 'Try again',
         sendNow: 'Send now',
       },
       // src/renderer/src/components/panels/agentChat/sideQuestion.tsx
@@ -7589,10 +7758,11 @@ export const en = {
         askASideQuestion: 'Ask a side question',
         ask: 'Ask',
         sideQuestionsArenTAvailable: "Side questions aren't available here right now.",
+        askWithoutStoppingTheAgent: 'Ask a quick question about this chat',
         askAboutThisChat:
-          'Ask a quick question about this chat. The agent keeps working, and your question isn’t added to the chat.',
+          'It knows this whole chat. The agent keeps working, and your question isn’t added to the chat.',
         askAboutThisChatNotKept:
-          'Ask a quick question about this chat. The agent keeps working. Your question and its answer are gone once you close this.',
+          'It knows this whole chat. The agent keeps working. Your question and its answer are gone once you close this.',
         sideQuestion2: (question: unknown) => `Side question: ${question}`,
         calledOffBeforeItWas: 'Canceled before it was answered.',
         theSideQuestionWasNot: 'Your side question didn’t get an answer.',
@@ -7604,7 +7774,7 @@ export const en = {
       slashCommandMenu: {
         couldnTList: (cliLabel: unknown, error: unknown) => `Couldn’t list ${cliLabel} commands: ${error}`,
         loadingCommands: 'Loading commands…',
-        noCommandMatches: 'No command matches “/',
+        noCommandMatches: 'No commands match “/',
         sendsItAsTyped: '”. ⏎ sends it as typed.',
         reportedNoCommands: ' reported no commands',
         commands: 'Commands',
@@ -7657,6 +7827,15 @@ export const en = {
           const more = names.length - 3
           return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
         },
+        askTitle: (title: string, machine: string) => `Continue “${title}” on ${machine}?`,
+        whatMoves: (machine: string) =>
+          `The conversation, its branch and your uncommitted changes go to ${machine}, and you carry on there. The chat here stops taking messages. If its agent is working, the move waits for it to finish.`,
+        whatMovesTo:
+          'The conversation, its branch and your uncommitted changes go to the machine you choose, and you carry on there. If the agent is working, the move waits for it to finish.',
+        moveTo: (machine: string) => `Move to ${machine}`,
+        moving: 'Moving…',
+        projectNotThere: 'Doesn’t have this project',
+        notInGit: 'Only a Git project can move',
         couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
         mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
         machineNotConnected: (machine: string) => `${machine} is not connected.`,
@@ -7698,8 +7877,8 @@ export const en = {
       subagentResult: {
         error: 'Error',
         report: 'Report',
-        loadingTheFullReport: 'Loading the full report',
-        retry: 'Retry',
+        loadingTheFullReport: 'Loading the full report…',
+        retry: 'Try again',
         showFullReport: 'Show full report',
         couldNotLoadTheFull: 'Couldn’t load the full report',
         low: 'Low',
@@ -7771,7 +7950,10 @@ export const en = {
         folder: (path: unknown) => `Folder: ${path}`,
         attachedFiles: 'Attached files',
         copyReply: 'Copy reply',
-        interrupted: 'Interrupted',
+        stopped: 'Stopped',
+        cutOff: 'Cut off',
+        continueTurn: 'Continue',
+        continueHint: 'Ask the agent to carry on from here',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         linesAddedRemoved: (added: number, removed: number) =>
           `${added} ${added === 1 ? 'line' : 'lines'} added, ${removed} removed`,
@@ -7782,7 +7964,7 @@ export const en = {
         openThisSubagent: 'Open this subagent',
         open: (subagentLaneLabel: unknown) => `Open ${subagentLaneLabel}`,
         turnFailed: 'Turn failed',
-        messageIsKept: 'Your message is kept. Retry to carry on with this chat.',
+        messageIsKept: 'Your message is kept.',
         updateInSettings: 'Update',
         installInSettings: 'Install',
         openAgentSettings: 'Open Settings',
@@ -7796,7 +7978,7 @@ export const en = {
         openTheSignInPageAgain: 'Open the sign-in page again',
         pasteTheCodeFromThePage: 'Paste the code from the page',
         thatCodeWasNotTaken: 'That code didn’t work. Sign in again to get a new one.',
-        retry: 'Retry',
+        retry: 'Try again',
         copyErrorDetails: 'Copy error details',
         denied: 'Denied',
         dismissedWithoutAnswering: 'Skipped',
@@ -7812,9 +7994,9 @@ export const en = {
         failedCount: (failed: unknown) => `${failed} failed`,
         showEarlierSteps: (count: number) => `Show ${count} earlier ${count === 1 ? 'step' : 'steps'}`,
         signInFailedRunCommand: <T>(command: T) =>
-          ['Sign-in failed or expired. Run ', command, ' in a terminal, then retry. '] as const,
+          ['Sign-in failed or expired. Run ', command, ' in a terminal, then try again. '] as const,
         signInFailedSignInTo: (assistantName: unknown) =>
-          `Sign-in failed or expired. Sign in to ${assistantName} in a terminal, then retry.`,
+          `Sign-in failed or expired. Sign in to ${assistantName} in a terminal, then try again.`,
         said: (productName: unknown) => `${productName} said`,
         youWroteToASubagent: (text: unknown) => `You wrote to a subagent, and asked this chat to pass it on: ${text}`,
         hideDetails: 'Hide details',
@@ -7837,11 +8019,11 @@ export const en = {
           inProgress: ' (in progress)',
           thisImageIsOnAnother: 'This image is on another machine.',
           thisImageIsNoLonger: 'This image isn’t available any more.',
-          loadingImage: 'Loading image',
+          loadingImage: 'Loading image…',
           open: (label: unknown) => `Open ${label}`,
           outputTooLongShowingThe: 'This output is long, so only the start and end are shown.',
-          loadingToolOutput: 'Loading tool output',
-          retry: 'Retry',
+          loadingToolOutput: 'Loading tool output…',
+          retry: 'Try again',
           showFullOutput: 'Show full output',
           exitCode: (code: unknown) => `exit ${code}`,
           stepClock: (started: boolean, when: string) => `${started ? 'Started' : 'Finished'} ${when}`,
@@ -7894,7 +8076,7 @@ export const en = {
       },
       // src/renderer/src/components/panels/agentChat/usageLimitResume.tsx
       usageLimitResume: {
-        retry: 'Retry',
+        retry: 'Try again',
         dismiss: 'Dismiss',
         cancel: 'Cancel',
         resumeAtReset: 'Resume at reset',
@@ -7920,7 +8102,9 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/usageLimits.tsx
       usageLimits: {
         aheadOfPaceAtThis: 'At this rate, you’ll run out before it resets',
-        noUsageLimitsYetThey: 'No usage limits yet. They appear after you use a Claude or Codex subscription.',
+        noUsageLimitsYet: 'No usage limits yet',
+        theyAppearAfterYouUse:
+          'Sign in to Claude Code or Codex with a subscription and send a message. How much you have used shows here.',
         usageLimits: 'Usage limits',
         reset: 'Reset',
         limitReached: 'Limit reached',
@@ -7969,7 +8153,7 @@ export const en = {
         thisSkillContainsTooMany: 'This skill contains too many files to preview.',
         theRequestedFileIsNot: 'That file isn’t part of this skill.',
         theSourceFilesForThis: 'The source files for this skill are no longer available.',
-        readingSkill: 'Reading skill…',
+        readingSkill: 'Loading skill…',
       },
       // src/renderer/src/components/panels/agentChat/userMessageFold.tsx
       userMessageFold: {
@@ -8058,7 +8242,7 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/subagentFamily.tsx
       subagentFamily: {
         working: 'Working',
-        waitingOnYou: 'Waiting on you',
+        waitingOnYou: 'Needs you',
         done: 'Done',
         failed: 'Failed',
         stopped: 'Stopped',
@@ -8122,6 +8306,10 @@ export const en = {
     },
     // src/renderer/src/components/panels/AgentChatView.tsx
     agentChatView: {
+      machineTakesNoFiles: (machineName: string) =>
+        `The agent runs on ${machineName}, which can’t take files from a browser here. Nothing was attached.`,
+      attachStashedFilesAgain: (count: number) =>
+        `${count === 1 ? 'A file' : `${count} files`} couldn’t come back into this chat. Attach ${count === 1 ? 'it' : 'them'} again.`,
       noLongerListsThisSubagent: (machineName: unknown) => `${machineName} no longer lists this subagent.`,
       signInDidNotOpen: (reason: unknown) => `Couldn’t open the sign-in. ${String(reason).trim()}`,
       systemSettingsDidNotOpen: 'Couldn’t open System Settings',
@@ -8186,11 +8374,9 @@ export const en = {
       takeItBackIntoThe: "Move back to the message box (attachments won't be kept)",
       couldnTSendIt: (machineName: unknown) => `${machineName} couldn't send it`,
       partOfThisChatWas: "Part of this chat was too long to send, so it's cut short.",
-      retry: 'Retry',
+      retry: 'Try again',
       message: (label: unknown) => `Message ${label}`,
       schedule: 'Schedule',
-      stopping: 'Stopping',
-      stopResponding: 'Stop responding',
       subagentGone: 'This subagent is no longer available.',
       couldNotRestoreAttachments: (left: unknown, machineName: unknown) =>
         `Couldn't restore ${left} from ${machineName}. Attach them again to send.`,
@@ -8206,7 +8392,7 @@ export const en = {
       loadingEarlier: 'Loading earlier…',
       loadEarlier: 'Load earlier',
       jumpToLatest: 'Jump to latest',
-      reading: 'Reading…',
+      reading: 'Loading…',
       showInFull: 'Show in full',
       aScheduledMessageCarriesTextOrSendNow:
         'Scheduled messages can only have text. Remove the pictures and files first, or send it now.',
@@ -8275,6 +8461,7 @@ export const en = {
       attachedImage: 'attached image',
       remove: (value: unknown) => `Remove ${value}`,
       reading: 'Reading ',
+      addingFiles: (count: number) => (count === 1 ? 'Adding 1 file…' : `Adding ${count} files…`),
       attachedImage2: 'Attached image',
       copyImage: 'Copy image',
       imageCopied: 'Image copied',
@@ -8307,8 +8494,13 @@ export const en = {
         newChat: 'New chat',
         remove: 'Remove',
         remove2: (name: unknown) => `Remove ${name}`,
+        removing: 'Removing…',
+        removeServerTitle: (name: string) => `Remove ${name}?`,
+        removeServerBody:
+          'Your agents can’t use its tools any more. To use it again, add it and any keys it needs again.',
+        couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
         couldNotListInstalledModules2: 'Couldn’t list installed extensions.',
-        couldNotListInstalledAgent: 'Couldn’t list installed agent CLIs.',
+        couldNotListInstalledAgent: 'Couldn’t check which agents are installed.',
         couldNotListInstalledSkills: 'Couldn’t list installed skills.',
         active: 'Active',
         notActive: 'Not active',
@@ -8331,7 +8523,7 @@ export const en = {
         itChangedOnDiskSince:
           'Something else changed this file since you opened it. If you save, your version replaces that one.',
         overwrite2: 'Overwrite',
-        notSaved: 'Not saved',
+        notSaved: 'Your changes aren’t saved yet',
         dismiss: 'Dismiss',
       },
     },
@@ -8354,7 +8546,6 @@ export const en = {
       copyPath: 'Copy path',
       copyRelativePath: 'Copy relative path',
       deletedLines: (count: number | undefined) => `${count ?? 1} deleted line${count === 1 ? '' : 's'}`,
-      ctrl: 'Ctrl+',
       addedLines: 'Added lines',
       modifiedLines: 'Modified lines',
     },
@@ -8370,9 +8561,11 @@ export const en = {
       movesToTheTrashYou: (count: number, only: { name: string; isDir: boolean } | null) =>
         `Moves ${only ? (only.isDir ? `folder "${only.name}" and its contents` : `file "${only.name}"`) : `${count} selected items`} to the Trash.`,
       moveToTrash2: 'Move to Trash',
-      thisFolderCouldNotBe: 'Couldn’t read this folder.',
+      thisFolderCouldNotBe: 'Couldn’t read this folder',
+      goesInto: (folder: string) => `It goes into ${folder}.`,
       searching: 'Searching…',
-      noMatchingFiles: 'No matching files',
+      noFilesMatch: (query: string) => `No files match “${query}”`,
+      clearSearch: 'Clear search',
       filesIn: (rootName: unknown) => `Files in ${rootName}`,
       noFiles: 'No files',
       thisFolderIsEmpty: 'This folder is empty',
@@ -8382,7 +8575,6 @@ export const en = {
       fileTreeActions: 'File tree actions',
       open: 'Open',
       openInBrowser: 'Open in browser',
-      revealInFileManager: 'Reveal in file manager',
       viewGitDiff: 'View Git diff',
       markDirectoryAs: 'Mark directory as',
       unmark: 'Unmark',
@@ -8394,12 +8586,12 @@ export const en = {
       refresh: 'Refresh',
       loadingFiles: 'Loading files…',
       searchFiles: 'Search files',
-      searchFiles2: 'Search files…',
+      searchFiles2: 'Search files',
       revealActiveFile: 'Reveal active file',
       noActiveFileToReveal: 'No active file to reveal',
       refreshFiles: 'Refresh files',
       savedFolderIsMissing: 'Saved folder is missing',
-      retry: 'Retry',
+      retry: 'Try again',
       relink: 'Relink',
       noFolderOpen: 'No folder open',
       openFolder: 'Open folder',
@@ -8411,14 +8603,24 @@ export const en = {
       delete: 'Delete',
     },
     git: {
+      // src/renderer/src/components/panels/git/BranchPicker.tsx
+      branchPicker: {
+        currentBranch: 'Switch branch',
+        currentBranchIs: (branch: string | null) => (branch ? `Current branch: ${branch}` : 'Not on a branch'),
+        notOnABranch: 'Not on a branch',
+        findOrCreate: 'Find or create a branch',
+        branches: 'Branches',
+        create: (name: string) => `Create branch “${name}”`,
+        noBranches: 'No branches yet. Type a name to create one.',
+      },
       // src/renderer/src/components/panels/git/changeRowMenu.tsx
       changeRowMenu: {
         newChangelist: 'New changelist…',
-        deleteChangelist: 'Delete changelist',
-        deleteChangelist2: (value: unknown) => `Delete changelist “${value}”`,
-        editChangelist: 'Edit changelist…',
-        setActiveChangelist: 'Set active changelist',
-        active: (name: unknown) => `${name} (active)`,
+        changelist: 'Changelist',
+        deleteChangelist: (name: string) => `Delete “${name}”…`,
+        editChangelist: (name: string) => `Edit “${name}”…`,
+        newChangesGoHere: (name: string) => `Put new changes in “${name}”`,
+        active: (name: unknown) => `${name} (new changes go here)`,
         commitSelectedFiles: (selectedCount: unknown) => `Commit ${selectedCount} selected files…`,
         commitFile: 'Commit file…',
         discardChanges: (PARTIAL_ROW_REASON: unknown) => `Discard changes — ${PARTIAL_ROW_REASON}`,
@@ -8427,12 +8629,12 @@ export const en = {
         discardChanges2: 'Discard changes…',
         showDiff: 'Show diff',
         openInEditor: 'Open in editor',
-        copyPathsReferences: (selectedCount: unknown) => `Copy ${selectedCount} paths / references`,
-        copyPathReference: 'Copy path / reference',
-        absolutePaths: 'Absolute paths',
-        absolutePath: 'Absolute path',
-        pathsFromRepositoryRoot: 'Paths from repository root',
-        pathFromRepositoryRoot: 'Path from repository root',
+        copyPathsReferences: (selectedCount: unknown) => `Copy ${selectedCount} paths`,
+        copyPathReference: 'Copy path',
+        absolutePaths: 'Full paths',
+        absolutePath: 'Full path',
+        pathsFromRepositoryRoot: 'Paths from the project folder',
+        pathFromRepositoryRoot: 'Path from the project folder',
         fileNames: 'File names',
         fileName: 'File name',
         delete: (PARTIAL_ROW_REASON: unknown) => `Delete — ${PARTIAL_ROW_REASON}`,
@@ -8445,11 +8647,11 @@ export const en = {
         copyAsPatch: 'Copy as patch',
         stashAllChanges: 'Stash all changes…',
         refresh: 'Refresh',
-        commit: (title: unknown) => `Commit ${title}…`,
-        showDiffFor: (title: unknown) => `Show diff for ${title}`,
-        stageAllIn: (title: unknown) => `Stage all in ${title}`,
-        unstageAllIn: (title: unknown) => `Unstage all in ${title}`,
-        discardAllIn: (title: unknown) => `Discard all in ${title}…`,
+        commit: (title: unknown) => `Commit only “${title}”…`,
+        showDiffFor: (title: unknown) => `Show the diff of “${title}”`,
+        stageAllIn: (title: unknown) => `Tick all in “${title}”`,
+        unstageAllIn: (title: unknown) => `Untick all in “${title}”`,
+        discardAllIn: (title: unknown) => `Discard all in “${title}”…`,
         moveSelectedFilesToAnotherChangelist: (count: number) => `Move ${count} selected files to another changelist…`,
         moveToAnotherChangelist: 'Move to another changelist…',
         moveTheFileToAnotherChangelist: (count: number) =>
@@ -8468,7 +8670,8 @@ export const en = {
         featureName: 'Feature name',
         comment: 'Comment',
         whatThisSetOfChanges: 'What this set of changes is',
-        makeThisTheActiveChangelist: 'Make this the active changelist',
+        aChangelistIs: 'A changelist groups changes, so that you can commit them on their own.',
+        makeThisTheActiveChangelist: 'Put new changes in this list',
         cancel: 'Cancel',
         create: 'Create',
         save: 'Save',
@@ -8476,14 +8679,14 @@ export const en = {
       // src/renderer/src/components/panels/git/GitChangesList.tsx
       gitChangesList: {
         changedFiles: 'Changed files',
-        stageEveryFileIn: (title: unknown) => `Stage every file in ${title}`,
+        stageEveryFileIn: (title: unknown) => `Tick every file in ${title}`,
         actionsFor: (title: unknown) => `Actions for ${title}`,
         moreChangesHiddenTheGroup: ' more changes hidden. The group’s checkbox still covers them all.',
         actionsForSChangesTo: (groupTitle: unknown, relativePath: unknown) =>
           `Actions for ${groupTitle}’s changes to ${relativePath}`,
         actionsFor2: (relativePath: unknown) => `Actions for ${relativePath}`,
         partialChangesOnly: (groupTitle: unknown) =>
-          `, partial: ${groupTitle}’s changes only. Ticking this stages only those changes.`,
+          `, partial: ${groupTitle}’s changes only. Ticking this commits only those changes.`,
         partialChip: 'partial',
         active: 'active',
       },
@@ -8497,7 +8700,6 @@ export const en = {
       // src/renderer/src/components/panels/git/GitChangesToolbar.tsx
       gitChangesToolbar: {
         changedFiles: 'Changed files',
-        refreshTheWorkingTree: 'Refresh the list of changes',
         discardChangesInTheSelected: 'Discard changes in the selected files',
         moveToAnotherChangelist: (reason: unknown) => `Move to another changelist — ${reason}`,
         moveToAnotherChangelist2: 'Move to another changelist',
@@ -8528,7 +8730,7 @@ export const en = {
         availableInTheDesktopApp: 'available in the desktop app',
         noRepositoryHere: 'no repository here',
         notAvailableForACheckout: 'not available for a project on another machine',
-        textGenerationIsOffIn: 'text generation is off in Settings → Agents',
+        textGenerationIsOffIn: 'text generation is off in Settings › Agents',
         needsClaudeCodeOrCodex: 'needs Claude Code or Codex installed',
         checkTheFilesToCommit: 'check the files to commit first',
       },
@@ -8545,36 +8747,47 @@ export const en = {
       conflictMarkersRemain: 'There are still conflict markers',
       theFileStillHasConflict: 'The file still has conflict markers. Mark it resolved anyway?',
       markResolved: 'Mark resolved',
-      savedAndMarkedResolved: 'Saved and marked resolved.',
-      unableToMarkResolved: 'Couldn’t mark it resolved.',
-      loadingConflict: 'Loading conflict',
+      savedAndMarkedResolved: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null) =>
+        operation
+          ? `Saved. No conflicts are left. Finish the ${operation} to complete it.`
+          : 'Saved. No conflicts are left.',
+      allResolved: 'Every conflict is resolved',
+      savedMoreToGo: (left: number) =>
+        `Saved. ${left === 1 ? '1 more file has' : `${left} more files have`} conflicts.`,
+      nextConflict: (name: string) => `Next: ${name}`,
+      finished: (operation: string) => `The ${operation} is finished`,
+      couldNotFinish: (operation: string) => `Couldn’t finish the ${operation}`,
+      stoppedAgain: (operation: string) => `The ${operation} stopped on more conflicts`,
+      newConflictsInThisFile: 'This file has new conflicts',
+      lastAnswerIsSaved: 'Your last answer is saved. Resolve these too, then save again.',
+      loadAgain: 'Load the file again',
+      conflictAtLine: (index: number, line: number) => `Conflict ${index} · line ${line}`,
+      showConflict: (index: number) => `Show conflict ${index} in the file`,
+      unableToMarkResolved: 'Couldn’t mark it resolved',
+      loadingConflict: 'Loading the conflict…',
       couldNotLoadTheConflict: 'Couldn’t load the conflict',
       resolveConflict: 'Resolve conflict',
       conflicts: 'Conflicts',
-      noConflictMarkersRemain: 'No conflict markers remain.',
-      conflict: 'Conflict ',
+      noConflictMarkersRemain: 'Every conflict here has an answer. Check the file, then save it as resolved.',
       useBoth: 'Use both',
-      saving: 'Saving…',
-      saveMarkResolved: 'Save & mark resolved',
+      saveMarkResolved: 'Save as resolved',
       thisSideHasNoVersion: 'This side has no version of the file.',
     },
     // src/renderer/src/components/panels/GitGraphView.tsx
     gitGraphView: {
-      soft: 'Soft',
-      keepChangesStaged: 'keep changes staged',
-      mixed: 'Mixed',
-      keepChangesUnstaged: 'keep changes unstaged',
-      hard: 'Hard',
-      discardChanges: 'discard changes',
+      showChanges: 'Show changes',
+      changeBranch: (currentBranch: string) => `Change ${currentBranch}`,
+      keepChangesStaged: 'keep the changes, ticked',
+      keepChangesUnstaged: 'keep the changes, not ticked',
+      discardChanges: 'throw the changes away',
       mergeCommitInto: (currentBranch: unknown) => `Merge commit into ${currentBranch}`,
       mergeInto: (label: unknown, currentBranch: unknown) => `Merge ${label} into ${currentBranch}`,
       rebaseOntoThisCommit: (currentBranch: unknown) => `Rebase ${currentBranch} onto this commit`,
       rebaseOnto: (currentBranch: unknown, label: unknown) => `Rebase ${currentBranch} onto ${label}`,
-      cherryPickInto: (currentBranch: unknown) => `Cherry-pick into ${currentBranch}`,
-      revertThisCommit: 'Revert this commit…',
-      resetToHere: (currentBranch: unknown) => `Reset ${currentBranch} to here`,
-      resetTo: (currentBranch: unknown, shortHash: unknown) => `Reset ${currentBranch} to ${shortHash}`,
-      checkoutThisCommit: 'Checkout this commit',
+      cherryPickInto: (currentBranch: unknown) => `Copy this commit onto ${currentBranch} (cherry-pick)…`,
+      revertThisCommit: 'Undo this commit with a new one (revert)…',
+      resetToHere: (currentBranch: string, how: string) => `Move ${currentBranch} back here, ${how}…`,
+      checkoutThisCommit: 'Check out this commit…',
       newBranchFromHere: 'New branch from here…',
       newTagFromHere: 'New tag from here…',
       copyHash: 'Copy hash',
@@ -8589,9 +8802,9 @@ export const en = {
       tryAgain: 'Try again',
       noCommitsYet: 'No commits yet',
       returnTo: 'Return to ',
-      detachedHEAD: 'Detached HEAD',
-      notOnABranchNew: 'not on a branch. New commits here are easy to lose.',
-      graph: 'Graph',
+      detachedHEAD: 'Not on a branch',
+      notOnABranchNew: 'New commits here are easy to lose.',
+      graph: 'History',
       totalShowing: ' total · showing ',
       loadOlderCommitsAcrossAll: 'Load older commits across all branches',
       loading: 'Loading…',
@@ -8599,8 +8812,21 @@ export const en = {
     },
     // src/renderer/src/components/panels/GitPanel.tsx
     gitPanel: {
+      chatsAreWorkingHere: (count: number) =>
+        count === 1 ? 'A chat is working in this folder' : `${count} chats are working in this folder`,
+      filesMoveUnderThem: (step: 'switch' | 'pull', names: readonly string[]) => {
+        const shown = names.slice(0, 3).map((name) => `“${name}”`)
+        const more = names.length - shown.length
+        const all = more > 0 ? [...shown, `${more} more`] : shown
+        const who = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0]
+        return `${who} ${names.length === 1 ? 'is' : 'are'} in the middle of a task. ${step === 'pull' ? 'Pulling' : 'Switching branch'} changes the files ${names.length === 1 ? 'it is' : 'they are'} working on. You can wait until ${names.length === 1 ? 'it has' : 'they have'} finished.`
+      },
+      pullAnyway: 'Pull anyway',
+      stop: 'Stop',
+      stopping: 'Stopping…',
+      tooLateToStop: 'It’s too late to stop: Git is already updating your files. It will finish in a moment.',
       missing: 'Missing',
-      prunable: 'Prunable',
+      prunable: 'Folder deleted',
       locked: 'Locked',
       mainCheckout: (basename: unknown) => `Main checkout - ${basename}`,
       unableToLoadTheCommit: 'Couldn’t load the commit graph.',
@@ -8677,10 +8903,11 @@ export const en = {
       messageOptional: 'Message (optional)',
       whatIsInThisStash: 'What is in this stash?',
       stash: 'Stash',
-      drop: (ref: unknown) => `Drop ${ref}?`,
-      deletesTheStash: 'Deletes the stash “',
-      thisCanTBeUndone2: '”. This can’t be undone.',
-      dropStash: 'Drop stash',
+      deleteThisStash: 'Delete these stashed changes?',
+      stashNamed: (message: string, branch: string | null) =>
+        branch ? `“${message}”, from ${branch}.` : `“${message}”.`,
+      deletingAStashIsFinal: 'They’ll be gone for good. The files you have now don’t change.',
+      deleteStash: 'Delete stash',
       checkout: (shortHash: unknown) => `Checkout ${shortHash}?`,
       detachesHEADAt: 'Switches to ',
       commitsMadeHereAreEasy: '”. You won’t be on a branch, so commits you make here are easy to lose.',
@@ -8717,33 +8944,38 @@ export const en = {
       fetchAndRefresh2: 'Fetch and refresh',
       restoreThisWorktreeToWork: 'restore this worktree to work in it.',
       branch2: 'Branch',
-      currentBranch: 'Current branch',
       worktree: 'Worktree',
       activeWorktree: 'Active worktree',
       reviewChangesAgainst: (baseRef: unknown) => `Review changes against ${baseRef}`,
       reviewChanges: 'Review changes',
-      continue: 'Continue',
+      continueThe: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') => `Finish the ${operation}`,
+      filesStillHaveConflicts: (count: number) =>
+        count === 1 ? '1 file still has conflicts' : `${count} files still have conflicts`,
+      conflictsAreResolved: (operation: 'merge' | 'rebase' | 'cherry-pick' | 'revert') =>
+        `nothing is in conflict any more. Finish the ${operation}, or abort to go back to how it was.`,
       inProgress: ' in progress',
-      resolveConflictsThenContinueOr: 'resolve conflicts, then continue. Or abort to go back to how it was.',
-      workingTreeClean: 'Working tree clean',
+      resolveConflictsThenContinueOr: 'resolve the conflicts, then finish. Or abort to go back to how it was.',
+      noChanges: 'No changes',
+      everythingIsCommitted: 'Everything is committed.',
       loadingGitStatus: 'Loading Git status…',
       conflicts: 'Conflicts (',
       openConflicted: (relativePath: unknown) => `Open ${relativePath}, conflicted`,
       resolve: (relativePath: unknown) => `Resolve ${relativePath}`,
       resolve2: 'Resolve',
       noStashes: 'No stashes',
-      reapplyAndDropIt: (ref: unknown) => `Reapply ${ref} and drop it`,
-      pop: (ref: unknown) => `Pop ${ref}`,
-      pop2: 'Pop',
-      reapplyAndKeepIt: (ref: unknown) => `Reapply ${ref} and keep it`,
-      apply: (ref: unknown) => `Apply ${ref}`,
-      apply2: 'Apply',
-      delete3: (ref: unknown) => `Delete ${ref}`,
-      drop2: (ref: unknown) => `Drop ${ref}`,
-      drop3: 'Drop',
-      commitScope: 'Commit scope',
+      stashesHelp: 'Changes you set aside with Stash. Restore puts them back in your files.',
+      restore: 'Restore',
+      restoreHelp: 'Put these changes back and take them off this list (git stash pop)',
+      restoreStash: (name: string) => `Restore “${name}”`,
+      restoreAndKeep: 'Restore and keep in the list',
+      moreForStash: (name: string) => `More for “${name}”`,
+      deleteStashMenu: 'Delete…',
+      restoringStash: 'Restoring stashed changes',
+      restoredStash: (name: string, taken: boolean) =>
+        taken ? `Restored “${name}”.` : `Restored “${name}”. It’s still in the list.`,
+      commitChangedNoFiles: (shortHash: string) => `${shortHash} changed no files.`,
       commitMessage: 'Commit message',
-      commitPush: 'Commit & Push…',
+      commitPush: 'Commit & push',
       commit: 'Commit',
       theFilesInItReturn: (count: number) =>
         `The ${count === 1 ? 'file' : `${count} files`} in it ${count === 1 ? 'returns' : 'return'} to Changes. The files themselves don’t change, and staged changes stay staged.`,
@@ -8754,7 +8986,7 @@ export const en = {
       usingTheNearestStandardLocal: 'comparing with a local base branch',
       usingHEAD1BecauseNo: 'comparing with the previous commit, because there’s no main branch to compare with',
       usingHEAD1: 'comparing with the previous commit',
-      gitCommandFailed: 'Git command failed.',
+      gitCommandFailed: 'Git couldn’t do that.',
       thatRowIsOneChangelists: 'This file belongs to another list. Discard it from there.',
       thoseRowsAreChangelistsChanges: 'These files belong to other lists. Discard them from there.',
       theDefaultChangelistCannotBe: 'The default changelist can’t be deleted.',
@@ -8779,23 +9011,42 @@ export const en = {
       checkOutABranchBeforeRebasing: 'Check out a branch before rebasing.',
       checkOutABranchBeforeCherryPicking: 'Check out a branch before cherry-picking.',
       checkOutABranchBeforeResetting: 'Check out a branch before resetting.',
-      stagedFilesAndHunks: (stage: boolean, files: number, hunks: number) =>
-        `${stage ? 'Staged' : 'Unstaged'} ${[files > 0 ? (files === 1 ? '1 file' : `${files} files`) : '', hunks > 0 ? (hunks === 1 ? '1 hunk' : `${hunks} hunks`) : ''].filter(Boolean).join(' and ') || 'nothing'}.`,
       revert2: 'Revert',
       pushedBranch: 'Pushed branch.',
       pushed0Commits: 'Pushed 0 commits.',
       pushed1Commit: 'Pushed 1 commit.',
       pushedCommits: (pushedCommitCount: unknown) => `Pushed ${pushedCommitCount} commits.`,
       checkingBranch: 'Checking branch',
-      noUpstream: 'No upstream',
+      notPushedYet: 'Not pushed yet',
+      published: (branch: string) => `Published ${branch}.`,
+      publish: 'Publish',
+      publishBranch: 'Publish branch',
+      publishBranchHelp: 'Nobody else has this branch yet. Publishing pushes it to the remote.',
+      syncStep: (step: 'pull' | 'push' | 'publish', count: number) =>
+        step === 'publish'
+          ? 'Publish branch'
+          : `${step === 'pull' ? 'Pull' : 'Push'} ${count === 1 ? '1 commit' : `${count} commits`}`,
+      syncHelp: (step: 'pull' | 'push' | 'publish') =>
+        step === 'pull'
+          ? 'The remote has newer commits.'
+          : step === 'publish'
+            ? 'This branch is only on this computer.'
+            : 'Committed, but not pushed yet.',
+      pull: 'Pull',
+      dismiss: 'Dismiss',
+      resolveTheConflictsFirst: 'Resolve the conflicts first',
+      waitForTheMessage: 'Your agent is writing the message',
+      tickFilesToCommit: 'Tick files to commit',
+      writeAMessage: 'Write a message',
+      commitWithKey: (chord: string) => `Commit the ticked files (${chord})`,
+      commitPushHelp: 'Commit the ticked files, then push',
+      notABranchName: 'Git doesn’t allow that branch name. Use letters, numbers, dashes and slashes.',
+      wouldOverwriteYourChanges:
+        'Your uncommitted changes are in the way: this would overwrite them. Commit or stash them, then try again.',
       upToDate: 'Up to date',
       currentCheckout: 'Current checkout',
       stagingFiles: 'Staging files',
-      stagedFiles: (pathsCount: unknown) => `Staged ${pathsCount} files.`,
-      stagedFile: 'Staged file.',
       unstagingFiles: 'Unstaging files',
-      unstagedFiles: (pathsCount: unknown) => `Unstaged ${pathsCount} files.`,
-      unstagedFile: 'Unstaged file.',
       discardingChanges: 'Discarding changes',
       discardedChangesInFiles: (uniqueCount: unknown) => `Discarded changes in ${uniqueCount} files.`,
       discardedChanges: 'Discarded changes.',
@@ -8816,13 +9067,12 @@ export const en = {
       deletedFiles: (rowsCount: unknown) => `Deleted ${rowsCount} files.`,
       deletedFile: 'Deleted file.',
       committing: 'Committing',
-      committedChanges: 'Committed changes.',
+      committedChanges: 'Committed.',
       pushing: 'Pushing',
-      pushingBranch: 'Pushing branch…',
       fetching: 'Fetching',
       fetchedRemotes: 'Fetched the latest changes.',
       pulling: 'Pulling',
-      pulledBranchAndReappliedLocal: 'Pulled branch and reapplied local changes.',
+      pulledBranchAndReappliedLocal: 'Pulled the latest changes.',
       switchingBranch: 'Switching branch',
       switchedTo: (branchName: unknown) => `Switched to ${branchName}.`,
       merging: 'Merging',
@@ -8852,13 +9102,9 @@ export const en = {
       abortedThe: (label: unknown) => `Aborted the ${label}.`,
       stashingChanges: 'Stashing changes',
       stashedChanges2: 'Stashed changes.',
-      poppingStash: 'Popping stash',
-      applyingStash: 'Applying stash',
-      popped: (ref: unknown) => `Popped ${ref}.`,
-      applied: (ref: unknown) => `Applied ${ref}.`,
-      droppingStash: 'Dropping stash',
-      dropped: (ref: unknown) => `Dropped ${ref}.`,
-      checkingOutCommit: 'Checking out commit',
+      deletingStash: 'Deleting stash',
+      deletedStash: (message: string) => `Deleted “${message}”.`,
+      checkingOutCommit: 'Checking out commit…',
       checkedOutDetachedHEAD: (shortHash: unknown) => `Checked out ${shortHash} (detached HEAD).`,
       creatingBranch: 'Creating branch',
       createdAndSwitchedTo: (branchName: unknown) => `Created and switched to ${branchName}.`,
@@ -8873,6 +9119,9 @@ export const en = {
     // src/renderer/src/components/panels/PlainTerminalPanel.tsx
     plainTerminalPanel: {
       terminalExited: 'Terminal exited',
+      couldNotStart: 'This terminal couldn’t start',
+      ended: 'This terminal has ended.',
+      startAgain: 'Start a new one',
       terminalExitedWithCode: (code: unknown) => `Terminal exited with code ${code}.`,
       terminalFailedToStart: 'Terminal failed to start',
       terminalWasNotStarted: 'Terminal wasn’t started',
@@ -8892,7 +9141,7 @@ export const en = {
     terminalView: {
       unableToResolveWorkspaceKnowledge: 'Couldn’t read this project’s knowledge base.',
       wasNotStarted: (agentName: unknown) => `${agentName} wasn’t started`,
-      agentTerminalIsMissingIts: 'No agent CLI is chosen for this terminal.',
+      agentTerminalIsMissingIts: 'No agent is chosen for this terminal.',
       exited: (agentName: unknown) => `${agentName} exited`,
       terminalExitedWithCode: (code: unknown) => `Terminal exited with code ${code}.`,
       failedToStart: (agentName: unknown) => `${agentName} failed to start`,
@@ -8921,22 +9170,32 @@ export const en = {
     knowledgeBase: {
       knowledgeBase: 'Knowledge base',
       kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
-      dontUse: "Don't use a knowledge base",
+      dontUse: 'Don’t use a knowledge base',
+      whatItIs:
+        'New chats in this project are told where your notes and documents are, so the agent can look things up there.',
+      kindsWhat: {
+        folder: 'A folder on the desktop',
+        repository: 'Copied to the desktop',
+        mcp: 'A server the desktop has installed',
+      },
+      saving: 'Saving…',
+      tryAgain: 'Try again',
+      change: 'Change',
       recent: 'Recent',
       folderOnDesktop: 'A folder on the desktop',
       repositoryPlaceholder: 'owner/name or a GitHub link',
       yourRepositories: 'Your repositories',
-      readingRepositories: 'Reading your repositories…',
+      readingRepositories: 'Loading your repositories…',
       installed: 'Installed',
       noServers: 'No MCP servers are installed on the desktop.',
-      reading: 'Reading the knowledge base…',
-      desktopNeedsUpdate: "This desktop can't keep a knowledge base yet. Update BuildDog there.",
-      couldNotSet: (message: string) => `Couldn't set the knowledge base. ${message}`,
+      reading: 'Loading the knowledge base…',
+      desktopNeedsUpdate: 'This desktop can’t keep a knowledge base yet. Update BuildDog there.',
+      couldNotSet: (message: string) => `Couldn’t set the knowledge base. ${message}`,
     },
     api: {
       // mobile/src/api/chatLifecycle.ts
       chatLifecycle: {
-        desktopCannotMove: "This desktop can't move chats yet. Update BuildDog there first.",
+        desktopCannotMove: 'This desktop can’t move chats yet. Update BuildDog there first.',
       },
       // mobile/src/api/conversationLaunch.ts
       conversationLaunch: {
@@ -8949,7 +9208,7 @@ export const en = {
         chat: 'Chat',
         tookTooLongToStart: (machine: unknown) => `${machine} took too long to start the chat.`,
         ifItStartedItIs: 'If it started, it is under Chats.',
-        didnTSayWhichChat: (machine: unknown) => `${machine} didn't say which chat it started.`,
+        didnTSayWhichChat: (machine: unknown) => `${machine} didn’t say which chat it started.`,
         findItUnderChats: 'Find it under Chats.',
         theDesktop: 'The desktop',
         thisPhoneMayNotStart: (machine: unknown) => `This phone isn’t allowed to start chats on ${machine}.`,
@@ -8970,10 +9229,11 @@ export const en = {
       },
       // mobile/src/api/desktopConversations.ts
       desktopConversations: {
-        theDesktopCouldNotAnswer: "Couldn't reach the desktop.",
-        thisDesktopDoesNotTake: "This version of the app can't do that yet.",
+        theDesktopCouldNotAnswer: 'Couldn’t reach the desktop.',
+        thisDesktopDoesNotTake: 'This version of the app can’t do that yet.',
         couldNotBeRead: (picture: boolean) => `Couldn’t read the ${picture ? 'picture' : 'file'}.`,
         pictureIsOverTheSizeLimit: 'The picture is too big for the desktop.',
+        attachItAgain: 'This phone no longer has the photo or file you attached. Attach it again, then send.',
         desktopRefusedTheUpload: (picture: boolean) => `The desktop didn’t accept the ${picture ? 'picture' : 'file'}.`,
         theDesktopClosedTheConnection: 'The desktop closed the connection.',
         theDesktopEndedTheConversations: 'The desktop stopped sending this chat.',
@@ -8984,8 +9244,8 @@ export const en = {
       },
       // mobile/src/api/pullRequests.ts
       pullRequests: {
-        couldnTReadThisPull: "Couldn't read this pull request from the desktop.",
-        couldnTReadThisFile: "Couldn't read this file from the desktop.",
+        couldnTReadThisPull: 'Couldn’t read this pull request from the desktop.',
+        couldnTReadThisFile: 'Couldn’t read this file from the desktop.',
       },
       // mobile/src/api/scheduledAgents.ts
       scheduledAgents: {
@@ -9019,13 +9279,13 @@ export const en = {
       // mobile/src/api/tailnetControlClient.ts
       tailnetControlClient: {
         canTReachTheDesktop:
-          "Can't reach the desktop. Check Tailscale on both devices and remote control on the desktop.",
+          'Can’t reach the desktop. Check Tailscale on both devices and remote control on the desktop.',
         theDesktopRefusedThePairing: (gatewayError: unknown) =>
           `The desktop didn’t accept the pairing: ${gatewayError}.`,
         codeRefusedCodesAreSingle:
           'That code didn’t work. Each code works once and expires. Make a new one on the desktop.',
         theDesktopReturnedAnInvalid: 'Pairing didn’t work. Try again from your desktop.',
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
+        theDesktopDidNotAnswer: 'The desktop didn’t respond.',
         theDesktopAnswered: (status: unknown) => `The desktop sent an unexpected response (HTTP ${status}).`,
         thisDeviceIsNoLonger: 'This device is no longer paired with the desktop.',
       },
@@ -9043,8 +9303,6 @@ export const en = {
       },
       // mobile/src/api/tailnetTransport.ts
       tailnetTransport: {
-        tailnetVersion: (version: number) => `tailnet v${version}`,
-        tailnetVersionNotDeclared: 'tailnet, version not declared',
         theDesktopCouldNotConfirm:
           'Your desktop couldn’t check that this is your phone. Make sure Tailscale is running on both. It will try again.',
         theDesktopPairedThisPhone: 'Your desktop doesn’t recognize this phone any more. Pair again to continue.',
@@ -9054,6 +9312,32 @@ export const en = {
       // mobile/src/components/BottomSheet.tsx
       bottomSheet: {
         close: (title: unknown) => `Close ${title}`,
+      },
+      // mobile/src/components/StateBlock.tsx: desktops that do not answer, said one way everywhere
+      cantReach: {
+        title: (names: readonly string[]) =>
+          names.length === 0
+            ? 'Can’t reach your desktops'
+            : names.length > 3
+              ? `Can’t reach ${names.length} of your desktops`
+              : `Can’t reach ${names.slice(0, -1).join(', ')}${names.length > 1 ? ' or ' : ''}${names[names.length - 1]}`,
+        check: (count: number) =>
+          count === 1
+            ? 'Check that it’s on, that BuildDog is open there, and that Tailscale is connected on it and on this phone.'
+            : 'Check that they’re on, that BuildDog is open there, and that Tailscale is connected on them and on this phone.',
+        tryAgain: 'Try again',
+        trying: 'Trying…',
+      },
+      // mobile/src/components/ConfirmSheet.tsx
+      confirmSheet: {
+        cancel: 'Cancel',
+      },
+      // mobile/src/components/LeaveQuestion.tsx
+      leaveQuestion: {
+        title: 'Leave without saving?',
+        body: 'Your changes here will be lost.',
+        leave: 'Leave without saving',
+        stay: 'Keep editing',
       },
       // mobile/src/components/Popout.tsx
       popout: {
@@ -9079,7 +9363,7 @@ export const en = {
             diagram: 'Diagram',
             showTheDiagram: 'Show the diagram',
             source: 'Source',
-            showTheDiagramSSource: "Show the diagram's source",
+            showTheDiagramSSource: 'Show the diagram’s source',
             diagram2: (value: unknown) => `Diagram: ${value}`,
             drawingTheDiagram: 'Drawing the diagram',
           },
@@ -9088,7 +9372,7 @@ export const en = {
             visual: 'Visual',
             showTheVisual: 'Show the visual',
             source: 'Source',
-            showTheVisualSSource: "Show the visual's source",
+            showTheVisualSSource: 'Show the visual’s source',
             cancel: 'Cancel',
             openHost: (host: string) => `Open ${host}?`,
             open: 'Open',
@@ -9159,7 +9443,7 @@ export const en = {
       },
       // mobile/src/components/Skeleton.tsx
       skeleton: {
-        loading: 'Loading',
+        loading: 'Loading…',
       },
       // mobile/src/components/WorkingMark.tsx
       workingMark: {
@@ -9189,6 +9473,11 @@ export const en = {
         remove: (name: unknown) => `Remove ${name}`,
         file: (name: unknown) => `File ${name}`,
         addingAPicture: 'Adding a picture',
+        adding: (name: string, percent: string) => `${name}, ${percent} added`,
+        notAddedLabel: (name: string) => `${name}, not added`,
+        notAdded: (name: string, reason: string) => `${name} wasn’t added. ${reason}`,
+        retry: 'Try again',
+        retryNamed: (name: string) => `Try adding ${name} again`,
         collapseTheMessage: 'Collapse the message',
       },
       // mobile/src/features/conversations/chatFiles.ts
@@ -9202,14 +9491,15 @@ export const en = {
       // mobile/src/features/conversations/ChatLinkScreen.tsx
       chatLinkScreen: {
         openChat: 'Open chat',
-        lookingForTheChatOn: 'Looking for the chat on your desktops',
+        lookingForTheChatOn: 'Looking for the chat on your desktops…',
         thisChatIsOnSeveral: 'This chat is on several desktops. Open it on:',
         on: (title: unknown, desktopName: unknown) => `${title} on ${desktopName}`,
         tryAgain: 'Try again',
-        thatChatIsntOnA: "That chat isn't on a desktop you're paired with.",
+        thatChatIsntOnA: 'Couldn’t find that chat',
+        backToChats: 'Back to chats',
+        pairADesktop: 'Pair a desktop',
         noPairedDesktopSharesIts:
           'None of your paired desktops share their chats with this phone. Update BuildDog there, or pair again with chat access.',
-        didntAnswerSoItMay: (desktops: string[]) => `${desktops.join(', ')} didn't answer, so it may be there.`,
         itMayHaveBeenSettled: 'It may have been settled, or it’s on a desktop that this phone isn’t paired with.',
       },
       // mobile/src/features/conversations/ChatPage.tsx
@@ -9222,9 +9512,9 @@ export const en = {
           'When the agent changes files, starts subagents or opens a page, they will be listed here.',
         fromYou: 'From you',
         fromTheAgent: 'From the agent',
-        thisDesktopDoesnTSend: "This desktop doesn't send pictures yet.",
+        thisDesktopDoesnTSend: 'This desktop doesn’t send pictures yet.',
         usage: 'Usage',
-        aPageInTheDesktop: "A page in the desktop's browser",
+        aPageInTheDesktop: 'A page in the desktop’s browser',
         backToTheChat: 'Back to the chat',
         back: 'Back',
         working: (count: number) => `${count} working`,
@@ -9235,28 +9525,34 @@ export const en = {
       chatsContext: {
         settled: (title: unknown) => `Settled “${title}”.`,
         undo: 'Undo',
-        couldnTBringBack: (title: unknown) => `Couldn't bring back “${title}”.`,
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
-        couldnTSettle: (title: unknown) => `Couldn't settle “${title}”.`,
+        couldnTBringBack: (title: unknown) => `Couldn’t bring back “${title}”.`,
+        theDesktopDidNotAnswer: 'The desktop didn’t respond.',
+        couldnTSettle: (title: unknown) => `Couldn’t settle “${title}”.`,
         snoozed: (title: unknown) => `Snoozed “${title}”.`,
         itWakes: (snoozeWakeWords: unknown) => `It wakes ${snoozeWakeWords}.`,
-        couldnTWake: (title: unknown) => `Couldn't wake “${title}”.`,
-        couldnTSnooze: (title: unknown) => `Couldn't snooze “${title}”.`,
-        couldnTMarkUnread: (title: unknown) => `Couldn't mark “${title}” unread.`,
-        couldnTMove: (title: unknown) => `Couldn't move “${title}”.`,
+        couldnTWake: (title: unknown) => `Couldn’t wake “${title}”.`,
+        couldnTSnooze: (title: unknown) => `Couldn’t snooze “${title}”.`,
+        couldnTMarkUnread: (title: unknown) => `Couldn’t mark “${title}” unread.`,
+        couldnTMove: (title: unknown) => `Couldn’t move “${title}”.`,
         movedTo: (title: unknown, project: unknown) => `Moved “${title}” to ${project}.`,
-        couldnTChange: (title: unknown) => `Couldn't change “${title}”.`,
+        couldnTChange: (title: unknown) => `Couldn’t change “${title}”.`,
       },
       // mobile/src/features/conversations/ChooseProjectScreen.tsx
       chooseProjectScreen: {
         cancel: 'Cancel',
         chooseProject: 'Choose project',
         readingTheDesktopsProjects: "Reading the desktops' projects",
-        noProjectsOpenOnA: 'None of your paired desktops has a project open. Open one in BuildDog to see it here.',
+        noProjectsTitle: 'No projects to start in',
+        noProjectsOpenOnA: 'Open a project in BuildDog on one of your desktops and it shows here.',
         on: (projectName: unknown, name: unknown) => `${projectName} on ${name}`,
         openFolder: 'Open folder',
         fromGit: 'From Git',
         new: 'New',
+        openAFolder: 'Open a folder',
+        importFromGit: 'Import from Git',
+        newProject: 'New project',
+        addAProject: 'Add a project',
+        addAProjectOn: (name: string) => `Add a project on ${name}`,
         noProject: 'No project',
         changeDesktop: (name: string) => `${name}. Choose another desktop`,
         offline: 'Offline',
@@ -9270,8 +9566,13 @@ export const en = {
       chooseFolderScreen: {
         back: 'Back',
         home: 'Home',
-        readingTheFolders: 'Reading the folders',
-        noFoldersInHere: 'No folders in here.',
+        readingTheFolders: 'Loading the folders…',
+        noFoldersInHere: 'No folders in here',
+        noFoldersStart: 'You can still start a chat in this folder.',
+        noFoldersParent: 'You can still make the project in this folder.',
+        cantOpen: (name: string) => `Couldn’t open ${name}`,
+        tryAgain: 'Try again',
+        chooseAnother: 'Choose another folder',
         startAChatHere: 'Start a chat here',
         makeTheProjectHere: 'Make the project here',
         repository: (name: string) => `${name}, a repository`,
@@ -9284,6 +9585,11 @@ export const en = {
         projectName: 'Project name',
         where: (path: string) => `In ${path}`,
         chooseWhereItGoes: 'Choose a folder for it',
+        folder: 'Folder it goes in',
+        onDesktop: (name: string) => `On ${name}`,
+        chooseAFolder: 'Choose a folder',
+        findingTheFolder: 'Finding where new projects go…',
+        made: (name: string) => `Created ${name}`,
         create: 'Create',
         creating: 'Creating…',
         theDesktopDidNotSay: 'The desktop didn’t say where new projects go. Choose a folder for this one.',
@@ -9295,11 +9601,30 @@ export const en = {
         repositoryURL: 'Repository URL',
         pasteARepositoryURL: 'Paste a repository URL',
         clone: 'Clone',
-        readingTheRepositories: 'Reading the repositories',
+        readingTheRepositories: 'Loading the repositories…',
         repositoryChanged: (fullName: string, age: string | null) => (age ? `${fullName}, changed ${age}` : fullName),
         signInToGitHubOn: (desktop: string) => `Sign in to GitHub on ${desktop}`,
+        signInTitle: 'See your GitHub repositories',
+        signInBody: (desktop: string) =>
+          `Sign in once on ${desktop} and they’re listed here. You can also paste an address above.`,
+        signInWaitingTitle: 'Waiting for you to sign in',
+        copyCode: 'Copy code',
+        codeCopied: 'Code copied',
+        codeNotCopied: 'Couldn’t copy the code. Type it in instead.',
+        openThePage: 'Open the page',
+        pageDidNotOpen: 'The sign-in page didn’t open. Try again.',
+        cancelSignIn: 'Cancel sign-in',
+        signInFailed: 'You’re not signed in',
+        cantList: 'Couldn’t list your repositories',
+        canStillPaste: 'You can still paste an address above.',
+        tryAgain: 'Try again',
+        noneFound: 'No repositories to show',
+        noneFoundBody: 'Your GitHub account has none that you can reach. Paste an address above to clone another one.',
+        noneMatch: (text: string) =>
+          `Nothing of yours matches “${text}”. To clone another repository, paste its full address.`,
+        moreFailed: 'Couldn’t load the rest.',
         startingTheSignIn: 'Starting the sign-in…',
-        enterCodeOnThePage: (code: string) => `Enter ${code} on the page that opened.`,
+        enterCodeOnThePage: 'Enter this code on the page that opened:',
         finishOnThePage: 'Finish signing in on the page that opened.',
         clonesInto: (folder: string, desktop: string) => `Clones into ${folder} on ${desktop}`,
         theDesktopDidNotSay: 'The desktop didn’t say where new projects go.',
@@ -9309,7 +9634,7 @@ export const en = {
         countingObjects: 'Counting objects',
         receivingObjects: 'Receiving objects',
         resolvingDeltas: 'Resolving deltas',
-        checkingOutFiles: 'Checking out files',
+        checkingOutFiles: 'Checking out files…',
         starting: 'Starting…',
         changedAgo: {
           justNow: 'just now',
@@ -9363,9 +9688,9 @@ export const en = {
         showPills: 'See agent activity',
         mcpNeedsAttention: (count: number) =>
           count === 1 ? '1 MCP server needs attention' : `${count} MCP servers need attention`,
-        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        agentsWorking: (count: number) => (count === 1 ? '1 subagent working' : `${count} subagents working`),
         working: 'Working',
-        waitingOnYou: 'Waiting on you',
+        waitingOnYou: 'Needs you',
         tasks: 'Tasks',
         tasksPill: (completed: number, total: number) => `Tasks, ${completed} of ${total} done`,
         goal: 'Goal',
@@ -9402,6 +9727,8 @@ export const en = {
       },
       // mobile/src/features/conversations/ChatActionsSheet.tsx (the action names are the desktop's)
       chatActions: {
+        allActions: 'All actions',
+        search: 'Search actions',
         disconnectedBeforeAnswering:
           'The desktop disconnected before answering. It may have worked, so check the chat before trying again.',
         refused: 'The desktop couldn’t do that.',
@@ -9434,6 +9761,7 @@ export const en = {
       },
       // mobile/src/features/conversations/ConversationAgentScreen.tsx
       conversationAgentScreen: {
+        failedTitle: 'This subagent failed',
         subagent: 'Subagent',
         back: 'Back',
         agentWorking: 'Agent working',
@@ -9468,7 +9796,7 @@ export const en = {
         olderSubagentsAreInEarlier: 'Older subagents are in earlier turns. Load them in the chat.',
         updateTheDesktopToSee: 'Update the desktop to see subagents started with BuildDog.',
         working: 'Working',
-        finished: 'Finished',
+        finished: 'Done',
       },
       // mobile/src/features/conversations/ConversationEditorFilesScreen.tsx
       conversationEditorFilesScreen: {
@@ -9477,7 +9805,7 @@ export const en = {
       // mobile/src/features/conversations/ConversationChangesScreen.tsx
       conversationChangesScreen: {
         changedFiles: 'Changed files',
-        loadingChanges: 'Loading changes',
+        loadingChanges: 'Loading changes…',
         tryAgain: 'Try again',
         fileCount: (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`,
         binary: 'binary',
@@ -9485,15 +9813,15 @@ export const en = {
         statusWord: { added: 'added', modified: 'modified', deleted: 'deleted' },
         openTheChatToSee: 'Open the chat to see what this turn changed.',
         thisChatIsntConnectedTo:
-          "This chat isn't connected to the desktop right now. Its changes load when it reconnects.",
-        thisTurnDidntChangeAny: "This turn didn't change any files.",
+          'This chat isn’t connected to the desktop right now. Its changes load when it reconnects.',
+        thisTurnDidntChangeAny: 'This turn didn’t change any files.',
         changesMadeByAgentsWorking:
-          "Changes made by agents working in their own branch or worktree aren't included here.",
+          'Changes made by agents working in their own branch or worktree aren’t included here.',
       },
       // mobile/src/features/conversations/ConversationFileDiffScreen.tsx
       conversationFileDiffScreen: {
         changedFiles: 'Changed files',
-        loadingDiff: 'Loading diff',
+        loadingDiff: 'Loading diff…',
         tryAgain: 'Try again',
         previousFile: 'Previous file',
         nextFile: 'Next file',
@@ -9504,8 +9832,8 @@ export const en = {
         position: (position: number, count: number) => `${position} of ${count}`,
         openTheChatToSee: 'Open the chat to see what this turn changed.',
         thisChatIsntConnectedTo:
-          "This chat isn't connected to the desktop right now. The diff loads when it reconnects.",
-        binaryFileCantBeShown: "Binary file, can't be shown as text.",
+          'This chat isn’t connected to the desktop right now. The diff loads when it reconnects.',
+        binaryFileCantBeShown: 'Binary file, can’t be shown as text.',
         added: 'Added',
         removed: 'Removed',
         unchanged: 'Unchanged',
@@ -9513,7 +9841,7 @@ export const en = {
       // mobile/src/features/conversations/ConversationImage.tsx
       conversationImage: {
         opensThePictureFullScreen: 'Opens the picture full screen.',
-        loadingImage: 'Loading image',
+        loadingImage: 'Loading image…',
         closePicture: 'Close picture',
         thisImageIsNoLonger: 'This image is no longer on the desktop.',
         thisImageIsTooLarge: 'This image is too large to show.',
@@ -9555,7 +9883,7 @@ export const en = {
         askedAQuestion: 'Asked a question',
         failed: 'Failed',
         thisPhoneMayNotUse: (machine: string) =>
-          `This phone can't use chats on ${machine || 'this desktop'}. Pair again and allow chat control.`,
+          `This phone can’t use chats on ${machine || 'this desktop'}. Pair again and allow chat control.`,
         thisPhoneMayReadChats: (machine: string) =>
           `This phone can read chats on ${machine || 'this desktop'} but not start them. Pair again and allow chat control.`,
         default: 'Default',
@@ -9639,9 +9967,12 @@ export const en = {
         sideQuestion2: 'Side question',
         answerTooLongToKeep: 'This reply is too long to show in full. This is the beginning.',
         itsReply: (title: unknown) => `${title}. Its reply`,
-        itsStartWasCutTo: "The start of this reply was cut. Open the agent's chat to see all of it.",
+        itsStartWasCutTo: 'The start of this reply was cut. Open the agent’s chat to see all of it.',
         failureDetails: 'Details',
         failureDetailsOf: (title: unknown) => `${title}. Details`,
+        retryTheMessage: 'Try again',
+        compactTheChat: 'Compact',
+        doThisOn: (desktop: string) => `Do this on ${desktop}, then come back and try again.`,
         signInTo: (name: string) => `Sign in to ${name}`,
         openThePage: 'Open the page',
         pasteTheCodeFromThePage: 'Paste the code from the page',
@@ -9683,19 +10014,24 @@ export const en = {
         subagentOf: (name: unknown) => `Subagent of ${name}`,
         subagentOf2: <T>(parent: T) => ['Subagent of ', parent] as const,
         loadEarlierMessages: 'Load earlier messages',
-        partOfThisChatWas: "Part of this chat was too long to send, so it's cut short.",
+        loadingEarlierMessages: 'Loading earlier messages…',
+        failedMessageIsBack:
+          'That message is back in the box. If it had pictures or files, add them again before you send it.',
+        answerKeptInTheBox: 'That question closed before you answered. What you typed is in the box.',
+        partOfThisChatWas: 'Part of this chat was too long to send, so it’s cut short.',
         showInFull: 'Show in full',
         remove: 'Remove',
         sendNow: 'Send now',
+        sendAgain: 'Send again',
         discard: 'Discard',
         working: 'Working',
         seeSubagents: 'See subagents',
-        loading: 'Loading',
+        loading: 'Loading…',
         pairAgain: 'Pair again',
         tryAgain: 'Try again',
         previousRequest: 'Previous request',
         nextRequest: 'Next request',
-        retry: 'Retry',
+        retry: 'Try again',
         edit: 'Edit',
         delete: 'Delete',
         scheduledMessage: (scheduledMessageStatus: unknown, messageInline: unknown) =>
@@ -9747,6 +10083,9 @@ export const en = {
         reviewThePlan: 'Review the plan',
         willStartOnItOnce: (agent: string) => `${agent} will start on it once you approve.`,
         requestedByASubagent: 'Requested by a subagent',
+        requestDetails: 'Details',
+        chooseOne: 'Choose one',
+        chooseAny: 'Choose any that apply',
         approvePlan: 'Approve plan',
         deny: 'Deny',
         dismiss: 'Dismiss',
@@ -9766,9 +10105,16 @@ export const en = {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         couldNotQueueTheMessage: 'Couldn’t queue the message.',
         desktopUnavailable: 'Can’t reach the desktop.',
-        fileUploadFailed: 'File upload failed.',
-        imageUploadFailed: 'Image upload failed.',
-        sendAMessageToContinue: 'Send a message to continue this conversation.',
+        openSettings: 'Open Settings',
+        fileUploadFailed: 'Couldn’t add the file.',
+        imageUploadFailed: 'Couldn’t add the picture.',
+        oneWasNotAdded: 'Something you attached wasn’t added. Try it again, or remove it, then send.',
+        sendAMessageToContinue: 'Nothing here yet. Send a message to start.',
+        cantReachDesktop: (desktop: string) =>
+          `Can’t reach ${desktop}. Still trying. What you send goes when it’s back.`,
+        theDesktop: 'the desktop',
+        tryNow: 'Try now',
+        rewinding: 'Rewinding…',
         imageAttachment: 'Image attachment',
         notSent: (reason: unknown) => `Not sent: ${reason}`,
         thisDesktopRevokedThisPhone: 'This desktop removed this phone’s access. Pair again to continue.',
@@ -9809,14 +10155,14 @@ export const en = {
         notAnswering: (desktop: unknown) => `${desktop} is offline.`,
         chatsFrom: (ago: unknown) => `Its chats here are from ${ago}.`,
         pairAgain: 'Pair again',
-        didNotAnswer: "The desktop didn't respond in time.",
+        didNotAnswer: 'The desktop didn’t respond in time.',
       },
       // mobile/src/features/conversations/ConversationsScreen.tsx
       conversationsScreen: {
         snoozed: 'Snoozed',
         earlier: 'Earlier',
         needsYou: 'Needs you',
-        searchChatsByTitleProject: 'Search chats by title, project or machine',
+        searchChatsByTitleProject: 'Search chats by title, project, machine or what was said',
         searchChats: 'Search chats',
         scheduledAgents: 'Scheduled agents',
         noticesOpen: (noticeCount: unknown) => `Notices, ${noticeCount} open`,
@@ -9837,29 +10183,39 @@ export const en = {
         star: 'Star',
         unstar: 'Unstar',
         autoSettle: 'Auto-settle',
+        autoSettleSub: 'Settles by itself after some quiet days',
         autoCompact: 'Auto compact',
+        autoCompactSub: 'Shortens a long chat by itself, so the agent has room',
         claudeOnly: 'Claude only',
         noColor: 'No color',
         highlightColor: (color: string, chosen: boolean) => `Highlight ${color}${chosen ? ', chosen' : ''}`,
         moveTitle: (title: unknown) => `Move “${title}” to`,
         inAWorktree: 'This chat is in a worktree, so it has to stay in its project',
-        readingProjects: 'Loading the desktop’s projects',
+        readingProjects: 'Loading the desktop’s projects…',
         noOtherProject: 'No other project is open on this desktop.',
         current: 'It is here now',
         openPullRequest: (text: unknown) => `Open pull request ${text}`,
         wake: 'Wake',
         snoozed2: (count: unknown, value: unknown) => `Snoozed, ${count} ${value}`,
-        updateBuildDogOnTheDesktop:
-          'To read chats here, update BuildDog on the desktop. Then pair again over Tailscale and allow chats.',
+        updateBuildDogOnTheDesktop: 'Update BuildDog on the desktop. Then pair again over Tailscale and allow chats.',
         loadingChats: 'Loading chats…',
-        noMachineIsAnswering: 'Can’t reach any of your machines. Pull down to try again.',
-        noChatsMatch: (query: string) => `No chats match “${query}”.`,
-        noChatsYetStartOne: 'No chats yet. Start one with New.',
-        noChatsYetStartOne2: 'No chats yet. Start one in BuildDog on your desktop and it appears here.',
+        tryAgain: 'Try again',
+        noChatsMatch: (query: string) => `No chats match “${query}”`,
+        noChatNamesMatch: (query: string) => `No chat names match “${query}”`,
+        messagesNotSearched: 'Couldn’t search the messages. Check that your desktop is on and connected.',
+        tryOtherWords: 'Try fewer or different words.',
+        clearSearch: 'Clear search',
+        searchingMessages: 'Searching messages…',
+        noChatsYet: 'No chats yet',
+        noChatsYetStartOne: 'Give an agent something to do. It works on your desktop, and you can follow it from here.',
+        noChatsYetStartOne2: 'Start one in BuildDog on your desktop and it appears here.',
+        newChat: 'New chat',
+        chatsNotShared: 'This phone can’t read chats yet',
+        couldNotReadProjects: 'Couldn’t load the projects',
         inAWorktree2: 'in a worktree',
         waitingForYourAnswer: 'Waiting for your answer.',
         finishedWhileYouWereAway: 'Finished while you were away.',
-        thisChatsLastTurnFailed: "The agent's last turn failed.",
+        thisChatsLastTurnFailed: 'The agent’s last turn failed.',
         workingNow: 'Working now.',
         opensTheChat: 'Opens the chat.',
         snoozedWakes: (time: unknown) => `snoozed, wakes ${time}`,
@@ -9877,6 +10233,8 @@ export const en = {
       jumpToLatest: {
         jumpToLatest: 'Jump to latest',
         questionWaiting: 'Question waiting',
+        notSent: (count: number) => `${count} ${count === 1 ? 'message' : 'messages'} not sent`,
+        waitingToSend: (count: number) => `${count} ${count === 1 ? 'message' : 'messages'} waiting to send`,
         jumpToLatest2: (label: unknown) => `${label}, jump to latest`,
       },
       // mobile/src/features/conversations/launchLogic.ts
@@ -9889,7 +10247,7 @@ export const en = {
         bypassPermissions: 'Bypass permissions',
         skipsEveryPromptTrustedRepos: 'Never asks. Only use it in projects you trust.',
         noFlag: 'No flag',
-        noFlagTheCLIS: "Uses the CLI's own settings.",
+        noFlagTheCLIS: 'Uses the CLI’s own settings.',
         bypass: 'Bypass',
       },
       // mobile/src/features/conversations/recentSetupLogic.ts
@@ -9910,7 +10268,7 @@ export const en = {
         done: 'Done',
         provider: 'Provider',
         search: (title: unknown) => `Search ${title}`,
-        searchModels: 'Search models…',
+        searchModels: 'Search models',
         contextWindow: 'Context window',
         contextWindow2: (label: unknown) => `${label} context window`,
         access: (label: unknown) => `Access, ${label}`,
@@ -9919,17 +10277,17 @@ export const en = {
         reasoning: 'Reasoning',
         default: 'Default',
         reasoningEffort: 'Reasoning effort',
-        noModelsMatch: 'No models match.',
+        noModelsMatch: 'No models match',
         noModelsHereYet: 'No models here yet.',
       },
       // mobile/src/features/conversations/NewChatScreen.tsx
       newChatScreen: {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
-        didNotScheduleIt: (desktopName: unknown) => `${desktopName} couldn't schedule it.`,
+        didNotScheduleIt: (desktopName: unknown) => `${desktopName} couldn’t schedule it.`,
         theChatDidNotStart: 'The chat didn’t start.',
         theFileCouldNotBe: 'Couldn’t add the file.',
         thePictureCouldNotBe: 'Couldn’t add the picture.',
-        didnTAnswerIsTailscale: (name: unknown) => `${name} didn't answer. Is Tailscale on for both devices?`,
+        didnTAnswerIsTailscale: (name: unknown) => `${name} didn’t answer. Is Tailscale on for both devices?`,
         project: (projectName: unknown) => `Project ${projectName}`,
         projectOn: (projectName: unknown, desktopName: unknown) => `Project ${projectName}, on ${desktopName}`,
         worktree: 'Worktree',
@@ -9946,6 +10304,8 @@ export const en = {
         finishingDictation: 'Finishing dictation',
         scheduling: 'Scheduling',
         startingTheChat: 'Starting the chat',
+        startingOn: (desktop: string) => `Starting on ${desktop}…`,
+        schedulingOn: (desktop: string) => `Scheduling on ${desktop}…`,
         makingItsContainer: 'Setting up its container',
         didNotSayWhereItsContainer: (machine: string) =>
           `${machine} started the chat in a container. Find it under Chats.`,
@@ -9970,7 +10330,7 @@ export const en = {
       // mobile/src/features/conversations/photoLaunch.ts
       photoLaunch: {
         chatStartedOnButDidn: (machine: unknown, name: unknown, reason: unknown) =>
-          `Chat started on ${machine}, but ${name} didn't upload: ${reason} Send again to retry in the same chat.`,
+          `Chat started on ${machine}, but ${name} didn’t upload: ${reason} Send again to try in the same chat.`,
         theDesktop: 'The desktop',
         thePictureDidNotUpload: 'The picture didn’t upload.',
       },
@@ -9983,6 +10343,10 @@ export const en = {
         cacheCold: 'Cache cold',
         theNextMessageReSends: (tokens: unknown) =>
           `Your next message re-reads ${tokens} at full price, even if you compact now. Compacting makes later messages cheaper.`,
+        soonCostsMore: (minutes: string, tokens: string | null) =>
+          `In ${minutes}, this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more to continue. Compact it now to pay less.`,
+        nowCostsMore: (tokens: string | null) =>
+          `Your next message in this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more. Compact it to make later ones cheaper.`,
         compactsByItselfLine: (minutes: unknown) => `Auto compact will run in ${minutes} at most`,
         underAMinute: 'under a minute',
         theWholeConversation: 'the whole conversation',
@@ -10009,13 +10373,15 @@ export const en = {
         theReply: 'The reply',
         quoteSelection: 'Quote selection',
         quoteTheWholeReply: 'Quote the whole reply',
+        shareThisReply: 'Share this reply',
+        couldNotShare: 'Couldn’t open the share sheet. Copy the reply instead.',
         quoteWordsFromThisReply: 'Quote words from this reply in your next message',
       },
       // mobile/src/features/conversations/SentPhotoSquares.tsx
       sentPhotoSquares: {
         sentPictures: 'Sent pictures',
         sentPicture: 'Sent picture',
-        loadingImage: 'Loading image',
+        loadingImage: 'Loading image…',
         opensThePictureFullScreen: 'Opens the picture full screen.',
         showItsName: 'Show its name',
         onTheDesktop: (label: unknown) => `${label}, on the desktop`,
@@ -10033,7 +10399,7 @@ export const en = {
         showLess: 'Show less',
         gone: 'This file is no longer on the desktop.',
         tooLarge: 'This file is too large to show here.',
-        couldNotOpen: 'Could not open this file.',
+        couldNotOpen: 'Couldn’t open this file.',
         tryAgain: 'Try again',
         theDesktop: 'the desktop',
         editOnDesktop: (desktop: unknown) => `To edit it, open this chat in BuildDog on ${desktop}.`,
@@ -10050,6 +10416,7 @@ export const en = {
         tomorrow: 'Tomorrow',
         nextWeek: 'Next week',
         custom: 'Custom…',
+        tomorrowAt: (time: string) => `Tomorrow, ${time}`,
       },
       // mobile/src/features/conversations/subagentLogic.ts
       subagentLogic: {
@@ -10064,7 +10431,7 @@ export const en = {
         doneIn: (took: string) => `Done in ${took}`,
         done: 'Done',
         now: (now: string) => `Now: ${now}`,
-        waitingOnYou: 'Waiting on you',
+        waitingOnYou: 'Needs you',
         working: 'Working',
         workingFor: (elapsed: string) => `Working · ${elapsed}`,
         subagent: 'Subagent',
@@ -10113,7 +10480,7 @@ export const en = {
         theFileCouldNotBe: 'Couldn’t read the file.',
         showLess: 'Show less',
         showAllLines: (count: number) => `Show all ${count} lines`,
-        couldNotLoadTheFullOutput: (message: string) => `Couldn't load the full output: ${message}`,
+        couldNotLoadTheFullOutput: (message: string) => `Couldn’t load the full output: ${message}`,
         showingTheOutputAsIt: 'Showing the output as it arrives. The full output loads when the step finishes.',
         theFullOutputLoadsWhen: 'The full output loads when the desktop is connected.',
         theDesktopKeptTheStart: 'This output was too long to keep in full. The middle was cut.',
@@ -10122,9 +10489,9 @@ export const en = {
       },
       // mobile/src/features/conversations/usePhoneConversation.ts
       usePhoneConversation: {
-        theDesktopDisconnectedCheckThe: "The desktop disconnected. Check the queue once it's back.",
-        theDesktopDisconnectedCheckScheduled: "The desktop disconnected. Check scheduled messages once it's back.",
-        theChatSServerRestarted: "BuildDog restarted on the desktop, so this chat's agents stopped.",
+        theDesktopDisconnectedCheckThe: 'The desktop disconnected. Check the queue once it’s back.',
+        theDesktopDisconnectedCheckScheduled: 'The desktop disconnected. Check scheduled messages once it’s back.',
+        theChatSServerRestarted: 'BuildDog restarted on the desktop, so this chat’s agents stopped.',
         theChatSServerRestarted2: 'BuildDog restarted on the desktop before your change was saved. Try again.',
         conversationClosed: 'Chat closed.',
         conversationIsNotConnectedYet: 'This chat isn’t connected yet.',
@@ -10133,13 +10500,14 @@ export const en = {
         pairThisDesktopToOpen: 'Pair this desktop to open its chat.',
         conversationUnavailable: 'Can’t open this chat.',
         tooManyPendingMessagesReconnect: 'Too many unsent messages. Reconnect before sending more.',
+        tooManyRefusedMessages: 'Too many messages here weren’t sent. Send them again or remove some first.',
         conversationIsNotConnected: 'This chat isn’t connected.',
         couldNotLoadOlderMessages: 'Couldn’t load older messages.',
         couldNotReadItIn: 'Couldn’t load all of it.',
         thisMessageIsTooLarge: 'This message is too large for the desktop.',
         theDesktopIsBusyTry: 'The desktop is busy. Try again in a moment.',
         thisPhoneCanReadThis: 'This phone can read this chat but not send to it.',
-        thatModelIsNotIn: "That model isn't available for this chat on the desktop.",
+        thatModelIsNotIn: 'That model isn’t available for this chat on the desktop.',
         thisDesktopDoesNotSupport: 'This desktop can’t do that yet. Update BuildDog there.',
         theDesktopDisconnectedBefore:
           'The desktop disconnected before answering. If the agent is still working, stop it again.',
@@ -10159,13 +10527,10 @@ export const en = {
       },
       // mobile/src/features/conversations/photoPicks.ts
       photoPicks: {
-        imageUploadFailed: 'Image upload failed.',
         photosLeftOut: (refused: number, picked: number, reasons: string) =>
           `${refused === 1 ? `One of the ${picked} photos was` : `${refused} of the ${picked} photos were`} left out. ${reasons}`,
         noRoomFor: (over: number, room: number) =>
           `${over === 1 ? 'One photo was' : `${over} photos were`} left out. The message only had room for ${room} more.`,
-        noneOfThePhotosUploaded: (count: number, reasons: string) => `None of the ${count} photos uploaded: ${reasons}`,
-        didNotUpload: (names: string, reasons: string) => `${names} didn't upload: ${reasons}`,
       },
       // mobile/src/features/conversations/pickChatFile.ts
       pickChatFile: {
@@ -10185,7 +10550,7 @@ export const en = {
         stoppedBeforeItFinished: 'Stopped before it finished.',
         theChangeShowsInFull: 'The full change shows once it loads from the desktop.',
         unchangedLines: (count: number) => `${count} unchanged ${count === 1 ? 'line' : 'lines'}`,
-        noMatches: 'No matches',
+        noMatches: 'Nothing matches',
         nothingListed: 'Nothing listed',
         lineMoreCharacters: (line: string, more: string) => `${line} … ${more} more characters`,
         showAllLines: (total: string) => `Show all ${total} lines`,
@@ -10240,13 +10605,13 @@ export const en = {
       // mobile/src/features/conversations/queuedSends.ts
       queuedSends: {
         notSent: 'Not sent',
-        waitingForTheAgentsTurn: "Waiting for the agent's turn to end",
+        waitingForTheAgentsTurn: 'Waiting for the agent’s turn to end',
         pendingDelivery: 'Waiting to send…',
         queuingOnTheDesktop: 'Queuing on the desktop…',
         queuedGoesToTheDesktop: 'Queued · goes to the desktop when connected',
         queuedOnThisPhoneSends: 'Queued on this phone · sends when this turn ends',
         queuedOnThisPhoneSends2: 'Queued on this phone · sends when connected',
-        thatMessageIsAlreadyOn: "That message is already on its way into the chat, so it can't be taken back.",
+        thatMessageIsAlreadyOn: 'That message is already on its way into the chat, so it can’t be taken back.',
         notSentWritten: (written: string) => `Not sent · written ${written}`,
         notSentBecause: (failure: string) => `Not sent: ${failure}`,
       },
@@ -10311,7 +10676,7 @@ export const en = {
         installAProvider: (name: string) =>
           `Install a speech extension from Extensions on ${name}, or choose to dictate on this phone in Settings.`,
         chooseAProvider: (name: string) =>
-          `Choose which speech provider to use in BuildDog's settings on ${name}, or choose to dictate on this phone in Settings.`,
+          `Choose which speech provider to use in BuildDog’s settings on ${name}, or choose to dictate on this phone in Settings.`,
         notServed: (name: string) =>
           `You can’t dictate through ${name}. In Settings, choose to dictate on this phone instead.`,
         notWrittenOut: (name: string) => `${name} couldn’t turn your speech into text`,
@@ -10326,18 +10691,18 @@ export const en = {
       // mobile/src/features/dictation/DictationChoice.tsx
       dictationChoice: {
         onThisPhone: 'Dictate on this phone',
-        onTheChatsDesktop: "Dictate on the chat's desktop",
+        onTheChatsDesktop: 'Dictate on the chat’s desktop',
       },
     },
     diff: {
       // mobile/src/features/diff/useTurnDiff.ts
       useTurnDiff: {
-        theDesktopCouldNotRead: "The desktop couldn't load this turn's changes.",
-        thisFileIsntAmongThis: "This file wasn't changed in this turn.",
+        theDesktopCouldNotRead: 'The desktop couldn’t load this turn’s changes.',
+        thisFileIsntAmongThis: 'This file wasn’t changed in this turn.',
       },
       // mobile/src/features/diff/unifiedDiff.ts
       unifiedDiff: {
-        theDesktopCouldNotRead: "The desktop couldn't load this turn's changes.",
+        theDesktopCouldNotRead: 'The desktop couldn’t load this turn’s changes.',
       },
     },
     // The phone's screens for the long-lived agents (mobile/src/features/residents).
@@ -10354,7 +10719,11 @@ export const en = {
         ready: 'Ready to start',
         asleep: 'asleep',
         unread: 'new message',
-        rowHint: 'Opens the chat. Touch and hold to edit or delete.',
+        rowHint: 'Opens the chat.',
+        more: (name: string) => `More for ${name}`,
+        reading: 'Loading your dog bots…',
+        noneTitle: 'No dog bots yet',
+        deleting: 'Deleting…',
         none: 'Make a dog bot to look after something for you, such as invoices, a price or a website.',
         edit: 'Edit',
         delete: 'Delete',
@@ -10365,10 +10734,10 @@ export const en = {
         // Why a new one can't be made on the home machine, which is where they are made.
         turnedOff: (computer: string) =>
           `Dog bots are turned off on ${computer}. You can turn them on in its settings.`,
-        notAllowed: (computer: string) => `Dog bots aren't allowed on ${computer}, where new ones are made.`,
-        homeAway: (computer: string) => `Can't reach ${computer}. New dog bots are made there.`,
+        notAllowed: (computer: string) => `Dog bots aren’t allowed on ${computer}, where new ones are made.`,
+        homeAway: (computer: string) => `Can’t reach ${computer}. New dog bots are made there.`,
         refused: (computer: string) =>
-          `This phone can't make dog bots on ${computer}. Update BuildDog there, or pair this phone again with full access.`,
+          `This phone can’t make dog bots on ${computer}. Update BuildDog there, or pair this phone again with full access.`,
       },
       maker: {
         back: 'Back',
@@ -10378,17 +10747,27 @@ export const en = {
         job: 'What should it look after?',
         surprise: 'Surprise me',
         create: 'Create',
+        creating: 'Creating…',
         done: 'Done',
-        notCreated: "Couldn't create your dog bot",
-        notSaved: "Couldn't save your changes",
+        saving: 'Saving…',
+        needsName: 'Give it a name first',
+        // Before the maker: whether the container that they work in can run on that desktop.
+        checking: 'Checking for Docker…',
+        checkAgain: 'Check again',
+        cannotRunOn: (computer: string) => `Dog bots can’t run on ${computer || 'your computer'} yet`,
+        setUpDocker: (why: string, computer: string) =>
+          `${why} Set it up on ${computer || 'that computer'}, in Settings › Machines.`,
+        jobHint: 'You can leave this empty and tell it in its chat.',
+        notCreated: 'Couldn’t create your dog bot',
+        notSaved: 'Couldn’t save your changes',
       },
       chat: {
         makingComputer: 'Setting up a computer for your dog bots',
         wakingComputer: 'Waking up',
-        opening: 'Opening the chat',
-        failed: (name: string) => `Couldn't open ${name}'s chat`,
+        opening: 'Opening the chat…',
+        failed: (name: string) => `Couldn’t open ${name}'s chat`,
         tryAgain: 'Try again',
-        notListedYet: "The chat isn't ready yet. Try again.",
+        notListedYet: 'The chat isn’t ready yet. Try again.',
         gone: 'This dog bot isn’t on your desktop any more.',
         routines: 'Routines',
         watchBrowser: (site: string | null) => (site ? `Watch the browser, on ${site}` : 'Watch the browser'),
@@ -10402,7 +10781,19 @@ export const en = {
         editTitle: 'Edit routine',
         name: 'Title',
         prompt: 'What should it do?',
+        when: 'When',
         save: 'Save',
+        saving: 'Saving…',
+        saved: 'Routine saved',
+        missing: (what: readonly string[]) => `Still needed: ${what.join(' and ')}`,
+        missingTitle: 'a title',
+        missingPrompt: 'what it should do',
+        missingTime: 'a time',
+        noneTitle: 'No routines yet',
+        deleting: 'Deleting…',
+        deleted: 'Routine deleted',
+        pausedNow: 'Paused. It won’t run until you resume it.',
+        resumedNow: 'Resumed',
         runNow: 'Run now',
         pause: 'Pause',
         resume: 'Resume',
@@ -10411,10 +10802,10 @@ export const en = {
         deleteSure: 'Delete this routine?',
         paused: (when: string) => `Paused · ${when}`,
         next: (when: string, next: string) => `${when} · next ${next}`,
-        lastFailed: (why: string) => `The last run didn't work: ${why}`,
-        lastFailedNoReason: "The last run didn't work",
+        lastFailed: (why: string) => `The last run didn’t work: ${why}`,
+        lastFailedNoReason: 'The last run didn’t work',
         started: 'Started',
-        notDone: "Couldn't change the routine",
+        notDone: 'Couldn’t change the routine',
         cannotRead: 'Choose another time',
         gone: 'This routine was deleted.',
       },
@@ -10434,9 +10825,9 @@ export const en = {
         nothingToPaste: 'There is no text to paste',
         goBack: 'Go back a page',
         reload: 'Reload the page',
-        notTaken: "Couldn't take control",
-        notHandedBack: "Couldn't hand back",
-        notSent: "That didn't reach the page",
+        notTaken: 'Couldn’t take control',
+        notHandedBack: 'Couldn’t hand back',
+        notSent: 'That didn’t reach the page',
         connecting: 'Connecting to the browser',
       },
       notice: {
@@ -10464,13 +10855,20 @@ export const en = {
         notices: 'Notices',
         needsYou: (length: unknown) => `Needs you ${length}`,
         canWait: (length: unknown) => `Can wait ${length}`,
-        open: 'Open',
         markAllRead: 'Mark all read',
         opensTheChatThatIs: 'Opens the chat that is waiting.',
         opensIt: 'Opens it.',
         noDesktopPaired: 'No desktop paired',
-        nothingIsWaitingOnYou: 'Nothing is waiting on you.',
-        nothingNewSinceYouLast: 'Nothing new since you last looked.',
+        reading: 'Checking your desktops…',
+        notHeardFrom: (names: readonly string[]) =>
+          names.length > 2
+            ? `${names.length} desktops didn’t answer, so there may be more.`
+            : `${names.join(' and ')} didn’t answer, so there may be more.`,
+        needsYouBody: 'A chat that has a question for you, or wants to run something, shows here.',
+        canWaitBody: 'A chat that finishes while you’re away shows here.',
+        fromMachines: (count: number) => `From ${count} machines`,
+        nothingIsWaitingOnYou: 'Nothing is waiting on you',
+        nothingNewSinceYouLast: 'Nothing new since you last looked',
       },
     },
     pairing: {
@@ -10479,41 +10877,49 @@ export const en = {
         pasteThePairingLinkFrom: 'Paste the pairing link from BuildDog on your desktop.',
         thePairingLinkHasNo: 'This pairing link is incomplete. Copy it again from your desktop.',
         thePairingLinkHasNo2: 'This pairing link is incomplete. Copy it again from your desktop.',
-        thePairingLinkSEndpoint: "This pairing link doesn't work. Make a new one on your desktop.",
+        thePairingLinkSEndpoint: 'This pairing link doesn’t work. Make a new one on your desktop.',
         thatIsNotABuildDog:
-          'That’s not a BuildDog pairing link. Scan the QR code in BuildDog → Settings → Remote access, or paste the link that starts with builddog-tailnet://.',
+          'That’s not a BuildDog pairing link. Scan the QR code in BuildDog › Settings › Remote access, or paste the link that starts with builddog-tailnet://.',
       },
       // mobile/src/features/pairing/PairingScanner.tsx
       pairingScanner: {
         cameraAccess: 'Camera access',
-        scansTheSquareInStudio: 'BuildDog uses the camera to scan the QR code in BuildDog → Settings → Remote access.',
+        scansTheSquareInStudio: 'BuildDog uses the camera to scan the QR code in BuildDog › Settings › Remote access.',
         allowCamera: 'Allow camera',
         openSettings: 'Open Settings',
         enterTheLinkInstead: 'Enter the link instead',
-        pointAtTheSquareIn: 'Point at the QR code in BuildDog → Settings → Remote access',
+        notAPairingCode: 'That isn’t a BuildDog pairing code. Point at the one in BuildDog › Settings › Remote access.',
+        pointAtTheSquareIn: 'Point at the QR code in BuildDog › Settings › Remote access',
       },
       // mobile/src/features/pairing/PairingScreen.tsx
       pairingScreen: {
         pairThisPhone: 'Pair this phone',
-        scanTheSquareInStudio:
-          'Scan the QR code in BuildDog → Settings → Remote access, or tap or paste a pairing link. Both devices need Tailscale.',
+        scanTheSquareInStudio: 'Scan the QR code in BuildDog › Settings › Remote access. Both devices need Tailscale.',
         pairingLink: 'Pairing link',
+        orPasteTheLink: 'Or use a pairing link',
+        paste: 'Paste',
+        nothingToPaste: 'There’s no link to paste. Copy the one under the QR code first.',
+        pairedWith: (desktop: string) => `Paired with ${desktop}`,
         builddogTailnetPair: 'builddog-tailnet://pair?…',
         scanStudioSCode: 'Scan the desktop’s code',
         pairing: 'Pairing…',
         pairPhone: 'Pair phone',
         cancel: 'Cancel',
         pairOverYourTailnet: 'Pair over Tailscale?',
-        pairsDirectlyWithADesktop: "This connects to a desktop on your Tailscale network. Only confirm if it's yours.",
+        pairsDirectlyWithADesktop: 'This phone will be able to use BuildDog on this desktop. Only pair if it’s yours.',
         tailnetEndpoint: 'Tailscale address',
-        confirmDesktop: 'Confirm desktop',
         theDesktopRefusedTheTailnet: 'The desktop didn’t accept the pairing.',
         defaultDeviceName: (os: string) =>
           `BuildDog ${os === 'ios' ? 'iPhone' : os === 'android' ? 'Android' : 'Mobile'}`,
       },
       // mobile/src/features/pairing/WelcomeScreen.tsx
       welcomeScreen: {
-        pairWithStudioOnA: 'Pair with BuildDog on a desktop on your Tailscale network.',
+        pairWithStudioOnA: 'Your desktop’s chats, on your phone.',
+        steps: [
+          'Turn on Tailscale on this phone and on your desktop.',
+          'On the desktop, open BuildDog › Settings › Remote access.',
+          'Scan the QR code it shows.',
+        ],
         pairWithADesktop: 'Pair with a desktop',
       },
       // mobile/src/features/pairing/pairingSession.ts
@@ -10542,13 +10948,13 @@ export const en = {
         chatItemNotHere: 'That part of the chat isn’t there any more.',
         quoteTooLong: 'That’s too much text to put in the message box.',
         fileNotHere: 'Files open on the desktop, not on this phone.',
-        loading: 'Opening the view',
+        loading: 'Opening the view…',
       },
       // mobile/src/features/doors/DoorScreen.tsx: a door of one of the desktop's WSL distributions or SSH machines, which names that machine.
       onMachine: {
         gone: (machine: unknown) => `This view is no longer on ${machine}.`,
-        away: (machine: unknown) => `Can't reach ${machine}. This view comes back when ${machine} does.`,
-        didNotAnswer: (machine: unknown) => `${machine} didn't answer in time.`,
+        away: (machine: unknown) => `Can’t reach ${machine}. This view comes back when ${machine} does.`,
+        didNotAnswer: (machine: unknown) => `${machine} didn’t answer in time.`,
       },
     },
     // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
@@ -10562,11 +10968,11 @@ export const en = {
       chatItemNotHere: 'That part of the chat isn’t there any more.',
       quoteTooLong: 'That’s too much text to put in the message box.',
       fileNotHere: 'Files open on the desktop, not on this phone.',
-      loading: 'Opening the panel',
+      loading: 'Opening the panel…',
       tryAgain: 'Try again',
       back: 'Back',
       close: 'Close',
-      notDrawn: (name: unknown) => `This phone can't show a ${name} yet.`,
+      notDrawn: (name: unknown) => `This phone can’t show a ${name} yet.`,
       choose: 'Choose',
       chooseDay: 'Choose a day',
       moveUp: 'Move up',
@@ -10581,7 +10987,7 @@ export const en = {
       // mobile/src/features/pullRequests/PullRequestFileScreen.tsx
       pullRequestFileScreen: {
         filesChanged: 'Files changed',
-        loadingDiff: 'Loading diff',
+        loadingDiff: 'Loading diff…',
         tryAgain: 'Try again',
         loading: 'Loading…',
         showMore: 'Show more',
@@ -10594,17 +11000,18 @@ export const en = {
         thisDesktopIsNoLonger: 'This desktop is no longer paired with this phone.',
         theDesktop: 'the desktop',
         updateStudioOnToRead: (value: unknown) => `Update BuildDog on ${value} to read pull requests here.`,
-        theDesktopDidNotAnswer: "The desktop didn't respond.",
+        theDesktopDidNotAnswer: 'The desktop didn’t respond.',
         pullRequest: 'Pull request',
         back: 'Back',
-        loadingPullRequest: 'Loading pull request',
+        loadingPullRequest: 'Loading pull request…',
+        couldNotLoad: 'Couldn’t load this pull request',
         tryAgain: 'Try again',
         openOnGitHub: 'Open on GitHub',
         checks: 'Checks',
         checks2: (text: unknown) => `Checks: ${text}`,
         reviewsAndComments: 'Reviews and comments',
         filesChanged: 'Files changed',
-        theDesktopCouldnTRead: "The desktop couldn't load this pull request's files.",
+        theDesktopCouldnTRead: 'The desktop couldn’t load this pull request’s files.',
         thisPullRequestChangesNo: 'This pull request doesn’t change any files.',
         addedRemoved: (path: unknown, status: unknown, additions: unknown, deletions: unknown) =>
           `${path}, ${status}, ${additions} added, ${deletions} removed`,
@@ -10646,11 +11053,11 @@ export const en = {
         sendThisMessageLater: 'Send this message later',
         startThisChatLater: 'Start this chat later',
         custom: 'Custom…',
-        dontSchedule: "Don't schedule",
+        dontSchedule: 'Don’t schedule',
       },
       // mobile/src/features/scheduled/schedulePick.ts
       schedulePick: {
-        noSuchDateSoIt: "That date doesn't exist, so this won't run",
+        noSuchDateSoIt: 'That date doesn’t exist, so this won’t run',
         thatTimeHasPassed: 'That time has passed',
         once: (when: unknown) => `Once, ${when}`,
       },
@@ -10660,7 +11067,7 @@ export const en = {
         daily: 'Daily',
         weekly: 'Weekly',
         monthly: 'Monthly',
-        cron: 'Cron',
+        cron: 'Custom',
         schedule: 'Schedule',
         done: 'Done',
         howOften: 'How often',
@@ -10681,7 +11088,7 @@ export const en = {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         sendAt: 'Send at',
         sends: (words: unknown) => `Sends ${words}`,
-        donTScheduleSendAs: "Don't schedule, send as usual",
+        donTScheduleSendAs: 'Don’t schedule, send as usual',
         scheduleNext: (words: unknown, value: unknown) => `Schedule: ${words}, next ${value}`,
         schedule2: (message: unknown) => `Schedule: ${message}`,
         stopScheduling: 'Stop scheduling',
@@ -10704,22 +11111,30 @@ export const en = {
         scheduled: 'Scheduled',
         newScheduledAgent: 'New scheduled agent',
         readingTheDesktopsScheduledAgents: "Loading your desktops' scheduled agents",
-        noScheduledAgentsYetEach: 'No scheduled agents yet.',
-        runNowPauseResumeOr: 'Run now, pause, resume or close it.',
+        noneTitle: 'Nothing scheduled yet',
+        noneBody:
+          'Give an agent a prompt and a time, and your desktop runs it for you. Each run is a chat in your list.',
+        noneBodyNoNew: 'A prompt that you schedule on a desktop shows here.',
+        runNowPauseResumeOr: 'Run now, pause, resume or delete it.',
         in: (title: unknown, projectName: unknown, scheduleStatusLine: unknown) =>
           `${title}, in ${projectName}. ${scheduleStatusLine}.`,
         scheduledAgent: 'Scheduled agent',
         runNow: 'Run now',
         resumeSchedule: 'Resume schedule',
         pauseSchedule: 'Pause schedule',
-        closeSchedule: 'Close schedule',
-        closeScheduleKeepsChats: 'This stops the schedule for good. The chats it started are kept.',
+        closeSchedule: 'Delete schedule',
+        closeQuestion: (title: string) => `Delete the schedule “${title}”?`,
+        closing: 'Deleting…',
+        startingIt: 'Starting…',
+        saving: 'Saving…',
+        runNowSub: 'Starts a chat with this prompt',
+        closeScheduleKeepsChats: 'It won’t run again, and you can’t undo this. The chats it started are kept.',
         theDesktopDidNotAnswer: 'The desktop didn’t respond.',
         theDesktopRefusedIt: 'The desktop didn’t accept that.',
         startedItsChatIsIn: 'Started. Its chat is in your list.',
         pausedARunAlreadyGoing: 'Paused. If it’s running now, that run will finish.',
         resumedItRunsAtIts: 'Resumed. It will run at its next scheduled time.',
-        closedItWillNotRun: 'Closed. It won’t run again.',
+        closedItWillNotRun: 'Deleted. It won’t run again.',
         paused: 'Paused',
       },
       // mobile/src/features/scheduled/sendTime.ts
@@ -10759,24 +11174,26 @@ export const en = {
       scheduledMessages: {
         sending: 'Sending…',
         sendsWhenThisTurnEnds: 'Sends when this turn ends',
-        couldntSend: (reason: string) => `Couldn't send: ${reason || 'the chat didn’t accept it'}.`,
+        couldntSend: (reason: string) => `Couldn’t send: ${reason || 'the chat didn’t accept it'}.`,
         sends: (when: string) => `Sends ${when}`,
       },
     },
     session: {
       // mobile/src/features/session/SessionStatusScreen.tsx
       sessionStatusScreen: {
-        desktopConnected: 'Desktop connected',
-        continue: 'Continue',
-        reconnectDesktop: 'Reconnect desktop',
-        pairAgainToKeepDriving: 'Pair again to keep using it from this phone.',
+        cantReach: (desktop: string) => `Can’t reach ${desktop}`,
+        checkIt: 'Check that it’s awake, BuildDog is open on it, and Tailscale is on there and on this phone.',
+        tryAgain: 'Try again',
+        pairAgainWith: (desktop: string) => `Pair again with ${desktop}`,
         pairAgain: 'Pair again',
-        sessionExpiredPairAgainTo: 'Session expired. Pair again to continue.',
-        pairDesktop: 'Pair desktop',
-        theDesktopRevokedThisPhone: 'The desktop removed this phone’s access. Pair again.',
+        sessionExpiredPairAgainTo: 'This phone’s access ran out. Scan a new code on the desktop to carry on.',
+        theDesktopRevokedThisPhone: 'The desktop removed this phone’s access. Scan a new code there to carry on.',
         switchDesktop: 'Switch desktop',
-        connectionDetails: 'Connection details',
-        removePairing: 'Remove pairing',
+        settings: 'Settings',
+        removePairing: 'Remove this desktop',
+        removeQuestion: (desktop: string) => `Remove ${desktop} from this phone?`,
+        removeBody: 'Its chats stay on the desktop. To use it from this phone again, you’ll need a new code from it.',
+        remove: 'Remove',
       },
     },
     settings: {
@@ -10787,12 +11204,15 @@ export const en = {
         useAppearance: (value: unknown) => `Use ${value} appearance`,
         agents: 'Agents',
         agentCharacters: 'Agent characters',
-        couldnTSaveThisChoice: "Couldn't save this choice. It lasts until you close the app.",
+        couldnTSaveThisChoice: 'Couldn’t save this choice. It lasts until you close the app.',
       },
       // mobile/src/features/settings/ChatGroupingScreen.tsx
       chatGroupingScreen: {
         backToSettings: 'Back to settings',
         chatList: 'Chat list',
+        order: 'Order',
+        rowSize: 'Row size',
+        besideTheTitle: 'Beside the title',
         listChatsNewestFirst: 'List chats newest first',
         groupChatsByProject: 'Group chats by project',
         groupChatsByDate: 'Group chats by date',
@@ -10818,6 +11238,7 @@ export const en = {
       desktopHomeMachine: {
         isHome: (machine: string) => `${machine} is your home machine`,
         noneYet: 'No home machine yet',
+        sharedSettings: 'Shared settings',
         choose: 'Choose a home machine',
         whatChoosingDoes: 'Your other computers copy its settings. Nothing syncs until you choose one.',
         upToDate: (desktop: string) => `${desktop} is up to date`,
@@ -10856,21 +11277,27 @@ export const en = {
         backToDesktops: 'Back to desktops',
         desktop: 'Desktop',
         thisDesktopIsNoLonger: 'This desktop is no longer paired with the phone.',
-        tailnet: ' · tailnet',
+        tailnet: ' · Tailscale',
         name: 'Name',
         yourDevicesShowThisName: 'Your other desktops and phones show this name too.',
         desktopName: 'Desktop name',
         endpoint: 'Address',
-        thisPhone: 'This phone',
         lastSeen: 'Last seen',
-        protocol: 'Protocol',
-        transport: 'Connection',
+        protocol: 'Version and access',
         storage: 'Storage',
         useThisDesktop: 'Use this desktop',
-        pairAnotherDesktop: 'Pair another desktop',
-        forgetThisDesktop: 'Forget this desktop',
+        removeThisDesktop: 'Remove this desktop',
+        removeQuestion: (desktop: string) => `Remove ${desktop} from this phone?`,
+        remove: 'Remove',
         removesThisDesktopFromThis:
-          'This removes the desktop from this phone only. To end the pairing on the desktop too, revoke this phone there.',
+          'It leaves this phone only, and its chats stay on the desktop. To use it from here again, you’ll need a new code from it.',
+        removedThisPhone: (desktop: string) =>
+          `${desktop} removed this phone’s access. Scan a new code there to use it again.`,
+        sessionEnded: (desktop: string) =>
+          `This phone’s access to ${desktop} ran out. Scan a new code there to use it again.`,
+        pairAgain: 'Pair again',
+        support: 'Support',
+        detailsForSupport: 'Details for support',
         desktopState: 'desktop state',
         everythingButPairing: 'everything except managing pairing',
         noScopes: 'no access',
@@ -10898,6 +11325,8 @@ export const en = {
         desktops: 'Desktops',
         endpointsThisPhoneSId: 'See your paired desktops or pair a new one.',
         pairedDesktops: 'Paired desktops',
+        needsPairing: (count: number, all: number) =>
+          all === 1 ? 'Needs pairing again' : `${count} ${count === 1 ? 'needs' : 'need'} pairing again`,
         devServersADesktopPublishes: 'Dev servers your desktops share on your Tailscale network.',
         web: 'Web',
         agentsDesktopsRunOnA: 'Agents that run on your desktops on a schedule',
@@ -10920,26 +11349,26 @@ export const en = {
     updates: {
       // mobile/src/features/updates/apkUpdateLogic.ts
       apkUpdateLogic: {
-        couldnTDownloadTheUpdate: "Couldn't download the update",
+        couldnTDownloadTheUpdate: 'Couldn’t download the update',
         thePhoneLooksOfflineTry: 'The phone looks offline. Try again once connected.',
         theDownloadStoppedEarlyTry: 'The download stopped early. Try again.',
         theUpdateDidnTMatch: 'The update failed a safety check',
         theDownloadWasDamagedOr: 'The download was damaged or altered, so it was deleted. Try again.',
-        theUpdateWasnTThe: "This wasn't the right update",
+        theUpdateWasnTThe: 'This wasn’t the right update',
         deletedWithoutOpeningItTry: 'It was deleted without being opened. Try again later.',
-        theUpdateIsnTSigned: "The update isn't signed by BuildDog",
+        theUpdateIsnTSigned: 'The update isn’t signed by BuildDog',
         itWasDeletedWithoutBeing: 'It was deleted without being opened.',
         notEnoughSpaceToInstall: 'Not enough space to install',
         freeSomeStorageOnThe: 'Free some storage on the phone, then try again.',
         thisPhoneAlreadyHasA: 'This phone already has a newer version',
         nothingWasInstalled: 'Nothing was installed.',
-        androidDidnTInstallThe: "Android didn't install the update",
+        androidDidnTInstallThe: 'Android didn’t install the update',
         tryAgainFromTheUpdate: 'Try again from the update button.',
         download: (name: unknown) => `Download ${name}`,
         downloadingTheUpdate: (percent: unknown) => `Downloading the update (${percent}%)`,
-        checkingTheUpdate: 'Checking the update',
+        checkingTheUpdate: 'Checking the update…',
         install: (name: unknown) => `Install ${name}`,
-        openingTheInstaller: 'Opening the installer',
+        openingTheInstaller: 'Opening the installer…',
         oneTimeReinstallNeeded: 'One-time reinstall needed',
         updateName: (version: string | null) => (version ? `update ${version}` : 'the update'),
         thisCopyWasSignedWithADifferentKey: (
@@ -10949,7 +11378,7 @@ export const en = {
           commit: string,
           sha256: string,
         ) =>
-          `This copy of ${appName} was signed with a different key from the published build, so Android won't install over it. Uninstall ${appName} once, then install the update from the browser. You'll need to pair with your desktop again.\n\nThe app can't check a download you install yourself: get it only from the ${tag} release on github.com/${repository}, and check it is commit ${commit} with a SHA-256 starting ${sha256}.`,
+          `This copy of ${appName} was signed with a different key from the published build, so Android won’t install over it. Uninstall ${appName} once, then install the update from the browser. You’ll need to pair with your desktop again.\n\nThe app can’t check a download you install yourself: get it only from the ${tag} release on github.com/${repository}, and check it is commit ${commit} with a SHA-256 starting ${sha256}.`,
         toInstallUpdatesTurnOn: (appName: string) =>
           `To install updates, turn on "Allow from this source" for ${appName}.`,
       },
@@ -10971,8 +11400,11 @@ export const en = {
       webTargetsScreen: {
         backToSettings: 'Back to settings',
         web: 'Web',
-        noWebPagesSharedYet:
-          "No web pages shared yet. Share a dev server from a desktop's browser tab and it shows here.",
+        noneTitle: 'No web pages shared yet',
+        noWebPagesSharedYet: 'Share a dev server from a desktop’s browser tab, and you can open it here.',
+        didNotOpen: (label: string) => `Couldn’t open ${label}`,
+        copyAddress: 'Copy address',
+        copied: 'Address copied',
         openOnInYourBrowser: (label: unknown, shortMachineName: unknown) =>
           `Open ${label} on ${shortMachineName} in your browser`,
       },
@@ -11010,6 +11442,14 @@ export const en = {
     learnedPlaces: {
       onlyInTheDesktopApp: 'SSH machines only open in the BuildDog desktop app, not in a browser tab.',
       forget: 'Forget',
+      forgetTitle: (name: string) => `Forget ${name} on all your devices?`,
+      forgetBody:
+        'It leaves the list on every device you’ve paired. Nothing on the machine changes, and you can add it again.',
+      forgetting: 'Forgetting…',
+      couldNotForget: (name: string) => `Couldn’t forget ${name}`,
+      couldNotOpen: (name: string) => `Couldn’t open ${name}`,
+      copyTheCommand: 'Copy the command',
+      copyDetails: 'Copy details',
       addedBy: (machine: string) => `Added by ${machine}.`,
       someone: 'Another of your machines',
       introducing: (machine: string) => `${machine} added it. BuildDog is pairing this device with it.`,
@@ -11090,6 +11530,10 @@ export const en = {
       pairWithMachine: (name: string) => `Pair with ${name}`,
       cancel: 'Cancel',
       askToPair: 'Ask to pair',
+      asking: 'Asking…',
+      creating: 'Creating…',
+      nextTypeTheCode: (name: string) => `Next: you get a six-digit code to type on ${name}.`,
+      nextScanTheCode: 'Next: you get a code to scan with the other device, and a link to open there instead.',
       createLink: 'Create link',
     },
     // src/renderer/src/components/remote/pairRequestAnswer.ts
@@ -11131,7 +11575,7 @@ export const en = {
       allowing: 'Allowing…',
       allow: 'Allow',
       typeTheCodeShownOn:
-        'Type the code shown on its sign-in page. Allow gives it read-only access. To give it more, answer in Settings → Remote access.',
+        'Type the code shown on its sign-in page. Allow gives it read-only access. To give it more, answer in Settings › Remote access.',
       typeTheCodeItIs: 'Type the code shown on that device.',
       theSignInPage: 'the sign-in page',
     },
@@ -11162,6 +11606,16 @@ export const en = {
   settings: {
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
     residentsSettingsTab: {
+      needDocker: 'Docker isn’t installed',
+      dockerIsNotRunning: 'Docker isn’t running',
+      whatDockerIsFor: 'Dog bots live in a container on this machine, and Docker runs it.',
+      setUpDocker: 'Set up Docker',
+      settingUpTheirComputer: 'Setting up their computer',
+      firstTimeTakesMinutes: 'The first time takes a few minutes. You can leave this page.',
+      starting: 'Starting…',
+      couldNotSetUp: 'Couldn’t set up their computer',
+      triesAgain: 'It tries again when you open a dog bot.',
+      deletingIt: 'Deleting…',
       dogBots: 'Dog bots',
       dogBotsOn: (computer: string) => `Dog bots on ${computer}`,
       dogBotsHere: 'Dog bots on this computer',
@@ -11206,8 +11660,13 @@ export const en = {
       misspellingsOf: (term: string) => `What ${term} gets misheard as`,
       termField: (term: string) => `The word ${term}`,
       removeTerm: (term: string) => `Remove ${term}`,
-      noProvider:
-        'Install an extension that turns speech into text. You’ll then see a microphone in every chat’s message box.',
+      noProvider: 'Nothing here can turn speech into text yet',
+      whatAProviderDoes:
+        'Install an extension that does. You’ll then see a microphone in every chat’s message box, and its settings here.',
+      openExtensions: 'Find an extension',
+      add: 'Add',
+      removed: (term: string) => `Removed ${term}`,
+      undo: 'Undo',
       thisBuildDogCannotDictate: 'This version of BuildDog can’t turn speech into text. Update it to dictate.',
       settingsWereNotSaved: 'Couldn’t save the dictation settings',
     },
@@ -11239,9 +11698,9 @@ export const en = {
     customAgentsSection: {
       title: 'Agents you add',
       add: 'Add an agent',
-      none: 'You can add any agent that speaks the Agent Client Protocol (ACP). BuildDog starts it on this computer, with your account’s access.',
-      couldNotBeRead: 'Couldn’t read the agents that you added.',
-      retry: 'Retry',
+      none: 'No agents added yet',
+      whatTheyAre:
+        'Any agent that speaks the Agent Client Protocol (ACP) works. BuildDog starts it on this computer, with your account’s access.',
       name: 'Name',
       command: 'Command',
       commandHelp: 'The program alone, by its name or its full path.',
@@ -11256,6 +11715,8 @@ export const en = {
       save: 'Save',
       cancel: 'Cancel',
       remove: 'Remove',
+      removing: 'Removing…',
+      couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
       trying: 'Starting the agent to check it…',
       needsSignIn: (name: string, hint: string | undefined) =>
         `${name} was added, and it says that nobody is signed in to it. ${hint ?? 'Sign in to it with its own command.'}`,
@@ -11266,8 +11727,12 @@ export const en = {
       registry: {
         agents: 'Agents that you can install',
         search: 'Search for an agent',
-        couldNotBeRead: 'Couldn’t read the public list of agents.',
-        noneFound: 'No agent matches your search.',
+        couldNotBeRead: 'Public list of agents',
+        gettingTheList: 'Getting the list of agents…',
+        isReady: (name: string) => `${name} is installed`,
+        pickItInNewChat: 'Pick it when you start a new chat.',
+        updating: 'Updating…',
+        noneFound: 'No agents match',
         byHand: (description: string) =>
           `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
         ownCommand: 'Add an agent by its command',
@@ -11277,16 +11742,16 @@ export const en = {
           `This runs code from ${publisher} on this computer, with access to your files and the network.`,
         install: 'Install',
         installing: (name: string) => `Installing ${name}…`,
-        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}`,
         updateAvailable: (version: string) => `Update available · ${version}`,
         update: 'Update now',
       },
     },
     agentClisSection: {
       machine: 'Machine',
-      loadingAgentCLIs: 'Loading agent CLIs…',
+      loadingAgentCLIs: 'Loading agents…',
       thePluginRegistryCouldNot: 'Couldn’t load your agent plugins.',
-      retry: 'Retry',
+      retry: 'Try again',
       noAgentPluginsAreInstalled: 'No agent plugins are installed.',
       refresh: 'Refresh',
       agentCLIs: 'Agent CLIs',
@@ -11300,16 +11765,26 @@ export const en = {
       commandOverride: 'Command override',
       commandOverrideOn: (displayName: unknown, label: unknown) => `${displayName} command override on ${label}`,
       commandOverride2: (displayName: unknown) => `${displayName} command override`,
-      aPIKeyIsSaved: (displayName: unknown) => `${displayName} API key is saved`,
       aPIKey: ' API key',
       pasteAPIKey: 'Paste API key',
       setByAnEnvironmentVariable: 'This is set outside BuildDog, in an environment variable. Change it there.',
       keptUntilTheAppQuits: 'BuildDog keeps this key only until you quit the app.',
       agentClisCouldNotBeChecked: (machineLabel: string | null, error: unknown) =>
-        `Couldn't check agent CLIs${machineLabel === null ? '' : ` on ${machineLabel}`}: ${error}`,
+        `Couldn’t check which agents are installed${machineLabel === null ? '' : ` on ${machineLabel}`}: ${error}`,
       installedFromAFolder: 'installed from a folder',
-      aPIKeySaved: 'API key saved.',
-      aPIKeyRemoved: 'API key removed.',
+      notInstalled: 'Not installed',
+      pressEnterToSave: 'Press Enter to save.',
+      whatTheCommandIsFor: (binary: string) => `Only needed if ${binary} isn’t the command to run, or isn’t found.`,
+      lookingForTheCommand: 'Looking for this command…',
+      commandNotFound: 'Couldn’t find this command. Check the path, or clear it to use the usual one.',
+      commandFound: (version: string | null) => (version ? `Found, version ${version}.` : 'Found.'),
+      couldNotSaveTheKey: (name: string) => `Couldn’t save the ${name} API key`,
+      couldNotRemoveTheKey: (name: string) => `Couldn’t remove the ${name} API key`,
+      keySavedFor: (name: string) => `${name} API key saved`,
+      aKeyIsSaved: 'A key is saved. BuildDog never shows it again.',
+      removeTheKey: (name: string) => `Remove the ${name} API key?`,
+      whatRemovingTheKeyDoes: (name: string) =>
+        `Chats with ${name} stop working until you add a key. BuildDog doesn’t keep a copy, so have the key ready if you want it back.`,
       removing: 'Removing…',
       remove: 'Remove',
       saving: 'Saving…',
@@ -11321,7 +11796,7 @@ export const en = {
       progress: (displayName: unknown) => `${displayName} update progress`,
       starting: 'Starting…',
       updateOutput: (displayName: unknown) => `${displayName} update output`,
-      retry: 'Retry',
+      retry: 'Try again',
       copyCommand: (displayName: unknown) => `Copy the command that updates ${displayName}`,
       runItYourselfTitle: (displayName: unknown) => `Update ${displayName} yourself`,
       stillOutOfDate: (displayName: unknown) => `${displayName} is still out of date`,
@@ -11341,7 +11816,9 @@ export const en = {
       ownLine: 'Can sync across your machines.',
       existing: 'Use your existing setup',
       existingLine: "Shared with your terminal. Doesn't sync.",
-      couldNotChoose: (why: string) => `BuildDog couldn't change the setup. ${why}`,
+      heading: 'Setup your agents use',
+      couldNotChoose: 'Couldn’t change the setup your agents use',
+      couldNotChooseWhy: (why: string) => `Couldn’t change the setup your agents use. ${why}`.trim(),
       // The import that a switch to BuildDog's own setup offers (AgentSetupImportRows.tsx).
       importRows: 'What to bring over from your existing setup',
       bringOver: (name: string) => `Bring over ${name}`,
@@ -11409,6 +11886,21 @@ export const en = {
       banner: 'Banner',
       bannerAndSound: 'Banner and sound',
       notifyWhenAChatFinishes: 'Notify when a chat finishes or needs you',
+      finishedTurns: 'Notify about finished turns',
+      finishedTurnsHelp: 'Off: you hear from a chat only when it needs you or stops with an error.',
+      tryIt: 'Try a notification',
+      tryItHelp: 'Sends one now, so you can see that they get through.',
+      sendATest: 'Send a test',
+      sending: 'Sending…',
+      sent: 'Sent. Didn’t see it? Check that notifications are allowed for BuildDog, and that Focus or Do Not Disturb is off.',
+      notShown: 'Your system didn’t show it. Allow notifications for BuildDog in your system settings, then try again.',
+      couldNotSend: 'Couldn’t send a test notification',
+      openSystemSettings: 'Open system settings',
+      couldNotOpenSystemSettings: 'Couldn’t open system settings',
+    },
+    // src/renderer/src/components/settings/MainOwnedSettingToggle.tsx
+    mainOwnedSettingToggle: {
+      couldNotSave: (label: string) => `Couldn’t change “${label}”`,
     },
     // src/renderer/src/components/settings/AppThemePicker.tsx
     appThemePicker: {
@@ -11417,23 +11909,26 @@ export const en = {
     // src/renderer/src/components/settings/AppVersionRow.tsx
     appVersionRow: {
       buildDog: 'BuildDog ',
+      serverVersion: 'BuildDog on this server',
+      couldNotCheck: 'Couldn’t check for updates',
+      couldNotDownload: 'Couldn’t download the update',
+      couldNotRestart: 'Couldn’t restart to update',
+      couldNotOpenReleaseNotes: 'Couldn’t open the release notes',
       releaseNotes: 'Release notes',
       downloadBuildDog: (next: unknown) => `Download BuildDog ${next}`,
       downloadTheUpdate: 'Download the update',
       download: 'Download',
-      retryCheck: 'Retry check',
       checkForUpdates: 'Check for updates',
-      retryTheUpdateCheck: 'Retry the update check',
+      checking: 'Checking…',
       downloadingBuildDog: (next: unknown) => `Downloading BuildDog ${next}`,
       downloadingTheUpdate: 'Downloading the update',
       restarting: 'Restarting…',
       restartToUpdate: 'Restart to update',
-      statusLoading: 'loading',
       unpackagedBuild: 'unpackaged build',
       installingUpdate: (version: string | null | undefined) => (version ? `installing ${version}…` : 'installing…'),
       readyToInstall: (version: string | null | undefined) =>
         version ? `${version} ready to install` : 'ready to install',
-      statusChecking: 'checking…',
+      statusChecking: 'checking for updates…',
       updateAvailable: (version: string | null | undefined) => (version ? `${version} available` : 'update available'),
       downloadingUpdate: (version: string | null | undefined, percent: number) =>
         version ? `downloading ${version} · ${percent}%` : `downloading · ${percent}%`,
@@ -11449,6 +11944,11 @@ export const en = {
     // src/renderer/src/components/settings/OpenSourceLicences.tsx
     openSourceLicences: {
       openSourceLicences: 'Open-source licences',
+      view: 'View',
+      buildDogIsBuiltWith: 'BuildDog is built with this open-source software. Open a package to read its notice.',
+      search: 'Search packages and licences',
+      nothingMatches: (query: string) => `No packages match “${query}”`,
+      ownTerms: 'Its own terms',
       couldNotLoad: 'Couldn’t load the licences here. They also come with the app, in third-party-notices.txt.',
     },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
@@ -11456,7 +11956,10 @@ export const en = {
       automation: 'Automation',
       bridgeCommand: 'Bridge command',
       copyTheBridgeCommand: 'Copy the bridge command',
+      whatTheCommandDoes: 'Run it once in a terminal to give Claude Code BuildDog’s tools.',
       alwaysOn: 'Always on',
+      whereAgentsReachIt: 'How agents on this machine use BuildDog’s tools.',
+      copyItsAddress: 'Copy its address',
       off: 'Off',
       notRunning: 'Not running',
     },
@@ -11482,6 +11985,11 @@ export const en = {
     browsersSettings: {
       removeThisBrowser: 'Remove this browser?',
       remove: (name: unknown) => `Remove ${name}?`,
+      removing: 'Removing…',
+      couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
+      removed: (name: string) => `${name} was removed`,
+      couldNotLetIn: (name: string) => `Couldn’t let ${name} in`,
+      couldNotDecline: (name: string) => `Couldn’t decline ${name}`,
       disconnectsThisBrowserNowPair: 'Disconnects this browser now. Pair it again to reconnect.',
       disconnectsItNowPairIt: 'Disconnects it now. Pair it again to reconnect.',
       remove2: 'Remove',
@@ -11492,7 +12000,6 @@ export const en = {
       decline: 'Decline',
       thisBrowser: (name: unknown) => `${name} (this browser)`,
       pairAnotherBrowser: 'Pair another browser',
-      thatDidNotWork: 'That didn’t work.',
       overTheTailnet: 'Over Tailscale',
       onThisMachine: 'On this machine',
       typeTheSixDigitsItShows: 'type the six digits it shows',
@@ -11544,36 +12051,94 @@ export const en = {
       asTheyReWritten: 'As they’re written',
       aParagraphAtATime: 'A paragraph at a time',
     },
-    // src/renderer/src/components/settings/CliInstallControl.tsx
-    cliInstallControl: {
-      detected: (displayName: unknown) => `${displayName} detected`,
-      notFound: (displayName: unknown) => `${displayName} not found`,
-      reCheck: 'Re-check',
+    // src/renderer/src/components/settings/CliInstall.tsx and cliInstalls.ts, which Settings, the first-run card and setup share.
+    cliInstall: {
       install: 'Install',
-      loading: ' Loading…',
-      noInstallerForThisPlatform: <T>(binary: T, hostDriven: boolean) =>
-        [
-          'BuildDog can’t install this for you here. Install ',
-          binary,
-          ` yourself, then set its path ${hostDriven ? 'in Settings → Agents.' : 'above.'}`,
-        ] as const,
-      installMethod: (displayName: unknown) => `${displayName} install method`,
+      installName: (name: string) => `Install ${name}`,
       cancel: 'Cancel',
-      willRun: 'Will run:',
-      installing: 'Installing…',
-      runInstall: 'Run install',
-      starting: 'Starting…',
-      noAutomaticInstallerFor: (displayName: string) =>
-        `BuildDog can't install ${displayName} for you on this computer.`,
-      isUnavailableBecause: (method: string, reason: string) => `Can't use ${method}: ${reason}`,
-      isUnavailableOnThisMachine: (method: string) => `Can't use ${method} on this machine.`,
-      checkingFor: (binary: string) => `Checking for ${binary}…`,
-      detecting: 'Detecting…',
-      nameDetected: (displayName: string, versionSuffix: string) => `${displayName} detected${versionSuffix}`,
-      unavailable: 'unavailable',
-      detectedVersion: (versionSuffix: string) => `Detected${versionSuffix}`,
-      notFoundAlone: 'Not found',
-      installDidNotCompleteSee: 'The install didn’t finish. See the log above.',
+      cancelName: (name: string) => `Stop installing ${name}`,
+      stopping: 'Stopping…',
+      // The installers, as a sentence names them. One that is not here goes by its own label.
+      installers: {
+        official: 'the official installer',
+        script: 'the official installer',
+        npm: 'npm',
+        brew: 'Homebrew',
+        scoop: 'Scoop',
+        choco: 'Chocolatey',
+      } as Readonly<Record<string, string>>,
+      installing: 'Getting ready to install…',
+      installingWith: (installer: string) => `Installing with ${installer}`,
+      installed: 'Installed',
+      didNotInstall: 'Not installed',
+      // The line under a running install, until the installer says something itself.
+      starting: 'Starting the installer…',
+      downloading: 'Downloading. This can take a minute or two.',
+      progress: (name: string) => `What the ${name} installer says`,
+      seconds: (seconds: number) => `${seconds}s`,
+      minutes: (minutes: number, seconds: number) => `${minutes}m ${String(seconds).padStart(2, '0')}s`,
+      quiet:
+        'The installer hasn’t said anything for a while. A slow connection can do that. You can wait, or cancel and try again.',
+      showOutput: 'Show everything it says',
+      insteadOf: (wanted: string, tool: string | null, used: string) =>
+        tool
+          ? `BuildDog is using ${used}, because ${wanted} needs ${tool}, which isn’t on this computer.`
+          : `BuildDog is using ${used}, because ${wanted} can’t run on this computer.`,
+      // A failure: what happened, why, and what to do.
+      failed: (name: string) => `${name} didn’t install`,
+      tryAgain: 'Try again',
+      tryWith: (installer: string) => `Try with ${installer}`,
+      why: {
+        no_connection:
+          'This computer couldn’t reach the download site. Check your internet connection, then try again.',
+        certificate:
+          'This computer didn’t trust the download site’s certificate. A company network or a proxy often causes this. Ask whoever runs your network, or try another network.',
+        download_refused:
+          'The download site refused the download. It may be down, or not available where you are. Try again in a few minutes.',
+        no_permission: 'The installer isn’t allowed to write to the folder it installs into.',
+        disk_full: 'This computer’s disk is full. Free up some space, then try again.',
+        old_node: 'The Node.js on this computer is too old for it. Update Node.js, or use another installer.',
+        unsupported: 'It doesn’t run on this kind of computer.',
+        missing_tool: 'The installer needs a tool that isn’t on this computer.',
+        timed_out:
+          'The installer took more than 15 minutes, so BuildDog stopped it. Check your internet connection, then try again.',
+        left_running:
+          'BuildDog couldn’t stop the installer, so it may still be running in WSL. Wait a few minutes, then check again.',
+        not_found_after: 'The installer finished, but BuildDog can’t find what it installed.',
+        does_not_start: 'The installer finished, but the program it installed doesn’t start.',
+        failed: 'The installer stopped with an error.',
+        no_installer: 'BuildDog has no installer for this kind of computer.',
+        could_not_look: 'BuildDog couldn’t look up the installers.',
+        no_answer: 'BuildDog lost touch with the installer, so it may still be running. Wait a moment, then try again.',
+      },
+      needsTool: (installer: string, tool: string) => `${installer} needs ${tool}, which isn’t on this computer.`,
+      itSaid: (line: string) => `It said: ${line}`,
+      runItYourself: 'Or run this in a terminal, then check again:',
+      copyCommand: (name: string) => `Copy the command that installs ${name}`,
+      checkAgain: 'Check again',
+      checking: 'Checking…',
+      stillNotFound: 'BuildDog looked again and still can’t find it.',
+      stillDoesNotStart: 'BuildDog checked again, and it still doesn’t start.',
+      couldNotCheck: (why: string) => `BuildDog couldn’t check for it. ${why}`,
+      // The choice of installer.
+      options: 'Options',
+      optionsFor: (name: string) => `Choose how to install ${name}`,
+      whichInstaller: (name: string) => `Installer for ${name}`,
+      recommended: (installer: string) => `${installer} (recommended)`,
+      needs: (tool: string) => `Needs ${tool}, which isn’t on this computer`,
+      cannotRun: 'Can’t run on this computer',
+      looking: 'Looking for ways to install it…',
+      couldNotLook: (why: string) => `BuildDog couldn’t look up the installers. ${why}`,
+      commandToRun: 'It runs this command. You can also run it yourself in a terminal.',
+      noInstaller: (binary: string) =>
+        `BuildDog can’t install this for you here. Install ${binary} yourself, then check again.`,
+      // Once it is there.
+      ready: (name: string, version: string | null) =>
+        version ? `${name} ${version} is installed.` : `${name} is installed.`,
+      signInNext: 'Sign in to start using it.',
+      signIn: 'Sign in',
+      signInName: (name: string) => `Sign in to ${name}`,
+      signedIn: (name: string) => `You’re signed in to ${name}.`,
     },
     // src/renderer/src/components/settings/CliModelList.tsx
     cliModelList: {
@@ -11602,7 +12167,7 @@ export const en = {
       needsAnUpdate: (name: unknown) => `Needs a newer ${name}`,
       noModels: 'No models on the list.',
       noModelsYetAddOne: 'No models on the list yet. Add one by its model id.',
-      noModelMatches: (filter: unknown) => `No model matches “${filter}”.`,
+      noModelMatches: (filter: unknown) => `No models match “${filter}”`,
       star: (name: unknown) => `Add ${name} to favourites`,
       unstar: (name: unknown) => `Remove ${name} from favourites`,
       reasoning: 'Reasoning',
@@ -11630,6 +12195,12 @@ export const en = {
         "Your agents' sign-ins and your GitHub sign-in are kept, because the containers on this machine share them. The agents' history, sessions and settings in this container are deleted.",
       delete: (label: unknown) => `Delete ${label}?`,
       deleteContainer: 'Delete container',
+      deleting: 'Deleting…',
+      forgetting: 'Forgetting…',
+      couldNotDelete: (label: string) => `Couldn’t delete ${label}`,
+      couldNotForget: (label: string) => `Couldn’t forget ${label}`,
+      couldNotSignIn: (name: string) => `Couldn’t sign in to ${name}`,
+      connectFirst: 'Connect to the container to sign in.',
       forgetOnlySRecord: (label: unknown) => `Forget only ${label}'s record?`,
       forgettingItsRecordLeavesWhatever: (reason: unknown) =>
         `${reason} Forgetting its record only takes it off BuildDog's list. Anything still in Docker stays there.`,
@@ -11672,13 +12243,20 @@ export const en = {
       notRunning: 'Docker is installed but not running. Start it to make containers.',
       missing: 'You need Docker to make containers, and it isn’t installed.',
       unreachable: 'BuildDog couldn’t check for Docker there.',
-      asking: 'Checking for Docker',
+      asking: 'Checking for Docker…',
       startColima: 'Start Colima',
-      startingColima: 'Starting Colima',
+      starting: 'Starting…',
       startDockerDesktop: 'Start Docker Desktop',
-      startingDockerDesktop: 'Starting Docker Desktop',
       installColima: 'Install Colima',
-      installingColima: 'Installing Colima',
+      installing: 'Installing…',
+      installingColimaNow:
+        'Installing Colima and Docker with Homebrew. It can take a few minutes, and it carries on if you leave this page.',
+      copyTheCommand: 'Copy the command',
+      workingOnIt: (where: string) => `Setting up Docker on ${where}`,
+      couldNotSignIn: 'Couldn’t sign in to GitHub for containers',
+      couldNotClear: 'Couldn’t clear the saved repository copies',
+      couldNotStart: 'Couldn’t start Docker',
+      couldNotInstall: 'Couldn’t install Docker',
       installColimaTip: 'Runs brew install colima docker on this Mac. It can take a few minutes.',
       getDocker: 'Get Docker',
       installItWith: <T>(command: T) => [' Install Docker with ', command, '.'] as const,
@@ -11686,11 +12264,11 @@ export const en = {
         ` Saved copies of ${repositories} ${repositories === 1 ? 'repository' : 'repositories'} take up ${size}.`,
       clearCache: 'Clear cache',
       clearCacheOn: (where: string) => `Clear the saved repository copies on ${where}`,
-      clearing: 'Clearing the saved repository copies',
+      clearing: 'Clearing…',
       signedInToGitHub: ' New containers there are signed in to GitHub.',
       signInToGitHub: 'Sign in to GitHub',
       signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
-      signingInToGitHub: 'Signing in to GitHub',
+      signingIn: 'Signing in…',
       noChatOwnsIt:
         'No chat is using this. Its chat may have been deleted on another device, or BuildDog may have closed while starting it.',
       delete: 'Delete',
@@ -11699,8 +12277,8 @@ export const en = {
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {
       rememberedChatPermissions: 'Remembered chat permissions',
-      retry: 'Retry',
-      loadingChatPermissions: 'Loading chat permissions',
+      couldNotRevoke: (label: string) => `Couldn’t revoke ${label}`,
+      loadingChatPermissions: 'Loading chat permissions…',
       revoke: (label: unknown) => `Revoke ${label}`,
       noRememberedPermissions: 'No remembered permissions.',
       on: 'On ',
@@ -11710,12 +12288,12 @@ export const en = {
     },
     // src/renderer/src/components/settings/ConversationImportSettings.tsx
     conversationImportSettings: {
-      importConversations: 'Import conversations',
-      chooseSessions: 'Choose conversations…',
+      importConversations: 'Import chats',
+      chooseSessions: 'Choose chats…',
       close: 'Close',
       cancel: 'Cancel',
       importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
+      importSessions: (count: number) => (count === 1 ? 'Import one chat' : `Import ${count} chats`),
     },
     // src/renderer/src/components/settings/extensionContributions.ts
     extensionContributions: {
@@ -11829,10 +12407,10 @@ export const en = {
       default2: 'Default',
       search: (toLocaleLowerCase: unknown) => `Search ${toLocaleLowerCase}`,
       typeAFontSName: 'Type a font’s name…',
-      searchFonts: 'Search fonts…',
+      searchFonts: 'Search fonts',
       couldnTListFontsType: 'Couldn’t list fonts. Type an installed font’s name.',
-      readingInstalledFonts: 'Reading installed fonts…',
-      noFontsMatch: 'No fonts match.',
+      readingInstalledFonts: 'Loading installed fonts…',
+      noFontsMatch: 'No fonts match',
       useThisName: 'Use this name',
       monospace: 'Monospace',
     },
@@ -11857,7 +12435,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/KeyboardShortcutsTab.tsx
     keyboardShortcutsTab: {
-      bindingCount: (count: number) => `${count} ${count === 1 ? 'binding' : 'bindings'}`,
+      bindingCount: (count: number) => `${count} ${count === 1 ? 'shortcut' : 'shortcuts'}`,
       resetAllShortcuts: 'Reset all shortcuts?',
       allShortcutsReturnToTheir: 'All shortcuts return to their defaults. This can’t be undone.',
       resetAll: 'Reset all',
@@ -11867,7 +12445,7 @@ export const en = {
       resetAllChanged: (customizedCount: unknown) => `Reset all (${customizedCount} changed)`,
       nothingToReset: 'Nothing to reset',
       resetAllKeyboardShortcutsTo: 'Reset all keyboard shortcuts to defaults',
-      noCommandsMatch: 'No commands match “',
+      noShortcutsMatch: (query: string) => `No shortcuts match “${query}”`,
       resetTo: (defaultRendered: unknown) => `Reset to ${defaultRendered}`,
       resetToDefault: 'Reset to default',
       resetTheShortcutToDefault: (title: unknown) => `Reset the ${title} shortcut to default`,
@@ -11876,7 +12454,13 @@ export const en = {
       recordingShortcutEscapeToCancel: (title: unknown) => `Recording ${title} shortcut. Escape to cancel`,
       changeTheShortcut: (title: unknown) => `Change the ${title} shortcut`,
       addAShortcutFor: (title: unknown) => `Add a shortcut for ${title}`,
-      pressKeys: 'Press keys…',
+      pressKeys: 'Press keys, Esc to cancel',
+      addAnother: 'Add another shortcut',
+      addAnotherFor: (title: string) => `Add another shortcut for ${title}`,
+      changeOneShortcut: (chord: string, title: string) => `Change ${chord} for ${title}`,
+      usedBy: (chord: string, titles: readonly string[]) =>
+        `${chord} is used by ${titles.join(' and ')}. Replacing takes it away there.`,
+      replace: 'Replace',
       addShortcut: 'Add shortcut',
       or: 'or',
       recordingAShortcutForPress: (title: unknown) => `Recording a shortcut for ${title}. Press Escape to cancel.`,
@@ -11912,11 +12496,9 @@ export const en = {
         'Run extensions’ actions that change things, within the permissions you gave each.',
       theChatsItStarts: 'The chats it starts',
       everyChatAndTerminalAgent: 'Every chat and terminal agent here',
-      revoke: (name: unknown) => `Revoke ${name}?`,
       itSDisconnectedAtOnce: 'This app will be disconnected right away. Pair it again to give it access.',
       revoke2: 'Revoke',
       localApps: 'Local apps',
-      whatMayDo: (name: unknown) => `What ${name} may do`,
       itsToolsReach: 'Its tools work in',
       whichAgentsSToolsReach: (name: unknown) => `Which agents can use ${name}'s tools`,
       cancel: 'Cancel',
@@ -11929,7 +12511,13 @@ export const en = {
       whichAgentsItsToolsReach: 'Which agents can use its tools',
       loosestPresetItsChatsMay: 'Maximum permission level for its chats',
       makePairingCode: 'Make pairing code',
-      couldntMakeAPairingCode: 'Couldn’t make a pairing code.',
+      makingPairingCode: 'Making…',
+      done: 'Done',
+      appIsPaired: (name: string) => `${name} is paired`,
+      may: (what: string) => (what ? `May: ${what}` : 'May do nothing yet'),
+      couldNotChange: (name: string) => `Couldn’t change where ${name}'s tools work`,
+      couldNotCancel: 'Couldn’t cancel the pairing',
+      couldntMakeAPairingCode: 'Couldn’t make a pairing code',
       hasNotOfferedAnyTools: 'Hasn’t added any tools yet.',
       ready: 'Ready',
       off: 'Off',
@@ -11985,6 +12573,11 @@ export const en = {
               ' inside WSL.',
             ] as const),
       signedIn: 'Signed in.',
+      notSignedIn: 'Not signed in.',
+      signIn: 'Sign in',
+      signingIn: 'Signing in…',
+      couldNotSignIn: (machine: string) => `Couldn’t sign in to GitHub on ${machine}`,
+      signedInOn: (machine: string) => `Signed in to GitHub on ${machine}`,
     },
     // src/renderer/src/components/settings/MachineMarkPicker.tsx
     machineMarkPicker: {
@@ -12025,8 +12618,12 @@ export const en = {
       serverConnection: (label: unknown) => `Server connection, ${label}`,
       noWslDistributionsInstallOneWith: <T>(command: T) =>
         ['No WSL distributions. Install one with ', command, '.'] as const,
-      refreshing: 'Refreshing…',
-      refresh: 'Refresh',
+      refresh: 'Check the machines again',
+      couldNotRefresh: 'Couldn’t check the machines',
+      couldNotReach: (name: string) => `Couldn’t reach ${name}`,
+      sshMachines: 'SSH machines',
+      appliesNextStart: 'A change applies the next time it starts.',
+      envLineIsNotUsed: (line: number, text: string) => `Line ${line} isn’t used, because it isn’t NAME=value: ${text}`,
       runningReached: (stdio: boolean, reason: string | null | undefined) =>
         `Running, connected ${stdio ? 'through the bridge' : 'directly'}.${stdio && reason ? ` (${reason})` : ''}`,
       starting: 'Starting…',
@@ -12035,21 +12632,26 @@ export const en = {
     },
     // src/renderer/src/components/settings/McpHttpSettings.tsx
     mcpHttpSettings: {
-      revoke: (clientName: unknown) => `Revoke ${clientName}?`,
-      itsTokenStopsWorkingNow: 'It loses access right away. Copy a new MCP URL to reconnect it.',
+      itsTokenStopsWorkingNow: 'It loses access right away. To let it in again, add it as a new client.',
       revoke2: 'Revoke',
       mCPOverHTTP: 'MCP over HTTP',
-      copyMCPURL: 'Copy MCP URL',
-      client: 'Client',
+      whatItIs: 'An address for an MCP client on this machine. Each client you add gets its own token.',
+      addAClient: 'Add a client',
+      client: 'Client name',
       cancel: 'Cancel',
+      add: 'Add client',
+      adding: 'Adding…',
+      done: 'Done',
+      connectClient: (name: string) => `Connect ${name}`,
+      pasteIntoItsSettings:
+        'Paste this into the client’s MCP settings. It holds the address and a token that works only for this client. You won’t see the token again.',
+      copyTheSettings: 'Copy',
+      copyTheAddress: 'Copy the address',
       makeANewMCPURL: 'Make a new MCP URL in the desktop app, or on the server with',
       studioServerMcpTokenName: 'studio-server mcp-token --name <client>',
-      theTokenCouldNotBe: 'Couldn’t make the token.',
-      on: 'On',
+      couldNotAdd: 'Couldn’t add the client',
       off: 'Off',
       editor: 'editor',
-      copiedTheURLAndA: (copied: unknown) =>
-        `Copied the URL and a token for ${copied}. Paste it into that client's MCP settings. The token won't be shown again.`,
       lastUsed: (when: unknown) => `Last used ${when}`,
       notUsedYet: 'Not used yet',
     },
@@ -12097,9 +12699,11 @@ export const en = {
       whatChangedIn: (version: unknown) => `What changed in ${version}`,
       releasesListed: (versions: unknown) => `Releases listed: ${versions}.`,
       installedFromElsewhere: 'Installed from elsewhere',
-      couldNotBeReadNow: (name: unknown, error: unknown) =>
-        `Couldn't load ${name}, so this is the last saved list: ${error}`,
-      couldNotBeRead: (name: unknown, error: unknown) => `Couldn't load ${name}: ${error}`,
+      couldNotLoad: (name: string) => `Couldn’t load the ${name} catalogue`,
+      couldNotLoadTheCatalogues: 'Couldn’t load the catalogues',
+      lastSavedList: 'This is the list from last time.',
+      couldNotInstall: (name: string) => `Couldn’t install ${name}`,
+      couldNotLoadItsPage: 'Couldn’t load this extension’s page',
     },
     // src/renderer/src/components/settings/GitInstallDialog.tsx
     gitInstallDialog: {
@@ -12116,9 +12720,9 @@ export const en = {
     },
     // src/renderer/src/components/settings/DevFolderApprovalHost.tsx
     devFolderApprovalHost: {
-      couldNotApprove: (name: unknown) => `Couldn’t approve ${name}. Review it in Settings > Extensions.`,
+      couldNotApprove: (name: unknown) => `Couldn’t approve ${name}. Review it in Settings › Extensions.`,
       couldNotApproveOn: (name: unknown, machine: unknown) =>
-        `Couldn’t approve ${name} on ${machine}. Pick ${machine} in Settings > Extensions to review it.`,
+        `Couldn’t approve ${name} on ${machine}. Pick ${machine} in Settings › Extensions to review it.`,
     },
     // src/renderer/src/components/settings/useExtensionCatalogues.ts
     useExtensionCatalogues: {
@@ -12134,11 +12738,11 @@ export const en = {
       comingSoon: 'Coming soon',
       alwaysOn: 'Always on',
       enable: (displayName: unknown) => `Enable ${displayName}`,
-      copied: (id: unknown) => `Copied ${id}`,
       extensions: 'Extensions',
       searchExtensions: 'Search extensions',
-      show: 'Show',
-      nothingMatches: 'Nothing matches “',
+      show: 'Only show',
+      typeToSearch: 'Type to start searching.',
+      nothingMatches: (query: string) => `Nothing matches “${query}”`,
       installed: 'Installed',
       builtIn: 'Built in',
       addTheCommunityCatalogue: 'Add the community catalogue?',
@@ -12154,7 +12758,11 @@ export const en = {
       removeCatalogueUrl: (url: unknown) => `Remove catalogue ${url}?`,
       installedStays: 'Extensions you installed from it stay, but they won’t update anymore.',
       remove: 'Remove',
-      nothingHere: 'Nothing here.',
+      nothingHere: 'Nothing here with these filters',
+      available: 'Available',
+      removing: 'Removing…',
+      couldNotRemoveCatalogue: 'Couldn’t remove the catalogue',
+      couldNotRestart: 'Couldn’t restart BuildDog',
       notRunningYet: 'Not running yet.',
       filterExtensions: 'Filter extensions',
       catalogues: 'Catalogues',
@@ -12166,7 +12774,12 @@ export const en = {
     },
     // src/renderer/src/components/settings/ProjectKnowledgeList.tsx
     projectKnowledgeList: {
-      openAWorkspaceFirst: 'Open a workspace first.',
+      whatItIs:
+        'A folder, a GitHub repository or an MCP server that your agents read for background on a project. Each new chat in the project uses it.',
+      noProjects: 'No projects open',
+      openAProject: 'Open a project’s folder, and you can choose its knowledge base here.',
+      removed: (name: string) => `${name} has no knowledge base now`,
+      undo: 'Undo',
       knowledgeBase: 'Knowledge base',
       current: 'Current',
       notSet: 'Not set',
@@ -12189,6 +12802,7 @@ export const en = {
       copyTheMCPURL: 'Copy the MCP URL',
       hTTPSWithTailscaleServe: 'HTTPS with Tailscale Serve',
       clientRegistrations: 'Client registrations',
+      whatResetDoes: 'Reset makes clients introduce themselves again. Signed-in clients keep their access.',
       reset: 'Reset',
       whatMayDo: (name: unknown) => `What ${name} may do`,
       cancel: 'Cancel',
@@ -12201,11 +12815,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx
     remoteTailnetSettingsTab: {
-      mCPRegistrationsResetClientsRegister:
-        'MCP registrations reset. Clients register again the next time they sign in.',
-      pairedWith: (machineName: unknown) => `Paired with ${machineName}.`,
-      copied: (label: unknown) => `${label} copied.`,
-      couldNotCopyThe: (toLowerCase: unknown) => `Couldn't copy the ${toLowerCase}.`,
+      pairedWith: (machineName: string) => `Paired with ${machineName}`,
       remoteControlOverYourTailnet: 'Remote control over your tailnet',
       cancel: 'Cancel',
       pairADevice: 'Pair a device',
@@ -12224,31 +12834,64 @@ export const en = {
       scopesInThisCode: 'What this code allows',
       copyLink: 'Copy link',
       noMachinesYet: 'No machines yet.',
-      couldNotReadTailnetRemote: 'Couldn’t load the remote control settings.',
       thisMachine: 'This machine',
-      thatDidNotWork: 'That didn’t work.',
-      startingTheListener: 'Turning on remote control.',
-      stoppingTheListener: 'Turning off remote control.',
-      askingToPair: (machineName: unknown) => `Asking ${machineName} to pair.`,
-      creatingAPairingCode: 'Creating a pairing code.',
-      cancellingThePairingCode: 'Cancelling the pairing code.',
-      revoking: (name: unknown) => `Revoking ${name}.`,
-      revokedCutOff: (name: unknown) =>
-        `${name} is revoked. The only way to cut it off everywhere at once is to remove it from your Tailscale network.`,
+      couldNotTurnOn: 'Couldn’t turn on remote control',
+      couldNotTurnOff: 'Couldn’t turn off remote control',
+      turnOff: 'Turn off',
+      turningOff: 'Turning off…',
+      turningOn: 'Turning on…',
+      turnOffTitle: 'Turn off remote control?',
+      turnOffBody: (names: readonly string[]) => {
+        const shown = names.slice(0, 3)
+        const more = names.length - shown.length
+        const who =
+          names.length === 1
+            ? names[0]
+            : more > 0
+              ? `${shown.join(', ')} and ${more} more`
+              : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
+        return `${who} ${names.length === 1 ? 'loses its' : 'lose their'} connection to this machine now. The pairing is kept, so turning this on again brings it back.`
+      },
+      turnOnToPairTitle: 'Turn on remote control?',
+      turnOnToPairBody:
+        'Pairing needs it. Only devices that you pair can reach BuildDog, over your own Tailscale network.',
+      turnOnAndContinue: 'Turn on and continue',
+      couldNotAsk: (machineName: string) => `Couldn’t ask ${machineName} to pair`,
+      couldNotMakeACode: 'Couldn’t make a pairing code',
+      couldNotCancel: 'Couldn’t cancel the pairing code',
+      couldNotPairByLink: 'Couldn’t pair with that link',
+      pairing: 'Pairing…',
+      revokeMachineBody: (name: string, inbound: boolean, outbound: boolean) =>
+        [
+          inbound ? `${name} can’t see or use this machine any more.` : null,
+          outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
+          'To undo this, pair again.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      revokeClientBody: 'It’s signed out now, and can’t use your chats or workspaces until you let it sign in again.',
+      cutOffEverywhere: (name: string) =>
+        `Your other machines follow when they’re on. To cut it off everywhere at once, remove ${name} from your Tailscale network.`,
+      couldNotChangeWhatMayDo: (name: string) => `Couldn’t change what ${name} can do`,
+      couldNotTurnOnHttps: 'Couldn’t turn on HTTPS',
+      couldNotTurnOffHttps: 'Couldn’t turn off HTTPS',
+      reset: 'Reset',
+      resetting: 'Resetting…',
+      resetTitle: 'Reset client registrations?',
+      resetBody:
+        'Every MCP client has to register again the next time it signs in. Clients that are signed in now keep their access.',
+      couldNotReset: 'Couldn’t reset the registrations',
+      registrationsReset: 'Client registrations reset',
+      couldNotLook: 'Couldn’t look for other machines.',
+      tailscaleIsNotHere: 'Tailscale isn’t running on this machine',
+      whatTailscaleDoes: 'It joins your devices into one private network. Install it, sign in, and come back here.',
+      openTailscaleAndSignIn: 'Open Tailscale and sign in, then come back here.',
       revokedOn: (name: unknown, held: readonly string[], waiting: readonly string[]) => {
         const and = (names: readonly string[]) =>
           names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
         const done = held.length > 0 ? `${name} is revoked here and on ${and(held)}.` : `${name} is revoked here.`
         return `${done} ${and(waiting)} will follow when ${waiting.length === 1 ? 'it is' : 'they are'} on.`
       },
-      wideningWhatMayDo: (name: unknown) => `Giving ${name} more access.`,
-      turningOnHTTPS: 'Turning on HTTPS.',
-      turningOffHTTPS: 'Turning off HTTPS.',
-      resettingMCPClientRegistrations: 'Resetting MCP client registrations.',
-      changingWhatMayDo: (name: unknown) => `Changing what ${name} may do.`,
-      pairingWithThatMachine: 'Pairing with that machine.',
-      grantingMachineOperateTo: (name: string) => `Giving “Operate this machine” to ${name}.`,
-      takingMachineOperateBackFrom: (name: string) => `Taking “Operate this machine” back from ${name}.`,
       needsTailscale: 'Needs Tailscale',
     },
     // src/renderer/src/components/settings/RestartBanner.tsx
@@ -12262,7 +12905,14 @@ export const en = {
       copyAll: 'Copy all',
       copy: 'Copy',
       openLogFolder: 'Open log folder',
-      clear: 'Clear',
+      couldNotOpenLogFolder: 'Couldn’t open the log folder',
+      clear: 'Clear log…',
+      clearTitle: 'Clear the log?',
+      clearBody: (count: number) =>
+        `${count === 1 ? 'Its 1 entry goes' : `Its ${count} entries go`} for good. The log files on disk stay.`,
+      clearConfirm: 'Clear log',
+      clearing: 'Clearing…',
+      couldNotClear: 'Couldn’t clear the log',
       more: 'More',
       moreLogActions: 'More log actions',
       show: 'Show',
@@ -12281,6 +12931,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
+      couldNotRecheck: 'Couldn’t check your agents again',
       onThisPc: (tool: string) => `${tool} — This PC (Windows)`,
       general: 'General',
       appearance: 'Appearance',
@@ -12294,14 +12945,15 @@ export const en = {
       extensions: 'Extensions',
       remoteAccess: 'Remote access',
       advanced: 'Advanced',
-      reCheckEveryCLIAnd: 'Re-check every CLI and its models now',
+      reCheckEveryCLIAnd: 'Check every CLI and its models again',
       checkedAgo: (ago: string) => `checked ${ago}`,
-      reCheckingEveryCLI: 'Re-checking every CLI',
-      reCheckEveryCLINow: 'Re-check every CLI now',
+      reCheckingEveryCLI: 'Checking every CLI…',
+      reCheckEveryCLINow: 'Check every CLI again',
       checking: 'Checking…',
       available: 'Available',
       availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
-      reCheckNow: 'Re-check now',
+      reCheckNow: 'Check again',
+      copyTheCommand: 'Copy the command',
       versionControlCouldNotBe: 'Couldn’t check your git tools.',
       fromTheModule: (moduleId: unknown) => `From the ${moduleId} extension`,
       settingsCategories: 'Settings categories',
@@ -12322,6 +12974,10 @@ export const en = {
       editorWindow: 'Editor window',
       inTheApp: 'In the app',
       windowMaterial: 'Window material',
+      windowMaterialWhat:
+        'How the sidebar looks. Tinted gives it a wash of the theme’s colour, and Solid keeps it plain.',
+      windowMaterialWhatMac: 'How the sidebar looks. Glass lets your desktop show through it.',
+      backToChats: 'Back to chats',
       glass: 'Glass',
       tinted: 'Tinted',
       solid: 'Solid',
@@ -12349,14 +13005,25 @@ export const en = {
         thenAuthenticate
           ? (['Not installed — ', command, ', then sign in'] as const)
           : (['Not installed — ', command] as const),
-      notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed — no ', binary, ' on PATH'] as const,
-      savedBuildDogCanNowRead: 'Saved. BuildDog can now read private GitHub repositories.',
-      couldNotSaveTheGitHub: 'Couldn’t save the GitHub token.',
+      notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed. Couldn’t find ', binary] as const,
+      signedInToGitHubAs: (login: string) => `Signed in to GitHub as ${login}`,
+      gitHubTokenSaved: 'GitHub token saved',
+      buildDogCanNowRead: 'BuildDog can now list and clone the private repositories that the token reaches.',
+      tokenLetsBuildDog:
+        'Lets BuildDog list and clone your private repositories. To publish a new project, the token also needs to write Contents and Administration.',
+      createAToken: 'Create a token',
+      savedAs: (login: string) => `Saved, ${login}`,
+      checkingTheToken: 'Checking…',
+      clearTheToken: 'Clear the GitHub token?',
+      clearTheTokenBody:
+        'BuildDog stops using this token to list and clone your private repositories. The token itself keeps working on GitHub until you delete it there.',
+      clearing: 'Clearing…',
+      couldNotSaveTheGitHub: 'Couldn’t save the GitHub token',
       savedTokenClearedGitHubImports:
         'Your saved token is gone. GitHub imports still use another token that is set on this computer.',
-      gitHubTokenCleared: 'GitHub token cleared.',
-      couldNotClearTheGitHub: 'Couldn’t clear the GitHub token.',
-      checking2: 'Checking',
+      gitHubTokenCleared: 'GitHub token cleared',
+      couldNotClearTheGitHub: 'Couldn’t clear the GitHub token',
+      checking2: 'Checking…',
       saved: 'Saved',
       environment: 'Environment',
       notSet: 'Not set',
@@ -12367,7 +13034,10 @@ export const en = {
     settingsSearch: {
       search: 'Search',
       searchSettings: 'Search settings',
-      noSettingsFound: 'No settings found',
+      noSettingsMatch: (query: string) => `No settings match “${query}”`,
+      tryAnotherWord: 'Try another word, or choose a section from the list.',
+      clearSearch: 'Clear search',
+      sectionFound: (section: string, count: number) => `${section}, ${count} found`,
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsRegistry: {
@@ -12415,7 +13085,7 @@ export const en = {
       onlyItsLocalhost: 'Only its localhost',
       nothingTabsUseThisComputer: 'Nothing (tabs use this computer)',
       disconnect2: 'Disconnect',
-      retryUpdate: 'Retry update',
+      retryUpdate: 'Try the update again',
       updateTheServer: 'Update the BuildDog server',
       updateTheStudioServerOn: (label: unknown) => `Update the BuildDog server on ${label}?`,
       itWasStartedOutsideThis:
@@ -12451,7 +13121,27 @@ export const en = {
       port: 'Port',
       addMachine: 'Add machine',
       adding: 'Adding…',
-      addedConnecting: (destination: string) => `Added ${destination}. Connecting to it now.`,
+      isConnected: (name: string) => `${name} is connected`,
+      couldNotConnect: (name: string) => `Couldn’t connect to ${name}`,
+      connecting: 'Connecting…',
+      checkingTheHost: 'Checking the host…',
+      hostExample: 'build-box or 192.168.1.20',
+      hostHelp: 'A name from your SSH config, or any address.',
+      usernameHelp: 'Leave empty to use your SSH config’s, or your name on this computer.',
+      portHelp: '22 if left empty.',
+      moreHosts: (count: number) => `And ${count} more. Keep typing to find them.`,
+      cancel: 'Cancel',
+      close: 'Close',
+      tryAgain: 'Try again',
+      updating: 'Updating…',
+      stopping: 'Stopping…',
+      forgetting: 'Forgetting…',
+      gettingDiagnostics: (label: string) => `Getting diagnostics from ${label}…`,
+      couldNotDisconnect: (label: string) => `Couldn’t disconnect from ${label}`,
+      couldNotUpdate: (label: string) => `Couldn’t update the BuildDog server on ${label}`,
+      couldNotStop: (label: string) => `Couldn’t stop the BuildDog server on ${label}`,
+      couldNotForget: (label: string) => `Couldn’t forget ${label}`,
+      couldNotChange: (label: string) => `Couldn’t change the settings for ${label}`,
       thePortIsANumber: 'The port must be a number, such as 22.',
       advanced: 'Advanced',
       onlyForANoexecHome: 'Only needed if programs can’t run from the machine’s home folder (mounted noexec).',
@@ -12462,16 +13152,34 @@ export const en = {
     // src/renderer/src/components/settings/StudioServerSettings.tsx
     studioServerSettings: {
       studioServer: 'BuildDog server',
-      openLog: 'Open log',
+      openLog: 'Open server log',
+      details: 'Details',
+      runningFor: (uptime: string) => `Running, for ${uptime}`,
+      noDetails: (reason: string) => `Couldn’t read its details. ${reason}`,
+      noLogYet: 'The server hasn’t written a log yet.',
+      couldNotOpenLog: 'Couldn’t open the server log',
+      couldNotRestart: 'Couldn’t restart the server',
+      couldNotStart: 'Couldn’t start the server',
+      restarting: 'Restarting…',
       restartServer: 'Restart server',
-      retry: 'Retry',
+      restartTitle: 'Restart the server?',
+      unnamedChat: 'An unnamed chat',
+      chatsStopAndCarryOn: (count: number, list: string) =>
+        count === 1
+          ? `${list} is still working. It stops now and carries on after the restart.`
+          : `${list} are still working. They stop now and carry on after the restart.`,
+      terminalsStop: (count: number, list: string) =>
+        count === 1
+          ? `${list} is working in a terminal. It stops, and won’t carry on by itself.`
+          : `${list} are working in terminals. They stop, and won’t carry on by themselves.`,
+      retry: 'Try again',
       starting: 'Starting',
       running: 'Running',
       reconnecting: 'Reconnecting',
       stopped: 'Stopped',
       stopping: 'Stopping',
-      processUp: (pid: number, uptime: string, rssMb: number, restarts: number) =>
-        `Process ${pid}, up ${uptime}, ${rssMb} MB` +
+      processDetails: (pid: number, rssMb: number, restarts: number) =>
+        `Process ${pid}, using ${rssMb} MB of memory` +
         (restarts > 0 ? `, restarted ${restarts} time${restarts === 1 ? '' : 's'}` : ''),
     },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
@@ -12483,7 +13191,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/tailnetPanelModel.ts
     tailnetPanelModel: {
-      loading: 'Loading',
+      loading: 'Loading…',
       readingTailnetRemoteControl: 'Checking Tailscale remote control…',
       tailscaleNotDetected: 'Tailscale not detected',
       tailscaleIsnTRunningSo: 'Tailscale isn’t running, so nothing is listening. Start Tailscale and sign in.',
@@ -12532,10 +13240,7 @@ export const en = {
       approved: 'Approved',
       noSpecialAccess: 'No special access.',
       details: 'Details',
-      turnOff: 'Turn off',
-      turnOn: 'Turn on',
       reviewAndApprove: 'Review and approve',
-      showFiles: 'Show files',
       copyId: 'Copy id',
       uninstall: 'Uninstall',
       notApproved: 'Not approved',
@@ -12606,6 +13311,9 @@ export const en = {
     },
     // src/renderer/src/components/settings/UpdateEverythingCard.tsx
     updateEverythingCard: {
+      couldNotStart: 'Couldn’t start the updates',
+      tryAgainFor: (name: string) => `Try updating ${name} again`,
+      copyDetails: (name: string) => `Copy what ${name}’s update printed`,
       updateEverything: 'Update everything',
       nothingToUpdate: 'Nothing to update',
       updatesOn: (executionHostLabel: unknown) => `Updates on ${executionHostLabel}`,
@@ -12634,20 +13342,19 @@ export const en = {
     useThirdPartyExtensions: {
       uninstall: (name: unknown) => `Uninstall ${name}?`,
       uninstall2: 'Uninstall',
-      couldNotUninstall: (name: unknown) => `Couldn’t uninstall ${name}.`,
+      couldNotUninstall: (name: unknown) => `Couldn’t uninstall ${name}`,
       cannotInstallHere: 'You can’t install extensions from this window.',
-      couldntListInstalledExtensions: 'Couldn’t list installed extensions.',
       symbolicLinksWereLeftOut: (links: unknown) =>
         `Some files were left out because they are only links to other files: ${links}.`,
-      couldntInstallIt: 'Couldn’t install it.',
-      couldntSwitchIt: 'Couldn’t turn it on or off.',
-      couldntApprove: (displayName: unknown) => `Couldn’t approve ${displayName}.`,
-      couldntApproveIt: 'Couldn’t approve it.',
+      couldntInstallIt: 'Couldn’t install it',
+      couldntSwitchIt: 'Couldn’t turn it on or off',
+      couldntApprove: (displayName: unknown) => `Couldn’t approve ${displayName}`,
       isADevelopmentFolderRemove: (name: unknown) =>
         `${name} is a development folder. Remove it from BuildDog on the machine it’s on.`,
-      couldntRemove: (name: unknown) => `Couldn’t remove ${name}.`,
-      uninstallFailed: 'Uninstall failed.',
-      couldntOpenItsFolder: 'Couldn’t open its folder.',
+      couldntRemove: (name: unknown) => `Couldn’t remove ${name}`,
+      uninstalling: 'Uninstalling…',
+      couldntUpdate: (name: string) => `Couldn’t update ${name}`,
+      couldntOpenItsFolder: 'Couldn’t open its folder',
       itsFilesAreRemoved:
         'This stops the extension and deletes its files, settings, saved data and keys. Anything it saved in your projects stays.',
       symbolicLinksWereLeftOut2: (links: unknown) => `Links to other files were left out: ${links}.`,
@@ -12659,6 +13366,25 @@ export const en = {
       folderPathPlaceholder: '/home/dev/my-extension',
       install: 'Install',
       load: 'Load',
+    },
+    // src/renderer/src/components/settings/ForgeToolRow.tsx
+    forgeToolRow: {
+      missing: (name: string) => `Not installed. BuildDog can install ${name}’s command-line tool for you.`,
+      install: 'Install',
+      installTool: (name: string) => `Install ${name}’s command-line tool`,
+      installing: 'Installing. This can take a few minutes, and carries on if you leave this page.',
+      installingShort: 'Installing…',
+      runThis: 'To install it, run',
+      howToInstall: 'How to install it',
+      signedOut: 'Installed, but not signed in.',
+      signedOutServer: 'Installed, but not signed in. Type your server’s address, then sign in.',
+      signInTo: (name: string) => `Sign in to ${name}`,
+      copyTheCode: 'Copy the code',
+    },
+    // src/renderer/src/components/settings/useForgeTools.ts
+    forgeTools: {
+      // The heading of a failure in the diagnostics log.
+      log: 'Couldn’t set up a git tool',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
@@ -12672,6 +13398,8 @@ export const en = {
     // src/renderer/src/components/settings/WorktreesFreeSpaceDialog.tsx
     worktreesFreeSpaceDialog: {
       freeUpSpace: 'Free up space',
+      freeing: 'Freeing up space…',
+      couldNotFree: 'Couldn’t free all of it',
       whatToRemove: 'What to remove',
       removeExtraReadyWorktrees: (bytesOf: unknown) => `Remove extra ready worktrees · ${bytesOf}`,
       theMostRecentOnePer: (names: unknown) => `${names}. The most recent one per project stays.`,
@@ -12695,7 +13423,7 @@ export const en = {
     // src/renderer/src/components/settings/worktreesSettingsModel.ts
     worktreesSettingsModel: {
       inUse: 'In use',
-      holdingWork: 'Holding work',
+      holdingWork: 'Unsaved work',
       ready: 'Ready',
       busy: 'Busy',
       missing: 'Missing',
@@ -12707,7 +13435,7 @@ export const en = {
       behind: (count: number) => `${count} behind`,
       uncommittedChanges: (count: number) => `It has ${count} uncommitted change${count === 1 ? '' : 's'}.`,
       beingMade: 'Being made',
-      gettingReady: 'Getting ready',
+      gettingReady: 'Getting ready…',
       comingBack: 'Coming back',
       beingRemoved: 'Being removed',
       neverUsedYet: 'Never used yet',
@@ -12729,16 +13457,30 @@ export const en = {
     // src/renderer/src/components/settings/WorktreesSettingsTab.tsx
     worktreesSettingsTab: {
       removedMissingWorktree: 'Removed the missing worktree from Git.',
-      thatDidNotWork: "That didn't work.",
       none: 'None',
       noLimit: 'No limit',
       gB: (gb: unknown) => `${gb} GB`,
       inUse: 'In use',
       readyToReuse: 'Ready to reuse',
-      holdingWork: 'Holding work',
+      holdingWork: 'Unsaved work',
       notInThePool: 'Other worktrees',
       stopReusingWorktrees: 'Stop reusing worktrees?',
       turnOffAndRemove: 'Turn off and remove',
+      lowerTheLimit: 'Lower the limit?',
+      lowerAndRemove: 'Lower it and remove',
+      removing: 'Removing…',
+      turningOff: 'Turning off…',
+      clearing: 'Clearing…',
+      discarding: 'Discarding…',
+      couldNotSaveTheSettings: 'Couldn’t save the worktree settings',
+      couldNotCancelTheInstall: 'Couldn’t cancel the install',
+      couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
+      couldNotRemoveEvery: 'Couldn’t remove every worktree',
+      couldNotClear: (name: string) => `Couldn’t clear ${name}`,
+      couldNotCommit: (name: string) => `Couldn’t commit the changes in ${name}`,
+      couldNotStash: (name: string) => `Couldn’t stash the changes in ${name}`,
+      couldNotKeep: (name: string) => `Couldn’t keep ${name}`,
+      couldNotDiscard: (name: string) => `Couldn’t discard the changes in ${name}`,
       remove: (name: unknown) => `Remove ${name}?`,
       remove2: 'Remove',
       removeWorktree: (count: number) => `Remove ${count} worktree${count === 1 ? '' : 's'}?`,
@@ -12792,16 +13534,15 @@ export const en = {
       all: (all: unknown) => `All ${all}`,
       inUse2: (value: unknown) => `In use ${value}`,
       ready: (ready: unknown) => `Ready ${ready}`,
-      holdingWork2: (held: unknown) => `Holding work ${held}`,
+      holdingWork2: (held: unknown) => `Unsaved work ${held}`,
       notInThePool2: (other: unknown) => `Other ${other}`,
-      filterWorktrees: 'Filter worktrees',
-      filterByBranchChatOr: 'Filter by branch, chat or path',
+      filterWorktrees: 'Search worktrees',
+      filterByBranchChatOr: 'Search by branch, chat or path',
       readingEveryWorktree: 'Loading worktrees…',
       noWorktreesYet: 'No worktrees yet.',
-      nothingMatches: 'Nothing matches.',
+      nothingMatches: 'Nothing matches',
       eachNewChatGetsIts: 'Each new chat gets its own worktree, listed here.',
       clearSelection: 'Clear selection',
-      showFolder: 'Show folder',
       copyPath: 'Copy path',
       anotherCopyOfStudioManages: 'Another copy of BuildDog is managing these worktrees',
       changeItsWorktreesFromThat: 'Make changes in that copy',
@@ -12813,9 +13554,7 @@ export const en = {
       size: 'Size',
       actions: 'Actions',
       notInThePoolOther: 'Other worktrees of this project, which BuildDog doesn’t reuse',
-      showInFinder: 'Show in Finder',
       clearIgnoredFiles: 'Clear ignored files…',
-      remove4: 'Remove…',
       stashChangesAndReuse: 'Stash changes and reuse',
       keepItOutOfThe: 'Keep it, don’t reuse it',
       discardChanges: 'Discard changes…',
@@ -12841,7 +13580,6 @@ export const en = {
       stashAndReuse: 'Stash and reuse',
       removeFromThePool: 'Remove worktree…',
       notMeasuredYet: 'Not measured yet.',
-      couldNotReadThePoolsSettings: (message: string) => `Couldn't load the worktree settings: ${message}`,
       readyWorktreesRemovedNow: (count: number, freed: string | null, keepsIgnored: boolean) =>
         `Removes ${count} spare worktree${count === 1 ? '' : 's'} now${freed ? `, freeing up to ${freed}` : ''}. Any that are in use, have changes${keepsIgnored ? ', have ignored files that may be work' : ''} or hold a chat's history stay.`,
       deletesTheFolderAndFrees: (freed: string | null) =>
@@ -12851,7 +13589,7 @@ export const en = {
       removedName: (name: string) => `Removed ${name}.`,
       notRemoved: 'not removed',
       removedWorktrees: (count: number) => `Removed ${count} worktree${count === 1 ? '' : 's'}.`,
-      cleared: 'Cleared.',
+      cleared: 'Cleared the ignored files.',
       committedBackInThePool: 'Committed. The worktree is ready to reuse.',
       stashedBackInThePool: 'Stashed. The worktree is ready to reuse.',
       discardedBackInThePool: 'Discarded. The worktree is ready to reuse.',
@@ -12978,6 +13716,8 @@ export const en = {
       done: 'Done',
       progress: (step: number, of: number) => `Step ${step} of ${of}`,
       setUp: 'Set up',
+      tryAgain: 'Try again',
+      didNotSave: (why: string) => `That didn’t work. ${why} Try again, or skip this step.`,
     },
 
     // src/renderer/src/components/setup/steps/welcome.tsx
@@ -12993,7 +13733,11 @@ export const en = {
       sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
       couldNotApply: (why: string) => `BuildDog couldn’t set up your agents. ${why}`,
       couldNotRead: (why: string) => `BuildDog couldn’t read your agents’ setup. ${why}`,
-      tryAgain: 'Try again',
+      reading: 'Loading your agents’ setup…',
+      ownLine:
+        'BuildDog keeps its own copy, and your files stay as they are. You sign in to each agent once more. It can sync across your machines.',
+      existingLine:
+        'Uses the same files and sign-ins as your terminal, so a change in one shows in the other. It doesn’t sync.',
     },
 
     // src/renderer/src/components/setup/steps/agents.tsx
@@ -13013,36 +13757,35 @@ export const en = {
       notInstalled: 'Not installed',
       checking: 'Checking if it’s installed…',
       couldNotCheck: 'Couldn’t check if it’s installed',
-      installing: 'Installing…',
-      installingName: (name: string) => `Installing ${name}`,
-      didNotInstall: 'The install didn’t finish',
-      install: 'Install',
-      installName: (name: string) => `Install ${name}`,
+      keepsGoing: 'You can go on to the next step. The install keeps going.',
+      signInNext: (version: string | null) =>
+        version
+          ? `Version ${version} is installed. You sign in on the next step.`
+          : 'Installed. You sign in on the next step.',
       default: 'Default',
       makeDefault: 'Make default',
       makeNameDefault: (name: string) => `Make ${name} the default`,
       showMore: (count: number) => `Show ${count} more`,
       noneInstalled: 'A chat needs at least one agent. Install one here, or later from Settings.',
-      noInstaller: (name: string) => `BuildDog can’t install ${name} on this computer.`,
-      methodUnavailable: (name: string, method: string, reason: string | null) =>
-        reason
-          ? `Couldn’t install ${name} with ${method}, because ${reason}.`
-          : `Couldn’t install ${name} with ${method} on this computer.`,
-      installFailed: (name: string, reason: string | null) =>
-        reason ? `Couldn’t install ${name}: ${reason}` : `Couldn’t install ${name}.`,
     },
 
     // src/renderer/src/components/setup/steps/signIn.tsx
     signIn: {
-      headline: ['Sign in to', 'your agents'],
-      sentence: '',
+      headline: ['Sign in to', 'your agents.'],
+      sentence: 'An agent answers once you’re signed in to its account. Your browser opens for each one.',
       signIn: 'Sign in',
       signInName: (name: string) => `Sign in to ${name}`,
+      signedIn: 'You’re signed in',
       startingSignIn: 'Starting the sign-in.',
       typeCode: 'Type this code on the page that opened in your browser:',
       finishInBrowser: 'Finish signing in on the page that opened in your browser.',
       pasteCode: 'Paste the code that the page shows, then press Return.',
       codeFromPage: 'The code from the page',
+      checkingCode: 'Checking the code…',
+      cancel: 'Cancel',
+      couldNotRead: (message: string) => `BuildDog couldn’t check which agents are signed in. ${message}`,
+      tryAgain: 'Try again',
+      reading: 'Checking which agents are signed in…',
       openPage: 'Open the page',
       signInFailed: (message: string) => `Sign-in didn’t finish. ${message}`,
     },
@@ -13087,6 +13830,8 @@ export const en = {
       remove: 'Remove',
       found: 'Folders where you already use an agent',
       foundLooking: 'Your agents keep their chats by folder. We are looking through them now.',
+      foundFailed: (message: string) =>
+        `Couldn’t look for folders where you already use an agent. ${message} You can still add a folder yourself.`,
       foundCount: (count: number) =>
         count === 1
           ? 'Your agents keep their chats by folder, so we can see one of them.'
@@ -13106,7 +13851,7 @@ export const en = {
       name: 'Clone a repository',
       // A provider's row, in the order its states come.
       giteaName: 'Gitea, Forgejo and Codeberg',
-      checking: 'Checking if its command-line tool is installed.',
+      checking: 'Checking if its command-line tool is installed…',
       needsTool: (provider: string) => `It needs ${provider}’s command-line tool. We install it for you.`,
       needsTea: 'It needs the tea command-line tool. We install it for you.',
       setUp: 'Set up',
@@ -13127,13 +13872,14 @@ export const en = {
       typeCode: 'Type this code on the page that opened in your browser:',
       finishInBrowser: 'Finish signing in on the page that opened in your browser.',
       openPage: 'Open the page',
+      cancel: 'Cancel',
       signInFailed: (message: string) => `Sign-in didn’t finish. ${message}`,
       signedInAs: (login: string) => `Signed in as ${login}`,
       // The repositories.
       search: (count: number) => (count > 0 ? `Search your ${count} repositories` : 'Search your repositories'),
-      loading: 'Loading your repositories.',
+      loading: 'Loading your repositories…',
       noRepositories: 'This account has no repositories yet.',
-      noMatch: 'No repository has that name.',
+      noMatch: 'No repositories match',
       updatedToday: 'Updated today',
       updatedYesterday: 'Updated yesterday',
       updatedOn: (weekday: string) => `Updated on ${weekday}`,
@@ -13141,9 +13887,14 @@ export const en = {
       updatedIn: (when: string) => `Updated in ${when}`,
       cloneInto: 'We clone them into',
       chooseFolder: 'Choose the folder that repositories are cloned into',
+      cloneFailedTitle: (repository: string) => `Couldn’t clone ${repository}`,
       cloned: 'Cloned',
       alreadyHere: 'Already here, so we didn’t clone it again',
       waiting: 'Waiting for its turn',
+      someNotCloned: (count: number) =>
+        count === 1
+          ? 'One repository wasn’t cloned. Press Done to try it again, or untick it.'
+          : `${count} repositories weren’t cloned. Press Done to try them again, or untick them.`,
       // What the main process says back.
       service: {
         notInstalled: (tool: string) => `${tool} isn’t installed on this computer.`,
@@ -13165,7 +13916,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/chats.tsx
     chats: {
       headline: ['Bring your', 'chats along.'],
-      sentence: 'Import your conversations into BuildDog.',
+      sentence: 'Bring in the chats you’ve had with your agents. The originals stay where they are.',
     },
 
     // src/renderer/src/components/setup/steps/pack.tsx
@@ -13191,7 +13942,8 @@ export const en = {
       turnOn: 'Turn on',
       didNotStart: 'Remote access didn’t start',
       tryAgain: 'Try again',
-      looking: 'Looking for your computers',
+      couldNotLook: 'Couldn’t look for your computers',
+      looking: 'Looking for your computers…',
       lookingSentence: 'Asking Tailscale which machines are on your network.',
       noneYet: 'No other computers are on your network yet',
       noneYetSentence: 'Sign in to Tailscale on another computer, and it shows up here.',
@@ -13207,6 +13959,7 @@ export const en = {
       asleep: 'Asleep',
       connected: 'Connected',
       fromConfig: 'From your SSH config',
+      add: 'Add',
       byHand: 'Or add a machine by hand, as user@host',
       byHandLabel: 'Add a machine by its SSH address',
       note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
@@ -13227,7 +13980,10 @@ export const en = {
       couldNotCopy: 'Couldn’t copy the link.',
       off: 'Your phone needs remote access, which is turned off.',
       turnOn: 'Turn it on',
+      looking: 'Checking if your phone can reach this computer…',
+      makingCode: 'Making a code for your phone…',
       noTailscale: 'Your phone reaches this computer through Tailscale, which isn’t running here.',
+      noTailscaleNext: 'Open Tailscale and sign in, or get it first. This page will continue on its own.',
       notListening: 'Remote access is on, but it couldn’t start.',
       tryAgain: 'Try again',
       paired: (name: string) => `${name} is paired with this computer.`,
@@ -13241,9 +13997,11 @@ export const en = {
       name: 'Extensions',
       summary: 'Add panels and tools to the app.',
       nothingYet: 'There are no extensions to add yet.',
-      reading: 'Loading extensions.',
+      reading: 'Loading extensions…',
       couldNotRead: (message: string) => `Couldn’t load extensions. ${message}`,
       couldNotInstall: (name: string, message: string) => `Couldn’t install ${name}. ${message}`,
+      installing: (name: string) => `Installing ${name}…`,
+      pressDoneAgain: 'Press Done to try again.',
       installed: 'Installed',
     },
 
@@ -13257,8 +14015,8 @@ export const en = {
       add: 'Add',
       added: 'Added',
       addName: (name: string) => `Add ${name}`,
-      noMatch: 'No plugin matches that.',
-      reading: 'Loading plugins.',
+      noMatch: 'No plugins match',
+      reading: 'Loading plugins…',
       couldNotRead: (message: string) => `Couldn’t load plugins. ${message}`,
       needsProject: 'Plugins belong to a project, so add a project first.',
       couldNotAdd: (name: string, message: string) => `Couldn’t add ${name}. ${message}`,
@@ -13267,10 +14025,16 @@ export const en = {
     // src/renderer/src/components/setup/steps/done.tsx
     done: {
       headline: ['Setup', 'complete.'],
-      sentence: '',
+      sentence: 'Next, tell an agent what to build.',
     },
   },
   shared: {
+    // src/shared/file-manager.ts
+    fileManager: {
+      finder: 'Finder',
+      explorer: 'Explorer',
+      yourFileManager: 'your file manager',
+    },
     // src/shared/policy/: the managed policy that IT deploys. The keys' words
     // are what the MDM templates and docs/managed-policy.md say about each key.
     policy: {
@@ -13941,7 +14705,7 @@ export const en = {
             ? `${organization} doesn’t allow the extension "${id}" on this machine.`
             : `Your organisation doesn’t allow the extension "${id}" on this machine.`,
         extensionWaitsForYourApproval: (id: string) =>
-          `Extension "${id}" needs your approval. Approve it in Settings → Extensions to turn it on.`,
+          `Extension "${id}" needs your approval. Approve it in Settings › Extensions to turn it on.`,
       },
     },
     // src/shared/scheduled-agents.ts
@@ -13958,7 +14722,7 @@ export const en = {
       aScheduledAgentsTagIs: (max: unknown) => `A scheduled agent's tag can be up to ${max} characters.`,
       needsAPrompt: 'A scheduled agent needs a prompt.',
       needsAProjectFolder: 'A scheduled agent needs a project folder to run in.',
-      needsAnAgentCli: 'Choose an agent CLI for this scheduled agent.',
+      needsAnAgentCli: 'Choose which agent runs this schedule.',
       scheduledAgent: 'Scheduled agent',
       once: (when: string) => `Once, ${when}`,
     },
@@ -14233,6 +14997,10 @@ export const en = {
     },
   },
   store: {
+    // src/renderer/src/store/usageLimitResumeStore.ts
+    usageLimitResumeStore: {
+      couldNotChange: 'Couldn’t change when this resumes',
+    },
     // src/renderer/src/store/slices/workspacesSlice.ts
     workspacesSlice: {
       wasNotChanged: (name: unknown) => `“${name}” wasn’t changed`,
@@ -14898,7 +15666,7 @@ export const en = {
     // src/server/speech/speech-service.ts and studio-speech.ts: why dictation did not turn a recording into text.
     speech: {
       noProvider:
-        'Dictation needs a speech engine, and this machine doesn’t have one. Install an extension that adds one in Settings, under Extensions.',
+        'Dictation needs a speech engine, and this machine doesn’t have one. Install an extension that adds one in Settings › Extensions.',
       severalProvidersNoneChosen: 'This machine has more than one speech engine. Choose one for dictation in Settings.',
       chosenProviderIsGone:
         'The speech engine you chose for dictation was removed or turned off. Turn it back on, or choose another one in Settings.',
@@ -14988,7 +15756,7 @@ export const en = {
     tailnetMesh: {
       notPaired: 'That machine isn’t paired with this one.',
       thatIsNotAPairing:
-        "That isn't a pairing link. Copy the whole link from the other machine's Settings → Remote access.",
+        'That isn’t a pairing link. Copy the whole link from the other machine’s Settings › Remote access.',
       thisMachineHasNoName: 'This machine needs a name before it can pair. Give it one and try again.',
       declinedTheRequest: (machineName: unknown) => `${machineName} declined the request.`,
       theRequestLapsedBeforeAnyone: 'Nobody answered the request in time.',
@@ -15113,7 +15881,7 @@ export const en = {
       approvesWhatItAsks: 'Approves everything that the agent asks.',
       cliDefault: 'Agent default',
       variablesCannotBeOpened: (name: string) =>
-        `BuildDog can’t open the variables saved for ${name} on this computer. Open Settings, then Agents, and enter them again.`,
+        `BuildDog can’t open the variables saved for ${name} on this computer. Enter them again in Settings › Agents.`,
       nothingToSealWith:
         'This computer has no secure storage that BuildDog can use, so it can’t keep variables for an agent.',
       nameIsNeeded: 'Give the agent a name.',
@@ -15121,7 +15889,8 @@ export const en = {
       nameIsTaken: (name: string) => `There is already an agent called ${name}. Choose another name.`,
       commandIsNeeded: 'Enter the command that starts the agent.',
       commandIsTooLong: 'The command is too long.',
-      commandIsNotAFullPath: 'Enter the program’s full path, or its name alone when it is on your PATH.',
+      commandIsNotAFullPath:
+        'Enter the program’s full path, or its name alone if you can start it from a terminal by that name.',
       hasACharacterThatCannotBeUsed: 'The command, an argument or a variable has a character that can’t be used.',
       variableIsNotAllowed: (name: string) =>
         `${name} can’t be set for an agent. Use letters, digits and underscores, and none of the names that decide which programs run.`,
@@ -15366,7 +16135,7 @@ export const en = {
       sharedDataDir:
         'This server shares the desktop app’s data folder, so it runs no extensions. The ones in that folder run in the desktop app.',
       noWindowToReport:
-        'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed in Settings, Extensions.',
+        'This BuildDog server has no window of its own, so it keeps no registry that a window reports. The extensions that it runs are listed in Settings › Extensions.',
       // src/server/extensions/server-modules.ts: why `extension.list` reports a module off, on a server with no window.
       switchedOffHere: (id: string) => `Extension "${id}" is switched off on this BuildDog.`,
       // src/main/automation/automation-tools.ts: why `extension.list` and `extension.status` cannot answer yet,
@@ -15722,7 +16491,7 @@ export const en = {
             `BuildDog blocked ${key} ${version}: ${reason}`,
           wasRefused: (key: unknown, mismatch: unknown) => `BuildDog didn’t accept ${key}: ${mismatch}`,
           isAlreadyInstalledUpdateIt: (key: unknown) =>
-            `${key} is already installed. Update it (builddog-extension update ${key}). To install it again, first remove it in BuildDog's Settings > Extensions.`,
+            `${key} is already installed. Update it (builddog-extension update ${key}). To install it again, first remove it in BuildDog's Settings › Extensions.`,
           thisMachinesGitCredentialsCannot: (url: unknown, why: unknown) =>
             `Git on this machine can't read ${url}: ${why} Sign git in to that host, or check that the repository exists.`,
           buildDogCouldNotReadThe: (url: unknown, why: unknown) =>
@@ -15740,7 +16509,7 @@ export const en = {
           changedSinceItWasHeld: (catalogue: unknown, key: unknown, version: unknown) =>
             `${catalogue} changed ${key} ${version} while it waited for your review. Look at it again before you install it.`,
           waitsForYourReview: (name: unknown, version: unknown) => `${name} ${version} waits for your review`,
-          reviewItInSettingsExtensions: (why: unknown) => `${why} Review it in Settings → Extensions.`,
+          reviewItInSettingsExtensions: (why: unknown) => `${why} Review it in Settings › Extensions.`,
           buildDogsKillListSwitchedThis: 'BuildDog blocked this version.',
           itWasNotInstalledFrom: 'It wasn’t installed from a catalogue. Install it again to update it.',
           itWaitsForThePersons: 'It’s waiting for approval in BuildDog’s window. Update it there.',
@@ -16138,7 +16907,7 @@ export const en = {
         noLongerOffers2: (title: unknown, wireName: unknown) => `${title} no longer offers ${wireName}.`,
         isNotRunningStartIt: (title: unknown, wireName: unknown) =>
           `${title} is not running. Start it to use ${wireName}.`,
-        isBusyRetryShortly: (name: unknown) => `${name} is busy; retry shortly.`,
+        isBusyRetryShortly: (name: unknown) => `${name} is busy. Try again shortly.`,
         buildDogIsShuttingDown: 'BuildDog is shutting down.',
         hasNotBeenOpenedTo: (title: unknown, wireName: unknown) =>
           `${title} isn't available to this chat, so ${wireName} can't be used here.`,
@@ -16288,7 +17057,7 @@ export const en = {
         gaveAgentsTools: (clientName: string, tools: number) =>
           `${clientName} gave agents ${tools === 1 ? 'a tool' : `${tools} tools`}`,
         agentsCanNowCallIts: (title: unknown) =>
-          `Agents can now use its ${title} tools. See them, or revoke the app, in Settings → Local apps.`,
+          `Agents can now use its ${title} tools. See them, or revoke the app, in Settings › Local apps.`,
         noChatOn: (chatId: unknown, where: unknown) => `No chat "${chatId}" on ${where}.`,
         theSubAgentHasNo: 'The sub-agent’s folder is no longer on this machine.',
         theSubAgentDidNot: 'The sub-agent didn’t accept the task.',
@@ -16913,7 +17682,7 @@ export const en = {
       startedWithoutWeb: (dataDir: string, pid: number, command: string) =>
         `The BuildDog server running on ${dataDir} (pid ${pid}) was started without --web, and studio-server ${command} asks the server's web listener. Stop it and start it again with: studio-server serve --web`,
       desktopHasItOpenWithoutWeb: (dataDir: string, command: string) =>
-        `BuildDog's desktop app has ${dataDir} open without a web listener, and studio-server ${command} asks the server's web listener.${command === 'mcp-token' ? ' Make the token in the app, in Settings > MCPs.' : ''}`,
+        `BuildDog's desktop app has ${dataDir} open without a web listener, and studio-server ${command} asks the server's web listener.${command === 'mcp-token' ? ' Make the token in the app, in Settings › MCPs.' : ''}`,
       noServerIsRunningOn: (dataDir: string, command: string) =>
         `No BuildDog server is running on ${dataDir}, and studio-server ${command} asks the server's web listener. Start one with: studio-server serve --web`,
       noBuildDogServerWithIts: (dataDir: unknown) =>
@@ -16960,7 +17729,7 @@ export const en = {
         server running on the data directory over its loopback HTTP endpoint, and
         print the client's configuration with the token in it. It asks the server's
         web listener, so the server must run with --web. The token is shown this
-        once; revoke it in Settings > MCPs, from a desktop window or a web tab.
+        once; revoke it in Settings › MCPs, from a desktop window or a web tab.
       
       Usage: studio-server embed --workspace <id> --agent <id> [--frame-origin <url>]... [--ttl-hours <n>]
              studio-server embed --list
@@ -17004,7 +17773,7 @@ export const en = {
     // src/server/triage.ts
     triage: {
       couldNotStart: (agent: string, message: string) =>
-        `Could not start ${agent}: ${message}. Is it installed and on PATH? Run triage --print to get the prompt and paste it into the agent yourself.`,
+        `Couldn’t start ${agent}: ${message}. Is it installed and on PATH? Run triage --print to get the prompt and paste it into the agent yourself.`,
     },
     platform: {
       // src/server/platform/secret-cipher.ts
@@ -17068,7 +17837,7 @@ export const en = {
       stopped: 'BuildDog server stopped',
       restarting: "Restarting it. Chats can't run until it's back.",
       didNotRestart: "It couldn't restart on its own. Chats can't run until it does.",
-      retry: 'Retry',
+      retry: 'Try again',
       openLog: 'Open log',
     },
     // src/renderer/src/components/studioServer/studioServerWords.ts
@@ -17144,7 +17913,7 @@ export const en = {
       recent: 'Recent',
       provider: 'Provider',
       search: (ariaLabel: unknown) => `Search ${ariaLabel}`,
-      searchModels: 'Search models…',
+      searchModels: 'Search models',
       contextWindow: 'Context window',
       reasoning: 'Reasoning',
       unstar: 'Unstar',
@@ -17152,18 +17921,19 @@ export const en = {
       agentRuntime: (runtimeLabel: unknown) => `Agent runtime: ${runtimeLabel}`,
       options: (ariaLabel: unknown) => `${ariaLabel} options`,
       reasoningFor: (ariaLabel: unknown) => `Reasoning for ${ariaLabel}`,
-      noModelsMatch: 'No models match.',
+      noModelsMatch: 'No models match',
       noModelsHereYet: 'No models here yet.',
       viaClaudeCode: (label: string) => `${label} · via Claude Code`,
       onClaudeCode: (label: string) => `${label} · Claude Code`,
       notListed: 'Not listed',
-      ctrl: 'Ctrl+',
+      itsDefault: 'Its default model',
     },
     // src/renderer/src/components/ui/CodeBlock.tsx
     codeBlock: {
       code: (languageName: unknown, filename: unknown) => `${languageName} code, ${filename}`,
       code2: (languageName: unknown) => `${languageName} code`,
       codeActions: 'Code actions',
+      drawing: 'Drawing the diagram…',
       pasteIntoTerminal: 'Paste into terminal',
       wrapLines: 'Wrap lines',
       showSource: 'Show source',
@@ -17197,21 +17967,21 @@ export const en = {
       openFile: 'Open file…',
       searchProjectContents: 'Search project contents',
       openSettings: 'Open settings',
-      openRemoteConnections: 'Open remote connections',
-      gitManageWorktrees: 'Git: Manage Worktrees',
+      openRemoteConnections: 'Open remote access',
+      gitManageWorktrees: 'Git: Manage worktrees',
       openTheGitPanel: 'Open the Git panel',
       newAgent: 'New agent…',
       startAnAgentWithAttached: (skillName: unknown) => `Start an agent with ${skillName} attached`,
       useIn: (skillName: unknown) => `Use ${skillName} in…`,
       actions: 'Actions',
-      recentConversations: 'Recent conversations',
+      recentConversations: 'Recent chats',
       commandPalette2: 'Command palette',
       searchIn: 'Search in',
       searchResults: 'Search results',
       working: 'Working',
-      searching: 'Searching',
+      searching: 'Searching…',
       groupLabels: {
-        agents: 'Conversations',
+        agents: 'Chats',
         skills: 'Skills',
         extensions: 'Plugins',
         commands: 'Commands',
@@ -17222,28 +17992,31 @@ export const en = {
       scopeLabels: {
         all: 'All',
         skills: 'Skills',
-        conversations: 'Conversations',
+        conversations: 'Chats',
         files: 'Files',
         text: 'Text',
         actions: 'Actions',
       },
       scopePlaceholders: {
-        all: 'Search chats, skills, plugins, files, text, actions…',
-        skills: 'Filter installed skills…',
-        conversations: 'Search chats by title, folder or what was said…',
-        files: 'Search file names…',
-        text: 'Search text in files…',
-        actions: 'Search commands and actions…',
+        all: 'Search chats, skills, plugins, files, text, actions',
+        skills: 'Search installed skills',
+        conversations: 'Search chats by title, folder or what was said',
+        files: 'Search file names',
+        text: 'Search text in files',
+        actions: 'Search commands and actions',
       },
       scopeInputLabels: {
         all: 'Search chats, skills, plugins, files, text in files, and actions',
-        skills: 'Filter installed skills for this agent CLI',
+        skills: 'Filter this agent’s installed skills',
         conversations: 'Search chats by title, folder or what was said in them',
         files: 'Search file names',
         text: 'Search text in files',
         actions: 'Search commands and actions',
       },
-      noResults: 'No results',
+      typeToSearch: 'Type to start searching.',
+      nothingMatches: (query: string) => `Nothing matches “${query}”`,
+      startAChatWith: (query: string) => `Start a chat with “${query}”`,
+      searchEverywhere: 'Search everything instead',
       builtIn: 'Built in',
       installed: 'Installed',
     },
@@ -17274,7 +18047,7 @@ export const en = {
     fileTree: {
       collapseFolder: 'Collapse folder',
       expandFolder: 'Expand folder',
-      loadingFolder: 'Loading folder',
+      loadingFolder: 'Loading folder…',
       in: (fileName: unknown, toLowerCase: unknown, directory: unknown) =>
         `${fileName}, ${toLowerCase}, in ${directory}`,
       anAgentIsInHere: (verb: string, count: number) =>
@@ -17302,6 +18075,11 @@ export const en = {
     // src/renderer/src/components/ui/InlineNotice.tsx
     inlineNotice: {
       showDetails: 'Show details',
+    },
+    // src/renderer/src/components/ui/RetryButton.tsx
+    retryButton: {
+      tryAgain: 'Try again',
+      triesItself: 'BuildDog keeps trying, and shows it here as soon as it can.',
     },
     // src/renderer/src/components/ui/Modal.tsx
     modal: {
@@ -17340,6 +18118,9 @@ export const en = {
     skillPickerPopover: {
       install: 'Install',
       loadingSkills: 'Loading skills…',
+      commands: 'Commands',
+      browseSkills: (count: number) =>
+        count === 1 ? 'Browse one skill to install' : `Browse ${count} skills to install`,
       unableToInstallTheSkill: 'Couldn’t install the skill.',
       useASkill: 'Use a skill',
       thisAgentDoesNotRead: 'This agent can’t use workspace skills.',
@@ -17499,7 +18280,7 @@ export const en = {
       availabilityUnknownBecause: (reason: string) => `Couldn’t check if this is available: ${reason}`,
       checking: 'Checking…',
       ready: 'Ready',
-      notInstalledNoOnPATH: (binary: unknown) => `Not installed. Couldn’t find ${binary} on PATH`,
+      notInstalledNoOnPATH: (binary: unknown) => `Not installed. Couldn’t find ${binary}`,
       availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
       availabilityUnknownTheCheckDid2: (binary: unknown) => `Couldn’t check if ${binary} is available`,
     },
@@ -17556,7 +18337,7 @@ export const en = {
     },
     // src/renderer/src/components/ui/SuspenseFallback.tsx
     suspenseFallback: {
-      loading: 'Loading',
+      loading: 'Loading…',
     },
     // src/renderer/src/components/ui/WorkspacePanel.tsx
     workspacePanel: {
@@ -17588,13 +18369,14 @@ export const en = {
       noUsageInThisPeriod: 'No usage in this period',
       noAgentSessionsOnThis: 'No agent sessions on this machine yet',
       pickALongerPeriodTo: 'Pick a longer period to see earlier sessions.',
+      show90Days: 'Show 90 days',
       usageAppearsOnceClaudeCode:
         'When Claude Code, Codex, OpenCode, Gemini or Grok Build runs on this machine, its usage will show here.',
       overview: 'Overview',
       byAgent: 'By agent',
       aPIEstimate: 'API estimate',
       machines: 'Machines',
-      askingYourOtherMachines: 'Checking your other machines',
+      askingYourOtherMachines: 'Checking your other machines…',
       usageByMachine: 'Usage by machine',
       share: 'Share',
       sessions: 'Sessions',
@@ -17642,7 +18424,7 @@ export const en = {
       ultrafastSpeed: 'Ultrafast',
       offlineFiguresFrom: (at: string | null) => (at === null ? 'Offline' : `Offline, figures from ${at}`),
       thisMachine: 'This machine',
-      readingItsLogs: 'Reading its logs…',
+      readingItsLogs: 'Loading its logs…',
       upToDate: 'Up to date',
       logsRead: (scannedAt: unknown) => `Logs read ${scannedAt}`,
       asking: 'Asking…',
@@ -17788,6 +18570,7 @@ export const en = {
       error: 'Error',
       warning: 'Warning',
       info: 'Info',
+      openChat: 'Open chat',
       openTheLog: 'Open the log',
       copiedExtension: (name: string) => `Extension: ${name}`,
       copiedChat: (name: string) => `Chat: ${name}`,
@@ -17803,6 +18586,7 @@ export const en = {
       sourceExtension: 'Extension',
       sourceTerminal: 'Terminal',
       sourceUpdates: 'Updates',
+      sourceSettings: 'Settings',
       sourceChats: 'Chats',
     },
     // src/renderer/src/utils/notificationActions.ts
@@ -17883,8 +18667,8 @@ export const en = {
         `Its worktree ${name} is kept: ${reason}.${
           changes
             ? pooled
-              ? ' Commit or discard them in Settings ▸ Worktrees.'
-              : ' Commit or discard them, then remove it in Settings ▸ Worktrees.'
+              ? ' Commit or discard them in Settings › Worktrees.'
+              : ' Commit or discard them, then remove it in Settings › Worktrees.'
             : ''
         }`,
       worktreeIsRemoved: (name: string, pooled: boolean, branch: string | null, unpushedCommits: number | null) =>
@@ -17937,7 +18721,7 @@ export const en = {
       didNotGetYourFirst: (who: unknown) => `${who} didn’t get your first message`,
       copyMessageGetsItBack: (reasonSentence: unknown) => `${reasonSentence} Choose Copy message to get it back.`,
       yourMessageIsKeptInItsChat: 'Your message is kept in its chat, ready to copy.',
-      yourMessageIsKeptInTheLog: 'Your message is kept in the log in Settings ▸ Advanced, ready to copy.',
+      yourMessageIsKeptInTheLog: 'Your message is kept in the log in Settings › Advanced, ready to copy.',
       exitedBeforeItWasReady: (cliName: unknown) => `${cliName} closed before it was ready. Nothing was typed.`,
       didntShowItsMessageBox: (cliName: unknown) =>
         `${cliName} didn't show its message box in time. Nothing was typed.`,
@@ -17988,6 +18772,25 @@ export const en = {
         warning: 'Warning',
         caution: 'Caution',
       },
+    },
+    // src/renderer/src/utils/plainError.ts
+    plainError: {
+      certificate:
+        'This computer doesn’t trust the site’s certificate. A company network, a VPN or a security app can cause this.',
+      notFoundOnline: 'Couldn’t find the server. Check your internet connection and the address.',
+      offline: 'Couldn’t get online. Check your internet connection.',
+      unreachable: 'Couldn’t reach that machine. Check that it’s on and connected to the network.',
+      refused: 'Nothing answered there. It may be turned off or still starting.',
+      tookTooLong: 'It took too long to answer.',
+      dropped: 'The connection was cut off before it finished.',
+      signIn: 'The sign-in was refused. Sign in again, then try once more.',
+      notAllowed: 'BuildDog isn’t allowed to open that file or folder. Check its permissions.',
+      diskFull: 'The disk is full. Free up some space.',
+      portTaken: 'Another program is already using that port.',
+      missingFile: 'A file or folder it needs isn’t there.',
+      inUse: 'Another program is using that file.',
+      missingProgram: (name: string) => `BuildDog can’t find ${name}. Check that it’s installed.`,
+      unknown: 'Something went wrong.',
     },
     // src/renderer/src/utils/relativeTime.ts
     relativeTime: {
@@ -18083,6 +18886,9 @@ export const en = {
       showHiddenFolders: 'Show hidden folders',
       cancel: 'Cancel',
       chooseThisFolder: 'Choose this folder',
+      loadingFolders: 'Loading folders…',
+      upTo: (folder: string) => `Up to ${folder}`,
+      tryAgain: 'Try again',
     },
     // src/renderer/src/web/webBuildWatch.ts
     webBuildWatch: {
@@ -18094,20 +18900,24 @@ export const en = {
     webUploads: {
       couldNotBeUploadedNoAnswer: (name: string) => `Couldn’t upload ${name || 'that file'}. BuildDog didn’t answer.`,
       couldNotBeUploaded: (name: string) => `Couldn’t upload ${name || 'that file'}.`,
+      attachItAgain: (name: string) => `This tab can’t read ${name} any more. Remove it, then attach it again.`,
     },
     pair: {
       // src/renderer/src/web/pair/pairPage.ts
       pairPage: {
-        waitingForBuildDogToLet: 'Waiting for BuildDog to let this browser in…',
+        waitingForBuildDogToLet: 'Waiting for the code…',
+        typeThisCode: 'Type this code in BuildDog, and this page opens it.',
+        askAndTypeTheCode: 'Ask here, then type the code you get in a browser that is already paired.',
+        cannotReachTryingAgain: 'Can’t reach BuildDog. Trying again…',
+        timeLeft: (minutes: number, seconds: number) => `${minutes}:${String(seconds).padStart(2, '0')} left`,
         pairedOpeningBuildDog: 'Paired. Opening BuildDog…',
-        buildDogDeclinedThisBrowser: 'BuildDog declined this browser.',
-        theRequestExpiredAskAgain: 'The request expired. Ask again.',
-        buildDogDidNotTakeThe: 'BuildDog didn’t accept the request.',
-        buildDogCouldNotBeReached: 'This browser couldn’t reach BuildDog.',
-        thisBrowserIsNotPaired: 'This browser is not paired with BuildDog yet.',
+        buildDogDeclinedThisBrowser: 'This browser was turned down. You can ask again.',
+        theRequestExpiredAskAgain: 'The code ran out of time. Ask again.',
+        buildDogDidNotTakeThe: 'BuildDog didn’t accept the request. Try again.',
+        buildDogCouldNotBeReached: 'Can’t reach BuildDog. Check that it’s still running, then ask again.',
         pairingThisBrowser: 'Pairing this browser…',
-        thisPairingLinkWasUsed: 'This pairing link was used or has expired.',
-        buildDogCouldNotBeReached2: 'This browser couldn’t reach BuildDog. Check that it’s still running.',
+        thisPairingLinkWasUsed: 'This pairing link was used already, or ran out of time. Ask for a code instead.',
+        buildDogCouldNotBeReached2: 'Can’t reach BuildDog. Check that it’s still running, then open the link again.',
       },
     },
     // src/renderer/src/web/unsupported.ts
@@ -18122,18 +18932,25 @@ export const en = {
       requestsWaiting: (count: number) => `${count} waiting`,
       machines: (count: number) => (count === 1 ? '1 machine' : `${count} machines`),
       pairRequests: (requestCount: unknown) => `${requestCount} pair requests`,
-      // The Sessions row's meta: what runs, and apart from it what failed.
-      sessionsMeta: (running: number, failed: number) =>
-        [running > 0 ? `${running} running` : null, failed > 0 ? `${failed} failed` : null].filter(Boolean).join(' · '),
-      // The avatar badge's accessible name, counting the same rows.
-      sessionsBadge: (running: number, failed: number) =>
+      // The Sessions row's meta: what wants the person, then what works, then what only waits.
+      sessionsMeta: ({ needsYou, failed, working, idle }: Record<'needsYou' | 'failed' | 'working' | 'idle', number>) =>
         [
-          running > 0 ? (running === 1 ? '1 session running' : `${running} sessions running`) : null,
+          needsYou > 0 ? (needsYou === 1 ? '1 needs you' : `${needsYou} need you`) : null,
+          failed > 0 ? `${failed} failed` : null,
+          working > 0 ? `${working} working` : null,
+          idle > 0 ? `${idle} idle` : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      // The avatar badge's accessible name: only what wants the person is counted there.
+      sessionsBadge: (needsYou: number, failed: number) =>
+        [
+          needsYou > 0 ? (needsYou === 1 ? '1 session needs you' : `${needsYou} sessions need you`) : null,
           failed > 0 ? (failed === 1 ? '1 session failed' : `${failed} sessions failed`) : null,
         ]
           .filter(Boolean)
           .join(', '),
-      leftBehind: (count: number) => `${count} left behind`,
+      leftBehind: (count: number) => `${count} still running`,
       playingSound: (count: number) => (count === 1 ? '1 playing sound' : `${count} playing sound`),
     },
     agentComposer: {
@@ -18177,20 +18994,30 @@ export const en = {
       knowledgeBaseMenu: {
         knowledgeBase: 'Knowledge base',
         kinds: { folder: 'Folder', repository: 'GitHub repository', mcp: 'MCP server' },
+        kindsWhat: {
+          folder: 'Notes or documents in a folder',
+          repository: 'Files in a repository',
+          mcp: 'Notes or a wiki a server can read',
+        },
         dontUse: "Don't use a knowledge base",
         recent: 'Recent',
         chooseFolder: 'Choose a folder…',
         couldNotListFolder: (machine: string) => `${machine} couldn’t list the folders here.`,
         repositoryPlaceholder: 'owner/name or a GitHub link',
         yourRepositories: 'Your repositories',
-        readingRepositories: 'Reading your repositories…',
-        findServer: 'Find a server',
+        readingRepositories: 'Loading your repositories…',
+        findServer: 'Search servers',
         installed: 'Installed',
         noServers: (machine: string) => `No MCP servers are installed on ${machine}.`,
         addServer: 'Add an MCP server…',
         couldNotSet: "Couldn't set the knowledge base",
         chipLabel: (location: string) => `Knowledge base: ${location}`,
         thisComputer: 'this computer',
+      },
+      // src/renderer/src/components/workspace/agentComposer/ContainerSetupLines.tsx
+      containerSetupLines: {
+        tryAgain: 'Try again',
+        withoutAContainer: 'Start without a container',
       },
       // src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx and ContainerChip.tsx
       containerMenu: {
@@ -18309,7 +19136,7 @@ export const en = {
       newChatMachines: {
         isOffline: (machine: unknown) => `${machine} is offline.`,
         refusedThisComputer: (machine: unknown) =>
-          `${machine} didn’t accept this computer. Set it up again in Settings ▸ Machines.`,
+          `${machine} didn’t accept this computer. Set it up again in Settings › Machines.`,
         noCopyOn: (project: unknown, machine: unknown) => `No copy of ${project} on ${machine}.`,
         typeTheFullPath: (machine: unknown, example: unknown) =>
           `Type the folder's full path on ${machine}, such as ${example}.`,
@@ -18344,11 +19171,11 @@ export const en = {
           "This window can't start a chat there. Start it from the main window, or pick a terminal agent.",
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
-        orStartWithoutAProject: 'or start without a project',
+        orStartWithoutAProject: 'or without a project',
         cancel: 'Cancel',
         whatShouldYourExtensionDo: 'What should your extension do?',
-        noAgentCLIOnThis: 'No agent CLI on this machine can run as a chat.',
-        noAgentCLIIsInstalled: 'No agent CLI is installed on this machine.',
+        noAgentCLIOnThis: 'No agent on this machine can run as a chat.',
+        noAgentCLIIsInstalled: 'No agent is installed on this machine.',
         installOneThatCanRun: 'Install one that can run as a chat.',
         installOneToStartAn: 'Install one to start an agent here.',
         whatThisAgentShouldDo: 'What this agent should do',
@@ -18385,6 +19212,8 @@ export const en = {
         runOnThisPc: 'Run on This PC',
         runInWsl: (distro: string) => `Run in WSL: ${distro}`,
         couldNotAttachThatImage: 'Couldn’t attach that image.',
+        attachOnceItStarted: (machineName: string) =>
+          `This chat starts on ${machineName}. Start it first, then attach the file there.`,
         nameTheFolderWithLetters: 'Use letters or numbers in the folder name. The extension is named after it.',
         alreadyHasFilesInIt: (folderName: unknown) =>
           `${folderName} already has files in it. Choose an empty folder, or make a new one in the dialog.`,
@@ -18396,6 +19225,7 @@ export const en = {
         describeTheExtension: 'Describe the extension…',
         describeTheTaskItRuns: 'Describe the task. It runs in a terminal you can take over.',
         describeTheTask: 'Describe the task…',
+        runLaterOrOnRepeat: 'Run it later, or again and again',
         startsItAndKeepsNew: (launchInBackgroundLabel: unknown) =>
           `${launchInBackgroundLabel} starts it and keeps New chat open for the next one`,
         opensAShellInThis: 'Opens a shell in this folder',
@@ -18442,9 +19272,9 @@ export const en = {
         openIt: 'Open it',
         cancel: 'Cancel',
         project: 'Project',
-        findAProject: 'Find a project',
+        findAProject: 'Search projects',
         searchProjects2: 'Search projects',
-        noMatchingProjects: 'No matching projects.',
+        noMatchingProjects: 'No projects match',
         noProjectsYet: 'No projects yet.',
         openAFolder: 'Open a folder…',
         newProject: 'New project',
@@ -18454,24 +19284,34 @@ export const en = {
         chooseAFolder: 'Choose a folder',
         parentFolder: '/path/to/folder',
       },
+      // src/renderer/src/components/workspace/agentComposer/cloneToast.ts
+      cloneToast: {
+        cloning: (name: string) => `Cloning ${name}`,
+        cloned: (name: string) => `Cloned ${name}`,
+        couldNotClone: (name: string) => `Couldn’t clone ${name}`,
+        percent: (percent: number) => `${percent}%`,
+        cancel: 'Cancel',
+        tryAgain: 'Try again',
+        openIt: 'Open it',
+      },
       // src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx
       remoteProjectPicker: {
         projectOn: (machineName: unknown) => `Project on ${machineName}`,
-        searchProjects: 'Search projects…',
+        searchProjects: 'Search projects',
         searchProjectsOn: (machineName: unknown) => `Search projects on ${machineName}`,
         aFolderOn: (machineName: unknown) => `A folder on ${machineName}`,
         chooseAFolder: 'Choose a folder',
         chooseAProject: 'Choose a project',
         unavailable: 'Unavailable',
         loading: 'Loading…',
-        noMatchingProjects: 'No matching projects.',
+        noMatchingProjects: 'No projects match',
         noProjectsOpenThere: 'No projects open on that machine.',
         loadingProjects: 'Loading projects…',
         homeFolder: 'Home folder',
         loadingFolders: 'Loading folders…',
         cannotOpenThisFolder: 'Can’t open this folder.',
         noFoldersInHere: 'No folders in here.',
-        noMatchingFolders: 'No matching folders.',
+        noMatchingFolders: 'No folders match',
         onlyTheFirstFolders: (count: unknown) => `Only the first ${count} folders are listed.`,
       },
       schedule: {
@@ -18481,7 +19321,7 @@ export const en = {
           daily: 'Daily',
           weekly: 'Weekly',
           monthly: 'Monthly',
-          cron: 'Cron',
+          cron: 'Custom',
           noSuchDateSoIt: "That date doesn't exist, so this won't run",
           thatTimeHasPassed: 'That time has passed',
           schedule: 'Schedule',
@@ -18519,21 +19359,19 @@ export const en = {
         scheduleSlashPicker: {
           scheduleThisAgent: 'Schedule this agent',
           recent: 'Recent',
-          sayWhenEveryWeekdayAt: 'Say when — “every weekday at 9”, “sundays 9pm”, “every 2 hours”, or cron.',
-          sayWhenEveryWeekdayAt2: 'Say when — “every weekday at 9”, “daily at 9am and 1pm”, or cron.',
+          next: (when: string) => `next ${when}`,
+          sayWhenEveryWeekdayAt: 'Say when — “every weekday at 9”, “sundays 9pm” or “every 2 hours”.',
+          sayWhenEveryWeekdayAt2: 'Say when — “every weekday at 9” or “daily at 9am and 1pm”.',
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/ScheduledRuns.tsx
         scheduledRuns: {
           recentRuns: 'Recent runs',
           working: 'Working',
-          waitingOnYou: 'Waiting on you',
+          waitingOnYou: 'Needs you',
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/sendTime.ts
         sendTime: {
           in1Hour: 'In 1 hour',
-          in3Hours: 'In 3 hours',
-          in5Hours: 'In 5 hours',
-          tomorrow9AM: 'Tomorrow 9 AM',
           in30Minutes: 'In 30 minutes',
           thisEvening: 'This evening',
           tomorrowMorning: 'Tomorrow morning',
@@ -18619,9 +19457,9 @@ export const en = {
         browse: 'Browse',
         skillsAndMCPs: 'Skills and MCPs',
         show: 'Show',
-        searchTheMarketplace: 'Search the marketplace…',
-        searchMCPServers: 'Search MCP servers…',
-        searchSkills: 'Search skills…',
+        searchTheMarketplace: 'Search the marketplace',
+        searchMCPServers: 'Search MCP servers',
+        searchSkills: 'Search skills',
         searchTheMarketplace2: 'Search the marketplace',
         searchMCPServers2: 'Search MCP servers',
         searchSkills2: 'Search skills',
@@ -18641,9 +19479,11 @@ export const en = {
         nothingWasWrittenToThe: 'The server wasn’t added to this CLI’s settings.',
         unableToAddTheMCP: 'Couldn’t add the MCP server.',
         skillsMCPs: 'Skills & MCPs',
+        typeToSearch: 'Type to start searching.',
         nothingMatches: (query: unknown) => `Nothing matches “${query}”`,
         noMCPServersYet: 'No MCP servers yet',
-        noSkillsYet: 'No skills yet',
+        noSkillsYet: 'No skills yet.',
+        browseSkills: 'Browse skills to install',
         tools: (count: number) => (count === 1 ? '1 tool' : `${count} tools`),
         couldntInstall: 'Couldn’t install',
         couldntAdd: 'Couldn’t add',
@@ -18748,7 +19588,7 @@ export const en = {
     },
     // src/renderer/src/components/workspace/cliInstallRoute.tsx
     cliInstallRoute: {
-      installAnAgentCLI: 'Install an agent CLI',
+      installAnAgentCLI: 'Install an agent',
     },
     // src/renderer/src/components/workspace/ConversationPeekCard.tsx
     conversationPeekCard: {
@@ -18843,7 +19683,9 @@ export const en = {
             allSources: 'All sources',
             installed: 'Installed',
             dismiss: 'Dismiss',
-            thatDidNotComplete: 'Action failed. Try again.',
+            remove: 'Remove',
+            removing: 'Removing…',
+            thatDidNotComplete: 'That didn’t work',
             thatSourceWasNotAdded: 'Couldn’t add that source.',
             couldntReadYourSources: 'Couldn’t read your sources.',
             nothingChanged: 'Nothing changed. Try again, or add a source.',
@@ -18881,6 +19723,11 @@ export const en = {
             openOnGitHub: 'Open on GitHub',
             openInBrowser: 'Open in browser',
             removeSource: 'Remove source',
+            removing: 'Removing…',
+            removeSourceTitle: (name: string) => `Remove ${name}?`,
+            removeSourceBody:
+              'It leaves your list of sources. What you installed from it stays, but no longer gets updates from it.',
+            couldNotRemoveSource: (name: string) => `Couldn’t remove ${name}`,
             updateAvailable: 'An update is available. Sync to get it.',
             upToDate: 'This source is up to date.',
             syncing: 'Syncing…',
@@ -18923,6 +19770,7 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/cataloguePaging.ts
           cataloguePaging: {
             item: 'item',
+            typeToSearch: 'Type to start searching.',
             nothingMatches: (query: string) => `Nothing matches “${query}”`,
             noneHere: (noun: string) => `No ${noun}s here`,
             showingRange: (rangeStart: number, rangeEnd: number, total: number) =>
@@ -18947,22 +19795,30 @@ export const en = {
         plugins: {
           // src/renderer/src/components/workspace/globalSurface/extensions/plugins/PluginDetailPane.tsx
           pluginDetailPane: {
-            connect: 'Connect',
-            connecting: 'Connecting…',
-            connectAddsServers: (name: string) =>
-              `Connect adds ${name}'s MCP server to your chats in every project, without its skills.`,
-            connectedEverywhere: 'Your chats in every project can use this server.',
+            installPlugin: 'Install plugin',
+            installRest: 'Install the rest',
+            installAdds: (skills: number, servers: number) =>
+              `Adds ${[
+                ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'} to this project`] : []),
+                ...(servers > 0
+                  ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'} to your chats in every project`]
+                  : []),
+              ].join(' and ')}.`,
+            allInstalled: 'Everything in this plugin is installed.',
+            nothingToInstall: 'This plugin has nothing that BuildDog can install.',
+            installManyTitle: (name: string, skills: number) => `Install all ${skills} skills from ${name}?`,
+            installManyBody:
+              'Every agent in this project will know about all of them, which uses up some of what it can keep in mind. You can also install only the ones you want, from the list.',
+            couldNotInstall: (name: string) => `Couldn’t install ${name}`,
             couldnTRead: (name: unknown) => `Couldn't read ${name}`,
             itsComponentsCanTBe: "Can't show what's in it",
-            tryAgain: 'Try again',
             about: 'About',
             filter: (name: unknown) => `Filter ${name}`,
-            filterSkillsAndServers: 'Filter skills and servers',
+            filterSkillsAndServers: 'Search skills and servers',
             skills: 'Skills',
-            none: 'None',
-            noSkillsMatch: 'No skills match.',
+            noSkillsMatch: 'No skills match',
             mCPServers: 'MCP servers',
-            noServersMatch: 'No servers match.',
+            noServersMatch: 'No servers match',
             alsoShips: 'Also includes',
             listedNotFound: 'Listed, not found',
             commands: 'Commands',
@@ -18987,7 +19843,7 @@ export const en = {
               `You installed ${installedAt} from this source. The source is now at ${sourceSha || 'a newer commit'}.`,
             hostedWhereThisAppDoesNotRead: 'hosted where BuildDog can’t read it',
             reading: (source: unknown) => `Reading ${source}…`,
-            reading2: 'Reading…',
+            reading2: 'Loading…',
             removing: 'Removing…',
             removePlugin: 'Remove plugin',
             updating: 'Updating…',
@@ -19009,13 +19865,25 @@ export const en = {
             updateAvailable: (name: unknown) => `${name} — update available`,
             detailsFor: (name: unknown) => `Details for ${name}`,
             details: 'Details',
-            added: 'Added',
             open: (declaredBy: unknown) => `Open ${declaredBy}`,
             openPlugin: 'Open plugin',
-            add: (name: unknown) => `Add ${name}`,
-            add2: 'Add',
+            install: (name: unknown) => `Install ${name}`,
+            install2: 'Install',
+            removePluginTitle: (name: string) => `Remove ${name}?`,
+            removePluginBody: (skills: number, servers: number) =>
+              skills + servers === 0
+                ? 'You can install it again from here.'
+                : `This removes ${[
+                    ...(skills > 0 ? [`${skills} ${skills === 1 ? 'skill' : 'skills'} from this project`] : []),
+                    ...(servers > 0
+                      ? [`${servers} MCP ${servers === 1 ? 'server' : 'servers'} from your chats in every project`]
+                      : []),
+                  ].join(' and ')}. ${
+                    skills > 0 ? 'Changes you made to its files go with it. ' : ''
+                  }You can install it again from here.`,
+            couldNotRemovePlugin: (name: string) => `Couldn’t remove ${name}`,
             tryAgain: 'Try again',
-            readingTheMarketplace: 'Reading the marketplace…',
+            readingTheMarketplace: 'Loading the marketplace…',
             itsPluginsAndMCPServers: "Its plugins and MCP servers can't be listed",
             removed: (name: unknown) => `${name} removed.`,
             runsFromThePluginsOwnDirectory: (declaredBy: string) =>
@@ -19073,8 +19941,11 @@ export const en = {
             thatIsAlreadyTheTab: (name: unknown) => `That is already the ${name} tab.`,
             isBuiltInSoNothing: (repo: unknown) => `${repo} is built in, so nothing was added. Its list was refreshed.`,
             addASourceFromA: 'Add a source from a git repository',
-            ownerRepoOrAnyGit: 'owner/repo, or any git clone address',
-            repository: 'Repository',
+            repositoryAddress: 'Repository address',
+            addressExample: 'owner/repo',
+            addressHelp: 'A GitHub owner/repo, or the address that any git host gives you to clone it.',
+            couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
+            inCategories: (skills: number, categories: number) => `${skills}, in ${categories} categories`,
             thatRepositoryWasNotAdded: 'Couldn’t add that repository.',
             done: 'Done',
             cancel: 'Cancel',
@@ -19085,6 +19956,7 @@ export const en = {
             pluginCount: (count: number, linked: number) =>
               linked > 0 ? `${count} · ${linked} of them link to other repositories and load when opened` : `${count}`,
             walking: (repo: unknown) => `Looking through ${repo}…`,
+            stillWalking: (repo: unknown) => `Still looking through ${repo}. A big repository can take a minute…`,
             hideSearch: 'Hide search',
             dontHaveOneInMind: "Don't have one in mind? Search GitHub",
             removing: 'Removing…',
@@ -19095,12 +19967,12 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillPage.tsx
           skillPage: {
             installed: 'Installed',
-            thisProjectOnly: 'This project only',
+            whereToInstall: 'Where to install it',
+            onlyInThisProject: 'Install only in this project',
             noDescription: 'No description',
             whatItMayRun: 'What it may run',
             allowedToolsAndExecutables: (hasAllowedTools: boolean, hasExecutables: boolean) =>
               `${hasAllowedTools ? 'The skill itself lists these tools.' : 'This skill doesn’t list the tools it may use.'} ${hasExecutables ? 'It includes executable files, which an agent may run once it’s installed.' : 'It includes no executable files.'}`,
-            thatDidNotComplete: 'Action failed. Try again.',
             remove: 'Remove',
             installing: 'Installing…',
             reinstall: 'Reinstall',
@@ -19113,7 +19985,7 @@ export const en = {
           skillReader: {
             thisSkillListsNoFiles: 'This skill lists no files.',
             filesInThisSkill: 'Files in this skill',
-            entry: 'Entry',
+            startsHere: 'Starts here',
             couldNotBeRead: (path: unknown) => `Couldn’t read ${path}.`,
             tryAgain: 'Try again',
             fileCount: (count: number) => `${count} file${count === 1 ? '' : 's'}`,
@@ -19133,6 +20005,10 @@ export const en = {
             installing: 'Installing…',
             runsScripts: 'Runs scripts',
             installedOneSkill: 'Installed 1 skill.',
+            removeTitle: (name: string) => `Remove ${name}?`,
+            removeBody:
+              'This removes it from this project, and the copy that every project shares. Changes you made to its files go with it.',
+            couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
             didNotInstall: (skill: string, message: string) => `${skill} did not install: ${message}`,
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/skills/SkillsDiscover.tsx
@@ -19143,7 +20019,7 @@ export const en = {
             search: 'Search',
             searchInsideSkillFilesOn: 'Search inside skill files on GitHub',
             whatShouldTheSkillDo: 'What should the skill do?',
-            readingGitHub: 'Reading GitHub…',
+            readingGitHub: 'Loading GitHub…',
             gitHubCouldNotBeReached: 'Couldn’t reach GitHub.',
             tryAgain: 'Try again',
             starsOnlyAddAGitHub:
@@ -19155,7 +20031,7 @@ export const en = {
             searchingGitHub: 'Searching GitHub…',
             thatSearchDidNotRun: 'That search didn’t work.',
             resultsFor: (query: unknown) => `Results for “${query}”`,
-            nothingWasReturnedForThis2: 'No skills match your search.',
+            nothingWasReturnedForThis2: 'No skills match',
             scan: (repo: unknown) => `Scan ${repo}`,
             scan2: 'Scan',
             openOnGitHub: (repo: unknown) => `Open ${repo} on GitHub`,
@@ -19186,7 +20062,7 @@ export const en = {
             searchesLeftThisMinute: (remaining: number) =>
               `${remaining} search${remaining === 1 ? '' : 'es'} left this minute.`,
             noSearchesLeftInThis: 'No searches left in this minute.',
-            noSKILLMdOnGitHub: (query: string) => `No SKILL.md on GitHub matches “${query}”.`,
+            noSKILLMdOnGitHub: (query: string) => `No skills on GitHub match “${query}”`,
             gitHubReturnedNoRepositoriesTagged: 'GitHub returned no repositories tagged as skill collections.',
           },
         },
@@ -19280,12 +20156,13 @@ export const en = {
       appUpdateToast: {
         later: 'Later',
         theUpdateDidNotDownload: 'The update did not download',
+        tryAgain: 'Try again',
         restarting: 'Restarting…',
         restartToUpdate: 'Restart to update',
         updateDownloaded: 'Update downloaded',
         versionIsReadyRestartFrom: (updateVersion: unknown) =>
-          `Version ${updateVersion} is ready. Restart from the update button on the rail.`,
-        restartFromTheUpdateButton: 'Restart from the update button on the rail.',
+          `Version ${updateVersion} is ready. Restart from the update button at the bottom left.`,
+        restartFromTheUpdateButton: 'Restart from the update button at the bottom left.',
         releaseNotes: 'Release notes',
         installingUpdate: 'Installing update',
         windowsAsksForAdminPermission: 'Windows asks for admin permission, then the app restarts.',
@@ -19354,7 +20231,7 @@ export const en = {
         thatWorkspaceHasNoProject: 'That workspace has no project folder, so there is nowhere for a chat to work.',
         cannotRunAsAChat: (cli: unknown) =>
           `"${cli}" cannot run as a chat agent here. Ask for another CLI, or leave it out to use the person's own.`,
-        noAgentCLIIsChosen: 'No agent CLI is chosen on this machine to run a chat on.',
+        noAgentCLIIsChosen: 'Choose an agent on this machine to run a chat on.',
         cannotRunAsAChat2: (cli: unknown) => `"${cli}" cannot run as a chat agent here.`,
       },
       // src/renderer/src/components/workspace/manager/cliUpdateProgress.ts
@@ -19388,7 +20265,7 @@ export const en = {
         chooseWhereToMakeIt: 'Choose where to make it',
         changeWhereItIsMade2: (parentDir: unknown) => `Change where it is made, now ${parentDir}`,
         publishToGitHub: 'Publish to GitHub',
-        retry: 'Retry',
+        retry: 'Try again',
         askingGitHubWhoYouAre: 'Asking GitHub who you are…',
         owner: 'Owner',
         yourAccountOrOneOf: (orgs: unknown) => `Your account, or one of: ${orgs}`,
@@ -19407,7 +20284,7 @@ export const en = {
         creating2: 'Creating…',
         createRepository: 'Create repository',
         myProject: 'my-project',
-        addAGitHubTokenIn: 'Add a GitHub token in Settings → Git and issues to publish.',
+        addAGitHubTokenIn: 'Add a GitHub token in Settings › Git and issues to publish.',
         owner2: 'owner',
         createAndPublish: 'Create and publish…',
         createProject: 'Create project',
@@ -19421,7 +20298,7 @@ export const en = {
         countingObjects: 'Counting objects',
         receivingObjects: 'Receiving objects',
         resolvingDeltas: 'Resolving deltas',
-        checkingOutFiles: 'Checking out files',
+        checkingOutFiles: 'Checking out files…',
         starting: 'Starting…',
       },
     },
@@ -19447,6 +20324,8 @@ export const en = {
         browserErrors: {
           thePageStoppedResponding: 'The page stopped responding',
           thisSiteCanTBe: "This site can't be reached",
+          nothingIsRunningThere: (port: string) => `Nothing is running on port ${port}`,
+          startYourServer: 'Start your server, then reload.',
           refusedToConnect: (host: string) => `${host} refused to connect.`,
           resetTheConnection: (host: string) => `${host} reset the connection.`,
           closedTheConnection: (host: string) => `${host} closed the connection.`,
@@ -19478,12 +20357,12 @@ export const en = {
         },
         // src/renderer/src/components/workspace/pane/browser/BrowserStartPage.tsx
         browserStartPage: {
-          nothingToOpenYet: 'Nothing to open yet',
-          enterAURLAboveOr: 'Enter a URL above, or start a dev server to see it here.',
+          nothingToOpenYet: 'Open a page',
+          enterAURLAboveOr:
+            'Type an address above. The servers you run and the pages you visit are listed here for next time.',
           localServers: 'Local servers',
           onTailnet: 'On tailnet',
           copyTheTailnetLinkFor: (port: unknown) => `Copy the Tailscale link for localhost:${port}`,
-          tailnetLinkCopied: 'Tailnet link copied',
           stopSharingLocalhostOnThe: (port: unknown) => `Stop sharing localhost:${port} on your Tailscale network`,
           shareLocalhostOnTheTailnet: (port: unknown) => `Share localhost:${port} on your Tailscale network`,
           localhostIsOffTheTailnet: (port: unknown) => `localhost:${port} is no longer shared`,
@@ -19516,6 +20395,7 @@ export const en = {
           thereIsNoChatHere: 'There’s no chat here to add the quote to.',
           theChatCouldNotTake: 'Couldn’t add the quote to the chat. You can paste it in instead.',
           screenshot: 'Screenshot',
+          openAPageFirst: 'Open a page first',
           copyScreenshot: 'Copy screenshot',
           saveToWorkspace: 'Save to workspace',
           sendToAgent: 'Send to agent',
@@ -19536,7 +20416,7 @@ export const en = {
           enterAURL: 'Enter a URL',
           address: 'Address',
           openInSystemBrowser: 'Open in system browser',
-          loadingPage: 'Loading page',
+          loadingPage: 'Loading page…',
         },
         // src/renderer/src/components/workspace/pane/browser/BrowserViewMenu.tsx
         browserViewMenu: {
@@ -19617,7 +20497,7 @@ export const en = {
           library: 'Library',
           noChatInFocus: 'No chat open',
           openAChatToSee: 'Open a chat to see its pictures here.',
-          readingTheChat: 'Reading the chat…',
+          readingTheChat: 'Loading the chat…',
           couldnTReadThisChat: "Couldn't read this chat.",
           noPicturesYet: 'No pictures yet',
           picturesYouAttachAndScreenshots:
@@ -19628,7 +20508,7 @@ export const en = {
           jumpToItsMessage: (caption: string, canJump: boolean) =>
             `${caption}${canJump ? ', jump to its message' : ''}`,
           jumpToMessage: 'Jump to message',
-          loadingPicture: 'Loading picture',
+          loadingPicture: 'Loading picture…',
           onAnotherMachine: 'On another machine',
           noLongerAvailable: 'No longer available',
           you: 'You',
@@ -19727,11 +20607,13 @@ export const en = {
       },
       // src/renderer/src/components/workspace/pane/WorkspacePaneBody.tsx
       workspacePaneBody: {
-        shownInASeparateWindow: 'Shown in a separate window',
+        shownInASeparateWindow: 'This is open in a window of its own.',
+        changesTo: (name: string) => `Changes to ${name}`,
+        closeIt: 'Close it',
         theDiffIsInAnother: 'This diff is in another repository, so it can’t be shown on this device yet.',
-        showWindow: 'Show window',
-        bringBack: 'Bring back',
-        loadingPane: 'Loading pane',
+        showWindow: 'Bring window to front',
+        bringBack: 'Show it here',
+        loadingPane: 'Loading pane…',
         theOtherMachine: 'the other machine',
       },
       // src/renderer/src/components/workspace/pane/PaneTerminal.tsx
@@ -19739,7 +20621,7 @@ export const en = {
         ended: 'This terminal has ended.',
         startAgain: 'Start a new terminal',
         notReached: 'This terminal can’t be reached right now.',
-        checking: 'Loading terminal',
+        checking: 'Loading terminal…',
       },
       // src/renderer/src/components/workspace/pane/layoutTemplates.ts
       layoutTemplates: {
@@ -19869,6 +20751,7 @@ export const en = {
       chatUndo: {
         settled: (count: number) => (count === 1 ? 'Settled 1 chat' : `Settled ${count} chats`),
         snoozed: (count: number) => (count === 1 ? 'Snoozed 1 chat' : `Snoozed ${count} chats`),
+        whereSettledChatsAre: 'It’s in Settings › Settled chats. A new message brings it back.',
         undo: 'Undo',
         wasNotBroughtBack: (title: unknown) => `${title} was not brought back`,
       },
@@ -19895,14 +20778,11 @@ export const en = {
         snoozeUntil: 'Snooze until',
         moveToProject: 'Move to project',
         continueOnAnotherMachine: 'Continue on another machine',
-        noOtherMachineHasIt: 'Project not found there',
-        findAProject: 'Find a project',
-        noProjectMatches: 'No project matches',
-        noOtherProject: 'No other project',
+        findAProject: 'Search projects',
+        noProjectMatches: 'No projects match',
         inAWorktree: 'In a worktree',
         elsewhere: 'Not here',
         autoSettle: 'Auto-settle',
-        claudeOnly: 'Claude only',
         autoCompact: 'Auto compact',
         byDefault: '(default)',
         highlightColor: 'Highlight color',
@@ -19912,19 +20792,18 @@ export const en = {
         rename: 'Rename',
         regenerateTitle: 'Regenerate title',
         newChatInProject: 'New chat in project',
-        revealFolder: 'Reveal folder',
         on: (machineName: unknown) => `On ${machineName}`,
         missing: 'Missing',
         copyLinkToChat: 'Copy link to chat',
-        moveToMainWindow: 'Move to Main Window',
-        moveToNewWindow: 'Move to New Window',
+        moveToMainWindow: 'Move to main window',
+        moveToNewWindow: 'Move to new window',
         stopWatching: 'Stop watching #',
         deleteChat: 'Delete chat…',
         chatActionsOn: (title: unknown, machineName: unknown) => `Chat actions: ${title} on ${machineName}`,
-        folderActions: (displayName: unknown) => `Folder actions: ${displayName}`,
+        folderActions: (displayName: unknown) => `Project actions: ${displayName}`,
         projectIcon: 'Project icon…',
         projectColor: 'Project color',
-        forgetFolder: 'Forget folder…',
+        removeProject: 'Remove project…',
         unstar: 'Unstar',
         star: 'Star',
         newChatWithoutAProject: 'New chat without a project',
@@ -19979,8 +20858,7 @@ export const en = {
         pausedWithEveryScheduledAgent: 'Paused (all scheduled agents are paused)',
         nextRun: (nextFull: unknown) => `Next run ${nextFull}`,
         runsNext: (when: unknown) => `Runs next ${when}`,
-        closeStopsTheSchedule: 'Close and stop the schedule',
-        closeScheduledAgent: (title: unknown) => `Close scheduled agent: ${title}`,
+        deleteScheduledAgent: (title: unknown) => `Delete schedule: ${title}`,
         scheduledAgentIn: (
           title: string,
           project: string,
@@ -19993,9 +20871,9 @@ export const en = {
         scheduledAgentActions: (title: unknown) => `Scheduled agent actions: ${title}`,
         open: 'Open',
         runNow: 'Run now',
-        closeSchedule: 'Close schedule',
+        deleteSchedule: 'Delete schedule…',
         runInProgress: 'Run in progress',
-        runWaitingOnYou: 'Run waiting on you',
+        runWaitingOnYou: 'Run needs you',
         lastRunFailed: (failure: unknown) => `Last run failed: ${failure}`,
         waiting: (waiting: unknown) => `Waiting: ${waiting}`,
         resumeSchedule: 'Resume schedule',
@@ -20020,7 +20898,7 @@ export const en = {
         directoryRemoved2: 'Directory removed',
         removed: 'Removed',
         openThisAgentSDiff: (srText: unknown) => `Open this agent\u2019s diff. ${srText}`,
-        needsYourInput: 'Needs your input',
+        needsYourInput: 'Needs you',
         agentWorking: 'Agent working',
         agentFailed: 'Agent failed',
         remoteTerminal: 'Remote terminal',
@@ -20028,7 +20906,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/sidebar/chatMenuTooltips.ts
       chatMenuTooltips: {
-        yourFileManager: 'your file manager',
         openThisChat: 'Open this chat',
         followHere: (machineName: string) => `Follow it here. It runs on ${machineName}`,
         markLatestReplyUnread: 'Mark latest reply unread on every device',
@@ -20070,7 +20947,6 @@ export const en = {
           `Settle after ${days === 1 ? 'a day' : `${days} days`} idle, or when its PRs merge`,
         compactWhileIdle: (byDefault: boolean) =>
           `Shorten this chat while it’s idle, so your next message costs less (100k+ tokens)${byDefault ? '. Follows Settings until you change it here' : ''}`,
-        claudeChatsOnly: 'Claude chats only',
         highlight: (colorLabel: string | null, syncsTo: string | null | undefined) =>
           `${colorLabel === null ? 'Remove highlight' : `Highlight ${colorLabel.toLowerCase()}`}${syncsTo === undefined ? '' : syncsTo === null ? ' (this computer only)' : ` (syncs to ${syncsTo})`}`,
         deleteChatAndHistoryOn: (machineName: string) => `Delete chat and history on ${machineName} for good`,
@@ -20170,7 +21046,7 @@ export const en = {
       didNotAnswerInTime: (machine: unknown) => `Pairing request to ${machine} timed out`,
       pairingWithDidNotComplete: (machine: unknown) => `Couldn’t pair with ${machine}`,
       revokedThisDevice: (machineName: unknown) => `${machineName} removed this device’s access`,
-      pairAgainFromTheMesh: 'Pair again in Settings → Remote access to reconnect.',
+      pairAgainFromTheMesh: 'Pair again in Settings › Remote access to reconnect.',
     },
     topbar: {
       // src/renderer/src/components/workspace/topbar/RemotePopover.tsx
@@ -20187,7 +21063,7 @@ export const en = {
         couldNotCheck: (name: unknown) => `Couldn’t check ${name}`,
         disconnected: (name: unknown) => `${name} disconnected`,
         revokeInThatMachineS: (deviceName: unknown) =>
-          `To end this device's access, revoke “${deviceName}” in Settings → Remote access on that machine.`,
+          `To end this device’s access, revoke “${deviceName}” in Settings › Remote access on that machine.`,
         couldNotDisconnect: (name: unknown) => `Couldn’t disconnect ${name}`,
         notConnectedToTailscale: 'Not connected to Tailscale',
         answering: 'Connected',
@@ -20222,11 +21098,12 @@ export const en = {
         pause: (label: unknown) => `Pause ${label}`,
         dismiss: 'Dismiss',
         stop: 'Stop',
-        needsInputWaiting: (waited: string) => `Needs input · waiting ${waited}`,
-        needsInput: 'Needs input',
+        needsInputWaiting: (waited: string) => `Needs you · waiting ${waited}`,
+        needsInput: 'Needs you',
         working: 'Working',
-        exitCode: (code: number) => `Exit ${code}`,
-        idle: 'idle',
+        failed: 'Failed',
+        failedExit: (code: number) => `Failed (exit code ${code})`,
+        idle: 'Idle',
       },
       // src/renderer/src/components/workspace/topbar/ProcessesPopover.tsx
       processesPopover: {
@@ -20238,8 +21115,8 @@ export const en = {
         browserTabs: 'Browser tabs',
         programs: 'Programs agents started',
         chatNoLongerOpen: 'Chat no longer open',
-        leftBehind: 'Left behind',
-        leftBehindHint: 'The chat that started it was settled or removed, and this kept running.',
+        leftBehind: 'Chat closed',
+        leftBehindHint: 'The chat that started it was settled or removed, but this is still running.',
         agentIdle: 'Agent idle',
         agentIdleHint: 'Its chat is open and the agent is idle.',
         onItsOwn: 'Running on its own',
@@ -20258,11 +21135,11 @@ export const en = {
         days: (count: number) => (count === 1 ? '1 day' : `${count} days`),
         stop: 'Stop',
         stopNamed: (name: unknown) => `Stop ${name}`,
-        stopAllLeftBehind: 'Stop all left behind',
-        stopAllLeftBehindIn: (count: unknown, label: unknown) => `Stop all ${count} left behind in ${label}`,
+        stopAllLeftBehind: 'Stop all from closed chats',
+        stopAllLeftBehindIn: (count: unknown, label: unknown) => `Stop all ${count} from closed chats in ${label}`,
         stopAll: 'Stop all',
         confirmStop: (count: number) =>
-          count === 1 ? 'Stop 1 program left behind?' : `Stop ${count} programs left behind?`,
+          count === 1 ? 'Stop 1 program from a closed chat?' : `Stop ${count} programs from closed chats?`,
         confirmStopButton: (count: number) => `Stop ${count}`,
         cancel: 'Cancel',
         notAllowed: "Process controls aren't available here",
@@ -20365,7 +21242,7 @@ export const en = {
       couldNotOpenExtensionLink: 'Couldn’t open that extension link',
       stoppedWithAnError: (name: unknown) => `${name} stopped with an error`,
       aChatYouStartedStopped: 'A chat you started stopped with an error',
-      itIsInTheSidebar: 'Open it from the sidebar to see the error.',
+      openChat: 'Open chat',
       couldNotStartWithoutA: 'Couldn’t start without a project',
       couldNotCloneTheRepository: 'Couldn’t clone the repository.',
       cloned: (newChatFolderLabel: unknown) => `Cloned ${newChatFolderLabel}`,
@@ -20384,7 +21261,7 @@ export const en = {
       aChatAgentInWslStartsThere: (machineName: unknown) =>
         `To start a chat in ${machineName}, open New chat and pick ${machineName} there. Or start a terminal agent here.`,
       thatFolderIsOnAnSshMachine:
-        'That folder is on an SSH machine. Connect it in Settings ▸ Machines, then pick it in New chat.',
+        'That folder is on an SSH machine. Connect it in Settings › Machines, then pick it in New chat.',
       thatFolderIsOnAPairedComputer: 'That folder is on a paired computer. Pick that computer in New chat.',
       startedOnButNoPane: (machineName: unknown) => `Started on ${machineName}, but couldn't open the chat pane`,
       findItInTheSidebar: (title: unknown) => `Find "${title}" in the sidebar.`,
@@ -20401,10 +21278,10 @@ export const en = {
       thatChatIsnTOn: "That chat isn't on this machine",
       itWasClosedHereOr: 'It was closed here, or started on another computer.',
       rail: (surfaceLabel: unknown) => `${surfaceLabel} rail`,
-      loadingNewChat: 'Loading new chat',
+      loadingNewChat: 'Loading new chat…',
       saved: 'Saved',
       scheduled: 'Scheduled',
-      loadingSurface: 'Loading',
+      loadingSurface: 'Loading…',
       noWorkspaceOpen: 'No workspace open',
       newChat: 'New chat',
       thisChat: 'this chat',
@@ -20426,17 +21303,59 @@ export const en = {
       terminal: 'Terminal',
       otherSessions: 'Other sessions',
     },
+    // src/renderer/src/components/workspace/scheduled/
+    scheduled: {
+      acts: {
+        started: 'Started',
+        itsChatIsInTheSidebar: 'Open the new chat from the sidebar.',
+        couldNotRun: (title: string) => `Couldn’t run “${title}”`,
+        couldNotPause: (title: string) => `Couldn’t pause “${title}”`,
+        couldNotResume: (title: string) => `Couldn’t resume “${title}”`,
+        paused: 'Paused',
+        resumed: 'Resumed',
+        deleteTitle: (title: string) => `Delete the schedule “${title}”?`,
+        deleteBody: 'It won’t run again, and you can’t undo this. The chats it started are kept.',
+        deleteSchedule: 'Delete schedule',
+        deleting: 'Deleting…',
+        deleted: 'Schedule deleted',
+        couldNotDelete: (title: string) => `Couldn’t delete the schedule “${title}”`,
+      },
+      page: {
+        scheduledAgents: 'Scheduled agents',
+        noneYet: 'No scheduled agents yet',
+        whatTheyDo: 'A scheduled agent starts a new chat with your prompt at the times you choose.',
+        newScheduledAgent: 'New scheduled agent',
+        runNow: 'Run now',
+        runNowNamed: (title: string) => `Run now: ${title}`,
+        moreFor: (title: string) => `More for ${title}`,
+        edit: 'Edit',
+        pause: 'Pause',
+        resume: 'Resume',
+        deleteSchedule: 'Delete schedule…',
+        nextRun: (when: string) => `Next run ${when}`,
+        noMoreRuns: 'No more runs',
+        pausedWithTheOthers: 'Paused with all the others',
+        waiting: (reason: string) => `Waiting: ${reason}`,
+        notRunYet: 'Hasn’t run yet',
+        lastRun: (when: string) => `Last run ${when}`,
+        lastRunDidNotStart: (when: string, reason: string) => `Last run didn’t start, ${when}: ${reason}`,
+        openItsChat: 'Open its chat',
+      },
+    },
     // src/renderer/src/components/workspace/WorkspaceSidebar.tsx
     workspaceSidebar: {
-      started: 'Started',
-      itsChatIsInThe: 'Open the new chat from the sidebar.',
-      didNotRun: 'Did not run',
-      scheduledAgentClosed: 'Scheduled agent closed',
-      notClosed: 'Not closed',
+      searchChats: 'Search chats',
+      showScheduledAgents: 'Show all scheduled agents',
       itsMachineDoesNotTakeSettle: (machineName: unknown) => `${machineName} can't settle chats from here.`,
       wasNotSettled: (title: unknown) => `${title} was not settled`,
       notMarkedUnread: 'Not marked unread',
       isStillWorking: (name: unknown) => `${name} is still working`,
+      willBeMarkedUnread: (name: string) => `${name} will be marked unread when you leave it`,
+      nothingToMarkUnread: 'Its agent has not finished anything new.',
+      wasNotSnoozed: (name: string) => `${name} was not snoozed`,
+      isAlreadySettled: 'It is settled. Bring it back first.',
+      itIsAlreadyEvening: 'It is too late for this evening. Pick another time from the chat’s menu.',
+      itsMachineDoesNotTakeSnooze: (machineName: string) => `${machineName} can’t snooze chats from here.`,
       itCanBeSettledOnce: 'It can be settled once its agents finish.',
       wasNotRenamed: (name: unknown) => `${name} was not renamed`,
       thereSNothingInIt: 'Send a message first before generating a title.',
@@ -20480,11 +21399,15 @@ export const en = {
       newScheduledAgentAllPaused: 'New scheduled agent (all paused)',
       newScheduledAgent: 'New scheduled agent',
       starredWorkspaces: 'Starred workspaces',
-      forgetFolder: (folderDisplayName: unknown) => `Forget folder “${folderDisplayName}”?`,
+      removeProject: (project: unknown) => `Remove ${project} from BuildDog?`,
       closesWorkspaceAndRemovesIt: (count: number) =>
-        `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. Files on disk are kept.`,
+        count === 0
+          ? 'The files on your disk are kept.'
+          : `Removes ${count === 1 ? 'its chat' : `its ${count} chats`} from BuildDog and stops any agent working in ${count === 1 ? 'it' : 'them'}. You can’t undo this. The files on your disk are kept.`,
+      chatsStillWorking: (names: string, more: number) =>
+        `Working now: ${names}${more > 0 ? ` and ${more} more` : ''}.`,
       cancel: 'Cancel',
-      forgetFolder2: 'Forget folder',
+      removeProject2: 'Remove project',
       unSettle: 'Un-settle',
       unSettle2: (name: unknown) => `Un-settle ${name}`,
       watchingPullRequest: (number: unknown) => `Watching pull request #${number}`,
@@ -20502,14 +21425,9 @@ export const en = {
       moreTerminals: (count: number) => `+${count} more ${count === 1 ? 'terminal' : 'terminals'}`,
       dropToExtract: 'Drop for a new chat',
       thisChat: 'This chat',
-      paused: 'Paused',
-      resumed: 'Resumed',
-      notPaused: 'Not paused',
-      notResumed: 'Not resumed',
       noFolder: 'No folder',
       workspace: 'Workspace',
       wasNotWoken: (title: unknown) => `${title} was not woken`,
-      wasNotSnoozed: (title: unknown) => `${title} was not snoozed`,
       wasNotStarred: (title: unknown) => `${title} was not starred`,
       wasNotUnstarred: (title: unknown) => `${title} was not unstarred`,
       wasNotDeleted: (title: unknown) => `${title} was not deleted`,
@@ -20525,10 +21443,6 @@ export const en = {
       hideCard: 'Hide agent details',
       showCard: 'Show agent details',
     },
-    // src/renderer/src/components/workspace/openInEditorTargets.ts
-    openInEditorTargets: {
-      fileManager: 'File manager',
-    },
     // src/renderer/src/components/workspace/WorkspaceFolderReveal.tsx
     workspaceFolderReveal: {
       couldNotOpen: (label: unknown, message: unknown) => `Couldn’t open ${label}: ${message}`,
@@ -20539,7 +21453,7 @@ export const en = {
     // src/renderer/src/components/worktree/WorktreeManager.tsx
     worktreeManager: {
       missingOnDisk: 'Missing on disk',
-      prunable: 'Prunable',
+      prunable: 'Its folder is gone',
       locked: 'Locked',
       forceRemoveWorktree: 'Force remove worktree?',
       typeRemoveToConfirm: 'Type "remove" to confirm',
@@ -20555,28 +21469,29 @@ export const en = {
       worktrees: 'Worktrees',
       worktreeListActions: 'Worktree list actions',
       refresh: 'Refresh',
-      pruneStaleMetadata: 'Prune stale metadata',
-      cleanUpMergedAgentWorktrees: 'Clean up merged agent worktrees',
+      pruneStaleMetadata: 'Remove entries for deleted worktrees',
+      cleanUpMergedAgentWorktrees: 'Remove agent worktrees whose work is merged',
       name: 'Name',
       branch: 'Branch',
-      baseRef: 'Base ref',
-      worktreeBaseRef: 'Worktree base ref',
-      hEAD: 'HEAD',
-      copyWorktreeincludeFiles: 'Copy .worktreeinclude files',
+      baseRef: 'Start from',
+      worktreeBaseRef: 'Start the worktree from',
+      hEAD: 'Current commit',
+      copyWorktreeincludeFiles: 'Copy the files listed in .worktreeinclude',
+      copyWorktreeincludeHint: 'Git leaves ignored files out of a new worktree. List the ones it needs, such as .env.',
+      noBranch: (commit: string | null) => (commit ? `No branch (${commit})` : 'No branch'),
+      spareWorktree: (id: string) => `Spare worktree (${id})`,
+      mainCannotBeRemoved: 'Remove (not the main folder)',
       cancel: 'Cancel',
       createWorktree: 'Create worktree',
-      loadingWorktrees: 'Loading worktrees',
       loadingWorktrees2: 'Loading worktrees…',
       noWorktreesReportedByGit: 'Git found no worktrees.',
       removeFromTheWorktreePool: 'Remove this spare worktree…',
       actionsForWorktree: (branchLabel: unknown) => `Actions for worktree ${branchLabel}`,
-      revealInFileManager: 'Reveal in file manager',
       openTerminalHere: 'Open terminal here',
       openAsWorkspace: 'Open as workspace',
       releaseAgentLock: 'Release agent lock…',
-      removeWorktree: 'Remove worktree',
-      onlyTheDefaultCheckoutAdd:
-        'This repository has only its default checkout. Add a worktree to run agents side by side.',
+      removeWorktree: 'Remove worktree…',
+      onlyTheDefaultCheckoutAdd: 'This project has only its main folder. Add a worktree to run agents side by side.',
       worktreeHasUncommittedChanges: <T>(branch: T, word: T) =>
         ['Worktree ', branch, ' has uncommitted changes that will be lost. Type ', word, ' to confirm.'] as const,
       uncommittedChangesAreDeleted: <T>(branch: T) =>
@@ -20591,20 +21506,21 @@ export const en = {
           branch,
           ' is locked by an agent in another BuildDog profile. Release it only if that profile no longer uses it.',
         ] as const,
-      enterAWorktreeNameAnd: 'Enter a worktree name and branch.',
-      revealedWorktreePath: 'Showed the worktree’s folder.',
-      openedTerminalInWorktree: 'Opened terminal in worktree.',
+      giveItAName: 'Give the worktree a name.',
+      giveTheBranchAName: 'Give the branch a name.',
+      revealedWorktreePath: 'Opened the worktree’s folder.',
+      openedTerminalInWorktree: 'Opened a terminal in the worktree.',
       removeCancelled: 'Remove cancelled.',
       done: 'Done.',
       removed: 'Removed.',
-      newWorktree: '+ New worktree',
+      newWorktree: 'New worktree',
       featureLogin: 'feature-login',
-      defaultCheckout: 'default checkout',
+      defaultCheckout: 'main folder',
       missing: 'missing',
-      prunable2: 'prunable',
+      prunable2: 'its folder is gone',
       locked2: 'locked',
       uncommitted: (count: number) => `${count} uncommitted`,
-      inTheWorktreePool: 'ready to reuse',
+      inTheWorktreePool: 'ready for the next chat',
       uncommittedChanges: (changedPaths: number | null | undefined) =>
         `${changedPaths ?? 'some'} uncommitted change${changedPaths === 1 ? '' : 's'}`,
       needsALook: 'needs a look',
@@ -20631,11 +21547,11 @@ export const en = {
       inUseByAnAgent: 'In use by an agent in another BuildDog profile',
       storedWorktreeIsNotListed: 'Git doesn’t list this worktree.',
       creatingWorktree: 'Creating worktree',
-      createdWorktree: 'Created worktree.',
-      pruningStaleWorktrees: 'Pruning stale worktrees',
-      prunedStaleWorktreeMetadata: 'Pruned stale worktree metadata.',
-      revealingWorktree: 'Revealing worktree',
-      openingTerminal: 'Opening terminal',
+      createdWorktree: 'The worktree is ready.',
+      pruningStaleWorktrees: 'Removing the entries',
+      prunedStaleWorktreeMetadata: 'Removed the entries for deleted worktrees.',
+      revealingWorktree: 'Opening the folder',
+      openingTerminal: 'Opening terminal…',
       typeRemoveExactlyToConfirm: 'Type "remove" exactly to confirm',
       removingWorktree: 'Removing worktree',
       removedWorktree: 'Removed worktree.',
@@ -20646,7 +21562,7 @@ export const en = {
       removingThePooledWorktree: 'Removing worktree',
       releasingAgentLock: 'Releasing agent lock',
       releasedTheAgentLock: 'Released the agent lock.',
-      cleaningUpMergedAgentWorktrees: 'Cleaning up merged agent worktrees',
+      cleaningUpMergedAgentWorktrees: 'Removing merged agent worktrees',
       commitChangesAndReturnTo: 'Commit changes and free the worktree',
       stashChangesAndReturnTo: 'Stash changes and free the worktree',
       discardChangesAndReturnTo: 'Discard changes and free the worktree…',

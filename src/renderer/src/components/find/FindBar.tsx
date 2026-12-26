@@ -1,10 +1,11 @@
 import React from 'react'
 
 import { clientPlatform } from '../../clientCapabilities'
-import { keydownMatchesKeybindings } from '../../commands/commandDispatcher'
+import { keydownMatchesKeybindings, type CommandDispatcherKeyEvent } from '../../commands/commandDispatcher'
 import type { KeybindingPlatform } from '../../commands/keybindings'
 import { CloseIconButton, IconButton, Input } from '../ui'
 import { copy } from '../../../../shared/copy'
+import { isImeKey } from '../../utils/imeKey'
 
 /**
  * The find strip a surface floats over its own top-right corner: a terminal's
@@ -36,6 +37,11 @@ export type FindBarProps = {
   onBlur?: () => void
   inputRef: React.RefObject<HTMLInputElement | null>
   /**
+   * The surface runs up under the window's title band, as a chat does, so the
+   * bar starts below it. A surface that already starts below says nothing.
+   */
+  underBand?: boolean
+  /**
    * Markers the host needs on the bar's root — a terminal pane's chrome
    * attribute, which its native listeners step aside for.
    */
@@ -61,6 +67,15 @@ function keybindingPlatform(): KeybindingPlatform {
   return platform === 'darwin' ? 'darwin' : platform === 'win32' ? 'windows' : 'linux'
 }
 
+/**
+ * Whether a key is the find's "next match", Primary+G. Its partner,
+ * Primary+Shift+G, is not claimed: it toggles the Git panel and carries that
+ * View menu item's accelerator, so Shift+Enter in the field is the way back.
+ */
+export function isFindNextKey(event: CommandDispatcherKeyEvent): boolean {
+  return keydownMatchesKeybindings(event, ['Primary+G'], keybindingPlatform())
+}
+
 export function FindBar({
   label,
   query,
@@ -72,6 +87,7 @@ export function FindBar({
   onClose,
   onBlur,
   inputRef,
+  underBand = false,
   rootAttributes,
 }: FindBarProps) {
   return (
@@ -80,7 +96,7 @@ export function FindBar({
       // names. It also clears the drag-target overlay (`z-10`) the panes draw,
       // so the bar stays reachable while a file is being dragged over one. In a
       // chat with the agent's card open it stands to the card's left.
-      className="absolute right-[calc(var(--chat-card-room,0px)+var(--sem-space-lg))] top-3 z-[var(--z-float)] flex items-center gap-1 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] px-1.5 py-1 shadow-[var(--shadow-popover)]"
+      className={`find-bar-enter absolute right-[calc(var(--chat-card-room,0px)+var(--sem-space-lg))] ${underBand ? 'top-[calc(var(--band-clearance,0px)+var(--sem-space-sm))]' : 'top-3'} z-[var(--z-float)] flex items-center gap-1 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] px-1.5 py-1 shadow-[var(--shadow-popover)]`}
       role="search"
       aria-label={label}
       {...rootAttributes}
@@ -98,22 +114,19 @@ export function FindBar({
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={(event) => {
+          // The Enter that commits a composed word is not a step, nor the Escape that drops one a close.
+          if (isImeKey(event)) return
           if (event.key === 'Escape') {
             event.preventDefault()
             onClose()
             return
           }
-          // Primary+G is the next match in most finds a person has used. Its
-          // partner, Primary+Shift+G, is not claimed here: it toggles the Git
-          // panel and carries that View menu item's accelerator, so Shift+Enter
-          // is the way back.
-          if (keydownMatchesKeybindings(event, ['Primary+G'], keybindingPlatform())) {
+          if (isFindNextKey(event)) {
             event.preventDefault()
             onNext()
             return
           }
-          // An Enter that commits an IME composition is the input method's, not a step.
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+          if (event.key !== 'Enter') return
           event.preventDefault()
           // Enter walks forward, Shift+Enter back — the find idiom everywhere
           // else, and the reason the two buttons are a convenience rather than
@@ -125,7 +138,7 @@ export function FindBar({
       />
       <span
         aria-live="polite"
-        className="min-w-[4rem] shrink-0 text-center text-meta tabular-nums text-[color:var(--text-muted)]"
+        className={`min-w-[4rem] shrink-0 text-center text-meta tabular-nums ${query && status && !hasMatches ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-muted)]'}`}
       >
         {status}
       </span>
