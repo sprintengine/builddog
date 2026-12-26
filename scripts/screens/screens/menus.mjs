@@ -245,8 +245,7 @@ const newChat = [
       await ui.page.keyboard.type('exit')
       await ui.press('Enter')
       await ui.wait(2000)
-      // The only chat whose name is the plain word, because nothing names a terminal.
-      await deleteChat(ui, /Chat/)
+      await deleteChat(ui, /Say hello/)
       // The Git pane has put the changes of the checkout in a list with the
       // name of this agent, and the next screens look for them in Changes.
       rmSync(join(ui.world.profile, 'git-changelists'), { recursive: true, force: true })

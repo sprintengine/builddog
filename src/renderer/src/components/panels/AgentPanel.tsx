@@ -343,33 +343,37 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
             } ${showPausedStrip ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
           >
             {/* The strip's own surface — the hairline and the ground — sits on
-                this wrapper rather than on the row, so the row inside it is only
-                the control and takes the kit's row inset, ink and hover. */}
-            <div className="overflow-hidden border-t border-[color:var(--border-subtle)] bg-[color:var(--bg-app)]">
-              <RowButton
-                density="bleed"
-                onClick={resumeTerminal}
-                tabIndex={showPausedStrip ? 0 : -1}
-                aria-label={copy.panels.agentPanel.resumePausedAgentClickOr}
-                className="group text-micro"
-              >
-                {/* Pause glyph, low-opacity — a status mark, not a call to action. */}
-                <svg viewBox="0 0 16 16" fill="none" className="size-icon-xs opacity-60" aria-hidden="true">
-                  <rect x="5" y="4" width="2" height="8" rx="1" fill="currentColor" />
-                  <rect x="9" y="4" width="2" height="8" rx="1" fill="currentColor" />
-                </svg>
-                <span>{copy.panels.agentPanel.paused}</span>
-                {/* Hint stays hidden until pane hover (kept low-key), but reveals
+                a wrapper rather than on the row, so the row inside it is only
+                the control and takes the kit's row inset, ink and hover. It is
+                inside the clip: a border on the clip itself stayed drawn under
+                a running terminal with the strip closed. */}
+            <div className="min-h-0 overflow-hidden">
+              <div className="border-t border-[color:var(--border-subtle)] bg-[color:var(--bg-app)]">
+                <RowButton
+                  density="bleed"
+                  onClick={resumeTerminal}
+                  tabIndex={showPausedStrip ? 0 : -1}
+                  aria-label={copy.panels.agentPanel.resumePausedAgentClickOr}
+                  className="group text-micro"
+                >
+                  {/* Pause glyph, low-opacity — a status mark, not a call to action. */}
+                  <svg viewBox="0 0 16 16" fill="none" className="size-icon-xs opacity-60" aria-hidden="true">
+                    <rect x="5" y="4" width="2" height="8" rx="1" fill="currentColor" />
+                    <rect x="9" y="4" width="2" height="8" rx="1" fill="currentColor" />
+                  </svg>
+                  <span>{copy.panels.agentPanel.paused}</span>
+                  {/* Hint stays hidden until pane hover (kept low-key), but reveals
                     at full muted contrast — a reduced opacity here fell under the
                     WCAG AA text threshold against --bg-app.
                     The keyboard path is this button's own `group` plus
                     `group-focus-visible`, not the pane's `focus-within`: the pane
                     holds the terminal, so focus-within there would pin the hint
                     open for the whole session instead of disclosing it. */}
-                <span className="ml-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
-                  {copy.panels.agentPanel.clickOrTypeToResume}
-                </span>
-              </RowButton>
+                  <span className="ml-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
+                    {copy.panels.agentPanel.clickOrTypeToResume}
+                  </span>
+                </RowButton>
+              </div>
             </div>
           </div>
         ) : null}
