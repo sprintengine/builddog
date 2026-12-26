@@ -10,7 +10,7 @@ import { ChevronDownIcon, FolderPlusIcon, GitBranchGlyph } from '../../AppIcons'
 import { CardButton } from '../../ui/CardButton'
 import { LinkButton } from '../../ui/LinkButton'
 import { RowButton } from '../../ui/RowButton'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupRow, SetupTick } from '../parts'
+import { SetupCard, SetupGlyphTile, SetupProblem, SetupRow, SetupTick } from '../parts'
 import { SETUP_NEW_CHAT_WORKTREE_KEY, rememberSetupNewChatWorktree } from '../setupBehave'
 import { useSetupContinue, useSetupNavigation, useSetupState, type SetupStep } from '../setupStep'
 import { lastUsedPhrase } from './importedChats'
@@ -51,7 +51,7 @@ function ProjectsBody() {
   // That setting is kept for each project, and these projects did not exist then.
   const [newChatWorktree] = useSetupState<boolean | null>(SETUP_NEW_CHAT_WORKTREE_KEY, null)
   const [addError, setAddError] = useState<string | null>(null)
-  const scan = useSetupImportScan()
+  const { scan, retry } = useSetupImportScan()
   const found = scan.status === 'ready' ? scan.folders : []
   const now = Date.now()
 
@@ -125,7 +125,7 @@ function ProjectsBody() {
         </CardButton>
       </div>
 
-      {addError ? <SetupNote>{addError}</SetupNote> : null}
+      {addError ? <SetupProblem>{addError}</SetupProblem> : null}
 
       {chosen.length > 0 ? (
         <SetupCard>
@@ -143,6 +143,8 @@ function ProjectsBody() {
           ))}
         </SetupCard>
       ) : null}
+
+      {scan.status === 'error' ? <SetupProblem onRetry={retry}>{words.foundFailed(scan.message)}</SetupProblem> : null}
 
       {scan.status === 'loading' || found.length > 0 ? (
         <SetupCard>

@@ -24,6 +24,7 @@ import {
   SetupGlyphTile,
   SetupNote,
   SetupOk,
+  SetupProblem,
   SetupProgressBar,
   SetupRow,
   SetupSmallButton,
@@ -69,9 +70,10 @@ type ProviderRowProps = {
   onInstall: () => void
   onSignIn: () => void
   onCheck: () => void
+  onCancel: () => void
 }
 
-function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onCheck }: ProviderRowProps) {
+function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onCheck, onCancel }: ProviderRowProps) {
   const name = forgeName(forge)
   const glyph = <SetupGlyphTile>{versionControlProviderSpec(forge).monogram}</SetupGlyphTile>
   let description: React.ReactNode
@@ -159,9 +161,14 @@ function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onChec
         )
         const url = row.url
         trailing = (
-          <SetupSmallButton quiet onClick={() => openLink(url)}>
-            {words.openPage}
-          </SetupSmallButton>
+          <>
+            <SetupSmallButton quiet onClick={() => openLink(url)}>
+              {words.openPage}
+            </SetupSmallButton>
+            <LinkButton ink="quiet" underline="never" onClick={onCancel}>
+              {words.cancel}
+            </LinkButton>
+          </>
         )
       }
       break
@@ -170,7 +177,7 @@ function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onChec
       trailing = <SetupOk />
       break
   }
-  return <SetupRow glyph={glyph} title={name} description={description} trailing={trailing} />
+  return <SetupRow glyph={glyph} title={name} description={description} wrap trailing={trailing} />
 }
 
 /** How a ticked repository's clone is going, once Done was pressed. */
@@ -302,6 +309,8 @@ function CloneBody() {
       // tea opens the browser itself; GitHub's and GitLab's tools only print the page.
       if (forge !== 'tea') openLink(started.url)
       const done = await waitForForgeSignIn(started.id)
+      // Cancelled from its row, which already offers Sign in again.
+      if (signIns.current.get(forge) !== started.id) return
       signIns.current.delete(forge)
       if (!done.ok) {
         setAction(forge, { kind: 'sign-in-failed', message: done.message })
@@ -313,6 +322,14 @@ function CloneBody() {
       signIns.current.delete(forge)
       setAction(forge, { kind: 'sign-in-failed', message: (error as Error).message })
     }
+  }
+
+  /** Stop waiting for a sign-in, for a person who closed the page. */
+  const cancelSignIn = (forge: VersionControlForgeId) => {
+    const id = signIns.current.get(forge)
+    signIns.current.delete(forge)
+    setAction(forge, undefined)
+    if (id) void cancelForgeSignIn(id).catch(() => undefined)
   }
 
   const rows = CLONE_FORGES.map((forge) => ({
@@ -335,6 +352,9 @@ function CloneBody() {
     [listings, signedIn],
   )
   const shown = useMemo(() => filterRepositories(entries, query), [entries, query])
+  const failedClones = entries.filter(
+    (entry) => ticked.includes(entry.key) && clones[entry.key]?.kind === 'failed',
+  ).length
   const loading = signedIn.some((forge) => listings[forge]?.loading !== false)
   const errors = signedIn.flatMap((forge) => {
     const error = listings[forge]?.error
@@ -409,6 +429,7 @@ function CloneBody() {
             onInstall={() => void install(forge)}
             onSignIn={() => void signIn(forge)}
             onCheck={() => void recheck(forge)}
+            onCancel={() => cancelSignIn(forge)}
           />
         ))}
       </SetupCard>
@@ -430,6 +451,7 @@ function CloneBody() {
                 key={`error-${forge}`}
                 title={forgeName(forge)}
                 description={error}
+                wrap
                 trailing={
                   <SetupSmallButton quiet onClick={() => void reload(forge)}>
                     {words.tryAgain}
@@ -445,6 +467,7 @@ function CloneBody() {
                   key={entry.key}
                   title={entry.fullName}
                   description={cloneWords(state) ?? updatedWords(entry.updatedAt)}
+                  wrap={state?.kind === 'failed'}
                   trailing={cloneTrailing(state, checked)}
                   checked={checked}
                   onClick={state?.kind === 'cloning' ? undefined : () => toggle(entry.key)}
@@ -457,6 +480,7 @@ function CloneBody() {
               <SetupRow title={entries.length === 0 ? words.noRepositories : words.noMatch} />
             ) : null}
           </SetupCard>
+          {failedClones > 0 ? <SetupProblem>{words.someNotCloned(failedClones)}</SetupProblem> : null}
           {folder ? (
             <SetupNote>
               {words.cloneInto}{' '}

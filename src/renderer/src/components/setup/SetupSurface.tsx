@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
+import { errorMessage } from '../../../../shared/errors'
 import { clientSupports } from '../../clientCapabilities'
 import { LinkButton } from '../ui/LinkButton'
 import { PrimaryButton } from '../ui/Buttons'
 import { WindowControls } from '../workspace/WindowControls'
+import { SetupProblem } from './parts'
 import { leaveFirstRunSetup } from './firstRunSetup'
 import { SetupFrameContext, type SetupContinueHandler, type SetupSkipHandler, type SetupStepId } from './setupStep'
 import { SETUP_CORE_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
@@ -74,6 +76,7 @@ export default function SetupSurface() {
   const [finishedSubSteps, setFinishedSubSteps] = useState<ReadonlySet<SetupStepId>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [stuck, setStuck] = useState<string | null>(null)
   const continueHandler = useRef<SetupContinueHandler | null>(null)
   const skipHandler = useRef<SetupSkipHandler | null>(null)
   const [hidden, setHidden] = useState<ReadonlySet<SetupStepId>>(() => new Set())
@@ -107,6 +110,7 @@ export default function SetupSurface() {
   const go = useCallback((id: SetupStepId) => {
     continueHandler.current = null
     skipHandler.current = null
+    setStuck(null)
     setCurrent(id)
   }, [])
 
@@ -168,14 +172,17 @@ export default function SetupSurface() {
       return
     }
     await moving(async () => {
+      setStuck(null)
       const handler = continueHandler.current
       if (handler) {
         try {
           if ((await handler()) === false) return
         } catch (error) {
-          // The step says what went wrong in its own body; the frame keeps the
-          // person on the step, where Skip or Not now still lets them on.
+          // A step says in its own body what it expects to go wrong. This is
+          // the rest, and the person stays on the step, where Skip or Not now
+          // still lets them on.
           console.error('[setup] a step could not apply its choices', error)
+          setStuck(words.didNotSave(errorMessage(error)))
           return
         }
       }
@@ -304,7 +311,10 @@ export default function SetupSurface() {
           ) : null}
           {full ? null : (
             <>
-              <div className="setup-body">{Body ? <Body /> : null}</div>
+              <div className="setup-body">
+                {Body ? <Body /> : null}
+                {stuck ? <SetupProblem>{stuck}</SetupProblem> : null}
+              </div>
               <footer className="setup-foot">
                 {parent ? null : (
                   <LinkButton ink="quiet" underline="never" size="inherit" onClick={back}>

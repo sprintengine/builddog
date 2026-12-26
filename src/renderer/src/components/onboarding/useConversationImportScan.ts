@@ -13,12 +13,13 @@ export type ConversationImportScan =
   | { status: 'ready'; folders: ConversationImportFolder[] }
   | { status: 'error'; message: string }
 
-/** Read what the CLIs saved, once per mount. */
-export function useConversationImportScan(enabled = true): ConversationImportScan {
+/** Read what the CLIs saved, once per mount, and again each time that `attempt` changes. */
+export function useConversationImportScan(enabled = true, attempt = 0): ConversationImportScan {
   const [scan, setScan] = useState<ConversationImportScan>({ status: 'loading' })
   useEffect(() => {
     if (!enabled) return
     let disposed = false
+    setScan((before) => (before.status === 'loading' ? before : { status: 'loading' }))
     const stores = windowChatStores()
     if (!stores) {
       setScan({ status: 'error', message: copy.onboarding.useConversationImportScan.thisWindowReachesNoStudio })
@@ -36,6 +37,6 @@ export function useConversationImportScan(enabled = true): ConversationImportSca
     return () => {
       disposed = true
     }
-  }, [enabled])
+  }, [enabled, attempt])
   return scan
 }
