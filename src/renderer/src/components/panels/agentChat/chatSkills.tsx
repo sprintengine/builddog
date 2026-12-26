@@ -18,6 +18,7 @@
 // (`chatSkills.ts`), which the phone runs too.
 
 import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 
 import {
   chatSkillOffered,
@@ -327,10 +328,9 @@ export function ChatSkillsCard({
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [])
-  useEffect(() => {
-    if (active < 0) return
-    listRef.current?.querySelector(`[data-skill-index="${active}"]`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [active])
+  const pointedAt = useActiveRowInView(active, () =>
+    listRef.current?.querySelector(`[data-skill-index="${active}"]`)?.scrollIntoView?.({ block: 'nearest' }),
+  )
 
   const ownTitle = words.yourSkills
   const empty = flat.length === 0
@@ -453,7 +453,10 @@ export function ChatSkillsCard({
                           selected={index === active}
                           data-skill-index={index}
                           data-chat-skill={skill.name}
-                          onMouseMove={() => setHighlight(index)}
+                          onMouseMove={() => {
+                            pointedAt(index)
+                            setHighlight(index)
+                          }}
                           onClick={() => onPick(skill)}
                           className="min-w-0"
                         >

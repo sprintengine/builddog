@@ -31,6 +31,7 @@ import {
 } from './cliRuntimeCatalog'
 import { pickedModelTraits } from '../../../../shared/chat-model-traits'
 import type { AgentCli } from '../../../../shared/workspace'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { isImeKey } from '../../utils/imeKey'
 import { ScrollArea } from './ScrollArea'
 import { copy } from '../../../../shared/copy'
@@ -390,9 +391,9 @@ export function CliModelPopoverSurface({
 
   // `scrollIntoView` is optional-called: jsdom does not implement it, and the
   // node tests drive this surface for real rather than through a shim.
-  React.useEffect(() => {
-    activeRowRef.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [activeIndex])
+  const pointedAt = useActiveRowInView(visible[activeIndex]?.key ?? null, () =>
+    activeRowRef.current?.scrollIntoView?.({ block: 'nearest' }),
+  )
 
   const choose = ({ row }: VisibleEntry): void => {
     if (row.recent) {
@@ -420,7 +421,10 @@ export function CliModelPopoverSurface({
   const latestChoose = React.useRef(choose)
   latestChoose.current = choose
   const [rowActions] = React.useState<ModelRowActions>(() => ({
-    highlight: setActiveKey,
+    highlight: (entryKey) => {
+      pointedAt(entryKey)
+      setActiveKey(entryKey)
+    },
     toggleStar: toggleModelFavourite,
     leaveStar: () => searchRef.current?.focus(),
     choose: (row, entryKey) => latestChoose.current({ row, key: entryKey }),
@@ -856,7 +860,9 @@ const ModelRowView = React.memo(function ModelRowView({
       data-model-row="true"
       data-active={active ? 'true' : undefined}
       onClick={() => actions.choose(row, entryKey)}
-      onPointerEnter={() => actions.highlight(entryKey)}
+      onPointerMove={() => {
+        if (!active) actions.highlight(entryKey)
+      }}
       className={[
         'interactive group/row flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 pl-2 pr-1.5 text-left',
         selected

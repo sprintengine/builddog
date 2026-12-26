@@ -18,6 +18,7 @@ import { builtinInstallsIntoHarness, skillDirName } from '../../../../shared/ski
 import { ensureSkillForAgent } from '../../utils/skillInvocation'
 import { Badge } from './Badge'
 import { Popover } from './Popover'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS } from './menuClasses'
 import { Spinner } from './Spinner'
 import { SkillMark } from './SkillMark'
@@ -351,13 +352,15 @@ function SkillList({
   const listRef = useRef<HTMLDivElement | null>(null)
 
   // Keep the active row visible under keyboard navigation.
-  useEffect(() => {
-    const activeSkill = groups.flat[activeIndex]
-    if (!activeSkill) return
-    listRef.current
-      ?.querySelector(`[data-skill-row="${CSS.escape(activeSkill.id)}"]`)
-      ?.scrollIntoView({ block: 'nearest' })
-  }, [activeIndex, groups.flat])
+  const activeId = groups.flat[activeIndex]?.id ?? null
+  const pointedAt = useActiveRowInView(
+    activeId,
+    () => {
+      if (activeId === null) return
+      listRef.current?.querySelector(`[data-skill-row="${CSS.escape(activeId)}"]`)?.scrollIntoView({ block: 'nearest' })
+    },
+    groups.flat,
+  )
 
   if (loading && groups.flat.length === 0) {
     return (
@@ -393,7 +396,10 @@ function SkillList({
             active={offset + index === activeIndex}
             installing={installingId === skill.id}
             onPick={onPick}
-            onHover={() => onActiveIndexChange(offset + index)}
+            onHover={() => {
+              pointedAt(skill.id)
+              onActiveIndexChange(offset + index)
+            }}
           />
         ))}
       </div>

@@ -237,8 +237,27 @@ test('moving the highlight draws the row it left and the row it reached, and no 
 
   drawn.files = []
   await act(async () => {
-    options()[20]!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    options()[20]!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }))
   })
   expect(highlighted()).toEqual([options()[20]])
   expect(drawn.files.sort()).toEqual(['row-1.ts', 'row-20.ts'])
+})
+
+test('the pointer moves the highlight without scrolling, and a list scrolling under it moves nothing', async () => {
+  await render()
+  searchFiles.mockResolvedValueOnce(files(Array.from({ length: 40 }, (_, index) => `row-${index}.ts`)))
+  await type('r')
+  await settle()
+  const scrolled = vi.mocked(HTMLElement.prototype.scrollIntoView)
+  scrolled.mockClear()
+  const over = (index: number, event: 'mouseover' | 'mousemove') =>
+    act(async () => void options()[index]!.dispatchEvent(new MouseEvent(event, { bubbles: true })))
+  await over(9, 'mousemove')
+  expect(highlighted()).toEqual([options()[9]])
+  expect(scrolled).not.toHaveBeenCalled()
+  // The arrow keys scroll the list, which brings another row under the resting pointer.
+  await key('ArrowDown')
+  expect(scrolled.mock.contexts).toEqual([options()[10]])
+  await over(11, 'mouseover')
+  expect(highlighted()).toEqual([options()[10]])
 })

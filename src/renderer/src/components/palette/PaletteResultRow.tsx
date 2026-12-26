@@ -27,7 +27,7 @@ type PaletteOptionProps = {
   selected: boolean
   /** Put on the highlighted row alone, which the palette scrolls into view. */
   selectedRef: React.Ref<HTMLDivElement>
-  /** The pointer reached this row. The same function on every render. */
+  /** The pointer moved over this row. The same function on every render. */
   onHighlight: (commandId: string) => void
 }
 
@@ -46,7 +46,9 @@ function PaletteOption({
       role="option"
       aria-selected={selected}
       onClick={command.run}
-      onMouseEnter={() => onHighlight(command.id)}
+      onMouseMove={() => {
+        if (!selected) onHighlight(command.id)
+      }}
       // The row's ink is the sidebar's: `text.default` at rest, `text.strong`
       // under the cursor. It shipped at `text.muted`, which put the one thing a
       // person came to read a step below its own heading.

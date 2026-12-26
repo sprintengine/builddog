@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import { keydownMatchesKeybindings } from '../../../commands/commandDispatcher'
 import { renderKeybinding, type KeybindingPlatform } from '../../../commands/keybindings'
 import { showToast, useToastStore } from '../../../store/toastStore'
@@ -265,9 +266,9 @@ function PromptStashList({
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   const now = Date.now()
-  useEffect(() => {
-    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [active])
+  const pointedAt = useActiveRowInView(active, () =>
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }),
+  )
   return (
     <div data-prompt-stash="">
       <ScrollArea
@@ -297,7 +298,10 @@ function PromptStashList({
               disabled={!here}
               tabIndex={-1}
               onPointerDown={(event) => event.preventDefault()}
-              onMouseMove={() => onHover(index)}
+              onMouseMove={() => {
+                pointedAt(index)
+                onHover(index)
+              }}
               onClick={() => onPick(entry)}
             >
               <span className="truncate text-body">{title}</span>

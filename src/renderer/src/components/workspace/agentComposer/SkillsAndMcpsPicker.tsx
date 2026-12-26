@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
 import { environmentWorkspaceExtensions } from '../../../studio/environmentDiscovery'
 
 import type { AgentCli, McpServerConfig, WorkspaceSkill } from '../../../../../shared/electron-api'
@@ -399,7 +400,7 @@ export function SkillsAndMcpsPicker({
   // The highlight is a moving mark the field owns; it must stay in view like
   // every other picker's (CommandPalette, CliModelPicker, Select).
   const highlightedKey = highlighted?.key ?? null
-  useEffect(() => {
+  const pointedAt = useActiveRowInView(highlightedKey, () => {
     if (!highlightedKey || !listRef.current) return
     // Keys are `skill:<id>` / `mcp:<id>`; ids are attribute-safe once quotes
     // are out (jsdom in tests has no `CSS.escape`).
@@ -407,7 +408,7 @@ export function SkillsAndMcpsPicker({
       `[data-picker-row="${highlightedKey.replace(/["\\]/g, '')}"]`,
     )
     row?.scrollIntoView?.({ block: 'nearest' })
-  }, [highlightedKey])
+  })
 
   const isChecked = useCallback(
     (row: PickerRow) =>
@@ -692,7 +693,9 @@ export function SkillsAndMcpsPicker({
                     onToggle={() => toggle(row)}
                     onHover={() => {
                       const index = actionable.findIndex((candidate) => candidate.key === row.key)
-                      if (index >= 0) setHighlight(index)
+                      if (index < 0) return
+                      pointedAt(row.key)
+                      setHighlight(index)
                     }}
                   />
                 ))}

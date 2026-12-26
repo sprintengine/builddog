@@ -4,6 +4,7 @@ import type { InstalledSkill, InstalledSkillsInput, InstalledSkillsResult } from
 import type { TerminalSessionSnapshot } from '../../../../shared/electron-api'
 import type { PaletteAgentTarget } from './paletteOpenRequest'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { bracketedPaste } from '../../utils/terminalDrop'
 import { GhostButton, OutlineButton } from '../ui/Buttons'
@@ -232,9 +233,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
     onActiveOptionChange?.(activeId)
   }, [activeId, onActiveOptionChange])
   useEffect(() => () => onActiveOptionChange?.(undefined), [onActiveOptionChange])
-  useEffect(() => {
-    selectedRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [activeIndex, query])
+  const pointedAt = useActiveRowInView(
+    activeIndex,
+    () => selectedRef.current?.scrollIntoView({ block: 'nearest' }),
+    query,
+  )
   useEffect(() => {
     if (detail) detailRef.current?.focus()
     else fieldRef.current?.focus()
@@ -466,7 +469,12 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                           density="bleed"
                           selected={isActive}
                           tabIndex={-1}
-                          onMouseEnter={() => setSelected(entries.indexOf(entry))}
+                          onMouseMove={() => {
+                            if (isActive) return
+                            const index = entries.indexOf(entry)
+                            pointedAt(index)
+                            setSelected(index)
+                          }}
                           onClick={() => activate(entry)}
                         >
                           {entry.kind === 'skill' ? (

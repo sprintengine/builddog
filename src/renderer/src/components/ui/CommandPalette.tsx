@@ -82,6 +82,7 @@ import {
 } from '../../utils/useSkillInAgent'
 import { requestTerminalFocus, type TerminalFocusTarget } from '../../utils/terminalFocusRequest'
 import { acquireTerminalRepaintPause } from '../../utils/terminalRepaintPause'
+import { useActiveRowInView } from '../../hooks/useActiveRowInView'
 import { useTerminalSessions } from '../../hooks/useTerminalSessions'
 import { PaletteChatRow, PaletteFileHeading, PaletteResultRow, PaletteTextRow } from '../palette/PaletteResultRow'
 import { getExtensionsSurfaceHost } from '../workspace/globalSurface/extensions/extensionsSurfaceHost'
@@ -1404,18 +1405,19 @@ export default function CommandPalette({
   const highlighted = clampPaletteSelection(selected, visible.length)
   if (highlighted !== selected) setSelected(highlighted)
 
-  // Keep the highlighted row in view as the selection moves by keyboard. The
+  // Keep the highlighted row in view as the selection moves by keyboard, not
+  // by the pointer. The
   // first row of a group brings its group's name with it: arrowing back up to
   // it otherwise stops just short, with the name left under the list's top
   // fade, and at the first result the list is scrolled all the way back.
-  useEffect(() => {
+  const pointedAt = useActiveRowInView(highlighted, () => {
     const row = selectedRowRef.current
     if (!row) return
     row.scrollIntoView({ block: 'nearest' })
     const group = row.closest('[role="group"]')
     if (group?.querySelector('[role="option"]') === row)
       (group.firstElementChild as HTMLElement | null)?.scrollIntoView({ block: 'nearest' })
-  }, [highlighted])
+  })
 
   const handleKey = (event: React.KeyboardEvent) => {
     if (isImeKey(event)) return
@@ -1460,9 +1462,15 @@ export default function CommandPalette({
   // changed would be drawn again on each move. The index is read as it is now.
   const flatIndexRef = useRef(flatIndexById)
   flatIndexRef.current = flatIndexById
-  const highlightRow = useCallback((commandId: string) => {
-    setSelected(flatIndexRef.current.get(commandId) ?? -1)
-  }, [])
+  const highlightRow = useCallback(
+    (commandId: string) => {
+      const index = flatIndexRef.current.get(commandId)
+      if (index === undefined) return
+      pointedAt(index)
+      setSelected(index)
+    },
+    [pointedAt],
+  )
 
   // How many lines matched in each file, for its heading.
   const hitsByPath = useMemo(() => {
