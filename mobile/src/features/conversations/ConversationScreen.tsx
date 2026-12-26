@@ -3,6 +3,7 @@ import {
   Alert,
   AppState,
   FlatList,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -548,6 +549,11 @@ export function ConversationScreen({
     setJumpFrom((mark) => (value ? null : (mark ?? jumpMark(chat.rows, liveTurn, chat.turnBusy))));
   };
   const dragging = useRef(false);
+  // Where the finger took hold of the list, until its drag has put the keyboard
+  // away; null for a drag that began in an answer's field, which selects words
+  // there and keeps the keyboard.
+  const dragFrom = useRef<number | null>(null);
+  const fieldTouched = useRef(false);
   // A finger lifted without a fling sends no momentum events, so nothing
   // ended the drag: rows streaming in long after could then read as the
   // reader leaving the end. The release ends it unless momentum announces
@@ -1894,7 +1900,14 @@ export function ConversationScreen({
 
   return (
     <ScreenFrame backdrop={resident?.backdrop} ground="agent">
-      <View style={styles.stage}>
+      <View
+        // Asked as each finger goes down, before the field under it hears of it.
+        onStartShouldSetResponderCapture={() => {
+          fieldTouched.current = false;
+          return false;
+        }}
+        style={styles.stage}
+      >
         {/* No header bar: a back button and the chat's title float over the
             transcript, and the title opens the chat's page (ChatPage) — who
             and where the chat is, what its agent touched, and what the More
@@ -1973,13 +1986,16 @@ export function ConversationScreen({
             measureScrollable();
             // The keyboard opened or closed under a reader who is at the end:
             // they stay there. A frame later, as below.
-            if (changed && landed && following.current) {
+            // Not under a finger, which is on its way up from the end and put
+            // the keyboard away itself.
+            if (changed && landed && following.current && !dragging.current) {
               requestAnimationFrame(() => list.current?.scrollToOffset({ offset: contentHeight.current, animated: false }));
             }
           }}
-          onScrollBeginDrag={() => {
+          onScrollBeginDrag={(event) => {
             clearRelease();
             dragging.current = true;
+            dragFrom.current = fieldTouched.current ? null : event.nativeEvent.contentOffset.y;
           }}
           onScrollEndDrag={(event) => {
             // Where the finger let go decides, not where streamed rows have
@@ -2003,6 +2019,11 @@ export function ConversationScreen({
             if (!dragging.current) return;
             const { layoutMeasurement, contentOffset, contentSize } =
               event.nativeEvent;
+            // Reading back up puts the keyboard away, as messaging apps do.
+            if (dragFrom.current !== null && dragFrom.current - contentOffset.y > space.md) {
+              dragFrom.current = null;
+              Keyboard.dismiss();
+            }
             const atEnd = contentSize.height - contentOffset.y - layoutMeasurement.height < 64;
             if (atEnd !== following.current) follow(atEnd);
           }}
