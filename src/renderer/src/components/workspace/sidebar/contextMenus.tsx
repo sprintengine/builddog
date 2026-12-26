@@ -29,7 +29,8 @@ import { type ProjectColorSetting, type ProjectColor } from '../../../utils/proj
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
 import { LOCAL_HOST_ID } from '../../../../../shared/execution-host'
 import { isMachinePath } from '../../../../../shared/machine-paths'
-import { clientSupports } from '../../../clientCapabilities'
+import { clientPlatform, clientSupports } from '../../../clientCapabilities'
+import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { SNOOZE_PAGE, snoozePage } from './snoozePages'
 import { chatMenuTooltips as tips, type ChatMenuPlace } from './chatMenuTooltips'
@@ -234,6 +235,7 @@ function MoveToProjectPage({
  */
 function ChatRestAndMarkItems({
   where,
+  keysOf,
   starred,
   color,
   settle,
@@ -247,6 +249,8 @@ function ChatRestAndMarkItems({
 }: {
   /** Whose the chat is, which its items' tooltips say (`ChatMenuPlace`). */
   where: ChatMenuPlace
+  /** The key that runs a command on this chat now, for the item that does the same. */
+  keysOf: (commandId: string) => string | undefined
   starred: boolean
   color: HighlightColor | null
   /** Settle, Un-settle, or neither where the chat's rest cannot be asked for. */
@@ -280,6 +284,7 @@ function ChatRestAndMarkItems({
         checked={starred}
         tooltip={tips.star(starred, where)}
         onClick={() => onSelect('toggle-star')}
+        shortcut={keysOf('chat.star')}
         icon={
           <StarGlyph
             filled={starred}
@@ -295,13 +300,18 @@ function ChatRestAndMarkItems({
           row out of the sweep until it sees new activity. Settling ends the
           chat's agents, and their work with them: it waits until they finish. */}
       {settle === 'unsettle' ? (
-        <ChatMenuItem tooltip={tips.unsettle()} onClick={() => onSelect('toggle-settle')}>
+        <ChatMenuItem
+          tooltip={tips.unsettle()}
+          onClick={() => onSelect('toggle-settle')}
+          shortcut={keysOf('chat.settle')}
+        >
           {appCopy.workspace.sidebar.contextMenus.unSettle}
         </ChatMenuItem>
       ) : settle === 'settle' ? (
         <ChatMenuItem
           disabled={working}
           hint={working ? appCopy.workspace.sidebar.contextMenus.working : undefined}
+          shortcut={working ? undefined : keysOf('chat.settle')}
           tooltip={tips.settle(working)}
           onClick={() => onSelect('toggle-settle')}
         >
@@ -434,6 +444,7 @@ export function EnvironmentChatContextMenu({
   y,
   title,
   machineName,
+  inFront = false,
   canSettle,
   marks,
   manage,
@@ -463,6 +474,8 @@ export function EnvironmentChatContextMenu({
   y: number
   title: string
   machineName: string
+  /** The chat on screen, which the shortcuts act on: its items show their keys. */
+  inFront?: boolean
   /** A chat of this computer's: what the window holds of it. */
   local?: LocalChatMenuExtras | null
   /** The machine keeps its chats' rest, so it can be asked to settle this one. */
@@ -503,6 +516,11 @@ export function EnvironmentChatContextMenu({
   onSelect: (action: EnvironmentChatMenuAction) => void
   onPickColor: (color: HighlightColor) => void
 }) {
+  const keybindings = useWorkspaceStore((s) => s.appSettings.keybindings)
+  const keysOf = (commandId: string): string | undefined =>
+    (inFront &&
+      getEffectiveKeybindingLabel(commandId, keybindings, platformKeybindingsFromApiPlatform(clientPlatform()))) ||
+    undefined
   const canCopyLink = clientSupports('deep-links') && chatLink !== null
   const snoozed = isSnoozedWorkspace({ snoozedUntil }, now)
   const where: ChatMenuPlace = local
@@ -581,7 +599,11 @@ export function EnvironmentChatContextMenu({
               {appCopy.workspace.sidebar.contextMenus.open}
             </ChatMenuItem>
             {canMarkUnread ? (
-              <ChatMenuItem tooltip={tips.markUnread()} onClick={() => onSelect('mark-unread')}>
+              <ChatMenuItem
+                tooltip={tips.markUnread()}
+                onClick={() => onSelect('mark-unread')}
+                shortcut={keysOf('chat.markUnread')}
+              >
                 {appCopy.workspace.sidebar.contextMenus.markUnread}
               </ChatMenuItem>
             ) : null}
@@ -591,7 +613,11 @@ export function EnvironmentChatContextMenu({
               </ChatMenuItem>
             ) : null}
             {(workspace ? canRegenerateTitleOf(workspace) : canRegenerateTitle) ? (
-              <ChatMenuItem tooltip={tips.regenerateTitle()} onClick={() => onSelect('regenerate-title')}>
+              <ChatMenuItem
+                tooltip={tips.regenerateTitle()}
+                onClick={() => onSelect('regenerate-title')}
+                shortcut={keysOf('chat.regenerateTitle')}
+              >
                 {appCopy.workspace.sidebar.contextMenus.regenerateTitle}
               </ChatMenuItem>
             ) : null}
@@ -683,6 +709,7 @@ export function EnvironmentChatContextMenu({
                 {marks ? (
                   <ChatRestAndMarkItems
                     where={where}
+                    keysOf={keysOf}
                     starred={starred}
                     color={color}
                     settle={settled ? 'unsettle' : canSettle ? 'settle' : null}

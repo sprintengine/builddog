@@ -105,7 +105,13 @@ import { chatSettleStep } from './chatSettleCommand'
 import { remoteNewChatTarget, type RemoteNewChat } from './sidebar/remoteNewChat'
 import { waitingChatCount, waitingLabel } from './sidebar/projectWaiting'
 import { chatStatusRank, orderByStatus } from './sidebar/statusOrder'
-import { canSnoozeWorkspace, isSnoozedWorkspace, snoozeWakeAt, workspaceWokeAt } from '../../utils/workspaceSnooze'
+import {
+  SNOOZE_COMMAND_PREFIX,
+  canSnoozeWorkspace,
+  isSnoozedWorkspace,
+  snoozeWakeAt,
+  workspaceWokeAt,
+} from '../../utils/workspaceSnooze'
 import { useScheduledAgents, useScheduledAgentsPause } from '../../store/scheduledAgentsStore'
 import { showToast } from '../../store/toastStore'
 import { inWorkingSection } from './sidebar/workingSection'
@@ -2261,6 +2267,49 @@ function WorkspaceSidebar({
           : appCopy.workspace.workspaceSidebar.itsMachineCannotNameIt(row!.machineName),
       })
   })
+  // `chat.markUnread`. The chat is the one being read, so nothing on its row
+  // moves until it is left, and the toast says so.
+  const markUnreadFromCommand = useStableCallback((id: WorkspaceId) => {
+    if (id !== activeWorkspaceId) return
+    const workspace = workspaceById.get(id)
+    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    const name = workspace?.name ?? row?.title
+    if (name === undefined) return
+    const marks = workspace ? canMarkWorkspaceUnread(workspace) : canMarkRemoteUnread(row!)
+    if (marks && workspace) markUnread(workspace)
+    else if (marks) markRemoteUnread(row!)
+    showToast(
+      marks
+        ? { tone: 'neutral', title: appCopy.workspace.workspaceSidebar.willBeMarkedUnread(name) }
+        : {
+            tone: 'neutral',
+            title: appCopy.workspace.workspaceSidebar.notMarkedUnread,
+            description: appCopy.workspace.workspaceSidebar.nothingToMarkUnread,
+          },
+    )
+  })
+  // `chat.snooze.<time>`, the row menu's Snooze for the chat on screen. A chat
+  // the menu would not offer it for says why instead.
+  const snoozeFromCommand = useStableCallback((id: WorkspaceId, time: string) => {
+    if (id !== activeWorkspaceId) return
+    const words = appCopy.workspace.workspaceSidebar
+    const workspace = workspaceById.get(id)
+    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    const name = workspace?.name ?? row?.title
+    if (name === undefined) return
+    const refuse = (description: string) =>
+      showToast({ tone: 'neutral', title: words.wasNotSnoozed(name), description })
+    // On a Sunday next week is tomorrow, and is offered under that name only.
+    const wakeAt =
+      snoozeWakeAt(`snooze:${time}`, Date.now()) ??
+      (time === 'next-week' ? snoozeWakeAt('snooze:tomorrow', Date.now()) : null)
+    if (row && !row.rowMenu) refuse(words.itsMachineDoesNotTakeSnooze(row.machineName))
+    else if (workspace && !canSnoozeWorkspace(workspace)) refuse(words.isAlreadySettled)
+    else if (workspace ? rowIsWorking(id) : row!.activity === 'working') showToast(stillWorkingToast(name))
+    else if (wakeAt === null) refuse(words.itIsAlreadyEvening)
+    else if (workspace) snoozeWorkspaceById(id, wakeAt)
+    else changeRemoteChatMarks(row!, row!, `snooze:${wakeAt}`)
+  })
   useEffect(() => {
     const onPanelCommand = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; workspaceId?: string }>).detail
@@ -2268,10 +2317,13 @@ function WorkspaceSidebar({
       if (detail.id === 'chat.settle') settleFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.star') starFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.regenerateTitle') regenerateTitleFromCommand(detail.workspaceId)
+      else if (detail.id === 'chat.markUnread') markUnreadFromCommand(detail.workspaceId)
+      else if (detail.id?.startsWith(SNOOZE_COMMAND_PREFIX))
+        snoozeFromCommand(detail.workspaceId, detail.id.slice(SNOOZE_COMMAND_PREFIX.length))
     }
     window.addEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
-  }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand])
+  }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand, markUnreadFromCommand, snoozeFromCommand])
 
   // False where the chat takes no name from here.
   const startRename = (key: string): boolean => {
@@ -3339,6 +3391,7 @@ function WorkspaceSidebar({
         // what the window holds of it.
         <EnvironmentChatContextMenu
           {...shared}
+          inFront={workspace.id === onScreenWorkspaceId}
           title={workspace.name}
           machineName={WINDOW_STUDIO_TARGET.name}
           starred={isStarred(workspace.highlight)}
@@ -3461,6 +3514,7 @@ function WorkspaceSidebar({
     return (
       <EnvironmentChatContextMenu
         {...shared}
+        inFront={conversation.layerId !== null && conversation.layerId === onScreenWorkspaceId}
         title={conversation.title}
         machineName={nameMachine(conversation.machine, shortMachineName(conversation.machineName))}
         canSettle={conversation.lifecycle}

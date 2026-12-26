@@ -45,6 +45,9 @@ const MORNING_HOUR = 9
 
 export type SnoozePresetId = 'hour' | 'three-hours' | 'evening' | 'tomorrow' | 'next-week'
 
+/** The command that snoozes the chat in front until a wake time on offer: `chat.snooze.tomorrow`. */
+export const SNOOZE_COMMAND_PREFIX = 'chat.snooze.'
+
 /** A chat menu's snooze: one of the wake times on offer, or a time of the person's own. */
 export type SnoozeAction = `snooze:${SnoozePresetId | number}`
 

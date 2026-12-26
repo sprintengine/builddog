@@ -1,5 +1,6 @@
 import { collapseDuplicateKeybindings } from './keybindings'
 import type { CommandDefinition } from './types'
+import { SNOOZE_COMMAND_PREFIX } from '../utils/workspaceSnooze'
 import { copy as appCopy } from '../../../shared/copy'
 
 function command(definition: CommandDefinition): CommandDefinition {
@@ -289,6 +290,31 @@ export const COMMAND_REGISTRY = [
     availability: ['activeWorkspace'],
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
   }),
+  // Mark the chat on screen unread, as its row's menu does: the mark goes up
+  // as the person leaves it. No chord by default.
+  command({
+    id: 'chat.markUnread',
+    title: appCopy.commands.commandRegistry.markChatUnread,
+    category: 'workspace',
+    scopes: ['workspace'],
+    defaultKeybindings: [],
+    allowInEditableTarget: true,
+    availability: ['activeWorkspace'],
+  }),
+  // Snooze the chat on screen, a command for each wake time its row's menu
+  // offers, so that a person can give a key to the one they use. No chords by
+  // default. The palette lists only the times that are still ahead.
+  ...Object.entries(appCopy.commands.commandRegistry.snoozeChat).map(([preset, title]) =>
+    command({
+      id: `${SNOOZE_COMMAND_PREFIX}${preset}`,
+      title,
+      category: 'workspace',
+      scopes: ['workspace'],
+      defaultKeybindings: [],
+      allowInEditableTarget: true,
+      availability: ['activeWorkspace'],
+    }),
+  ),
   command({
     id: 'chat.newConversation',
     title: appCopy.commands.commandRegistry.newConversation,

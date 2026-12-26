@@ -418,6 +418,9 @@ its chats the desktop's windows have in front from `src/server/core/shown-chats-
 **When a snoozed chat comes back**: the wake times are in `src/renderer/src/utils/workspaceSnooze.ts` and the menu's
 pages, with Custom's day and time, in `src/renderer/src/components/workspace/sidebar/snoozePages.tsx`. The phone's are
 `mobile/src/features/conversations/snoozeLogic.ts` and `SnoozeTimePicker` in `mobile/src/features/scheduled/ScheduleSheet.tsx`.
+Each wake time is also a command for the chat in front (`chat.snooze.…`, beside `chat.markUnread`), with no key until
+the person sets one, and a row of the command palette (`src/renderer/src/components/palette/chatCommands.ts`, tested in
+`src/renderer/src/components/palette/chatCommands.test.ts`).
 
 **The phone's chat list at launch** (the chats that the last launch left, drawn until each desktop answers): drawn and
 saved by `mobile/src/features/conversations/ChatsContext.tsx`, with what the file holds in

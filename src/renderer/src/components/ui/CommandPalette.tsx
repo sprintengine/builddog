@@ -94,6 +94,8 @@ import {
   setScheduledAgentPaused,
 } from '../../utils/scheduledAgentsPause'
 import { scheduledAgentPaletteCommands } from '../palette/scheduledAgentsCommands'
+import { isImeKey } from '../../utils/imeKey'
+import { chatPaletteCommands } from '../palette/chatCommands'
 import { layoutTemplatePaletteCommands } from '../palette/layoutTemplateCommands'
 import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActions'
 import { WorkingMark } from './WorkingMark'
@@ -106,7 +108,6 @@ import {
   type InstalledSkillsPanelHandle,
 } from '../palette/InstalledSkillsPanel'
 import { OVERLAY_SHELL_CHROME_CLASS, overlayWidthStyle } from './tokens'
-import { isImeKey } from '../../utils/imeKey'
 import { canOpenAnyFile } from '../../utils/openAnyFile'
 import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
@@ -443,7 +444,7 @@ export default function CommandPalette({
       // A child surface (menu, popover) that already handled Escape marks the
       // event; the palette must not also close — same guard Modal carries.
       if (event.defaultPrevented) return
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || isImeKey(event)) return
       if (agentChoiceOpenRef.current) {
         event.preventDefault()
         dismissAgentChoiceRef.current()
@@ -681,7 +682,14 @@ export default function CommandPalette({
         })
       : []
 
+    // Mark unread and Snooze for the chat in front, as its row's menu has them.
+    const chatCommands: UngroupedCommand[] = chatPaletteCommands(Date.now(), {
+      shortcutFor,
+      run: runShellCommand,
+    }).filter((command) => panelCommandEnabled(command.id))
+
     const registryCommands: Command[] = [
+      ...chatCommands,
       ...panelToggleCommands,
       ...gitCommands,
       ...usageCommands,
