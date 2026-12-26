@@ -10049,6 +10049,7 @@ export const en = {
         skipAndSend: 'Skip and send',
         sendingSkipsTheQuestion: 'Send a message to skip the question',
         skipped: 'Skipped',
+        writeAMessage: 'Write a message',
         sendingDeclinesThePlan: 'Sending this declines the plan',
         sendingDeclinesTheRequest: 'Sending this declines the request',
         toReachThisSubagentSpeak: (parent: string) => `To message this subagent, use ${parent}.`,

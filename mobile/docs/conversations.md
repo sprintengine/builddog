@@ -833,7 +833,9 @@ of process) can have a send refused because the session it went to is gone
 where no code came with it). The phone
 offers that send once more under the same command id, and the desktop resumes
 the chat from its transcript and sends it there. A second refusal stands. An
-answer to a request on a lost session says the request ended with it.
+answer to a request on a lost session says the request ended with it. Its card
+then offers the message box in place of the answers, and the chat no longer
+reads as working (`requestIsGone`).
 
 Offline sends retain their command identifiers for idempotent retries; queued
 messages can be removed before transmission. A message queued behind a running
