@@ -267,6 +267,7 @@ import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import {
   forwardPasteToComposer,
   isEditableElement,
+  isOnScreen,
   shouldRedirectToComposer,
   typedCharacter,
 } from './agentChat/typeToComposer'
@@ -3992,38 +3993,49 @@ function ConversationChatBodyAt({
   composerEditableRef.current = () => {
     if (composerInputDisabled || replay !== null) return null
     const editable = shellRef.current?.querySelector<HTMLElement>('[data-composer-field] .cm-content') ?? null
-    // Hidden while the chat moves to another machine or takes no messages.
-    return editable && isEditableElement(editable) && !editable.closest('.hidden, [hidden]') ? editable : null
+    // Hidden while the chat moves to another machine or takes no messages, and
+    // off screen while a terminal's tab or a page covers the chat.
+    return editable && isEditableElement(editable) && !editable.closest('.hidden') && isOnScreen(editable)
+      ? editable
+      : null
   }
   // On the shell through React rather than bound once at mount: the view
   // first renders a shell of its own while the chat is loading, and this one
   // arrives later.
+  // What the composer takes of a key or a paste that was pressed elsewhere: in
+  // this chat's shell below, or on a chat's row in the sidebar
+  // (`mountedChatViews.ts`). Each says whether it took it.
+  const takeTyping = useCallback((event: KeyboardEvent): boolean => {
+    const text = typedCharacter(event)
+    return Boolean(text && composerEditableRef.current() && typeIntoComposerRef.current(text))
+  }, [])
+  const takePaste = useCallback((data: DataTransfer | null): boolean => {
+    const editable = composerEditableRef.current()
+    if (!editable) return false
+    composerRef.current?.focus()
+    if (data && forwardPasteToComposer(editable, data)) return true
+    // A paste whose text the event did not carry (the clipboard bridge's
+    // case): read it, as the bridge does for the composer itself.
+    void window.api
+      .clipboardReadText()
+      .then((text) => {
+        if (text && editable.isConnected) pasteIntoComposer(editable, text)
+      })
+      .catch(() => undefined)
+    return true
+  }, [])
   const redirectHandlers = useMemo<React.HTMLAttributes<HTMLDivElement>>(
     () => ({
       onKeyDown: (event) => {
-        if (event.defaultPrevented) return
-        const text = typedCharacter(event.nativeEvent)
-        if (!text || !shouldRedirectToComposer(event.target) || !composerEditableRef.current()) return
-        if (typeIntoComposerRef.current(text)) event.preventDefault()
+        if (event.defaultPrevented || !shouldRedirectToComposer(event.target)) return
+        if (takeTyping(event.nativeEvent)) event.preventDefault()
       },
       onPaste: (event) => {
         if (event.defaultPrevented || !shouldRedirectToComposer(event.target)) return
-        const editable = composerEditableRef.current()
-        if (!editable) return
-        composerRef.current?.focus()
-        event.preventDefault()
-        if (event.clipboardData && forwardPasteToComposer(editable, event.clipboardData)) return
-        // A paste whose text the event did not carry (the clipboard bridge's
-        // case): read it, as the bridge does for the composer itself.
-        void window.api
-          .clipboardReadText()
-          .then((text) => {
-            if (text && editable.isConnected) pasteIntoComposer(editable, text)
-          })
-          .catch(() => undefined)
+        if (takePaste(event.clipboardData)) event.preventDefault()
       },
     }),
-    [],
+    [takeTyping, takePaste],
   )
   const chatFind = useChatFind({
     rows: timelineRows,
@@ -4088,6 +4100,8 @@ function ConversationChatBodyAt({
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
         focusComposer: () => composerRef.current?.focus(),
+        takeTyping,
+        takePaste,
         openSideQuestion: () => openSideQuestionRef.current(),
         toggleDictation: () => dictationRef.current?.pressFromShortcut(),
         ensureSession: () => ensureSessionRef.current(),
@@ -4106,7 +4120,7 @@ function ConversationChatBodyAt({
             }
           : {}),
       }),
-    [workspaceId, agentId, stepTurn, openChatFind, exportable, exportsFromView],
+    [workspaceId, agentId, stepTurn, openChatFind, takeTyping, takePaste, exportable, exportsFromView],
   )
   const [modelPickerShortcutLabel, dictationShortcutLabel, sideQuestionShortcutLabel, quoteShortcutLabel] = useMemo(
     () =>

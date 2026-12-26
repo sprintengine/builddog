@@ -183,6 +183,8 @@ import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspace
 import { copy as appCopy } from '../../../../shared/copy'
 import { rowOptionsEqual, type ChatRowHandlers, type ChatRowOptions, type DropSide } from './sidebar/chatRowProps'
 import { latestFinishOf, useUnseenDone } from './sidebar/useUnseenDone'
+import { pasteIntoOpenChat, typeIntoOpenChat } from '../panels/agentChat/mountedChatViews'
+import { chatRowPassesTyping } from '../panels/agentChat/typeToComposer'
 import { useSidebarResize } from './sidebar/useSidebarResize'
 import { WorkspaceRow, type RowGitSummaries, type TerminalRecency } from './sidebar/WorkspaceRow'
 
@@ -1073,6 +1075,11 @@ function WorkspaceSidebar({
     // (rename input, row-action buttons) keep their own behavior.
     const row = event.target as HTMLElement
     if (row.getAttribute('role') !== 'treeitem') return
+    // Letters are for the open chat: the row does nothing with them.
+    if (chatRowPassesTyping(row) && typeIntoOpenChat(event.nativeEvent)) {
+      event.preventDefault()
+      return
+    }
     // The keyboard's menu key and Shift+F10 open the row's menu, which is
     // the only way to it from the keyboard now that rows have no "More
     // actions" button. Chromium turns them into a context-menu event only
@@ -1115,6 +1122,17 @@ function WorkspaceSidebar({
     event.preventDefault()
     next.focus()
   }
+  // A paste goes the same way. Heard on the document, because the browser aims
+  // it at the text selection, which need not be in the row with the keyboard.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const row = document.activeElement
+      if (event.defaultPrevented || !treeRef.current?.contains(row) || !chatRowPassesTyping(row)) return
+      if (pasteIntoOpenChat(event.clipboardData)) event.preventDefault()
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [])
   const resize = useSidebarResize({
     sidebarRef,
     sidebarCollapsed,
