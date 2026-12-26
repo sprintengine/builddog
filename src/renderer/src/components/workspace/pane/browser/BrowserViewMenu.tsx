@@ -1,3 +1,4 @@
+import { chordLabel } from '../../../../commands/chordLabel'
 import React from 'react'
 
 import type { BrowserTabState } from '../../../../../../shared/browser'
@@ -62,8 +63,6 @@ export function BrowserViewMenu({
   onClearCache,
 }: BrowserViewMenuProps) {
   const hasPage = Boolean(state?.url && state.url !== 'about:blank')
-  // not-copy: a key-cap legend, drawn as the keyboard prints it.
-  const primary = window.api.platform === 'darwin' ? '⌘' : 'Ctrl+'
   const zoomPercent = Math.round((state?.zoomFactor ?? 1) * 100)
   const scheme = state?.colorScheme ?? 'system'
 
@@ -139,19 +138,19 @@ export function BrowserViewMenu({
     {
       id: 'zoom-in',
       label: copy.workspace.pane.browser.browserViewMenu.zoomIn,
-      shortcut: `${primary}=`,
+      shortcut: chordLabel('Primary+='),
       onSelect: () => onZoom(1),
     },
     {
       id: 'zoom-out',
       label: copy.workspace.pane.browser.browserViewMenu.zoomOut,
-      shortcut: `${primary}-`,
+      shortcut: chordLabel('Primary+-'),
       onSelect: () => onZoom(-1),
     },
     {
       id: 'zoom-reset',
       label: copy.workspace.pane.browser.browserViewMenu.resetZoom(zoomPercent),
-      shortcut: `${primary}0`,
+      shortcut: chordLabel('Primary+0'),
       onSelect: () => onZoom(0),
       disabled: zoomPercent === 100,
     },

@@ -1,3 +1,5 @@
+import { hostPlatform } from '../../clientCapabilities'
+import { revealLabel } from '../../utils/revealLabel'
 import React, { type JSX } from 'react'
 
 import type {
@@ -189,7 +191,7 @@ export function ExtensionListRow({
       ? [
           {
             id: 'files',
-            label: appCopy.settings.thirdPartyModuleList.showFiles,
+            label: revealLabel(hostPlatform()),
             onSelect: () => actions.onReveal?.(module),
           },
         ]
@@ -299,7 +301,7 @@ export function ExtensionListRow({
               <span className="flex-1" />
               {actions.onReveal ? (
                 <GhostButton size="xs" onClick={() => actions.onReveal?.(module)}>
-                  {appCopy.settings.thirdPartyModuleList.showFiles}
+                  {revealLabel(hostPlatform())}
                 </GhostButton>
               ) : null}
               {actions.onUninstall ? (

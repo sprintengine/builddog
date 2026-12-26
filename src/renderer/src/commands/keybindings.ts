@@ -38,6 +38,12 @@ const MODIFIER_ALIASES: Record<string, KeybindingModifier> = {
   commandorcontrol: 'primary',
 }
 
+export function platformKeybindingsFromApiPlatform(platform: string): KeybindingPlatform {
+  if (platform === 'darwin') return 'darwin'
+  if (platform === 'win32') return 'windows'
+  return 'linux'
+}
+
 const MODIFIER_ORDER: readonly KeybindingModifier[] = ['primary', 'ctrl', 'alt', 'shift', 'meta']
 
 // The modifiers that can stand as a stroke's KEY rather than decorate it —
@@ -60,7 +66,7 @@ const DISPLAY_MODIFIER: Record<KeybindingModifier, string> = {
   ctrl: copy.commands.keybindings.ctrl,
   alt: copy.commands.keybindings.alt,
   shift: copy.commands.keybindings.shift,
-  meta: copy.commands.keybindings.cmd,
+  meta: copy.commands.keybindings.super,
 }
 
 const KEY_ALIASES: Record<string, string> = {
@@ -241,7 +247,10 @@ const DARWIN_MODIFIER: Record<KeybindingModifier, string> = {
 }
 
 function renderModifier(modifier: KeybindingModifier, platform: KeybindingPlatform): string {
-  return (platform === 'darwin' ? DARWIN_MODIFIER : DISPLAY_MODIFIER)[modifier]
+  if (platform === 'darwin') return DARWIN_MODIFIER[modifier]
+  // The key a Mac calls Command is the Windows key on a PC.
+  if (modifier === 'meta' && platform === 'windows') return copy.commands.keybindings.win
+  return DISPLAY_MODIFIER[modifier]
 }
 
 // The keys a Mac draws as glyphs too. Escape and Space keep their words: their

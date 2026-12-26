@@ -1,3 +1,5 @@
+import { hostPlatform } from '../../clientCapabilities'
+import { revealLabel } from '../../utils/revealLabel'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import React, {
   forwardRef,
@@ -2279,7 +2281,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
               ) : null}
               {contextMenu.canReveal ? (
                 <MenuItem onClick={() => void runContextMenuCommand('reveal-in-file-manager', contextMenu)}>
-                  {appCopy.panels.fileExplorer.revealInFileManager}
+                  {revealLabel(hostPlatform())}
                 </MenuItem>
               ) : null}
               {contextMenu.canViewGitDiff ? (

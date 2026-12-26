@@ -1,3 +1,4 @@
+import { chordLabel } from '../../commands/chordLabel'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { EDITOR_FONT_SIZE, EDITOR_MINIMAP, EDITOR_WORD_WRAP } from '../../modules/extension-editor-typography'
@@ -118,13 +119,6 @@ type EditorMenuState = { x: number; y: number; hasSelection: boolean; canCloseOt
 // What the file on disk did that the person has to know about: changed under
 // unsaved edits (holding what it changed to), or gone.
 type DiskNotice = EditorDiskNoticeState & { path: string }
-
-// The chord Monaco already binds for its clipboard and select-all actions.
-// Read per render, never once at module load: preload publishes `window.api`
-// after this module is first evaluated.
-function editorModifier(): string {
-  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : appCopy.panels.editorPanel.ctrl
-}
 
 function openFileState(workspaceId: string, path: string) {
   return chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
@@ -1001,23 +995,23 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         >
           <MenuItem
             disabled={!editorMenu.hasSelection}
-            shortcut={`${editorModifier()}X`}
+            shortcut={chordLabel('Primary+X')}
             onClick={() => runEditorAction('editor.action.clipboardCutAction')}
           >
             {appCopy.panels.editorPanel.cut}
           </MenuItem>
           <MenuItem
             disabled={!editorMenu.hasSelection}
-            shortcut={`${editorModifier()}C`}
+            shortcut={chordLabel('Primary+C')}
             onClick={() => runEditorAction('editor.action.clipboardCopyAction')}
           >
             {appCopy.panels.editorPanel.copy}
           </MenuItem>
-          <MenuItem shortcut={`${editorModifier()}V`} onClick={pasteFromClipboard}>
+          <MenuItem shortcut={chordLabel('Primary+V')} onClick={pasteFromClipboard}>
             {appCopy.panels.editorPanel.paste}
           </MenuItem>
           <MenuDivider />
-          <MenuItem shortcut={`${editorModifier()}A`} onClick={() => runEditorAction('editor.action.selectAll')}>
+          <MenuItem shortcut={chordLabel('Primary+A')} onClick={() => runEditorAction('editor.action.selectAll')}>
             {appCopy.panels.editorPanel.selectAll}
           </MenuItem>
           <MenuDivider />

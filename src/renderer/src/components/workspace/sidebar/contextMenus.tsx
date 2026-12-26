@@ -1,6 +1,7 @@
 // The sidebar's right-click menus for a workspace row, a paired machine's chat
 // row, and a folder header.
 
+import { revealLabel } from '../../../utils/revealLabel'
 import { isSubagentRecord } from '../../../../../shared/agent-state'
 import { useState, type ReactNode } from 'react'
 import { type Workspace, type HighlightColor } from '../../../../../shared/workspace'
@@ -29,7 +30,7 @@ import { type ProjectColorSetting, type ProjectColor } from '../../../utils/proj
 import { isProjectlessChatsRoot } from '../../../../../shared/projectless-chats'
 import { LOCAL_HOST_ID } from '../../../../../shared/execution-host'
 import { isMachinePath } from '../../../../../shared/machine-paths'
-import { clientPlatform, clientSupports } from '../../../clientCapabilities'
+import { clientPlatform, clientSupports, hostPlatform } from '../../../clientCapabilities'
 import { getEffectiveKeybindingLabel, platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import { SNOOZE_PAGE, snoozePage } from './snoozePages'
@@ -640,7 +641,7 @@ export function EnvironmentChatContextMenu({
             {local ? (
               folderPathExists ? (
                 <ChatMenuItem tooltip={tips.reveal()} onClick={() => onSelect('reveal')}>
-                  {appCopy.workspace.sidebar.contextMenus.revealFolder}
+                  {revealLabel(hostPlatform())}
                 </ChatMenuItem>
               ) : revealUnavailable ? (
                 <ChatMenuItem
@@ -649,7 +650,7 @@ export function EnvironmentChatContextMenu({
                   tooltip={tips.revealUnavailable(where)}
                   onClick={() => undefined}
                 >
-                  {appCopy.workspace.sidebar.contextMenus.revealFolder}
+                  {revealLabel(hostPlatform())}
                 </ChatMenuItem>
               ) : null
             ) : (
@@ -660,7 +661,7 @@ export function EnvironmentChatContextMenu({
                 tooltip={tips.revealUnavailable(where)}
                 onClick={() => undefined}
               >
-                {appCopy.workspace.sidebar.contextMenus.revealFolder}
+                {revealLabel(hostPlatform())}
               </ChatMenuItem>
             )}
             {/* Its folder there, and so its project, changed: a page of
@@ -867,9 +868,7 @@ export function FolderContextMenu({
             : appCopy.workspace.sidebar.contextMenus.newChatInProject}
         </MenuItem>
       ) : null}
-      {canReveal ? (
-        <MenuItem onClick={() => onSelect('reveal')}>{appCopy.workspace.sidebar.contextMenus.revealFolder}</MenuItem>
-      ) : null}
+      {canReveal ? <MenuItem onClick={() => onSelect('reveal')}>{revealLabel(hostPlatform())}</MenuItem> : null}
       {/* The icon is a folder's, on this disk: a chosen file is a path here,
           so only a project with a folder that is present offers it. */}
       {canReveal && !isProjectlessChatsRoot(group.fullPath) ? (

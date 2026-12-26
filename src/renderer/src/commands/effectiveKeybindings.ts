@@ -1,6 +1,11 @@
 import { getCommandDefinition } from './commandRegistry'
 import { getRendererHost } from '../modules'
-import { parseKeybinding, renderKeybinding, type KeybindingPlatform } from './keybindings'
+import {
+  parseKeybinding,
+  platformKeybindingsFromApiPlatform,
+  renderKeybinding,
+  type KeybindingPlatform,
+} from './keybindings'
 import type { CommandContribution } from './types'
 import { defaultKeybindingsHere } from './browserKeymap'
 
@@ -9,11 +14,7 @@ export type KeybindingSettingsLike = {
   disabled?: Readonly<Record<string, boolean>>
 }
 
-export function platformKeybindingsFromApiPlatform(platform: string): KeybindingPlatform {
-  if (platform === 'darwin') return 'darwin'
-  if (platform === 'win32') return 'windows'
-  return 'linux'
-}
+export { platformKeybindingsFromApiPlatform }
 
 // `command` carries the registry defaults for commands that live outside the
 // static shell registry (module contributions); shell commands resolve through

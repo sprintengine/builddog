@@ -197,7 +197,7 @@ test('a row copies its path and its path from the root, and a folder can be reve
   )
   await settle()
   const folderMenu = await menuFor('src')
-  assert.ok(folderMenu.includes('Reveal in file manager'), 'a folder can be shown in the file manager')
+  assert.ok(folderMenu.includes('Reveal in Finder'), 'a folder can be shown in the file manager')
 
   async function pick(name: string, item: string): Promise<void> {
     await act(async () => {

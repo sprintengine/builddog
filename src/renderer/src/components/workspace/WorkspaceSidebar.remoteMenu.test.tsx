@@ -10,7 +10,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
   // Highlight color, Snooze, Auto-settle, Mark unread and Settle, on that
   // machine's Studio (`chat-lifecycle`), asked by this window's own client.
   // Only what is about a workspace here, which the row does not have until it
-  // is opened, is left out: New chat in project, Reveal folder (the
+  // is opened, is left out: New chat in project, Reveal in Finder (the
   // folder is on the other machine), and Close workspace.
   //
   // This mounts the real sidebar because the row and its menu are drawn there,
@@ -245,11 +245,11 @@ test('WorkspaceSidebar.remoteMenu', async () => {
       // Rename is the machine's own (its Studio keeps the name); these are a workspace here's.
       for (const label of ['Close workspace', 'New chat in project'])
         assert.ok(!items.some((item) => item.startsWith(label)), `and not ${label}, a workspace here's`)
-      // Reveal folder is there, off, saying why: the folder is on the Mini.
+      // Reveal in Finder is there, off, saying why: the folder is on the Mini.
       const reveal = [...surface.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) =>
-        (item.textContent ?? '').startsWith('Reveal folder'),
+        (item.textContent ?? '').startsWith('Reveal in Finder'),
       )
-      assert.ok(reveal?.disabled, 'Reveal folder is shown off')
+      assert.ok(reveal?.disabled, 'Reveal in Finder is shown off')
       assert.ok((reveal.textContent ?? '').includes('On mac-mini'), `with its reason: ${reveal.textContent}`)
 
       // Star asks the machine, and the row moves to Starred at once.

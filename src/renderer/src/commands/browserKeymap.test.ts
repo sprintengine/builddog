@@ -14,6 +14,14 @@ test('a desktop window keeps every default', () => {
   expect(defaultKeybindingsHere(['Primary+W'], false)).toEqual(['Primary+W'])
 })
 
+test('a default that is a Mac’s alone is not offered on a PC', () => {
+  const chords = ['Primary+Shift+]', 'Meta+Alt+ArrowRight']
+  expect(defaultKeybindingsHere(chords, false, 'darwin')).toEqual(chords)
+  expect(defaultKeybindingsHere(chords, false, 'linux')).toEqual(['Primary+Shift+]'])
+  expect(defaultKeybindingsHere(['Meta+N'], false, 'win32')).toEqual([])
+  expect(defaultKeybindingsHere(['Meta+N'], true, 'linux')).toEqual([])
+})
+
 test('a browser tab gets the chords the browser leaves alone', () => {
   expect(defaultKeybindingsHere(['Primary+W'], true)).toEqual(['alt+w'])
   expect(defaultKeybindingsHere(['Primary+N'], true)).toEqual(['alt+n'])

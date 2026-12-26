@@ -1,3 +1,4 @@
+import { hostPlatform } from '../../clientCapabilities'
 import React from 'react'
 
 import { useTerminalSessions } from '../../hooks/useTerminalSessions'
@@ -49,11 +50,11 @@ export function WorkspaceFolderReveal({
 
   React.useEffect(() => {
     if (!activeWorkspaceId) return
-    const isMac = window.api.platform === 'darwin'
+    const platform = hostPlatform()
     const reveal = async (inEditor: boolean) => {
       // No resolved checkout means there is nothing to open.
       if (!openPath) return
-      let label = folderOpenTargetLabel('finder', isMac)
+      let label = folderOpenTargetLabel('finder', platform)
       try {
         let target: FolderOpenTargetId = 'finder'
         if (inEditor) {
@@ -69,7 +70,7 @@ export function WorkspaceFolderReveal({
             return
           }
           target = editor
-          label = folderOpenTargetLabel(editor, isMac)
+          label = folderOpenTargetLabel(editor, platform)
         }
         const result = await window.api.openFolderInTarget({ target, path: openPath })
         if (!result.ok) setFailure(copy.workspace.workspaceFolderReveal.couldNotOpen(label, result.message))

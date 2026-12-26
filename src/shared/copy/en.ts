@@ -164,7 +164,6 @@ export const en = {
       diff: 'Diff',
       hideChangedFiles: 'Hide changed files',
       showChangedFiles: 'Show changed files',
-      shiftF7: 'Shift+F7',
       previousChange: (value: unknown) => `Previous change (${value})`,
       previousChange2: 'Previous change',
       nextChangeF7: 'Next change (F7)',
@@ -174,8 +173,6 @@ export const en = {
       previousFileName: 'Previous file',
       nextFile: (shortcut: string) => `Next file (${shortcut})`,
       nextFileName: 'Next file',
-      ctrlUp: 'Ctrl+↑',
-      ctrlDown: 'Ctrl+↓',
       collapseUnchangedLines: 'Collapse unchanged lines',
       searchFiles: 'Search files',
       noFilesMatch: 'No files match',
@@ -421,7 +418,8 @@ export const en = {
       alt: 'Alt',
       ctrl: 'Ctrl',
       shift: 'Shift',
-      cmd: 'Cmd',
+      win: 'Win',
+      super: 'Super',
       left: 'Left',
       right: 'Right',
       up: 'Up',
@@ -6031,9 +6029,6 @@ export const en = {
         `BuildDog can’t open this kind of file, so ${name} is only shown in ${fileManager}.`,
       isNoLongerThere: (name: unknown) => `${name} is no longer there.`,
       isNotAFile: (name: unknown) => `${name} is not a file.`,
-      finder: 'Finder',
-      fileExplorer: 'File Explorer',
-      yourFileManager: 'your file manager',
     },
     // src/main/attachment-image-file.ts
     attachmentImageFile: {
@@ -6586,7 +6581,6 @@ export const en = {
       moveToTrash: 'Move to Trash',
       cancel: 'Cancel',
       useInAgent: 'Use in agent',
-      showFolder: 'Show folder',
       remove: 'Remove…',
       refresh: 'Refresh',
       browseSkills: 'Browse skills',
@@ -8363,7 +8357,6 @@ export const en = {
       copyPath: 'Copy path',
       copyRelativePath: 'Copy relative path',
       deletedLines: (count: number | undefined) => `${count ?? 1} deleted line${count === 1 ? '' : 's'}`,
-      ctrl: 'Ctrl+',
       addedLines: 'Added lines',
       modifiedLines: 'Modified lines',
     },
@@ -8391,7 +8384,6 @@ export const en = {
       fileTreeActions: 'File tree actions',
       open: 'Open',
       openInBrowser: 'Open in browser',
-      revealInFileManager: 'Reveal in file manager',
       viewGitDiff: 'View Git diff',
       markDirectoryAs: 'Mark directory as',
       unmark: 'Unmark',
@@ -12544,7 +12536,6 @@ export const en = {
       turnOff: 'Turn off',
       turnOn: 'Turn on',
       reviewAndApprove: 'Review and approve',
-      showFiles: 'Show files',
       copyId: 'Copy id',
       uninstall: 'Uninstall',
       notApproved: 'Not approved',
@@ -12810,7 +12801,6 @@ export const en = {
       nothingMatches: 'Nothing matches.',
       eachNewChatGetsIts: 'Each new chat gets its own worktree, listed here.',
       clearSelection: 'Clear selection',
-      showFolder: 'Show folder',
       copyPath: 'Copy path',
       anotherCopyOfStudioManages: 'Another copy of BuildDog is managing these worktrees',
       changeItsWorktreesFromThat: 'Make changes in that copy',
@@ -12822,7 +12812,6 @@ export const en = {
       size: 'Size',
       actions: 'Actions',
       notInThePoolOther: 'Other worktrees of this project, which BuildDog doesn’t reuse',
-      showInFinder: 'Show in Finder',
       clearIgnoredFiles: 'Clear ignored files…',
       remove4: 'Remove…',
       stashChangesAndReuse: 'Stash changes and reuse',
@@ -13280,6 +13269,12 @@ export const en = {
     },
   },
   shared: {
+    // src/shared/file-manager.ts
+    fileManager: {
+      finder: 'Finder',
+      explorer: 'Explorer',
+      yourFileManager: 'your file manager',
+    },
     // src/shared/policy/: the managed policy that IT deploys. The keys' words
     // are what the MDM templates and docs/managed-policy.md say about each key.
     policy: {
@@ -17166,7 +17161,6 @@ export const en = {
       viaClaudeCode: (label: string) => `${label} · via Claude Code`,
       onClaudeCode: (label: string) => `${label} · Claude Code`,
       notListed: 'Not listed',
-      ctrl: 'Ctrl+',
     },
     // src/renderer/src/components/ui/CodeBlock.tsx
     codeBlock: {
@@ -19921,7 +19915,6 @@ export const en = {
         rename: 'Rename',
         regenerateTitle: 'Regenerate title',
         newChatInProject: 'New chat in project',
-        revealFolder: 'Reveal folder',
         on: (machineName: unknown) => `On ${machineName}`,
         missing: 'Missing',
         copyLinkToChat: 'Copy link to chat',
@@ -20037,7 +20030,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/sidebar/chatMenuTooltips.ts
       chatMenuTooltips: {
-        yourFileManager: 'your file manager',
         openThisChat: 'Open this chat',
         followHere: (machineName: string) => `Follow it here. It runs on ${machineName}`,
         markLatestReplyUnread: 'Mark latest reply unread on every device',
@@ -20524,7 +20516,6 @@ export const en = {
       noFolder: 'No folder',
       workspace: 'Workspace',
       wasNotWoken: (title: unknown) => `${title} was not woken`,
-      wasNotSnoozed: (title: unknown) => `${title} was not snoozed`,
       wasNotStarred: (title: unknown) => `${title} was not starred`,
       wasNotUnstarred: (title: unknown) => `${title} was not unstarred`,
       wasNotDeleted: (title: unknown) => `${title} was not deleted`,
@@ -20539,10 +20530,6 @@ export const en = {
     bandPanelToggle: {
       hideCard: 'Hide agent details',
       showCard: 'Show agent details',
-    },
-    // src/renderer/src/components/workspace/openInEditorTargets.ts
-    openInEditorTargets: {
-      fileManager: 'File manager',
     },
     // src/renderer/src/components/workspace/WorkspaceFolderReveal.tsx
     workspaceFolderReveal: {
@@ -20585,7 +20572,6 @@ export const en = {
       noWorktreesReportedByGit: 'Git found no worktrees.',
       removeFromTheWorktreePool: 'Remove this spare worktree…',
       actionsForWorktree: (branchLabel: unknown) => `Actions for worktree ${branchLabel}`,
-      revealInFileManager: 'Reveal in file manager',
       openTerminalHere: 'Open terminal here',
       openAsWorkspace: 'Open as workspace',
       releaseAgentLock: 'Release agent lock…',

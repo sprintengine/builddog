@@ -1,3 +1,5 @@
+import { hostPlatform } from '../../clientCapabilities'
+import { revealLabel } from '../../utils/revealLabel'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -1057,7 +1059,7 @@ function ProjectCard({
               className="shrink-0 whitespace-nowrap"
               onClick={() => void window.api.showItemInFolder(project.containerPath ?? project.repoRoot)}
             >
-              {appCopy.settings.worktreesSettingsTab.showFolder}
+              {revealLabel(hostPlatform())}
             </GhostButton>
           ) : (
             <GhostButton
@@ -1182,7 +1184,7 @@ function WorktreeTableRow({
       ? [
           {
             id: 'reveal',
-            label: appCopy.settings.worktreesSettingsTab.showInFinder,
+            label: revealLabel(hostPlatform()),
             onSelect: () => void window.api.showItemInFolder(row.path),
             disabled: row.state === 'missing',
           },
@@ -1534,7 +1536,7 @@ function RowDetail({ row, now, actions, busy }: { row: WorktreeRow; now: number;
           ) : null}
           {row.state !== 'missing' && revealable(row.path) ? (
             <GhostButton size="xs" onClick={() => void window.api.showItemInFolder(row.path)}>
-              {appCopy.settings.worktreesSettingsTab.showInFinder}
+              {revealLabel(hostPlatform())}
             </GhostButton>
           ) : null}
         </div>
