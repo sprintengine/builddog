@@ -4616,6 +4616,14 @@ export default function WorkspaceManager() {
     }
     showNewChatPanel()
   })
+  // The words of a search that found nothing, as the first message of a new
+  // chat. The draft that was there is kept, as New chat keeps it.
+  const startChatWith = useStableCallback((text: string) => {
+    startAnotherNewChatDraft(workspaceWindowId)
+    writeNewChatDraft(workspaceWindowId, { prompt: text })
+    setNewChatDraftGeneration((generation) => generation + 1)
+    showNewChatPanel()
+  })
   // Throwing away the draft the door is showing closes the door, as × does.
   const sidebarDeleteDraft = useStableCallback((id: string) => {
     if (newChatPanelState && newChatPanelIsDraftRef.current && currentNewChatDraftId(workspaceWindowId) === id)
@@ -5458,6 +5466,7 @@ export default function WorkspaceManager() {
               setPaletteTarget(null)
             }}
             onRunCommand={runPersonCommand}
+            onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
             workspaceWindowId={workspaceWindowId}

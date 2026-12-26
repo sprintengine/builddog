@@ -67,6 +67,7 @@ const workspace = {
 // The palette reads the chat's folder from the store, as every pane does.
 fixtures.state.workspaces = [workspace]
 
+const onStartChatWith = vi.fn()
 let root: Root
 let host: HTMLDivElement
 const searchFiles = vi.fn<(root: string, query: string) => Promise<FileSearchResult>>()
@@ -114,6 +115,7 @@ async function render() {
       <CommandPalette
         onClose={onClose}
         onRunCommand={() => false}
+        onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[workspace]}
@@ -189,17 +191,20 @@ test('ArrowUp after the list shrinks moves from the highlighted row, not from th
   expect(highlighted()[0]?.textContent).toContain('short-1.ts')
 })
 
-test('ArrowDown with nothing on screen still highlights the first row to arrive', async () => {
+test('a search that found nothing offers what to do with its words, and the next search takes its place', async () => {
   await render()
   searchFiles.mockResolvedValueOnce(files([]))
   await type('a')
   await settle()
-  expect(options()).toHaveLength(0)
+  expect(host.textContent).toContain('Nothing matches “a”')
+  expect(options().map((option) => option.textContent)).toEqual(['Start a chat with “a”', 'Search everything instead'])
+  await act(async () => (options()[0] as HTMLElement).click())
+  expect(onStartChatWith).toHaveBeenCalledWith('a')
 
-  // Pressed during the next query's pause, while the empty list is still up.
+  // The next search's rows stand in their place.
+
   searchFiles.mockResolvedValueOnce(files(['first.ts', 'second.ts']))
   await type('ab')
-  await key('ArrowDown')
   await settle()
   expect(options()).toHaveLength(2)
   expect(highlighted()[0]?.textContent).toContain('first.ts')

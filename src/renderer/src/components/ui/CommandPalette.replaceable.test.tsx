@@ -60,6 +60,7 @@ const workspace = {
   folderPath: '/Users/dev/project',
 } as unknown as Workspace
 
+const onStartChatWith = vi.fn()
 let root: Root
 let host: HTMLDivElement
 
@@ -100,6 +101,7 @@ async function render(onRunCommand: (id: string) => boolean) {
       <CommandPalette
         onClose={() => {}}
         onRunCommand={onRunCommand}
+        onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[workspace]}

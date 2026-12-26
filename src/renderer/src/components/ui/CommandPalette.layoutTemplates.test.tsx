@@ -51,6 +51,7 @@ vi.mock('../../studio/agentSkills', () => import('../../studio/agentSkills.doubl
 // window has no local record of it.
 const PAIRED_LAYER = 'layer:paired-desktop:chat-7' as WorkspaceId
 
+const onStartChatWith = vi.fn()
 let root: Root
 let host: HTMLDivElement
 
@@ -88,6 +89,7 @@ async function render(activeWorkspaceId: WorkspaceId | null) {
       <CommandPalette
         onClose={() => {}}
         onRunCommand={() => false}
+        onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[]}

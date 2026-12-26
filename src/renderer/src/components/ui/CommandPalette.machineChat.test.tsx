@@ -32,6 +32,7 @@ import CommandPalette from './CommandPalette'
 const searchFiles = vi.fn()
 const searchContent = vi.fn()
 const onRunCommand = vi.fn(() => true)
+const onStartChatWith = vi.fn()
 let root: Root
 let host: HTMLDivElement
 
@@ -91,6 +92,7 @@ async function openOver(route: string, folderPath: string, scope: 'all' | 'files
       <CommandPalette
         onClose={() => {}}
         onRunCommand={onRunCommand}
+        onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[]}

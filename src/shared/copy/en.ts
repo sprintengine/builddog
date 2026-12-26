@@ -918,6 +918,7 @@ export const en = {
       noProjectForPlugins: 'Open a chat in a project to see its plugins.',
       noMcpServers: 'No MCP servers yet.',
       noSkills: 'No skills are installed in this project.',
+      typeToSearch: 'Type to start searching.',
       nothingMatches: (query: unknown) => `Nothing matches “${query}”.`,
       showAll: (count: unknown) => `Show all ${count}`,
       buildOne: 'Build one',
@@ -6638,6 +6639,9 @@ export const en = {
     conversationResultRow: {
       pullRequest: (number: unknown) => `Pull request ${number}`,
       more: (count: unknown) => `+${count} more`,
+      needsYou: 'Needs you',
+      working: 'Working',
+      failed: 'Failed',
     },
     // src/renderer/src/components/palette/InstalledSkillsPanel.tsx
     installedSkillsPanel: {
@@ -10907,7 +10911,7 @@ export const en = {
         daily: 'Daily',
         weekly: 'Weekly',
         monthly: 'Monthly',
-        cron: 'Cron',
+        cron: 'Custom',
         schedule: 'Schedule',
         done: 'Done',
         howOften: 'How often',
@@ -11787,6 +11791,7 @@ export const en = {
       view: 'View',
       buildDogIsBuiltWith: 'BuildDog is built with this open-source software. Open a package to read its notice.',
       search: 'Search packages and licences',
+      typeToSearch: 'Type to start searching.',
       nothingMatches: (query: string) => `No package matches “${query}”`,
       ownTerms: 'Its own terms',
       couldNotLoad: 'Couldn’t load the licences here. They also come with the app, in third-party-notices.txt.',
@@ -12575,6 +12580,7 @@ export const en = {
       extensions: 'Extensions',
       searchExtensions: 'Search extensions',
       show: 'Only show',
+      typeToSearch: 'Type to start searching.',
       nothingMatches: (query: string) => `Nothing matches “${query}”`,
       installed: 'Installed',
       builtIn: 'Built in',
@@ -17800,21 +17806,21 @@ export const en = {
       openFile: 'Open file…',
       searchProjectContents: 'Search project contents',
       openSettings: 'Open settings',
-      openRemoteConnections: 'Open remote connections',
-      gitManageWorktrees: 'Git: Manage Worktrees',
+      openRemoteConnections: 'Open remote access',
+      gitManageWorktrees: 'Git: Manage worktrees',
       openTheGitPanel: 'Open the Git panel',
       newAgent: 'New agent…',
       startAnAgentWithAttached: (skillName: unknown) => `Start an agent with ${skillName} attached`,
       useIn: (skillName: unknown) => `Use ${skillName} in…`,
       actions: 'Actions',
-      recentConversations: 'Recent conversations',
+      recentConversations: 'Recent chats',
       commandPalette2: 'Command palette',
       searchIn: 'Search in',
       searchResults: 'Search results',
       working: 'Working',
       searching: 'Searching',
       groupLabels: {
-        agents: 'Conversations',
+        agents: 'Chats',
         skills: 'Skills',
         extensions: 'Plugins',
         commands: 'Commands',
@@ -17825,7 +17831,7 @@ export const en = {
       scopeLabels: {
         all: 'All',
         skills: 'Skills',
-        conversations: 'Conversations',
+        conversations: 'Chats',
         files: 'Files',
         text: 'Text',
         actions: 'Actions',
@@ -17840,13 +17846,16 @@ export const en = {
       },
       scopeInputLabels: {
         all: 'Search chats, skills, plugins, files, text in files, and actions',
-        skills: 'Filter installed skills for this agent CLI',
+        skills: 'Filter this agent’s installed skills',
         conversations: 'Search chats by title, folder or what was said in them',
         files: 'Search file names',
         text: 'Search text in files',
         actions: 'Search commands and actions',
       },
-      noResults: 'No results',
+      typeToSearch: 'Type to start searching.',
+      nothingMatches: (query: string) => `Nothing matches “${query}”`,
+      startAChatWith: (query: string) => `Start a chat with “${query}”`,
+      searchEverywhere: 'Search everything instead',
       builtIn: 'Built in',
       installed: 'Installed',
     },
@@ -17948,6 +17957,9 @@ export const en = {
     skillPickerPopover: {
       install: 'Install',
       loadingSkills: 'Loading skills…',
+      commands: 'Commands',
+      browseSkills: (count: number) =>
+        count === 1 ? 'Browse one skill to install' : `Browse ${count} skills to install`,
       unableToInstallTheSkill: 'Couldn’t install the skill.',
       useASkill: 'Use a skill',
       thisAgentDoesNotRead: 'This agent can’t use workspace skills.',
@@ -18820,6 +18832,11 @@ export const en = {
         chipLabel: (location: string) => `Knowledge base: ${location}`,
         thisComputer: 'this computer',
       },
+      // src/renderer/src/components/workspace/agentComposer/ContainerSetupLines.tsx
+      containerSetupLines: {
+        tryAgain: 'Try again',
+        withoutAContainer: 'Start without a container',
+      },
       // src/renderer/src/components/workspace/agentComposer/ContainerMenu.tsx and ContainerChip.tsx
       containerMenu: {
         container: 'Container',
@@ -19024,6 +19041,7 @@ export const en = {
         describeTheExtension: 'Describe the extension…',
         describeTheTaskItRuns: 'Describe the task. It runs in a terminal you can take over.',
         describeTheTask: 'Describe the task…',
+        runLaterOrOnRepeat: 'Run it later, or again and again',
         startsItAndKeepsNew: (launchInBackgroundLabel: unknown) =>
           `${launchInBackgroundLabel} starts it and keeps New chat open for the next one`,
         opensAShellInThis: 'Opens a shell in this folder',
@@ -19109,7 +19127,7 @@ export const en = {
           daily: 'Daily',
           weekly: 'Weekly',
           monthly: 'Monthly',
-          cron: 'Cron',
+          cron: 'Custom',
           noSuchDateSoIt: "That date doesn't exist, so this won't run",
           thatTimeHasPassed: 'That time has passed',
           schedule: 'Schedule',
@@ -19147,8 +19165,9 @@ export const en = {
         scheduleSlashPicker: {
           scheduleThisAgent: 'Schedule this agent',
           recent: 'Recent',
-          sayWhenEveryWeekdayAt: 'Say when — “every weekday at 9”, “sundays 9pm”, “every 2 hours”, or cron.',
-          sayWhenEveryWeekdayAt2: 'Say when — “every weekday at 9”, “daily at 9am and 1pm”, or cron.',
+          next: (when: string) => `next ${when}`,
+          sayWhenEveryWeekdayAt: 'Say when — “every weekday at 9”, “sundays 9pm” or “every 2 hours”.',
+          sayWhenEveryWeekdayAt2: 'Say when — “every weekday at 9” or “daily at 9am and 1pm”.',
         },
         // src/renderer/src/components/workspace/agentComposer/schedule/ScheduledRuns.tsx
         scheduledRuns: {
@@ -19269,6 +19288,7 @@ export const en = {
         nothingWasWrittenToThe: 'The server wasn’t added to this CLI’s settings.',
         unableToAddTheMCP: 'Couldn’t add the MCP server.',
         skillsMCPs: 'Skills & MCPs',
+        typeToSearch: 'Type to start searching.',
         nothingMatches: (query: unknown) => `Nothing matches “${query}”`,
         noMCPServersYet: 'No MCP servers yet',
         noSkillsYet: 'No skills yet',
@@ -19551,6 +19571,7 @@ export const en = {
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/cataloguePaging.ts
           cataloguePaging: {
             item: 'item',
+            typeToSearch: 'Type to start searching.',
             nothingMatches: (query: string) => `Nothing matches “${query}”`,
             noneHere: (noun: string) => `No ${noun}s here`,
             showingRange: (rangeStart: number, rangeEnd: number, total: number) =>
@@ -21053,6 +21074,7 @@ export const en = {
     },
     // src/renderer/src/components/workspace/WorkspaceSidebar.tsx
     workspaceSidebar: {
+      searchChats: 'Search chats',
       started: 'Started',
       itsChatIsInThe: 'Open the new chat from the sidebar.',
       didNotRun: 'Did not run',

@@ -1,7 +1,7 @@
 import React, { type JSX } from 'react'
 
 import type { PullRequestState } from '../../../../shared/git/pull-request'
-import { FolderTypeIcon } from '../AppIcons'
+import { FolderTypeIcon, RemoteMachineGlyph } from '../AppIcons'
 import { PullRequestGlyph } from '../ui/PullRequestGlyph'
 import { matchSegments } from '../../../../shared/conversation-snippet'
 import { copy } from '../../../../shared/copy'
@@ -27,6 +27,13 @@ export function HighlightedText({ text, query }: { text: string; query: string }
     </>
   )
 }
+
+// not-copy: class names
+const STATE_INK = {
+  quiet: 'text-[color:var(--text-muted)]',
+  warn: 'text-[color:var(--tone-warn)]',
+  error: 'text-[color:var(--tone-error)]',
+} as const
 
 /** The line under a chat's title: why it is in the results, when the title does not say. */
 export type ConversationResultLine = {
@@ -55,6 +62,9 @@ export function ConversationResultRow({
   pullRequest,
   line,
   mark,
+  machine = null,
+  state = null,
+  age = '',
 }: {
   title: string
   query: string
@@ -62,6 +72,12 @@ export function ConversationResultRow({
   pullRequest: { number: number; state: PullRequestState } | null
   line: ConversationResultLine | null
   mark?: React.ReactNode
+  /** The other machine that the chat runs on, by name. */
+  machine?: string | null
+  /** What the chat is doing, when it is doing something: "Working", "Needs you". */
+  state?: { words: string; tone: 'quiet' | 'warn' | 'error' } | null
+  /** How long ago it was last written to, which tells chats of like names apart. */
+  age?: string
 }): JSX.Element {
   return (
     <>
@@ -91,6 +107,12 @@ export function ConversationResultRow({
               <span className="min-w-0 truncate">{project}</span>
             </span>
           ) : null}
+          {machine ? (
+            <span className="flex min-w-0 items-center gap-1 text-micro text-[color:var(--text-subtle)]">
+              <RemoteMachineGlyph className="icon-xs shrink-0" />
+              <span className="min-w-0 truncate">{machine}</span>
+            </span>
+          ) : null}
         </div>
         {line ? (
           <div className="mt-0.5 flex min-w-0 items-center gap-1 text-meta text-[color:var(--text-muted)]">
@@ -106,6 +128,12 @@ export function ConversationResultRow({
           </div>
         ) : null}
       </div>
+      {state ? <span className={`shrink-0 text-meta ${STATE_INK[state.tone]}`}>{state.words}</span> : null}
+      {age ? (
+        <span className="min-w-[3ch] shrink-0 text-right text-meta tabular-nums text-[color:var(--text-subtle)]">
+          {age}
+        </span>
+      ) : null}
     </>
   )
 }

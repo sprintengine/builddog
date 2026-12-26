@@ -102,6 +102,8 @@ import { layoutTemplatePaletteCommands } from '../palette/layoutTemplateCommands
 import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActions'
 import { WorkingMark } from './WorkingMark'
 import { SearchGlyph } from './CommonGlyphs'
+import { formatRelativeMs } from '../../utils/relativeTime'
+import { shortMachineName } from '../remote/machineRowModel'
 import { FocusTrap } from './FocusTrap'
 import { useExitMotion } from './motion'
 import { Tabs, type TabItem } from './Tabs'
@@ -209,6 +211,8 @@ interface Props {
    * the shell took it, like `runCommand`.
    */
   onRunCommand: (commandId: string) => boolean
+  /** Open New chat with these words in its box. */
+  onStartChatWith: (text: string) => void
   /** Settings, opened on the Remote tab: the machines this one is paired with. */
   onOpenRemoteConnections: () => void
   /** Open another environment's chat as its sidebar row does; the id of the chat here that shows it, or null. */
@@ -247,6 +251,7 @@ const modeOfRow = (row: RemoteConversation): WorkspaceMode => (row.mode ?? 'stan
 export default function CommandPalette({
   onClose,
   onRunCommand,
+  onStartChatWith,
   onOpenRemoteConnections,
   onOpenEnvironmentChat,
   workspaceWindowId,
@@ -266,11 +271,13 @@ export default function CommandPalette({
   const selectedRowRef = useRef<HTMLDivElement>(null)
   // Choosing a tab — from the strip, or from a row that IS a tab — narrows
   // in place and hands the caret back to the field.
-  const selectScope = (next: PaletteScope) => {
+  const selectScope = useCallback((next: PaletteScope) => {
     setScope(next)
     setSelected(0)
     inputRef.current?.focus()
-  }
+  }, [])
+  // Ages are counted from here, so the rows do not redraw as the clock ticks.
+  const [openedAt] = useState(() => Date.now())
   useEffect(() => {
     inputRef.current?.focus()
   }, [scope])
@@ -1368,6 +1375,37 @@ export default function CommandPalette({
     return { cli: fromSession?.cli ?? null, chat: false }
   }
 
+  // A search that found nothing says so and stays useful: what was typed can
+  // still be the first message of a chat, or be looked for inside the files.
+  const typed = query.trim()
+  const nothingFound = Boolean(typed) && !agentChoice && filtered.length === 0 && !provided.loading && !provided.error
+  const wordsInstead = useMemo((): Command[] => {
+    if (!nothingFound) return []
+    return [
+      {
+        id: 'instead.chat',
+        label: appCopy.ui.commandPalette.startAChatWith(typed),
+        mark: { kind: 'new-chat' },
+        group: 'actions',
+        run: () => {
+          onStartChatWith(typed)
+          onClose()
+        },
+      },
+      ...(scope === 'all'
+        ? []
+        : [
+            {
+              id: 'instead.everywhere',
+              label: appCopy.ui.commandPalette.searchEverywhere,
+              mark: { kind: 'search' as const },
+              group: 'actions' as const,
+              run: () => selectScope('all'),
+            },
+          ]),
+    ]
+  }, [nothingFound, typed, scope, onStartChatWith, onClose, selectScope])
+
   const restingPage = !query.trim() && scope === 'all' && !agentChoice
   const groupedResults = useMemo((): { key: CommandGroup; label: string; items: Command[] }[] => {
     if (agentChoice) return [{ key: 'agents', label: agentChoice.title, items: agentChoice.options }]
@@ -1382,6 +1420,8 @@ export default function CommandPalette({
           : []),
       ]
     }
+    if (wordsInstead.length > 0)
+      return [{ key: 'actions', label: appCopy.ui.commandPalette.nothingMatches(typed), items: wordsInstead }]
     const order: CommandGroup[] = []
     const items = new Map<CommandGroup, Command[]>()
     filtered.forEach((command) => {
@@ -1393,7 +1433,7 @@ export default function CommandPalette({
       }
     })
     return order.map((key) => ({ key, label: PALETTE_GROUP_LABELS[key], items: items.get(key) ?? [] }))
-  }, [filtered, agentChoice, restingPage, commands, aliveChats])
+  }, [filtered, agentChoice, restingPage, commands, aliveChats, wordsInstead, typed])
 
   // The rows on screen, in the order they are drawn — which is what the arrow
   // keys traverse. Grouping compacts the ranked list (a group's rows are drawn
@@ -1512,6 +1552,10 @@ export default function CommandPalette({
         marked={scope !== 'conversations'}
         agentCli={agent.cli}
         agentChat={agent.chat}
+        machine={listed && !listed.here ? shortMachineName(listed.row.machineName) : null}
+        activity={listed?.row.activity ?? 'idle'}
+        failed={listed?.row.failed ?? false}
+        age={formatRelativeMs(listed?.row.recencyAt, openedAt)}
       />
     )
   }
@@ -1633,7 +1677,7 @@ export default function CommandPalette({
               id={resultsId}
               role="listbox"
               aria-label={appCopy.ui.commandPalette.searchResults}
-              className="max-h-[360px] py-1"
+              className="max-h-[360px] pb-2 pt-1"
             >
               {/* An action that failed says so where the person is looking, and
                 the list stays up: a skill whose install was refused must not
@@ -1655,8 +1699,8 @@ export default function CommandPalette({
                 </p>
               )}
               {visible.length === 0 ? (
-                // "No results" is only true once the search that would have
-                // produced them has finished; a failure says what failed instead.
+                // A search that found nothing has rows of its own (`wordsInstead`),
+                // so this is a failure, a search in flight or a tab waiting for words.
                 // A search in flight is the working mark, not a static ellipsis:
                 // the marker the system already uses for "alive right now".
                 <p
@@ -1671,7 +1715,7 @@ export default function CommandPalette({
                       <WorkingMark label={appCopy.ui.commandPalette.searching} />
                     </>
                   ) : (
-                    appCopy.ui.commandPalette.noResults
+                    appCopy.ui.commandPalette.typeToSearch
                   )}
                 </p>
               ) : (

@@ -119,7 +119,7 @@ export type { PopoverProps, PopoverPlacement, PopoverTriggerArgs } from './Popov
 export { UseSkillInAgentMenu } from './UseSkillInAgentMenu'
 
 export { useWorkspaceSkills, InlineSkillPicker } from './SkillPickerPopover'
-export type { InlineSkillPickerHandle } from './SkillPickerPopover'
+export type { InlinePickerCommand, InlineSkillPickerHandle } from './SkillPickerPopover'
 export { OverflowMenu } from './OverflowMenu'
 export type { OverflowMenuItem } from './OverflowMenu'
 export {

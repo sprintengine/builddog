@@ -53,6 +53,7 @@ const workspace = {
   folderPath: '/Users/dev/project',
 } as unknown as Workspace
 
+const onStartChatWith = vi.fn()
 let root: Root
 let host: HTMLDivElement
 const pauseAllScheduledAgents = vi.fn(async (until: number | null) => ({ ok: true, pause: { since: 1, until } }))
@@ -97,6 +98,7 @@ async function render() {
       <CommandPalette
         onClose={() => {}}
         onRunCommand={() => false}
+        onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={[workspace]}

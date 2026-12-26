@@ -41,6 +41,7 @@ import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { IconButton, RowButton, StatusDot, Tooltip } from '../ui'
+import { SearchChatsButton } from './sidebar/SearchChatsButton'
 import { Modal, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
@@ -2749,8 +2750,9 @@ function WorkspaceSidebar({
         // When a door-routed full-page surface owns the card region (epic
         // 1704), no workspace row is "current" — the door row carries the
         // selection, so a highlighted project row here would be a second,
-        // conflicting selected state.
-        active={!globalSurfaceActive && workspace.id === activeWorkspaceId}
+        // conflicting selected state. New chat over a chat is the same: the
+        // draft being written carries it.
+        active={workspace.id === onScreenWorkspaceId}
         activity={activityByWorkspaceId[workspace.id] ?? 'idle'}
         recency={terminalRecencyByWorkspaceId[workspace.id]}
         wokeAt={wokeAtOf(workspace)}
@@ -2783,7 +2785,7 @@ function WorkspaceSidebar({
         <RemoteConversationRow
           conversation={conversation}
           options={stableRowOptions(rowKey, options)}
-          active={!globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId}
+          active={conversation.layerId !== null && conversation.layerId === onScreenWorkspaceId}
           finishUnseen={remoteRowFinishUnseen(conversation, now)}
           shells={shellSessionsByRoute.get(conversation.route) ?? NO_SESSIONS}
           bulkSelected={bulk.selected ? bulk.selected.has(conversation.key) : undefined}
@@ -3070,7 +3072,7 @@ function WorkspaceSidebar({
     if (entry.kind === 'remote') {
       const conversation = entry.conversation
       // The chat in front is being looked at, so it is not filed as finished unseen, as its row is not marked.
-      const active = !globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId
+      const active = conversation.layerId !== null && conversation.layerId === onScreenWorkspaceId
       return chatStatusRank({
         activity: remoteRowActivity(conversation),
         unseenDone: !active && remoteRowFinishUnseen(conversation, now),
@@ -3762,6 +3764,9 @@ function WorkspaceSidebar({
                 </span>
               </RowButton>
             </Tooltip>
+            {/* Find a chat (owner ruling 2026-12-09: the list carries Search and
+                New chat both). The palette, opened on the chats. */}
+            <SearchChatsButton />
             {/* The way in to scheduled agents (owner, 2026-09-30): a clock beside
                 New chat, which opens the same panel switched to Scheduled agent.
                 A scheduled agent is a New chat that starts itself, so it has no

@@ -13,6 +13,7 @@ import type { ConversationCommand } from '../../../../../shared/conversation/com
 import {
   ChipButton,
   InlineSkillPicker,
+  type InlinePickerCommand,
   type InlineSkillPickerHandle,
   LinkButton,
   MenuOption,
@@ -180,8 +181,9 @@ export const RemoteInlineSkillPicker = forwardRef<
     query: string
     onPick: (skill: WorkspaceSkill) => void
     onDismiss: () => void
+    commands?: readonly InlinePickerCommand[]
   }
->(function RemoteInlineSkillPicker({ remote, query, onPick, onDismiss }, ref) {
+>(function RemoteInlineSkillPicker({ remote, query, onPick, onDismiss, commands }, ref) {
   const listed = useRemoteExtensions(remote, null, true)
   // Loading from the first frame, as a list read here is: an empty list
   // before the read has even begun is not "nothing matches".
@@ -200,6 +202,7 @@ export const RemoteInlineSkillPicker = forwardRef<
       workspaceRoot={null}
       query={query}
       inventory={inventory}
+      {...(commands ? { commands } : {})}
       onPick={onPick}
       onDismiss={onDismiss}
     />

@@ -96,6 +96,7 @@ import {
   setCliPermissionPreset,
   useCliPermissionMode,
   useCliPermissionPreset,
+  type InlinePickerCommand,
   type InlineSkillPickerHandle,
 } from '../../ui'
 import { AttachmentChip } from '../../ui/AttachmentChip'
@@ -127,6 +128,7 @@ import {
   writeNewChatDraft,
   type NewChatDraft,
   type NewChatDraftImage,
+  holdsWords,
 } from './newChatDraft'
 import {
   heldTabDraft,
@@ -1925,6 +1927,29 @@ export default function NewAgentPanel({
     replaceMentionToken('')
   }
 
+  // `/` also lists what New chat itself can do. Picking it leaves the caret
+  // where the time is typed, which is what opens the schedule list.
+  const slashCommands = React.useMemo<readonly InlinePickerCommand[]>(
+    () =>
+      scheduleOffered && !editing && mentionToken
+        ? [
+            {
+              name: 'schedule',
+              description: panelWords.runLaterOrOnRepeat,
+              run: () => {
+                const { start, end } = mentionToken.range
+                // At the end, wherever `/` was typed: that is where a schedule's words are read.
+                const before = `${prompt.slice(0, start).trimEnd()} ${prompt.slice(end).trim()}`.trim()
+                const next = `${before}${before ? ' ' : ''}/schedule `
+                pendingCaretRef.current = next.length
+                setPrompt(next)
+              },
+            },
+          ]
+        : [],
+    [editing, mentionToken, prompt, scheduleOffered],
+  )
+
   // Switching CLIs re-renders mentions already typed in the new one's form.
   const previousPrefix = React.useRef(mentionPrefix)
   React.useEffect(() => {
@@ -2540,7 +2565,7 @@ export default function NewAgentPanel({
     }
   }
 
-  const chatHasMessage = (text: string) => !isChatLaunch || text.trim() !== '' || images.length > 0 || files.length > 0
+  const chatHasMessage = (text: string) => !isChatLaunch || holdsWords(text) || images.length > 0 || files.length > 0
   const launch = (text: string, options: { stay?: boolean } = {}) => {
     if (!canLaunch || !extensionReady) return
     // Staying applies to a chat or agent started now on this computer; a
@@ -3611,7 +3636,16 @@ export default function NewAgentPanel({
             </h1>
           </>
         ) : terminalUnavailable ? null : containerSetup ? (
-          <ContainerSetupLines steps={containerSetup.steps} failed={containerSetup.failed} />
+          <ContainerSetupLines
+            steps={containerSetup.steps}
+            failed={containerSetup.failed}
+            onRetry={() => launch(prompt)}
+            onWithoutContainer={() => {
+              containerMenu?.pick(null)
+              setContainerSetup(null)
+              promptRef.current?.focus()
+            }}
+          />
         ) : (
           <NewChatGreeting />
         )}
@@ -3713,6 +3747,7 @@ export default function NewAgentPanel({
               remote={remoteSkillsSource}
               query={mentionQuery}
               onPick={applySkillMention}
+              commands={slashCommands}
               onDismiss={dismissMention}
             />
           ) : mentionQuery !== null ? (
@@ -3722,6 +3757,7 @@ export default function NewAgentPanel({
               pluginId={commandCli}
               query={mentionQuery}
               onPick={applySkillMention}
+              commands={slashCommands}
               onMatchCountChange={(count) => {
                 if (count === 0 && mentionQuery.length > 0) setMentionEmpty(true)
               }}

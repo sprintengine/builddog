@@ -137,6 +137,7 @@ async function answer(query: string, hits: Record<string, ConversationSearchHit[
   }
 }
 
+const onStartChatWith = vi.fn()
 let root: Root
 let host: HTMLDivElement
 
@@ -221,6 +222,7 @@ async function render(
       <CommandPalette
         onClose={() => {}}
         onRunCommand={() => false}
+        onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
         {...(options.onOpenEnvironmentChat ? { onOpenEnvironmentChat: options.onOpenEnvironmentChat } : {})}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
@@ -432,6 +434,30 @@ test('an arrow key draws only the two chats the highlight moves between', async 
   expect(drawn.chats).toHaveLength(2)
 })
 
+test('a chat’s row says how long ago, what it is doing and which machine it is on', async () => {
+  const [first, second] = fixtures.environmentRows as Array<Record<string, unknown>>
+  fixtures.environmentRows = [
+    { ...first, recencyAt: Date.now() - 2 * 3_600_000, activity: 'needs-input' },
+    { ...second, recencyAt: Date.now() - 3 * 86_400_000, activity: 'idle' },
+    {
+      ...first,
+      key: 'env-mini:far',
+      address: 'env-mini:far',
+      route: 'paired-mini',
+      environmentId: 'env-mini',
+      machineName: 'mac-mini',
+      title: 'Chat on the mini',
+      workspaceId: 'far',
+      recencyAt: Date.now() - 5 * 60_000,
+      activity: 'working',
+    },
+  ]
+  await render()
+  expect(row('Pull requests to land')!.textContent).toMatch(/Needs you2h$/)
+  expect(row('Fix open issues')!.textContent).toMatch(/3d$/)
+  expect(row('Chat on the mini')!.textContent).toMatch(/mac-mini.*Working5m$/)
+})
+
 test('at rest it lists the chats last written to on every machine, the snoozed ones left out', async () => {
   const [first, second, third] = localRows() as Record<string, unknown>[]
   fixtures.environmentRows = [
@@ -452,7 +478,7 @@ test('at rest it lists the chats last written to on every machine, the snoozed o
     },
   ]
   await render('all')
-  const recent = host.querySelector('[role="group"][aria-label="Recent conversations"]')!
+  const recent = host.querySelector('[role="group"][aria-label="Recent chats"]')!
   const titles = Array.from(recent.querySelectorAll('[role="option"]')).map((option) =>
     ['Chat on the mini', 'Forecast page', 'Pull requests to land', 'Fix open issues'].find((title) =>
       option.textContent?.includes(title),

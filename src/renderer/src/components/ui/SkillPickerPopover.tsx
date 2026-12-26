@@ -27,6 +27,8 @@ import { ScrollArea } from './ScrollArea'
 import { EmptyState } from './EmptyState'
 import { LoadingLine } from './LoadingLine'
 import { MenuNotice } from './MenuNotice'
+import { MenuOption } from './MenuOption'
+import { plainReason } from '../../utils/reportFailure'
 import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy } from '../../../../shared/copy'
@@ -191,6 +193,10 @@ function withSourceSkills(skills: readonly WorkspaceSkill[], fromSources: readon
 function usePickerSkills(workspaceRoot: string | null, pluginId: string | null, active: boolean) {
   const inventory = useWorkspaceSkills(workspaceRoot, pluginId, active)
   const [fromSources, setFromSources] = useState<PickerSkill[]>([])
+  // Until the sources have answered there may be more to come, so an empty
+  // list is still loading: saying "No skills yet" and then listing some, or
+  // closing on a name that only a source has, was wrong twice.
+  const [readingSources, setReadingSources] = useState(active)
   useEffect(() => {
     if (!active) return
     let cancelled = false
@@ -198,13 +204,19 @@ function usePickerSkills(workspaceRoot: string | null, pluginId: string | null, 
       .then((rows) => {
         if (!cancelled) setFromSources(rows)
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        // The person's own skills are still listed, so this is the log's.
+        if (!cancelled) plainReason(copy.ui.skillPickerPopover.unableToListWorkspaceSkills, error)
+      })
+      .finally(() => {
+        if (!cancelled) setReadingSources(false)
+      })
     return () => {
       cancelled = true
     }
   }, [active])
   const skills = useMemo(() => withSourceSkills(inventory.skills, fromSources), [inventory.skills, fromSources])
-  return { ...inventory, skills }
+  return { ...inventory, skills, loading: inventory.loading || readingSources }
 }
 
 // Loads the inventory when `active` flips true (each open refetches — installs
@@ -234,7 +246,7 @@ export function useWorkspaceSkills(
         setState({
           skills: [],
           loading: false,
-          error: error instanceof Error ? error.message : copy.ui.skillPickerPopover.unableToListWorkspaceSkills,
+          error: plainReason(copy.ui.skillPickerPopover.unableToListWorkspaceSkills, error),
         })
       })
     return () => {
@@ -253,18 +265,53 @@ function matchesQuery(skill: WorkspaceSkill, normalized: string): boolean {
   )
 }
 
+/** A command of the caller's own, listed before the skills: `/schedule` in New chat. */
+export type InlinePickerCommand = { name: string; description: string; run: () => void }
+
+type PickerRow =
+  | { kind: 'command'; key: string; command: InlinePickerCommand }
+  | { kind: 'skill'; key: string; skill: PickerSkill }
+  | { kind: 'browse'; key: 'browse' }
+
 type SkillGroups = {
+  commands: InlinePickerCommand[]
   installed: PickerSkill[]
   available: PickerSkill[]
-  flat: PickerSkill[]
+  /** How many could be installed, while they wait behind one row. */
+  folded: number
+  /** Every row in the order that it is drawn, which is what the arrow keys walk. */
+  flat: PickerRow[]
 }
 
-function groupSkills(skills: PickerSkill[], query: string): SkillGroups {
+const commandKey = (command: InlinePickerCommand) => `/${command.name}`
+
+// The skills that a person could install stay behind one row until they type a
+// name or ask: with nothing installed, `/` opened on a long list of things they
+// do not have, above everything that they can use now.
+function groupSkills(
+  skills: PickerSkill[],
+  query: string,
+  allCommands: readonly InlinePickerCommand[],
+  browsing: boolean,
+): SkillGroups {
   const normalized = query.trim().toLowerCase()
+  const commands = allCommands.filter((command) => command.name.startsWith(normalized))
   const matched = skills.filter((skill) => matchesQuery(skill, normalized))
   const installed = matched.filter((skill) => skill.installState !== 'available')
   const available = matched.filter((skill) => skill.installState === 'available')
-  return { installed, available, flat: [...installed, ...available] }
+  const folded = normalized || browsing ? 0 : available.length
+  const shown = folded > 0 ? [] : available
+  return {
+    commands,
+    installed,
+    available: shown,
+    folded,
+    flat: [
+      ...commands.map((command) => ({ kind: 'command' as const, key: commandKey(command), command })),
+      ...[...installed, ...shown].map((skill) => ({ kind: 'skill' as const, key: skill.id, skill })),
+      ...(folded > 0 ? [{ kind: 'browse' as const, key: 'browse' as const }] : []),
+    ],
+  }
 }
 
 // A menu row's mark: the skill's own, at the size that sits in one line of
@@ -345,6 +392,7 @@ function SkillList({
   activeIndex,
   installingId,
   onPick,
+  onRow,
   onRetry,
   onActiveIndexChange,
 }: {
@@ -356,12 +404,14 @@ function SkillList({
   activeIndex: number
   installingId: string | null
   onPick: (skill: WorkspaceSkill) => void
+  /** A row that is not a skill was pressed: a command, or the one that opens the rest. */
+  onRow: (row: PickerRow) => void
   onActiveIndexChange: (index: number) => void
 }) {
   const listRef = useRef<HTMLDivElement | null>(null)
 
   // Keep the active row visible under keyboard navigation.
-  const activeId = groups.flat[activeIndex]?.id ?? null
+  const activeId = groups.flat[activeIndex]?.key ?? null
   const pointedAt = useActiveRowInView(
     activeId,
     () => {
@@ -374,7 +424,7 @@ function SkillList({
   if (loading && groups.flat.length === 0) {
     return <LoadingLine place="menu" label={copy.ui.skillPickerPopover.loadingSkills} />
   }
-  if (error) {
+  if (error && groups.commands.length === 0) {
     return <MenuNotice onRetry={onRetry}>{error}</MenuNotice>
   }
   if (groups.flat.length === 0) {
@@ -387,6 +437,25 @@ function SkillList({
       />
     )
   }
+
+  // The rows that are not skills: a command and what it does, or one line that opens the rest.
+  const renderPlainRow = (row: PickerRow, index: number, children: React.ReactNode) => (
+    <MenuOption
+      key={row.key}
+      role="option"
+      data-skill-row={row.key}
+      selected={index === activeIndex}
+      tabIndex={-1}
+      onMouseMove={() => {
+        pointedAt(row.key)
+        onActiveIndexChange(index)
+      }}
+      onClick={() => onRow(row)}
+    >
+      {children}
+    </MenuOption>
+  )
+  const last = groups.flat.length - 1
 
   const renderGroup = (label: string, skills: PickerSkill[], offset: number) =>
     skills.length > 0 ? (
@@ -415,8 +484,33 @@ function SkillList({
     // above and the footer below draw no rules, and the list's edges fade
     // while skills are scrolled past them.
     <ScrollArea ref={listRef} className="flex-1 py-1">
-      {renderGroup(copy.ui.skillPickerPopover.installed, groups.installed, 0)}
-      {renderGroup(copy.ui.skillPickerPopover.availableToInstall, groups.available, groups.installed.length)}
+      {groups.commands.length > 0 ? (
+        <div className="py-0.5">
+          <div className={`${MENU_GROUP_LABEL_CLASS} pb-0.5 pt-1.5`}>{copy.ui.skillPickerPopover.commands}</div>
+          {groups.commands.map((command, index) =>
+            renderPlainRow(
+              groups.flat[index],
+              index,
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="shrink-0 font-medium text-[color:var(--text-strong)]">{commandKey(command)}</span>
+                <span className="min-w-0 truncate text-[color:var(--text-muted)]">{command.description}</span>
+              </span>,
+            ),
+          )}
+        </div>
+      ) : null}
+      {error ? <MenuNotice onRetry={onRetry}>{error}</MenuNotice> : null}
+      {renderGroup(copy.ui.skillPickerPopover.installed, groups.installed, groups.commands.length)}
+      {renderGroup(
+        copy.ui.skillPickerPopover.availableToInstall,
+        groups.available,
+        groups.commands.length + groups.installed.length,
+      )}
+      {loading && groups.installed.length === 0 ? (
+        <LoadingLine place="menu" label={copy.ui.skillPickerPopover.loadingSkills} />
+      ) : groups.folded > 0 ? (
+        renderPlainRow(groups.flat[last], last, copy.ui.skillPickerPopover.browseSkills(groups.folded))
+      ) : null}
     </ScrollArea>
   )
 }
@@ -467,6 +561,8 @@ async function installFromSource(from: {
     }
   }
 }
+
+const NO_COMMANDS: readonly InlinePickerCommand[] = []
 
 export type InlineSkillPickerHandle = {
   // Returns true when the event was consumed (matches existed).
@@ -521,22 +617,46 @@ export const InlineSkillPicker = forwardRef<
     // here; that machine installs one into the chat's folder when the message
     // carrying it goes.
     inventory?: SkillInventoryState
+    /** What else the trigger can do here, listed first. Pass a stable list. */
+    commands?: readonly InlinePickerCommand[]
   }
 >(function InlineSkillPicker(
-  { workspaceRoot, pluginId = null, query, onPick, onMatchCountChange, onDismiss, inventory: listed },
+  {
+    workspaceRoot,
+    pluginId = null,
+    query,
+    onPick,
+    onMatchCountChange,
+    onDismiss,
+    inventory: listed,
+    commands = NO_COMMANDS,
+  },
   ref,
 ) {
   const [activeIndex, setActiveIndex] = useState(0)
   const [actionError, setActionError] = useState<string | null>(null)
   const local = usePickerSkills(listed ? null : workspaceRoot, pluginId, !listed)
   const inventory = listed ?? local
-  const groups = useMemo(() => groupSkills(inventory.skills, query), [inventory.skills, query])
+  const [browsing, setBrowsing] = useState(false)
+  const groups = useMemo(
+    () => groupSkills(inventory.skills, query, commands, browsing),
+    [inventory.skills, query, commands, browsing],
+  )
   const clampedActive = Math.min(activeIndex, Math.max(0, groups.flat.length - 1))
 
   const installing = usePickWithInstall(onPick, setActionError)
   const installingId = listed ? null : installing.installingId
   const pickListed = useCallback(async ({ fromSource: _source, ...skill }: PickerSkill) => onPick(skill), [onPick])
   const pick = listed ? pickListed : installing.pick
+
+  const pickRow = useCallback(
+    (row: PickerRow) => {
+      if (row.kind === 'command') row.command.run()
+      else if (row.kind === 'browse') setBrowsing(true)
+      else void pick(row.skill)
+    },
+    [pick],
+  )
 
   // Reset the highlight whenever typing changes the filter.
   useEffect(() => {
@@ -560,14 +680,14 @@ export const InlineSkillPicker = forwardRef<
         return true
       },
       pickActive: () => {
-        const skill = groups.flat[clampedActive]
-        if (!skill) return false
-        void pick(skill)
+        const row = groups.flat[clampedActive]
+        if (!row) return false
+        pickRow(row)
         return true
       },
       matchCount: () => groups.flat.length,
     }),
-    [clampedActive, groups.flat, pick],
+    [clampedActive, groups.flat, pickRow],
   )
 
   // The room beside the composer is the surface's height budget. Above is the
@@ -644,6 +764,7 @@ export const InlineSkillPicker = forwardRef<
             activeIndex={clampedActive}
             installingId={installingId}
             onPick={(skill) => void pick(skill)}
+            onRow={pickRow}
             // An install that failed is retried from its own row.
             onRetry={actionError ? undefined : inventory.retry}
             onActiveIndexChange={setActiveIndex}

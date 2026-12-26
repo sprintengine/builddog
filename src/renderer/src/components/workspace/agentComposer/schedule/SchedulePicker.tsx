@@ -396,11 +396,6 @@ export function ScheduleEditor({
           {pickerWords.yourTime}
           {timezone}
         </span>
-        {state.tab !== 'cron' && written ? (
-          <code className="rounded-xs bg-[color:var(--bg-surface)] px-1 font-mono text-micro text-[color:var(--text-muted)]">
-            {written}
-          </code>
-        ) : null}
       </div>
     </div>
   )
