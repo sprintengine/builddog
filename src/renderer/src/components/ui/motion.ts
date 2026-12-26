@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { isWindowVisible } from '../../utils/windowActivity'
+import { CONTAINED_OVERLAY_ATTR } from './containedOverlay'
 
 // The kit's leaving, folding and re-stacking motion, in one place. Entrances
 // stay in CSS (the popover's own, `menu-enter`, `overlay-shell-enter` in
@@ -66,12 +67,15 @@ function pictureOf(surface: HTMLElement): HTMLElement {
     box.style.cssText = (embed as HTMLElement).style?.cssText ?? ''
     embed.replaceWith(box)
   }
-  for (const node of [picture, ...picture.querySelectorAll<HTMLElement>('[id], [role], [data-question-dialog]')]) {
+  const named = `[id], [role], [data-question-dialog], [${CONTAINED_OVERLAY_ATTR}]`
+  for (const node of [picture, ...picture.querySelectorAll<HTMLElement>(named)]) {
     // An id that a drawing refers to (a gradient, a clip) has to stay.
     if (!node.closest('svg')) node.removeAttribute('id')
     node.removeAttribute('role')
     node.removeAttribute('aria-modal')
     node.removeAttribute('data-question-dialog')
+    // Counted, it would be its panel's topmost overlay and keep Escape from the one under it.
+    node.removeAttribute(CONTAINED_OVERLAY_ATTR)
   }
   picture.setAttribute('aria-hidden', 'true')
   picture.setAttribute('inert', '')
