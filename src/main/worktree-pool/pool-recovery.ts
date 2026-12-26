@@ -1,10 +1,10 @@
 import { randomUUID } from 'crypto'
-import { rm } from 'fs/promises'
 import { basename, dirname } from 'path'
 import { comparablePath } from '../../shared/host-paths'
 import { pathInside } from '../agent-worktree-keep-checks'
 import type { GitWorktreeEntry } from '../git'
 import { agentWorktreeLockName } from '../agent-worktree-lock'
+import { removeTree } from '../tree-fs'
 import { pathExists } from '../git-utils'
 import { parseGitWorktreePorcelain, runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { removeWorktreeLeftovers } from '../worktree-leftovers'
@@ -56,7 +56,7 @@ export async function recoverPool(ctx: PoolContext, pool: PoolRuntime): Promise<
       // Gone from git or from disk. A half-made slot of our own is cleared
       // away; anything else was removed by someone, and is forgotten.
       if (slot.op?.kind === 'create' && onDisk && !entry && pathInside(slot.path, pool.containerPath)) {
-        await rm(slot.path, { recursive: true, force: true }).catch(() => {})
+        await removeTree(slot.path).catch(() => {})
       }
       if (entry && !onDisk) goneFromDisk.push(slot.path)
       ctx.log(`${slot.path}: dropped from the pool (${entry ? 'missing on disk' : 'not a registered worktree'})`)
