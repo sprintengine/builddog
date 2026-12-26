@@ -11568,6 +11568,9 @@ export const en = {
       unpair: 'Unpair',
       unpairOf: (name: string) => `Unpair ${name}`,
       onlyYouReachIt: 'You can use it from here. It has no access to this computer.',
+      youReachIt: 'You can use it from here.',
+      onlyItsClientsReachHere: (count: number) =>
+        `You can use it from here. Only the MCP ${count === 1 ? 'client' : 'clients'} on it can use this computer.`,
       pair: 'Pair',
       scopesGrantedTo: (name: unknown) => `What ${name} can do here`,
       grantedScopes: 'What it can do here',
@@ -12968,15 +12971,30 @@ export const en = {
       couldNotCancel: 'Couldn’t cancel the pairing code',
       couldNotPairByLink: 'Couldn’t pair with that link',
       pairing: 'Pairing…',
-      revokeMachineBody: (name: string, inbound: boolean, outbound: boolean) =>
+      revokeMachineBody: (
+        name: string,
+        inbound: { clients: readonly string[]; elsewhere: boolean } | null,
+        outbound: boolean,
+      ) =>
         [
           inbound ? `${name} can’t see or use this machine any more.` : null,
           outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
           'To undo this, pair again.',
         ]
+          inbound && inbound.clients.length > 0
+            ? `${inbound.clients.length === 1 ? 'The MCP client on it is' : 'The MCP clients on it are'} signed out too: ${new Intl.ListFormat('en').format(inbound.clients)}.`
+            : null,
+          inbound?.elsewhere
+            ? 'Any other machines of yours cut it off as well, with the MCP clients on it, once they’re on.'
+            : null,
           .filter(Boolean)
           .join(' '),
-      revokeClientBody: 'It’s signed out now, and can’t use your chats or workspaces until you let it sign in again.',
+      revokeClientBody:
+        'It’s signed out of this machine now, and can’t use it until you let it sign in again. Nothing else on its computer loses access.',
+      unpairTitle: (name: string) => `Unpair ${name}?`,
+      unpairing: 'Unpairing…',
+      couldNotUnpair: (name: string) => `Couldn’t unpair ${name}`,
+      unpaired: (name: string) => `${name} is unpaired`,
       cutOffEverywhere: (name: string) =>
         `Your other machines follow when they’re on. To cut it off everywhere at once, remove ${name} from your Tailscale network.`,
       couldNotChangeWhatMayDo: (name: string) => `Couldn’t change what ${name} can do`,
@@ -21196,14 +21214,12 @@ export const en = {
         notConnectedToTailscaleNothing: 'Connect to Tailscale to find machines',
         addAMachine: 'Add a machine…',
         remoteSettings: 'Remote settings',
-        couldNotRevoke: (deviceName: unknown) => `Couldn’t revoke ${deviceName}`,
         connected: 'Connected',
-        revokeMustPairAgain: (shortMachineName: unknown) => `Revoke ${shortMachineName} (must pair again)`,
-        revoke: (deviceName: unknown) => `Revoke ${deviceName}`,
+        removeAccessFor: (name: string) => `Remove access for ${name}…`,
         couldNotCheck: (name: unknown) => `Couldn’t check ${name}`,
         disconnected: (name: unknown) => `${name} disconnected`,
         revokeInThatMachineS: (deviceName: unknown) =>
-          `To end this device’s access, revoke “${deviceName}” in Settings › Remote access on that machine.`,
+          `To end this device’s access, remove access for “${deviceName}” in Settings › Remote access on that machine.`,
         couldNotDisconnect: (name: unknown) => `Couldn’t disconnect ${name}`,
         notConnectedToTailscale: 'Not connected to Tailscale',
         answering: 'Connected',

@@ -46,7 +46,7 @@ export type StudioTailnetDomain = {
   denyPairRequest(id: string, via: TailnetAnswerVia): TailnetRemoteStatus
   revokeDevice(id: string): TailnetRemoteStatus
   updateDeviceScopes(id: string, scopes: TailnetScope[]): TailnetRemoteStatus
-  forgetMachine(input: { deviceId?: string; connectionId?: string }): TailnetForgetMachineResult
+  forgetMachine(input: { deviceIds?: string[]; connectionId?: string }): TailnetForgetMachineResult
   resetMcpRegistrations(): TailnetRemoteStatus
   peers(): Promise<TailnetPeerScan>
   shares(): Promise<TailnetShareStatus>
@@ -129,8 +129,10 @@ export function createStudioTailnetHandlers(
       command('tailnet.revokeDevice', asking, commandId, (domain) => domain.revokeDevice(id)),
     'tailnet.updateDeviceScopes': ({ commandId, id, scopes }, asking) =>
       command('tailnet.updateDeviceScopes', asking, commandId, (domain) => domain.updateDeviceScopes(id, scopes)),
-    'tailnet.forgetMachine': ({ commandId, deviceId, connectionId }, asking) =>
-      command('tailnet.forgetMachine', asking, commandId, (domain) => domain.forgetMachine({ deviceId, connectionId })),
+    'tailnet.forgetMachine': ({ commandId, deviceIds, connectionId }, asking) =>
+      command('tailnet.forgetMachine', asking, commandId, (domain) =>
+        domain.forgetMachine({ deviceIds, connectionId }),
+      ),
     'tailnet.resetMcpRegistrations': ({ commandId }, asking) =>
       command('tailnet.resetMcpRegistrations', asking, commandId, (domain) => domain.resetMcpRegistrations()),
     'tailnet.peers': () => read('tailnet.peers', (domain) => domain.peers()),

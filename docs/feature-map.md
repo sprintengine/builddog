@@ -797,7 +797,9 @@ Tests: `src/main/worktree-pool/worktree-pool-service.test.ts`, `src/main/agent-w
 **Paired machines and devices over the tailnet**: `src/main/automation/tailnet/` (gateway server, devices,
 mesh), the window's side in `src/renderer/src/components/remote/` and
 `src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx`, whose one list of who has access (devices, MCP
-clients and apps) and its Add menu are `src/renderer/src/components/settings/AccessList.tsx`; a paired desktop's chats through
+clients and apps) and its Add menu are `src/renderer/src/components/settings/AccessList.tsx`. What Remove access asks is
+`src/renderer/src/components/remote/removeAccess.ts`, and what it then takes away is `createStudioTailnetDomain` in
+`src/server/core/studio-rpc.ts`. A paired desktop's chats through
 `src/renderer/src/components/panels/agentChat/pairedChat.ts`. What opens beside such a chat (its Files, Git, editor and
 terminals, each asked of that desktop's own server) is `paneReachOf` in
 `src/renderer/src/components/panels/agentChat/paneChat.ts`. What the window keeps of other machines while they are

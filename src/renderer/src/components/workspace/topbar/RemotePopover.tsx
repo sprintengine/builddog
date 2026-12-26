@@ -5,12 +5,13 @@ import { CloseIconButton, GhostButton, IconButton, OutlineButton, RefreshIcon, T
 import { RemoteMachineGlyph } from '../../AppIcons'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { formatElapsedMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
-import type { TailnetLiveDevice } from '../../../../../shared/tailnet'
+import type { TailnetDevice, TailnetLiveDevice } from '../../../../../shared/tailnet'
 import type { MeshConnection } from '../../../../../shared/tailnet-mesh'
 import { showToast } from '../../../store/toastStore'
 import { PairRequestCard } from '../../remote/PairRequestCard'
 import { OutboundPairRequestCard } from '../../remote/OutboundPairRequestCard'
 import { shortMachineName } from '../../remote/machineRowModel'
+import { removeDevice } from '../../remote/removeAccess'
 import { environmentOfRoute, type EnvironmentEntry } from '../../../../../shared/environments'
 import { environmentStatus } from '../../../../../../packages/client-runtime/src/environments/environmentStatus'
 import { retryEnvironment } from '../../../hooks/useEnvironments'
@@ -76,7 +77,7 @@ export function RemotePopover({
           <OutboundPairRequestCard key={request.requestId} request={request} now={now} />
         ))}
         {live.devices.map((device) => (
-          <ConnectedDeviceRow key={device.deviceId} device={device} now={now} />
+          <ConnectedDeviceRow key={device.deviceId} device={device} known={status?.devices ?? []} now={now} />
         ))}
         {mesh.map((connection) => (
           <MachineRow
@@ -120,30 +121,25 @@ export function RemotePopover({
 
 /**
  * One inbound device holding a socket here: its name, how long it has been
- * connected ("Connected for 12m"), and Revoke.
+ * connected ("Connected for 12m"), and Remove access.
  *
  * Connected is connected: the glyph is steady green whatever the device is
  * doing, because amber in this app means someone has to do something and a
  * phone following a chat is the feature working.
  */
-function ConnectedDeviceRow({ device, now }: { device: TailnetLiveDevice; now: number }) {
-  const [revoking, setRevoking] = React.useState(false)
-  const revoke = async (): Promise<void> => {
-    if (revoking) return
-    setRevoking(true)
-    try {
-      await tailnetApi.tailnetRevokeDevice(device.deviceId)
-      // The push channel removes the row everywhere; nothing to do locally.
-    } catch (error) {
-      showToast({
-        tone: 'error',
-        title: copy.workspace.topbar.remotePopover.couldNotRevoke(device.deviceName),
-        description: errorMessage(error),
-      })
-    } finally {
-      setRevoking(false)
-    }
-  }
+function ConnectedDeviceRow({
+  device,
+  known,
+  now,
+}: {
+  device: TailnetLiveDevice
+  /** Every device let in here: what goes with this one is among them. */
+  known: readonly TailnetDevice[]
+  now: number
+}) {
+  // Asked first, as in Settings: it takes everything on that computer with it,
+  // and the X says only its name. The push channel removes the row everywhere.
+  const paired = known.find((candidate) => candidate.id === device.deviceId)
   return (
     <div className="px-2.5 py-1.5 text-meta">
       <div className="flex items-center gap-2">
@@ -169,15 +165,15 @@ function ConnectedDeviceRow({ device, now }: { device: TailnetLiveDevice; now: n
             than "Revoke" — the tooltip and the accessible name carry what it
             does and to whom. */}
         <Tooltip
-          content={copy.workspace.topbar.remotePopover.revokeMustPairAgain(shortMachineName(device.deviceName))}
+          content={copy.workspace.topbar.remotePopover.removeAccessFor(shortMachineName(device.deviceName))}
           placement="left"
           wrapperClassName="shrink-0"
         >
           <CloseIconButton
             tone="danger"
-            aria-label={copy.workspace.topbar.remotePopover.revoke(device.deviceName)}
-            disabled={revoking}
-            onClick={() => void revoke()}
+            aria-label={copy.actions.removeAccessOf(device.deviceName)}
+            disabled={!paired}
+            onClick={() => paired && void removeDevice(paired, known)}
           />
         </Tooltip>
       </div>

@@ -13,7 +13,7 @@ import type {
   TailnetPushPayload,
   TailnetRemoteStatus,
 } from '../../shared/tailnet'
-import type { MeshEvent, TailnetForgetMachineResult } from '../../shared/tailnet-mesh'
+import type { MeshEvent, MeshForgetMachineResult } from '../../shared/tailnet-mesh'
 import type { TailnetApprovePairRequestResult } from './tailnet/tailnet-service'
 import type { TailnetPeerScan } from '../../shared/tailnet-peers'
 import { createGatewayAuditStore, isAuditedCall, type GatewayAuditStore } from './gateway-audit'
@@ -453,10 +453,8 @@ export function createAutomationService(options: AutomationServiceOptions) {
      * listener's store, the outbound connection on the Mesh's, and a person
      * revoking a machine in Settings means both.
      */
-    forgetTailnetMachine: (input: { deviceId?: unknown; connectionId?: unknown }): TailnetForgetMachineResult => ({
-      ...meshService().forgetMachine(input),
-      status: tailnetService().getStatus(),
-    }),
+    forgetTailnetMachine: (input: { deviceId?: unknown; connectionId?: unknown }): MeshForgetMachineResult =>
+      meshService().forgetMachine(input),
     approveTailnetPairRequest: (input: {
       id: string
       scopes?: unknown

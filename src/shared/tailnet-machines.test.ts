@@ -115,7 +115,11 @@ test('tailnet-machines', async () => {
     assert.equal(row.name, 'mac-mini')
     assert.equal(row.os, 'macOS')
     assert.equal(row.studio, true)
-    assert.deepEqual(row.inbound, { deviceId: 'tnd_1', scopes: ['workspace:read'] })
+    assert.deepEqual(row.inbound, {
+      devices: [{ id: 'tnd_1', scopes: ['workspace:read'] }],
+      scopes: ['workspace:read'],
+      nodes: [],
+    })
     assert.deepEqual(row.outbound, { connectionId: 'tnc_1', scopes: STRUCTURED })
   })
 
@@ -127,7 +131,7 @@ test('tailnet-machines', async () => {
       now: NOW,
     })
     assert.equal(rows.length, 1)
-    assert.equal(rows[0].inbound?.deviceId, 'tnd_2')
+    assert.equal(rows[0].inbound?.devices[0]?.id, 'tnd_2')
   })
 
   check('a pairing whose machine the scan never saw still gets a row', () => {
@@ -154,7 +158,10 @@ test('tailnet-machines', async () => {
       now: NOW,
     })
     assert.equal(rows.length, 1)
-    assert.equal(rows[0].inbound?.deviceId, 'tnd_new')
+    assert.deepEqual(
+      rows[0].inbound?.devices.map((each) => each.id),
+      ['tnd_new', 'tnd_old'],
+    )
   })
 
   check('this machine appears even with Tailscale down', () => {
@@ -350,10 +357,66 @@ test('tailnet-machines', async () => {
     })
     assert.equal(byKey(rows, 'desk.tail1234.ts.net').inbound, null)
     assert.deepEqual(byKey(rows, 'device:tnd_laptop').inbound, {
-      deviceId: 'tnd_laptop',
+      devices: [{ id: 'tnd_laptop', scopes: [...STRUCTURED] }],
       scopes: [...STRUCTURED],
+      nodes: [],
       introducedBy: 'desk.tail1234.ts.net',
     })
+  })
+
+  check('a computer with several devices may do what they may do together, whatever each was last called', () => {
+    const rows = mergeMachines({
+      peers: [],
+      devices: [
+        // Introduced, never used here yet: only its node says whose it is.
+        device({
+          id: 'tnd_introduced',
+          scopes: ['machine:operate'],
+          boundNode: 'nLaptop',
+          origin: { kind: 'introduced', by: 'desk', introducer: 'tnd_desk' },
+        }),
+        device({
+          id: 'tnd_paired',
+          scopes: ['conversation:read'],
+          boundNode: 'nLaptop',
+          lastSeenAt: ago(HOUR),
+          lastPeerNode: 'laptop.tail1234.ts.net',
+        }),
+        device({
+          id: 'tnd_before_its_rename',
+          scopes: ['workspace:read'],
+          boundNode: 'nLaptop',
+          lastSeenAt: ago(DAY),
+          lastPeerNode: 'old-name.tail1234.ts.net',
+        }),
+      ],
+      connections: [],
+      now: NOW,
+    })
+    assert.equal(rows.length, 1)
+    assert.deepEqual(byKey(rows, 'laptop.tail1234.ts.net').inbound, {
+      devices: [
+        { id: 'tnd_paired', scopes: ['conversation:read'] },
+        { id: 'tnd_before_its_rename', scopes: ['workspace:read'] },
+        { id: 'tnd_introduced', scopes: ['machine:operate'] },
+      ],
+      scopes: ['workspace:read', 'conversation:read', 'machine:operate'],
+      nodes: ['nLaptop'],
+    })
+  })
+
+  check('two computers let in by codes that one agent made are two rows', () => {
+    const origin = { kind: 'agent' as const, by: 'Niamh Mann' }
+    const rows = mergeMachines({
+      peers: [],
+      devices: [device({ id: 'tnd_a', origin }), device({ id: 'tnd_b', origin })],
+      connections: [],
+      now: NOW,
+    })
+    assert.deepEqual(
+      rows.map((row) => row.inbound?.devices.length),
+      [1, 1],
+    )
   })
 
   check('nothing to say produces nothing, not invented copy', () => {

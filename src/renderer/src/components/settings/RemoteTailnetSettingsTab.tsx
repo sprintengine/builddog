@@ -2,13 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { encodeQrCode } from '../../../../shared/qr-code'
 import {
-  type TailnetDevice,
   type TailnetPairingOfferView,
   type TailnetPairingState,
   type TailnetRemoteStatus,
   type TailnetScope,
 } from '../../../../shared/tailnet'
-import { mergeMachines, type TailnetMachine } from '../../../../shared/tailnet-machines'
+import { mergeMachines, normalizeNodeName, type TailnetMachine } from '../../../../shared/tailnet-machines'
 import type { TailnetPeerScan } from '../../../../shared/tailnet-peers'
 import { GhostButton, Input, LinkButton, OutlineButton, PrimaryButton, ScopePill, ScopePillSet, StatusDot } from '../ui'
 import { LinkGlyph } from '../ui/CommonGlyphs'
@@ -23,6 +22,7 @@ import { GRANT_SCOPES, toggleScope } from '../remote/scopePickerModel'
 import { PairRequestCard } from '../remote/PairRequestCard'
 import { OutboundPairRequestCard } from '../remote/OutboundPairRequestCard'
 import { requestIsFor } from '../remote/machineRowModel'
+import { removeDevice, removeMachine } from '../remote/removeAccess'
 import { AccessList } from './AccessList'
 import { ConnectMcpClient } from './AutomationServerSettings'
 import { useLocalApps } from './LocalAppsSettings'
@@ -34,7 +34,6 @@ import { isImeKey } from '../../utils/imeKey'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy as appCopy } from '../../../../shared/copy'
 import { confirmAction } from '../actions/confirmAction'
-import { confirmRevoke } from '../actions/confirmRevoke'
 import { RequirementRow, UnreadableRow } from '../actions/StateRows'
 import { useAction } from '../actions/useAction'
 import { useRead } from '../actions/useRead'
@@ -294,47 +293,40 @@ export function RemoteTailnetSettingsTab() {
       },
     })
 
-  // Revoke ends BOTH halves: the device that machine holds here and the
-  // credential this machine holds there. A row offering one Revoke that left
-  // the other direction live is how a "revoked" machine kept answering. The
-  // pairing's chats' views, and what every window keeps of them, go once the
-  // pairing does: the Studio records it, whoever asked.
-  const forgetMachine = (machine: TailnetMachine) =>
-    confirmRevoke({
-      name: machine.name,
-      body: words.revokeMachineBody(machine.name, machine.inbound !== null, machine.outbound !== null),
-      act: async () => {
-        const result = await tailnetApi.tailnetForgetMachine({
-          deviceId: machine.inbound?.deviceId,
-          connectionId: machine.outbound?.connectionId,
-        })
-        setStatus(result.status)
-      },
-      // A device that was let in here is revoked on the owner's other machines as well, but not at once everywhere.
-      ...(machine.inbound ? { after: words.cutOffEverywhere(machine.name) } : {}),
-    })
+  const devices = status?.devices ?? []
 
-  const changeScopes = (deviceId: string, name: string, key: string, scopes: TailnetScope[]) =>
+  const changeScopes = (
+    changed: ReadonlyArray<{ id: string; scopes: TailnetScope[] }>,
+    name: string,
+    key: string,
+    change: (held: TailnetScope[]) => TailnetScope[],
+  ) =>
     void action.run({
       key,
       failed: words.couldNotChangeWhatMayDo(name),
-      act: () => tailnetApi.tailnetUpdateDeviceScopes(deviceId, scopes),
-      done: setStatus,
+      // Each device of a computer that holds several, from what it holds
+      // itself: taking a scope back from one alone would leave the computer with it.
+      act: async () => {
+        for (const device of changed)
+          setStatus(await tailnetApi.tailnetUpdateDeviceScopes(device.id, change(device.scopes)))
+      },
     })
 
   // Every family, and whatever else it holds: a machine that is the owner's
   // own stays so when Grant fills in a family that it lacks.
   const grantFamilies = (machine: TailnetMachine) => {
     if (!machine.inbound) return
-    const scopes = GRANT_SCOPES.reduce((held, scope) => toggleScope(held, scope, true), machine.inbound.scopes)
-    changeScopes(machine.inbound.deviceId, machine.name, `machine:${machine.key}`, scopes)
+    changeScopes(machine.inbound.devices, machine.name, `machine:${machine.key}`, (held) =>
+      GRANT_SCOPES.reduce((scopes, scope) => toggleScope(scopes, scope, true), held),
+    )
   }
 
   // `machine:operate` alone, by name: the one scope that Grant never gives.
   const setOperate = (machine: TailnetMachine, next: boolean) => {
     if (!machine.inbound) return
-    const scopes = toggleScope(machine.inbound.scopes, 'machine:operate', next)
-    changeScopes(machine.inbound.deviceId, machine.name, `machine:${machine.key}`, scopes)
+    changeScopes(machine.inbound.devices, machine.name, `machine:${machine.key}`, (held) =>
+      toggleScope(held, 'machine:operate', next),
+    )
   }
 
   const setHttps = (next: boolean) =>
@@ -354,14 +346,6 @@ export function RemoteTailnetSettingsTab() {
       failed: words.couldNotReset,
       act: async () => setStatus(await tailnetApi.tailnetResetMcpRegistrations()),
     }).then((did) => did && reportDone(words.registrationsReset))
-
-  const revokeClient = (device: TailnetDevice) =>
-    confirmRevoke({
-      name: device.name,
-      body: words.revokeClientBody,
-      act: async () => setStatus(await tailnetApi.tailnetRevokeDevice(device.id)),
-      after: words.cutOffEverywhere(device.name),
-    })
 
   // Pair by a carried link: the possession-based path for a machine with
   // nobody in front of it to approve a request.
@@ -402,7 +386,7 @@ export function RemoteTailnetSettingsTab() {
   const allowedIn = machines.filter((machine) => machine.inbound !== null)
   // This one, those it could pair with, and any that only let it in.
   const others = machines.filter((machine) => machine.inbound === null)
-  const mcpDevices = (status?.devices ?? []).filter((device) => device.origin.kind === 'oauth')
+  const mcpDevices = devices.filter((device) => device.origin.kind === 'oauth')
   // Nothing can be paired with no tailnet to pair over, and the card above says how to get on one.
   const cannotPair = offTailnet
     ? { held: words.needsTailscale }
@@ -417,11 +401,13 @@ export function RemoteTailnetSettingsTab() {
         machine={machine}
         now={now}
         busy={action.busy(`machine:${machine.key}`)}
+        accessRead={status !== null}
+        clients={mcpDevices.filter((device) => normalizeNodeName(device.lastPeerNode) === machine.key).length}
         waiting={waiting ? <OutboundPairRequestCard request={waiting} now={now} variant="row" /> : null}
         onPair={(target) =>
           void startPairing(pairablePeers.find((peer) => peer.machineName === target.name) ?? { kind: 'code' })
         }
-        onRevoke={(target) => void forgetMachine(target)}
+        onRevoke={(target) => void removeMachine(target, devices)}
         onGrant={grantFamilies}
         onOperate={setOperate}
       />
@@ -500,8 +486,8 @@ export function RemoteTailnetSettingsTab() {
                   device={device}
                   now={now}
                   busy={action.busy(`client:${device.id}`)}
-                  onRevoke={() => void revokeClient(device)}
-                  onUpdateScopes={(scopes) => changeScopes(device.id, device.name, `client:${device.id}`, scopes)}
+                  onRevoke={() => void removeDevice(device, devices)}
+                  onUpdateScopes={(scopes) => changeScopes([device], device.name, `client:${device.id}`, () => scopes)}
                 />
               )),
             ],

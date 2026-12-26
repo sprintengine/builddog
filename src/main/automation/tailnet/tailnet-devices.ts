@@ -958,6 +958,7 @@ function publicDevice(device: StoredDevice | TailnetDevice): TailnetDevice {
     createdAt: device.createdAt,
     lastSeenAt: device.lastSeenAt,
     lastPeerNode: device.lastPeerNode,
+    ...('node' in device && device.node ? { boundNode: device.node.stableNodeId } : {}),
     origin: originOf(device.origin),
   }
 }

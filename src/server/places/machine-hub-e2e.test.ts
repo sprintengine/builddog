@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { subscribe } from 'node:diagnostics_channel'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { writeFileSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
 import { createServer, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -24,7 +25,13 @@ import { pairingUrl } from '../../main/automation/tailnet/tailnet-service'
 import { TEST_TAILSCALE_CLI_ENV } from '../../main/automation/tailnet/tailscale-cli'
 import { parseTailnetEndpoint, requestTailnetJson } from '../../main/automation/tailnet/tailnet-remote-client'
 import { peerStudioTicket } from '../../main/automation/tailnet/tailnet-peer-studio'
-import { TAILNET_PAIR_PATH } from '../../main/automation/tailnet/tailnet-routes'
+import {
+  TAILNET_MCP_PATH,
+  TAILNET_OAUTH_AUTHORIZE_PATH,
+  TAILNET_OAUTH_REGISTER_PATH,
+  TAILNET_OAUTH_TOKEN_PATH,
+  TAILNET_PAIR_PATH,
+} from '../../main/automation/tailnet/tailnet-routes'
 import { ownSharedPlaces } from '../../main/environments/own-places'
 import { conversationNewChatSeed } from '../../renderer/src/components/workspace/conversationSpawnOptions'
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
@@ -329,6 +336,84 @@ async function phoneStudio(pairing: PhonePairing): Promise<StudioClient> {
   return client
 }
 
+// ── An MCP client ───────────────────────────────────────────────────────────
+
+/** One request from a program on `node`, on a socket of its own. */
+function askFrom(node: NodeName, machine: Machine, method: string, path: string, type?: string, body = '') {
+  return onNode.run(
+    node,
+    () =>
+      new Promise<{ location: string; text: string }>((done, fail) => {
+        const headers = body ? { 'Content-Type': type, 'Content-Length': Buffer.byteLength(body) } : {}
+        const request = httpRequest(
+          { host: '127.0.0.1', port: machine.port, method, path, agent: false, headers },
+          (response) => {
+            let text = ''
+            response.setEncoding('utf8')
+            response.on('data', (chunk: string) => (text += chunk))
+            response.on('end', () => done({ location: String(response.headers.location ?? ''), text }))
+          },
+        )
+        request.on('error', fail)
+        request.end(body)
+      }),
+  )
+}
+
+/** An MCP client on `node` signs in to a machine with OAuth, and the person there allows it. Answers its device id. */
+async function signInClient(node: NodeName, machine: Machine, name: string): Promise<string> {
+  const redirect = 'http://127.0.0.1:50123/callback'
+  const verifier = `${randomUUID()}${randomUUID()}`
+  const registered = await askFrom(
+    node,
+    machine,
+    'POST',
+    TAILNET_OAUTH_REGISTER_PATH,
+    'application/json',
+    JSON.stringify({ client_name: name, redirect_uris: [redirect], token_endpoint_auth_method: 'none' }),
+  )
+  const clientId = (JSON.parse(registered.text) as { client_id: string }).client_id
+  const resource = `http://127.0.0.1:${machine.port}${TAILNET_MCP_PATH}`
+  const query = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: redirect,
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    scope: TAILNET_SCOPES.join(' '),
+    resource,
+  })
+  const { location: wait } = await askFrom(node, machine, 'GET', `${TAILNET_OAUTH_AUTHORIZE_PATH}?${query}`)
+  const page = await askFrom(node, machine, 'GET', wait)
+  const digits = /class="code"[^>]*>(\d{3}) (\d{3})</u.exec(page.text)
+  assert.ok(digits, page.text)
+  const allowed = machine.gateway.approveTailnetPairRequest({
+    id: new URL(wait, resource).searchParams.get('id')!,
+    scopes: TAILNET_SCOPES,
+    code: `${digits[1]}${digits[2]}`,
+    via: 'window',
+  })
+  assert.ok(allowed.ok, JSON.stringify(allowed))
+  const back = await askFrom(node, machine, 'GET', wait)
+  const redeemed = await askFrom(
+    node,
+    machine,
+    'POST',
+    TAILNET_OAUTH_TOKEN_PATH,
+    'application/x-www-form-urlencoded',
+    new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: new URL(back.location).searchParams.get('code')!,
+      client_id: clientId,
+      redirect_uri: redirect,
+      code_verifier: verifier,
+      resource,
+    }).toString(),
+  )
+  assert.ok((JSON.parse(redeemed.text) as { access_token?: string }).access_token, redeemed.text)
+  return allowed.device.id
+}
+
 // ── The run ─────────────────────────────────────────────────────────────────
 
 beforeAll(async () => {
@@ -621,12 +706,41 @@ test('a revoke written on A removes that device on B and C, and leaves the other
   const cOnB = pairingsWith(c, b).find((connection) => connection.pairedVia === 'introduction')
   assert.ok(cOnB, 'C still holds its introduced pairing with B')
 
-  // The person revokes the phone on A.
-  await a.owner.request('tailnet.revokeDevice', { commandId: randomUUID(), id: onA.deviceId })
+  // Two MCP clients on the phone sign in to A, and one to B.
+  const editor = await signInClient('android-phone', a, 'editor')
+  const cli = await signInClient('android-phone', a, 'cli')
+  const cliOnB = await signInClient('android-phone', b, 'cli')
+  const idsOn = async (machine: Machine) => (await devicesOn(machine)).map((device) => device.id)
+  assert.equal((await devicesOn(a)).find((device) => device.id === editor)?.boundNode, nodeId('android-phone'))
+
+  // Removing one of them on A takes that one: the phone keeps its access, here and everywhere.
+  const without = await a.owner.request('tailnet.revokeDevice', { commandId: randomUUID(), id: editor })
+  assert.equal(
+    without.devices.some((device) => device.id === editor),
+    false,
+  )
+  await Promise.all([reach(a), reach(b), reach(c)])
+  await pause(500)
+  for (const id of [onA.deviceId, cli])
+    assert.ok((await idsOn(a)).includes(id), 'A keeps the phone and its other client')
+  for (const id of [phoneOnB.deviceId, cliOnB]) assert.ok((await idsOn(b)).includes(id), 'and so does B')
+  assert.deepEqual((await a.owner.request('places.revokes', {})).revokes, [])
+
+  // The person removes the phone on A, and the answer shows its last client gone with it.
+  const removed = await a.owner.request('tailnet.forgetMachine', {
+    commandId: randomUUID(),
+    deviceIds: [onA.deviceId],
+  })
+  assert.deepEqual([...removed.revokedDeviceIds].sort(), [cli, onA.deviceId].sort())
+  assert.equal(
+    removed.status.devices.some((device) => device.boundNode === nodeId('android-phone')),
+    false,
+  )
 
   // B and C hear it, and each removes the phone's device there.
   for (const [machine, deviceId] of [
     [b, phoneOnB.deviceId],
+    [b, cliOnB],
     [c, phoneOnC.deviceId],
   ] as const)
     await until(
