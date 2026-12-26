@@ -2,7 +2,7 @@
 // this hookless module free of the barrel's whole component graph.
 import type React from 'react'
 import { MenuOption } from '../../ui/MenuOption'
-import { LockGlyph, PresetDialGlyph, RuleShieldGlyph, SparkGlyph, UnlockedGlyph } from '../../AppIcons'
+import { BoltGlyph, LockGlyph, PresetDialGlyph, RuleShieldGlyph, SparkGlyph } from '../../AppIcons'
 import { EditChangelistGlyph } from '../../ui/GitActionGlyphs'
 import type { CliPermissionPreset } from '../../../../../shared/workspace'
 import type { CliPermissionModeSpec } from '../../../../../shared/cli-permission-mode'
@@ -132,7 +132,7 @@ export function agentPermissionChipLabel(
   return selectedPermissionOption(options, preset, mode)?.label ?? PRESET_CHIP_LABEL[preset]
 }
 // One glyph per preset, a vocabulary that reads at a glance, drawn once in
-// AppIcons: an open lock for Bypass, a spark for Auto, a closed lock for
+// AppIcons: a bolt for Bypass, a spark for Auto, a closed lock for
 // Manual, a quiet dial for the CLI's own default. All-or-nothing per the menu
 // spec's leading-slot rule — every row carries one.
 //
@@ -158,7 +158,7 @@ export function PresetGlyph({
 }) {
   const ModeGlyph = mode ? MODE_GLYPH[mode] : undefined
   if (ModeGlyph) return <ModeGlyph className={className} />
-  if (preset === 'bypass') return <UnlockedGlyph className={className} />
+  if (preset === 'bypass') return <BoltGlyph className={className} />
   if (preset === 'auto') return <SparkGlyph className={className} />
   if (preset === 'manual') return <LockGlyph className={className} />
   return <PresetDialGlyph className={className} />
