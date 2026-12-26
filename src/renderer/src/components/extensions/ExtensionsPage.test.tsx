@@ -204,7 +204,7 @@ test('the search reads every kind and says when nothing matches', async () => {
   expect(sections()).toEqual(['Skills'])
   await type('zzzz')
   expect(sections()).toEqual([])
-  expect(host.textContent).toContain('Nothing matches “zzzz”.')
+  expect(host.textContent).toContain('Nothing matches “zzzz”')
 })
 
 test('a server switches off with its switch, and one that needs signing in offers Sign in through the chat', async () => {

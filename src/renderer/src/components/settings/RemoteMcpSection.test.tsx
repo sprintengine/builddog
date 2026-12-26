@@ -10,7 +10,7 @@ import { PairRequestCard } from '../remote/PairRequestCard'
 import { RemoteMcpSection } from './RemoteMcpSection'
 import { mcpHttpsHelp, mcpUrlHelp, signInEnds } from './tailnetPanelModel'
 
-// Settings → Remote's MCP section and the sign-in card, mounted: the URL a
+// Settings › Remote's MCP section and the sign-in card, mounted: the URL a
 // person gives an outside client, the HTTPS switch, the clients let in, and
 // the card that answers a client signing in.
 

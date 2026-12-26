@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings ▸ Git and issues opens on the page header every other tab draws,
+// Settings › Git and issues opens on the page header every other tab draws,
 // and its re-check sits in the page, on the band of the section that it checks,
 // never beside the page's name (owner, 2026-12-17).
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -27,8 +27,8 @@ test('the re-check sits on the first section band, beside what it checks', () =>
   const sections = host.querySelectorAll('section')
   const first = host.querySelector(`#${sections[0].getAttribute('aria-labelledby')}`)
   expect(first?.textContent).toBe('Version control')
-  expect(sections[0].querySelector('[aria-label="Re-check now"]')).not.toBeNull()
-  expect(sections[1].querySelector('[aria-label="Re-check now"]')).toBeNull()
+  expect(sections[0].querySelector('[aria-label="Check again"]')).not.toBeNull()
+  expect(sections[1].querySelector('[aria-label="Check again"]')).toBeNull()
 })
 
 test('each section keeps a title of its own', () => {

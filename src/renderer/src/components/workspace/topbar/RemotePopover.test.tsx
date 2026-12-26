@@ -419,7 +419,7 @@ test('RemotePopover', async () => {
       const markup = mounted.innerHTML
       // Owner ruling 2026-09-05: a popover opened on a shared screen does not
       // enumerate a tailnet. No listening endpoint, no peer address, no machine's
-      // endpoint — the state is the answer, and Settings → Remote holds the rest.
+      // endpoint — the state is the answer, and Settings › Remote holds the rest.
       assert.doesNotMatch(markup, /100\.91\.70\.66/, 'this machine\u2019s endpoint is not here')
       assert.doesNotMatch(markup, /100\.106\.119\.1/, 'nor the peer the transport saw')
       assert.doesNotMatch(markup, /This machine/, 'one list, not two headings')
@@ -680,7 +680,7 @@ test('RemotePopover', async () => {
     assert.match(toast?.title ?? '', /Sam’s MacBook Air disconnected/)
     assert.match(
       toast?.description ?? '',
-      /revoke “mini” in Settings → Remote access on that machine/,
+      /revoke “mini” in Settings › Remote access on that machine/,
       'the grant over there is theirs to end',
     )
     unmount()

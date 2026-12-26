@@ -80,7 +80,7 @@ function writePanelExtension(
   return writeExtensionFolder(join(root, `local.${id}`), { manifest: PANEL_MANIFEST(id), files })
 }
 
-// The approval Settings → Extensions records: the folder as it is now.
+// The approval Settings › Extensions records: the folder as it is now.
 function grantsFor(...folders: string[]): ExtensionStandingContext {
   return approvedContext(Object.fromEntries(folders.map((folder) => [basename(folder), folder])))
 }

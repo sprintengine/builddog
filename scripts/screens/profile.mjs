@@ -228,7 +228,7 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
   env.SHELL = shell
   env.PATH = [bin, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
   env.BUILDDOG_TEST_OPEN_DIR = project
-  // A made-up tailnet, so Settings ▸ Remote never lists the real machines.
+  // A made-up tailnet, so Settings › Remote never lists the real machines.
   const tailnet = join(work, 'tailnet.json')
   write(tailnet, JSON.stringify({ self: 'mac-mini', nodes: { 'mac-mini': '100.64.0.11', 'build-box': '100.64.0.12' } }))
   env.BUILDDOG_TEST_TAILSCALE_CLI = join(HARNESS, 'tests', 'docker', 'bin', 'tailscale')

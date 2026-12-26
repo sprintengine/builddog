@@ -16,7 +16,7 @@ import { configureWindowStudio } from '../../studio/windowStudioClient'
 import { ConfirmDialogProvider } from '../ui'
 import { HomeMachineCard, KeepOwnSettings, PairedDesktopSettings, useHomeMachine } from './HomeMachineSection'
 
-// Settings ▸ Machines, the home machine: every state of this window's own
+// Settings › Machines, the home machine: every state of this window's own
 // desktop and of a paired one, each served by a stand-in for its BuildDog.
 
 const HERE = '11111111-1111-4111-8111-111111111111'

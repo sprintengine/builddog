@@ -269,7 +269,7 @@ test('a project starts closed, as its name and its count, and opens when clicked
 
 test('a search opens the projects it leaves, so the rows it found show', async () => {
   await render({ open: false })
-  const field = host.querySelector<HTMLInputElement>('input[aria-label="Filter worktrees"]')!
+  const field = host.querySelector<HTMLInputElement>('input[aria-label="Search worktrees"]')!
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'pool-02')
     field.dispatchEvent(new Event('input', { bubbles: true }))

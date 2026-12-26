@@ -428,7 +428,7 @@ test('every machine is one list: a paired desktop and an SSH machine sit beside 
   expect(names[2]).toContain('Not answering')
   expect(names[3]).toContain('Access removed')
   // Retry asks the owner of that machine's best route; Pair again goes where pairings are made.
-  await act(async () => host.querySelector<HTMLElement>('[aria-label="Retry, mac-mini"]')!.click())
+  await act(async () => host.querySelector<HTMLElement>('[aria-label="Try again, mac-mini"]')!.click())
   expect(retries).toEqual(['tailnet:tnc_1'])
   await act(async () => host.querySelector<HTMLElement>('[aria-label="Pair again, old-box"]')!.click())
   expect(remote).toBe(1)

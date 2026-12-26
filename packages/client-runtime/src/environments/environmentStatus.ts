@@ -120,7 +120,7 @@ export function environmentStatus(entry: EnvironmentStatusInput, now: number = D
         tone: 'neutral',
         words: connection.lastReachedAt !== null ? `${lead} · ${since(connection.lastReachedAt, now)}` : lead,
         action: 'retry',
-        actionLabel: 'Retry',
+        actionLabel: 'Try again',
       }
     }
     case 'signed-out':

@@ -101,7 +101,7 @@ test('a failed download turns the glyph amber; a press downloads again', async (
   await render({ status: 'error', updateVersion: '0.7.0', errorMessage: 'socket hang up' })
   expect(button()?.dataset.updatePhase).toBe('failed')
   expect(button()?.style.color).toBe('var(--tone-warn)')
-  expect(button()?.getAttribute('aria-label')).toBe('0.7.0 failed to download — retry')
+  expect(button()?.getAttribute('aria-label')).toBe('0.7.0 failed to download — try again')
   await click()
   expect(calls).toEqual(['download'])
 })

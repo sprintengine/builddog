@@ -10,7 +10,7 @@ vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
 test('WorkspaceSidebar.settled', async () => {
   // Settled chats (2026-09-07; off the rail 2026-09-28). A folder's resting
-  // rows leave the sidebar altogether — Settings ▸ Settled chats holds them —
+  // rows leave the sidebar altogether — Settings › Settled chats holds them —
   // except the one you are in. The row menu offers Settle on an active row and
   // Un-settle on a resting one. This holds the rail's side; the rule that
   // decides what rests is held by workspaceSettle.test.ts and the store by
@@ -249,7 +249,7 @@ test('WorkspaceSidebar.settled', async () => {
       assert.deepEqual(rowNames(), ['Alpha'], 'only the active row is in the list at rest')
       // Settled chats are off the rail (owner, 2026-09-28): no shelf row to
       // read past, and the resting rows are not drawn anywhere in the sidebar.
-      // Settings ▸ Settled chats is where they are found.
+      // Settings › Settled chats is where they are found.
       assert.equal(shelfButton(), null, 'the folder grows no Settled shelf')
       assert.equal(container.textContent?.includes('Bravo'), false, 'a resting chat is not drawn')
       assert.equal(container.textContent?.includes('Charlie'), false, 'nor is any other')

@@ -16,7 +16,7 @@ export default [
     },
     shows: 'Cancel',
   },
-  { name: 'resident-opening', group, path: '/resident/dev_verify/biscuit', covers: ['Resident'], shows: 'Opening the chat' },
+  { name: 'resident-opening', group, path: '/resident/dev_verify/biscuit', covers: ['Resident'], shows: 'Opening the chat…' },
   { name: 'resident-maker', group, path: '/resident-maker/dev_verify', covers: ['ResidentMaker'], shows: 'Surprise me' },
   { name: 'resident-edit', group, path: '/resident-maker/dev_verify/biscuit', shows: 'Done' },
   {

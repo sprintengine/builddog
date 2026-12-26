@@ -158,7 +158,7 @@ function extensionsPageOf(name: string, route: string, client: () => Promise<Stu
 
 /**
  * The window installs the extension on one machine from its folder there, as
- * Settings ▸ Extensions does: installed, approved as it was shown, and
+ * Settings › Extensions does: installed, approved as it was shown, and
  * switched on. The machine then lists it as approved, on and running.
  */
 async function installedThere(input: {

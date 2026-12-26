@@ -119,7 +119,7 @@ test('the installed inventory', async () => {
     assert.doesNotMatch(
       text,
       /Claude Code|Cursor/,
-      'agent CLIs are listed in Settings ▸ Agents, not in the installed inventory',
+      'agent CLIs are listed in Settings › Agents, not in the installed inventory',
     )
     root.unmount()
 

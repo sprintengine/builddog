@@ -1295,7 +1295,7 @@ test('measuring takes no pool’s lock: a pool this run has not used keeps its s
   await first.service.shutdown()
   assert.equal(await exists(join(container, '.pool.lock')), false)
 
-  // The next start opens Settings ▸ Worktrees before any lease.
+  // The next start opens Settings › Worktrees before any lease.
   let measured = 0
   const next = makeService({
     instanceId: 'next-start',

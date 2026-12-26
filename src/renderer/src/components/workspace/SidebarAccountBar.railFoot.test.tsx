@@ -7,7 +7,7 @@ import SidebarAccountBar from './SidebarAccountBar'
 
 // The rail's foot (owner ruling 2026-12-04, keeping the rail): top to bottom,
 // the update glyph, Settings, and the account last. The bell is gone: what
-// went wrong is in Settings ▸ Log. Usage and the add-extensions pill left the rail: Usage is the
+// went wrong is in Settings › Log. Usage and the add-extensions pill left the rail: Usage is the
 // account menu's first row, and the Extensions glyph opens everything under it.
 // The account button wears the app's logo, so the brand shows once.
 

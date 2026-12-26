@@ -83,7 +83,7 @@ test('a failure is a title, one sentence and Retry, with the log folded', () => 
   // The log's last line is in the hint once and in the folded details once,
   // not spread over a title, a message, a command and a log.
   expect(alert.querySelectorAll('details')).toHaveLength(1)
-  const retry = Array.from(alert.querySelectorAll('button')).find((button) => button.textContent === 'Retry')
+  const retry = Array.from(alert.querySelectorAll('button')).find((button) => button.textContent === 'Try again')
   act(() => retry!.click())
   expect(retried).toBe(1)
 })
@@ -111,7 +111,7 @@ test('an update the app cannot run offers the exact command instead', () => {
   })
   expect(host.textContent).toContain('Update Codex yourself')
   expect(host.querySelector('code')?.textContent).toBe('curl -fsSL https://chatgpt.com/codex/install.sh | sh')
-  expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Retry')).toBe(false)
+  expect(Array.from(host.querySelectorAll('button')).some((button) => button.textContent === 'Try again')).toBe(false)
 })
 
 test('already up to date is said, quietly', () => {

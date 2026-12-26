@@ -941,7 +941,7 @@ test('extensionsCatalogue', async () => {
     // ── Agent CLIs left the door ────────────────────────────────────────────────
 
     await run('a link that still names the retired Agent CLIs view does not move the door', async () => {
-      // Settings ▸ Agents lists the CLIs now (owner ruling 2026-09-25). A stale
+      // Settings › Agents lists the CLIs now (owner ruling 2026-09-25). A stale
       // target is ignored rather than landing on a view that is not there.
       const before = title()
       consumePendingExtensionsSurfaceTarget()

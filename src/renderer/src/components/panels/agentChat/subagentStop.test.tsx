@@ -74,7 +74,9 @@ test('asked to stop, the control says it is stopping until the lane ends', async
   await act(async () => stopButton()!.click())
   expect(stopButton()?.getAttribute('aria-label')).toBe('Stopping this agent')
   expect(stopButton()?.getAttribute('aria-busy')).toBe('true')
-  expect(stopButton()?.disabled).toBe(true)
+  // A busy control keeps its place and focus, and takes no second press.
+  await act(async () => stopButton()!.click())
+  expect(stop).toHaveBeenCalledTimes(1)
   // The chat took the stop: it stays that way until the agent reports.
   await act(async () => answer(true))
   expect(stopButton()?.getAttribute('aria-label')).toBe('Stopping this agent')

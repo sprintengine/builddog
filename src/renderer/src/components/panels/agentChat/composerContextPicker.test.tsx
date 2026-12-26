@@ -388,7 +388,7 @@ test('with no command matching, Enter falls through and the message is sent as t
     await menu.render('/zzz')
     expect(menu.picker().trigger?.kind).toBe('slash')
     expect(menu.options()).toHaveLength(0)
-    expect(menu.dom.window.document.body.textContent).toContain('No command matches “/zzz”')
+    expect(menu.dom.window.document.body.textContent).toContain('No commands match “/zzz”')
     for (const name of ['Enter', 'Tab', 'ArrowUp', 'ArrowDown']) expect(await menu.key(name)).toBe(false)
     expect(menu.onPickCommand).not.toHaveBeenCalled()
   } finally {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Settings ▸ Dictation: with nothing that turns speech into text, the page is
+// Settings › Dictation: with nothing that turns speech into text, the page is
 // the way to get one and nothing else. A save that fails puts the old value
 // back, and a word taken out can be put back where it was.
 import { act } from 'react'

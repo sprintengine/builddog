@@ -432,7 +432,7 @@ test('the card’s search narrows the actions and the commands together', async 
   expect(view.cardRows()).toEqual(['fork'])
   expect(commandRows(view.doc)).toEqual([])
   await type('zzz')
-  expect(view.doc.querySelector('[data-chat-actions-card] [role="status"]')?.textContent).toBe('Nothing matches “zzz”.')
+  expect(view.doc.querySelector('[data-chat-actions-card] [role="status"]')?.textContent).toBe('Nothing matches “zzz”')
 })
 
 test('a chat whose agent lists no commands keeps its title and has no search', async () => {

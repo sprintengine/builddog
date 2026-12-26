@@ -9,7 +9,7 @@ import { ConfirmActionHost } from '../actions/confirmAction'
 import { useToastStore } from '../../store/toastStore'
 import { ContainerPlacesSection, type ContainerPlacesApi } from './ContainerPlacesSection'
 
-// Settings ▸ Machines ▸ Containers: each place says whether it can make
+// Settings › Machines ▸ Containers: each place says whether it can make
 // containers and offers its one next step, and the chat containers that no
 // chat owns are listed after the places, each with Delete.
 

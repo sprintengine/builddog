@@ -156,7 +156,7 @@ test('lists the focused CLI’s installations under the palette’s field, Proje
 test('the palette’s query filters the inventory', async () => {
   await render('skill-03')
   expect(options().map((option) => option.textContent)).toEqual([expect.stringContaining('skill-03')])
-  expect(host.querySelector('[aria-label="Global skills"]')?.textContent).toContain('No matching skills.')
+  expect(host.querySelector('[aria-label="Global skills"]')?.textContent).toContain('No skills match')
 })
 
 test('each scope shows ten rows and a Show more row the keyboard reaches; a new query folds it back', async () => {
@@ -233,7 +233,7 @@ test('switching focused CLIs clears the old inventory while the next read is pen
   fixtures.sessions[0].cli = 'claude-code'
   await render()
   expect(options()).toHaveLength(0)
-  expect(host.textContent).toContain('Reading installed skills')
+  expect(host.textContent).toContain('Loading installed skills')
   expect(host.textContent).toContain('Claude Code skills')
   await act(async () => complete({ ok: true, skills: [], diagnostics: [] }))
   expect(host.textContent).toContain('No skills installed here.')

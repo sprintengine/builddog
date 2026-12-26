@@ -567,7 +567,7 @@ test('SkillsSurface', async () => {
 
   run('a search that matched nothing says which query, in its own words', () => {
     const markup = searchResults({ status: 'ready', query: 'yodelling', result: hitResult([]) })
-    assert.ok(markup.includes('No SKILL.md on GitHub matches “yodelling”.'))
+    assert.ok(markup.includes('No skills on GitHub match “yodelling”'))
   })
 
   run('Scan opens the Add-a-source modal on that repository', () => {

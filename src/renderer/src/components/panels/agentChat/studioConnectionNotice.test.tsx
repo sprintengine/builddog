@@ -201,13 +201,13 @@ test("a machine's chat says the machine is away and that a message waits, and sa
     await act(async () => relist([local, machineEntry('unknown')]))
     await until(() => host.textContent?.includes("isn't connected") ?? false, 'the not-connected row')
     expect(host.textContent).toBe(
-      "dev@build-box isn't connected. Your messages will wait until you connect it in Settings → Machines.",
+      "dev@build-box isn't connected. Your messages will wait until you connect it in Settings › Machines.",
     )
 
     // Forgotten: nothing waits for it any more.
     await act(async () => relist([local]))
     await until(() => host.textContent?.includes('was removed') ?? false, 'the forgotten row')
-    expect(host.textContent).toBe("dev@build-box was removed from Settings → Machines, so this chat can't reconnect.")
+    expect(host.textContent).toBe("dev@build-box was removed from Settings › Machines, so this chat can't reconnect.")
 
     // Back: the row goes.
     await act(async () => {
@@ -238,6 +238,6 @@ test('the words for each way a machine is away', async () => {
   expect(environmentReachWords({ kind: 'offline', name: 'box' }, false, 'box')).toBeNull()
   expect(environmentReachWords(null, true, 'box')).toBe('Connecting to box… Your messages will send once it connects.')
   expect(environmentReachWords({ kind: 'signed-out', name: 'box' }, true, 'box')).toBe(
-    "box didn't accept this device. Reconnect or pair again in Settings → Machines.",
+    "box didn't accept this device. Reconnect or pair again in Settings › Machines.",
   )
 })

@@ -315,7 +315,7 @@ test('an installed agent of the registry is updated when the person says so, and
   await press('Save')
   expect(saved[0]?.name).toBe('Mine')
   await press('Add an agent')
-  expect(document.body.textContent).toContain('No agent matches your search.')
+  expect(document.body.textContent).toContain('No agents match')
 })
 
 test('an install that is under way is still there after another tab, and says how it ended', async () => {

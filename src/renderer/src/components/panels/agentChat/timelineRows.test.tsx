@@ -129,11 +129,11 @@ test('a reply the connection cut off wears the mark a stopped turn has, and a wh
       chrome={chrome}
     />,
   )
-  expect(cut.textContent).toContain('Interrupted')
+  expect(cut.textContent).toContain('Stopped')
   await act(async () =>
     root!.render(<AssistantTurnBlock entry={assistant()} tools={[]} decisions={[]} chrome={chrome} />),
   )
-  expect(cut.textContent).not.toContain('Interrupted')
+  expect(cut.textContent).not.toContain('Stopped')
 })
 
 // What a rich write's HTML would paste as, without the charset line.

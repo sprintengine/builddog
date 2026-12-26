@@ -148,7 +148,7 @@ test('slots sort in use, busy, held, then ready (most recent first), each tied t
   expect(row('pool-04').usedBy).toBe('Last used 25m ago')
   expect(row('pool-04').branch).toBeNull()
   expect(row('pool-04').branchNote).toBe('at origin/main a41c9e2')
-  expect(row('pool-06').stateLabel).toBe('Getting ready')
+  expect(row('pool-06').stateLabel).toBe('Getting ready…')
 })
 
 test('only ready slots and clean, unused worktrees outside the pool can be removed, each with its reason', () => {

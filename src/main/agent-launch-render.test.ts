@@ -438,7 +438,7 @@ test('agent-launch-render', async () => {
       auth: { label: 'Z.AI API key' },
       secretConfigured: false,
     })
-    assert.equal(blocked?.message, 'Z.AI needs an API key before it can start. Add it in Settings → Agents.')
+    assert.equal(blocked?.message, 'Z.AI needs an API key before it can start. Add it in Settings › Agents.')
 
     assert.equal(
       cliCredentialLaunchBlock({ displayName: 'Z.AI', auth: { label: 'Z.AI API key' }, secretConfigured: true }),

@@ -1,5 +1,5 @@
 /**
- * The main-owned copy of Settings ▸ Settled chats. Real tmpdir, no Electron and
+ * The main-owned copy of Settings › Settled chats. Real tmpdir, no Electron and
  * no window: this is the read main's rest sweep makes with nothing open.
  */
 import assert from 'node:assert/strict'

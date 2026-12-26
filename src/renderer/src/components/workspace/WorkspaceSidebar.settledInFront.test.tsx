@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom'
 import { test } from 'vitest'
 
 test('WorkspaceSidebar.settledInFront', async () => {
-  // A settled chat you open (Settings ▸ Settled chats) keeps its row while it
+  // A settled chat you open (Settings › Settled chats) keeps its row while it
   // is the chat in front, and leaves the rail once you leave it, on whichever
   // environment it lives: this computer, an SSH machine, a paired desktop.
   // Before, only this computer's kept its row; another environment's opened

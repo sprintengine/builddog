@@ -618,7 +618,7 @@ test('every method the server serves has its call in the SDK, under the same sco
       string
     >),
     // And the worktrees its agents run in, with settled chats, which its
-    // windows' Settings ▸ Worktrees and Delete drive, called by name.
+    // windows' Settings › Worktrees and Delete drive, called by name.
     // And the desktop's own windows' workspace registry, which they drive, called by name.
     ...(Object.fromEntries(Object.keys(STUDIO_WORKSPACE_SYNC_METHODS).map((method) => [method, 'request'])) as Record<
       StudioWorkspaceSyncMethod,
@@ -654,7 +654,7 @@ test('every method the server serves has its call in the SDK, under the same sco
       keyof StudioWebDevicesMethodMap,
       string
     >),
-    // And the machines its computer offers, which New chat and Settings ▸ Machines use, by name.
+    // And the machines its computer offers, which New chat and Settings › Machines use, by name.
     'hosts.list': 'request',
     // And the files a chat's agent showed, which the chat's view reads and saves, by name.
     'fileViews.read': 'request',

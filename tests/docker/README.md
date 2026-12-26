@@ -68,7 +68,7 @@ docker run --rm -u tester -v upg-desk-a:/data -v "$PWD/seed:/seed:ro" --entrypoi
 |---|---|
 | `single` | One desktop. |
 | `ssh` | A desktop and an SSH machine, `build-box`, built on the SSH suites' sshd fixture (`src/main/environments/ssh/__fixtures__/sshd.Dockerfile`). |
-| `paired` | Two desktops, `desk-a` and `desk-b`, on a stand-in tailnet, ready to pair in Settings ▸ Remote. |
+| `paired` | Two desktops, `desk-a` and `desk-b`, on a stand-in tailnet, ready to pair in Settings › Remote. |
 | `web` | The headless server alone (`out/server/server.cjs serve --web`), serving the web client. |
 
 For each desktop `up` prints:
@@ -137,8 +137,8 @@ harness never sets one itself.
 
 ### SSH machine (`ssh`)
 
-`build-box` is on the stack's network. In the desktop, Settings ▸ Agents ▸ SSH machines is already on
-(`ssh-machines-preview.json` in the profile), so Settings ▸ Machines takes `dev@build-box`. The
+`build-box` is on the stack's network. In the desktop, Settings › Agents ▸ SSH machines is already on
+(`ssh-machines-preview.json` in the profile), so Settings › Machines takes `dev@build-box`. The
 desktop's own key is admitted there, and `known_hosts` is empty, so the first connection asks to
 trust the machine, as it would for a person. The password `devpass` works too. BuildDog installs its
 server on the machine, which fetches the pinned Node runtime from the internet, so the VM needs
@@ -156,8 +156,8 @@ rename, then drops to the `tester` user), and `tests/docker/bin/tailscale` answe
 probes the peers, and pairing, the code check and chats on the other desktop run as on a real
 tailnet. `tailscale serve` (HTTPS) is refused.
 
-To pair: in `desk-a`, Settings ▸ Remote lists `desk-b` with **Pair**; ask to pair, read the code it
-shows, and type it into the request on `desk-b` (its toast, or Settings ▸ Remote). Then New chat on
+To pair: in `desk-a`, Settings › Remote lists `desk-b` with **Pair**; ask to pair, read the code it
+shows, and type it into the request on `desk-b` (its toast, or Settings › Remote). Then New chat on
 either desktop offers the other as a machine.
 
 ### Web client (`web`)

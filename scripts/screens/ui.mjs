@@ -371,8 +371,8 @@ export async function setStandIn(ui, name, there) {
   if (there && !existsSync(link)) symlinkSync(resolve(HERE, '../../tests/docker/bin/opencode'), link)
   if (!there) rmSync(link, { force: true })
   await ui.settings('agents')
-  await ui.click(/^Re-check every CLI/)
-  const missing = ui.page.getByText(`Couldn’t find ${name} on PATH`).first()
+  await ui.click(/^Check every CLI/)
+  const missing = ui.page.getByText(`Couldn’t find ${name}`).first()
   await missing.waitFor({ state: there ? 'hidden' : 'visible', timeout: STEP_MS })
 }
 

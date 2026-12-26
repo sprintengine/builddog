@@ -15,7 +15,7 @@ import {
   takeRequestedLogEntry,
 } from './logEntries'
 
-// Settings ▸ Log and the failure toast read the window's own list of errors
+// Settings › Log and the failure toast read the window's own list of errors
 // and warnings, the list the bell read before it was removed.
 
 function entry(over: Partial<AppNotification> = {}): AppNotification {

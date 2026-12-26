@@ -2882,7 +2882,7 @@ test('automation', async () => {
         { id: 'git', displayName: 'Git panel', version: 1, defaultEnabled: true },
         {
           enabled: false,
-          absence: { reason: 'disabled', message: 'Extension "git" is not enabled (Settings → Extensions).' },
+          absence: { reason: 'disabled', message: 'Extension "git" is not enabled (Settings › Extensions).' },
         },
       ),
       registryEntry({

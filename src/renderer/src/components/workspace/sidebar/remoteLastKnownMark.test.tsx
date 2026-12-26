@@ -49,7 +49,7 @@ test('a machine not answering says Offline, and nothing more on the row', () => 
   expect(mark.textContent).not.toContain('mac-mini')
 })
 
-test('a machine that refused this device offers Pair again, which opens Settings → Remote and not the row', () => {
+test('a machine that refused this device offers Pair again, which opens Settings › Remote and not the row', () => {
   const openSettingsOverlay = vi.fn()
   useWorkspaceStore.setState({ openSettingsOverlay } as never)
   const openRow = vi.fn()

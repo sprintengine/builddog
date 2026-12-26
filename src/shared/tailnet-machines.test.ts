@@ -13,7 +13,7 @@ import {
 import { test } from 'vitest'
 
 test('tailnet-machines', async () => {
-  // The merge is the whole of Settings → Remote's data model, so it is tested the
+  // The merge is the whole of Settings › Remote's data model, so it is tested the
   // way the tab will use it: three sources that disagree about spelling, one row
   // per machine, and an order a person can scan without hunting.
 

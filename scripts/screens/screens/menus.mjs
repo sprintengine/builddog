@@ -443,7 +443,7 @@ const pane = [
     pane: 'Files',
     show: async (ui) => {
       await ui.page.getByRole('searchbox', { name: 'Search files' }).fill('zzzz')
-      await ui.waitFor(ui.page.getByText('No matching files'))
+      await ui.waitFor(ui.page.getByText('No files match'))
     },
     leave: (ui) => ui.page.getByRole('searchbox', { name: 'Search files' }).fill(''),
   }),

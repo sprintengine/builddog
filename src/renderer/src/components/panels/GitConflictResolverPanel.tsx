@@ -153,7 +153,7 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
   if (state.status === 'loading') {
     return (
       <LoadingOverlay
-        label={`${copy.panels.gitConflictResolverPanel.loadingConflict}…`}
+        label={copy.panels.gitConflictResolverPanel.loadingConflict}
         className="bg-[color:var(--bg-app)]"
       />
     )

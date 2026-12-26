@@ -549,7 +549,7 @@ test('ProviderRow', async () => {
     // Host wiring a mounted row cannot observe
     // ---------------------------------------------------------------------------
     const repoRoot = process.cwd()
-    // Settings → Agents is the panel (its band) and the list it renders, which
+    // Settings › Agents is the panel (its band) and the list it renders, which
     // is a file of its own since the list became one machine's at a time.
     const settings = ['SettingsPanel.tsx', 'AgentClisSection.tsx']
       .map((file) => readFileSync(join(repoRoot, 'src/renderer/src/components/settings', file), 'utf8'))
@@ -560,7 +560,7 @@ test('ProviderRow', async () => {
     )
 
     for (const [label, source] of [
-      ['Settings → Agents', settings],
+      ['Settings › Agents', settings],
       ['first-run CLI card', onboarding],
     ] as const) {
       assert.match(source, /<ProviderRow/, `${label} renders the shared row`)
@@ -569,7 +569,7 @@ test('ProviderRow', async () => {
     // The two CLI hosts read one mapping, so a CLI cannot read "Ready" on one
     // surface and "Not installed" on the other.
     for (const [label, source] of [
-      ['Settings → Agents', settings],
+      ['Settings › Agents', settings],
       ['first-run CLI card', onboarding],
     ] as const) {
       assert.match(source, /resolveCliProviderState\(/, `${label} derives state from the shared mapping`)

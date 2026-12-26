@@ -11,7 +11,7 @@ import { ConfirmActionHost } from '../actions/confirmAction'
 import { test } from 'vitest'
 
 test('RemoteTailnetSettingsTab', async () => {
-  // Settings → Remote, mounted.
+  // Settings › Remote, mounted.
   //
   // What this pins is the shape of the rebuilt tab, because the rebuild was
   // mostly SUBTRACTION and a subtraction has no other test: the notifications

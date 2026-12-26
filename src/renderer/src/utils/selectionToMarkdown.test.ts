@@ -214,7 +214,7 @@ test('chrome is left out; a file path set as a button inside prose is kept', () 
       '<div><h3 class="sr-only select-none">You said</h3><p>Open <button aria-label="Open src/a.ts">src/a.ts</button> now' +
         '<span class="sr-only"> — link</span><span aria-hidden="true">•</span><svg><text>x</text></svg></p>' +
         '<div><time datetime="2026-09-28">10:42</time><button aria-label="Copy message">Copy</button>' +
-        '<span data-copy-exclude>Retry</span><input value="typed"></div></div>',
+        '<span data-copy-exclude>Try again</span><input value="typed"></div></div>',
     ),
   ).toBe('Open src/a.ts now')
 })

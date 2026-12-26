@@ -65,7 +65,7 @@ test('the approval says what each tier’s code can do, as this build enforces i
   )
 })
 
-// The at-a-glance table Settings → Extensions draws its warning glyphs from.
+// The at-a-glance table Settings › Extensions draws its warning glyphs from.
 // One row per permission, so one added to the vocabulary without a short
 // title fails here rather than reaching a row as "Unrecognized".
 const NEEDS_CARE = [
