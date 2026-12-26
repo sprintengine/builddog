@@ -21,8 +21,6 @@ const BUSY_SAMPLES = 10
 const BUSY_CPU_PERCENT = 80
 
 const words = copy.diagnostics.healthSummary
-/** An amount of memory as a person says it: in the units that a computer's own is shown in. */
-export const memorySize = (bytes: number) => formatBytes(bytes).replace('iB', 'B')
 
 export function healthSummary(input: {
   /** Oldest first, about one a second. */
@@ -48,7 +46,7 @@ export function healthSummary(input: {
 }
 
 function memory(last: MetricsSample): HealthFinding {
-  const used = words.uses(memorySize(last.totalRssBytes))
+  const used = words.uses(formatBytes(last.totalRssBytes))
   const computer = last.systemMemory
   if (!computer) return { id: 'memory', state: 'fine', title: used, detail: words.allItsPrograms }
   const percent = Math.round(computer.utilizationRatio * 100)
@@ -57,7 +55,7 @@ function memory(last: MetricsSample): HealthFinding {
     id: 'memory',
     state: full ? 'attention' : 'fine',
     title: full ? words.computerIsNearlyFull(percent) : used,
-    detail: full ? words.freeSomeMemory(memorySize(last.totalRssBytes)) : words.computerUses(percent),
+    detail: full ? words.freeSomeMemory(formatBytes(last.totalRssBytes)) : words.computerUses(percent),
   }
 }
 
@@ -76,7 +74,7 @@ function growth(history: readonly MetricsSample[], last: MetricsSample): HealthF
     middle.totalRssBytes - first.totalRssBytes > half &&
     last.totalRssBytes - middle.totalRssBytes > half
   return keepsRising
-    ? { id: 'growth', state: 'attention', title: words.growing(memorySize(perMinute)), detail: words.ifItGoesOn }
+    ? { id: 'growth', state: 'attention', title: words.growing(formatBytes(perMinute)), detail: words.ifItGoesOn }
     : { id: 'growth', state: 'fine', title: words.steady, detail: words.overTheLastMinute }
 }
 

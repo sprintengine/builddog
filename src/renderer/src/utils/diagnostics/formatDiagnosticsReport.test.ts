@@ -51,9 +51,9 @@ test('formatDiagnosticsReport', async () => {
   run('formatBytes renders binary units', () => {
     assert.equal(formatBytes(0), '0 B')
     assert.equal(formatBytes(512), '512 B')
-    assert.equal(formatBytes(1024), '1.0 KiB')
-    assert.equal(formatBytes(2 * MIB), '2.0 MiB')
-    assert.equal(formatBytes(MIB - 100), '1.0 MiB')
+    assert.equal(formatBytes(1024), '1.0 KB')
+    assert.equal(formatBytes(2 * MIB), '2.0 MB')
+    assert.equal(formatBytes(MIB - 100), '1.0 MB')
   })
 
   run('report carries every section and key totals', () => {

@@ -37,7 +37,7 @@ export type TerminalDiagnosticsRow = {
   warnings: TerminalDiagnosticsWarning[]
 }
 
-type WorkspaceDiagnosticsRollup = {
+export type WorkspaceDiagnosticsRollup = {
   workspaceId: string
   workspaceName: string | null
   terminalCount: number

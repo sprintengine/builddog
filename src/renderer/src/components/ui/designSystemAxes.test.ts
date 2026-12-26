@@ -248,7 +248,6 @@ test('designSystemAxes', async () => {
       // token step.
       'components/panels': 0, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
       utils: 6,
-      'components/diagnostics': 1,
     },
     // icon workspace 43 → 38 was the same consolidation as the radius
     // drop above: the deleted composer popover spelled its own icon boxes, and
@@ -311,7 +310,7 @@ test('designSystemAxes', async () => {
       // separated by space and edge fades instead. auxWindows 2 → 0,
       // 2026-11-28: the diff window laid out as the editor window, its file
       // row folded into the one band and its title strip gone.
-      'components/diagnostics': 7,
+      'components/diagnostics': 4,
       // 16 → 15, 2026-11-21: the knowledge graph panel was removed.
       // 15 → 14, 2026-12-03: the composer tray's hairline between rows moved
       // to `.composer-tray` in index.css, so the minimised tray can fold its
