@@ -28,7 +28,7 @@ const SECTION = [
   '| 1 | 2 |',
   '',
 ].join('\n')
-const LONG = `---\nname: guide\n---\n\n${Array.from({ length: 300 }, (_, index) => SECTION.replace('%', String(index))).join('\n')}`
+const LONG = `---\nname: guide\n---\n\n${Array.from({ length: 300 }, (_, index) => SECTION.replaceAll('%', String(index))).join('\n')}`
 
 async function draw(element: React.ReactElement) {
   const host = document.createElement('div')
