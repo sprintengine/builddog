@@ -56,6 +56,29 @@ function namesOf(names: readonly string[], count: number): string {
 }
 
 export const en = {
+  // src/renderer/src/components/actions/
+  actions: {
+    tryAgain: 'Try again',
+    cancel: 'Cancel',
+    close: 'Close',
+    checkAgain: 'Check again',
+    checking: 'Checking…',
+    couldNotRead: 'Couldn’t load this.',
+    revoke: 'Revoke',
+    revoking: 'Revoking…',
+    revokeTitle: (name: string) => `Revoke access for ${name}?`,
+    couldNotRevoke: (name: string) => `Couldn’t revoke access for ${name}`,
+    revoked: (name: string) => `${name} no longer has access`,
+    extensionsFailed: {
+      couldNotReadSource: 'Something from a source of extensions didn’t work',
+      couldNotReadPlugin: 'Couldn’t read a plugin',
+      couldNotAddPlugin: 'Couldn’t add a plugin',
+      couldNotReadSkill: 'Couldn’t read a skill',
+      couldNotSearchSkills: 'Couldn’t search for skills',
+      couldNotSaveMcpServer: 'Couldn’t save an MCP server',
+      mcpServerActionFailed: 'An MCP server didn’t do what was asked',
+    },
+  },
   appUpdate: {
     check: 'Check for updates',
     checking: 'Checking for updates…',
@@ -272,10 +295,6 @@ export const en = {
         noToursYet: 'No tours yet',
         closed: ' · closed',
         steps: (count: number) => (count === 1 ? '1 step' : `${count} steps`),
-        justNow: 'just now',
-        minutesAgo: (minutes: number) => `${minutes} min ago`,
-        hoursAgo: (hours: number) => `${hours} h ago`,
-        daysAgo: (days: number) => `${days} d ago`,
       },
       // src/renderer/src/components/auxWindows/tours/useTourMode.tsx
       useTourMode: {
@@ -914,7 +933,6 @@ export const en = {
       turnOn: 'Turn on',
       working: 'Working',
       finishSigningIn: 'Go to your browser to finish signing in.',
-      thatDidNotWork: 'That didn’t work.',
       useServer: (name: unknown) => `Use ${name}`,
     },
     // src/renderer/src/components/extensions/McpServerForm.tsx
@@ -4573,6 +4591,10 @@ export const en = {
     },
     // src/main/github-repos.ts
     githubRepos: {
+      gitHubDoesNotKnowThisToken:
+        'GitHub doesn’t accept this token. It may be mistyped, expired or deleted. The token wasn’t saved.',
+      couldNotReachGitHubToCheck:
+        'Couldn’t reach GitHub to check the token, so it wasn’t saved. Try again in a moment.',
       noGitHubTokenIsConfigured: 'You haven’t added a GitHub token.',
       gitHubRejectedTheSavedToken: 'GitHub didn’t accept your saved token. Check it in Settings → Git and issues.',
       gitHubReturnedHTTP: (status: unknown) => `GitHub answered with an error (HTTP ${status}).`,
@@ -6101,6 +6123,8 @@ export const en = {
       waitingForYou: 'Waiting for you.',
       stoppedWithAnError: 'Stopped with an error.',
       finished: 'Finished.',
+      testTitle: 'Notifications work',
+      testBody: 'You’ll see one like this when a chat finishes or needs you.',
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
@@ -11254,6 +11278,14 @@ export const en = {
     learnedPlaces: {
       onlyInTheDesktopApp: 'SSH machines only open in the BuildDog desktop app, not in a browser tab.',
       forget: 'Forget',
+      forgetTitle: (name: string) => `Forget ${name} on all your devices?`,
+      forgetBody:
+        'It leaves the list on every device you’ve paired. Nothing on the machine changes, and you can add it again.',
+      forgetting: 'Forgetting…',
+      couldNotForget: (name: string) => `Couldn’t forget ${name}`,
+      couldNotOpen: (name: string) => `Couldn’t open ${name}`,
+      copyTheCommand: 'Copy the command',
+      copyDetails: 'Copy details',
       addedBy: (machine: string) => `Added by ${machine}.`,
       someone: 'Another of your machines',
       introducing: (machine: string) => `${machine} added it. BuildDog is pairing this device with it.`,
@@ -11334,6 +11366,10 @@ export const en = {
       pairWithMachine: (name: string) => `Pair with ${name}`,
       cancel: 'Cancel',
       askToPair: 'Ask to pair',
+      asking: 'Asking…',
+      creating: 'Creating…',
+      nextTypeTheCode: (name: string) => `Next: you get a six-digit code to type on ${name}.`,
+      nextScanTheCode: 'Next: you get a code to scan with the other device, and a link to open there instead.',
       createLink: 'Create link',
     },
     // src/renderer/src/components/remote/pairRequestAnswer.ts
@@ -11406,6 +11442,16 @@ export const en = {
   settings: {
     // src/renderer/src/components/settings/ResidentsSettingsTab.tsx
     residentsSettingsTab: {
+      needDocker: 'Docker isn’t installed',
+      dockerIsNotRunning: 'Docker isn’t running',
+      whatDockerIsFor: 'Dog bots live in a container on this machine, and Docker runs it.',
+      setUpDocker: 'Set up Docker',
+      settingUpTheirComputer: 'Setting up their computer',
+      firstTimeTakesMinutes: 'The first time takes a few minutes. You can leave this page.',
+      starting: 'Starting…',
+      couldNotSetUp: 'Couldn’t set up their computer',
+      triesAgain: 'It tries again when you open a dog bot.',
+      deletingIt: 'Deleting…',
       dogBots: 'Dog bots',
       dogBotsOn: (computer: string) => `Dog bots on ${computer}`,
       dogBotsHere: 'Dog bots on this computer',
@@ -11450,8 +11496,13 @@ export const en = {
       misspellingsOf: (term: string) => `What ${term} gets misheard as`,
       termField: (term: string) => `The word ${term}`,
       removeTerm: (term: string) => `Remove ${term}`,
-      noProvider:
-        'Install an extension that turns speech into text. You’ll then see a microphone in every chat’s message box.',
+      noProvider: 'Nothing here can turn speech into text yet',
+      whatAProviderDoes:
+        'Install an extension that does. You’ll then see a microphone in every chat’s message box, and its settings here.',
+      openExtensions: 'Find an extension',
+      add: 'Add',
+      removed: (term: string) => `Removed ${term}`,
+      undo: 'Undo',
       thisBuildDogCannotDictate: 'This version of BuildDog can’t turn speech into text. Update it to dictate.',
       settingsWereNotSaved: 'Couldn’t save the dictation settings',
     },
@@ -11483,9 +11534,9 @@ export const en = {
     customAgentsSection: {
       title: 'Agents you add',
       add: 'Add an agent',
-      none: 'You can add any agent that speaks the Agent Client Protocol (ACP). BuildDog starts it on this computer, with your account’s access.',
-      couldNotBeRead: 'Couldn’t read the agents that you added.',
-      retry: 'Retry',
+      none: 'No agents added yet',
+      whatTheyAre:
+        'Any agent that speaks the Agent Client Protocol (ACP) works. BuildDog starts it on this computer, with your account’s access.',
       name: 'Name',
       command: 'Command',
       commandHelp: 'The program alone, by its name or its full path.',
@@ -11500,6 +11551,8 @@ export const en = {
       save: 'Save',
       cancel: 'Cancel',
       remove: 'Remove',
+      removing: 'Removing…',
+      couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
       trying: 'Starting the agent to check it…',
       needsSignIn: (name: string, hint: string | undefined) =>
         `${name} was added, and it says that nobody is signed in to it. ${hint ?? 'Sign in to it with its own command.'}`,
@@ -11510,7 +11563,11 @@ export const en = {
       registry: {
         agents: 'Agents that you can install',
         search: 'Search for an agent',
-        couldNotBeRead: 'Couldn’t read the public list of agents.',
+        couldNotBeRead: 'Public list of agents',
+        gettingTheList: 'Getting the list of agents…',
+        isReady: (name: string) => `${name} is installed`,
+        pickItInNewChat: 'Pick it when you start a new chat.',
+        updating: 'Updating…',
         noneFound: 'No agent matches your search.',
         byHand: (description: string) =>
           `${description.replace(/[.\s]+$/u, '')}. Install it yourself, then add its command.`,
@@ -11521,7 +11578,7 @@ export const en = {
           `This runs code from ${publisher} on this computer, with access to your files and the network.`,
         install: 'Install',
         installing: (name: string) => `Installing ${name}…`,
-        couldNotInstall: (name: string) => `Couldn’t install ${name}.`,
+        couldNotInstall: (name: string) => `Couldn’t install ${name}`,
         updateAvailable: (version: string) => `Update available · ${version}`,
         update: 'Update now',
       },
@@ -11544,7 +11601,6 @@ export const en = {
       commandOverride: 'Command override',
       commandOverrideOn: (displayName: unknown, label: unknown) => `${displayName} command override on ${label}`,
       commandOverride2: (displayName: unknown) => `${displayName} command override`,
-      aPIKeyIsSaved: (displayName: unknown) => `${displayName} API key is saved`,
       aPIKey: ' API key',
       pasteAPIKey: 'Paste API key',
       setByAnEnvironmentVariable: 'This is set outside BuildDog, in an environment variable. Change it there.',
@@ -11552,8 +11608,19 @@ export const en = {
       agentClisCouldNotBeChecked: (machineLabel: string | null, error: unknown) =>
         `Couldn't check agent CLIs${machineLabel === null ? '' : ` on ${machineLabel}`}: ${error}`,
       installedFromAFolder: 'installed from a folder',
-      aPIKeySaved: 'API key saved.',
-      aPIKeyRemoved: 'API key removed.',
+      notInstalled: 'Not installed',
+      pressEnterToSave: 'Press Enter to save.',
+      whatTheCommandIsFor: (binary: string) => `Only needed if ${binary} isn’t the command to run, or isn’t found.`,
+      lookingForTheCommand: 'Looking for this command…',
+      commandNotFound: 'Couldn’t find this command. Check the path, or clear it to use the usual one.',
+      commandFound: (version: string | null) => (version ? `Found, version ${version}.` : 'Found.'),
+      couldNotSaveTheKey: (name: string) => `Couldn’t save the ${name} API key`,
+      couldNotRemoveTheKey: (name: string) => `Couldn’t remove the ${name} API key`,
+      keySavedFor: (name: string) => `${name} API key saved`,
+      aKeyIsSaved: 'A key is saved. BuildDog never shows it again.',
+      removeTheKey: (name: string) => `Remove the ${name} API key?`,
+      whatRemovingTheKeyDoes: (name: string) =>
+        `Chats with ${name} stop working until you add a key. BuildDog doesn’t keep a copy, so have the key ready if you want it back.`,
       removing: 'Removing…',
       remove: 'Remove',
       saving: 'Saving…',
@@ -11585,7 +11652,9 @@ export const en = {
       ownLine: 'Can sync across your machines.',
       existing: 'Use your existing setup',
       existingLine: "Shared with your terminal. Doesn't sync.",
-      couldNotChoose: (why: string) => `BuildDog couldn't change the setup. ${why}`,
+      heading: 'Setup your agents use',
+      couldNotChoose: 'Couldn’t change the setup your agents use',
+      couldNotChooseWhy: (why: string) => `Couldn’t change the setup your agents use. ${why}`.trim(),
       // The import that a switch to BuildDog's own setup offers (AgentSetupImportRows.tsx).
       importRows: 'What to bring over from your existing setup',
       bringOver: (name: string) => `Bring over ${name}`,
@@ -11655,6 +11724,19 @@ export const en = {
       notifyWhenAChatFinishes: 'Notify when a chat finishes or needs you',
       finishedTurns: 'Notify about finished turns',
       finishedTurnsHelp: 'Off: you hear from a chat only when it needs you or stops with an error.',
+      tryIt: 'Try a notification',
+      tryItHelp: 'Sends one now, so you can see that they get through.',
+      sendATest: 'Send a test',
+      sending: 'Sending…',
+      sent: 'Sent. Didn’t see it? Check that notifications are allowed for BuildDog, and that Focus or Do Not Disturb is off.',
+      notShown: 'Your system didn’t show it. Allow notifications for BuildDog in your system settings, then try again.',
+      couldNotSend: 'Couldn’t send a test notification',
+      openSystemSettings: 'Open system settings',
+      couldNotOpenSystemSettings: 'Couldn’t open system settings',
+    },
+    // src/renderer/src/components/settings/MainOwnedSettingToggle.tsx
+    mainOwnedSettingToggle: {
+      couldNotSave: (label: string) => `Couldn’t change “${label}”`,
     },
     // src/renderer/src/components/settings/AppThemePicker.tsx
     appThemePicker: {
@@ -11663,23 +11745,26 @@ export const en = {
     // src/renderer/src/components/settings/AppVersionRow.tsx
     appVersionRow: {
       buildDog: 'BuildDog ',
+      serverVersion: 'BuildDog on this server',
+      couldNotCheck: 'Couldn’t check for updates',
+      couldNotDownload: 'Couldn’t download the update',
+      couldNotRestart: 'Couldn’t restart to update',
+      couldNotOpenReleaseNotes: 'Couldn’t open the release notes',
       releaseNotes: 'Release notes',
       downloadBuildDog: (next: unknown) => `Download BuildDog ${next}`,
       downloadTheUpdate: 'Download the update',
       download: 'Download',
-      retryCheck: 'Retry check',
       checkForUpdates: 'Check for updates',
-      retryTheUpdateCheck: 'Retry the update check',
+      checking: 'Checking…',
       downloadingBuildDog: (next: unknown) => `Downloading BuildDog ${next}`,
       downloadingTheUpdate: 'Downloading the update',
       restarting: 'Restarting…',
       restartToUpdate: 'Restart to update',
-      statusLoading: 'loading',
       unpackagedBuild: 'unpackaged build',
       installingUpdate: (version: string | null | undefined) => (version ? `installing ${version}…` : 'installing…'),
       readyToInstall: (version: string | null | undefined) =>
         version ? `${version} ready to install` : 'ready to install',
-      statusChecking: 'checking…',
+      statusChecking: 'checking for updates…',
       updateAvailable: (version: string | null | undefined) => (version ? `${version} available` : 'update available'),
       downloadingUpdate: (version: string | null | undefined, percent: number) =>
         version ? `downloading ${version} · ${percent}%` : `downloading · ${percent}%`,
@@ -11695,6 +11780,11 @@ export const en = {
     // src/renderer/src/components/settings/OpenSourceLicences.tsx
     openSourceLicences: {
       openSourceLicences: 'Open-source licences',
+      view: 'View',
+      buildDogIsBuiltWith: 'BuildDog is built with this open-source software. Open a package to read its notice.',
+      search: 'Search packages and licences',
+      nothingMatches: (query: string) => `No package matches “${query}”`,
+      ownTerms: 'Its own terms',
       couldNotLoad: 'Couldn’t load the licences here. They also come with the app, in third-party-notices.txt.',
     },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
@@ -11702,7 +11792,10 @@ export const en = {
       automation: 'Automation',
       bridgeCommand: 'Bridge command',
       copyTheBridgeCommand: 'Copy the bridge command',
+      whatTheCommandDoes: 'Run it once in a terminal to give Claude Code BuildDog’s tools.',
       alwaysOn: 'Always on',
+      whereAgentsReachIt: 'How agents on this machine use BuildDog’s tools.',
+      copyItsAddress: 'Copy its address',
       off: 'Off',
       notRunning: 'Not running',
     },
@@ -11728,6 +11821,11 @@ export const en = {
     browsersSettings: {
       removeThisBrowser: 'Remove this browser?',
       remove: (name: unknown) => `Remove ${name}?`,
+      removing: 'Removing…',
+      couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
+      removed: (name: string) => `${name} was removed`,
+      couldNotLetIn: (name: string) => `Couldn’t let ${name} in`,
+      couldNotDecline: (name: string) => `Couldn’t decline ${name}`,
       disconnectsThisBrowserNowPair: 'Disconnects this browser now. Pair it again to reconnect.',
       disconnectsItNowPairIt: 'Disconnects it now. Pair it again to reconnect.',
       remove2: 'Remove',
@@ -11738,7 +11836,6 @@ export const en = {
       decline: 'Decline',
       thisBrowser: (name: unknown) => `${name} (this browser)`,
       pairAnotherBrowser: 'Pair another browser',
-      thatDidNotWork: 'That didn’t work.',
       overTheTailnet: 'Over Tailscale',
       onThisMachine: 'On this machine',
       typeTheSixDigitsItShows: 'type the six digits it shows',
@@ -11928,6 +12025,12 @@ export const en = {
         "Your agents' sign-ins and your GitHub sign-in are kept, because the containers on this machine share them. The agents' history, sessions and settings in this container are deleted.",
       delete: (label: unknown) => `Delete ${label}?`,
       deleteContainer: 'Delete container',
+      deleting: 'Deleting…',
+      forgetting: 'Forgetting…',
+      couldNotDelete: (label: string) => `Couldn’t delete ${label}`,
+      couldNotForget: (label: string) => `Couldn’t forget ${label}`,
+      couldNotSignIn: (name: string) => `Couldn’t sign in to ${name}`,
+      connectFirst: 'Connect to the container to sign in.',
       forgetOnlySRecord: (label: unknown) => `Forget only ${label}'s record?`,
       forgettingItsRecordLeavesWhatever: (reason: unknown) =>
         `${reason} Forgetting its record only takes it off BuildDog's list. Anything still in Docker stays there.`,
@@ -11972,11 +12075,18 @@ export const en = {
       unreachable: 'BuildDog couldn’t check for Docker there.',
       asking: 'Checking for Docker',
       startColima: 'Start Colima',
-      startingColima: 'Starting Colima',
+      starting: 'Starting…',
       startDockerDesktop: 'Start Docker Desktop',
-      startingDockerDesktop: 'Starting Docker Desktop',
       installColima: 'Install Colima',
-      installingColima: 'Installing Colima',
+      installing: 'Installing…',
+      installingColimaNow:
+        'Installing Colima and Docker with Homebrew. It can take a few minutes, and it carries on if you leave this page.',
+      copyTheCommand: 'Copy the command',
+      workingOnIt: (where: string) => `Setting up Docker on ${where}`,
+      couldNotSignIn: 'Couldn’t sign in to GitHub for containers',
+      couldNotClear: 'Couldn’t clear the saved repository copies',
+      couldNotStart: 'Couldn’t start Docker',
+      couldNotInstall: 'Couldn’t install Docker',
       installColimaTip: 'Runs brew install colima docker on this Mac. It can take a few minutes.',
       getDocker: 'Get Docker',
       installItWith: <T>(command: T) => [' Install Docker with ', command, '.'] as const,
@@ -11984,11 +12094,11 @@ export const en = {
         ` Saved copies of ${repositories} ${repositories === 1 ? 'repository' : 'repositories'} take up ${size}.`,
       clearCache: 'Clear cache',
       clearCacheOn: (where: string) => `Clear the saved repository copies on ${where}`,
-      clearing: 'Clearing the saved repository copies',
+      clearing: 'Clearing…',
       signedInToGitHub: ' New containers there are signed in to GitHub.',
       signInToGitHub: 'Sign in to GitHub',
       signInToGitHubOn: (where: string) => `Sign in to GitHub for the containers on ${where}`,
-      signingInToGitHub: 'Signing in to GitHub',
+      signingIn: 'Signing in…',
       noChatOwnsIt:
         'No chat is using this. Its chat may have been deleted on another device, or BuildDog may have closed while starting it.',
       delete: 'Delete',
@@ -11997,8 +12107,8 @@ export const en = {
     // src/renderer/src/components/settings/ConversationApprovalSettings.tsx
     conversationApprovalSettings: {
       rememberedChatPermissions: 'Remembered chat permissions',
-      retry: 'Retry',
-      loadingChatPermissions: 'Loading chat permissions',
+      couldNotRevoke: (label: string) => `Couldn’t revoke ${label}`,
+      loadingChatPermissions: 'Loading chat permissions…',
       revoke: (label: unknown) => `Revoke ${label}`,
       noRememberedPermissions: 'No remembered permissions.',
       on: 'On ',
@@ -12155,7 +12265,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/KeyboardShortcutsTab.tsx
     keyboardShortcutsTab: {
-      bindingCount: (count: number) => `${count} ${count === 1 ? 'binding' : 'bindings'}`,
+      bindingCount: (count: number) => `${count} ${count === 1 ? 'shortcut' : 'shortcuts'}`,
       resetAllShortcuts: 'Reset all shortcuts?',
       allShortcutsReturnToTheir: 'All shortcuts return to their defaults. This can’t be undone.',
       resetAll: 'Reset all',
@@ -12165,7 +12275,7 @@ export const en = {
       resetAllChanged: (customizedCount: unknown) => `Reset all (${customizedCount} changed)`,
       nothingToReset: 'Nothing to reset',
       resetAllKeyboardShortcutsTo: 'Reset all keyboard shortcuts to defaults',
-      noCommandsMatch: 'No commands match “',
+      noShortcutsMatch: (query: string) => `No shortcut matches “${query}”.`,
       resetTo: (defaultRendered: unknown) => `Reset to ${defaultRendered}`,
       resetToDefault: 'Reset to default',
       resetTheShortcutToDefault: (title: unknown) => `Reset the ${title} shortcut to default`,
@@ -12174,7 +12284,13 @@ export const en = {
       recordingShortcutEscapeToCancel: (title: unknown) => `Recording ${title} shortcut. Escape to cancel`,
       changeTheShortcut: (title: unknown) => `Change the ${title} shortcut`,
       addAShortcutFor: (title: unknown) => `Add a shortcut for ${title}`,
-      pressKeys: 'Press keys…',
+      pressKeys: 'Press keys, Esc to cancel',
+      addAnother: 'Add another shortcut',
+      addAnotherFor: (title: string) => `Add another shortcut for ${title}`,
+      changeOneShortcut: (chord: string, title: string) => `Change ${chord} for ${title}`,
+      usedBy: (chord: string, titles: readonly string[]) =>
+        `${chord} is used by ${titles.join(' and ')}. Replacing takes it away there.`,
+      replace: 'Replace',
       addShortcut: 'Add shortcut',
       or: 'or',
       recordingAShortcutForPress: (title: unknown) => `Recording a shortcut for ${title}. Press Escape to cancel.`,
@@ -12210,11 +12326,9 @@ export const en = {
         'Run extensions’ actions that change things, within the permissions you gave each.',
       theChatsItStarts: 'The chats it starts',
       everyChatAndTerminalAgent: 'Every chat and terminal agent here',
-      revoke: (name: unknown) => `Revoke ${name}?`,
       itSDisconnectedAtOnce: 'This app will be disconnected right away. Pair it again to give it access.',
       revoke2: 'Revoke',
       localApps: 'Local apps',
-      whatMayDo: (name: unknown) => `What ${name} may do`,
       itsToolsReach: 'Its tools work in',
       whichAgentsSToolsReach: (name: unknown) => `Which agents can use ${name}'s tools`,
       cancel: 'Cancel',
@@ -12227,7 +12341,13 @@ export const en = {
       whichAgentsItsToolsReach: 'Which agents can use its tools',
       loosestPresetItsChatsMay: 'Maximum permission level for its chats',
       makePairingCode: 'Make pairing code',
-      couldntMakeAPairingCode: 'Couldn’t make a pairing code.',
+      makingPairingCode: 'Making…',
+      done: 'Done',
+      appIsPaired: (name: string) => `${name} is paired`,
+      may: (what: string) => (what ? `May: ${what}` : 'May do nothing yet'),
+      couldNotChange: (name: string) => `Couldn’t change where ${name}'s tools work`,
+      couldNotCancel: 'Couldn’t cancel the pairing',
+      couldntMakeAPairingCode: 'Couldn’t make a pairing code',
       hasNotOfferedAnyTools: 'Hasn’t added any tools yet.',
       ready: 'Ready',
       off: 'Off',
@@ -12283,6 +12403,11 @@ export const en = {
               ' inside WSL.',
             ] as const),
       signedIn: 'Signed in.',
+      notSignedIn: 'Not signed in.',
+      signIn: 'Sign in',
+      signingIn: 'Signing in…',
+      couldNotSignIn: (machine: string) => `Couldn’t sign in to GitHub on ${machine}`,
+      signedInOn: (machine: string) => `Signed in to GitHub on ${machine}`,
     },
     // src/renderer/src/components/settings/MachineMarkPicker.tsx
     machineMarkPicker: {
@@ -12323,8 +12448,12 @@ export const en = {
       serverConnection: (label: unknown) => `Server connection, ${label}`,
       noWslDistributionsInstallOneWith: <T>(command: T) =>
         ['No WSL distributions. Install one with ', command, '.'] as const,
-      refreshing: 'Refreshing…',
-      refresh: 'Refresh',
+      refresh: 'Check the machines again',
+      couldNotRefresh: 'Couldn’t check the machines',
+      couldNotReach: (name: string) => `Couldn’t reach ${name}`,
+      sshMachines: 'SSH machines',
+      appliesNextStart: 'A change applies the next time it starts.',
+      envLineIsNotUsed: (line: number, text: string) => `Line ${line} isn’t used, because it isn’t NAME=value: ${text}`,
       runningReached: (stdio: boolean, reason: string | null | undefined) =>
         `Running, connected ${stdio ? 'through the bridge' : 'directly'}.${stdio && reason ? ` (${reason})` : ''}`,
       starting: 'Starting…',
@@ -12333,21 +12462,26 @@ export const en = {
     },
     // src/renderer/src/components/settings/McpHttpSettings.tsx
     mcpHttpSettings: {
-      revoke: (clientName: unknown) => `Revoke ${clientName}?`,
-      itsTokenStopsWorkingNow: 'It loses access right away. Copy a new MCP URL to reconnect it.',
+      itsTokenStopsWorkingNow: 'It loses access right away. To let it in again, add it as a new client.',
       revoke2: 'Revoke',
       mCPOverHTTP: 'MCP over HTTP',
-      copyMCPURL: 'Copy MCP URL',
-      client: 'Client',
+      whatItIs: 'An address for an MCP client on this machine. Each client you add gets its own token.',
+      addAClient: 'Add a client',
+      client: 'Client name',
       cancel: 'Cancel',
+      add: 'Add client',
+      adding: 'Adding…',
+      done: 'Done',
+      connectClient: (name: string) => `Connect ${name}`,
+      pasteIntoItsSettings:
+        'Paste this into the client’s MCP settings. It holds the address and a token that works only for this client. You won’t see the token again.',
+      copyTheSettings: 'Copy',
+      copyTheAddress: 'Copy the address',
       makeANewMCPURL: 'Make a new MCP URL in the desktop app, or on the server with',
       studioServerMcpTokenName: 'studio-server mcp-token --name <client>',
-      theTokenCouldNotBe: 'Couldn’t make the token.',
-      on: 'On',
+      couldNotAdd: 'Couldn’t add the client',
       off: 'Off',
       editor: 'editor',
-      copiedTheURLAndA: (copied: unknown) =>
-        `Copied the URL and a token for ${copied}. Paste it into that client's MCP settings. The token won't be shown again.`,
       lastUsed: (when: unknown) => `Last used ${when}`,
       notUsedYet: 'Not used yet',
     },
@@ -12395,9 +12529,11 @@ export const en = {
       whatChangedIn: (version: unknown) => `What changed in ${version}`,
       releasesListed: (versions: unknown) => `Releases listed: ${versions}.`,
       installedFromElsewhere: 'Installed from elsewhere',
-      couldNotBeReadNow: (name: unknown, error: unknown) =>
-        `Couldn't load ${name}, so this is the last saved list: ${error}`,
-      couldNotBeRead: (name: unknown, error: unknown) => `Couldn't load ${name}: ${error}`,
+      couldNotLoad: (name: string) => `Couldn’t load the ${name} catalogue`,
+      couldNotLoadTheCatalogues: 'Couldn’t load the catalogues',
+      lastSavedList: 'This is the list from last time.',
+      couldNotInstall: (name: string) => `Couldn’t install ${name}`,
+      couldNotLoadItsPage: 'Couldn’t load this extension’s page',
     },
     // src/renderer/src/components/settings/GitInstallDialog.tsx
     gitInstallDialog: {
@@ -12432,11 +12568,10 @@ export const en = {
       comingSoon: 'Coming soon',
       alwaysOn: 'Always on',
       enable: (displayName: unknown) => `Enable ${displayName}`,
-      copied: (id: unknown) => `Copied ${id}`,
       extensions: 'Extensions',
       searchExtensions: 'Search extensions',
-      show: 'Show',
-      nothingMatches: 'Nothing matches “',
+      show: 'Only show',
+      nothingMatches: (query: string) => `Nothing matches “${query}”`,
       installed: 'Installed',
       builtIn: 'Built in',
       addTheCommunityCatalogue: 'Add the community catalogue?',
@@ -12452,7 +12587,11 @@ export const en = {
       removeCatalogueUrl: (url: unknown) => `Remove catalogue ${url}?`,
       installedStays: 'Extensions you installed from it stay, but they won’t update anymore.',
       remove: 'Remove',
-      nothingHere: 'Nothing here.',
+      nothingHere: 'Nothing here with these filters',
+      available: 'Available',
+      removing: 'Removing…',
+      couldNotRemoveCatalogue: 'Couldn’t remove the catalogue',
+      couldNotRestart: 'Couldn’t restart BuildDog',
       notRunningYet: 'Not running yet.',
       filterExtensions: 'Filter extensions',
       catalogues: 'Catalogues',
@@ -12464,7 +12603,12 @@ export const en = {
     },
     // src/renderer/src/components/settings/ProjectKnowledgeList.tsx
     projectKnowledgeList: {
-      openAWorkspaceFirst: 'Open a workspace first.',
+      whatItIs:
+        'A folder, a GitHub repository or an MCP server that your agents read for background on a project. Each new chat in the project uses it.',
+      noProjects: 'No projects open',
+      openAProject: 'Open a project’s folder, and you can choose its knowledge base here.',
+      removed: (name: string) => `${name} has no knowledge base now`,
+      undo: 'Undo',
       knowledgeBase: 'Knowledge base',
       current: 'Current',
       notSet: 'Not set',
@@ -12487,6 +12631,7 @@ export const en = {
       copyTheMCPURL: 'Copy the MCP URL',
       hTTPSWithTailscaleServe: 'HTTPS with Tailscale Serve',
       clientRegistrations: 'Client registrations',
+      whatResetDoes: 'Reset makes clients introduce themselves again. Signed-in clients keep their access.',
       reset: 'Reset',
       whatMayDo: (name: unknown) => `What ${name} may do`,
       cancel: 'Cancel',
@@ -12499,11 +12644,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx
     remoteTailnetSettingsTab: {
-      mCPRegistrationsResetClientsRegister:
-        'MCP registrations reset. Clients register again the next time they sign in.',
-      pairedWith: (machineName: unknown) => `Paired with ${machineName}.`,
-      copied: (label: unknown) => `${label} copied.`,
-      couldNotCopyThe: (toLowerCase: unknown) => `Couldn't copy the ${toLowerCase}.`,
+      pairedWith: (machineName: string) => `Paired with ${machineName}`,
       remoteControlOverYourTailnet: 'Remote control over your tailnet',
       cancel: 'Cancel',
       pairADevice: 'Pair a device',
@@ -12522,31 +12663,64 @@ export const en = {
       scopesInThisCode: 'What this code allows',
       copyLink: 'Copy link',
       noMachinesYet: 'No machines yet.',
-      couldNotReadTailnetRemote: 'Couldn’t load the remote control settings.',
       thisMachine: 'This machine',
-      thatDidNotWork: 'That didn’t work.',
-      startingTheListener: 'Turning on remote control.',
-      stoppingTheListener: 'Turning off remote control.',
-      askingToPair: (machineName: unknown) => `Asking ${machineName} to pair.`,
-      creatingAPairingCode: 'Creating a pairing code.',
-      cancellingThePairingCode: 'Cancelling the pairing code.',
-      revoking: (name: unknown) => `Revoking ${name}.`,
-      revokedCutOff: (name: unknown) =>
-        `${name} is revoked. The only way to cut it off everywhere at once is to remove it from your Tailscale network.`,
+      couldNotTurnOn: 'Couldn’t turn on remote control',
+      couldNotTurnOff: 'Couldn’t turn off remote control',
+      turnOff: 'Turn off',
+      turningOff: 'Turning off…',
+      turningOn: 'Turning on…',
+      turnOffTitle: 'Turn off remote control?',
+      turnOffBody: (names: readonly string[]) => {
+        const shown = names.slice(0, 3)
+        const more = names.length - shown.length
+        const who =
+          names.length === 1
+            ? names[0]
+            : more > 0
+              ? `${shown.join(', ')} and ${more} more`
+              : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
+        return `${who} ${names.length === 1 ? 'loses its' : 'lose their'} connection to this machine now. The pairing is kept, so turning this on again brings it back.`
+      },
+      turnOnToPairTitle: 'Turn on remote control?',
+      turnOnToPairBody:
+        'Pairing needs it. Only devices that you pair can reach BuildDog, over your own Tailscale network.',
+      turnOnAndContinue: 'Turn on and continue',
+      couldNotAsk: (machineName: string) => `Couldn’t ask ${machineName} to pair`,
+      couldNotMakeACode: 'Couldn’t make a pairing code',
+      couldNotCancel: 'Couldn’t cancel the pairing code',
+      couldNotPairByLink: 'Couldn’t pair with that link',
+      pairing: 'Pairing…',
+      revokeMachineBody: (name: string, inbound: boolean, outbound: boolean) =>
+        [
+          inbound ? `${name} can’t see or use this machine any more.` : null,
+          outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
+          'To undo this, pair again.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      revokeClientBody: 'It’s signed out now, and can’t use your chats or workspaces until you let it sign in again.',
+      cutOffEverywhere: (name: string) =>
+        `Your other machines follow when they’re on. To cut it off everywhere at once, remove ${name} from your Tailscale network.`,
+      couldNotChangeWhatMayDo: (name: string) => `Couldn’t change what ${name} can do`,
+      couldNotTurnOnHttps: 'Couldn’t turn on HTTPS',
+      couldNotTurnOffHttps: 'Couldn’t turn off HTTPS',
+      reset: 'Reset',
+      resetting: 'Resetting…',
+      resetTitle: 'Reset client registrations?',
+      resetBody:
+        'Every MCP client has to register again the next time it signs in. Clients that are signed in now keep their access.',
+      couldNotReset: 'Couldn’t reset the registrations',
+      registrationsReset: 'Client registrations reset',
+      couldNotLook: 'Couldn’t look for other machines.',
+      tailscaleIsNotHere: 'Tailscale isn’t running on this machine',
+      whatTailscaleDoes: 'It joins your devices into one private network. Install it, sign in, and come back here.',
+      openTailscaleAndSignIn: 'Open Tailscale and sign in, then come back here.',
       revokedOn: (name: unknown, held: readonly string[], waiting: readonly string[]) => {
         const and = (names: readonly string[]) =>
           names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
         const done = held.length > 0 ? `${name} is revoked here and on ${and(held)}.` : `${name} is revoked here.`
         return `${done} ${and(waiting)} will follow when ${waiting.length === 1 ? 'it is' : 'they are'} on.`
       },
-      wideningWhatMayDo: (name: unknown) => `Giving ${name} more access.`,
-      turningOnHTTPS: 'Turning on HTTPS.',
-      turningOffHTTPS: 'Turning off HTTPS.',
-      resettingMCPClientRegistrations: 'Resetting MCP client registrations.',
-      changingWhatMayDo: (name: unknown) => `Changing what ${name} may do.`,
-      pairingWithThatMachine: 'Pairing with that machine.',
-      grantingMachineOperateTo: (name: string) => `Giving “Operate this machine” to ${name}.`,
-      takingMachineOperateBackFrom: (name: string) => `Taking “Operate this machine” back from ${name}.`,
       needsTailscale: 'Needs Tailscale',
     },
     // src/renderer/src/components/settings/RestartBanner.tsx
@@ -12560,7 +12734,14 @@ export const en = {
       copyAll: 'Copy all',
       copy: 'Copy',
       openLogFolder: 'Open log folder',
-      clear: 'Clear',
+      couldNotOpenLogFolder: 'Couldn’t open the log folder',
+      clear: 'Clear log…',
+      clearTitle: 'Clear the log?',
+      clearBody: (count: number) =>
+        `${count === 1 ? 'Its 1 entry goes' : `Its ${count} entries go`} for good. The log files on disk stay.`,
+      clearConfirm: 'Clear log',
+      clearing: 'Clearing…',
+      couldNotClear: 'Couldn’t clear the log',
       more: 'More',
       moreLogActions: 'More log actions',
       show: 'Show',
@@ -12579,6 +12760,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
+      couldNotRecheck: 'Couldn’t check your agents again',
       onThisPc: (tool: string) => `${tool} — This PC (Windows)`,
       general: 'General',
       appearance: 'Appearance',
@@ -12600,6 +12782,7 @@ export const en = {
       available: 'Available',
       availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
       reCheckNow: 'Re-check now',
+      copyTheCommand: 'Copy the command',
       versionControlCouldNotBe: 'Couldn’t check your git tools.',
       fromTheModule: (moduleId: unknown) => `From the ${moduleId} extension`,
       settingsCategories: 'Settings categories',
@@ -12620,6 +12803,10 @@ export const en = {
       editorWindow: 'Editor window',
       inTheApp: 'In the app',
       windowMaterial: 'Window material',
+      windowMaterialWhat:
+        'How the sidebar looks. Tinted gives it a wash of the theme’s colour, and Solid keeps it plain.',
+      windowMaterialWhatMac: 'How the sidebar looks. Glass lets your desktop show through it.',
+      backToChats: 'Back to chats',
       glass: 'Glass',
       tinted: 'Tinted',
       solid: 'Solid',
@@ -12647,13 +12834,24 @@ export const en = {
         thenAuthenticate
           ? (['Not installed — ', command, ', then sign in'] as const)
           : (['Not installed — ', command] as const),
-      notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed — no ', binary, ' on PATH'] as const,
-      savedBuildDogCanNowRead: 'Saved. BuildDog can now read private GitHub repositories.',
-      couldNotSaveTheGitHub: 'Couldn’t save the GitHub token.',
+      notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed. Couldn’t find ', binary] as const,
+      signedInToGitHubAs: (login: string) => `Signed in to GitHub as ${login}`,
+      gitHubTokenSaved: 'GitHub token saved',
+      buildDogCanNowRead: 'BuildDog can now list and clone the private repositories that the token reaches.',
+      tokenLetsBuildDog:
+        'Lets BuildDog list and clone your private repositories. To publish a new project, the token also needs to write Contents and Administration.',
+      createAToken: 'Create a token',
+      savedAs: (login: string) => `Saved, ${login}`,
+      checkingTheToken: 'Checking…',
+      clearTheToken: 'Clear the GitHub token?',
+      clearTheTokenBody:
+        'BuildDog can’t list or clone your private repositories until you add one again. The token itself keeps working on GitHub until you delete it there.',
+      clearing: 'Clearing…',
+      couldNotSaveTheGitHub: 'Couldn’t save the GitHub token',
       savedTokenClearedGitHubImports:
         'Your saved token is gone. GitHub imports still use another token that is set on this computer.',
-      gitHubTokenCleared: 'GitHub token cleared.',
-      couldNotClearTheGitHub: 'Couldn’t clear the GitHub token.',
+      gitHubTokenCleared: 'GitHub token cleared',
+      couldNotClearTheGitHub: 'Couldn’t clear the GitHub token',
       checking2: 'Checking',
       saved: 'Saved',
       environment: 'Environment',
@@ -12668,6 +12866,7 @@ export const en = {
       noSettingsMatch: (query: string) => `No settings match “${query}”`,
       tryAnotherWord: 'Try another word, or choose a section from the list.',
       clearSearch: 'Clear search',
+      sectionFound: (section: string, count: number) => `${section}, ${count} found`,
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsRegistry: {
@@ -12751,7 +12950,27 @@ export const en = {
       port: 'Port',
       addMachine: 'Add machine',
       adding: 'Adding…',
-      addedConnecting: (destination: string) => `Added ${destination}. Connecting to it now.`,
+      isConnected: (name: string) => `${name} is connected`,
+      couldNotConnect: (name: string) => `Couldn’t connect to ${name}`,
+      connecting: 'Connecting…',
+      checkingTheHost: 'Checking the host…',
+      hostExample: 'build-box or 192.168.1.20',
+      hostHelp: 'A name from your SSH config, or any address.',
+      usernameHelp: 'Leave empty to use your SSH config’s, or your name on this computer.',
+      portHelp: '22 if left empty.',
+      moreHosts: (count: number) => `And ${count} more. Keep typing to find them.`,
+      cancel: 'Cancel',
+      close: 'Close',
+      tryAgain: 'Try again',
+      updating: 'Updating…',
+      stopping: 'Stopping…',
+      forgetting: 'Forgetting…',
+      gettingDiagnostics: (label: string) => `Getting diagnostics from ${label}…`,
+      couldNotDisconnect: (label: string) => `Couldn’t disconnect from ${label}`,
+      couldNotUpdate: (label: string) => `Couldn’t update the BuildDog server on ${label}`,
+      couldNotStop: (label: string) => `Couldn’t stop the BuildDog server on ${label}`,
+      couldNotForget: (label: string) => `Couldn’t forget ${label}`,
+      couldNotChange: (label: string) => `Couldn’t change the settings for ${label}`,
       thePortIsANumber: 'The port must be a number, such as 22.',
       advanced: 'Advanced',
       onlyForANoexecHome: 'Only needed if programs can’t run from the machine’s home folder (mounted noexec).',
@@ -12762,7 +12981,15 @@ export const en = {
     // src/renderer/src/components/settings/StudioServerSettings.tsx
     studioServerSettings: {
       studioServer: 'BuildDog server',
-      openLog: 'Open log',
+      openLog: 'Open server log',
+      details: 'Details',
+      runningFor: (uptime: string) => `Running, for ${uptime}`,
+      noDetails: (reason: string) => `Couldn’t read its details. ${reason}`,
+      noLogYet: 'The server hasn’t written a log yet.',
+      couldNotOpenLog: 'Couldn’t open the server log',
+      couldNotRestart: 'Couldn’t restart the server',
+      couldNotStart: 'Couldn’t start the server',
+      restarting: 'Restarting…',
       restartServer: 'Restart server',
       restartTitle: 'Restart the server?',
       unnamedChat: 'An unnamed chat',
@@ -12780,8 +13007,8 @@ export const en = {
       reconnecting: 'Reconnecting',
       stopped: 'Stopped',
       stopping: 'Stopping',
-      processUp: (pid: number, uptime: string, rssMb: number, restarts: number) =>
-        `Process ${pid}, up ${uptime}, ${rssMb} MB` +
+      processDetails: (pid: number, rssMb: number, restarts: number) =>
+        `Process ${pid}, using ${rssMb} MB of memory` +
         (restarts > 0 ? `, restarted ${restarts} time${restarts === 1 ? '' : 's'}` : ''),
     },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
@@ -12842,8 +13069,6 @@ export const en = {
       approved: 'Approved',
       noSpecialAccess: 'No special access.',
       details: 'Details',
-      turnOff: 'Turn off',
-      turnOn: 'Turn on',
       reviewAndApprove: 'Review and approve',
       copyId: 'Copy id',
       uninstall: 'Uninstall',
@@ -12915,6 +13140,9 @@ export const en = {
     },
     // src/renderer/src/components/settings/UpdateEverythingCard.tsx
     updateEverythingCard: {
+      couldNotStart: 'Couldn’t start the updates',
+      tryAgainFor: (name: string) => `Try updating ${name} again`,
+      copyDetails: (name: string) => `Copy what ${name}’s update printed`,
       updateEverything: 'Update everything',
       nothingToUpdate: 'Nothing to update',
       updatesOn: (executionHostLabel: unknown) => `Updates on ${executionHostLabel}`,
@@ -12943,20 +13171,19 @@ export const en = {
     useThirdPartyExtensions: {
       uninstall: (name: unknown) => `Uninstall ${name}?`,
       uninstall2: 'Uninstall',
-      couldNotUninstall: (name: unknown) => `Couldn’t uninstall ${name}.`,
+      couldNotUninstall: (name: unknown) => `Couldn’t uninstall ${name}`,
       cannotInstallHere: 'You can’t install extensions from this window.',
-      couldntListInstalledExtensions: 'Couldn’t list installed extensions.',
       symbolicLinksWereLeftOut: (links: unknown) =>
         `Some files were left out because they are only links to other files: ${links}.`,
-      couldntInstallIt: 'Couldn’t install it.',
-      couldntSwitchIt: 'Couldn’t turn it on or off.',
-      couldntApprove: (displayName: unknown) => `Couldn’t approve ${displayName}.`,
-      couldntApproveIt: 'Couldn’t approve it.',
+      couldntInstallIt: 'Couldn’t install it',
+      couldntSwitchIt: 'Couldn’t turn it on or off',
+      couldntApprove: (displayName: unknown) => `Couldn’t approve ${displayName}`,
       isADevelopmentFolderRemove: (name: unknown) =>
         `${name} is a development folder. Remove it from BuildDog on the machine it’s on.`,
-      couldntRemove: (name: unknown) => `Couldn’t remove ${name}.`,
-      uninstallFailed: 'Uninstall failed.',
-      couldntOpenItsFolder: 'Couldn’t open its folder.',
+      couldntRemove: (name: unknown) => `Couldn’t remove ${name}`,
+      uninstalling: 'Uninstalling…',
+      couldntUpdate: (name: string) => `Couldn’t update ${name}`,
+      couldntOpenItsFolder: 'Couldn’t open its folder',
       itsFilesAreRemoved:
         'This stops the extension and deletes its files, settings, saved data and keys. Anything it saved in your projects stays.',
       symbolicLinksWereLeftOut2: (links: unknown) => `Links to other files were left out: ${links}.`,
@@ -12968,6 +13195,25 @@ export const en = {
       folderPathPlaceholder: '/home/dev/my-extension',
       install: 'Install',
       load: 'Load',
+    },
+    // src/renderer/src/components/settings/ForgeToolRow.tsx
+    forgeToolRow: {
+      missing: (name: string) => `Not installed. BuildDog can install ${name}’s command-line tool for you.`,
+      install: 'Install',
+      installTool: (name: string) => `Install ${name}’s command-line tool`,
+      installing: 'Installing. This can take a few minutes, and carries on if you leave this page.',
+      installingShort: 'Installing…',
+      runThis: 'To install it, run',
+      howToInstall: 'How to install it',
+      signedOut: 'Installed, but not signed in.',
+      signedOutServer: 'Installed, but not signed in. Type your server’s address, then sign in.',
+      signInTo: (name: string) => `Sign in to ${name}`,
+      copyTheCode: 'Copy the code',
+    },
+    // src/renderer/src/components/settings/useForgeTools.ts
+    forgeTools: {
+      // The heading of a failure in the diagnostics log.
+      log: 'Couldn’t set up a git tool',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
@@ -12981,6 +13227,8 @@ export const en = {
     // src/renderer/src/components/settings/WorktreesFreeSpaceDialog.tsx
     worktreesFreeSpaceDialog: {
       freeUpSpace: 'Free up space',
+      freeing: 'Freeing up space…',
+      couldNotFree: 'Couldn’t free all of it',
       whatToRemove: 'What to remove',
       removeExtraReadyWorktrees: (bytesOf: unknown) => `Remove extra ready worktrees · ${bytesOf}`,
       theMostRecentOnePer: (names: unknown) => `${names}. The most recent one per project stays.`,
@@ -13004,7 +13252,7 @@ export const en = {
     // src/renderer/src/components/settings/worktreesSettingsModel.ts
     worktreesSettingsModel: {
       inUse: 'In use',
-      holdingWork: 'Holding work',
+      holdingWork: 'Unsaved work',
       ready: 'Ready',
       busy: 'Busy',
       missing: 'Missing',
@@ -13038,16 +13286,30 @@ export const en = {
     // src/renderer/src/components/settings/WorktreesSettingsTab.tsx
     worktreesSettingsTab: {
       removedMissingWorktree: 'Removed the missing worktree from Git.',
-      thatDidNotWork: "That didn't work.",
       none: 'None',
       noLimit: 'No limit',
       gB: (gb: unknown) => `${gb} GB`,
       inUse: 'In use',
       readyToReuse: 'Ready to reuse',
-      holdingWork: 'Holding work',
+      holdingWork: 'Unsaved work',
       notInThePool: 'Other worktrees',
       stopReusingWorktrees: 'Stop reusing worktrees?',
       turnOffAndRemove: 'Turn off and remove',
+      lowerTheLimit: 'Lower the limit?',
+      lowerAndRemove: 'Lower it and remove',
+      removing: 'Removing…',
+      turningOff: 'Turning off…',
+      clearing: 'Clearing…',
+      discarding: 'Discarding…',
+      couldNotSaveTheSettings: 'Couldn’t save the worktree settings',
+      couldNotCancelTheInstall: 'Couldn’t cancel the install',
+      couldNotRemove: (name: string) => `Couldn’t remove ${name}`,
+      couldNotRemoveEvery: 'Couldn’t remove every worktree',
+      couldNotClear: (name: string) => `Couldn’t clear ${name}`,
+      couldNotCommit: (name: string) => `Couldn’t commit the changes in ${name}`,
+      couldNotStash: (name: string) => `Couldn’t stash the changes in ${name}`,
+      couldNotKeep: (name: string) => `Couldn’t keep ${name}`,
+      couldNotDiscard: (name: string) => `Couldn’t discard the changes in ${name}`,
       remove: (name: unknown) => `Remove ${name}?`,
       remove2: 'Remove',
       removeWorktree: (count: number) => `Remove ${count} worktree${count === 1 ? '' : 's'}?`,
@@ -13101,7 +13363,7 @@ export const en = {
       all: (all: unknown) => `All ${all}`,
       inUse2: (value: unknown) => `In use ${value}`,
       ready: (ready: unknown) => `Ready ${ready}`,
-      holdingWork2: (held: unknown) => `Holding work ${held}`,
+      holdingWork2: (held: unknown) => `Unsaved work ${held}`,
       notInThePool2: (other: unknown) => `Other ${other}`,
       filterWorktrees: 'Filter worktrees',
       filterByBranchChatOr: 'Filter by branch, chat or path',
@@ -13122,7 +13384,6 @@ export const en = {
       actions: 'Actions',
       notInThePoolOther: 'Other worktrees of this project, which BuildDog doesn’t reuse',
       clearIgnoredFiles: 'Clear ignored files…',
-      remove4: 'Remove…',
       stashChangesAndReuse: 'Stash changes and reuse',
       keepItOutOfThe: 'Keep it, don’t reuse it',
       discardChanges: 'Discard changes…',
@@ -13148,7 +13409,6 @@ export const en = {
       stashAndReuse: 'Stash and reuse',
       removeFromThePool: 'Remove worktree…',
       notMeasuredYet: 'Not measured yet.',
-      couldNotReadThePoolsSettings: (message: string) => `Couldn't load the worktree settings: ${message}`,
       readyWorktreesRemovedNow: (count: number, freed: string | null, keepsIgnored: boolean) =>
         `Removes ${count} spare worktree${count === 1 ? '' : 's'} now${freed ? `, freeing up to ${freed}` : ''}. Any that are in use, have changes${keepsIgnored ? ', have ignored files that may be work' : ''} or hold a chat's history stay.`,
       deletesTheFolderAndFrees: (freed: string | null) =>
@@ -13158,7 +13418,7 @@ export const en = {
       removedName: (name: string) => `Removed ${name}.`,
       notRemoved: 'not removed',
       removedWorktrees: (count: number) => `Removed ${count} worktree${count === 1 ? '' : 's'}.`,
-      cleared: 'Cleared.',
+      cleared: 'Cleared the ignored files.',
       committedBackInThePool: 'Committed. The worktree is ready to reuse.',
       stashedBackInThePool: 'Stashed. The worktree is ready to reuse.',
       discardedBackInThePool: 'Discarded. The worktree is ready to reuse.',
@@ -14562,6 +14822,10 @@ export const en = {
     },
   },
   store: {
+    // src/renderer/src/store/usageLimitResumeStore.ts
+    usageLimitResumeStore: {
+      couldNotChange: 'Couldn’t change when this resumes',
+    },
     // src/renderer/src/store/slices/workspacesSlice.ts
     workspacesSlice: {
       wasNotChanged: (name: unknown) => `“${name}” wasn’t changed`,
@@ -17833,7 +18097,7 @@ export const en = {
       availabilityUnknownBecause: (reason: string) => `Couldn’t check if this is available: ${reason}`,
       checking: 'Checking…',
       ready: 'Ready',
-      notInstalledNoOnPATH: (binary: unknown) => `Not installed. Couldn’t find ${binary} on PATH`,
+      notInstalledNoOnPATH: (binary: unknown) => `Not installed. Couldn’t find ${binary}`,
       availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
       availabilityUnknownTheCheckDid2: (binary: unknown) => `Couldn’t check if ${binary} is available`,
     },
@@ -18137,6 +18401,7 @@ export const en = {
       sourceExtension: 'Extension',
       sourceTerminal: 'Terminal',
       sourceUpdates: 'Updates',
+      sourceSettings: 'Settings',
       sourceChats: 'Chats',
     },
     // src/renderer/src/utils/notificationActions.ts
@@ -18322,6 +18587,25 @@ export const en = {
         warning: 'Warning',
         caution: 'Caution',
       },
+    },
+    // src/renderer/src/utils/plainError.ts
+    plainError: {
+      certificate:
+        'This computer doesn’t trust the site’s certificate. A company network, a VPN or a security app can cause this.',
+      notFoundOnline: 'Couldn’t find the server. Check your internet connection and the address.',
+      offline: 'Couldn’t get online. Check your internet connection.',
+      unreachable: 'Couldn’t reach that machine. Check that it’s on and connected to the network.',
+      refused: 'Nothing answered there. It may be turned off or still starting.',
+      tookTooLong: 'It took too long to answer.',
+      dropped: 'The connection was cut off before it finished.',
+      signIn: 'The sign-in was refused. Sign in again, then try once more.',
+      notAllowed: 'BuildDog isn’t allowed to open that file or folder. Check its permissions.',
+      diskFull: 'The disk is full. Free up some space.',
+      portTaken: 'Another program is already using that port.',
+      missingFile: 'A file or folder it needs isn’t there.',
+      inUse: 'Another program is using that file.',
+      missingProgram: (name: string) => `BuildDog can’t find ${name}. Check that it’s installed.`,
+      unknown: 'Something went wrong.',
     },
     // src/renderer/src/utils/relativeTime.ts
     relativeTime: {

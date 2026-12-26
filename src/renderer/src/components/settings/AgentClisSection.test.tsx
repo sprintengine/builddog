@@ -248,6 +248,9 @@ test('switching machines shows that machine’s CLIs and its own command overrid
     setValue.call(field, '/opt/codex')
     field!.dispatchEvent(new Event('input', { bubbles: true }))
   })
+  // Not on each letter: half of a path is not a command to look for.
+  expect(hostWrites).toEqual([])
+  await act(async () => field!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
   expect(hostWrites).toEqual([['wsl:Ubuntu', { enabled: true, cliCommands: { codex: '/opt/codex' }, env: {} }]])
   expect(runtimeWrites).toEqual([])
 })
@@ -308,6 +311,8 @@ test('this PC’s override still writes the CLI runtime, as it always did', asyn
     setValue.call(field, 'claude-dev')
     field!.dispatchEvent(new Event('input', { bubbles: true }))
   })
+  expect(runtimeWrites).toEqual([])
+  await act(async () => field!.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
   expect(runtimeWrites).toEqual([['claude', { command: 'claude-dev' }]])
   expect(hostWrites).toEqual([])
 })
@@ -330,7 +335,7 @@ test('an open row keeps its place when its own probe answers "missing"', async (
 
 test('a WSL probe that failed is said once, naming the machine', async () => {
   await renderSection(UBUNTU, { ...ubuntuProbe, map: {}, status: 'error', error: 'wsl.exe timed out', checkedAt: null })
-  expect(host.textContent).toContain("Couldn't check agent CLIs on WSL: Ubuntu: wsl.exe timed out")
+  expect(host.textContent).toContain("Couldn't check agent CLIs on WSL: Ubuntu: It took too long to answer.")
 })
 
 test('a WSL machine still being asked reads as checking, not as missing', async () => {

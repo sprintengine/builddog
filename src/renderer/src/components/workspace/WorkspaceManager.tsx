@@ -408,7 +408,7 @@ import { clearPaneAttachedHidden, paneAttachedHidden } from '../../utils/termina
 import { pairedShellPaints, shouldSendTerminalPaintVisibility } from './manager/terminalPaintVisibility'
 import { drawnSidebarChatKeys, numberedChats } from './manager/numberedChats'
 import { NO_CHATS_WANTING, railChats, type RailChat } from './sidebar/railChats'
-import { shellAnswerTo } from '../../commands/keyTargetGate'
+import { isShortcutRecorderTarget, shellAnswerTo } from '../../commands/keyTargetGate'
 import { listenForSwipes, type SwipeDirection } from '../../utils/swipeNavigation'
 import {
   closeActiveLayoutTab,
@@ -4201,7 +4201,7 @@ export default function WorkspaceManager() {
 
     const onKey = (event: KeyboardEvent) => {
       // First-run setup lies over the app, and its keys are its own.
-      if (useFirstRunSetup.getState().open) return
+      if (useFirstRunSetup.getState().open || isShortcutRecorderTarget(event.target)) return
       const context = dispatcherContext(event)
       const result = commandDispatcherRef.current.resolve(event, context)
       if (result.kind === 'unmatched') return
@@ -4243,7 +4243,7 @@ export default function WorkspaceManager() {
     // only a tap once the key comes back up with nothing pressed in between,
     // so the gesture is decided on keyup; every other keyup falls through.
     const onKeyUp = (event: KeyboardEvent) => {
-      if (useFirstRunSetup.getState().open) return
+      if (useFirstRunSetup.getState().open || isShortcutRecorderTarget(event.target)) return
       const result = commandDispatcherRef.current.resolveKeyUp(event, dispatcherContext(event))
       if (result.kind !== 'matched' || questionDialogOpen()) return
       if (runPersonCommand(result.commandId)) {

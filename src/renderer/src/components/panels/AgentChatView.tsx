@@ -6128,7 +6128,6 @@ function ConversationChatBodyAt({
                           <OutlineButton
                             size="xs"
                             busy={loadingEarlier}
-                            disabled={loadingEarlier}
                             onClick={() => {
                               void loadEarlier().catch(() => undefined)
                             }}
@@ -6480,12 +6479,7 @@ function ConversationChatBodyAt({
                   <ComposerTrayRow
                     tone="neutral"
                     actions={
-                      <OutlineButton
-                        size="xs"
-                        busy={restoringClipped}
-                        disabled={restoringClipped}
-                        onClick={showClippedWhole}
-                      >
+                      <OutlineButton size="xs" busy={restoringClipped} onClick={showClippedWhole}>
                         {restoringClipped
                           ? appCopy.panels.agentChatView.reading
                           : appCopy.panels.agentChatView.showInFull}

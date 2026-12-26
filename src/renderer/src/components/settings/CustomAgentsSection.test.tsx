@@ -12,6 +12,7 @@ import type {
 import type { ManagedPolicy } from '../../../../shared/policy/policy-schema'
 import { agentSettingsDouble, resetAgentSettingsDouble } from '../../studio/agentSettings.double'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { ConfirmDialogProvider } from '../ui'
 
 vi.mock('../../studio/agentSettings', () => import('../../studio/agentSettings.double'))
@@ -78,6 +79,7 @@ async function render(shown = true): Promise<void> {
     root.render(
       <ConfirmDialogProvider>
         <Panel shown={shown} />
+        <ConfirmActionHost />
       </ConfirmDialogProvider>,
     ),
   )
@@ -138,7 +140,7 @@ test('an agent is added with one argument to a line, and New chat hears of it', 
     },
   ])
   expect(refreshed).toHaveBeenCalledTimes(2)
-  expect(host.querySelector('form')).toBeNull()
+  expect(document.querySelector('form')).toBeNull()
 })
 
 test('clicking an agent opens its form, and a value that is not typed again is kept without being shown', async () => {
@@ -164,8 +166,8 @@ test('a program that did not answer keeps the form open, with what it printed', 
   type('Name', 'X')
   type('Command', 'x')
   await press('Add an agent')
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain('It stopped before it answered.')
-  expect(host.querySelector('pre')?.textContent).toBe('config: no provider')
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('It stopped before it answered.')
+  expect(document.querySelector('pre')?.textContent).toBe('config: no provider')
   expect(field('Command').value).toBe('x')
 })
 
@@ -225,7 +227,7 @@ const byHand: RegistryAgent = {
   installs: false,
 }
 const row = (name: string): HTMLButtonElement =>
-  [...host.querySelectorAll('button')].find((each) => each.textContent?.includes(name))!
+  [...document.body.querySelectorAll('button')].find((each) => each.textContent?.includes(name))!
 const click = async (element: HTMLElement): Promise<void> => {
   await act(async () => element.click())
   await settle()
@@ -250,20 +252,20 @@ test('an agent of the registry is searched for, asks once whose code it is, and 
   expect(installs).toEqual([])
   await press('Install')
   expect(installs).toEqual([['goose', '1.64.0']])
-  expect(host.querySelector('[aria-label="Installing goose…"]')).not.toBeNull()
+  expect(document.body.querySelector('[aria-label="Installing goose…"]')).not.toBeNull()
   await click(row('goose'))
   expect(installs).toHaveLength(1)
   expect(document.body.textContent).not.toContain('This runs code from')
   expect(row('Add an agent by its command').disabled).toBe(true)
   await act(async () => finish({ ok: false, message: 'The download stopped.', output: 'last words' }))
   await settle()
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The download stopped.')
-  expect(host.querySelector('pre')?.textContent).toBe('last words')
+  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('The download stopped.')
+  expect(document.body.querySelector('pre')?.textContent).toBe('last words')
   await click(row('goose'))
   await press('Install')
   await act(async () => finish({ ok: true, agent: { ...tiny, id: 'acp-goose', name: 'goose' } }))
   await settle()
-  expect(host.querySelector('[type="search"]')).toBeNull()
+  expect(document.body.querySelector('[type="search"]')).toBeNull()
   expect(refreshed).toHaveBeenCalledTimes(2)
 })
 
@@ -285,7 +287,7 @@ test('a list that cannot be read says so, and a command can still be added', asy
   agentSettingsDouble.customAgentsRegistry = async () => ({ agents: null, message: 'No connection.' })
   await render()
   await press('Add an agent')
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain('No connection.')
+  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('No connection.')
   await press('Add an agent by its command')
   expect(field('Command').value).toBe('')
 })
@@ -307,13 +309,13 @@ test('an installed agent of the registry is updated when the person says so, and
   expect(host.textContent).toContain('Update available · 1.64.0')
   await press('Update now')
   expect(installs).toEqual([['goose', '1.64.0']])
-  await click(host.querySelector('li .group') as HTMLElement)
-  expect([...host.querySelectorAll('label')].map((each) => each.textContent)).not.toContain('Command')
+  await click(document.body.querySelector('li .group') as HTMLElement)
+  expect([...document.body.querySelectorAll('label')].map((each) => each.textContent)).not.toContain('Command')
   type('Name', 'Mine')
   await press('Save')
   expect(saved[0]?.name).toBe('Mine')
   await press('Add an agent')
-  expect(host.textContent).toContain('No agent matches your search.')
+  expect(document.body.textContent).toContain('No agent matches your search.')
 })
 
 test('an install that is under way is still there after another tab, and says how it ended', async () => {
@@ -328,10 +330,14 @@ test('an install that is under way is still there after another tab, and says ho
   await press('Add an agent')
   await click(row('goose'))
   await press('Install')
+  // The dialog can be closed while it goes on: the section says so.
+  await press('Close')
+  expect(host.textContent).toContain('Installing goose…')
+  await press('Add an agent')
   await render(false)
   expect(host.textContent).toBe('')
   await render()
-  expect(host.querySelector('[aria-label="Installing goose…"]')).not.toBeNull()
+  expect(document.body.querySelector('[aria-label="Installing goose…"]')).not.toBeNull()
   await click(row('goose'))
   expect(document.body.textContent).not.toContain('This runs code from')
   expect(installs).toEqual(['goose'])
@@ -340,7 +346,7 @@ test('an install that is under way is still there after another tab, and says ho
   await render(false)
   await act(async () => finish({ ok: false, message: 'The download stopped.' }))
   await render()
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain('The download stopped.')
+  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('The download stopped.')
 
   // It succeeds after the person has come back, and the agent is in the list at once.
   await click(row('goose'))
@@ -356,7 +362,7 @@ test('an install that is under way is still there after another tab, and says ho
   agentSettingsDouble.customAgentsList = async () => [tiny, added]
   await act(async () => finish({ ok: true, agent: added, signedIn: false, signInHint: 'Run goose configure.' }))
   await settle()
-  expect(host.querySelector('[type="search"]')).toBeNull()
+  expect(document.body.querySelector('[type="search"]')).toBeNull()
   expect(host.textContent).toContain('From the public list of agents')
   expect(host.textContent).toContain('Run goose configure.')
 })

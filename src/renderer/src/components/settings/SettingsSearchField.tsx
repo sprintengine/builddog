@@ -7,17 +7,21 @@ import { isImeKey } from '../../utils/imeKey'
 // The search at the head of the Settings sections. While it holds words, the
 // sections that hold nothing found drop back and the page lights the settings
 // that were (SettingsPanel, settingsSearch.ts). With focus still in the field,
-// the arrow keys and Enter step through the sections that hold something.
+// the arrow keys step through the sections that hold something, and Enter goes
+// on to the setting that was found.
 export function SettingsSearchField({
   query,
   onQueryChange,
   onStep,
+  onOpen,
   fieldRef,
 }: {
   query: string
   onQueryChange: (next: string) => void
   /** Move to the next (1) or the previous (-1) section that holds something found. */
   onStep: (direction: 1 | -1) => void
+  /** Leave the field for the first found setting on the page. */
+  onOpen: () => void
   /** The box around the field, for the page to put focus back in it. */
   fieldRef: React.Ref<HTMLDivElement>
 }): JSX.Element {
@@ -25,7 +29,8 @@ export function SettingsSearchField({
     if (isImeKey(event) || query.trim() === '') return
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return
     event.preventDefault()
-    onStep(event.key === 'ArrowUp' ? -1 : 1)
+    if (event.key === 'Enter') onOpen()
+    else onStep(event.key === 'ArrowUp' ? -1 : 1)
   }
   return (
     <div ref={fieldRef} className="shrink-0 px-1 pt-2" onKeyDown={onKeyDown}>

@@ -4,11 +4,13 @@ import type {
   WorktreeDependencyInstallView,
   WorktreeInventory,
   WorktreeInventoryEntry,
+  WorktreePoolSettings,
   WorktreePoolSlotView,
 } from '../../../../shared/ipc/worktree-pool'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { basename } from '../../../../shared/paths'
+import { machineRouteOfPath } from '../../../../shared/machine-spelling'
 import { copy } from '../../../../shared/copy'
 
 /**
@@ -540,4 +542,38 @@ export function installAt(
   path: string,
 ): WorktreeDependencyInstallView | null {
   return installs.get(comparablePath(path)) ?? null
+}
+
+/**
+ * The ready worktrees that the pools remove at once under these settings, as
+ * main decides it (`main/worktree-pool/pool-eviction.ts`): each project keeps
+ * its most recently used ones up to the limit, and the disk limit then takes
+ * the least recently used of every project. One that a chat's history waits in
+ * goes only with the pool. An estimate, for the question asked before a lower
+ * limit: main leaves one that turns out to hold work. Another machine's pools
+ * have limits of their own.
+ */
+export function removedByLimits(
+  projects: readonly WorktreeProjectView[],
+  limits: Pick<WorktreePoolSettings, 'enabled' | 'keepIdle' | 'maxSlots' | 'diskLimitGb'>,
+): WorktreeRow[] {
+  const own = projects.filter((project) => !project.heldByOtherInstance && !machineRouteOfPath(project.repoRoot))
+  const usedAt = (row: WorktreeRow) => row.slot?.lastUsedAt ?? 0
+  const removed = new Set<WorktreeRow>()
+  for (const { poolRows } of own) {
+    const ready = poolRows.filter((row) => row.state === 'ready').sort((a, b) => usedAt(b) - usedAt(a))
+    const spares = ready.filter((row) => !row.slot?.parked)
+    const room = Math.max(0, limits.maxSlots - (poolRows.length - spares.length))
+    for (const row of limits.enabled ? spares.slice(Math.min(limits.keepIdle, room)) : ready) removed.add(row)
+  }
+  if (limits.diskLimitGb !== null) {
+    const left = own.flatMap(({ poolRows }) => poolRows).filter((row) => !removed.has(row))
+    let over = bytesOf(left) - limits.diskLimitGb * 1024 ** 3
+    for (const row of left.filter((each) => each.state === 'ready').sort((a, b) => usedAt(a) - usedAt(b))) {
+      if (over <= 0) break
+      removed.add(row)
+      over -= row.bytes ?? 0
+    }
+  }
+  return [...removed]
 }

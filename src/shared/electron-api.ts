@@ -583,6 +583,8 @@ export type ElectronApi = {
   /** Banners for a chat that finished or waits on the person (Settings → General); null where main has none. */
   getAgentNotifications: () => Promise<AgentNotificationMode | null>
   setAgentNotifications: (mode: AgentNotificationMode) => Promise<AgentNotificationMode | null>
+  /** Shows one banner now; `shown` is false when the system drew none that main heard of. */
+  testAgentNotification: () => Promise<{ shown: boolean }>
   /** Whether a finished turn raises a banner too, or only a chat that waits on the person or failed; null where main has none. */
   getFinishedTurnNotifications: () => Promise<boolean | null>
   setFinishedTurnNotifications: (enabled: boolean) => Promise<boolean | null>

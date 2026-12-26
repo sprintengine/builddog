@@ -3,6 +3,7 @@
 // current and the panel never polls.
 
 import type { RelativeTimeFormat } from '../../../../../../packages/extension-sdk/src/components/catalog'
+import { formatDateTime } from '../../../utils/clockFormat'
 
 type Unit = 'second' | 'minute' | 'hour' | 'day'
 const UNIT_MS: Array<[Unit, number]> = [
@@ -36,6 +37,6 @@ export function formatRelativeTime(at: number, now: number, format: RelativeTime
       style: format === 'long' ? 'long' : 'narrow',
     }).format(value, unit)
   } catch {
-    return new Date(at).toLocaleString()
+    return formatDateTime(at)
   }
 }

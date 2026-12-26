@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainError, type PlainError } from '../../utils/plainError'
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
+import { orThrow } from '../../utils/reportFailure'
 import { extensionCatalogueApi, type ExtensionCatalogueApi } from '../../studio/extensionCatalogue'
 import { windowCatalogueLifecycle, type ModuleLifecycleClient } from '../../studio/moduleLifecycle'
 
@@ -17,9 +18,7 @@ export function useExtensionCatalogues(
 ) {
   const [catalogues, setCatalogues] = useState<StudioCatalogueView[]>([])
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // Reading again helps a read that failed, and does nothing for a refused removal.
-  const [readFailed, setReadFailed] = useState(false)
+  const [error, setError] = useState<PlainError | null>(null)
   const [ownLifecycle] = useState(() => windowCatalogueLifecycle())
   const lifecycle = far ? far.lifecycle : ownLifecycle
   const api = far ? far.api : extensionCatalogueApi
@@ -34,12 +33,8 @@ export function useExtensionCatalogues(
         if (fetchedFor.current !== api) return
         setCatalogues(listed)
         setError(null)
-        setReadFailed(false)
       } catch (caught) {
-        if (fetchedFor.current === api) {
-          setError(errorMessage(caught))
-          setReadFailed(true)
-        }
+        if (fetchedFor.current === api) setError(plainError(caught))
       } finally {
         setLoading(false)
       }
@@ -68,12 +63,9 @@ export function useExtensionCatalogues(
   const remove = useCallback(
     async (url: string) => {
       if (!lifecycle) return
-      const answer = await lifecycle.removeCatalogue(url)
-      // Refused, nothing changed, and reading the list again would clear why.
-      if (!answer.ok) {
-        setError(answer.message)
-        setReadFailed(false)
-      } else await load(false)
+      // Throws why when it is refused, for the question that is still open to say.
+      orThrow(await lifecycle.removeCatalogue(url))
+      await load(false)
     },
     [lifecycle, load],
   )
@@ -82,7 +74,6 @@ export function useExtensionCatalogues(
     catalogues,
     loading,
     error,
-    readFailed,
     refresh: () => void load(true),
     add: lifecycle ? add : null,
     remove: lifecycle ? remove : null,

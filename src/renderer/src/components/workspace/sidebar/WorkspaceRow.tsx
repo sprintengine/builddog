@@ -73,6 +73,7 @@ import { TerminalLineView } from './TerminalLineView'
 import { cancelNextMiddleButtonRelease } from '../../../utils/middleButtonRelease'
 import { copy as appCopy } from '../../../../../shared/copy'
 import type { ChatRowHandlers, ChatRowOptions, DropSide } from './chatRowProps'
+import { formatDateTime } from '../../../utils/clockFormat'
 
 const NO_MESH_PANES: readonly MeshPane[] = []
 const EMPTY_PULL_REQUESTS: readonly BranchPullRequest[] = []
@@ -982,7 +983,7 @@ function ConversationLineSeat({
       <>
         <PromptCacheMark reading={session.promptCache} working={false} includeCold={false} autoCompact={autoCompact} />
         <SeatTime
-          tip={`${formatRelativeMsAgo(finishedAt, now)} (${new Date(finishedAt).toLocaleString()})`}
+          tip={`${formatRelativeMsAgo(finishedAt, now)} (${formatDateTime(finishedAt)})`}
           text={formatRelativeMs(finishedAt, now)}
           spoken={formatRelativeMsAgo(finishedAt, now)}
         />

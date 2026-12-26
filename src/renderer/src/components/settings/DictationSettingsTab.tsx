@@ -20,12 +20,24 @@ import {
   type SpeechSettings,
 } from '../../../../shared/speech/settings'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
 import { useWindowSpeechStatus } from '../panels/agentChat/dictation/dictationReach'
-import { CloseIconButton, Input, Select, type SelectItem } from '../ui'
+import { UnreadableRow, WaitingLine } from '../actions/StateRows'
+import { useAction } from '../actions/useAction'
+import { useRead } from '../actions/useRead'
+import {
+  CloseIconButton,
+  ComposerPlusGlyph,
+  EmptyState,
+  IconButton,
+  Input,
+  PrimaryButton,
+  Select,
+  type SelectItem,
+  Tooltip,
+} from '../ui'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle, SettingToggle } from './SettingsAtoms'
 
 const words = copy.settings.dictationSettingsTab
@@ -74,64 +86,86 @@ const COMMON_LANGUAGES = [
 // The value that the language select gives to "let the provider decide".
 const ANY_LANGUAGE = ''
 
-export function DictationSettingsTab(): JSX.Element {
+const readSpeechSettings = async () =>
+  effectiveSpeechSettings((await agentSettingsApi.launchSettingsGet()).settings.speech)
+
+export function DictationSettingsTab({ onOpenExtensions }: { onOpenExtensions: () => void }): JSX.Element {
   const { served, status } = useWindowSpeechStatus()
-  const [stored, setStored] = useState<SpeechSettings | undefined>(undefined)
+  const read = useRead(served ? readSpeechSettings : undefined)
+  const { set } = read
+  const action = useAction()
+  const saves = useRef(0)
 
   useEffect(() => {
     if (!served) return undefined
-    let live = true
-    void agentSettingsApi.launchSettingsGet().then((snapshot) => {
-      if (live) setStored(snapshot.settings.speech)
-    })
-    const stop = agentSettingsApi.onLaunchSettingsChanged((record) => setStored(record.settings.speech))
-    return () => {
-      live = false
-      stop()
-    }
-  }, [served])
+    return agentSettingsApi.onLaunchSettingsChanged((record) => set(effectiveSpeechSettings(record.settings.speech)))
+  }, [served, set])
 
-  const settings = effectiveSpeechSettings(stored)
+  const settings = read.value
   const update = (patch: Partial<SpeechSettings>) => {
-    setStored((before) => ({ ...effectiveSpeechSettings(before), ...patch }))
-    agentSettingsApi.launchSettingsUpdate({ speech: patch }).catch((error: unknown) => {
-      showToast({
-        tone: 'error',
-        title: words.settingsWereNotSaved,
-        description: errorMessage(error),
-      })
+    if (!settings) return
+    void action.run({
+      // Each its own: a second word added while the first is being saved is saved too.
+      key: `save:${(saves.current += 1)}`,
+      failed: words.settingsWereNotSaved,
+      apply: () => set(effectiveSpeechSettings({ ...settings, ...patch })),
+      act: () => agentSettingsApi.launchSettingsUpdate({ speech: patch }),
+      undo: () => set(settings),
     })
   }
+  // Nothing on the page does anything until something can turn speech into
+  // text. The words that a person added before stay in view, to be kept or taken out.
+  const noProvider = status !== null && status.providers.length === 0
 
   return (
     <div role="tabpanel" id="settings-panel-dictation" aria-labelledby="settings-tab-dictation" className="space-y-5">
       <SettingsPageHeader title={words.dictation} />
       {!served ? (
-        <p className="text-body text-[color:var(--text-muted)]">{words.thisBuildDogCannotDictate}</p>
+        <EmptyState density="list" title={words.thisBuildDogCannotDictate} />
+      ) : read.error ? (
+        <SettingCard>
+          <UnreadableRow label={words.dictation} error={read.error} reading={read.reading} onRetry={read.retry} />
+        </SettingCard>
+      ) : !status || !settings ? (
+        <WaitingLine label={copy.actions.checking} />
       ) : (
         <>
-          {status && status.providers.length === 0 ? (
-            <p className="text-body text-[color:var(--text-muted)]">{words.noProvider}</p>
-          ) : null}
-          <SettingCard>
-            {status && status.providers.length > 1 ? (
-              <ProviderRow status={status} onChange={(provider) => update({ provider })} />
-            ) : null}
-            {status?.polish.available ? (
-              <SettingToggle
-                label={words.polish}
-                description={words.polishHelp}
-                enabled={settings.polish}
-                onChange={(polish) => update({ polish })}
+          {noProvider ? (
+            <SettingCard>
+              <EmptyState
+                density="list"
+                title={words.noProvider}
+                body={words.whatAProviderDoes}
+                action={
+                  <PrimaryButton size="md" onClick={onOpenExtensions}>
+                    {words.openExtensions}
+                  </PrimaryButton>
+                }
               />
-            ) : null}
-            <LanguageRow
-              provider={status ? providerInUse(status) : null}
-              language={settings.language}
-              onChange={(language) => update({ language })}
-            />
-          </SettingCard>
-          <Dictionary entries={settings.dictionary} onChange={(dictionary) => update({ dictionary })} />
+            </SettingCard>
+          ) : (
+            <SettingCard>
+              {status.providers.length > 1 ? (
+                <ProviderRow status={status} onChange={(provider) => update({ provider })} />
+              ) : null}
+              {status.polish.available ? (
+                <SettingToggle
+                  label={words.polish}
+                  description={words.polishHelp}
+                  enabled={settings.polish}
+                  onChange={(polish) => update({ polish })}
+                />
+              ) : null}
+              <LanguageRow
+                provider={providerInUse(status)}
+                language={settings.language}
+                onChange={(language) => update({ language })}
+              />
+            </SettingCard>
+          )}
+          {!noProvider || settings.dictionary.length > 0 ? (
+            <Dictionary entries={settings.dictionary} onChange={(dictionary) => update({ dictionary })} />
+          ) : null}
         </>
       )}
     </div>
@@ -244,6 +278,31 @@ function Dictionary({
       replace(known, { term: before.term, misspellings: [...before.misspellings, ...entry.misspellings] })
     }
   }
+  // Read when Undo is pressed, which is after the list that this render drew has changed.
+  const now = useRef(entries)
+  now.current = entries
+  const remove = (index: number) => {
+    const taken = entries[index]!
+    replace(index, null)
+    showToast({
+      tone: 'neutral',
+      title: words.removed(taken.term),
+      actions: [
+        {
+          id: 'undo',
+          label: words.undo,
+          run: () =>
+            onChange(
+              normalizeSpeechDictionary([
+                ...now.current.slice(0, index),
+                taken,
+                ...now.current.slice(index).filter((entry) => entry.term !== taken.term),
+              ]),
+            ),
+        },
+      ],
+    })
+  }
   return (
     <section className="space-y-2">
       <SettingsSectionTitle count={entries.length || undefined}>{words.dictionary}</SettingsSectionTitle>
@@ -252,8 +311,8 @@ function Dictionary({
           <DictionaryRow
             key={entry.term}
             entry={entry}
-            onChange={(next) => replace(index, next)}
-            onRemove={() => replace(index, null)}
+            onChange={(next) => (next ? replace(index, next) : remove(index))}
+            onRemove={() => remove(index)}
           />
         ))}
         <NewTermRow onAdd={add} />
@@ -367,8 +426,20 @@ function NewTermRow({ onAdd }: { onAdd: (entry: SpeechDictionaryEntry) => void }
           termField.current?.focus()
         }}
       />
-      {/* Keeps the fields level with the rows above, which end in a remove button. */}
-      <span aria-hidden="true" className="size-control-xs shrink-0" />
+      {/* At the end of the row, where the rows above have their remove button. */}
+      <Tooltip content={words.add}>
+        <IconButton
+          aria-label={words.add}
+          size="sm"
+          disabled={!term.trim()}
+          onClick={() => {
+            commit()
+            termField.current?.focus()
+          }}
+        >
+          <ComposerPlusGlyph className="icon-sm" />
+        </IconButton>
+      </Tooltip>
     </li>
   )
 }

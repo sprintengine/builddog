@@ -76,7 +76,7 @@ const STATE: KnowledgeBaseState = {
 }
 
 function model(overrides: Partial<KnowledgeBaseModel> = {}, state: KnowledgeBaseState | null = STATE) {
-  const set = vi.fn(async () => undefined)
+  const set = vi.fn(async () => true)
   const load = vi.fn()
   const loadRepositories = vi.fn()
   const value: KnowledgeBaseModel = {
@@ -334,7 +334,7 @@ test('a write answered after the menu moved to another machine is not shown ther
     host.remove()
   })
   await React.act(async () => root.render(<Probe route="machine-a" />))
-  let writing: Promise<void> | null = null
+  let writing: Promise<unknown> | null = null
   await React.act(async () => {
     writing = seen!.set({ kind: 'mcp', serverId: 'docs-search' })
   })

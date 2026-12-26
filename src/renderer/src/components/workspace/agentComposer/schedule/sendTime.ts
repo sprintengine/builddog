@@ -4,7 +4,7 @@
 // by and the one the person reads the time off.
 
 import { formatUsageResetIn } from '../../../../../../shared/usage-limits'
-import { formatTimeOfDay } from '../../../../utils/clockFormat'
+import { formatDay, formatTimeOfDay } from '../../../../utils/clockFormat'
 import { copy } from '../../../../../../shared/copy'
 
 const MINUTE_MS = 60_000
@@ -93,7 +93,7 @@ export function laterSendTimes(now: number): LaterTime[] {
 export function laterTimeHint(at: number, now: number): string {
   const time = formatTimeOfDay(new Date(at))
   if (new Date(at).toDateString() === new Date(now).toDateString()) return time
-  return `${new Date(at).toLocaleDateString([], { weekday: 'short' })} ${time}`
+  return `${formatDay(at, { weekday: 'short' })} ${time}`
 }
 
 /** The day, as a date field holds it: "2026-10-07". */
@@ -133,8 +133,8 @@ export function sendTimeWords(at: number, now: number): string {
   if (day === new Date(now).toDateString()) return copy.workspace.agentComposer.schedule.sendTime.today(time)
   if (day === new Date(now + DAY_MS).toDateString())
     return copy.workspace.agentComposer.schedule.sendTime.tomorrow(time)
-  const weekday = date.toLocaleDateString([], { weekday: 'short' })
-  const dayMonth = date.toLocaleDateString([], { day: 'numeric', month: 'short' })
+  const weekday = formatDay(date, { weekday: 'short' })
+  const dayMonth = formatDay(date, { day: 'numeric', month: 'short' })
   return `${weekday} ${dayMonth}, ${time}`
 }
 

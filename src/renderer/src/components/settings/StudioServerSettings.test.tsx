@@ -11,6 +11,8 @@ vi.mock('../../store/workspaceStore', () => ({
 }))
 
 const { ConfirmDialogProvider } = await import('../ui')
+const { ConfirmActionHost } = await import('../actions/confirmAction')
+const { useToastStore } = await import('../../store/toastStore')
 const { StudioServerSettings } = await import('./StudioServerSettings')
 
 let root: Root
@@ -42,6 +44,7 @@ const show = () =>
     root.render(
       <ConfirmDialogProvider>
         <StudioServerSettings />
+        <ConfirmActionHost />
       </ConfirmDialogProvider>,
     ),
   )
@@ -71,4 +74,39 @@ test('with a chat working it asks first, naming the chat', async () => {
   await press('Restart server')
   await press('Restart server', dialog()!)
   expect(restarts).toHaveBeenCalledTimes(1)
+})
+
+test('a restart, a retry or a log that fails says why, and details are one press away', async () => {
+  fixtures.chats = []
+  restarts.mockRejectedValueOnce(new Error('The server is still stopping.'))
+  Object.assign(window.api, {
+    studioServerInfo: async () => ({ pid: 4242, uptimeMs: 30 * 60_000, rssMb: 235 }),
+    studioServerOpenLog: async () => false,
+  })
+  await show()
+  expect(document.body.textContent).toContain('Running, for 30 min')
+  expect(document.body.textContent).not.toContain('4242')
+  await press('Details')
+  expect(document.body.textContent).toContain('Process 4242, using 235 MB of memory')
+
+  await press('Restart server')
+  await press('Open server log')
+  const said = useToastStore.getState().toasts.map((toast) => `${toast.title} ${toast.description ?? ''}`)
+  expect(said.join('\n')).toContain('The server is still stopping.')
+  expect(said.join('\n')).toContain('hasn’t written a log yet')
+})
+
+test('a status that can’t be read keeps the section, with Try again', async () => {
+  let answers = false
+  Object.assign(window.api, {
+    studioServerStatus: async () => {
+      if (!answers) throw new Error('The window lost touch with the app.')
+      return { phase: 'running', pid: 1, restarts: 0 }
+    },
+  })
+  await show()
+  expect(document.body.textContent).toContain('The window lost touch with the app.')
+  answers = true
+  await press('Try again')
+  expect(document.body.textContent).toContain('Running')
 })

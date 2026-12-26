@@ -33,7 +33,7 @@ vi.mock('../../store/workspaceStore', () => ({
 }))
 
 const { ConfirmDialogProvider } = await import('../ui')
-const { MachinesSettingsTab, WslServerConnectionRows, serverWords, formatEnvLines, parseEnvLines } =
+const { MachinesSettingsTab, WslServerConnectionRows, serverWords, formatEnvLines, parseEnvLines, unreadableEnvLines } =
   await import('./MachinesSettingsTab')
 const { resetEnvironmentsForTests } = await import('../../hooks/useEnvironments')
 
@@ -434,6 +434,13 @@ test('every machine is one list: a paired desktop and an SSH machine sit beside 
   expect(remote).toBe(1)
 })
 
+test('an environment line that is not NAME=value is named and kept, not dropped', () => {
+  expect(unreadableEnvLines('A=1\n# note\n\nbad-name=x\nexport B')).toEqual([
+    { line: 4, text: 'bad-name=x' },
+    { line: 5, text: 'export B' },
+  ])
+})
+
 test('Refresh checks again each paired desktop that has not said which Studio it is', async () => {
   const paired = (environmentId: string | null, connection: string, name: string): EnvironmentEntry => ({
     environmentId,
@@ -447,7 +454,7 @@ test('Refresh checks again each paired desktop that has not said which Studio it
   others = [paired('env-mini', 'tnc_1', 'mac-mini'), paired(null, 'tnc_2', 'build-box')]
   await render()
   listCalls.length = 0
-  const refresh = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Refresh')!
+  const refresh = host.querySelector<HTMLButtonElement>('button[aria-label="Check the machines again"]')!
   await act(async () => refresh.click())
   expect(retries).toEqual(['tailnet:tnc_2'])
   expect(listCalls).toEqual([{ all: true, refresh: true }])

@@ -497,7 +497,7 @@ function TailscaleRows({
           title={stage.stage === 'off' ? words.installed : words.didNotStart}
           description={<Wrapped>{problem ?? (stage.stage === 'failed' ? stage.reason : words.turnOnSentence)}</Wrapped>}
           trailing={
-            <SetupSmallButton busy={turningOn} disabled={turningOn} onClick={onTurnOn}>
+            <SetupSmallButton busy={turningOn} onClick={onTurnOn}>
               {stage.stage === 'off' ? words.turnOn : words.tryAgain}
             </SetupSmallButton>
           }

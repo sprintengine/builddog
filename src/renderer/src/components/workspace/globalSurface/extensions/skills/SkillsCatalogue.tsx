@@ -101,7 +101,7 @@ export function SkillsCatalogue({
         const result = await agentSkillsApi.skillsInstall({ sourceId: source.id, skillId, workspaceRoot, scope })
         return result.ok
           ? { ok: true, text: words.installedOneSkill }
-          : { ok: false, message: words.didNotInstall(skillDirName(skillId), result.message) }
+          : { ...result, say: (reason) => words.didNotInstall(skillDirName(skillId), reason) }
       }),
     [act, workspaceRoot],
   )

@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 
+import { copy } from '../../../shared/copy'
+import { reportFailure } from '../utils/reportFailure'
 import { followPushedState, sharedFollow } from './pushedState'
 import { windowChatStores, type ChatStoresApi } from '../studio/chatStores'
 
@@ -49,7 +51,11 @@ export async function updateUsageLimitResume(
   if (typeof api?.updateUsageLimitResume !== 'function') return
   try {
     useUsageLimitResumeStore.getState().setState(await api.updateUsageLimitResume(update))
-  } catch {
-    // Main did not answer: the push that follows a change it made says so.
+  } catch (error) {
+    reportFailure(
+      copy.store.usageLimitResumeStore.couldNotChange,
+      error,
+      () => void updateUsageLimitResume(update, api),
+    )
   }
 }

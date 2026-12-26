@@ -131,7 +131,7 @@ function PhoneBody() {
           <SetupRow
             title={error ?? (readiness.state === 'off' ? words.off : (status?.lastError ?? words.notListening))}
             trailing={
-              <SetupSmallButton busy={busy} disabled={busy} onClick={turnOn}>
+              <SetupSmallButton busy={busy} onClick={turnOn}>
                 {readiness.state === 'off' ? words.turnOn : words.tryAgain}
               </SetupSmallButton>
             }

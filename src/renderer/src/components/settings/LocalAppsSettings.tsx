@@ -1,34 +1,23 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import type { StudioScope } from '../../../../../packages/studio-protocol/src/public'
-import type { CliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import type {
   StudioLocalAppOfferView,
-  StudioLocalAppToolReach,
   StudioLocalAppToolset,
   StudioLocalAppsStatus,
 } from '../../../../shared/studio-local-apps'
+import { copy } from '../../../../shared/copy'
 import { accessApi } from '../../studio/access'
 import { formatRelativeMsAgo, relativeFromNow } from '../../utils/relativeTime'
-import {
-  CopyGlyphButton,
-  DescribedCheckRow,
-  DescribedCheckRowList,
-  Field,
-  GhostButton,
-  InlineNotice,
-  Input,
-  OutlineButton,
-  PrimaryButton,
-  ScopePill,
-  ScopePillSet,
-  Select,
-  useConfirmDialog,
-} from '../ui'
-import { AGENT_SPAWN_PERMISSION_OPTIONS, PRESET_CHIP_LABEL } from '../workspace/agentComposer/agentSpawnShared'
+import { reportDone } from '../../utils/reportFailure'
+import { confirmRevoke } from '../actions/confirmRevoke'
+import { UnreadableRow } from '../actions/StateRows'
+import { useAction } from '../actions/useAction'
+import { useRead } from '../actions/useRead'
+import { Field, GhostButton, InlineNotice, OutlineButton, Select } from '../ui'
+import { PRESET_CHIP_LABEL } from '../workspace/agentComposer/agentSpawnShared'
+import { REACH_ITEMS, scopeWords } from './localAppsModel'
+import { PairAppDialog } from './PairAppDialog'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
-import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 
 // Settings → Agents, under the MCP gateway: the applications on this machine
 // paired with Studio's owner socket (the Studio RPC that @builddog/agent-sdk
@@ -37,58 +26,12 @@ import { errorMessage } from '../../../../shared/errors'
 // Pairing mints a one-time code the app presents once; the code is shown here
 // that once and is never readable again.
 
-const SCOPE_ROWS: Array<{ scope: StudioScope; title: string; description: string }> = [
-  {
-    scope: 'conversation:read',
-    title: copy.settings.localAppsSettings.readChats,
-    description: copy.settings.localAppsSettings.seeThisMachineSChats,
-  },
-  {
-    scope: 'conversation:operate',
-    title: copy.settings.localAppsSettings.driveChats,
-    description: copy.settings.localAppsSettings.sendMessagesAnswerApprovalsChange,
-  },
-  {
-    scope: 'conversation:create',
-    title: copy.settings.localAppsSettings.startChats,
-    description: copy.settings.localAppsSettings.startNewChatsWithA,
-  },
-  {
-    scope: 'tools:offer',
-    title: copy.settings.localAppsSettings.giveAgentsToolsFromThis,
-    description: copy.settings.localAppsSettings.offerToolsThatRunIn,
-  },
-  {
-    scope: 'environment:maintain',
-    title: copy.settings.localAppsSettings.updateStudio,
-    description: copy.settings.localAppsSettings.installUpdatesAndRestartRunning,
-  },
-  {
-    scope: 'settings:write',
-    title: copy.settings.localAppsSettings.changeSettings,
-    description: copy.settings.localAppsSettings.setOrRemoveAPIKeys,
-  },
-  {
-    scope: 'extensions:read',
-    title: copy.settings.localAppsSettings.hearExtensions,
-    description: copy.settings.localAppsSettings.receiveExtensionsEventsAndNotificati,
-  },
-  {
-    scope: 'extensions:operate',
-    title: copy.settings.localAppsSettings.useExtensions,
-    description: copy.settings.localAppsSettings.runExtensionsActionsThatChange,
-  },
-]
-
-const REACH_ITEMS: Array<{ value: StudioLocalAppToolReach; label: string }> = [
-  { value: 'own', label: copy.settings.localAppsSettings.theChatsItStarts },
-  { value: 'all', label: copy.settings.localAppsSettings.everyChatAndTerminalAgent },
-]
+const words = copy.settings.localAppsSettings
 
 const TOOLSET_STATE: Record<StudioLocalAppToolset['state'], string> = {
-  offered: copy.settings.localAppsSettings.offered,
-  reconnecting: copy.settings.localAppsSettings.reconnecting,
-  not_offered: copy.settings.localAppsSettings.notOfferedNow,
+  offered: words.offered,
+  reconnecting: words.reconnecting,
+  not_offered: words.notOfferedNow,
 }
 
 /** One line per toolset an app gives agents: its name, how many tools, and whether it is there now. */
@@ -96,50 +39,43 @@ function toolsetsLine(toolsets: StudioLocalAppToolset[]): string {
   return toolsets
     .map(
       (toolset) =>
-        `${toolset.title} (${toolset.name}) · ${copy.settings.localAppsSettings.toolCount(toolset.tools)} · ${TOOLSET_STATE[toolset.state]}`,
+        `${toolset.title} (${toolset.name}) · ${words.toolCount(toolset.tools)} · ${TOOLSET_STATE[toolset.state]}`,
     )
     .join('\n')
 }
 
-const CEILING_ITEMS = AGENT_SPAWN_PERMISSION_OPTIONS.map((option) => ({
-  value: option.value as CliPermissionPreset,
-  label: option.label,
-  ...(option.value === 'bypass' ? { tone: 'warn' as const } : {}),
-}))
-
-type Draft = { name: string; scopes: StudioScope[]; ceiling: CliPermissionPreset; toolReach: StudioLocalAppToolReach }
-const EMPTY_DRAFT: Draft = {
-  name: '',
-  scopes: ['conversation:read', 'conversation:operate'],
-  ceiling: 'auto',
-  toolReach: 'own',
-}
+/** One keyed function, so that a read that fails can be asked for again. */
+const readStatus = () => accessApi.studioLocalAppsStatus()
 
 export function LocalAppsSettings() {
-  const [status, setStatus] = useState<StudioLocalAppsStatus | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const {
+    value: status,
+    error: unreadable,
+    reading,
+    retry,
+    set: setStatus,
+  } = useRead<StudioLocalAppsStatus>(readStatus)
+  const [pairing, setPairing] = useState(false)
   const [minted, setMinted] = useState<StudioLocalAppOfferView | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const mintedNow = useRef<StudioLocalAppOfferView | null>(null)
+  mintedNow.current = minted
   const [now, setNow] = useState(() => Date.now())
-  const dialog = useConfirmDialog()
-  const nameId = useId()
+  const action = useAction()
 
-  const refresh = useCallback(async () => {
-    try {
-      setStatus(await accessApi.studioLocalAppsStatus())
-    } catch {
-      // Status stays unknown; the section does not render.
-    }
-  }, [])
-
-  useEffect(() => {
-    void refresh()
-    return accessApi.onStudioLocalAppsChanged((next) => {
-      setStatus(next)
-      // A code redeemed or cancelled from anywhere is no longer one to show.
-      setMinted((current) => (current && next.offers.some((offer) => offer.id === current.offer.id) ? current : null))
-    })
-  }, [refresh])
+  useEffect(
+    () =>
+      accessApi.onStudioLocalAppsChanged((next) => {
+        setStatus(next)
+        // A code redeemed or cancelled from anywhere is no longer one to show,
+        // and an app that has just used it is the news the person waits for.
+        const shown = mintedNow.current?.offer
+        if (!shown || next.offers.some((offer) => offer.id === shown.id)) return
+        setMinted(null)
+        setPairing(false)
+        if (next.apps.some((app) => app.name === shown.name)) reportDone(words.appIsPaired(shown.name))
+      }),
+    [setStatus],
+  )
 
   // Ticks only while a code's expiry is on screen.
   useEffect(() => {
@@ -148,42 +84,15 @@ export function LocalAppsSettings() {
     return () => clearInterval(timer)
   }, [status?.offers.length])
 
-  if (!status) return null
-
-  const pair = async () => {
-    if (!draft) return
-    setError(null)
-    try {
-      const view = await accessApi.studioLocalAppsOffer(draft)
-      setMinted(view)
-      setStatus(view.status)
-      setDraft(null)
-      setNow(Date.now())
-    } catch (failure) {
-      setError(errorMessage(failure, copy.settings.localAppsSettings.couldntMakeAPairingCode))
-    }
-  }
-
-  const revoke = async (id: string, name: string) => {
-    const confirmed = await dialog.confirm({
-      title: copy.settings.localAppsSettings.revoke(name),
-      body: copy.settings.localAppsSettings.itSDisconnectedAtOnce,
-      confirmLabel: copy.settings.localAppsSettings.revoke2,
-      tone: 'danger',
-    })
-    if (!confirmed) return
-    setStatus(await accessApi.studioLocalAppsRevoke(id))
-  }
-
-  const toggleScope = (scope: StudioScope, on: boolean) =>
-    setDraft((current) =>
-      current
-        ? {
-            ...current,
-            scopes: on ? [...new Set([...current.scopes, scope])] : current.scopes.filter((held) => held !== scope),
-          }
-        : current,
-    )
+  if (!status)
+    return unreadable ? (
+      <section className="space-y-3 pt-2">
+        <SettingsSectionTitle>{words.localApps}</SettingsSectionTitle>
+        <SettingCard>
+          <UnreadableRow label={words.localApps} error={unreadable} reading={reading} onRetry={retry} />
+        </SettingCard>
+      </section>
+    ) : null
 
   const empty = status.apps.length === 0 && status.offers.length === 0
   // Pairing and revoking belong to the Studio serving the socket. Another one
@@ -191,47 +100,70 @@ export function LocalAppsSettings() {
   // it, so here they are shown and not offered.
   const elsewhere = !status.running && status.lastError !== null
 
+  const revoke = (id: string, name: string) =>
+    void confirmRevoke({
+      name,
+      body: words.itSDisconnectedAtOnce,
+      act: async () => setStatus(await accessApi.studioLocalAppsRevoke(id)),
+    })
+
   return (
     <section className="space-y-3 pt-2">
-      <SettingsSectionTitle>{copy.settings.localAppsSettings.localApps}</SettingsSectionTitle>
+      <SettingsSectionTitle
+        action={
+          <OutlineButton
+            size="sm"
+            disabled={!status.running}
+            onClick={() => {
+              setMinted(null)
+              setPairing(true)
+            }}
+          >
+            {words.pairAnApp}
+          </OutlineButton>
+        }
+      >
+        {words.localApps}
+      </SettingsSectionTitle>
       <SettingCard>
         {status.apps.map((app) => {
           const seen = app.connected
-            ? copy.settings.localAppsSettings.connected
+            ? words.connected
             : app.lastSeenAt
-              ? copy.settings.localAppsSettings.lastSeen(formatRelativeMsAgo(Date.parse(app.lastSeenAt), now))
-              : copy.settings.localAppsSettings.notConnectedYet
+              ? words.lastSeen(formatRelativeMsAgo(Date.parse(app.lastSeenAt), now))
+              : words.notConnectedYet
           return (
             <SettingsRow
               key={app.id}
               label={app.name}
-              help={copy.settings.localAppsSettings.chatsUpTo(seen, PRESET_CHIP_LABEL[app.ceiling])}
+              help={words.chatsUpTo(seen, PRESET_CHIP_LABEL[app.ceiling])}
               stacked
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <ScopePillSet ariaLabel={copy.settings.localAppsSettings.whatMayDo(app.name)}>
-                  {app.scopes.map((scope) => (
-                    <ScopePill key={scope} scope={scope} />
-                  ))}
-                </ScopePillSet>
-                <GhostButton tone="danger" disabled={!status.running} onClick={() => void revoke(app.id, app.name)}>
-                  {copy.settings.localAppsSettings.revoke2}
+                <p className="text-meta text-[color:var(--text-muted)]">{words.may(scopeWords(app.scopes))}</p>
+                <GhostButton tone="danger" disabled={!status.running} onClick={() => revoke(app.id, app.name)}>
+                  {words.revoke2}
                 </GhostButton>
               </div>
               {app.scopes.includes('tools:offer') ? (
                 <div className="mt-2 space-y-2">
                   <p className="whitespace-pre-line text-meta text-[color:var(--text-muted)]">
-                    {app.toolsets.length > 0
-                      ? toolsetsLine(app.toolsets)
-                      : copy.settings.localAppsSettings.hasNotOfferedAnyTools}
+                    {app.toolsets.length > 0 ? toolsetsLine(app.toolsets) : words.hasNotOfferedAnyTools}
                   </p>
-                  <Field label={copy.settings.localAppsSettings.itsToolsReach}>
+                  <Field label={words.itsToolsReach}>
                     <Select
-                      ariaLabel={copy.settings.localAppsSettings.whichAgentsSToolsReach(app.name)}
+                      ariaLabel={words.whichAgentsSToolsReach(app.name)}
                       items={REACH_ITEMS}
                       value={app.toolReach}
-                      disabled={!status.running}
-                      onChange={(reach) => void accessApi.studioLocalAppsSetReach(app.id, reach).then(setStatus)}
+                      disabled={!status.running || action.busy(`reach:${app.id}`)}
+                      onChange={(reach) =>
+                        void action.run({
+                          key: `reach:${app.id}`,
+                          failed: words.couldNotChange(app.name),
+                          act: () => accessApi.studioLocalAppsSetReach(app.id, reach),
+                          done: setStatus,
+                        })
+                      }
                     />
                   </Field>
                 </div>
@@ -243,114 +175,49 @@ export function LocalAppsSettings() {
           <SettingsRow
             key={offer.id}
             label={offer.name}
-            help={copy.settings.localAppsSettings.waitingToPairTheCode(
-              relativeFromNow(Date.parse(offer.expiresAt), now),
-            )}
+            help={words.waitingToPairTheCode(relativeFromNow(Date.parse(offer.expiresAt), now))}
           >
-            <GhostButton onClick={() => void accessApi.studioLocalAppsCancelOffer(offer.id).then(setStatus)}>
-              {copy.settings.localAppsSettings.cancel}
+            <GhostButton
+              busy={action.busy(`offer:${offer.id}`)}
+              disabled={action.busy(`offer:${offer.id}`)}
+              onClick={() =>
+                void action.run({
+                  key: `offer:${offer.id}`,
+                  failed: words.couldNotCancel,
+                  act: () => accessApi.studioLocalAppsCancelOffer(offer.id),
+                  done: setStatus,
+                })
+              }
+            >
+              {words.cancel}
             </GhostButton>
           </SettingsRow>
         ))}
         {empty ? (
-          <SettingsRow
-            label={copy.settings.localAppsSettings.noAppsArePaired}
-            help={copy.settings.localAppsSettings.whenAScriptOrApp}
-          >
-            <span className="text-body text-[color:var(--text-muted)]">
-              {status.running ? copy.settings.localAppsSettings.ready : copy.settings.localAppsSettings.off}
-            </span>
+          <SettingsRow label={words.noAppsArePaired} help={words.whenAScriptOrApp}>
+            <span className="text-body text-[color:var(--text-muted)]">{status.running ? words.ready : words.off}</span>
           </SettingsRow>
         ) : null}
       </SettingCard>
 
-      {minted ? (
-        <SettingCard>
-          <SettingsRow
-            label={copy.settings.localAppsSettings.pairingCodeFor(minted.offer.name)}
-            help={copy.settings.localAppsSettings.giveItToTheApp}
-            stacked
-          >
-            <div className="flex items-center gap-2">
-              <span className="break-all font-mono text-meta">{minted.code}</span>
-              <CopyGlyphButton text={minted.code} label={copy.settings.localAppsSettings.copyThePairingCode} />
-            </div>
-          </SettingsRow>
-        </SettingCard>
-      ) : null}
-
-      {draft ? (
-        <SettingCard>
-          <SettingsRow label={copy.settings.localAppsSettings.pairAnApp} stacked>
-            <div className="space-y-3">
-              <Field label={copy.settings.localAppsSettings.name} htmlFor={nameId}>
-                <Input
-                  value={draft.name}
-                  placeholder={copy.settings.localAppsSettings.releaseBot}
-                  onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-                />
-              </Field>
-              <DescribedCheckRowList ariaLabel={copy.settings.localAppsSettings.whatTheAppMayDo}>
-                {SCOPE_ROWS.map((row) => (
-                  <DescribedCheckRow
-                    key={row.scope}
-                    id={`local-app-scope-${row.scope}`}
-                    title={row.title}
-                    code={row.scope}
-                    description={row.description}
-                    checked={draft.scopes.includes(row.scope)}
-                    onChange={(next) => toggleScope(row.scope, next)}
-                  />
-                ))}
-              </DescribedCheckRowList>
-              {draft.scopes.includes('tools:offer') ? (
-                <Field label={copy.settings.localAppsSettings.itsToolsReach}>
-                  <Select
-                    ariaLabel={copy.settings.localAppsSettings.whichAgentsItsToolsReach}
-                    items={REACH_ITEMS}
-                    value={draft.toolReach}
-                    onChange={(toolReach) => setDraft({ ...draft, toolReach })}
-                  />
-                </Field>
-              ) : null}
-              <Field label={copy.settings.localAppsSettings.loosestPresetItsChatsMay}>
-                <Select
-                  ariaLabel={copy.settings.localAppsSettings.loosestPresetItsChatsMay}
-                  items={CEILING_ITEMS}
-                  value={draft.ceiling}
-                  onChange={(ceiling) => setDraft({ ...draft, ceiling })}
-                />
-              </Field>
-              <div className="flex items-center gap-2">
-                <PrimaryButton disabled={!draft.name.trim() || draft.scopes.length === 0} onClick={() => void pair()}>
-                  {copy.settings.localAppsSettings.makePairingCode}
-                </PrimaryButton>
-                <GhostButton onClick={() => setDraft(null)}>{copy.settings.localAppsSettings.cancel}</GhostButton>
-              </div>
-            </div>
-          </SettingsRow>
-        </SettingCard>
-      ) : (
-        <OutlineButton
-          disabled={!status.running}
-          onClick={() => {
-            setMinted(null)
-            setDraft(EMPTY_DRAFT)
-          }}
-        >
-          {copy.settings.localAppsSettings.pairAnApp}
-        </OutlineButton>
-      )}
-
-      {error ? (
-        <InlineNotice noAction="control-beside" tone="error">
-          {error}
-        </InlineNotice>
-      ) : null}
       {status.lastError ? (
         <InlineNotice noAction="control-beside" tone="error">
-          {elsewhere ? copy.settings.localAppsSettings.pairAndRevokeAppsFrom(status.lastError) : status.lastError}
+          {elsewhere ? words.pairAndRevokeAppsFrom(status.lastError) : status.lastError}
         </InlineNotice>
+      ) : null}
+      {pairing ? (
+        <PairAppDialog
+          minted={minted}
+          onMinted={(view) => {
+            setMinted(view)
+            setStatus(view.status)
+            setNow(Date.now())
+          }}
+          onClose={() => {
+            setPairing(false)
+            setMinted(null)
+          }}
+        />
       ) : null}
     </section>
   )

@@ -1552,7 +1552,6 @@ export function StopAgentButton({
         size={size}
         aria-label={stopping ? words.stoppingThisAgent2 : words.stopThisAgent}
         busy={stopping}
-        disabled={stopping}
         className="shrink-0"
         onClick={() => {
           setStopping(true)

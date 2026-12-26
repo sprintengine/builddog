@@ -1,7 +1,8 @@
 import React, { useId, useMemo, useState } from 'react'
 
-import { DescribedCheckRow, DescribedCheckRowList } from '../ui'
-import { DangerButton, GhostButton } from '../ui/Buttons'
+import { logFailure, plainError, type PlainError } from '../../utils/plainError'
+import { DescribedCheckRow, DescribedCheckRowList, InlineNotice } from '../ui'
+import { DangerButton, GhostButton, OutlineButton } from '../ui/Buttons'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../ui/Modal'
 import {
   bytesOf,
@@ -33,13 +34,17 @@ export function FreeSpaceDialog({
   open: boolean
   projects: readonly WorktreeProjectView[]
   onClose: () => void
-  onRun: (plan: { remove: WorktreeRow[]; clear: WorktreeRow[] }) => void | Promise<void>
+  /** Throws why it did not work, in words for a person. */
+  onRun: (plan: { remove: WorktreeRow[]; clear: WorktreeRow[] }) => Promise<void>
 }): React.JSX.Element | null {
   const titleId = useId()
   const plan = useMemo(() => planFreeSpace(projects), [projects])
   const [extra, setExtra] = useState(true)
   const [merged, setMerged] = useState(true)
   const [clear, setClear] = useState(false)
+  // It stays up while it works: deleting several folders of dependencies takes a while.
+  const [running, setRunning] = useState(false)
+  const [failure, setFailure] = useState<PlainError | null>(null)
   // Back to the defaults each time it opens, and only then. The plan is
   // rebuilt whenever the page re-reads (every pool change, every store write),
   // and resetting on that would tick again a removal the person had just
@@ -52,6 +57,7 @@ export function FreeSpaceDialog({
       setExtra(true)
       setMerged(true)
       setClear(false)
+      setFailure(null)
     }
   }
   if (!open) return null
@@ -59,6 +65,23 @@ export function FreeSpaceDialog({
   const removing = [...(extra ? plan.extraReady : []), ...(merged ? plan.merged : [])]
   const bytes = bytesOf(removing)
   const nothing = removing.length === 0 && !(clear && plan.keptReady.length > 0)
+
+  const go = async () => {
+    setRunning(true)
+    setFailure(null)
+    try {
+      await onRun({ remove: removing, clear: clear ? plan.keptReady : [] })
+      onClose()
+    } catch (error) {
+      const plain = plainError(error)
+      logFailure(copy.settings.worktreesFreeSpaceDialog.couldNotFree, plain)
+      setFailure(plain)
+    } finally {
+      setRunning(false)
+    }
+  }
+  // Red only when pressing it deletes something.
+  const Go = nothing ? OutlineButton : DangerButton
 
   return (
     <Modal open onClose={onClose} labelledBy={titleId} size="standard">
@@ -114,6 +137,16 @@ export function FreeSpaceDialog({
             />
           ) : null}
         </DescribedCheckRowList>
+        {failure ? (
+          <InlineNotice
+            noAction="control-beside"
+            tone="error"
+            className="mt-3"
+            title={copy.settings.worktreesFreeSpaceDialog.couldNotFree}
+            hint={failure.text}
+            detail={failure.detail}
+          />
+        ) : null}
       </ModalBody>
       <ModalFooter>
         <span className="mr-auto text-meta text-[color:var(--text-muted)]">
@@ -124,17 +157,15 @@ export function FreeSpaceDialog({
           )}
         </span>
         <GhostButton size="sm" onClick={onClose}>
-          {copy.settings.worktreesFreeSpaceDialog.cancel}
+          {running ? copy.actions.close : copy.settings.worktreesFreeSpaceDialog.cancel}
         </GhostButton>
-        <DangerButton
-          size="sm"
-          disabled={nothing}
-          onClick={() => void onRun({ remove: removing, clear: clear ? plan.keptReady : [] })}
-        >
-          {bytes
-            ? copy.settings.worktreesFreeSpaceDialog.free(formatBytes(bytes))
-            : copy.settings.worktreesFreeSpaceDialog.freeUpSpace}
-        </DangerButton>
+        <Go size="sm" disabled={nothing || running} busy={running} onClick={() => void go()}>
+          {running
+            ? copy.settings.worktreesFreeSpaceDialog.freeing
+            : bytes
+              ? copy.settings.worktreesFreeSpaceDialog.free(formatBytes(bytes))
+              : copy.settings.worktreesFreeSpaceDialog.freeUpSpace}
+        </Go>
       </ModalFooter>
     </Modal>
   )

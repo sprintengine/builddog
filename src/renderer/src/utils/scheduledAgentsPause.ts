@@ -8,7 +8,7 @@
 
 import type { ScheduledAgentView, ScheduledAgentsPause } from '../../../shared/scheduled-agents'
 import { showToast } from '../store/toastStore'
-import { formatTimeOfDay } from './clockFormat'
+import { formatDay, formatTimeOfDay } from './clockFormat'
 import { resolveSnoozePresets } from './workspaceSnooze'
 import { schedulesApi } from '../studio/schedules'
 import { pairedScheduledAgentsPauseAll } from '../studio/pairedSchedules'
@@ -58,7 +58,7 @@ function sameDay(a: number, b: number): boolean {
 /** "3:00 PM" today, "Thu 9:00 AM" on another day. */
 function whenWords(at: number, now: number): string {
   if (sameDay(at, now)) return formatTimeOfDay(at)
-  return `${new Date(at).toLocaleDateString(undefined, { weekday: 'short' })} ${formatTimeOfDay(at)}`
+  return `${formatDay(at, { weekday: 'short' })} ${formatTimeOfDay(at)}`
 }
 
 /** The banner's line: "Scheduled agents paused until 3:00 PM", or "… paused" until resumed. */
@@ -72,7 +72,7 @@ export function scheduledAgentsPauseWords(pause: ScheduledAgentsPause, now: numb
 export function pausedSinceWords(pausedAt: number, now: number): string {
   if (sameDay(pausedAt, now)) return copy.utils.scheduledAgentsPause.pausedSince(formatTimeOfDay(pausedAt))
   return copy.utils.scheduledAgentsPause.pausedSince(
-    new Date(pausedAt).toLocaleDateString(undefined, {
+    formatDay(pausedAt, {
       weekday: 'short',
       day: 'numeric',
       month: 'short',

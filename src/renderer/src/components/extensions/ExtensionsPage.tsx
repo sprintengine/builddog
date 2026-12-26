@@ -51,6 +51,8 @@ import {
   type ExtensionsPageEntry,
 } from './extensionsPageModel'
 import { copy as appCopy } from '../../../../shared/copy'
+import { plainReason } from '../../utils/reportFailure'
+import { extensionsFailed } from './extensionsFailed'
 
 // The Extensions page (owner, 2026-12-03 and 2026-12-04): what the rail's
 // Extensions glyph opens, in the main area, with the chats beside it. It
@@ -374,7 +376,10 @@ function useMcpRows(openServer: string | null, setOpenServer: (id: string | null
       try {
         const result = await reach.actions.run(row.id, action)
         if (!result.ok) {
-          setNotes((current) => ({ ...current, [row.id]: { tone: 'error', text: result.message } }))
+          setNotes((current) => ({
+            ...current,
+            [row.id]: { tone: 'error', text: plainReason(extensionsFailed.mcpServerActionFailed, result.message) },
+          }))
           return
         }
         if (result.authUrl) {
@@ -391,7 +396,7 @@ function useMcpRows(openServer: string | null, setOpenServer: (id: string | null
       } catch (error) {
         setNotes((current) => ({
           ...current,
-          [row.id]: { tone: 'error', text: error instanceof Error ? error.message : copy.thatDidNotWork },
+          [row.id]: { tone: 'error', text: plainReason(extensionsFailed.mcpServerActionFailed, error) },
         }))
       } finally {
         setBusy(null)

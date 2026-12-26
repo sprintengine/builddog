@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { executionHostLabel, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import type { CliUpdateAllItem } from '../../../../shared/ipc/cli-update-all'
 import { hostPlatform } from '../../clientCapabilities'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { InlineNotice, OutlineButton } from '../ui'
+import { CopyGlyphButton, InlineNotice, OutlineButton, Spinner } from '../ui'
 import { SettingsRow } from './SettingsAtoms'
-import { agentSettingsApi } from '../../studio/agentSettings'
+import { updateAgain, updateEverything, useUpdateEverything, whyNotUpdated } from './updateEverything'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
 
 // Settings ▸ Agents: Update everything. One press updates every agent CLI
 // with a newer version published, on this machine and on each WSL
@@ -26,8 +25,7 @@ const STATE_WORDS: Record<CliUpdateAllItem['state'], string> = {
 
 function itemLine(item: CliUpdateAllItem): string {
   if (item.state === 'updated') return copy.settings.updateEverythingCard.updatedTo(item.to ?? item.latest)
-  if (item.state === 'failed')
-    return item.error ? copy.settings.updateEverythingCard.didNotUpdate2(item.error) : STATE_WORDS.failed
+  if (item.state === 'failed') return STATE_WORDS.failed
   if (item.state === 'queued' || item.state === 'updating')
     return `${STATE_WORDS[item.state]} ${item.from ?? '?'} → ${item.latest ?? 'latest'}`
   return `${STATE_WORDS[item.state]} (${item.from ?? 'unknown'})`
@@ -45,12 +43,7 @@ export function groupByMachine(items: readonly CliUpdateAllItem[]): Array<[strin
 export function UpdateEverythingCard() {
   const advisories = useWorkspaceStore((s) => s.cliVersionAdvisories)
   const catalog = useWorkspaceStore((s) => s.pluginCatalogEntries)
-  const cliRuntimes = useWorkspaceStore((s) => s.appSettings.cliRuntimes)
-  const refreshCliAvailability = useWorkspaceStore((s) => s.refreshCliAvailability)
-  const refreshCliVersionAdvisories = useWorkspaceStore((s) => s.refreshCliVersionAdvisories)
-  const [items, setItems] = useState<CliUpdateAllItem[] | null>(null)
-  const [running, setRunning] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { items, running, error } = useUpdateEverything()
 
   const outdated = useMemo(() => {
     let count = 0
@@ -65,33 +58,9 @@ export function UpdateEverythingCard() {
     return { count, machines: machines.size }
   }, [advisories])
 
-  useEffect(() => {
-    if (!running) return undefined
-    return agentSettingsApi.onCliUpdateAllProgress(setItems)
-  }, [running])
-
-  if (outdated.count === 0 && items === null) return null
+  if (outdated.count === 0 && items === null && !running && !error) return null
 
   const nameOf = (cli: string) => catalog.find((entry) => entry.id === cli)?.displayName ?? cli
-  const run = async () => {
-    setError(null)
-    setItems(null)
-    setRunning(true)
-    try {
-      const result = await agentSettingsApi.cliUpdateAll()
-      if (result.ok) setItems(result.items)
-      else setError(result.message)
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setRunning(false)
-    }
-    // Main detected each CLI again as its update finished; these reads take
-    // the new versions up without probing anything else.
-    await refreshCliAvailability({ cliRuntimes })
-    void refreshCliVersionAdvisories()
-  }
-
   const summary =
     outdated.count === 0
       ? copy.settings.updateEverythingCard.everyCLIIsUpTo
@@ -101,7 +70,11 @@ export function UpdateEverythingCard() {
   return (
     <>
       <SettingsRow label={copy.settings.updateEverythingCard.updateEverything} help={summary}>
-        <OutlineButton disabled={running || outdated.count === 0} onClick={() => void run()}>
+        <OutlineButton
+          busy={running}
+          disabled={running || outdated.count === 0}
+          onClick={() => void updateEverything()}
+        >
           {running ? copy.settings.updateEverythingCard.updating : copy.settings.updateEverythingCard.updateEverything}
         </OutlineButton>
       </SettingsRow>
@@ -117,26 +90,54 @@ export function UpdateEverythingCard() {
                   executionHostLabel(hostId as ExecutionHostId, hostPlatform()),
                 )}
               >
-                {machineItems.map((item) => (
-                  <li key={item.cli} className="flex min-w-0 items-baseline gap-2 text-body">
-                    <span className="shrink-0 text-[color:var(--text-strong)]">{nameOf(item.cli)}</span>
-                    <span
-                      className={`min-w-0 break-words text-meta ${
-                        item.state === 'failed' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-muted)]'
-                      }`}
-                    >
-                      {itemLine(item)}
-                    </span>
-                  </li>
-                ))}
+                {machineItems.map((item) => {
+                  const why = item.state === 'failed' && item.error ? whyNotUpdated(item.error, nameOf(item.cli)) : null
+                  return (
+                    <li key={item.cli} className="flex min-w-0 items-center gap-2 text-body">
+                      {item.state === 'updating' ? <Spinner className="icon-sm shrink-0" /> : null}
+                      <span className="shrink-0 text-[color:var(--text-strong)]">{nameOf(item.cli)}</span>
+                      <span
+                        title={why?.detail}
+                        className={`min-w-0 flex-1 break-words text-meta ${
+                          item.state === 'failed' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-muted)]'
+                        }`}
+                      >
+                        {why ? copy.settings.updateEverythingCard.didNotUpdate2(why.text) : itemLine(item)}
+                      </span>
+                      {item.state === 'failed' ? (
+                        <>
+                          {why?.detail ? (
+                            <CopyGlyphButton
+                              text={why.detail}
+                              label={copy.settings.updateEverythingCard.copyDetails(nameOf(item.cli))}
+                              size="xs"
+                            />
+                          ) : null}
+                          <OutlineButton
+                            size="xs"
+                            aria-label={copy.settings.updateEverythingCard.tryAgainFor(nameOf(item.cli))}
+                            disabled={running}
+                            onClick={() => void updateAgain(item)}
+                          >
+                            {copy.actions.tryAgain}
+                          </OutlineButton>
+                        </>
+                      ) : null}
+                    </li>
+                  )
+                })}
               </ul>
             </SettingsRow>
           ))
         : null}
       {error ? (
-        <InlineNotice noAction="control-beside" tone="error">
-          {error}
-        </InlineNotice>
+        <InlineNotice
+          noAction="control-beside"
+          tone="error"
+          title={copy.settings.updateEverythingCard.couldNotStart}
+          hint={error.text}
+          {...(error.detail ? { detail: error.detail } : {})}
+        />
       ) : null}
     </>
   )

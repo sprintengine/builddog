@@ -32,7 +32,8 @@ export function RemoteMcpSection({
 }: {
   status: TailnetRemoteStatus | null
   now: number
-  busy: boolean
+  /** Whether a control waits for its answer: `https`, or `client:<id>`. */
+  busy: (key: string) => boolean
   onSetHttps: (enabled: boolean) => void
   onResetRegistrations: () => void
   onRevoke: (device: TailnetDevice) => void
@@ -47,7 +48,11 @@ export function RemoteMcpSection({
     <section className="space-y-2">
       <SettingsSectionTitle count={clients.length}>{copy.settings.remoteMcpSection.mCPClients}</SettingsSectionTitle>
       <SettingCard>
-        <SettingsRow label={copy.settings.remoteMcpSection.mCPURL} help={mcpUrlHelp(mcp) ?? undefined} stacked>
+        <SettingsRow
+          label={copy.settings.remoteMcpSection.mCPURL}
+          help={mcpUrlHelp(mcp) ?? undefined}
+          stacked={Boolean(url)}
+        >
           {url ? (
             <div className="flex min-w-0 items-center gap-1.5">
               <code className="min-w-0 flex-1 select-all truncate font-mono text-meta text-[color:var(--text-default)]">
@@ -62,14 +67,17 @@ export function RemoteMcpSection({
           description={mcpHttpsHelp(https)}
           enabled={https?.enabled ?? false}
           onChange={onSetHttps}
-          disabled={busy || !status?.running || https?.state === 'starting'}
+          disabled={busy('https') || !status?.running || https?.state === 'starting'}
           requirement={status?.running ? undefined : copy.settings.remoteMcpSection.needsRemoteControlOn}
         />
         {/* A registration is a signed client id, held by the client and not
             here, so the only way to take them back is to stop honouring all
             of them. Signed-in clients are revoked on their own rows. */}
-        <SettingsRow label={copy.settings.remoteMcpSection.clientRegistrations}>
-          <OutlineButton size="sm" disabled={busy || !status?.running} onClick={onResetRegistrations}>
+        <SettingsRow
+          label={copy.settings.remoteMcpSection.clientRegistrations}
+          help={copy.settings.remoteMcpSection.whatResetDoes}
+        >
+          <OutlineButton size="sm" disabled={!status?.running} onClick={onResetRegistrations}>
             {copy.settings.remoteMcpSection.reset}
           </OutlineButton>
         </SettingsRow>
@@ -81,7 +89,7 @@ export function RemoteMcpSection({
               key={device.id}
               device={device}
               now={now}
-              busy={busy}
+              busy={busy(`client:${device.id}`)}
               onRevoke={() => onRevoke(device)}
               onUpdateScopes={(scopes) => onUpdateScopes(device, scopes)}
             />

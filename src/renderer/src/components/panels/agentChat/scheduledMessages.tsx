@@ -16,6 +16,7 @@ import { ComposerTrayRow } from './composerTray'
 import { heldMessageCarries } from './queuedTurnBubble'
 import { quotesToInlineText } from '../../../../../shared/chat-quotes'
 import { copy } from '../../../../../shared/copy'
+import { formatDateTime } from '../../../utils/clockFormat'
 
 /** What a row draws of a scheduled message, wherever it is kept. */
 export type ScheduledMessageView = Pick<
@@ -102,11 +103,8 @@ export function ScheduledMessageRowList<Message extends ScheduledMessageView>({
                 <Tooltip
                   content={
                     machineName
-                      ? copy.panels.agentChat.scheduledMessages.sentBy(
-                          new Date(message.sendAt).toLocaleString(),
-                          machineName,
-                        )
-                      : new Date(message.sendAt).toLocaleString()
+                      ? copy.panels.agentChat.scheduledMessages.sentBy(formatDateTime(message.sendAt), machineName)
+                      : formatDateTime(message.sendAt)
                   }
                   placement="top"
                 >

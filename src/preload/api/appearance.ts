@@ -17,6 +17,7 @@ export const appearanceApi = {
   setAgentBrowserTools: (enabled) => ipc.invoke('app:set-agent-browser-tools', enabled),
   getAgentNotifications: () => ipc.invoke('app:get-agent-notifications'),
   setAgentNotifications: (mode) => ipc.invoke('app:set-agent-notifications', mode),
+  testAgentNotification: () => ipc.invoke('app:test-agent-notification'),
   getFinishedTurnNotifications: () => ipc.invoke('app:get-finished-turn-notifications'),
   setFinishedTurnNotifications: (enabled) => ipc.invoke('app:set-finished-turn-notifications', enabled),
   // Main owns "Keep the computer awake while agents work" too: main holds

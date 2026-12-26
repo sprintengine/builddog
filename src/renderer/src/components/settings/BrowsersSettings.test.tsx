@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { WebDevicesStatus } from '../../../../shared/web-client'
-import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import { BrowsersSettings } from './BrowsersSettings'
 
 let root: Root | null = null
@@ -49,16 +49,20 @@ async function mount(api: Record<string, unknown>) {
   ;(window as unknown as { api: unknown }).api = { onWebDevicesChanged: () => () => undefined, ...api }
   await act(async () =>
     root?.render(
-      <ConfirmDialogProvider>
+      <>
         <BrowsersSettings />
-      </ConfirmDialogProvider>,
+        <ConfirmActionHost />
+      </>,
     ),
   )
 }
 
-test('a desktop window, whose server answers nothing here, draws nothing', async () => {
-  await mount({ webDevicesStatus: () => Promise.reject(new Error('No handler registered')) })
-  expect(host?.textContent).toBe('')
+test('a list that cannot be read says why and is asked for again', async () => {
+  const read = vi.fn().mockRejectedValueOnce(new Error('connect ECONNREFUSED 127.0.0.1:1')).mockResolvedValue(status)
+  await mount({ webDevicesStatus: read })
+  expect(host?.textContent).not.toContain('ECONNREFUSED')
+  await act(async () => [...host!.querySelectorAll('button')].find((b) => b.textContent === 'Try again')?.click())
+  expect(host?.textContent).toContain('Chrome on macOS')
 })
 
 test('paired browsers are listed, and a request is let in by the digits it shows', async () => {

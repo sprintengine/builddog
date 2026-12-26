@@ -368,7 +368,7 @@ function FontOptionList({
   }, [listRef, monospace])
 
   return (
-    <ScrollArea ref={listRef} id={listId} role="listbox" aria-label={label} className="max-h-72 py-1">
+    <ScrollArea ref={listRef} id={listId} role="listbox" aria-label={label} className="max-h-56 py-1">
       {options.map((option) => (
         <FontOptionRow
           key={option.key}

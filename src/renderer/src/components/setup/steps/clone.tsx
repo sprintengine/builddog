@@ -3,20 +3,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   CloneProgress,
   VersionControlForgeId,
-  VersionControlProviderProbe,
   VersionControlRepository,
 } from '../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
 import { gitApi } from '../../../studio/git'
-import {
-  cancelForgeSignIn,
-  installForgeTool,
-  listForgeRepositories,
-  startForgeSignIn,
-  waitForForgeSignIn,
-} from '../../../studio/forgeSetup'
+import { listForgeRepositories } from '../../../studio/forgeSetup'
 import { cloneProgressShare, describeCloneProgress } from '../../workspace/newWorkspace/githubClone'
-import { versionControlProviderSpec, type VersionControlProbeStatus } from '../../settings/versionControlProviders'
+import { useForgeTools } from '../../settings/useForgeTools'
+import { versionControlProviderSpec } from '../../settings/versionControlProviders'
 import { Input } from '../../ui/Input'
 import { LinkButton } from '../../ui/LinkButton'
 import {
@@ -46,7 +40,6 @@ import {
   updatedWords,
   type ClonedProject,
   type ForgeRow,
-  type ForgeRowAction,
 } from '../cloneRepositories'
 
 // The clone sub-step, opened from the projects step. A row for each forge
@@ -237,9 +230,7 @@ function useRepositories(signedIn: readonly VersionControlForgeId[]) {
 }
 
 function CloneBody() {
-  const [probes, setProbes] = useState<VersionControlProviderProbe[]>([])
-  const [status, setStatus] = useState<VersionControlProbeStatus>('loading')
-  const [actions, setActions] = useState<Partial<Record<VersionControlForgeId, ForgeRowAction>>>({})
+  const tools = useForgeTools()
   // not-copy: Codeberg's host, the server that tea signs in to unless another is typed.
   const [server, setServer] = useState('codeberg.org')
   const [ticked, setTicked] = useSetupState<string[]>('clone.ticked', [])
@@ -247,94 +238,10 @@ function CloneBody() {
   const [, setClonedProjects] = useSetupState<ClonedProject[]>('clonedProjects', [])
   const [query, setQuery] = useState('')
   const [clones, setClones] = useState<Record<string, CloneState>>({})
-  const signIns = useRef(new Map<VersionControlForgeId, string>())
-
-  const check = useCallback(async () => {
-    setStatus('loading')
-    try {
-      setProbes(await gitApi.probeVersionControlProviders())
-      setStatus('ready')
-    } catch {
-      setStatus('error')
-    }
-  }, [])
-
-  useEffect(() => {
-    void check()
-    const running = signIns.current
-    // A sign-in still waiting when the person leaves the step is ended.
-    return () => {
-      for (const id of running.values()) void cancelForgeSignIn(id).catch(() => undefined)
-    }
-  }, [check])
-
-  const setAction = useCallback((forge: VersionControlForgeId, action: ForgeRowAction | undefined) => {
-    setActions((all) => {
-      const next = { ...all }
-      if (action) next[forge] = action
-      else delete next[forge]
-      return next
-    })
-  }, [])
-
-  const install = async (forge: VersionControlForgeId) => {
-    setAction(forge, { kind: 'installing' })
-    const result = await installForgeTool(forge).catch(
-      (error: unknown) => ({ ok: false, reason: 'failed', message: (error as Error).message }) as const,
-    )
-    if (result.ok) {
-      setAction(forge, undefined)
-      await check()
-    } else {
-      setAction(forge, { kind: result.reason === 'manual' ? 'manual' : 'install-failed', message: result.message })
-    }
-  }
-
-  const recheck = async (forge: VersionControlForgeId) => {
-    setAction(forge, undefined)
-    await check()
-  }
-
-  const signIn = async (forge: VersionControlForgeId) => {
-    setAction(forge, { kind: 'signing-in', id: null, url: null, code: null })
-    const host = forge === 'tea' ? serverHost(server) : undefined
-    try {
-      const started = await startForgeSignIn(forge, host)
-      if (!started.ok) {
-        setAction(forge, { kind: 'sign-in-failed', message: started.message })
-        return
-      }
-      signIns.current.set(forge, started.id)
-      setAction(forge, { kind: 'signing-in', id: started.id, url: started.url, code: started.code })
-      // tea opens the browser itself; GitHub's and GitLab's tools only print the page.
-      if (forge !== 'tea') openLink(started.url)
-      const done = await waitForForgeSignIn(started.id)
-      // Cancelled from its row, which already offers Sign in again.
-      if (signIns.current.get(forge) !== started.id) return
-      signIns.current.delete(forge)
-      if (!done.ok) {
-        setAction(forge, { kind: 'sign-in-failed', message: done.message })
-        return
-      }
-      setAction(forge, undefined)
-      await check()
-    } catch (error) {
-      signIns.current.delete(forge)
-      setAction(forge, { kind: 'sign-in-failed', message: (error as Error).message })
-    }
-  }
-
-  /** Stop waiting for a sign-in, for a person who closed the page. */
-  const cancelSignIn = (forge: VersionControlForgeId) => {
-    const id = signIns.current.get(forge)
-    signIns.current.delete(forge)
-    setAction(forge, undefined)
-    if (id) void cancelForgeSignIn(id).catch(() => undefined)
-  }
 
   const rows = CLONE_FORGES.map((forge) => ({
     forge,
-    row: forgeRow(forge, probes, status, actions[forge], platform()),
+    row: forgeRow(forge, tools.probes, tools.status, tools.actions[forge], platform()),
   }))
   const signedInKey = rows
     .filter(({ row }) => row.kind === 'signed-in')
@@ -426,10 +333,10 @@ function CloneBody() {
             row={row}
             server={server}
             onServer={setServer}
-            onInstall={() => void install(forge)}
-            onSignIn={() => void signIn(forge)}
-            onCheck={() => void recheck(forge)}
-            onCancel={() => cancelSignIn(forge)}
+            onInstall={() => void tools.install(forge)}
+            onSignIn={() => void tools.signIn(forge, server)}
+            onCheck={() => void tools.recheck(forge)}
+            onCancel={() => tools.cancelSignIn(forge)}
           />
         ))}
       </SetupCard>

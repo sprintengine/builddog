@@ -374,7 +374,7 @@ export default [
       await ui.click('Ask')
       await showsText(/so an error can point at the right place/)(ui)
     },
-    after: (ui) => useClaudeCommand(ui, 'claude', 'find claude on PATH'),
+    after: (ui) => useClaudeCommand(ui, 'claude', 'Couldn’t find claude'),
   }),
   ownChat({
     name: 'chat-create-pull-request',

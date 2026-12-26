@@ -83,10 +83,11 @@ import {
   summarizePluginInstall,
   type PluginListItem,
 } from './pluginsSurfaceModel'
-import { errorMessage } from '../../../../../../../shared/errors'
 import { agentSkillsApi } from '../../../../../studio/agentSkills'
 import { extensionsApi, windowHasStudio } from '../../../../../studio/extensions'
 import { copy } from '../../../../../../../shared/copy'
+import { plainReason } from '../../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../../extensions/extensionsFailed'
 
 const words = copy.workspace.globalSurface.extensions.plugins.pluginsCatalogue
 
@@ -261,12 +262,15 @@ export function PluginsCatalogue({
       try {
         const result = await agentSkillsApi.skillsScanLinkedPlugin({ sourceId: source.id, pluginId: plugin.id })
         if (!result.ok) {
-          setReadError({ pluginId: plugin.id, message: result.message })
+          setReadError({
+            pluginId: plugin.id,
+            message: plainReason(extensionsFailed.couldNotReadPlugin, result.message),
+          })
           return
         }
         sources.applySync(result.source, result.scan)
       } catch (error) {
-        setReadError({ pluginId: plugin.id, message: errorMessage(error) })
+        setReadError({ pluginId: plugin.id, message: plainReason(extensionsFailed.couldNotReadPlugin, error) })
       } finally {
         setReading((current) => (current === plugin.id ? null : current))
       }

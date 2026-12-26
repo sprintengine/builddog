@@ -131,8 +131,8 @@ export default [
     covers: ['component:OpenSourceLicences'],
     run: async (ui) => {
       await ui.settings('general')
-      await ui.click('Open-source licences')
-      await ui.waitFor(dialog(ui, 'Open-source licences').locator('pre'))
+      await ui.click('View')
+      await ui.waitFor(dialog(ui, 'Open-source licences').locator('li button').first())
     },
   },
   {
@@ -260,10 +260,11 @@ export default [
   }),
   opened({
     name: 'settings-agents-add',
+    covers: ['component:CustomAgentsSection'],
     section: 'agents',
     press: 'Add an agent',
     until: (ui) => ui.page.getByPlaceholder('Search for an agent'),
-    leave: (ui) => ui.click('Cancel'),
+    leave: (ui) => ui.click('Close'),
   }),
   {
     // Only Claude Code and Codex can name chats, so there is no choice without one.
@@ -277,14 +278,14 @@ export default [
     },
     after: async (ui) => {
       await ui.dismiss()
-      await useClaudeCommand(ui, 'claude', 'find claude on PATH')
+      await useClaudeCommand(ui, 'claude', 'Couldn’t find claude')
     },
   },
   opened({
     name: 'settings-shortcut-record',
     section: 'shortcuts',
     press: 'Change the Open settings shortcut',
-    until: (ui) => ui.page.getByText('Press keys…'),
+    until: (ui) => ui.page.getByText('Press keys, Esc to cancel'),
   }),
   opened({
     name: 'settings-git-provider',
@@ -315,17 +316,19 @@ export default [
     until: (ui) => menuItem(ui, 'Agent CLIs on this machine'),
   }),
   opened({
-    name: 'settings-pair-menu',
-    covers: ['menu:RemoteTailnetSettingsTab'],
-    section: 'remote',
-    press: 'More ways to pair',
-    until: (ui) => menuItem(ui, 'Paste a pairing link'),
-  }),
-  opened({
     name: 'settings-pair-app',
+    covers: ['component:PairAppDialog'],
     section: 'remote',
     press: 'Pair an app',
     until: (ui) => ui.page.getByPlaceholder('release-bot'),
+    leave: (ui) => ui.click('Cancel'),
+  }),
+  opened({
+    name: 'settings-add-mcp-client',
+    covers: ['component:AddMcpClientDialog'],
+    section: 'remote',
+    press: 'Add a client',
+    until: (ui) => ui.page.getByPlaceholder('editor'),
     leave: (ui) => ui.click('Cancel'),
   }),
   opened({
@@ -334,6 +337,38 @@ export default [
     section: 'advanced',
     press: 'More log actions',
     until: (ui) => menuItem(ui, 'Open log folder'),
+  }),
+  {
+    // The question before something that does not come back: what goes, what stays.
+    name: 'settings-log-clear',
+    group: 'Settings',
+    covers: ['component:confirmAction'],
+    run: async (ui) => {
+      await ui.settings('advanced')
+      await ui.click('More log actions')
+      await menuItem(ui, 'Clear log…').click()
+      await ui.waitFor(dialog(ui, 'Clear the log?'))
+    },
+    after: (ui) => dialog(ui, 'Clear the log?').getByRole('button', { name: 'Cancel' }).click(),
+  },
+  {
+    // A key that another command holds, with the question on the row.
+    name: 'settings-shortcut-taken',
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.settings('shortcuts')
+      await ui.click('Change the Open settings shortcut')
+      await ui.page.keyboard.press('ControlOrMeta+K')
+      await ui.waitFor(ui.button('Replace'))
+    },
+    after: (ui) => ui.page.getByRole('alert').getByRole('button', { name: 'Cancel' }).click(),
+  },
+  opened({
+    name: 'settings-machines-learned-menu',
+    covers: ['menu:LearnedPlaces'],
+    section: 'machines',
+    press: 'More for build-box',
+    until: (ui) => ui.page.getByRole('menuitem').first(),
   }),
   {
     // The project's own worktrees, once its row is opened, and the menu of one.

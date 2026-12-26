@@ -18,7 +18,7 @@ import { useExecutionHosts } from '../../hooks/useExecutionHosts'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import {
-  GhostButton,
+  IconButton,
   InlineNotice,
   Input,
   MachineKindGlyph,
@@ -26,14 +26,19 @@ import {
   OverflowMenu,
   ProviderRow,
   ProviderStateId,
+  RefreshIcon,
   Select,
+  Spinner,
   Textarea,
   RowButton,
   ComposerPlusGlyph,
+  Tooltip,
   TruncatedText,
   WorkingMark,
   type OverflowMenuItem,
 } from '../ui'
+import { UnreadableRow } from '../actions/StateRows'
+import { useAction } from '../actions/useAction'
 import { MachineMarkPicker, MachineRowMark } from './MachineMarkPicker'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
@@ -71,6 +76,22 @@ export function parseEnvLines(text: string): Record<string, string> {
   }
   return env
 }
+
+/** The lines that say nothing `parseEnvLines` can use, by number: they are marked, since a dropped one was simply gone. */
+export function unreadableEnvLines(text: string): Array<{ line: number; text: string }> {
+  return text.split(/\r?\n/u).flatMap((raw, index) => {
+    const line = raw.trim()
+    if (!line || line.startsWith('#') || Object.keys(parseEnvLines(line)).length > 0) return []
+    return [{ line: index + 1, text: line }]
+  })
+}
+
+/**
+ * What was typed for a machine while a line of it could not be read. Only the
+ * lines that can be are saved, so without this the rest would be gone when the
+ * person came back to mend it.
+ */
+const envDrafts = new Map<string, string>()
 
 export function formatEnvLines(env: Record<string, string>): string {
   return Object.entries(env)
@@ -162,12 +183,18 @@ export function MachinesSettingsTab({
   const opener = useOpenLearnedPlace()
   // SSH machines and containers are main's: always in the desktop app, and never in a browser tab.
   const machinesOn = window.api?.containersEnabled === true
-  const { machines: sshMachines } = useSshMachines(machinesOn ? window.api : null)
+  const {
+    machines: sshMachines,
+    error: sshUnreadable,
+    reload: reloadSsh,
+  } = useSshMachines(machinesOn ? window.api : null)
   const managed = useManagedPolicy()
   const sshRefusedBy =
     machinesOn && managed && !policyAllows(managed.policy, 'sshMachines') ? managed.organization : null
   const canAddSsh = machinesOn && sshRefusedBy === null
-  const [refreshing, setRefreshing] = useState(false)
+  const action = useAction()
+  const refreshing = action.busy('refresh')
+  const [asked, setAsked] = useState(0)
   const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
   const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -208,22 +235,31 @@ export function MachinesSettingsTab({
             page's controls sit in the page, not in the bar). */}
         <SettingsSectionTitle
           action={
-            <GhostButton
-              size="md"
-              disabled={refreshing}
-              onClick={() => {
-                setRefreshing(true)
-                // A paired desktop that has not said which Studio it is yet is checked again too.
-                const unidentified = environments.filter(
-                  (entry) => entry.environmentId === null && entry.routes[0]?.kind === 'tailnet',
-                )
-                void Promise.allSettled([refresh(), ...unidentified.map(retryEnvironment)]).finally(() =>
-                  setRefreshing(false),
-                )
-              }}
-            >
-              {refreshing ? copy.settings.machinesSettingsTab.refreshing : copy.settings.machinesSettingsTab.refresh}
-            </GhostButton>
+            <Tooltip content={copy.settings.machinesSettingsTab.refresh}>
+              <IconButton
+                aria-label={copy.settings.machinesSettingsTab.refresh}
+                size="md"
+                disabled={refreshing}
+                onClick={() => {
+                  // A paired desktop that has not said which Studio it is yet is checked again too.
+                  const unidentified = environments.filter(
+                    (entry) => entry.environmentId === null && entry.routes[0]?.kind === 'tailnet',
+                  )
+                  setAsked((count) => count + 1)
+                  void action.run({
+                    key: 'refresh',
+                    failed: copy.settings.machinesSettingsTab.couldNotRefresh,
+                    act: async () => {
+                      // A machine that does not answer says so on its own row.
+                      await Promise.allSettled([reloadSsh(), ...unidentified.map(retryEnvironment)])
+                      await refresh()
+                    },
+                  })
+                }}
+              >
+                {refreshing ? <Spinner className="icon-sm" /> : <RefreshIcon />}
+              </IconButton>
+            </Tooltip>
           }
         >
           {copy.settings.machinesSettingsTab.machines}
@@ -263,7 +299,11 @@ export function MachinesSettingsTab({
               // then ask them (a new host key, a password) in Studio's dialogs,
               // which a background try never does.
               if (status.action === 'retry' || (best.kind === 'ssh' && status.kind === 'signed-out'))
-                void retryEnvironment(entry)
+                void action.run({
+                  key,
+                  failed: copy.settings.machinesSettingsTab.couldNotReach(shownName),
+                  act: () => retryEnvironment(entry),
+                })
               else if (best.kind === 'tailnet') onOpenRemoteSettings?.()
               else setExpanded(key)
             }
@@ -336,7 +376,12 @@ export function MachinesSettingsTab({
                   status.action || more.length > 0 ? (
                     <>
                       {status.action && status.actionLabel ? (
-                        <OutlineButton size="xs" aria-label={`${status.actionLabel}, ${shownName}`} onClick={act}>
+                        <OutlineButton
+                          size="xs"
+                          aria-label={`${status.actionLabel}, ${shownName}`}
+                          busy={action.busy(key)}
+                          onClick={act}
+                        >
                           {status.actionLabel}
                         </OutlineButton>
                       ) : null}
@@ -355,6 +400,15 @@ export function MachinesSettingsTab({
               </ProviderRow>
             )
           })}
+          {sshUnreadable ? (
+            <li>
+              <UnreadableRow
+                label={copy.settings.machinesSettingsTab.sshMachines}
+                error={sshUnreadable}
+                onRetry={() => void reloadSsh()}
+              />
+            </li>
+          ) : null}
           <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} onForget={forgetPlace} />
           {canAddSsh ? (
             <li>
@@ -416,6 +470,7 @@ export function MachinesSettingsTab({
         <ContainerPlacesSection
           api={window.api}
           machines={sshMachines}
+          asked={asked}
           after={<NewChatPlace machines={sshMachines} />}
         />
       ) : null}
@@ -536,7 +591,8 @@ function MachineDetail({
   // moment after typing stops, on blur, and when the panel goes away: closing
   // Settings with Escape unmounts the field without a blur, and the edit used
   // to go with it.
-  const [envText, setEnvText] = useState(() => formatEnvLines(settings.env))
+  const [envText, setEnvText] = useState(() => envDrafts.get(host.id) ?? formatEnvLines(settings.env))
+  const unreadable = unreadableEnvLines(envText)
   const latest = useRef({ envText, env: settings.env, onChange })
   latest.current = { envText, env: settings.env, onChange }
   const envTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -575,6 +631,8 @@ function MachineDetail({
             onChange={(event) => {
               const text = event.target.value
               latest.current.envText = text
+              if (unreadableEnvLines(text).length > 0) envDrafts.set(host.id, text)
+              else envDrafts.delete(host.id)
               setEnvText(text)
               if (envTimer.current !== null) clearTimeout(envTimer.current)
               envTimer.current = setTimeout(commitEnv, ENV_COMMIT_DELAY_MS)
@@ -584,7 +642,20 @@ function MachineDetail({
             size="md"
             rows={3}
             className="font-mono"
+            aria-invalid={unreadable.length > 0 || undefined}
+            aria-describedby={unreadable.length > 0 ? `machine-env-problem-${host.id}` : undefined}
           />
+          {unreadable.length > 0 ? (
+            <ul
+              id={`machine-env-problem-${host.id}`}
+              role="status"
+              className="mt-1.5 space-y-0.5 text-meta text-[color:var(--tone-warn)]"
+            >
+              {unreadable.map((each) => (
+                <li key={each.line}>{copy.settings.machinesSettingsTab.envLineIsNotUsed(each.line, each.text)}</li>
+              ))}
+            </ul>
+          ) : null}
         </SettingsRow>
       </div>
     </div>
@@ -638,7 +709,10 @@ function ServerRow({
   onChange: (patch: Partial<ExecutionHostSettings>) => void
 }): React.JSX.Element {
   return (
-    <SettingsRow label={copy.settings.machinesSettingsTab.serverConnection(host.label)} help={serverWords(server)}>
+    <SettingsRow
+      label={copy.settings.machinesSettingsTab.serverConnection(host.label)}
+      help={`${serverWords(server)} ${copy.settings.machinesSettingsTab.appliesNextStart}`}
+    >
       <Select
         ariaLabel={copy.settings.machinesSettingsTab.serverConnection(host.label)}
         items={SERVER_TRANSPORT_ITEMS}

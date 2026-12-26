@@ -30,6 +30,7 @@ import {
   toneInk,
   useComponents,
 } from './componentsContext'
+import { formatDateTime } from '../../../utils/clockFormat'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -367,7 +368,7 @@ export function RelativeTimeText({
   // A time outside the dates a clock can show (`at: 1e100`) has no words: a dash.
   if (!valid) return <span data-relative-time-invalid="">—</span>
   return (
-    <time dateTime={new Date(at).toISOString()} title={new Date(at).toLocaleString(locale)}>
+    <time dateTime={new Date(at).toISOString()} title={formatDateTime(at)}>
       {formatRelativeTime(at, now, format, locale)}
     </time>
   )

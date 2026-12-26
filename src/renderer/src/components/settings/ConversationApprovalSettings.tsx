@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ConversationApprovalRule } from '../../../../shared/conversation/approvalRules'
 import type { MeshApprovalRulesResult } from '../../../../shared/tailnet-mesh'
-import { GhostButton, InlineNotice, SettingCard, SettingRow, Spinner } from '../ui'
+import { plainError } from '../../utils/plainError'
+import { UnreadableRow, WaitingLine } from '../actions/StateRows'
+import { useAction } from '../actions/useAction'
+import { useRead } from '../actions/useRead'
+import { EmptyState, GhostButton, SettingCard, SettingRow } from '../ui'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import { SettingsSectionTitle } from './SettingsAtoms'
 import {
@@ -13,76 +17,59 @@ import { environmentStudioAvailable, pairedTarget, type EnvironmentTarget } from
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { tailnetApi } from '../../studio/tailnet'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+
+const words = copy.settings.conversationApprovalSettings
+
+const readRules = async (): Promise<ConversationApprovalRule[]> => {
+  const answer = await windowChatServices().approvalRules.list()
+  if (!answer.ok) throw new Error(answer.message)
+  return answer.rules
+}
 
 export function ConversationApprovalSettings() {
-  const [rules, setRules] = useState<ConversationApprovalRule[]>()
-  const [error, setError] = useState<string>()
-  const [busy, setBusy] = useState<string>()
-  const load = useCallback(async () => {
-    try {
-      setError(undefined)
-      const result = await windowChatServices().approvalRules.list()
-      if (!result.ok) throw new Error(result.message)
-      setRules(result.rules)
-    } catch (failure) {
-      setError(errorMessage(failure))
-    }
-  }, [])
-  useEffect(() => {
-    void load()
-  }, [load])
-  async function revoke(rule: ConversationApprovalRule) {
-    setBusy(rule.id)
-    try {
-      const result = await windowChatServices().approvalRules.revoke(rule.id)
-      if (!result.ok) throw new Error(result.message)
-      await load()
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setBusy(undefined)
-    }
-  }
+  const { value: rules, error, reading, retry, set: setRules } = useRead(readRules)
+  const action = useAction()
+  // The rule leaves the list only once it is revoked, and a failure leaves the list as it was.
+  const revoke = (rule: ConversationApprovalRule) =>
+    void action.run({
+      key: rule.id,
+      failed: words.couldNotRevoke(rule.label),
+      act: () => windowChatServices().approvalRules.revoke(rule.id),
+      done: () => {
+        setRules((rules ?? []).filter((each) => each.id !== rule.id))
+        retry()
+      },
+    })
   return (
     <section className="space-y-3 pt-2" aria-labelledby="conversation-permissions-title">
       <SettingsSectionTitle id="conversation-permissions-title" count={rules?.length}>
-        {copy.settings.conversationApprovalSettings.rememberedChatPermissions}
+        {words.rememberedChatPermissions}
       </SettingsSectionTitle>
-      {error ? (
-        <InlineNotice
-          tone="error"
-          action={
-            <GhostButton size="inline" onClick={() => void load()}>
-              {copy.settings.conversationApprovalSettings.retry}
-            </GhostButton>
-          }
-        >
-          {error}
-        </InlineNotice>
+      {error && !rules ? (
+        <SettingCard>
+          <UnreadableRow label={words.rememberedChatPermissions} error={error} reading={reading} onRetry={retry} />
+        </SettingCard>
       ) : !rules ? (
-        <Spinner label={copy.settings.conversationApprovalSettings.loadingChatPermissions} />
+        <WaitingLine label={words.loadingChatPermissions} />
       ) : rules.length ? (
         <SettingCard>
           {rules.map((rule) => (
             <SettingRow key={rule.id} label={rule.label} help={rule.workspaceRoot}>
               <GhostButton
                 size="sm"
-                aria-label={copy.settings.conversationApprovalSettings.revoke(rule.label)}
-                disabled={Boolean(busy)}
-                onClick={() => void revoke(rule)}
+                aria-label={words.revoke(rule.label)}
+                busy={action.busy(rule.id)}
+                onClick={() => revoke(rule)}
               >
-                {busy === rule.id
-                  ? copy.settings.conversationApprovalSettings.removing
-                  : copy.settings.conversationApprovalSettings.revoke2}
+                {action.busy(rule.id) ? words.removing : words.revoke2}
               </GhostButton>
             </SettingRow>
           ))}
         </SettingCard>
       ) : (
-        <p className="text-body text-[color:var(--sem-color-text-muted)]">
-          {copy.settings.conversationApprovalSettings.noRememberedPermissions}
-        </p>
+        <SettingCard>
+          <EmptyState density="list" title={words.noRememberedPermissions} />
+        </SettingCard>
       )}
       <MachineApprovalRules />
     </section>
@@ -116,8 +103,7 @@ function MachineApprovalRules() {
   const serversKey = JSON.stringify(environmentStudioAvailable() ? approvalRuleServers(environments) : [])
   const servers = useMemo(() => JSON.parse(serversKey) as EnvironmentTarget[], [serversKey])
   const [machines, setMachines] = useState<MachineRules[]>([])
-  const [busy, setBusy] = useState<string>()
-  const [error, setError] = useState<string>()
+  const action = useAction()
   const asked = useRef(0)
   const read = useCallback(
     async (target: EnvironmentTarget, held: boolean): Promise<MachineRules> => ({
@@ -144,29 +130,22 @@ function MachineApprovalRules() {
   useEffect(() => {
     void load()
   }, [load])
-  async function revoke(machine: MachineRules, ruleId: string) {
-    setBusy(`${machine.target.route}:${ruleId}`)
-    try {
-      setError(undefined)
-      const result = await revokeEnvironmentApprovalRule(machine.target, ruleId)
-      if (!result.ok) throw new Error(result.message)
-      const next = await read(machine.target, machine.held)
-      setMachines((current) => current.map((entry) => (entry.target.route === machine.target.route ? next : entry)))
-    } catch (failure) {
-      setError(errorMessage(failure))
-    } finally {
-      setBusy(undefined)
-    }
-  }
+  const revoke = (machine: MachineRules, rule: { id: string; label: string }) =>
+    void action.run({
+      key: `${machine.target.route}:${rule.id}`,
+      failed: words.couldNotRevoke(rule.label),
+      act: () => revokeEnvironmentApprovalRule(machine.target, rule.id),
+      done: () =>
+        void read(machine.target, machine.held).then((next) =>
+          setMachines((current) =>
+            current.map((entry) => (entry.target.route === machine.target.route ? next : entry)),
+          ),
+        ),
+    })
   const shown = machines.filter((machine) => !machine.held || !machine.answer.ok || machine.answer.rules.length > 0)
   if (shown.length === 0) return null
   return (
     <div className="space-y-3 pt-2">
-      {error ? (
-        <InlineNotice noAction="control-beside" tone="error">
-          {error}
-        </InlineNotice>
-      ) : null}
       {shown.map((machine) => {
         const answer = machine.answer
         const rules = answer.ok ? answer.rules : null
@@ -174,32 +153,37 @@ function MachineApprovalRules() {
         return (
           <div key={machine.target.route} className="space-y-2">
             <SettingsSectionTitle count={rules?.length}>
-              {copy.settings.conversationApprovalSettings.on}
+              {words.on}
               {name}
             </SettingsSectionTitle>
             {!answer.ok ? (
-              <p className="text-body text-[color:var(--sem-color-text-muted)]">{answer.message}</p>
+              <SettingCard>
+                <UnreadableRow
+                  label={words.rememberedChatPermissions}
+                  error={plainError(answer.message)}
+                  onRetry={() => void load()}
+                />
+              </SettingCard>
             ) : answer.rules.length ? (
               <SettingCard>
                 {answer.rules.map((rule) => (
                   <SettingRow key={rule.id} label={rule.label} help={rule.project}>
                     <GhostButton
                       size="sm"
-                      aria-label={copy.settings.conversationApprovalSettings.revokeOn(rule.label, name)}
-                      disabled={Boolean(busy)}
-                      onClick={() => void revoke(machine, rule.id)}
+                      aria-label={words.revokeOn(rule.label, name)}
+                      busy={action.busy(`${machine.target.route}:${rule.id}`)}
+                      disabled={action.busy(`${machine.target.route}:${rule.id}`)}
+                      onClick={() => revoke(machine, rule)}
                     >
-                      {busy === `${machine.target.route}:${rule.id}`
-                        ? copy.settings.conversationApprovalSettings.removing
-                        : copy.settings.conversationApprovalSettings.revoke2}
+                      {action.busy(`${machine.target.route}:${rule.id}`) ? words.removing : words.revoke2}
                     </GhostButton>
                   </SettingRow>
                 ))}
               </SettingCard>
             ) : (
-              <p className="text-body text-[color:var(--sem-color-text-muted)]">
-                {copy.settings.conversationApprovalSettings.noRememberedPermissions}
-              </p>
+              <SettingCard>
+                <EmptyState density="list" title={words.noRememberedPermissions} />
+              </SettingCard>
             )}
           </div>
         )

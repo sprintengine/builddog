@@ -239,7 +239,7 @@ export { ActionResultMessage, InlineNotice } from './InlineNotice'
 export type { ActionResult } from './InlineNotice'
 export { Skeleton, SkeletonRows } from './Skeleton'
 
-export { Chevron, Details, Disclosure } from './Disclosure'
+export { Details } from './Disclosure'
 export { LoadingLine } from './LoadingLine'
 export { LoadingOverlay } from './LoadingOverlay'
 export { MenuNotice } from './MenuNotice'

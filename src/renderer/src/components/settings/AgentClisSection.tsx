@@ -47,8 +47,13 @@ import { isImeKey } from '../../utils/imeKey'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import type { ConversationSecretStatusResult } from '../../../../shared/electron-api'
+import { plainError } from '../../utils/plainError'
 import { copy as appCopy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { orThrow, reportDone } from '../../utils/reportFailure'
+import { confirmAction } from '../actions/confirmAction'
+import { UnreadableRow } from '../actions/StateRows'
+import { useAction } from '../actions/useAction'
+import { useRead } from '../actions/useRead'
 
 // Row inputs hold an identifier (a command, a model id, a key), so they are
 // mono; sized to the standard 240px row measure rather than stretched to the
@@ -174,7 +179,7 @@ export function useAgentCliRuns(): AgentCliRuns {
           }
         }
       } catch (error) {
-        outcome = { error: errorMessage(error), at: Date.now() }
+        outcome = { error: plainError(error).text, at: Date.now() }
       }
       setModelRefresh((current) => {
         const running = { ...current.running }
@@ -227,7 +232,7 @@ export function useAgentCliRuns(): AgentCliRuns {
       try {
         result = await api.cliUpdate(cli, runtime)
       } catch (caught) {
-        error = errorMessage(caught)
+        error = plainError(caught).text
       } finally {
         unsubscribe()
         if (timer) clearTimeout(timer)
@@ -364,7 +369,7 @@ export function AgentClisSection({
   // working in (typing an override, installing) must not move under them when
   // a probe of the half-typed command answers "missing", or when the install
   // it is running succeeds.
-  const heldOrder = useRef<{ machineId: string; ids: string[] } | null>(null)
+  const heldOrder = useRef<{ machineId: string; ids: string[]; absent: ReadonlySet<string> } | null>(null)
   const rows = useMemo(() => {
     const fresh = orderInstalledFirst(
       installedPluginRows.map((plugin) => ({
@@ -382,9 +387,251 @@ export function AgentClisSection({
     ) {
       return held.ids.map((id) => fresh.find((row) => row.plugin.id === id)!)
     }
-    heldOrder.current = { machineId: machine.id, ids: fresh.map((row) => row.plugin.id) }
+    heldOrder.current = {
+      machineId: machine.id,
+      ids: fresh.map((row) => row.plugin.id),
+      absent: new Set(fresh.filter((row) => row.state.health === 'missing').map((row) => row.plugin.id)),
+    }
     return fresh
   }, [installedPluginRows, cliAvailability, cliAvailabilityStatus, selectedCliId, installing, machine.id])
+
+  // Two lists: the agents that are here, and the ones that could be. Together
+  // they gave a tool nobody has the same weight as the ones in use. A row
+  // changes lists only when the order is taken again, so an install that ends
+  // does not move the row that is saying so.
+  const absent = heldOrder.current?.absent ?? new Set<string>()
+  const here = rows.filter((row) => !absent.has(row.plugin.id))
+  const notHere = rows.filter((row) => absent.has(row.plugin.id))
+  const renderRow = ({ plugin, state }: (typeof rows)[number]): React.JSX.Element => {
+    const localCommand = cliRuntimeForPlugin(plugin.id, cliRuntimes).command
+    const command = wsl ? (ownSettings.cliCommands[plugin.id] ?? '') : localCommand
+    // The registry advisory for this CLI on the machine shown: main
+    // compares the version detection found there.
+    const advisory = checkCliVersions ? cliVersionAdvisories?.[plugin.id] : undefined
+    const behind = state.installed && advisory?.status === 'behind_latest' && !!advisory.latestVersion
+    const updateRun = cliUpdateRuns[cliUpdateRunKey(machine.id, plugin.id)]
+    const run = shownInstall(installs.get(plugin.id, machine.id), state.installed)
+    const commandFieldId = wsl ? `machine-cli-${wsl}-${plugin.id}` : `cli-command-${plugin.id}`
+    return (
+      <ProviderRow
+        key={plugin.id}
+        as="li"
+        surface="card"
+        // A CLI this machine does not have takes the muted ink on its
+        // mark as well as its name (the row recedes the opacity).
+        icon={
+          <CliIcon
+            cli={plugin.id}
+            className={`size-icon-lg ${
+              state.health === 'missing' ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-default)]'
+            }`}
+          />
+        }
+        // No health dot (owner, 2026-09-10): nine identical green
+        // dots down a column is a status idiom spent on a fact
+        // nobody is scanning for. What a person is scanning for is
+        // the one row that is behind, and that row's count sits
+        // beside its Update button (owner ruling 2026-09-25) —
+        // beside the thing that answers it, rather than on the
+        // mark, so the row wears one badge and not two.
+        // A CLI this machine does not have recedes, and sits below
+        // every one it does, so the list reads as what is here
+        // first. Only a DEFINITIVE absence: a probe that never
+        // answered is not absence, and must not push a
+        // likely-installed CLI into the background.
+        recessed={state.health === 'missing'}
+        name={plugin.displayName}
+        version={shownCliVersion(plugin.id, state.version)}
+        stateLine={
+          cliInstallLine(run) ?? (
+            <>
+              <CliProviderStateLine
+                state={state}
+                binary={plugin.binary}
+                machineLabel={showMachine && wsl ? machine.label : null}
+                // Deliberately not the reason: a failed batch probe
+                // wipes every entry, so the reason is one fact for the
+                // whole list and the section states it once above the
+                // list rather than nine times down the rows.
+                probeError={null}
+              />
+              {/* Provenance, only where it distinguishes: a plugin
+                        the user installed from a folder is the one this list
+                        cannot otherwise explain. */}
+              {plugin.source === 'bundled' ? null : (
+                <>
+                  {' · '}
+                  {appCopy.settings.agentClisSection.installedFromAFolder}
+                </>
+              )}
+              {/* The version advisory: the newest the registry
+                        publishes. Nothing here for a CLI that is current or
+                        unknown. */}
+              {behind ? (
+                <>
+                  {' '}
+                  <MicroChip>{appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}</MicroChip>
+                </>
+              ) : null}
+            </>
+          )
+        }
+        // An install's progress, or why it failed, without opening the row.
+        status={
+          run ? <CliInstallStatus cli={plugin.id} name={plugin.displayName} hostId={machine.id} offerSignIn /> : null
+        }
+        expanded={selectedCliId === plugin.id}
+        onExpandedChange={(next) => openRow(next ? plugin.id : null)}
+        // Install is offered only on a definitive negative probe. A
+        // CLI whose probe never completed may well be installed, so
+        // offering to install it would be a fake affordance — those
+        // rows say so on their state line and route to Re-check.
+        actions={
+          state.health === 'missing' ? (
+            // The outline secondary, not the primary: nine accent
+            // Installs down the bottom of the list pulled the eye to
+            // exactly the rows the list recedes (owner, 2026-09-24).
+            <CliInstallButton cli={plugin.id} name={plugin.displayName} hostId={machine.id} />
+          ) : behind && !advisory.updateCommand?.manual ? (
+            <span className="inline-flex items-center gap-1.5">
+              {updateBadgeClis.has(plugin.id) ? (
+                <Badge
+                  tone="accent"
+                  count={1}
+                  ariaLabel={appCopy.settings.agentClisSection.updateAvailable(
+                    plugin.displayName,
+                    advisory.latestVersion,
+                  )}
+                />
+              ) : null}
+              {/* Outline too (2026-11-04): beside the count, an accent
+                            Update said "new" twice in the loudest colour on the
+                            page, once per outdated CLI. The count carries the
+                            news; "Update everything" above is the one press. */}
+              <OutlineButton
+                size="xs"
+                disabled={updateRun?.running === true}
+                onClick={() => {
+                  // Open, so what the command prints is on screen as
+                  // it runs, and a failure lands where it is seen.
+                  openRow(plugin.id)
+                  void runCliUpdate({
+                    cli: plugin.id,
+                    hostId: machine.id,
+                    ...(wsl ? { onSettled: onMachineReload } : {}),
+                  })
+                }}
+              >
+                {updateRun?.running ? <Spinner className="icon-sm" /> : null}
+                {appCopy.settings.agentClisSection.update}
+              </OutlineButton>
+            </span>
+          ) : behind ? (
+            // An update this app cannot run for this copy: the row
+            // opens on the command to run instead.
+            <OutlineButton size="xs" onClick={() => openRow(plugin.id)}>
+              {appCopy.settings.agentClisSection.howToUpdate}
+            </OutlineButton>
+          ) : null
+        }
+      >
+        {/* The per-instance form, in place: which installer the row's
+                    Install uses, then how this CLI runs. */}
+        {/* The update: what runs and how to run it yourself, the one
+                    line it is printing, and how it ended. */}
+        {behind || updateRun ? (
+          <CliUpdatePanel
+            displayName={plugin.displayName}
+            latestVersion={behind ? advisory.latestVersion : null}
+            updateCommand={advisory?.updateCommand ?? null}
+            run={updateRun}
+            onUpdate={() =>
+              void runCliUpdate({
+                cli: plugin.id,
+                hostId: machine.id,
+                ...(wsl ? { onSettled: onMachineReload } : {}),
+              })
+            }
+          />
+        ) : null}
+        {state.health === 'missing' && run?.status !== 'installing' ? (
+          <CliInstallOptions cli={plugin.id} name={plugin.displayName} binary={plugin.binary} hostId={machine.id} />
+        ) : null}
+
+        <div className="mt-3 divide-y divide-[color:var(--border-subtle)]">
+          {/* Until the CLI is here there is nothing to set up but where to find it. */}
+          {!wsl && plugin.modelSelection && state.health !== 'missing' ? (
+            <CliModelList
+              cli={plugin.id}
+              name={plugin.displayName}
+              manifest={cliModelManifest.clis[plugin.id]}
+              {...(state.installed && !advisory?.updateCommand?.manual
+                ? {
+                    onUpdateCli: () => {
+                      void runCliUpdate({ cli: plugin.id, hostId: machine.id })
+                    },
+                    updateRunning: updateRun?.running === true,
+                  }
+                : {})}
+              declared={plugin.modelSelection}
+              catalog={cliModelCatalog?.[plugin.id]}
+              userModels={cliRuntimes?.[plugin.id]?.models}
+              removedModels={cliRuntimes?.[plugin.id]?.removedModels}
+              refreshing={modelRefresh.running[plugin.id] === true}
+              outcome={modelRefresh.outcomes[plugin.id] ?? null}
+              selectedModel={
+                lastSelectedModel?.cli === plugin.id && lastSelectedModel.model ? lastSelectedModel.model : null
+              }
+              onRefresh={() => void refreshCliModels(plugin.id)}
+              onEdit={(edit, retired) => {
+                setCliRuntime(plugin.id, { models: edit.models, removedModels: edit.removedModels })
+                // A removed id leaves every picker, so it must stop
+                // being the remembered launch default too, or each
+                // spawn surface that named it keeps passing
+                // `--model <removed id>`. A chat already on it keeps
+                // running: its picker shows the row as "Not listed".
+                if (retired.length > 0) forgetCliModels(plugin.id, retired)
+              }}
+            />
+          ) : null}
+          <CommandOverrideRow
+            key={`${machine.id}:${plugin.id}`}
+            id={commandFieldId}
+            label={
+              wsl
+                ? appCopy.settings.agentClisSection.commandOverrideOn(plugin.displayName, machine.label)
+                : appCopy.settings.agentClisSection.commandOverride2(plugin.displayName)
+            }
+            command={command}
+            binary={plugin.binary}
+            found={
+              cliAvailabilityStatus === 'loading'
+                ? 'checking'
+                : state.health === 'missing'
+                  ? 'missing'
+                  : state.installed
+                    ? { version: shownCliVersion(plugin.id, state.version) }
+                    : null
+            }
+            onSave={(next) => {
+              if (!wsl) {
+                setCliRuntime(plugin.id, { command: next })
+                return
+              }
+              const commands = { ...ownSettings.cliCommands }
+              if (next) commands[plugin.id] = next
+              else delete commands[plugin.id]
+              writeHostCommands(commands)
+            }}
+          />
+
+          {!wsl && plugin.auth && state.health !== 'missing' ? (
+            <CliCredentialRow pluginId={plugin.id} displayName={plugin.displayName} label={plugin.auth.label} />
+          ) : null}
+        </div>
+      </ProviderRow>
+    )
+  }
 
   return (
     <>
@@ -392,10 +639,11 @@ export function AgentClisSection({
           plugin registry failure, and until now it was surfaced nowhere at
           all: every row simply read "Not found". */}
       {cliAvailabilityStatus === 'error' && cliAvailabilityError ? (
+        // The heading's own Re-check asks again, so the notice needs no button.
         <InlineNotice tone="warn">
           {appCopy.settings.agentClisSection.agentClisCouldNotBeChecked(
             showMachine ? machine.label : null,
-            cliAvailabilityError,
+            plainError(cliAvailabilityError).text,
           )}
         </InlineNotice>
       ) : null}
@@ -431,7 +679,7 @@ export function AgentClisSection({
         // rows full-bleed inside it — the shape the Remote tab's machines
         // drew first.
         <section className="space-y-2">
-          <SettingsSectionTitle count={installedPluginRows.length} action={action}>
+          <SettingsSectionTitle count={here.length} action={action}>
             {appCopy.settings.agentClisSection.agentCLIs}
           </SettingsSectionTitle>
           <SettingCard
@@ -442,253 +690,103 @@ export function AgentClisSection({
                 : appCopy.settings.agentClisSection.agentCLIs
             }
           >
-            {rows.map(({ plugin, state }) => {
-              const localCommand = cliRuntimeForPlugin(plugin.id, cliRuntimes).command
-              const command = wsl ? (ownSettings.cliCommands[plugin.id] ?? '') : localCommand
-              // The registry advisory for this CLI on the machine shown: main
-              // compares the version detection found there.
-              const advisory = checkCliVersions ? cliVersionAdvisories?.[plugin.id] : undefined
-              const behind = state.installed && advisory?.status === 'behind_latest' && !!advisory.latestVersion
-              const updateRun = cliUpdateRuns[cliUpdateRunKey(machine.id, plugin.id)]
-              const run = shownInstall(installs.get(plugin.id, machine.id), state.installed)
-              const commandFieldId = wsl ? `machine-cli-${wsl}-${plugin.id}` : `cli-command-${plugin.id}`
-              return (
-                <ProviderRow
-                  key={plugin.id}
-                  as="li"
-                  surface="card"
-                  // A CLI this machine does not have takes the muted ink on its
-                  // mark as well as its name (the row recedes the opacity).
-                  icon={
-                    <CliIcon
-                      cli={plugin.id}
-                      className={`size-icon-lg ${
-                        state.health === 'missing'
-                          ? 'text-[color:var(--text-muted)]'
-                          : 'text-[color:var(--text-default)]'
-                      }`}
-                    />
-                  }
-                  // No health dot (owner, 2026-09-10): nine identical green
-                  // dots down a column is a status idiom spent on a fact
-                  // nobody is scanning for. What a person is scanning for is
-                  // the one row that is behind, and that row's count sits
-                  // beside its Update button (owner ruling 2026-09-25) —
-                  // beside the thing that answers it, rather than on the
-                  // mark, so the row wears one badge and not two.
-                  // A CLI this machine does not have recedes, and sits below
-                  // every one it does, so the list reads as what is here
-                  // first. Only a DEFINITIVE absence: a probe that never
-                  // answered is not absence, and must not push a
-                  // likely-installed CLI into the background.
-                  recessed={state.health === 'missing'}
-                  name={plugin.displayName}
-                  version={shownCliVersion(plugin.id, state.version)}
-                  stateLine={
-                    cliInstallLine(run) ?? (
-                      <>
-                        <CliProviderStateLine
-                          state={state}
-                          binary={plugin.binary}
-                          machineLabel={showMachine && wsl ? machine.label : null}
-                          // Deliberately not the reason: a failed batch probe
-                          // wipes every entry, so the reason is one fact for the
-                          // whole list and the section states it once above the
-                          // list rather than nine times down the rows.
-                          probeError={null}
-                        />
-                        {/* Provenance, only where it distinguishes: a plugin
-                        the user installed from a folder is the one this list
-                        cannot otherwise explain. */}
-                        {plugin.source === 'bundled' ? null : (
-                          <>
-                            {' · '}
-                            {appCopy.settings.agentClisSection.installedFromAFolder}
-                          </>
-                        )}
-                        {/* The version advisory: the newest the registry
-                        publishes. Nothing here for a CLI that is current or
-                        unknown. */}
-                        {behind ? (
-                          <>
-                            {' '}
-                            <MicroChip>
-                              {appCopy.settings.agentClisSection.updateAvailableChip(advisory.latestVersion)}
-                            </MicroChip>
-                          </>
-                        ) : null}
-                      </>
-                    )
-                  }
-                  // An install's progress, or why it failed, without opening the row.
-                  status={
-                    run ? (
-                      <CliInstallStatus cli={plugin.id} name={plugin.displayName} hostId={machine.id} offerSignIn />
-                    ) : null
-                  }
-                  expanded={selectedCliId === plugin.id}
-                  onExpandedChange={(next) => openRow(next ? plugin.id : null)}
-                  // Install is offered only on a definitive negative probe. A
-                  // CLI whose probe never completed may well be installed, so
-                  // offering to install it would be a fake affordance — those
-                  // rows say so on their state line and route to Re-check.
-                  actions={
-                    state.health === 'missing' ? (
-                      // The outline secondary, not the primary: nine accent
-                      // Installs down the bottom of the list pulled the eye to
-                      // exactly the rows the list recedes (owner, 2026-09-24).
-                      <CliInstallButton cli={plugin.id} name={plugin.displayName} hostId={machine.id} />
-                    ) : behind && !advisory.updateCommand?.manual ? (
-                      <span className="inline-flex items-center gap-1.5">
-                        {updateBadgeClis.has(plugin.id) ? (
-                          <Badge
-                            tone="accent"
-                            count={1}
-                            ariaLabel={appCopy.settings.agentClisSection.updateAvailable(
-                              plugin.displayName,
-                              advisory.latestVersion,
-                            )}
-                          />
-                        ) : null}
-                        {/* Outline too (2026-11-04): beside the count, an accent
-                            Update said "new" twice in the loudest colour on the
-                            page, once per outdated CLI. The count carries the
-                            news; "Update everything" above is the one press. */}
-                        <OutlineButton
-                          size="xs"
-                          disabled={updateRun?.running === true}
-                          onClick={() => {
-                            // Open, so what the command prints is on screen as
-                            // it runs, and a failure lands where it is seen.
-                            openRow(plugin.id)
-                            void runCliUpdate({
-                              cli: plugin.id,
-                              hostId: machine.id,
-                              ...(wsl ? { onSettled: onMachineReload } : {}),
-                            })
-                          }}
-                        >
-                          {updateRun?.running ? <Spinner className="icon-sm" /> : null}
-                          {appCopy.settings.agentClisSection.update}
-                        </OutlineButton>
-                      </span>
-                    ) : behind ? (
-                      // An update this app cannot run for this copy: the row
-                      // opens on the command to run instead.
-                      <OutlineButton size="xs" onClick={() => openRow(plugin.id)}>
-                        {appCopy.settings.agentClisSection.howToUpdate}
-                      </OutlineButton>
-                    ) : null
-                  }
-                >
-                  {/* The per-instance form, in place: which installer the row's
-                    Install uses, then how this CLI runs. */}
-                  {/* The update: what runs and how to run it yourself, the one
-                    line it is printing, and how it ended. */}
-                  {behind || updateRun ? (
-                    <CliUpdatePanel
-                      displayName={plugin.displayName}
-                      latestVersion={behind ? advisory.latestVersion : null}
-                      updateCommand={advisory?.updateCommand ?? null}
-                      run={updateRun}
-                      onUpdate={() =>
-                        void runCliUpdate({
-                          cli: plugin.id,
-                          hostId: machine.id,
-                          ...(wsl ? { onSettled: onMachineReload } : {}),
-                        })
-                      }
-                    />
-                  ) : null}
-                  {state.health === 'missing' && run?.status !== 'installing' ? (
-                    <CliInstallOptions
-                      cli={plugin.id}
-                      name={plugin.displayName}
-                      binary={plugin.binary}
-                      hostId={machine.id}
-                    />
-                  ) : null}
-
-                  <div className="mt-3 divide-y divide-[color:var(--border-subtle)]">
-                    {!wsl && plugin.modelSelection ? (
-                      <CliModelList
-                        cli={plugin.id}
-                        name={plugin.displayName}
-                        manifest={cliModelManifest.clis[plugin.id]}
-                        {...(state.installed && !advisory?.updateCommand?.manual
-                          ? {
-                              onUpdateCli: () => {
-                                void runCliUpdate({ cli: plugin.id, hostId: machine.id })
-                              },
-                              updateRunning: updateRun?.running === true,
-                            }
-                          : {})}
-                        declared={plugin.modelSelection}
-                        catalog={cliModelCatalog?.[plugin.id]}
-                        userModels={cliRuntimes?.[plugin.id]?.models}
-                        removedModels={cliRuntimes?.[plugin.id]?.removedModels}
-                        refreshing={modelRefresh.running[plugin.id] === true}
-                        outcome={modelRefresh.outcomes[plugin.id] ?? null}
-                        selectedModel={
-                          lastSelectedModel?.cli === plugin.id && lastSelectedModel.model
-                            ? lastSelectedModel.model
-                            : null
-                        }
-                        onRefresh={() => void refreshCliModels(plugin.id)}
-                        onEdit={(edit, retired) => {
-                          setCliRuntime(plugin.id, { models: edit.models, removedModels: edit.removedModels })
-                          // A removed id leaves every picker, so it must stop
-                          // being the remembered launch default too, or each
-                          // spawn surface that named it keeps passing
-                          // `--model <removed id>`. A chat already on it keeps
-                          // running: its picker shows the row as "Not listed".
-                          if (retired.length > 0) forgetCliModels(plugin.id, retired)
-                        }}
-                      />
-                    ) : null}
-                    <SettingsRow label={appCopy.settings.agentClisSection.commandOverride} htmlFor={commandFieldId}>
-                      <Input
-                        id={commandFieldId}
-                        // Per-plugin accessible name so screen readers don't announce an
-                        // identical "Command override" for every CLI.
-                        aria-label={
-                          wsl
-                            ? appCopy.settings.agentClisSection.commandOverrideOn(plugin.displayName, machine.label)
-                            : appCopy.settings.agentClisSection.commandOverride2(plugin.displayName)
-                        }
-                        value={command}
-                        onChange={(event) => {
-                          if (!wsl) {
-                            setCliRuntime(plugin.id, { command: event.target.value })
-                            return
-                          }
-                          const next = { ...ownSettings.cliCommands }
-                          if (event.target.value) next[plugin.id] = event.target.value
-                          else delete next[plugin.id]
-                          writeHostCommands(next)
-                        }}
-                        placeholder={plugin.binary}
-                        size="md"
-                        fullWidth={false}
-                        className={ROW_FIELD}
-                      />
-                    </SettingsRow>
-
-                    {!wsl && plugin.auth ? (
-                      <CliCredentialRow
-                        pluginId={plugin.id}
-                        displayName={plugin.displayName}
-                        label={plugin.auth.label}
-                      />
-                    ) : null}
-                  </div>
-                </ProviderRow>
-              )
-            })}
+            {(here.length > 0 ? here : notHere).map(renderRow)}
           </SettingCard>
+          {here.length > 0 && notHere.length > 0 ? (
+            <>
+              <SettingsSectionTitle className="pt-3">
+                {appCopy.settings.agentClisSection.notInstalled}
+              </SettingsSectionTitle>
+              <SettingCard as="ul" ariaLabel={appCopy.settings.agentClisSection.notInstalled}>
+                {notHere.map(renderRow)}
+              </SettingCard>
+            </>
+          ) : null}
         </section>
       )}
     </>
+  )
+}
+
+/**
+ * The command to run for a CLI, when it is not the usual one. It is saved when
+ * the field is left or Enter is pressed: saved on each letter, every half of a
+ * path was looked for, and the row said that the CLI had gone. What BuildDog
+ * found with it is said under the field.
+ */
+function CommandOverrideRow({
+  id,
+  label,
+  command,
+  binary,
+  found,
+  onSave,
+}: {
+  id: string
+  /** Names the CLI, so that a screen reader does not hear one label for every row. */
+  label: string
+  command: string
+  binary: string
+  found: 'checking' | 'missing' | { version: string | null } | null
+  onSave: (command: string) => void
+}): React.JSX.Element {
+  const words = appCopy.settings.agentClisSection
+  const [draft, setDraft] = useState(command)
+  const held = useRef(command)
+  useEffect(() => {
+    held.current = command
+    setDraft(command)
+  }, [command])
+  const save = () => {
+    const next = draft.trim()
+    if (next === held.current) return
+    held.current = next
+    onSave(next)
+  }
+  // Leaving Settings with Escape takes the field away without a blur.
+  const leaving = useRef(save)
+  leaving.current = save
+  useEffect(() => () => leaving.current(), [])
+  const help =
+    draft.trim() !== command
+      ? words.pressEnterToSave
+      : !command || !found
+        ? words.whatTheCommandIsFor(binary)
+        : found === 'checking'
+          ? words.lookingForTheCommand
+          : found === 'missing'
+            ? words.commandNotFound
+            : words.commandFound(found.version)
+  return (
+    <SettingsRow
+      label={words.commandOverride}
+      help={
+        command && found === 'missing' && draft.trim() === command ? (
+          <span role="alert" className="text-[color:var(--tone-error)]">
+            {help}
+          </span>
+        ) : (
+          help
+        )
+      }
+      htmlFor={id}
+    >
+      <Input
+        id={id}
+        aria-label={label}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (!isImeKey(event) && event.key === 'Enter') save()
+        }}
+        placeholder={binary}
+        spellCheck={false}
+        size="md"
+        fullWidth={false}
+        className={ROW_FIELD}
+      />
+    </SettingsRow>
   )
 }
 
@@ -698,128 +796,105 @@ export function AgentClisSection({
 // id: the same store, and the same calls, the chat Providers tab uses. Mirrors
 // its masked/save/remove pattern; the value is write-only and never read back.
 function CliCredentialRow({ pluginId, displayName, label }: { pluginId: string; displayName: string; label: string }) {
-  const [status, setStatus] = useState<ConversationSecretStatusResult | null>(null)
+  const words = appCopy.settings.agentClisSection
+  const readStatus = useCallback(
+    async () => orThrow(await windowChatServices().providers.secretStatus({ providerId: pluginId })),
+    [pluginId],
+  )
+  const { value: status, error, reading, retry, set: setStatus } = useRead<ConversationSecretStatusResult>(readStatus)
   const [draft, setDraft] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const action = useAction()
+  const saving = action.busy('save')
 
-  useEffect(() => {
-    let active = true
-    void windowChatServices()
-      .providers.secretStatus({ providerId: pluginId })
-      .then((result) => {
-        if (active) setStatus(result)
-      })
-    return () => {
-      active = false
-    }
-  }, [pluginId])
-
-  const configured = status?.ok === true && status.status.configured
-  const source = status?.ok === true ? status.status.source : 'none'
-  const persistence = status?.ok === true ? status.status.persistence : 'encrypted'
+  const known = status?.ok === true ? status.status : null
+  const configured = known?.configured === true
   // Environment-sourced keys are owned outside the app; don't offer Remove.
-  const canClear = configured && source !== 'environment'
+  const canClear = configured && known?.source !== 'environment'
   const inputId = `cli-credential-${pluginId}`
 
-  const save = async (): Promise<void> => {
+  const save = () => {
     const value = draft.trim()
-    if (!value || busy) return
-    setBusy(true)
-    setMessage(null)
-    const result = await windowChatServices().providers.setSecret({ providerId: pluginId, value })
-    setBusy(false)
-    if (result.ok) {
-      setStatus(result)
-      setDraft('')
-      setMessage(appCopy.settings.agentClisSection.aPIKeySaved)
-      noteCliKeyChanged()
-    } else {
-      setMessage(result.message)
-    }
+    if (!value) return
+    void action.run({
+      key: 'save',
+      failed: words.couldNotSaveTheKey(displayName),
+      act: () => windowChatServices().providers.setSecret({ providerId: pluginId, value }),
+      done: (answer) => {
+        setStatus(answer)
+        setDraft('')
+        noteCliKeyChanged()
+        reportDone(words.keySavedFor(displayName))
+      },
+    })
   }
 
-  const clear = async (): Promise<void> => {
-    if (busy) return
-    setBusy(true)
-    setMessage(null)
-    const result = await windowChatServices().providers.clearSecret({ providerId: pluginId })
-    setBusy(false)
-    if (result.ok) {
-      setStatus(result)
-      setMessage(appCopy.settings.agentClisSection.aPIKeyRemoved)
-      noteCliKeyChanged()
-    } else {
-      setMessage(result.message)
-    }
+  const clear = async () => {
+    const did = await confirmAction({
+      title: words.removeTheKey(displayName),
+      body: words.whatRemovingTheKeyDoes(displayName),
+      confirmLabel: words.remove,
+      pendingLabel: words.removing,
+      failed: words.couldNotRemoveTheKey(displayName),
+      act: async () => setStatus(orThrow(await windowChatServices().providers.clearSecret({ providerId: pluginId }))),
+    })
+    if (did) noteCliKeyChanged()
   }
 
+  if (!status && error) return <UnreadableRow label={label} error={error} reading={reading} onRetry={retry} />
   return (
-    <div className="px-3 py-2.5 first:pt-0 last:pb-0">
-      <div className="text-body font-medium text-[color:var(--text-strong)]">{label}</div>
-      <div className="mt-2 space-y-1.5">
-        {configured ? (
-          <div className="flex items-center gap-2">
-            {/* The saved key is shown as the field it will be edited in, read-only
-                — not as a div wearing a copy of the field's chrome. The value IS
-                the mask, so the accessible name says what the dots mean. */}
-            <Input
-              readOnly
-              value="••••••••••••"
-              aria-label={appCopy.settings.agentClisSection.aPIKeyIsSaved(displayName)}
-              size="md"
-              fullWidth={false}
-              className="min-w-0 flex-1 tracking-[0.3em] text-[color:var(--text-muted)]"
-            />
-            {canClear ? (
-              <GhostButton size="md" onClick={() => void clear()} disabled={busy} className="shrink-0">
-                {busy ? appCopy.settings.agentClisSection.removing : appCopy.settings.agentClisSection.remove}
-              </GhostButton>
-            ) : null}
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <label htmlFor={inputId} className="sr-only">
-              {displayName}
-              {appCopy.settings.agentClisSection.aPIKey}
-            </label>
-            <Input
-              id={inputId}
-              type="password"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (isImeKey(event)) return
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  void save()
-                }
-              }}
-              placeholder={appCopy.settings.agentClisSection.pasteAPIKey}
-              autoComplete="off"
-              disabled={busy}
-              size="md"
-              fullWidth={false}
-              className={`min-w-0 flex-1 ${MONO_FIELD}`}
-            />
-            <PrimaryButton size="md" onClick={() => void save()} disabled={busy || !draft.trim()} className="shrink-0">
-              {busy ? appCopy.settings.agentClisSection.saving : appCopy.settings.agentClisSection.save}
-            </PrimaryButton>
-          </div>
-        )}
-        {configured && source === 'environment' ? (
-          <p className="text-meta leading-5 text-[color:var(--text-subtle)]">
-            {appCopy.settings.agentClisSection.setByAnEnvironmentVariable}
-          </p>
-        ) : configured && persistence === 'session' ? (
-          <p className="text-meta leading-5 text-[color:var(--tone-warn)]">
-            {appCopy.settings.agentClisSection.keptUntilTheAppQuits}
-          </p>
-        ) : null}
-        <div aria-live="polite" className="text-meta leading-5 text-[color:var(--text-muted)] empty:hidden">
-          {message}
+    <SettingsRow
+      label={label}
+      htmlFor={configured ? undefined : inputId}
+      help={
+        configured && known?.source === 'environment' ? (
+          words.setByAnEnvironmentVariable
+        ) : configured && known?.persistence === 'session' ? (
+          <span className="text-[color:var(--tone-warn)]">{words.keptUntilTheAppQuits}</span>
+        ) : configured ? (
+          words.aKeyIsSaved
+        ) : undefined
+      }
+      stacked={!configured}
+    >
+      {configured ? (
+        canClear ? (
+          <GhostButton size="md" tone="danger" onClick={() => void clear()}>
+            {words.remove}
+          </GhostButton>
+        ) : null
+      ) : (
+        <div className="flex items-center gap-2">
+          <Input
+            id={inputId}
+            type="password"
+            aria-label={`${displayName}${words.aPIKey}`}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (isImeKey(event)) return
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                save()
+              }
+            }}
+            placeholder={words.pasteAPIKey}
+            autoComplete="off"
+            disabled={saving}
+            size="md"
+            fullWidth={false}
+            className={`min-w-0 flex-1 ${MONO_FIELD}`}
+          />
+          <PrimaryButton
+            size="md"
+            onClick={save}
+            busy={saving}
+            disabled={saving || !status || !draft.trim()}
+            className="shrink-0"
+          >
+            {saving ? words.saving : words.save}
+          </PrimaryButton>
         </div>
-      </div>
-    </div>
+      )}
+    </SettingsRow>
   )
 }

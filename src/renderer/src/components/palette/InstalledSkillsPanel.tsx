@@ -368,7 +368,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
               </p>
 
               <div className="flex gap-2">
-                <OutlineButton tone="danger" disabled={busy} busy={busy} onClick={() => void removeSkill(detail)}>
+                <OutlineButton tone="danger" busy={busy} onClick={() => void removeSkill(detail)}>
                   {appCopy.palette.installedSkillsPanel.moveToTrash}
                 </OutlineButton>
                 <GhostButton disabled={busy} onClick={() => setConfirmRemove(false)}>

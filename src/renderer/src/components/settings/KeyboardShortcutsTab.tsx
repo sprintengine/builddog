@@ -7,7 +7,7 @@
 // The view-model helpers below are pure and exported so the focused test can
 // cover search, conflict text, disable/reset, and recorder key parsing without
 // a DOM. The component wires them to the workspace store and the recorder.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import {
   collapseDuplicateKeybindings,
@@ -27,11 +27,22 @@ import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled
 import { foldForSearch, readSearch } from '../../../../shared/text-search'
 import type { KeybindingSettings } from '../../../../shared/workspace'
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle } from './SettingsAtoms'
-import { GhostButton, IconButton, InboxSearchInput, KbdChord, StatusDot, Tooltip } from '../ui'
+import {
+  ComposerPlusGlyph,
+  GhostButton,
+  IconButton,
+  InboxSearchInput,
+  KbdChord,
+  OutlineButton,
+  StatusDot,
+  Tooltip,
+} from '../ui'
 import { ResetIcon } from '../AppIcons'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { defaultKeybindingsHere } from '../../commands/browserKeymap'
 import { copy } from '../../../../shared/copy'
+
+const words = copy.settings.keyboardShortcutsTab
 
 // --- View model (pure, exported for tests) ---------------------------------
 
@@ -53,13 +64,13 @@ export type ShortcutRow = {
 }
 
 const CATEGORY_LABELS: Record<CommandCategory, string> = {
-  settings: copy.settings.keyboardShortcutsTab.settings,
-  command_palette: copy.settings.keyboardShortcutsTab.commandPalette,
-  workspace: copy.settings.keyboardShortcutsTab.workspace,
-  panel: copy.settings.keyboardShortcutsTab.panels,
-  git: copy.settings.keyboardShortcutsTab.git,
-  terminal: copy.settings.keyboardShortcutsTab.terminal,
-  diagnostics: copy.settings.keyboardShortcutsTab.diagnostics,
+  settings: words.settings,
+  command_palette: words.commandPalette,
+  workspace: words.workspace,
+  panel: words.panels,
+  git: words.git,
+  terminal: words.terminal,
+  diagnostics: words.diagnostics,
 }
 
 // Module command categories are already display labels, so they pass through.
@@ -114,11 +125,7 @@ export function conflictMessage(conflicts: readonly KeybindingConflict[]): strin
   const blocking = conflicts.find((conflict) => conflict.severity === 'blocking')
   const primary = blocking ?? conflicts[0]
   const extra = conflicts.length - 1
-  return copy.settings.keyboardShortcutsTab.conflictsWith(
-    primary.severity === 'blocking',
-    primary.conflictingCommandTitle,
-    extra,
-  )
+  return words.conflictsWith(primary.severity === 'blocking', primary.conflictingCommandTitle, extra)
 }
 
 export function conflictTone(conflicts: readonly KeybindingConflict[]): 'error' | 'warn' | null {
@@ -207,6 +214,26 @@ function resolvePlatform(): KeybindingPlatform {
   return 'linux'
 }
 
+/** What is being recorded: a new key in place of the one at `index`, or one more when it is past the last. */
+export type Recording = { commandId: string; index: number }
+
+/** The command's keys with the pressed one put where it was recorded; its other keys stay. */
+export function withRecordedChord(row: ShortcutRow, index: number, chord: string): string[] {
+  const next = [...row.effective]
+  next[Math.min(index, next.length)] = chord
+  return collapseDuplicateKeybindings(next)
+}
+
+/** The commands that would answer to `chord` in the same place as `row`, so one of them would never run. */
+export function commandsHolding(row: ShortcutRow, chord: string, rows: readonly ShortcutRow[]): ShortcutRow[] {
+  const held = new Set(
+    findKeybindingConflicts({ ...toCandidate(row), keybindings: [chord] }, rows.map(toCandidate))
+      .filter((conflict) => conflict.severity === 'blocking')
+      .map((conflict) => conflict.conflictingCommandId),
+  )
+  return rows.filter((other) => held.has(other.id))
+}
+
 // --- Component -------------------------------------------------------------
 
 export function KeyboardShortcutsTab() {
@@ -220,7 +247,9 @@ export function KeyboardShortcutsTab() {
 
   const platform = useMemo(resolvePlatform, [])
   const [query, setQuery] = useState('')
-  const [recordingId, setRecordingId] = useState<string | null>(null)
+  const [recording, setRecording] = useState<Recording | null>(null)
+  // A pressed key that another command holds waits here for an answer.
+  const [taken, setTaken] = useState<(Recording & { chord: string; by: ShortcutRow[] }) | null>(null)
 
   const keybindings = useMemo<KeybindingSettings>(() => ({ overrides, disabled }), [overrides, disabled])
   // Shell commands plus the commands of currently enabled modules. Disabling a
@@ -242,20 +271,43 @@ export function KeyboardShortcutsTab() {
   const groups = useMemo(() => groupRows(visibleRows), [visibleRows])
   const customizedCount = useMemo(() => rows.filter((row) => row.customized).length, [rows])
 
-  const handleCapture = useCallback(
-    (commandId: string, chord: string) => {
-      setCommandKeybindings(commandId, [chord])
-      setCommandKeybindingDisabled(commandId, false)
-      setRecordingId(null)
+  const setKeys = useCallback(
+    (commandId: string, chords: string[]) => {
+      if (chords.length > 0) setCommandKeybindings(commandId, chords)
+      setCommandKeybindingDisabled(commandId, chords.length === 0)
     },
     [setCommandKeybindings, setCommandKeybindingDisabled],
   )
 
+  const startRecording = (commandId: string, index: number) => {
+    setTaken(null)
+    setRecording({ commandId, index })
+  }
+
+  const handleCapture = (row: ShortcutRow, index: number, chord: string) => {
+    setRecording(null)
+    const by = commandsHolding(row, chord, rows)
+    if (by.length > 0) setTaken({ commandId: row.id, index, chord, by })
+    else setKeys(row.id, withRecordedChord(row, index, chord))
+  }
+
+  // The other commands keep any further keys they have, and lose only this one.
+  const takeOver = (row: ShortcutRow) => {
+    if (!taken) return
+    for (const other of taken.by)
+      setKeys(
+        other.id,
+        other.effective.filter((chord) => chord !== taken.chord),
+      )
+    setKeys(row.id, withRecordedChord(row, taken.index, taken.chord))
+    setTaken(null)
+  }
+
   const handleResetAll = useCallback(async () => {
     const confirmed = await dialog.confirm({
-      title: copy.settings.keyboardShortcutsTab.resetAllShortcuts,
-      body: copy.settings.keyboardShortcutsTab.allShortcutsReturnToTheir,
-      confirmLabel: copy.settings.keyboardShortcutsTab.resetAll,
+      title: words.resetAllShortcuts,
+      body: words.allShortcutsReturnToTheir,
+      confirmLabel: words.resetAll,
       tone: 'danger',
     })
     if (confirmed) resetAllKeybindings()
@@ -263,7 +315,7 @@ export function KeyboardShortcutsTab() {
 
   return (
     <div role="tabpanel" id="settings-panel-shortcuts" aria-labelledby="settings-tab-shortcuts" className="space-y-4">
-      <SettingsPageHeader title={copy.settings.keyboardShortcutsTab.shortcuts} />
+      <SettingsPageHeader title={words.shortcuts} />
       {/* The list's controls, over the list that they filter (owner,
           2026-12-17: a page's controls sit in the page, not in the bar): the
           search field, the count, and the reset as a glyph that names how many
@@ -273,25 +325,17 @@ export function KeyboardShortcutsTab() {
           <InboxSearchInput
             value={query}
             onChange={setQuery}
-            ariaLabel={copy.settings.keyboardShortcutsTab.searchShortcutsByCommandCategory}
-            placeholder={copy.settings.keyboardShortcutsTab.search}
+            ariaLabel={words.searchShortcutsByCommandCategory}
+            placeholder={words.search}
           />
         </div>
-        <span className="ml-1 text-meta text-[color:var(--text-subtle)]">
-          {copy.settings.keyboardShortcutsTab.bindingCount(rows.length)}
-        </span>
+        <span className="ml-1 text-meta text-[color:var(--text-subtle)]">{words.bindingCount(rows.length)}</span>
         <div className="ml-auto">
-          <Tooltip
-            content={
-              customizedCount > 0
-                ? copy.settings.keyboardShortcutsTab.resetAllChanged(customizedCount)
-                : copy.settings.keyboardShortcutsTab.nothingToReset
-            }
-          >
+          <Tooltip content={customizedCount > 0 ? words.resetAllChanged(customizedCount) : words.nothingToReset}>
             <IconButton
               onClick={handleResetAll}
               disabled={customizedCount === 0}
-              aria-label={copy.settings.keyboardShortcutsTab.resetAllKeyboardShortcutsTo}
+              aria-label={words.resetAllKeyboardShortcutsTo}
             >
               <ResetIcon className="icon-sm" />
             </IconButton>
@@ -301,8 +345,7 @@ export function KeyboardShortcutsTab() {
 
       {groups.length === 0 ? (
         <p className="px-1 py-6 text-center text-body text-[color:var(--text-muted)]">
-          {copy.settings.keyboardShortcutsTab.noCommandsMatch}
-          {query.trim()}”.
+          {words.noShortcutsMatch(query.trim())}
         </p>
       ) : (
         <div className="flex flex-col">
@@ -323,17 +366,22 @@ export function KeyboardShortcutsTab() {
                     row={row}
                     platform={platform}
                     conflicts={conflicts.get(row.id) ?? []}
-                    recording={recordingId === row.id}
-                    onStartRecording={() => setRecordingId(row.id)}
-                    onCancelRecording={() => setRecordingId((current) => (current === row.id ? null : current))}
-                    onCapture={(chord) => handleCapture(row.id, chord)}
+                    recording={recording?.commandId === row.id ? recording.index : null}
+                    taken={taken?.commandId === row.id ? taken : null}
+                    onStartRecording={(at) => startRecording(row.id, at)}
+                    onCancelRecording={() =>
+                      setRecording((current) => (current?.commandId === row.id ? null : current))
+                    }
+                    onCapture={(at, chord) => handleCapture(row, at, chord)}
+                    onTakeOver={() => takeOver(row)}
+                    onLeaveTaken={() => setTaken(null)}
                     onRemove={() => {
                       setCommandKeybindingDisabled(row.id, true)
-                      setRecordingId((current) => (current === row.id ? null : current))
+                      setTaken(null)
                     }}
                     onReset={() => {
                       resetCommandKeybindings(row.id)
-                      setRecordingId((current) => (current === row.id ? null : current))
+                      setTaken(null)
                     }}
                   />
                 ))}
@@ -351,19 +399,26 @@ function ShortcutRowView({
   platform,
   conflicts,
   recording,
+  taken,
   onStartRecording,
   onCancelRecording,
   onCapture,
+  onTakeOver,
+  onLeaveTaken,
   onRemove,
   onReset,
 }: {
   row: ShortcutRow
   platform: KeybindingPlatform
   conflicts: readonly KeybindingConflict[]
-  recording: boolean
-  onStartRecording: () => void
+  /** Which of the row's keys is being recorded; past the last is one more. */
+  recording: number | null
+  taken: { chord: string; by: readonly ShortcutRow[] } | null
+  onStartRecording: (index: number) => void
   onCancelRecording: () => void
-  onCapture: (chord: string) => void
+  onCapture: (index: number, chord: string) => void
+  onTakeOver: () => void
+  onLeaveTaken: () => void
   onRemove: () => void
   onReset: () => void
 }) {
@@ -371,100 +426,121 @@ function ShortcutRowView({
   const message = conflictMessage(conflicts)
   const hasBinding = row.effective.length > 0
   const defaultRendered = row.defaults.map((chord) => renderKeybinding(chord, platform)).join(' or ')
+  // One cell for each key, and one more for a key being added or a command that has none.
+  const cells: (string | null)[] =
+    recording === row.effective.length || !hasBinding ? [...row.effective, null] : [...row.effective]
 
   return (
-    <li className="group flex items-center gap-3 px-3 py-2">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="truncate text-body text-[color:var(--text-strong)]">{row.title}</span>
-        {tone && message ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5">
-            <StatusDot tone={tone} label={message} />
-            <span
-              className={`whitespace-nowrap text-meta ${tone === 'error' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--tone-warn)]'}`}
-            >
-              {message}
-            </span>
-          </span>
-        ) : null}
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1.5">
-        <KeybindingCell
-          row={row}
-          platform={platform}
-          recording={recording}
-          onStartRecording={onStartRecording}
-          onCancelRecording={onCancelRecording}
-          onCapture={onCapture}
-        />
-        <span className="flex w-[52px] items-center justify-end gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-          {row.customized ? (
-            <Tooltip
-              content={
-                defaultRendered
-                  ? copy.settings.keyboardShortcutsTab.resetTo(defaultRendered)
-                  : copy.settings.keyboardShortcutsTab.resetToDefault
-              }
-            >
-              <IconButton
-                onClick={onReset}
-                aria-label={copy.settings.keyboardShortcutsTab.resetTheShortcutToDefault(row.title)}
+    <li className="group px-3 py-2">
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="truncate text-body text-[color:var(--text-strong)]">{row.title}</span>
+          {tone && message ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5">
+              <StatusDot tone={tone} label={message} />
+              <span
+                className={`whitespace-nowrap text-meta ${tone === 'error' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--tone-warn)]'}`}
               >
+                {message}
+              </span>
+            </span>
+          ) : null}
+        </div>
+
+        {/* The glyphs sit inside of the keys, so the keys keep one right edge
+            down the list whether or not a row shows any. */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {hasBinding ? (
+            <span className="flex items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+              <Tooltip content={words.removeShortcut}>
+                <IconButton onClick={onRemove} aria-label={words.removeTheShortcut(row.title)}>
+                  <RemoveIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip content={words.addAnother}>
+                <IconButton
+                  onClick={() => onStartRecording(row.effective.length)}
+                  aria-label={words.addAnotherFor(row.title)}
+                >
+                  <ComposerPlusGlyph className="icon-sm" />
+                </IconButton>
+              </Tooltip>
+            </span>
+          ) : null}
+          {row.customized ? (
+            <Tooltip content={defaultRendered ? words.resetTo(defaultRendered) : words.resetToDefault}>
+              <IconButton onClick={onReset} aria-label={words.resetTheShortcutToDefault(row.title)}>
                 <ResetIcon className="icon-sm" />
               </IconButton>
             </Tooltip>
           ) : null}
-          {hasBinding ? (
-            <Tooltip content={copy.settings.keyboardShortcutsTab.removeShortcut}>
-              <IconButton
-                onClick={onRemove}
-                aria-label={copy.settings.keyboardShortcutsTab.removeTheShortcut(row.title)}
-              >
-                <RemoveIcon />
-              </IconButton>
-            </Tooltip>
-          ) : null}
-        </span>
+          <span className="inline-flex flex-wrap items-center justify-end gap-1">
+            {cells.map((chord, index) => (
+              <React.Fragment key={chord ?? 'new'}>
+                {index > 0 ? <span className="text-meta text-[color:var(--text-subtle)]">{words.or}</span> : null}
+                <KeybindingCell
+                  title={row.title}
+                  chord={chord}
+                  only={row.effective.length <= 1}
+                  platform={platform}
+                  recording={recording === index}
+                  onStartRecording={() => onStartRecording(index)}
+                  onCancelRecording={onCancelRecording}
+                  onCapture={(pressed) => onCapture(index, pressed)}
+                />
+              </React.Fragment>
+            ))}
+          </span>
+        </div>
       </div>
+      {taken ? (
+        <div role="alert" className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
+          <span className="text-meta text-[color:var(--text-default)]">
+            {words.usedBy(
+              renderKeybinding(taken.chord, platform),
+              taken.by.map((other) => other.title),
+            )}
+          </span>
+          <GhostButton size="sm" onClick={onLeaveTaken}>
+            {copy.actions.cancel}
+          </GhostButton>
+          <OutlineButton size="sm" onClick={onTakeOver} autoFocus>
+            {words.replace}
+          </OutlineButton>
+        </div>
+      ) : null}
     </li>
   )
 }
 
-function ChordList({ chords, platform }: { chords: readonly string[]; platform: KeybindingPlatform }) {
-  return (
-    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-      {chords.map((chord, index) => (
-        <React.Fragment key={chord}>
-          {index > 0 ? (
-            <span className="text-meta text-[color:var(--text-subtle)]">{copy.settings.keyboardShortcutsTab.or}</span>
-          ) : null}
-          <KbdChord chord={chord} platform={platform} />
-        </React.Fragment>
-      ))}
-    </span>
-  )
-}
-
-// The keybinding cell is the edit affordance: click to record, Escape to cancel.
-// At rest it shows the effective chord(s), or a muted "Add shortcut" prompt when
-// the command has none (default removed or never bound).
+// One key of a command is the edit affordance: click to record, Escape to cancel.
+// With no key it is a muted "Add shortcut" (default removed or never bound).
 function KeybindingCell({
-  row,
+  title,
+  chord,
+  only,
   platform,
   recording,
   onStartRecording,
   onCancelRecording,
   onCapture,
 }: {
-  row: ShortcutRow
+  title: string
+  chord: string | null
+  /** The command's one key, which needs no naming beside the command's title. */
+  only: boolean
   platform: KeybindingPlatform
   recording: boolean
   onStartRecording: () => void
   onCancelRecording: () => void
   onCapture: (chord: string) => void
 }) {
-  const liveId = useRef(`shortcut-recorder-${row.id}`).current
-  const hasBinding = row.effective.length > 0
+  const liveId = useId()
+  const button = useRef<HTMLButtonElement>(null)
+  // "Add another" is pressed on a glyph, so the cell it opens takes the keys itself.
+  useEffect(() => {
+    if (recording) button.current?.focus()
+  }, [recording])
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -482,8 +558,8 @@ function KeybindingCell({
         onCancelRecording()
         return
       }
-      const chord = eventToChordString(event, platform)
-      if (chord) onCapture(chord)
+      const pressed = eventToChordString(event, platform)
+      if (pressed) onCapture(pressed)
     },
     [recording, platform, onCancelRecording, onCapture],
   )
@@ -494,37 +570,39 @@ function KeybindingCell({
           borderless state that takes the accent — as a tint, for the moment it
           lasts. `end`, because the chord is right-aligned under its column. */}
       <GhostButton
+        ref={button}
         size="sm"
         align="end"
         armed={recording}
+        // The window's own shortcuts let go of the keys meanwhile (keyTargetGate.ts).
+        data-records-keys={recording ? '' : undefined}
         aria-pressed={recording}
         aria-describedby={recording ? liveId : undefined}
         aria-label={
           recording
-            ? copy.settings.keyboardShortcutsTab.recordingShortcutEscapeToCancel(row.title)
-            : hasBinding
-              ? copy.settings.keyboardShortcutsTab.changeTheShortcut(row.title)
-              : copy.settings.keyboardShortcutsTab.addAShortcutFor(row.title)
+            ? words.recordingShortcutEscapeToCancel(title)
+            : !chord
+              ? words.addAShortcutFor(title)
+              : only
+                ? words.changeTheShortcut(title)
+                : words.changeOneShortcut(renderKeybinding(chord, platform), title)
         }
         onClick={() => (recording ? onCancelRecording() : onStartRecording())}
         onKeyDown={handleKeyDown}
         onBlur={() => recording && onCancelRecording()}
-        className="min-w-[72px]"
       >
         {recording ? (
-          <span className="text-body font-medium text-[color:var(--accent-primary)]">
-            {copy.settings.keyboardShortcutsTab.pressKeys}
-          </span>
-        ) : hasBinding ? (
-          <ChordList chords={row.effective} platform={platform} />
+          <span className="text-body font-medium text-[color:var(--accent-primary)]">{words.pressKeys}</span>
+        ) : chord ? (
+          <KbdChord chord={chord} platform={platform} />
         ) : (
           <span className="text-body text-[color:var(--text-subtle)] group-hover:text-[color:var(--text-muted)]">
-            {copy.settings.keyboardShortcutsTab.addShortcut}
+            {words.addShortcut}
           </span>
         )}
       </GhostButton>
       <span id={liveId} role="status" aria-live="polite" className="sr-only">
-        {recording ? copy.settings.keyboardShortcutsTab.recordingAShortcutForPress(row.title) : ''}
+        {recording ? words.recordingAShortcutForPress(title) : ''}
       </span>
     </>
   )

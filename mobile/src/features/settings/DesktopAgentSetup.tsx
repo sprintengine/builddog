@@ -34,7 +34,7 @@ export function DesktopAgentSetup({ session }: { session: MobileSession }) {
     setAnswer({ ...answer, setup });
     void chooseDesktopAgentSetup(target, setup).then((chosen) => {
       setSaving(null);
-      if (!chosen.ok) setNotice(copy.settings.agentSetupChoice.couldNotChoose(chosen.message ?? ""));
+      if (!chosen.ok) setNotice(copy.settings.agentSetupChoice.couldNotChooseWhy(chosen.message ?? ""));
       void read();
     });
   };

@@ -59,6 +59,8 @@ import {
 import { publishSurfaceView } from '../../surfaceView'
 import { agentSetupApi } from '../../../../studio/agentSetup'
 import { agentSkillsApi } from '../../../../studio/agentSkills'
+import { plainReason } from '../../../../utils/reportFailure'
+import { extensionsFailed } from '../../../extensions/extensionsFailed'
 
 export default function ExtensionsGlobalSurface(): JSX.Element {
   const activeWorkspaceRoot = useWorkspaceStore((s) => selectActiveWorkspace(s)?.folderPath ?? null)
@@ -244,7 +246,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
         setTabId(id)
         return
       }
-      setAddError(result.message)
+      setAddError(plainReason(extensionsFailed.couldNotAddPlugin, result.message))
       return
     }
     openAddedSource(result.source, result.scan)

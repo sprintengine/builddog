@@ -3,8 +3,8 @@ import { copy as appCopy } from '../../../../shared/copy'
 
 // The permission vocabulary a person actually chooses from, DOM-free.
 //
-// One list, in `TAILNET_SCOPES` order, with a title in the reader's language, the
-// identifier in the system's, and one line of consequence. It lives apart from
+// One list, in `TAILNET_SCOPES` order, with a title in the reader's language and
+// one line of consequence. It lives apart from
 // the component because THREE surfaces ask the same question — the Pair a device
 // modal, the inbound pair-request card, and the machine row's Grant — and a
 // second spelling of "what does Standard mean" is how a scope goes missing from
@@ -17,7 +17,6 @@ import { copy as appCopy } from '../../../../shared/copy'
 // Each row says exactly what its scope grants and nothing it does not.
 
 export type ScopeRow = {
-  /** Shown beside the title too: the same fact in the system's vocabulary. */
   scope: TailnetScope
   /** The name in the reader's language. */
   title: string
@@ -60,6 +59,11 @@ export const SCOPE_ROWS: readonly ScopeRow[] = [
     description: appCopy.remote.scopePickerModel.runCommandsAndChangeFiles,
   },
 ]
+
+/** A scope in the reader's language, for a list that shows what is held. */
+export function scopeTitle(scope: TailnetScope): string {
+  return SCOPE_ROWS.find((row) => row.scope === scope)?.title ?? scope
+}
 
 export type ScopePreset = 'read-only' | 'standard'
 

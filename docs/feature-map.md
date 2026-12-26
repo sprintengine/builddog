@@ -2077,6 +2077,17 @@ Tests: `packages/conversation-timeline/test/dogMood.test.ts`,
 after a restart): `src/main/main-window-placement.ts`, which keeps the placement in a small file in the profile because
 the window is created before the workspace's state is loaded. Tests: `src/main/main-window-placement.test.ts`.
 
+**How Settings acts and answers** (every control that changes something, and every state that is read): a press is busy
+until its answer, and a failure says why and puts the old value back (`src/renderer/src/components/actions/useAction.ts`);
+what cannot be taken back asks first and runs inside the question
+(`src/renderer/src/components/actions/confirmAction.tsx`, and `confirmRevoke.ts` beside it for access); a state that
+could not be read keeps its row with Try again (`src/renderer/src/components/actions/useRead.ts`, `StateRows.tsx`).
+Raw errors become plain words in `src/renderer/src/utils/plainError.ts`, said by
+`src/renderer/src/utils/reportFailure.ts`, with the raw ones in the log. Dates and times are written by
+`src/renderer/src/utils/clockFormat.ts`, on the clock that Appearance chooses (`scripts/lint-clock-format.mjs`). Search
+over the pages is `src/renderer/src/components/settings/settingsSearch.ts`. Tests: beside each file, and
+`src/renderer/src/components/settings/SettingsPage.test.tsx`.
+
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ Advanced runs it again): a layer
 over the main window, which main sets to a smaller size while it shows
 (`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is
@@ -2125,7 +2136,10 @@ logic in `src/renderer/src/components/setup/cloneRepositories.ts`. A row for Git
 Forgejo and Codeberg (`tea`) reads the Version control probe, installs the tool (`versionControl.install`,
 `src/main/forge-cli-install.ts`: Homebrew where it is, else GitHub's checksummed release of `gh` in the app's own
 tool folder) and signs in through the browser (`providers.signIn*`, the flows in
-`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The repositories come a page at a
+`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The checking, installing and
+signing in are held by the window in `src/renderer/src/components/settings/useForgeTools.ts`, which Settings ▸ Git and
+issues draws as well (`src/renderer/src/components/settings/ForgeToolRow.tsx`; test:
+`src/renderer/src/components/settings/ForgeTools.test.tsx`). The repositories come a page at a
 time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), and the ticked ones are cloned with
 `github.clone` and handed to the projects step as `clonedProjects`. The window's calls are
 `src/renderer/src/studio/forgeSetup.ts`. Tests: `src/renderer/src/components/setup/cloneRepositories.test.ts`,

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React from 'react'
 import type { AppUpdateCheckResult, AppUpdateTrack } from '../../../../shared/electron-api'
 import { SegmentedControl } from '../ui'
+import { useMainOwnedSetting } from './MainOwnedSettingToggle'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
@@ -18,56 +19,38 @@ const UPDATE_CHANNEL_HELP: Record<AppUpdateTrack, string | undefined> = {
 
 const HELP_ID = 'settings-update-channel-help'
 
+const readChannel = async (): Promise<AppUpdateTrack> => (await window.api.updateGetChannel()).channel
+
 export function UpdateChannelSettings({ onResult }: { onResult: (result: AppUpdateCheckResult) => void }) {
-  const [channel, setChannel] = useState<AppUpdateTrack | null>(null)
-  const [pending, setPending] = useState(false)
+  const label = copy.settings.updateChannelSettings.updateChannel
+  const {
+    value: channel,
+    pending,
+    change,
+    unreadable,
+  } = useMainOwnedSetting<AppUpdateTrack>(label, readChannel, async (next) => {
+    onResult(await window.api.updateSetChannel(next))
+    return next
+  })
 
-  useEffect(() => {
-    let cancelled = false
-    void window.api
-      .updateGetChannel()
-      .then((setting) => {
-        if (!cancelled) setChannel(setting.channel)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const choose = useCallback(
-    async (next: AppUpdateTrack) => {
-      if (next === channel || pending) return
-      const previous = channel
-      setChannel(next)
-      setPending(true)
-      try {
-        onResult(await window.api.updateSetChannel(next))
-      } catch {
-        setChannel(previous)
-      } finally {
-        setPending(false)
-      }
-    },
-    [channel, onResult, pending],
-  )
-
-  if (!channel) return null
+  if (!channel) return unreadable
   return (
     <SettingsRow
-      label={copy.settings.updateChannelSettings.updateChannel}
+      label={label}
       help={UPDATE_CHANNEL_HELP[channel]}
       helpId={UPDATE_CHANNEL_HELP[channel] ? HELP_ID : undefined}
     >
       <SegmentedControl<AppUpdateTrack>
-        ariaLabel={copy.settings.updateChannelSettings.updateChannel}
+        ariaLabel={label}
         ariaDescribedBy={UPDATE_CHANNEL_HELP[channel] ? HELP_ID : undefined}
         items={[
           { value: 'stable', label: copy.settings.updateChannelSettings.stable, disabled: pending },
           { value: 'nightly', label: copy.settings.updateChannelSettings.nightly, disabled: pending },
         ]}
         value={channel}
-        onChange={(next) => void choose(next)}
+        onChange={(next) => {
+          if (next !== channel) change(next)
+        }}
       />
     </SettingsRow>
   )

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 
+import { MACOS_NOTIFICATION_SETTINGS_URL, WINDOWS_NOTIFICATION_SETTINGS_URL } from '../../shared/agent-notifications'
 import { safeExternalUrl, safeWindowExternalUrl } from './external-url'
 import { test } from 'vitest'
 
@@ -55,4 +56,12 @@ test('a window may open System Settings on Files and Folders, on macOS, and noth
 test('a browser tab opened in the system browser still refuses the settings link', () => {
   const settings = 'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'
   assert.equal(safeExternalUrl(settings).ok, false)
+})
+
+test('a window may open each system’s own notifications page, and only on that system', () => {
+  assert.equal(safeWindowExternalUrl(MACOS_NOTIFICATION_SETTINGS_URL, 'darwin').ok, true)
+  assert.equal(safeWindowExternalUrl(MACOS_NOTIFICATION_SETTINGS_URL, 'win32').ok, false)
+  assert.equal(safeWindowExternalUrl(WINDOWS_NOTIFICATION_SETTINGS_URL, 'win32').ok, true)
+  assert.equal(safeWindowExternalUrl(WINDOWS_NOTIFICATION_SETTINGS_URL, 'darwin').ok, false)
+  assert.equal(safeWindowExternalUrl('ms-settings:privacy', 'win32').ok, false)
 })

@@ -16,7 +16,7 @@ import type { UsageLimitResumeNotice } from '../../../../../shared/usage-limit-r
 import { formatUsageResetIn, usageProviderLabel, type UsageLimitProvider } from '../../../../../shared/usage-limits'
 import { GhostButton, LinkButton } from '../../ui'
 import { ComposerTrayRow } from './composerTray'
-import { formatTimeOfDay } from '../../../utils/clockFormat'
+import { formatDay, formatTimeOfDay } from '../../../utils/clockFormat'
 import { copy } from '../../../../../shared/copy'
 
 const words = copy.panels.agentChat.usageLimitResume
@@ -27,8 +27,8 @@ export function formatResumeClock(at: number, now: number): string {
   const date = new Date(at)
   const time = formatTimeOfDay(date)
   if (date.toDateString() === new Date(now).toDateString()) return time
-  if (at - now < 6 * DAY_MS) return `${date.toLocaleDateString([], { weekday: 'short' })} ${time}`
-  return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`
+  if (at - now < 6 * DAY_MS) return `${formatDay(date, { weekday: 'short' })} ${time}`
+  return `${formatDay(date, { day: 'numeric', month: 'short' })}, ${time}`
 }
 
 /** The notice in words: "Claude's session limit is used up. It resets at 23:40 (in 2h 13m)." */

@@ -1,4 +1,5 @@
 import { useNotificationStore } from '../store/notificationStore'
+import { markLogEntryTold } from './logEntries'
 import type { DiagnosticLogEntry, DiagnosticLogInput } from '../../../shared/workspace'
 
 const DIAGNOSTIC_LOG_TIMEOUT_MS = 2000
@@ -51,7 +52,11 @@ function withDiagnosticTimeout(
   })
 }
 
-export async function publishDiagnostic(input: DiagnosticLogInput): Promise<DiagnosticLogEntry> {
+/** `told`: the caller shows this failure itself, so filing it raises no toast. */
+export async function publishDiagnostic(
+  input: DiagnosticLogInput,
+  options: { told?: boolean } = {},
+): Promise<DiagnosticLogEntry> {
   // Suppress a rapid-fire duplicate before it reaches disk or the toast store.
   // The first occurrence always goes through; identical repeats inside the window
   // are dropped so a stuck loop surfaces one notification, not a flood.
@@ -67,6 +72,7 @@ export async function publishDiagnostic(input: DiagnosticLogInput): Promise<Diag
     entry = fallbackEntry(input)
   }
 
+  if (options.told) markLogEntryTold(entry.id)
   useNotificationStore.getState().addNotification(entry)
   return entry
 }

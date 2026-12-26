@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import type { AgentSetupImportRuntime, AgentSetupMode } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
-import { showToast } from '../../store/toastStore'
 import { readAgentSetupImportOffer } from '../../studio/agentSetupImport'
 import { holdAgentSetup, type AgentSetupView, type HeldAgentSetup } from '../../studio/agentSetupMode'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
+import { reportFailure } from '../../utils/reportFailure'
 import { CardButton } from '../ui'
 import { AgentSetupImportRows } from './AgentSetupImportRows'
+import { SettingsSectionTitle } from './SettingsAtoms'
 
 // The choice between BuildDog's own setup for the agents on a machine and the
 // person's existing global setup, as two tiles side by side. Settings ▸ Agents
@@ -79,8 +79,7 @@ export function AgentSetupChoice({
     setView({ ...view, setup })
     held.current?.choose(setup).catch((error: unknown) => {
       setView(before)
-      const why = errorMessage(error)
-      showToast({ tone: 'error', title: copy.settings.agentSetupChoice.couldNotChoose(why) })
+      reportFailure(copy.settings.agentSetupChoice.couldNotChoose, error, () => choose(setup))
     })
   }
 
@@ -100,7 +99,9 @@ export function AgentSetupChoice({
   }
 
   return (
-    <>
+    // In a machine's own row the row is the heading.
+    <div className="space-y-2">
+      {route === null ? <SettingsSectionTitle>{copy.settings.agentSetupChoice.heading}</SettingsSectionTitle> : null}
       <div role="radiogroup" aria-label={copy.settings.agentSetupChoice.whichSetup} className="grid grid-cols-2 gap-3">
         {CHOICES.map((choice, index) => {
           const chosen = view.setup === choice.setup
@@ -129,6 +130,6 @@ export function AgentSetupChoice({
       {view.setup === 'builddog' && importRows ? (
         <AgentSetupImportRows runtimes={importRows} onAnswered={() => setImportRows(null)} />
       ) : null}
-    </>
+    </div>
   )
 }

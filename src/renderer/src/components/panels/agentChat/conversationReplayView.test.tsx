@@ -104,6 +104,7 @@ async function mountReplay(events: ConversationEvent[] = EVENTS) {
         assistantName: 'Claude',
         cli: null,
         onLeave: () => undefined,
+        onRetry: () => undefined,
       }),
     ),
   )
