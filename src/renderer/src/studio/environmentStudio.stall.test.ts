@@ -117,3 +117,26 @@ test('a web tab watches its line as closely, and a desktop window’s own Studio
     assert.equal(own.state, anotherMachine ? 'reconnecting' : 'open')
   }
 })
+
+test('offline, a machine across the network waits for it, and one on this computer is reached all the same', async () => {
+  vi.stubGlobal('navigator', { onLine: false })
+  const relay = 'relay:c1.0b9f6d0e-3c1a-4a52-9d55-0c2f7a1b9e10'
+  for (const [route, waits] of [
+    ['tailnet:c1', true],
+    [relay, true],
+    ['wsl:Ubuntu', false],
+    ['ssh:build-box', false],
+  ] as const) {
+    fakeClock()
+    const { api, drop, line } = machine()
+    const held = await opened(holdEnvironmentStudio({ route, name: 'build-box' }, { api }).client)
+    drop()
+    await turns(() => held.state !== 'open', 'the drop')
+    vi.advanceTimersByTime(1_000)
+    if (waits) {
+      assert.equal(held.state, 'parked', route)
+      assert.equal(line.dials, 1)
+    } else await turns(() => held.state === 'open' && line.dials === 2, `the way back to ${route}`)
+    vi.useRealTimers()
+  }
+})

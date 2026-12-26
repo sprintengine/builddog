@@ -293,8 +293,9 @@ function connection(
       ...(WebSocket ? { WebSocket } : {}),
     }),
     reconnect: { initialDelayMs: 500, maxDelayMs: 30_000 },
-    // Another machine: this one being offline does say it cannot be reached.
-    parkWhenOffline: true,
+    // This computer being offline says so only of a machine across the network. A WSL
+    // distribution, a container and an SSH machine's tunnel all answer on this computer.
+    parkWhenOffline: reachedOverTailnet(route) || parseEnvironmentRoute(route)?.kind === 'relay',
     heartbeat: OTHER_MACHINE_HEARTBEAT,
     onStateChange: onState,
   })
