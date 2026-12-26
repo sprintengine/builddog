@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (looking for an agent CLI as an install does)
+
+- `cliRuntimes.detect` takes `afterInstall`: it also looks in the folders that
+  installers use, and runs the program to see that it starts. One that does not
+  is answered `installed: false` with `doesNotStart: true`.
+
 ### Added (a chat whose background agents outlast its turn)
 
 - `StudioChatAttention.backgroundWork`: the chat still has background agents,

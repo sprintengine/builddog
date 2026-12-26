@@ -82,6 +82,8 @@ export type CliDetectResult = {
   /** The machine the probe ran on (`local`, or a WSL distribution). */
   hostId: ExecutionHostId
   error: string | null
+  /** With `afterInstall`: the program is there and does not start, so it is not called installed. */
+  doesNotStart?: boolean
 }
 
 /**
@@ -722,7 +724,11 @@ export type PersonSettings = {
 
 export type StudioAgentSettingsMethodMap = {
   /** Probe one CLI on one machine; the Studio's shared answer takes the result on. */
-  'cliRuntimes.detect': { params: { cli: AgentCli; runtime?: CliRuntimeTarget }; result: CliDetectResult }
+  /** `afterInstall` looks as an install does when it ends: in the folders that installers use too, and whether it starts. */
+  'cliRuntimes.detect': {
+    params: { cli: AgentCli; runtime?: CliRuntimeTarget; afterInstall?: boolean }
+    result: CliDetectResult
+  }
   'cliRuntimes.installMethods': {
     params: { cli: AgentCli; runtime?: CliRuntimeTarget }
     result: { methods: CliInstallMethodInfo[] }
@@ -1095,7 +1101,16 @@ const update: StudioMethodDefinition<StudioAgentSettingsMethodMap['cliRuntimes.u
 }
 
 export const STUDIO_AGENT_SETTINGS_METHODS: StudioMethodTable<StudioAgentSettingsMethodMap> = {
-  'cliRuntimes.detect': { ...runtimes('providers:read', false), params: cliAndRuntime },
+  'cliRuntimes.detect': {
+    ...runtimes('providers:read', false),
+    params: (value) => {
+      const parsed = cliAndRuntime(value)
+      if (!parsed.ok) return parsed
+      if (value.afterInstall !== undefined && typeof value.afterInstall !== 'boolean')
+        return refuse('"afterInstall" is true or false.')
+      return studioParams({ ...parsed.params, ...(value.afterInstall ? { afterInstall: true } : {}) })
+    },
+  },
   'cliRuntimes.installMethods': { ...runtimes('providers:read', false), params: cliAndRuntime },
   'cliRuntimes.install': {
     ...runtimes('environment:maintain', true),

@@ -9,7 +9,7 @@ import type {
   CliVersionAdvisoriesResult,
 } from '../shared/electron-api'
 import { recordCliDetection } from './cli-availability'
-import { cliInstallMethods, detectCli, installCli, updateCli } from './cli-runtime-install'
+import { cliInstallMethods, detectCli, detectCliAfterInstall, installCli, updateCli } from './cli-runtime-install'
 import {
   noteCliDetected,
   onCliVersionAdvisoriesChanged,
@@ -41,6 +41,8 @@ type CliRun = { kind: 'install' | 'update'; result: Promise<CliInstallResult>; s
  */
 export type CliRuntimes = {
   detect(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
+  /** Detect a CLI as an install does when it ends, for a person who ran its command themselves. */
+  detectAfterInstall(cli: AgentCli, runtime?: Runtime): Promise<CliDetectResult>
   installMethods(cli: AgentCli, runtime?: Runtime): Promise<CliInstallMethodInfo[]>
   install(input: CliInstallInput, runtime?: Runtime): Promise<CliInstallResult>
   /** Stop the running install of a CLI. False when none runs; an update is left to finish. */
@@ -175,16 +177,19 @@ export function createCliRuntimes(
     return { ok: true, items: items.map((item) => ({ ...item })) }
   }
 
+  const kept = (runtime: Runtime, result: CliDetectResult): CliDetectResult => {
+    // A changed answer schedules the version check's comparison (app-services).
+    // One that does not start is there all the same, which is what the shared answer says.
+    if (result.error === null && !result.doesNotStart) recordCliDetection(runtime, result)
+    return result
+  }
+
   return {
     // A row's own detection (opening it, or its Re-check): a probe of this one
     // CLI on this one machine, which the shared answer takes on, so the list,
     // the pickers and the version check agree with what the row just found.
-    async detect(cli, runtime) {
-      const result = await detectCli(cli, runtime)
-      // A changed answer schedules the version check's comparison (app-services).
-      if (result.error === null) recordCliDetection(runtime, result)
-      return result
-    },
+    detect: async (cli, runtime) => kept(runtime, await detectCli(cli, runtime)),
+    detectAfterInstall: async (cli, runtime) => kept(runtime, await detectCliAfterInstall(cli, runtime)),
     installMethods: (cli, runtime) => cliInstallMethods(cli, runtime),
     install: (input, runtime) =>
       exclusive('install', input.cli, runtime, (onData, signal) =>

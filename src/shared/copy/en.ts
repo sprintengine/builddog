@@ -12089,6 +12089,7 @@ export const en = {
         does_not_start: 'The installer finished, but the program it installed doesn’t start.',
         failed: 'The installer stopped with an error.',
         no_installer: 'BuildDog has no installer for this kind of computer.',
+        could_not_look: 'BuildDog couldn’t look up the installers.',
         no_answer: 'BuildDog lost touch with the installer, so it may still be running. Wait a moment, then try again.',
       },
       needsTool: (installer: string, tool: string) => `${installer} needs ${tool}, which isn’t on this computer.`,
@@ -12097,6 +12098,9 @@ export const en = {
       copyCommand: (name: string) => `Copy the command that installs ${name}`,
       checkAgain: 'Check again',
       checking: 'Checking…',
+      stillNotFound: 'BuildDog looked again and still can’t find it.',
+      stillDoesNotStart: 'BuildDog checked again, and it still doesn’t start.',
+      couldNotCheck: (why: string) => `BuildDog couldn’t check for it. ${why}`,
       // The choice of installer.
       options: 'Options',
       optionsFor: (name: string) => `Choose how to install ${name}`,
