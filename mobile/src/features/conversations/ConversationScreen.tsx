@@ -195,7 +195,7 @@ import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
 import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
-import { closeRequestDrafts } from "./requestDrafts";
+import { closeRequestDrafts, requestDraftRefused } from "./requestDrafts";
 import { withoutSentWords } from "./webLinks";
 import { heldMove, pendingLine, queuedBubbles, queuedCarryLine, queuedLine, resumeOffered, type QueuedBubble } from "./queuedSends";
 import { sideQuestionOf } from "./sideQuestion";
@@ -1233,13 +1233,15 @@ export function ConversationScreen({
   );
   // A question that closes without the answer being written here gives the
   // words back: it was dismissed, or answered on another device.
+  const { actionErrors } = chat;
   useEffect(() => {
+    for (const requestId of Object.keys(actionErrors)) requestDraftRefused(stepChat, requestId);
     if (!live) return;
     const words = closeRequestDrafts(stepChat, new Set(chat.pending.map((item) => item.id)));
     if (!words.length) return;
     setText((typed) => [typed.trim() ? typed : "", ...words].filter(Boolean).join("\n"));
     setControlNote({ text: appCopy.phone.conversations.conversationScreen.answerKeptInTheBox, alert: false });
-  }, [live, stepChat, chat.pending]);
+  }, [live, stepChat, chat.pending, actionErrors]);
   const source = useMemo<StepDetailSource>(
     () => ({
       request: chat.request,
@@ -1873,8 +1875,6 @@ export function ConversationScreen({
   const failedActions = failedRow?.failure.actions.join(" ") ?? "";
   const retryable = failedId !== null && failedMessageAgain(chat.rows, failedId, inSubagent) !== null;
   const againNow = useRef({ compact: () => {}, retry: () => {} });
-  againNow.current = {
-    compact: () => answerFailure("/compact"),
   const answerFailure = (message: string) => {
     if (!failedId) return;
     setAnsweredRow(failedId);
@@ -1884,6 +1884,8 @@ export function ConversationScreen({
       chat.setNotice(errorMessage(error, appCopy.phone.conversations.conversationScreen.couldNotQueueTheMessage));
     });
   };
+  againNow.current = {
+    compact: () => answerFailure("/compact"),
     retry: () => {
       const next = failedId ? failedMessageAgain(chat.rows, failedId, inSubagent) : null;
       if (!failedId || !next) return;

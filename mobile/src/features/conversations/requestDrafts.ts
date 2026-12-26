@@ -40,6 +40,12 @@ export function requestDraftSent(chat: string, requestId: string): void {
   if (draft) draft.sent = true;
 }
 
+/** The desktop refused the answer: its words are the person's again until they go. */
+export function requestDraftRefused(chat: string, requestId: string): void {
+  const draft = drafts.get(chat)?.get(requestId);
+  if (draft) draft.sent = false;
+}
+
 /**
  * Lets go of the answers whose question is no longer open, and hands back the
  * words typed in the ones that never went: the question was dismissed, or was
