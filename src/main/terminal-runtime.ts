@@ -2672,10 +2672,11 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   // A session start in the middle of a turn, from the same conversation, is the
   // CLI compacting its context: the turn goes on, and no prompt will say so. A
   // CLI started again after it died mid-turn is a turn that is over; it says so
-  // with a new session id, or the stall watch does.
+  // with a new session id, or the stall watch does. Read off the activity, since
+  // a first compaction has already left the phase at `starting`.
   const turnGoesOn =
     resolution.phase === 'starting' &&
-    (previousPhase === 'thinking' || previousPhase === 'tool_use') &&
+    session.activity.kind === 'working' &&
     !!frame.sessionId &&
     frame.sessionId === session.cliSessionId
   // Capture the agent's own session id within its CLI/harness (Claude's equals

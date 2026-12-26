@@ -3063,6 +3063,8 @@ test('terminal-runtime', async () => {
       await ingest('UserPromptSubmit', 130)
       runtime.ingestAgentStateFrame({ ...frame('SessionStart', 140), sessionId: 'cli-1' })
       assert.equal(snapshotFor('sess-background')?.activity.kind, 'working', 'a compaction does not end the turn')
+      runtime.ingestAgentStateFrame({ ...frame('SessionStart', 150), sessionId: 'cli-1' })
+      assert.equal(snapshotFor('sess-background')?.activity.kind, 'working', 'nor does a second one right after')
       await ingest('SubagentStart', 200)
       await ingest('PostToolUse', 300)
       // The model parks on the background agent: Stop fires, work is not done.
