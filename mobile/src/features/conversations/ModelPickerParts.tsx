@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { SHEET_ROW_REACH } from "../../components/BottomSheet";
 import { CheckIcon, ChevronIcon, CliLogo, iconSize } from "../../components/glyphs";
-import { useInPopout } from "../../components/Popout";
 import { SearchField } from "../../components/SearchField";
 import { Toggle } from "../../components/Toggle";
 import { useThemedStyles } from "../../theme/ThemeProvider";
@@ -30,12 +30,11 @@ import { copy } from "../../../../src/shared/copy";
 const CHIP_HEIGHT = 32;
 const SEGMENT_HEIGHT = 32;
 const STOP_HEIGHT = 32;
-/** The tile a row's CLI mark sits on; the window choice lines up past it. */
-const TILE_SIZE = 28;
+/** The tile a row's CLI mark sits on, as a `SheetOption`'s; the window choice lines up past it. */
+const TILE_SIZE = 32;
 
-// What the model picker is made of (rules in modelPickerLogic.ts), drawn by New's
-// pop-out (`ModelPickerPopout`) and by the sheet of an open chat and of an
-// extension's panel (`ModelPickerSheet`). The host owns what is picked and what
+// What the model picker is made of (rules in modelPickerLogic.ts), drawn by
+// `ModelPickerSheet` for New, an open chat and an extension's panel. The host owns what is picked and what
 // a pick does: New holds it until Start, and a chat sends it to the desktop.
 
 const words = copy.phone.conversations.modelPickerSheet;
@@ -75,58 +74,67 @@ export function PickerSearch({ title, value, onChange }: { title: string; value:
   return <SearchField accessibilityLabel={words.search(title)} onChangeText={onChange} placeholder={words.searchModels} value={value} />;
 }
 
-/** The provider rail as a row of chips, each a CLI's mark and name. */
+/** The provider rail as a row of chips, each a CLI's mark and name, after the host's own chip where it has one. */
 export function ProviderChips({
   providers,
   value,
   onChange,
+  lead,
 }: {
   providers: readonly PickerProvider[];
   value: string | null;
   onChange: (cli: string) => void;
+  /** A page of the host's own, before the providers': New's recent setups. */
+  lead?: { label: string; icon: ReactNode; on: boolean; onPress: () => void } | null;
 }) {
   const styles = useThemedStyles(createStyles);
+  const chip = (key: string, label: string, icon: ReactNode, on: boolean, onPress: () => void) => (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      hitSlop={touchSlop(CHIP_HEIGHT, CHIP_HEIGHT)}
+      key={key}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, on ? styles.chipOn : null, pressed && !on ? styles.pressed : null]}
+    >
+      {icon}
+      <Text numberOfLines={1} style={[styles.chipText, on ? styles.chipTextOn : null]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
   return (
     <ScrollView
       accessibilityLabel={words.provider}
       accessibilityRole="radiogroup"
       contentContainerStyle={styles.rail}
       horizontal
+      // Off the sheet's edges as it scrolls, not cut at its margin.
+      style={styles.railScroll}
       keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
     >
-      {providers.map((provider) => {
-        const on = value === provider.cli;
-        return (
-          <Pressable
-            accessibilityLabel={provider.label}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
-            hitSlop={touchSlop(CHIP_HEIGHT, CHIP_HEIGHT)}
-            key={provider.cli}
-            onPress={() => onChange(provider.cli)}
-            style={({ pressed }) => [styles.chip, on ? styles.chipOn : null, pressed && !on ? styles.pressed : null]}
-          >
-            <CliLogo cli={provider.cli} size={iconSize.xs} />
-            <Text numberOfLines={1} style={[styles.chipText, on ? styles.chipTextOn : null]}>
-              {provider.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {lead ? chip("lead", lead.label, lead.icon, lead.on, lead.onPress) : null}
+      {providers.map((provider) =>
+        chip(provider.cli, provider.label, <CliLogo cli={provider.cli} size={iconSize.xs} />, value === provider.cli, () =>
+          onChange(provider.cli),
+        ),
+      )}
     </ScrollView>
   );
 }
 
 /**
  * The line over the list: who runs the provider on screen ("Z.AI · via Claude
- * Code"), or what the host has to say about it.
+ * Code"), or what the host has to say about it. Nothing where it would only
+ * say the chip's own name again.
  */
 export function ProviderLine({ provider, note }: { provider: PickerProvider; note?: string | null }) {
   const styles = useThemedStyles(createStyles);
-  const inPopout = useInPopout();
+  if (!note && provider.providerLabel === provider.label) return null;
   return (
-    <Text style={[styles.providerLine, inPopout ? styles.providerLineInPopout : null]}>
+    <Text style={styles.providerLine}>
       {note ? (
         <>
           {provider.label}
@@ -159,7 +167,6 @@ export function PickerRows({
   onSelect: (next: PickerSelection) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const marked = useMarkedRows();
   return (
     <View style={styles.list}>
       {rows.length === 0 ? (
@@ -181,7 +188,7 @@ export function PickerRows({
                 <View
                   accessibilityLabel={words.contextWindow}
                   accessibilityRole="radiogroup"
-                  style={[styles.windows, marked ? null : styles.windowsUnmarked]}
+                  style={styles.windows}
                 >
                   <Text style={styles.windowsLabel}>{words.contextWindow}</Text>
                   <View style={styles.segments}>
@@ -198,7 +205,7 @@ export function PickerRows({
                           onPress={() => onSelect({ cli: row.cli, model: variant.id })}
                           style={({ pressed }) => [styles.segment, on ? styles.segmentOn : null, pressed && !on ? styles.pressed : null]}
                         >
-                          {on && marked ? <CheckIcon size={iconSize.xs} tone="textPrimary" /> : null}
+                          {on ? <CheckIcon size={iconSize.xs} tone="textPrimary" /> : null}
                           <Text style={[styles.segmentText, on ? styles.segmentTextOn : null]}>{variant.label}</Text>
                         </Pressable>
                       );
@@ -214,26 +221,10 @@ export function PickerRows({
   );
 }
 
-/** Whether each row wears its CLI's mark. In a pop-out the page is one CLI's, and its top has the mark. */
-function useMarkedRows(): boolean {
-  return !useInPopout();
-}
-
-/** The model's faster speed, and what it costs. A pop-out is short of room, so there the cost is drawn only while it is on. */
+/** The model's faster speed, and what it costs. */
 export function FastRow({ on, onChange }: PickerFast) {
   const styles = useThemedStyles(createStyles);
-  const inPopout = useInPopout();
   const { fast, fastCosts } = copy.ui.cliModelPicker;
-  if (inPopout)
-    return (
-      <View>
-        <View style={[styles.kv, styles.kvInPopout, styles.fastInPopout]}>
-          <Text style={styles.kvKey}>{fast}</Text>
-          <Toggle hint={fastCosts} label={fast} onValueChange={onChange} value={on} />
-        </View>
-        {on ? <Text style={[styles.fastCosts, styles.fastCostsInPopout]}>{fastCosts}</Text> : null}
-      </View>
-    );
   return (
     <View style={styles.kv}>
       <View style={styles.rowText}>
@@ -248,13 +239,12 @@ export function FastRow({ on, onChange }: PickerFast) {
 /** The Access row: the preset, a tap away. */
 export function AccessRow({ label, onPress }: { label: string; onPress: () => void }) {
   const styles = useThemedStyles(createStyles);
-  const inPopout = useInPopout();
   return (
     <Pressable
       accessibilityLabel={words.access(label)}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.kv, inPopout ? styles.kvInPopout : null, pressed && inPopout ? styles.kvPressed : null]}
+      style={({ pressed }) => [styles.kv, pressed ? styles.kvPressed : null]}
     >
       <Text style={styles.kvKey}>{words.access2}</Text>
       <Text style={styles.kvValue}>{label}</Text>
@@ -283,11 +273,10 @@ function ModelRow({
   onPress: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const marked = useMarkedRows();
-  const detail = pickerRowDetail(row, { spansProviders: searching && marked });
+  const detail = pickerRowDetail(row, { spansProviders: searching });
   return (
     <Pressable
-      accessibilityLabel={[row.name, row.isNew ? "new" : null, detail || null, row.note ?? null].filter(Boolean).join(", ")}
+      accessibilityLabel={[row.name, row.isNew ? "new" : null, detail || (row.model === null && !locked ? words.ownModel : null), row.note ?? null].filter(Boolean).join(", ")}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: locked }}
       disabled={locked}
@@ -296,11 +285,9 @@ function ModelRow({
     >
       {/* On a tile of its own: a CLI's mark in its own colour clears its
           contrast floor on a surface, never on the chosen row's slab. */}
-      {marked ? (
-        <View style={styles.tile}>
-          <CliLogo cli={row.cli} size={iconSize.sm} />
-        </View>
-      ) : null}
+      <View style={styles.tile}>
+        <CliLogo cli={row.cli} size={iconSize.sm} />
+      </View>
       <View style={styles.rowText}>
         <View style={styles.nameLine}>
           <Text
@@ -320,6 +307,11 @@ function ModelRow({
           <Text numberOfLines={1} style={[styles.detail, styles.mono]}>
             {detail}
           </Text>
+        ) : row.model === null && !locked ? (
+          // Named as its chip is, so it says what choosing it does.
+          <Text numberOfLines={1} style={styles.ownModel}>
+            {words.ownModel}
+          </Text>
         ) : null}
       </View>
       {row.note ? <Text style={[styles.note]}>{row.note}</Text> : null}
@@ -336,7 +328,6 @@ function ModelRow({
  * wears the warn tone, and the CLI's own default a quiet "Default".
  */
 export function EffortRamp({ levels, value, defaultLevel, onChange }: PickerEffort) {
-  const inPopout = useInPopout();
   const styles = useThemedStyles(createStyles);
   const stops = effortStops(levels);
   const index = Math.max(
@@ -350,7 +341,7 @@ export function EffortRamp({ levels, value, defaultLevel, onChange }: PickerEffo
     if (next) onChange(next.id);
   };
   return (
-    <View style={[styles.effort, inPopout ? styles.effortInPopout : null]}>
+    <View style={styles.effort}>
       <View style={styles.effortHead}>
         <Text style={styles.effortKey}>{words.reasoning}</Text>
         {value !== null && value === defaultLevel ? (
@@ -387,13 +378,10 @@ export function EffortRamp({ levels, value, defaultLevel, onChange }: PickerEffo
           </Pressable>
         ))}
       </View>
-      {/* The pop-out is short of room, and the value is named over the track. */}
-      {inPopout ? null : (
-        <View style={styles.trackEnds}>
-          <Text style={styles.trackEnd}>{stops[0]?.label}</Text>
-          <Text style={styles.trackEnd}>{stops[stops.length - 1]?.label}</Text>
-        </View>
-      )}
+      <View style={styles.trackEnds}>
+        <Text style={styles.trackEnd}>{stops[0]?.label}</Text>
+        <Text style={styles.trackEnd}>{stops[stops.length - 1]?.label}</Text>
+      </View>
     </View>
   );
 }
@@ -401,8 +389,13 @@ export function EffortRamp({ levels, value, defaultLevel, onChange }: PickerEffo
 const createStyles = (theme: Theme) => {
   const { colors, depth } = theme;
   return StyleSheet.create({
+    railScroll: {
+      flexGrow: 0,
+      marginHorizontal: -SHEET_ROW_REACH,
+    },
     rail: {
       gap: space.xs,
+      paddingHorizontal: SHEET_ROW_REACH,
       paddingBottom: space["2xs"],
     },
     chip: {
@@ -432,12 +425,6 @@ const createStyles = (theme: Theme) => {
     providerLine: {
       ...typography.micro,
       color: colors.textMuted,
-      paddingHorizontal: space.xs,
-    },
-    // In line with the names of the rows.
-    providerLineInPopout: {
-      paddingHorizontal: space.lg,
-      paddingVertical: space["2xs"],
     },
     providerNote: {
       color: colors.textSubtle,
@@ -448,7 +435,6 @@ const createStyles = (theme: Theme) => {
     empty: {
       ...typography.meta,
       color: colors.textSubtle,
-      paddingHorizontal: space.xs,
       paddingVertical: space.lg,
     },
     row: {
@@ -457,8 +443,10 @@ const createStyles = (theme: Theme) => {
       gap: space.md,
       minHeight: 48,
       borderRadius: radius.overlay,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.md,
+      // Its words under the sheet's title, its fill out past them, as a `SheetOption`'s.
+      marginHorizontal: -SHEET_ROW_REACH,
+      paddingHorizontal: SHEET_ROW_REACH,
+      paddingVertical: space.sm,
     },
     rowOn: {
       backgroundColor: colors.bgSelected,
@@ -467,7 +455,7 @@ const createStyles = (theme: Theme) => {
       width: TILE_SIZE,
       height: TILE_SIZE,
       ...raisedControl(theme),
-      borderRadius: radius.chip,
+      borderRadius: radius.control,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -494,6 +482,10 @@ const createStyles = (theme: Theme) => {
     off: {
       color: colors.textMuted,
     },
+    ownModel: {
+      ...typography.meta,
+      color: colors.textSubtle,
+    },
     detail: {
       ...typography.micro,
       color: colors.textSubtle,
@@ -518,13 +510,9 @@ const createStyles = (theme: Theme) => {
       flexDirection: "row",
       alignItems: "center",
       gap: space.md,
-      paddingLeft: space.lg + TILE_SIZE + space.md,
-      paddingRight: space.lg,
+      paddingLeft: TILE_SIZE + space.md,
       paddingTop: space.xs,
       paddingBottom: space.sm,
-    },
-    windowsUnmarked: {
-      paddingLeft: space.lg,
     },
     windowsLabel: {
       ...typography.meta,
@@ -559,15 +547,8 @@ const createStyles = (theme: Theme) => {
     effort: {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,
-      paddingHorizontal: space.xs,
       paddingTop: space.lg,
       gap: space["2xs"],
-    },
-    // The pop-out's foot has the line over it, and its own margins.
-    effortInPopout: {
-      borderTopWidth: 0,
-      paddingHorizontal: space.sm,
-      paddingTop: space.xs,
     },
     effortHead: {
       flexDirection: "row",
@@ -638,15 +619,7 @@ const createStyles = (theme: Theme) => {
       minHeight: 48,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle,
-      paddingHorizontal: space.xs,
       paddingVertical: space.lg,
-    },
-    kvInPopout: {
-      minHeight: 46,
-      borderTopWidth: 0,
-      borderRadius: radius.overlay,
-      paddingHorizontal: space.sm,
-      paddingVertical: space.sm,
     },
     kvPressed: {
       backgroundColor: colors.bgHover,
@@ -660,14 +633,6 @@ const createStyles = (theme: Theme) => {
     fastCosts: {
       ...typography.meta,
       color: colors.textMuted,
-    },
-    // The switch is as tall as the row already.
-    fastInPopout: {
-      paddingVertical: 0,
-    },
-    fastCostsInPopout: {
-      paddingHorizontal: space.sm,
-      paddingBottom: space.sm,
     },
     kvValue: {
       ...typography.body,

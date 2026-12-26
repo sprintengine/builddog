@@ -227,7 +227,7 @@ export const PERMISSION_PRESET_OPTIONS: readonly {
   { id: "manual", label: copy.phone.conversations.launchLogic.manual, chip: copy.phone.conversations.launchLogic.manual, hint: copy.phone.conversations.launchLogic.asksBeforeEveryEditAnd },
   { id: "auto", label: copy.phone.conversations.launchLogic.auto, chip: copy.phone.conversations.launchLogic.auto, hint: copy.phone.conversations.launchLogic.editsGoThroughCommandsAnd },
   { id: "bypass", label: copy.phone.conversations.launchLogic.bypassPermissions, chip: copy.phone.conversations.launchLogic.bypass, hint: copy.phone.conversations.launchLogic.skipsEveryPromptTrustedRepos },
-  { id: "none", label: copy.phone.conversations.launchLogic.noFlag, chip: copy.phone.conversations.launchLogic.noFlag, hint: copy.phone.conversations.launchLogic.noFlagTheCLIS },
+  { id: "none", label: copy.phone.conversations.launchLogic.noFlag, chip: copy.phone.conversations.launchLogic.noFlagChip, hint: copy.phone.conversations.launchLogic.noFlagTheCLIS },
 ];
 
 /**

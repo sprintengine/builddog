@@ -9950,7 +9950,7 @@ export const en = {
         cameFrom: (machine: string) => `The chat came here from ${machine}`,
         savedSessionNotFound: 'Saved session not found · messages handed to a new one',
         defaultModel: 'default model',
-        noFlag: 'No flag',
+        noFlag: 'Own settings',
         defaultModel2: 'Default model',
       },
       // mobile/src/features/conversations/conversationParts.tsx
@@ -10247,14 +10247,15 @@ export const en = {
         editsGoThroughCommandsAnd: 'Edits files without asking. Asks before commands and everything else.',
         bypassPermissions: 'Bypass permissions',
         skipsEveryPromptTrustedRepos: 'Never asks. Only use it in projects you trust.',
-        noFlag: 'No flag',
-        noFlagTheCLIS: 'Uses the CLI’s own settings.',
+        noFlag: 'Agent’s own settings',
+        noFlagChip: 'Own settings',
+        noFlagTheCLIS: 'Asks as often as you set in the agent itself.',
         bypass: 'Bypass',
       },
       // mobile/src/features/conversations/recentSetupLogic.ts
       recentSetups: {
         autoAccess: 'Auto access',
-        defaultAccess: 'Desktop default',
+        defaultAccess: 'Default access',
       },
       // mobile/src/features/conversations/modelPickerLogic.ts
       modelPickerLogic: {
@@ -10280,6 +10281,7 @@ export const en = {
         reasoningEffort: 'Reasoning effort',
         noModelsMatch: 'No models match',
         noModelsHereYet: 'No models here yet.',
+        ownModel: 'Its default model',
       },
       // mobile/src/features/conversations/NewChatScreen.tsx
       newChatScreen: {
@@ -10315,7 +10317,9 @@ export const en = {
         describeATaskIn: (projectName: unknown) => `Describe a task in ${projectName}`,
         access: (label: unknown) => `Access, ${label}`,
         desktopDefault: 'Desktop default',
-        desktopDefaultModel: 'The desktop uses the CLI and model it used last.',
+        desktopDefaultModel: 'Whatever the desktop used last.',
+        desktopDefaultAccess: 'Whatever the desktop is set to.',
+        recentSetups: 'Recent',
         agentAndModel: 'Agent and model',
         access2: 'Access',
         scheduledOn: (desktop: string, schedule: string | undefined) =>

@@ -33,12 +33,12 @@ test("cli.runtime.list is read strictly: only launchable CLIs, only named models
   assert.deepEqual(readCliRuntimes(null), []);
 });
 
-test("the permission presets are the desktop's four, in its menu's order and words", () => {
+test("the permission presets are the desktop's four, in its menu's order", () => {
   const ids = PERMISSION_PRESET_OPTIONS.map((entry) => entry.id);
   assert.deepEqual(ids, ["manual", "auto", "bypass", "none"]);
   assert.deepEqual(
     PERMISSION_PRESET_OPTIONS.map((entry) => entry.chip),
-    ["Manual", "Auto", "Bypass", "No flag"],
+    ["Manual", "Auto", "Bypass", "Own settings"],
   );
   for (const entry of PERMISSION_PRESET_OPTIONS) {
     assert.ok(entry.label, "every preset needs a label for the pill");

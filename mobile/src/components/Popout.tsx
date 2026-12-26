@@ -31,7 +31,7 @@ import { fontWeight, radius, space, typography, type Theme } from "../theme/toke
 import { ChevronIcon, iconSize } from "./glyphs";
 import { useKeyboardCover } from "./KeyboardRoom";
 import { motionDurations, useReducedMotion } from "./motion";
-import { placePopout, popoutParts, type PopoutPlacement, type PopoutRect } from "./popoutPlacement";
+import { placePopout, popoutHeadStays, type PopoutPlacement, type PopoutRect } from "./popoutPlacement";
 
 // The small pop-out over a button. It is drawn inside the screen's own window
 // and never in a `Modal`: a modal is a window of its own, which takes the focus
@@ -94,9 +94,8 @@ const hostStyles = StyleSheet.create({ fill: { flex: 1 } });
 
 /**
  * A raised panel just above the button that opened it (`popoutPlacement.ts`),
- * open for as long as it is mounted. Its rows scroll between a `head` and a
- * `foot` that stay put. A tap outside closes it and does nothing else, and so
- * does the system back, which goes back a page first where there is one
+ * open for as long as it is mounted. Its rows scroll under a `head` that stays
+ * put. A tap outside closes it and does nothing else, and so does the system back, which goes back a page first where there is one
  * (`onBack`).
  *
  * A page that is deeper than the one before it (`depth`) slides in from the
@@ -117,8 +116,6 @@ export function Popout({
   onClose,
   onBack,
   head,
-  headHasField = false,
-  foot,
   children,
 }: {
   /** What a screen reader calls it. It is not drawn. */
@@ -134,9 +131,6 @@ export function Popout({
   onClose: () => void;
   onBack?: () => void;
   head?: ReactNode;
-  /** The head has a field, so it never joins the scroll: the move would take the focus as the keyboard opens. */
-  headHasField?: boolean;
-  foot?: ReactNode;
   children: ReactNode;
 }) {
   const host = useContext(HostContext);
@@ -168,9 +162,7 @@ export function Popout({
       placement ? (
         <Panel
           depth={depth}
-          foot={foot}
           head={head}
-          headHasField={headHasField}
           label={label}
           onBack={back}
           onClose={onClose}
@@ -227,8 +219,6 @@ function Panel({
   onClose,
   onBack,
   head,
-  headHasField = false,
-  foot,
   children,
 }: {
   label: string;
@@ -238,8 +228,6 @@ function Panel({
   onClose: () => void;
   onBack: () => void;
   head?: ReactNode;
-  headHasField?: boolean;
-  foot?: ReactNode;
   children: ReactNode;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -304,10 +292,8 @@ function Panel({
           <Animated.View style={[styles.clip, turn.easing ? { height } : null]}>
             {/* A new page starts at its top. */}
             <Page
-              foot={foot}
               from={turn.from}
               head={head}
-              headHasField={headHasField}
               key={page}
               maxHeight={maxHeight - 2}
               onHeight={measured}
@@ -327,16 +313,12 @@ function Page({
   maxHeight,
   onHeight,
   head,
-  headHasField,
-  foot,
   children,
 }: {
   from: number;
   maxHeight: number;
   onHeight: (height: number) => void;
   head?: ReactNode;
-  headHasField: boolean;
-  foot?: ReactNode;
   children: ReactNode;
 }) {
   const styles = useThemedStyles(createStyles);
@@ -354,22 +336,8 @@ function Page({
     return () => sliding.stop();
   }, [arrived, side]);
 
-  // Both are measured while the page is still arriving, so a foot that has to scroll is not seen to move.
-  const [headHeight, setHeadHeight] = useState(0);
-  const [footHeight, setFootHeight] = useState(0);
-  const [footStayed, setFootStayed] = useState(false);
-  const { headStays, footStays } = popoutParts({ maxHeight, headHeight, footHeight, headHasField, footStayed });
-  if (footHeight > 0 && (!head || headHeight > 0) && footStays !== footStayed) setFootStayed(footStays);
-  const top = head ? (
-    <View onLayout={({ nativeEvent }) => setHeadHeight(nativeEvent.layout.height)} style={styles.head}>
-      {head}
-    </View>
-  ) : null;
-  const end = foot ? (
-    <View onLayout={({ nativeEvent }) => setFootHeight(nativeEvent.layout.height)} style={styles.foot}>
-      {foot}
-    </View>
-  ) : null;
+  const headStays = popoutHeadStays(maxHeight);
+  const top = head ? <View style={styles.head}>{head}</View> : null;
   return (
     <Animated.View
       onLayout={({ nativeEvent }) => onHeight(nativeEvent.layout.height)}
@@ -388,9 +356,7 @@ function Page({
       >
         {headStays ? null : top}
         {children}
-        {footStays ? null : end}
       </ScrollView>
-      {footStays ? end : null}
     </Animated.View>
   );
 }
@@ -456,12 +422,6 @@ const createStyles = ({ colors, depth }: Theme) =>
       flexShrink: 1,
     },
     rows: {
-      padding: space.xs,
-    },
-    foot: {
-      flexShrink: 0,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.borderDefault,
       padding: space.xs,
     },
     back: {

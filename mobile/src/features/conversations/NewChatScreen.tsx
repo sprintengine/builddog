@@ -19,7 +19,18 @@ import { createDesktopConversationsApi } from "../../api/desktopConversations";
 import type { WorkspaceCheckout } from "../../api/tailnetWorkspaces";
 import type { MobileSession } from "../../api/types";
 import { BottomSheet } from "../../components/BottomSheet";
-import { BoltIcon, BranchGlyph, ChevronIcon, FolderGlyph, iconSize, NoProjectGlyph, WorktreeGlyph } from "../../components/glyphs";
+import {
+  BoltIcon,
+  BranchGlyph,
+  ChevronIcon,
+  CliLogo,
+  FolderGlyph,
+  iconSize,
+  NoProjectGlyph,
+  RemoteMachineGlyph,
+  ScheduleIcon,
+  WorktreeGlyph,
+} from "../../components/glyphs";
 import { WorkingMark } from "../../components/WorkingMark";
 import { haptics } from "../../components/haptics";
 import { PrimaryButton } from "../../components/PrimaryButton";
@@ -29,6 +40,7 @@ import { Painting } from "../../components/Painting";
 import { PopoutHost } from "../../components/Popout";
 import { useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
+import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { canOperateSchedules, createScheduledAgentsApi } from "../../api/scheduledAgents";
 import { useToast } from "../../components/Toast";
@@ -72,7 +84,7 @@ import {
   type PermissionPreset,
 } from "./launchLogic";
 import { NewChatGreeting } from "./NewChatGreeting";
-import { ModelPickerPopout } from "./ModelPickerPopout";
+import { ModelPickerSheet } from "./ModelPickerSheet";
 import { ProjectPopout } from "./ProjectPopout";
 import type { PlaceDesktop, ProjectPlaceRoutes } from "./ProjectPlaceButtons";
 import { useNewChatDesktops, type ProjectChoice } from "./useProjectChoices";
@@ -135,11 +147,11 @@ const TAG_BUTTON_HEIGHT = 32;
  * worktree of its own, else the branch the folder is on, with the worktree's
  * mark when it is one. One line always (`ComposerStrip`).
  *
- * The model is picked in two steps (`ModelPickerPopout`): the setups used last
- * and the CLIs, and then one CLI's page, with a row per model, the context
- * window on a model that has more than one, the effort ramp where the CLI
- * declares levels and the desktop takes one, and the access. Each is sent only
- * where the desktop advertises it.
+ * The model is picked in the sheet that an open chat has (`ModelPickerSheet`),
+ * with a page of its own first: the desktop's default and the setups used last.
+ * A CLI's page has a row per model, the context window on a model that has more
+ * than one, the effort ramp where the CLI declares levels and the desktop takes
+ * one, and the access. Each is sent only where the desktop advertises it.
  *
  * The "+" holds pictures, and Schedule where this pairing may operate the
  * desktop, as the desktop's "+" holds it: a switch that makes New a scheduled
@@ -296,7 +308,14 @@ export function NewChatScreen({
   const placeKey = `${target.deviceId}\n${newChatStartKey(startIn)}`;
   const [preset, setPreset] = useState<PermissionPreset | null>(null);
   const [sheet, setSheet] = useState<"model" | "access" | "schedule" | null>(initialSheet ?? null);
-  const modelButton = useRef<View>(null);
+  // Access is reached from the model sheet's row, and goes back there; from its tag, it goes back to New.
+  const [accessReturn, setAccessReturn] = useState(false);
+  // One sheet opens from another only once that one has gone.
+  const sheetHandoff = useSheetHandoff();
+  const closeAccess = () => {
+    setSheet(null);
+    if (accessReturn) sheetHandoff.after(() => setSheet("model"));
+  };
   // The schedule while New is a scheduled agent; null while it starts a chat.
   // Written in this phone's zone, which is the person's.
   const [timezone] = useState(localTimeZone);
@@ -1061,35 +1080,30 @@ export function NewChatScreen({
       : []),
   ];
 
-  // The access presets of a chat on one CLI, for the model picker's page and for the tag's sheet.
-  // One chosen for a CLI that New is not on moves New to that CLI, at its own default model.
-  const accessRows = (cli: string | null, done: () => void) => {
-    const offered = presetsOf(cli);
-    const carried = offered.some((entry) => entry.id === preset) ? preset : null;
-    const pick = (next: PermissionPreset | null) => {
-      if (cli !== selection.cli) pickModel({ cli, model: null }, null);
-      setPreset(next);
-      done();
-    };
-    return (
-      <>
-        <SheetOption
-          label={appCopy.phone.conversations.newChatScreen.desktopDefault}
-          onPress={() => pick(null)}
-          selected={carried === null}
-        />
-        {offered.map((entry) => (
-          <SheetOption
-            key={entry.id}
-            label={entry.label}
-            onPress={() => pick(entry.id)}
-            selected={entry.id === carried}
-            sub={entry.hint}
-          />
-        ))}
-      </>
-    );
+  // The access presets of the chosen CLI, for the sheet that the model sheet's Access row and the tag open.
+  const pickAccess = (next: PermissionPreset | null) => {
+    setPreset(next);
+    closeAccess();
   };
+  const accessRows = (
+    <>
+      <SheetOption
+        label={appCopy.phone.conversations.newChatScreen.desktopDefault}
+        onPress={() => pickAccess(null)}
+        selected={presetMeta === null}
+        sub={appCopy.phone.conversations.newChatScreen.desktopDefaultAccess}
+      />
+      {presetsOf(selection.cli).map((entry) => (
+        <SheetOption
+          key={entry.id}
+          label={entry.label}
+          onPress={() => pickAccess(entry.id)}
+          selected={entry.id === preset}
+          sub={entry.hint}
+        />
+      ))}
+    </>
+  );
 
   return (
     <PopoutHost style={styles.root}>
@@ -1235,7 +1249,6 @@ export function NewChatScreen({
                 .filter(Boolean)
                 .join(", "),
               onPress: () => setSheet("model"),
-              anchor: modelButton,
               open: sheet === "model",
             }}
             strip={<ComposerStrip entries={stripEntries} />}
@@ -1256,7 +1269,10 @@ export function NewChatScreen({
                   accessibilityLabel={appCopy.phone.conversations.newChatScreen.access(presetMeta.label)}
                   accessibilityRole="button"
                   hitSlop={touchSlop(TAG_BUTTON_HEIGHT)}
-                  onPress={() => setSheet("access")}
+                  onPress={() => {
+                    setAccessReturn(false);
+                    setSheet("access");
+                  }}
                   style={({ pressed }) => [styles.tagButton, pressed ? styles.controlPressed : null]}
                 >
                   <BoltIcon size={iconSize.xs} tone="textMuted" />
@@ -1279,42 +1295,73 @@ export function NewChatScreen({
         />
       </View>
 
-      {sheet === "model" ? (
-        <ModelPickerPopout
-          access={{
-            label: (cli) =>
-              presetsOf(cli).find((entry) => entry.id === preset)?.label ??
-              appCopy.phone.conversations.newChatScreen.desktopDefault,
-            rows: accessRows,
-          }}
-          anchor={() => modelButton.current}
-          effort={pickedEffort}
-          fast={scheduled ? null : pickedFast}
-          onClose={() => setSheet(null)}
-          onEffort={(cli, next) => pickModel(cli === selection.cli ? selection : { cli, model: null }, next)}
-          onRecent={({ setup }) => {
-            pickModel({ cli: setup.cli, model: setup.model }, setup.effort);
-            setFast(setup.fast);
-            setPreset(setup.access);
+      <ModelPickerSheet
+        access={{
+          label: presetMeta?.label ?? appCopy.phone.conversations.newChatScreen.desktopDefault,
+          onPress: () => {
+            setAccessReturn(true);
             setSheet(null);
-          }}
-          onFast={(cli, on) => {
-            if (cli !== selection.cli) pickModel({ cli, model: null }, null);
-            setFast(on);
-          }}
-          onSelect={(next) => pickModel(next, next.cli === selection.cli ? effort : null)}
-          providers={providersByUse(providers, [...started, ...listedSetups])}
-          recents={recents}
-          selection={selection}
-        />
-      ) : null}
+            sheetHandoff.after(() => setSheet("access"));
+          },
+        }}
+        effort={
+          provider
+            ? { levels, value: pickedEffort, defaultLevel: provider.defaultLevel, onChange: (next) => pickModel(selection, next) }
+            : null
+        }
+        // A schedule does not carry it.
+        fast={!scheduled && hasFastMode(provider, selection.model) ? { on: pickedFast, onChange: setFast } : null}
+        lead={{
+          label: appCopy.phone.conversations.newChatScreen.recentSetups,
+          icon: <ScheduleIcon size={iconSize.xs} tone="textMuted" />,
+          // Where the choice in use is ticked.
+          open: selection.cli === null || recents.some((recent) => recent.selected),
+          rows: (
+            <>
+              <SheetOption
+                icon={<RemoteMachineGlyph size={iconSize.sm} />}
+                label={DESKTOP_DEFAULT_LABEL}
+                onPress={() => pickModel({ cli: null, model: null }, null)}
+                selected={selection.cli === null}
+                sub={appCopy.phone.conversations.newChatScreen.desktopDefaultModel}
+              />
+              {recents.map((recent) => (
+                <SheetOption
+                  icon={<CliLogo cli={recent.setup.cli} size={iconSize.sm} />}
+                  key={recent.key}
+                  label={recent.name}
+                  labelLines={1}
+                  onPress={() => {
+                    const { setup } = recent;
+                    pickModel({ cli: setup.cli, model: setup.model }, setup.effort);
+                    setFast(setup.fast);
+                    setPreset(setup.access);
+                    setSheet(null);
+                  }}
+                  readAs={`${recent.name}, ${recent.detail}`}
+                  selected={recent.selected}
+                  sub={recent.detail}
+                />
+              ))}
+            </>
+          ),
+        }}
+        onClose={() => setSheet(null)}
+        onDismiss={sheetHandoff.onDismiss}
+        onSelect={(next) => pickModel(next, next.cli === selection.cli ? effort : null)}
+        providers={providersByUse(providers, [...started, ...listedSetups])}
+        selection={selection}
+        title={appCopy.phone.conversations.newChatScreen.agentAndModel}
+        visible={sheet === "model"}
+      />
 
       <BottomSheet
-        onClose={() => setSheet(null)}
+        onClose={closeAccess}
+        onDismiss={sheetHandoff.onDismiss}
         title={appCopy.phone.conversations.newChatScreen.access2}
         visible={sheet === "access"}
       >
-        {accessRows(selection.cli, () => setSheet(null))}
+        {accessRows}
       </BottomSheet>
 
       {scheduled ? (

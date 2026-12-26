@@ -173,14 +173,13 @@ container's mark while a fresh container is picked. The row is one line. What
 does not fit goes into a "⋮" at its end: the branch first, then Worktree, and
 the project last (`composerStripLogic.ts`).
 
-The "+", the project, the "⋮" and the model each open a small pop-out just
+The "+", the project and the "⋮" each open a small pop-out just
 above the button (`src/components/Popout.tsx`, placed by
 `popoutPlacement.ts`). It is drawn in the screen's own window by the screen's
 `PopoutHost` and never in a `Modal`, which would take the focus from the
 message box and close the keyboard. So the keyboard stays open if it was, with
 the words and the cursor as they were. A pop-out is never taller than the room
-above its button. Its rows scroll while its top and its foot stay put, and
-a foot that would leave them less room than three rows scrolls with them. A tap
+above its button. Its rows scroll while its top stays put. A tap
 outside closes it and presses nothing else, and the system back closes it too,
 or goes back a page first. A field in a pop-out takes the focus while it is
 used, and the message box gets it back. A deeper page slides in from the right
@@ -259,33 +258,31 @@ there shows no Worktree.
 The model picker's rules and rows are shared by New and an open chat
 (`modelPickerLogic.ts`, `ModelPickerParts.tsx`).
 
-New has it in a pop-out of two steps (`ModelPickerPopout.tsx`). The first step
-leads with up to three recent setups (`recentSetupLogic.ts`). Each is a CLI,
-model, effort, speed and access that this phone started a chat with, and one tap
-applies all of it, so a setup without Fast turns Fast off. The phone keeps them
-in one small file (`storage/recentSetups.ts`), and the chats that it lists fill
-the rows that are left, with the effort and access at their defaults and Fast
-off. A setup is left out where the desktop does not offer its CLI, its model or
-its access. Where the model has no Fast any more, the setup is offered without
-it. A row always says its access, and says Fast when it is on. Under the setups
-are the CLIs, the ones used last first, and then Desktop default. While Desktop
-default is in use, Access is at the foot of this step.
+Both have it in one sheet (`ModelPickerSheet.tsx`), and an extension's panel
+opens the same one. The desktop's provider rail is a row of chips across the
+top, each a CLI's mark and name, and a search field searches every provider's
+models at once. Reasoning, Fast and Access are under the list. They are about
+the model in use, so they are not drawn on the page of another CLI. Rows that
+wait below the fold of any sheet fade at its foot (`BottomSheet.tsx`).
 
-The second step is one CLI's models, with Reasoning, Fast and Access at the
-foot, and a search where the list is long. Access is a page of it. Fast is there
-only where the model has a faster speed, and never while New is a schedule,
-which does not carry it. What it costs is said under it while it is on. On the
-page of a CLI that New is not using, the foot is
-about that CLI's default model. Looking at a CLI changes nothing, and a choice
-leaves the pop-out open. Moving to another CLI drops the effort and turns Fast
-off. With one CLI and nothing recent, the pop-out opens on that CLI's page.
+New's sheet has a chip of its own first, **Recent**. It has Desktop default and
+up to three recent setups (`recentSetupLogic.ts`). Each is a CLI, model, effort,
+speed and access that this phone started a chat with, and one tap applies all of
+it, so a setup without Fast turns Fast off. The phone keeps them in one small
+file (`storage/recentSetups.ts`), and the chats that it lists fill the rows that
+are left, with the effort and access at their defaults and Fast off. A setup is
+left out where the desktop does not offer its CLI, its model or its access.
+Where the model has no Fast any more, the setup is offered without it. A row
+always says its access, and says the effort and Fast where they were picked. The
+CLIs' chips follow, the ones used last first. The sheet opens where the choice
+in use is ticked: on Recent, or else on that CLI's page.
 
-An open chat has the picker in a sheet (`ModelPickerSheet.tsx`), because it is
-opened from the chat's page and has no button in the composer. There the
-desktop's provider rail is a row across the top, each a CLI's mark and name,
-and a search field searches every provider's models at once.
+Looking at a CLI changes nothing, and a choice of a model leaves the sheet open.
+Moving to another CLI drops the effort and turns Fast off. Fast is there only
+where the model has a faster speed, and never while New is a schedule, which
+does not carry it. Access opens a sheet of its own, and goes back to the model.
 
-In both, a line over the models says who runs them where that is not the CLI
+A line over the models says who runs them where that is not the CLI
 itself ("Kimi K3 · via Claude Code"). Each row is one
 model: the CLI's own default first, under the CLI's name, then one row per
 model family, named by the id the desktop's picker names it by, with "New"
@@ -775,8 +772,8 @@ control; a chat whose CLI cannot switch mid-conversation shows its list
 read-only, under the desktop's note ("Claude Code · model is set once the
 chat starts").
 
-The permission chip names the chat's preset in the desktop's words: Manual,
-Auto, Bypass or No flag. A desktop that advertises
+The permission chip names the chat's preset: Manual, Auto, Bypass or Own
+settings, which is the desktop's No flag in words that say what it does. A desktop that advertises
 `conversation-permission-modes` runs all four, and the sheet offers the ones
 the chat's provider lists (New offers the ones the chosen CLI lists). Where
 nothing is listed, a preset the CLI's chat cannot run is left out: Manual for

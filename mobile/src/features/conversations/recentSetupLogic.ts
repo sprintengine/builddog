@@ -131,7 +131,7 @@ export function recentSetups(input: {
       name: pickerLabel(providers, setup, setup.cli),
       detail: [
         window,
-        levels.length ? effortLabel(levels, setup.effort) : null,
+        setup.effort ? effortLabel(levels, setup.effort) : null,
         setup.fast ? copy.ui.cliModelPicker.fast : null,
         accessWords,
       ]
