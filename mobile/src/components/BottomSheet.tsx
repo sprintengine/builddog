@@ -110,6 +110,9 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, on
     }
     const gone = () => {
       height.current = 0;
+      // Opened again, the body is a new one at its top, and says no offset until it scrolls.
+      scrolled.current = { content: 0, room: 0, at: 0 };
+      setMore(false);
       setMounted(false);
     };
     if (reducedMotion || height.current === 0) {
