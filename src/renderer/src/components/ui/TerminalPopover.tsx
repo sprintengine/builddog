@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { copy } from '../../../../shared/copy'
 import { CloseIconButton } from './Buttons'
+import { useExitMotion } from './motion'
 
 // A small terminal that floats just under the thing that opened it, for one
 // command that the person may need to answer: an install that asks for a
@@ -49,6 +50,7 @@ export function TerminalPopover({
 }): JSX.Element | null {
   const [position, setPosition] = useState<Position | null>(null)
   const frame = useRef(0)
+  const surfaceRef = useExitMotion(useRef<HTMLDivElement>(null))
 
   useLayoutEffect(() => {
     if (!anchor) return
@@ -70,6 +72,7 @@ export function TerminalPopover({
   if (!anchor || !position) return null
   return createPortal(
     <div
+      ref={surfaceRef}
       role="dialog"
       aria-label={closeLabel}
       className={
