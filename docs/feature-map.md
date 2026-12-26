@@ -1152,7 +1152,7 @@ person types, `src/shared/text-search.ts`: every word in any order, a phrase in 
 folded, and the runs to mark. The chat list's Search button
 (`src/renderer/src/components/workspace/sidebar/SearchChatsButton.tsx`) opens the palette on chats. The palette ranks with it in `src/renderer/src/components/commandPaletteSearch.ts`. What
 was said is found by each machine's own server (`conversation.searchChats`: `src/main/automation/conversation-search.ts`
-over `src/main/conversation-index.ts`, whose index folds the same way since the `chat-search-folded` migration), asked
+over `src/main/conversation-index.ts`, whose index holds messages folded by the same function, `src/server/db/chat-search.ts`), asked
 of every connected machine by `src/renderer/src/components/palette/conversationHistoryProvider.ts` and drawn by
 `src/shared/conversation-snippet.ts`. The phone's list asks the same of every desktop and machine it reaches
 (`mobile/src/features/conversations/chatSaidSearch.ts`) and shows the line under the chats found that way. Tests:
@@ -1190,7 +1190,8 @@ folder errors in `src/server/db/database.ts`, chat history (logs and receipts) i
 in `src/main/workspace-registry-store.ts`,
 stores kept whole as one row (schedules, scheduled messages, usage-limit resumes) in `src/server/db/snapshot-storage.ts`,
 the layout in `src/server/db/migrations.ts`, the space deleted chats took given back to the disk in
-`src/server/db/free-space.ts`. Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`,
+`src/server/db/free-space.ts`, the chat search index's entries and its filling after an update in `src/server/db/chat-search.ts`.
+Doc: `docs/data-folder.md`. Tests: `src/server/db/database.test.ts`, `src/server/db/chat-search.test.ts`,
 `src/server/db/chat-logs.test.ts`, `src/server/db/free-space.test.ts`.
 
 **The data folder's format** (`format.json`): a folder an older build wrote is set aside whole, beside it under a dated
@@ -2269,7 +2270,8 @@ the phone moves between screens with its own back. Tests: `src/renderer/src/util
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
 **Agent CLIs** (Settings ▸ Agents: detecting, installing and updating each CLI): detection and installs in
-`src/main/cli-runtime-install.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
+`src/main/cli-runtime-install.ts`, an install in a WSL distribution, and how it is stopped there, in
+`src/main/hosts/wsl-group-run.ts`, the update chosen by where a CLI's file lives in `src/main/cli-update-plan.ts`,
 version checks in `src/main/cli-version-advisory.ts`, how a CLI is found on Windows in `src/main/command-on-path.ts`
 and started from its package manager's launcher in `src/main/providers/cli-child-process.ts`, served by `src/main/cli-runtimes.ts`. The rows in
 `src/renderer/src/components/settings/AgentClisSection.tsx` and `CliUpdatePanel.tsx`, the toast in

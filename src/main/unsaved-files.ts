@@ -16,6 +16,16 @@ export type LosesUnsavedFiles = 'close' | 'reload' | 'update'
 
 const MAX_FILES = 500
 const byContents = new Map<number, readonly string[]>()
+const guards = new WeakMap<BrowserWindow, () => Promise<boolean>>()
+
+/**
+ * Asks about a window's unsaved files before anything of its close has begun,
+ * for a window whose page moves its chats away first. True when it may close,
+ * which then asks no second time. False too while the question is open.
+ */
+export function mayCloseWindow(win: BrowserWindow): Promise<boolean> {
+  return guards.get(win)?.() ?? Promise.resolve(true)
+}
 
 /** The names of every window's unsaved files. */
 export function unsavedFiles(): string[] {
@@ -47,6 +57,16 @@ export function guardUnsavedFiles(
   let closing = false
   let goAhead = false
   let asking = false
+  const leaves = async (loses: LosesUnsavedFiles): Promise<boolean> => {
+    if (asking) return false
+    asking = true
+    const leave = await deps.ask(win, byContents.get(id) ?? [], loses).catch(() => true)
+    asking = false
+    if (!leave || win.isDestroyed()) return false
+    goAhead = true
+    return true
+  }
+  guards.set(win, async () => (byContents.get(id)?.length ? leaves('close') : true))
   const forget = () => {
     byContents.delete(id)
     closing = false
@@ -72,17 +92,10 @@ export function guardUnsavedFiles(
     }
     const loses = closing ? 'close' : 'reload'
     closing = false
-    if (asking) return
-    asking = true
-    void deps
-      .ask(win, files, loses)
-      .catch(() => true)
-      .then((leave) => {
-        asking = false
-        if (!leave || win.isDestroyed()) return
-        goAhead = true
-        if (loses === 'close') win.close()
-        else contents.reload()
-      })
+    void leaves(loses).then((leave) => {
+      if (!leave) return
+      if (loses === 'close') win.close()
+      else contents.reload()
+    })
   })
 }

@@ -187,6 +187,7 @@ import { openDataDirDatabase, takeDataDir } from './take-data-dir'
 import { chatKey } from '../db/chat-logs'
 import { sweepDataFolder } from './data-folder-sweep'
 import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoChatMoveStatements } from './chat-moves'
+import { startChatSearchFill } from '../db/chat-search'
 import { createFreeSpaceReclaimer } from '../db/free-space'
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
@@ -1180,6 +1181,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // deleted now, and what an earlier run did not get to.
   const freeSpace = createFreeSpaceReclaimer(database, log('Data folder'))
   freeSpace.soon()
+  const searchFill = startChatSearchFill(database, log('Data folder'))
   workspaceSyncService.subscribeEvents((event) => {
     if (event.type === 'workspace.removed') freeSpace.soon()
   })
@@ -2553,6 +2555,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // Last, once every store has written: its close checkpoints the WAL.
     stopKeepingApprovals()
     freeSpace.stop()
+    searchFill.stop()
     await database.close().catch(() => undefined)
     dataDirLock?.release()
   }

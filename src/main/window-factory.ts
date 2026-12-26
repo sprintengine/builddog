@@ -22,7 +22,7 @@ import { copy } from '../shared/copy'
 import { spellcheckAllowed } from './spellcheck-policy'
 import { installAppWindowContextMenu } from './app-window-context-menu'
 import { askToLoseUnsavedFiles } from './quit-confirmation-electron'
-import { guardUnsavedFiles } from './unsaved-files'
+import { guardUnsavedFiles, mayCloseWindow } from './unsaved-files'
 import { isFittedToFirstRunSetup } from './first-run-setup-window'
 import { reloadWhenRendererGone } from './renderer-gone'
 import {
@@ -363,7 +363,11 @@ export function createMainWindow({
   win.on('close', (event) => {
     if (windowId === 'primary' || appQuitInProgress || forceCloseWindowIds.has(win)) return
     event.preventDefault()
-    win.webContents.send('window:close-requested')
+    // Asked first: on this message the page gives its chats to the main window,
+    // and a window that then stayed open would have none.
+    void mayCloseWindow(win).then((close) => {
+      if (close && !win.isDestroyed()) win.webContents.send('window:close-requested')
+    })
   })
 
   if (diagnosticsEnabled) {

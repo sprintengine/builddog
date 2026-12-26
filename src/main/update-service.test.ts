@@ -609,6 +609,29 @@ test('Update now ends the wait and installs at once', async () => {
   }
 })
 
+test('files edited while restart to update waits are asked about before it installs', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    let working = 1
+    const s = await serviceReadyToInstall(async () => working)
+    let answer: (leave: boolean) => void = () => undefined
+    const mayLeave = () => new Promise<boolean>((resolve) => (answer = resolve))
+    const kept = s.quitAndInstall(mayLeave)
+    await vi.advanceTimersByTimeAsync(0)
+    working = 0
+    await vi.advanceTimersByTimeAsync(UPDATE_AGENTS_LOOK_MS)
+    assert.equal(s.getState().status, 'downloaded')
+    answer(false)
+    assert.equal((await kept).message, 'Save your files, then restart to update.')
+    assert.deepEqual(hoisted.updater.installs, [])
+    // Nothing was shut down, so it can be asked for again.
+    assert.equal((await s.quitAndInstall(() => true)).ok, true)
+    assert.equal(hoisted.updater.installs.length, 1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('a count of working agents that fails never holds up the update', async () => {
   const s = await serviceReadyToInstall(async () => {
     throw new Error('the server did not answer')

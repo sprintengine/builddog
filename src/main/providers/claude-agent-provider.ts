@@ -1324,7 +1324,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     let statuses = await answerWithin(refreshMcpServers(state), until - now(), new Map())
     while (state.query === q && pending(statuses, (name) => !beside(name)) && now() < until) {
       await sleep(MCP_SETTLE_POLL_MS)
-      statuses = await refreshMcpServers(state)
+      statuses = await answerWithin(refreshMcpServers(state), until - now(), statuses)
     }
     const followUntil = now() + MCP_REGISTRATION_TIMEOUT_MS
     const follow = async (): Promise<void> => {

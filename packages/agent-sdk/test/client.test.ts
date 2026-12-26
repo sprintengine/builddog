@@ -24,6 +24,7 @@ import {
   type StudioClientState,
 } from '../src/index'
 import { isTerminalStudioCode, presentStudioFailure } from '../src/runtime'
+import { STUDIO_PROTOCOL_VERSION } from '../../studio-protocol/src/public'
 import { connectToStudio, discoverStudio, socketTransport, studioDataDir } from '../src/node'
 
 const ref = { workspaceId: 'ws-1', agentId: 'agent-1' }
@@ -140,7 +141,7 @@ test('connect says hello, negotiates, and answers by capability; a bad token is 
   const target = await studio()
   const token = pairFakeClient(target.auth, 'app', ['conversation:read'])
   const app = await client(target, token)
-  assert.equal(app.welcome.protocolVersion, 1)
+  assert.equal(app.welcome.protocolVersion, STUDIO_PROTOCOL_VERSION)
   assert.deepEqual(app.grant.scopes, ['conversation:read'])
   assert.equal(app.supports('conversation-create'), true)
   assert.equal((await app.list())[0]?.agentId, 'agent-1')
@@ -589,7 +590,7 @@ test('a Studio this client cannot talk to is still reached for its updates, and 
     environmentId: 'env-newer',
     backend: createFakeBackend(),
     authenticator: auth,
-    protocol: { protocolVersion: 3, minProtocolVersion: 2 },
+    protocol: { protocolVersion: STUDIO_PROTOCOL_VERSION + 2, minProtocolVersion: STUDIO_PROTOCOL_VERSION + 1 },
     updates: {
       status: () => ({ method: 'self', state: 'idle' }),
       start: async (input) => {
@@ -615,10 +616,13 @@ test('a Studio this client cannot talk to is still reached for its updates, and 
     }),
     (error: StudioError) => {
       assert.equal(error.code, 'unsupported_protocol_version')
-      assert.deepEqual(error.studio, { protocolVersion: 3, minProtocolVersion: 2 })
+      assert.deepEqual(error.studio, {
+        protocolVersion: STUDIO_PROTOCOL_VERSION + 2,
+        minProtocolVersion: STUDIO_PROTOCOL_VERSION + 1,
+      })
       assert.deepEqual(presentStudioFailure(error), {
         kind: 'client-outdated',
-        message: 'This BuildDog needs BuildDog protocol 2 or newer, and this app speaks 1. Update this app.',
+        message: `This BuildDog needs BuildDog protocol ${STUDIO_PROTOCOL_VERSION + 1} or newer, and this app speaks ${STUDIO_PROTOCOL_VERSION}. Update this app.`,
       })
       return true
     },

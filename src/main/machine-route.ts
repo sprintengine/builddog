@@ -54,10 +54,20 @@ export function createMachineRouteReader(
     interfaces: () => Interfaces
   } = { outgoingAddress, interfaces: networkInterfaces },
 ): MachineRouteReader {
+  // The system may refuse to list them (a service that may not open a netlink
+  // socket). Then nothing can be told, and a message must go all the same.
+  const interfaces = (): Interfaces | null => {
+    try {
+      return read.interfaces()
+    } catch {
+      return null
+    }
+  }
   const current = async (): Promise<MachineRoute | null> => {
     for (const [type, far] of FAR_ADDRESSES) {
       const address = await read.outgoingAddress(type, far)
-      const interfaceName = address && interfaceHolding(address, read.interfaces())
+      const held = address && interfaces()
+      const interfaceName = held && interfaceHolding(address, held)
       if (address && interfaceName) return { address, interfaceName }
     }
     return null
@@ -65,7 +75,9 @@ export function createMachineRouteReader(
   return {
     current,
     async lost(before) {
-      if (interfaceHolding(before.address, read.interfaces()) === null) return true
+      const held = interfaces()
+      if (!held) return false
+      if (interfaceHolding(before.address, held) === null) return true
       // The old address stays when a VPN comes up over it, but what was open
       // on it is sent into the tunnel or stopped. A second ordinary network
       // (a cable plugged in beside the Wi-Fi) leaves the first one's working.

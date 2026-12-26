@@ -218,20 +218,3 @@ test('a store built at start reads at once, and a save asked for just before a c
     await again.close()
   }
 })
-
-test('messages kept before the search index folded accents and apostrophes are found by it', async () => {
-  const dir = folder()
-  const before = openStudioDatabase(dir, { migrations: STUDIO_MIGRATIONS.filter((migration) => migration.id < 14) })
-  await before.run(
-    `INSERT INTO chat_search_docs (log_key, chat_key, agent_id, turn_id, kind, seq, origin, body)
-     VALUES ('c/a', 'c', 'a', 't', 'user', 1, 'person', 'I don’t know the Café')`,
-  )
-  await before.close()
-  const db = openStudioDatabase(dir)
-  try {
-    const found = await db.all('SELECT rowid FROM chat_search WHERE chat_search MATCH ?', ['"dont" AND "cafe"'])
-    assert.equal(found.length, 1)
-  } finally {
-    await db.close()
-  }
-})

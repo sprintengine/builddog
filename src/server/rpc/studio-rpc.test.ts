@@ -20,7 +20,7 @@ import {
 } from '../conversation-stream-shaping'
 import type { ConversationSessionFrame } from '../../shared/conversation-runtime'
 import type { StudioUpdates } from '../update/studio-updates'
-import { STUDIO_SCOPES, type StudioGrant } from '../../../packages/studio-protocol/src/public'
+import { STUDIO_PROTOCOL_VERSION, STUDIO_SCOPES, type StudioGrant } from '../../../packages/studio-protocol/src/public'
 import { studioWindowGrant } from './studio-frame-port'
 import { createStudioRpcRouter, studioCommandFingerprint } from './studio-rpc-router'
 import {
@@ -69,9 +69,11 @@ test('a hello is welcomed with the grant, the Studio capabilities and the conver
   const { path, auth } = await serve()
   const token = pairFakeClient(auth, 'reader', ['conversation:read'])
   const c = await client(path)
-  c.send(hello({ token }, { protocolVersion: 2, minProtocolVersion: 1 }))
+  c.send(
+    hello({ token }, { protocolVersion: STUDIO_PROTOCOL_VERSION + 1, minProtocolVersion: STUDIO_PROTOCOL_VERSION }),
+  )
   const welcome = await c.next(isT('welcome'))
-  assert.equal(welcome.t === 'welcome' && welcome.protocolVersion, 1)
+  assert.equal(welcome.t === 'welcome' && welcome.protocolVersion, STUDIO_PROTOCOL_VERSION)
   assert.deepEqual(welcome.t === 'welcome' && welcome.grant, {
     clientId: 'reader',
     name: 'reader',
@@ -113,13 +115,29 @@ test("a client outside the version window is refused with both numbers named, an
   // In the client's words, as the incompatible frame says it: the Studio is the side behind.
   assert.equal(
     bye.t === 'bye' ? bye.message : '',
-    'This BuildDog speaks BuildDog protocol 1, and this app needs 4 or newer. Update that BuildDog.',
+    `This BuildDog speaks BuildDog protocol ${STUDIO_PROTOCOL_VERSION}, and this app needs 4 or newer. Update that BuildDog.`,
   )
   // Its window, for the client to judge which side is behind.
-  assert.deepEqual(bye.t === 'bye' && [bye.protocolVersion, bye.minProtocolVersion], [1, 1])
+  assert.deepEqual(bye.t === 'bye' && [bye.protocolVersion, bye.minProtocolVersion], [
+    STUDIO_PROTOCOL_VERSION,
+    STUDIO_PROTOCOL_VERSION,
+  ])
   // Nothing about this Studio before it has authenticated: not its version.
   assert.doesNotMatch(bye.t === 'bye' ? bye.message : '', /0\.0\.0-test/)
   await c.closed
+})
+
+test('a client of the version before this one is refused, since only the current one is served', async () => {
+  const { path, auth } = await serve()
+  const token = pairFakeClient(auth, 'behind', ['conversation:read'])
+  const c = await client(path)
+  const behind = STUDIO_PROTOCOL_VERSION - 1
+  c.send(hello({ token }, { protocolVersion: behind, minProtocolVersion: behind }))
+  const bye = await c.next(isT('bye'))
+  assert.equal(
+    bye.t === 'bye' ? bye.message : '',
+    `This BuildDog needs BuildDog protocol ${STUDIO_PROTOCOL_VERSION} or newer, and this app speaks ${behind}. Update this app.`,
+  )
 })
 
 // ── Updates, and a client whose protocol does not meet this Studio's ───────
@@ -148,13 +166,16 @@ test('a newer client that asks to be kept is told who this Studio is and how it 
   const frame = await c.next(isT('incompatible'))
   assert.ok(frame.t === 'incompatible')
   assert.equal(frame.compatibility, 'server-outdated')
-  assert.deepEqual([frame.protocolVersion, frame.minProtocolVersion, frame.server.version], [1, 1, '0.0.0-test'])
+  assert.deepEqual(
+    [frame.protocolVersion, frame.minProtocolVersion, frame.server.version],
+    [STUDIO_PROTOCOL_VERSION, STUDIO_PROTOCOL_VERSION, '0.0.0-test'],
+  )
   assert.equal(frame.environment.id, 'env-test')
   assert.match(frame.message, /Update that BuildDog\./)
   assert.deepEqual(frame.update, {
     serverVersion: '0.0.0-test',
-    protocolVersion: 1,
-    minProtocolVersion: 1,
+    protocolVersion: STUDIO_PROTOCOL_VERSION,
+    minProtocolVersion: STUDIO_PROTOCOL_VERSION,
     method: 'self',
     state: 'available',
     available: { version: '9.9.9' },
@@ -196,7 +217,11 @@ test('updating a Studio takes environment:maintain; any grant may ask how it sta
   const { path, auth } = await serve({ updates })
   for (const [clientId, scopes, window] of [
     ['reader', ['conversation:read'], { protocolVersion: 5, minProtocolVersion: 4 }],
-    ['current-reader', ['conversation:read'], { protocolVersion: 1, minProtocolVersion: 1 }],
+    [
+      'current-reader',
+      ['conversation:read'],
+      { protocolVersion: STUDIO_PROTOCOL_VERSION, minProtocolVersion: STUDIO_PROTOCOL_VERSION },
+    ],
   ] as const) {
     const token = pairFakeClient(auth, clientId, [...scopes])
     const c = await client(path)
