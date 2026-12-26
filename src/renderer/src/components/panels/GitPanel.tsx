@@ -1,5 +1,14 @@
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type JSX,
+} from 'react'
 import { chordLabel } from '../../commands/chordLabel'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useGitStatus } from '../../hooks/useGitStatus'
@@ -3267,10 +3276,29 @@ function CommitComposer({
   const commit = () => {
     if (!busy && !waitsFor) void onCommit()
   }
-  if (sync && !commitMessage.trim()) {
+  // The commit box and the row that pushes take each other's place, and the
+  // one that goes takes the focused control with it. Whoever was working in it
+  // from the keyboard goes on in the other. React reports no blur for a control
+  // that it removes, so the mark outlives the swap.
+  const sectionRef = useRef<HTMLElement>(null)
+  const heldFocusRef = useRef(false)
+  const focusMark = {
+    onFocus: () => void (heldFocusRef.current = true),
+    onBlur: () => void (heldFocusRef.current = false),
+  }
+  const syncing = sync !== null && !commitMessage.trim()
+  useLayoutEffect(() => {
+    if (heldFocusRef.current) sectionRef.current?.querySelector<HTMLElement>('textarea, button')?.focus()
+  }, [syncing])
+  if (syncing) {
     const label = words.syncStep(sync.step, sync.count)
     return (
-      <section className="flex shrink-0 items-center justify-between gap-2 px-3 pb-3 pt-2">
+      <section
+        key="sync"
+        ref={sectionRef}
+        {...focusMark}
+        className="flex shrink-0 items-center justify-between gap-2 px-3 pb-3 pt-2"
+      >
         <span className="min-w-0 text-micro text-[color:var(--text-muted)]">{words.syncHelp(sync.step)}</span>
         <PrimaryButton
           size="sm"
@@ -3287,7 +3315,7 @@ function CommitComposer({
   return (
     // No band ground of its own: the box below brings the composer's material,
     // and a raised band behind a raised box flattens the step between them.
-    <section className="shrink-0 px-3 pb-3 pt-2">
+    <section key="commit" ref={sectionRef} {...focusMark} className="shrink-0 px-3 pb-3 pt-2">
       {/*
        * The chat composer's box, not a form field (owner ruling 2026-10-01).
        * Both are the place a person writes the sentence that sends something

@@ -347,3 +347,54 @@ test('nothing else starts while a question is open, so what is agreed to does ru
     close()
   }
 })
+
+test('the keyboard goes on where the commit box was, once the last file is committed', async () => {
+  files = changed(true)
+  const { host, button, close } = await open()
+  try {
+    const box = host.querySelector('textarea')!
+    await act(async () => {
+      box.focus()
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'Fix the parser')
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    files = {}
+    await act(async () => {
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    await settle()
+    assert.ok(!host.querySelector('textarea'), 'the box has gone')
+    const push = button(words.syncStep('push', 1))!
+    assert.ok(document.activeElement === push)
+
+    await act(async () => push.click())
+    branches = { ...synced, ahead: 0 }
+    await act(async () => endPush({ ok: true, stdout: '', stderr: '', message: null }))
+    await settle()
+    assert.ok(document.activeElement === host.querySelector('textarea'), 'and back')
+  } finally {
+    branches = synced
+    files = {}
+    close()
+  }
+})
+
+test('focus elsewhere stays there when the commit box goes', async () => {
+  files = changed(true)
+  const { host, close } = await open()
+  try {
+    const tab = host.querySelector<HTMLElement>('[role="tab"]')!
+    await act(async () => tab.focus())
+    files = {}
+    await act(
+      async () =>
+        void window.dispatchEvent(new CustomEvent('builddog:panel-command', { detail: { id: 'git.refresh' } })),
+    )
+    await settle()
+    assert.ok(!host.querySelector('textarea'))
+    assert.ok(document.activeElement === tab)
+  } finally {
+    files = {}
+    close()
+  }
+})
