@@ -144,6 +144,7 @@ import { getCurrentWorkspaceWindowIdForSlice } from '../../store/slices/workspac
 import { usePaneDiffCount } from './pane/paneDiffCount'
 import { useAgentPresentTabIds } from './pane/agentPresence'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
+import { formatDateTime } from '../../utils/clockFormat'
 
 const EMPTY_LAYOUT_MODEL: IJsonModel = { global: {}, borders: [], layout: { type: 'row', children: [] } }
 
@@ -555,7 +556,7 @@ function TabRecencyText({ at, label }: { at: number; label: string }): React.Rea
   return (
     <span
       className="ml-0.5 shrink-0 text-micro tabular-nums text-[color:var(--text-subtle)]"
-      title={`${label} ${formatRelativeMsAgo(at, now)} (${new Date(at).toLocaleString()})`.trim()}
+      title={`${label} ${formatRelativeMsAgo(at, now)} (${formatDateTime(at)})`.trim()}
       aria-label={`${label} ${formatRelativeMsAgo(at, now)}`.trim()}
     >
       {text}

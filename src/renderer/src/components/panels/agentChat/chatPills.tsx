@@ -88,7 +88,7 @@ import { SubagentIcon } from './subagentIcon'
 import { laneName, LaneStatus } from './subagentStatus'
 import { openSubagentList, useOpenSubagent } from './subagentViewStack'
 import { ToolKindGlyph } from './toolRows/ToolKindGlyph'
-import { formatTimeOfDay } from '../../../utils/clockFormat'
+import { formatDateTime, formatTimeOfDay } from '../../../utils/clockFormat'
 
 const words = copy.panels.agentChat.chatPills
 const NO_WORKFLOWS: readonly ConversationWorkflow[] = []
@@ -747,7 +747,7 @@ function calmPillFace(
         label: words.scheduled,
         count: messages.length,
         name: words.scheduledPill(messages.length),
-        tip: next ? words.nextScheduled(new Date(next.sendAt).toLocaleString(), next.text) : words.scheduled,
+        tip: next ? words.nextScheduled(formatDateTime(next.sendAt), next.text) : words.scheduled,
       }
     }
   }

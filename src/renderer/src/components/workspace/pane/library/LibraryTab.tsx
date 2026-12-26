@@ -16,6 +16,7 @@ import { useToolImage } from '../../../panels/agentChat/useLocalImage'
 import { BrowserGlyph } from '../paneKinds'
 import { agentDisplayTitle } from '../../../../../../shared/agent-state'
 import { copy } from '../../../../../../shared/copy'
+import { formatTimeOfDay } from '../../../../utils/clockFormat'
 
 // The Library tab: every picture in the focused chat, newest first — what the
 // person attached to their messages and what the agent's steps returned (its
@@ -163,7 +164,7 @@ const SOURCE_LABEL: Record<ChatImage['from'], string> = {
 }
 
 function LibraryTile({ image, workspaceId, agentId }: { image: ChatImage; workspaceId: string; agentId: string }) {
-  const time = image.at ? new Date(image.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
+  const time = image.at ? formatTimeOfDay(image.at) : null
   const SourceGlyph = image.from === 'browser' ? BrowserGlyph : null
   const jump =
     image.turnSeq !== undefined ? () => requestConversationJump(workspaceId, agentId, image.turnSeq!) : undefined

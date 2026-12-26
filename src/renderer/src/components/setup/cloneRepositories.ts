@@ -139,10 +139,10 @@ export function updatedWords(updatedAt: string | null, now: Date = new Date()): 
   const days = Math.round((startOfDay(now) - startOfDay(then)) / DAY_MS)
   if (days <= 0) return words.updatedToday
   if (days === 1) return words.updatedYesterday
-  if (days < 7) return words.updatedOn(then.toLocaleDateString('en-GB', { weekday: 'long' }))
+  if (days < 7) return words.updatedOn(new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(then))
   if (days < 14) return words.updatedLastWeek
   if (then.getFullYear() === now.getFullYear())
-    return words.updatedIn(then.toLocaleDateString('en-GB', { month: 'long' }))
+    return words.updatedIn(new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(then))
   return words.updatedIn(String(then.getFullYear()))
 }
 

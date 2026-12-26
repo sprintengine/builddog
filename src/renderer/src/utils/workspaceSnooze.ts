@@ -1,4 +1,4 @@
-import { formatTimeOfDay } from './clockFormat'
+import { formatDay, formatTimeOfDay } from './clockFormat'
 import { copy } from '../../../shared/copy'
 
 // Snooze: "not now, ask me again at <time>" (owner ruling, 2026-09-10).
@@ -83,7 +83,7 @@ function timeOfDayLabel(at: number): string {
 }
 
 function weekdayLabel(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, { weekday: 'short' })
+  return formatDay(at, { weekday: 'short' })
 }
 
 /** The given clock hour on `base`'s own calendar day, at the top of the hour. */

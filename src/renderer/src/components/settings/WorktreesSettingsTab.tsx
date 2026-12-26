@@ -77,6 +77,7 @@ import { machineRouteOfPath } from '../../../../shared/machine-spelling'
 import { isMachinePath } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
 import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
+import { formatDateTime } from '../../utils/clockFormat'
 
 const WORDS = appCopy.settings.worktreesSettingsTab
 
@@ -1303,7 +1304,7 @@ function WorktreeTableRow({
         </Table.Cell>
         <Table.Cell
           className="whitespace-nowrap text-meta tabular-nums text-[color:var(--text-muted)]"
-          title={row.lastUsedAt ? new Date(row.lastUsedAt).toLocaleString() : undefined}
+          title={row.lastUsedAt ? formatDateTime(row.lastUsedAt) : undefined}
         >
           {row.lastUsedAt ? formatRelativeMsAgo(row.lastUsedAt, now) : '—'}
         </Table.Cell>

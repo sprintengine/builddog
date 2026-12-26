@@ -29,6 +29,7 @@ import {
   SEAT_STEPS_ASIDE_CLASS,
 } from './rowStyle'
 import { copy } from '../../../../../shared/copy'
+import { formatDateTime, formatTimeOfDay } from '../../../utils/clockFormat'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -49,10 +50,7 @@ function nextRunLabel(nextRunAt: number | null, now: number): string | null {
   if (remaining < HOUR_MS) return `in ${Math.ceil(remaining / MINUTE_MS)}m`
   if (remaining < DAY_MS) return `in ${Math.round(remaining / HOUR_MS)}h`
   const at = new Date(nextRunAt)
-  if (remaining < 7 * DAY_MS) {
-    const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
-    return `${WEEKDAY_SHORT[at.getDay()]} ${clock}`
-  }
+  if (remaining < 7 * DAY_MS) return `${WEEKDAY_SHORT[at.getDay()]} ${formatTimeOfDay(at)}`
   return `${at.getDate()} ${MONTH_SHORT[at.getMonth()]}`
 }
 
@@ -154,7 +152,7 @@ export function ScheduledAgentRow({
   const ownPause = agent.pausedAt !== undefined
   const paused = ownPause || pausedAll
   const next = paused ? null : nextRunLabel(agent.nextRunAt, now)
-  const nextFull = agent.nextRunAt === null ? null : new Date(agent.nextRunAt).toLocaleString()
+  const nextFull = agent.nextRunAt === null ? null : formatDateTime(agent.nextRunAt)
   const pauseLabel = ownPause
     ? copy.workspace.sidebar.scheduledAgentRow.resumeSchedule
     : copy.workspace.sidebar.scheduledAgentRow.pauseSchedule

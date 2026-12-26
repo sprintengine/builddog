@@ -6,6 +6,7 @@ import { copy } from '../../../../../shared/copy'
 import { formatRelativeMs, formatRelativeMsAgo, relativeFromNow } from '../../../utils/relativeTime'
 import { snoozeWakeLabel } from '../../../utils/workspaceSnooze'
 import { IconButton, Tooltip } from '../../ui'
+import { formatDateTime } from '../../../utils/clockFormat'
 
 const words = copy.workspace.workspaceSidebar
 
@@ -141,7 +142,7 @@ export function WakeTime({ until, now }: { until: number; now: number }) {
   const when = snoozeWakeLabel(until, now)
   return (
     <SeatTime
-      tip={words.wakes(relativeFromNow(until, now), new Date(until).toLocaleString())}
+      tip={words.wakes(relativeFromNow(until, now), formatDateTime(until))}
       text={when}
       spoken={words.wakesInWhen(when)}
     />
@@ -153,12 +154,5 @@ export function IdleTime({ since, now, dim }: { since: number; now: number; dim?
   const text = formatRelativeMs(since, now)
   if (!text) return null
   const ago = formatRelativeMsAgo(since, now)
-  return (
-    <SeatTime
-      tip={words.idle(ago, new Date(since).toLocaleString())}
-      text={text}
-      spoken={words.idleAgo(ago)}
-      dim={dim}
-    />
-  )
+  return <SeatTime tip={words.idle(ago, formatDateTime(since))} text={text} spoken={words.idleAgo(ago)} dim={dim} />
 }

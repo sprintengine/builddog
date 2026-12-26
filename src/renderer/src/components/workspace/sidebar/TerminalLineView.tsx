@@ -15,6 +15,7 @@ import { ROW_SEAT_CLASS, SEAT_STEPS_ASIDE_CLASS } from './rowStyle'
 import { PromptCacheMark } from '../PromptCacheMark'
 import { formatDiffCount } from '../../../utils/diffCount'
 import { copy } from '../../../../../shared/copy'
+import { formatDateTime } from '../../../utils/clockFormat'
 
 /**
  * One terminal's line under a row's title: the agent's mark, its pull
@@ -271,7 +272,7 @@ export function TerminalLineView({
                   be decoration — but the card says so. */}
               <PromptCacheMark reading={line.promptCache} working={false} includeCold={false} />
               <SeatTime
-                tip={`${line.idleLabel} ${formatRelativeMsAgo(line.idleSince!, now)} (${new Date(line.idleSince!).toLocaleString()})`}
+                tip={`${line.idleLabel} ${formatRelativeMsAgo(line.idleSince!, now)} (${formatDateTime(line.idleSince!)})`}
                 text={idleText}
                 spoken={`${line.idleLabel} ${formatRelativeMsAgo(line.idleSince!, now)}`}
               />
