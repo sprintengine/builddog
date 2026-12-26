@@ -267,7 +267,7 @@ test("a schedule's own menu runs it now and pauses it", async () => {
   const view = await mount([scheduledAgent('sa-1', 'Fix open GitHub issues')])
   await view.rightClick(view.row('sa-1'))
   assert.ok(view.menuItem('Run now'), 'Run now is offered, paused or not')
-  assert.ok(view.menuItem('Close schedule'))
+  assert.ok(view.menuItem('Delete schedule'))
   await view.click(view.menuItem('Pause schedule')!)
   assert.deepEqual(view.calls.paused, ['sa-1'])
 })

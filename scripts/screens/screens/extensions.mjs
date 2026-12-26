@@ -73,6 +73,23 @@ export default [
     after: removeRepository,
   },
   {
+    name: 'extensions-skill-install-menu',
+    group: 'Extensions',
+    covers: ['menu:SkillPage'],
+    run: async (ui) => {
+      await addRepository(ui)
+      await ui.click('Done')
+      await ui.page.getByRole('radio', { name: 'Skills' }).click()
+      await ui.click('Show details for changelog')
+      await dialog(ui, 'changelog').getByRole('button', { name: 'Where to install it' }).click()
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Install only in this project' }))
+    },
+    after: async (ui) => {
+      await ui.page.keyboard.press('Escape')
+      await removeRepository(ui)
+    },
+  },
+  {
     name: 'extensions-source-menu',
     group: 'Extensions',
     covers: ['menu:SourceTabActions'],

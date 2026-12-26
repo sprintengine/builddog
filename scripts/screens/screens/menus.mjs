@@ -65,12 +65,11 @@ const withScheduledAgent = ({ show, ...screen }) => ({
   after: async (ui) => {
     await ui.dismiss()
     await scheduledRow(ui).click({ button: 'right' })
-    await menuItem(ui, 'Close schedule').click()
-    const sure = ui.page
-      .getByRole('dialog')
-      .getByRole('button', { name: /^Close/ })
-      .last()
-    if (await sure.isVisible().catch(() => false)) await sure.click()
+    await menuItem(ui, 'Delete schedule').click()
+    await ui.page
+      .getByRole('dialog', { name: /^Delete the schedule/ })
+      .getByRole('button', { name: 'Delete schedule' })
+      .click()
     await scheduledRow(ui).waitFor({ state: 'hidden' })
     // Its words stay behind as a draft.
     const draft = ui.page.getByRole('button', { name: `Delete draft: ${SCHEDULED}` })
@@ -150,6 +149,26 @@ const sidebar = [
     show: async (ui) => {
       await scheduledRow(ui).click({ button: 'right' })
       await ui.waitFor(menuItem(ui, 'Pause schedule'))
+    },
+  }),
+  withScheduledAgent({
+    name: 'scheduled-agents',
+    group: 'Pages',
+    covers: ['component:ScheduledAgentsPage'],
+    show: async (ui) => {
+      await ui.click('Show all scheduled agents')
+      await ui.waitFor(ui.page.getByRole('region', { name: 'Scheduled agents' }))
+      await ui.moveMouseAway()
+    },
+  }),
+  withScheduledAgent({
+    name: 'scheduled-agents-menu',
+    group: 'Pages',
+    covers: ['menu:ScheduledAgentsPage'],
+    show: async (ui) => {
+      await ui.click('Show all scheduled agents')
+      await ui.click(`More for ${SCHEDULED}`)
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Delete schedule' }))
     },
   }),
   withScheduledAgent({

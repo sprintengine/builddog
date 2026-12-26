@@ -35,7 +35,7 @@ const TABS: { value: ScheduleTab | 'once'; label: string }[] = [
   { value: 'daily', label: pickerWords.daily },
   { value: 'weekly', label: pickerWords.weekly },
   { value: 'monthly', label: pickerWords.monthly },
-  { value: 'cron', label: pickerWords.cron },
+  { value: 'cron', label: pickerWords.custom },
 ]
 
 const REPEAT_TABS = TABS.filter((tab) => tab.value !== 'once')
@@ -211,7 +211,7 @@ export function SchedulePausedRow({
 
 /**
  * The picker. Once runs a single time; Daily, Weekly and Monthly write the
- * everyday shapes of a repeat; Cron takes anything. Every change that reads is
+ * everyday shapes of a repeat; Custom takes a cron expression, the one place that shows one. Every change that reads is
  * handed back at once, so the tag it opens from says the new schedule while
  * the picker is still open; one that does not read is kept here, marked, and
  * the last schedule that did stays.
@@ -396,11 +396,6 @@ export function ScheduleEditor({
           {pickerWords.yourTime}
           {timezone}
         </span>
-        {state.tab !== 'cron' && written ? (
-          <code className="rounded-xs bg-[color:var(--bg-surface)] px-1 font-mono text-micro text-[color:var(--text-muted)]">
-            {written}
-          </code>
-        ) : null}
       </div>
     </div>
   )

@@ -51,7 +51,7 @@ export function SendTimeEditor({
         {quickSendTimes(now).map((choice) => (
           <ChipButton
             key={choice.label}
-            variant="outline"
+            variant="pill"
             pressed={choice.at === at}
             onClick={() => onChange(choice.at)}
             className="h-control-sm"
@@ -61,7 +61,7 @@ export function SendTimeEditor({
         ))}
         {limitReset ? (
           <ChipButton
-            variant="outline"
+            variant="pill"
             pressed={limitReset.on}
             onClick={limitReset.onPick}
             className="h-control-sm"

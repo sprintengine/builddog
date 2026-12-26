@@ -43,7 +43,8 @@ export function PauseAllScheduledAgentsControl({ pause }: { pause: ScheduledAgen
         },
         ...choices.map((choice) => ({
           id: `pause-all:${choice.id}`,
-          label: choice.hint ? `${choice.label} — ${choice.hint}` : choice.label,
+          label: choice.label,
+          hint: choice.hint,
           onSelect: () => void pauseAllScheduledAgents(choice),
         })),
       ]}

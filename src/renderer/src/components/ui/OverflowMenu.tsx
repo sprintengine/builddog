@@ -19,6 +19,8 @@ export type OverflowMenuItem =
       destructive?: boolean
       /** Visible keyboard shortcut hint (e.g. `⌘ K`). Display only. */
       shortcut?: string
+      /** A quiet note in the same place, such as the time a choice ends at. */
+      hint?: string
       /** Optional leading icon. */
       icon?: React.ReactNode
     }
@@ -218,6 +220,7 @@ export function OverflowMenu({
             key={item.id}
             icon={item.icon ? <span className="shrink-0">{item.icon}</span> : null}
             shortcut={item.shortcut}
+            hint={item.hint}
             variant={item.destructive ? 'danger' : undefined}
             disabled={item.disabled}
             onKeyDown={onItemKey}

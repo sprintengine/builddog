@@ -1469,6 +1469,10 @@ schedule is deleted. Wire: `schedules.*`, whose `attachments` name the uploads (
 sent only to a server that advertises `schedule-attachments`, because an older one would drop them. The phone's New
 chat sends a schedule's pictures and files up first in the same way (`scheduleRun` in
 `mobile/src/features/conversations/NewChatScreen.tsx`).
+In the window: the sidebar's Scheduled section (`src/renderer/src/components/workspace/sidebar/ScheduledAgentRow.tsx`) and
+the page of all of them, with each one's next run, last run and reason
+(`src/renderer/src/components/workspace/scheduled/ScheduledAgentsPage.tsx`, `ScheduledAgentsPage.test.tsx`), which share
+their acts in `scheduledAgentActs.ts` beside it. On the phone, `mobile/src/features/scheduled/ScheduledAgentsScreen.tsx`.
 Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
 `src/server/core/studio-scheduled-agents.test.ts`, `mobile/src/api/scheduledAgents.regression.test.js`,
 `mobile/src/features/conversations/composerOptions.regression.test.js`.

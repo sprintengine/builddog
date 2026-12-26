@@ -95,6 +95,7 @@ import {
   resumeAllScheduledAgents,
   setScheduledAgentPaused,
 } from '../../utils/scheduledAgentsPause'
+import { SCHEDULED_AGENTS_SURFACE_ID } from '../workspace/scheduled/scheduledAgentsPlace'
 import { scheduledAgentPaletteCommands } from '../palette/scheduledAgentsCommands'
 import { isImeKey } from '../../utils/imeKey'
 import { chatPaletteCommands } from '../palette/chatCommands'
@@ -663,6 +664,10 @@ export default function CommandPalette({
     // Pause every scheduled agent for a while, or one of them; or resume.
     const scheduledAgentCommands: UngroupedCommand[] = selectModuleEnabled(moduleEnablement, 'scheduled-agents')
       ? scheduledAgentPaletteCommands(scheduledAgents, scheduledAgentsPause, Date.now(), {
+          showAll: () => {
+            useWorkspaceStore.getState().openGlobalSurface(SCHEDULED_AGENTS_SURFACE_ID)
+            onClose()
+          },
           pauseAll: (choice) => {
             void pauseAllScheduledAgents(choice)
             onClose()
