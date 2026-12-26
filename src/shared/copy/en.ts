@@ -8718,7 +8718,7 @@ export const en = {
         groupBy3: 'Group by',
         active: (name: unknown) => `${name} (active)`,
         changelist: 'Changelist',
-        directory: 'Directory',
+        directory: 'Folder',
         none: 'None',
       },
       // src/renderer/src/components/panels/git/commitMessageDraft.ts

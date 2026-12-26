@@ -201,7 +201,7 @@ export default [
     covers: ['menu:GitChangesToolbar'],
     show: async (ui) => {
       await ui.click('Group by changelist')
-      await ui.waitFor(ui.page.getByRole('menuitemradio', { name: 'Directory' }))
+      await ui.waitFor(ui.page.getByRole('menuitemradio', { name: 'Folder' }))
     },
   }),
   onTab({

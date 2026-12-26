@@ -147,7 +147,7 @@ test('GitChangesToolbar', async () => {
 
   // ── the group-by item names the arrangement in force ─────────────────────────
   {
-    assert.ok(labels(render({ grouping: 'directory' })).includes('Group by directory'))
+    assert.ok(labels(render({ grouping: 'directory' })).includes('Group by folder'))
     assert.ok(labels(render({ grouping: 'none' })).includes('Group by none'))
   }
 

@@ -15,7 +15,7 @@
 //
 // T5 shipped two of the eight disabled, with tooltips saying they arrive with
 // changelists. T6 is that arrival: "move to another changelist" now opens the
-// list of lists, and "group by" opens Changelist / Directory / None as a radio
+// list of lists, and "group by" opens Changelist / Folder / None as a radio
 // group. "Write commit message" drafts a message for the checked files with
 // the person's own agent CLI (`commitMessageDraft.ts`); while it writes, the
 // same square shows the working spinner and stops the draft when pressed, so
@@ -49,6 +49,7 @@ import {
   Tooltip,
   WriteCommitMessageGlyph,
 } from '../../ui'
+import { MENU_GROUP_LABEL_CLASS } from '../../ui/menuClasses'
 import { orderedChangelists, type Changelist } from '../../../../../shared/git/changelists'
 import { menuIconSlot, UNTRACKED_MOVE_REASON } from './changeRowMenu'
 import type { GitChangesGrouping } from './gitChangesModel'
@@ -279,7 +280,11 @@ export function GitChangesToolbar({
         >
           {/* A value being chosen, not three actions — so the rows are radios
               and the current one is checked, rather than a menu that leaves the
-              reader to remember which arrangement they are looking at. */}
+              reader to remember which arrangement they are looking at. The
+              heading is the question that they answer. */}
+          <div aria-hidden="true" className={`${MENU_GROUP_LABEL_CLASS} pb-1 pt-1.5`}>
+            {copy.panels.git.gitChangesToolbar.groupBy3}
+          </div>
           {(['changelist', 'directory', 'none'] as const).map((option) => (
             <MenuItem
               key={option}
