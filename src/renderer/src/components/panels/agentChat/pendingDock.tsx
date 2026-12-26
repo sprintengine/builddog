@@ -25,6 +25,7 @@ import { withoutNoNewlineMarkers } from './toolRows/ToolRow'
 import { deriveEditHunks } from '../../../../../shared/conversation/editHunks'
 import { asRecord } from '../../../../../shared/records'
 import { useConversationTransport } from './conversationTransport'
+import { dropQuestionDraft, keepQuestionDraft, questionDraftKey, questionDraftOf } from './questionDrafts'
 import { OpenPlanButton, planIsLong, usePlanOpener } from './planCard'
 import type { ConversationApprovalDecision, ConversationQuestion } from '../../../../../shared/conversation-runtime'
 import type { CliPermissionPreset } from '../../../../../shared/cli-permission-preset'
@@ -287,6 +288,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   inSight,
   selectedId: heldSelectedId,
   onSelect,
+  chat,
 }: {
   pendingApprovals: ApprovalEntry[]
   workspaceRoot?: string
@@ -305,6 +307,8 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   /** The request that the person paged to, held by a view that acts on it too; without it the dock holds its own. */
   selectedId?: string | null
   onSelect?: (requestId: string | null) => void
+  /** The chat that asks, for keeping a half-answered question (`ConversationQuestionCard`). */
+  chat?: string
 }) {
   const entries = orderedPendingRequests(pendingApprovals).filter(
     (entry) => !placement || askedInTranscript(entry) === (placement === 'transcript'),
@@ -355,6 +359,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
               busy={busy}
               active={index === selectedIndex}
               inTranscript={placement === 'transcript'}
+              {...(chat ? { chat } : {})}
               {...(inSight ? { inSight } : {})}
             />
           ) : entry.requestKind === 'plan' ? (
@@ -379,7 +384,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
 export function TranscriptQuestions(
   props: Pick<
     React.ComponentProps<typeof ConversationPendingDock>,
-    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect'
+    'pendingApprovals' | 'onApprove' | 'busy' | 'inSight' | 'selectedId' | 'onSelect' | 'chat'
   >,
 ) {
   return (
@@ -681,6 +686,7 @@ export function ConversationQuestionCard({
   active = true,
   inTranscript = false,
   inSight,
+  chat,
 }: {
   requestId: string
   questions: ConversationQuestion[]
@@ -690,11 +696,26 @@ export function ConversationQuestionCard({
   /** The card sits at the end of the conversation rather than in the tray. */
   inTranscript?: boolean
   inSight?: () => boolean
+  /** The chat that asks, in this window: what is picked so far is kept by it (`questionDrafts.ts`). */
+  chat?: string
 }) {
-  const [stepIndex, setStepIndex] = useState(0)
-  const [selected, setSelected] = useState<Record<string, string[]>>({})
-  const [otherText, setOtherText] = useState<Record<string, string>>({})
-  const [otherPicked, setOtherPicked] = useState<Record<string, boolean>>({})
+  const { environment } = useConversationTransport()
+  const draftKey = chat ? questionDraftKey(environment.route, chat, requestId) : null
+  const [kept] = useState(() => questionDraftOf(draftKey))
+  const [stepIndex, setStepIndex] = useState(kept?.stepIndex ?? 0)
+  const [selected, setSelected] = useState<Record<string, string[]>>(kept?.selected ?? {})
+  const [otherText, setOtherText] = useState<Record<string, string>>(kept?.otherText ?? {})
+  const [otherPicked, setOtherPicked] = useState<Record<string, boolean>>(kept?.otherPicked ?? {})
+  // An answer on its way is not a draft; one that was refused is again, since
+  // the card is still there and no longer busy.
+  useEffect(() => {
+    if (draftKey && !busy) keepQuestionDraft(draftKey, { stepIndex, selected, otherText, otherPicked })
+  }, [draftKey, busy, stepIndex, selected, otherText, otherPicked])
+  const answer = (approved: boolean, answers?: Record<string, string>): void => {
+    if (draftKey) dropQuestionDraft(draftKey)
+    if (answers) onAnswer(requestId, approved, answers)
+    else onAnswer(requestId, approved)
+  }
   const containerRef = useRef<HTMLDivElement | null>(null)
   const optionsRef = useRef<HTMLDivElement | null>(null)
   const otherInputRef = useRef<HTMLInputElement | null>(null)
@@ -779,7 +800,7 @@ export function ConversationQuestionCard({
     }
     const answers: Record<string, string> = {}
     for (const target of questions) answers[target.question] = answerFor(target)
-    onAnswer(requestId, true, answers)
+    answer(true, answers)
   }
 
   // Enter picks the row that it is pressed on, as a click does; on a row that is
@@ -801,7 +822,7 @@ export function ConversationQuestionCard({
   ].slice(0, 9)
   const next = () => step(1)
   const previous = () => step(-1)
-  const handleKeyDown = cardKeys(busy, advance, () => onAnswer(requestId, false), {
+  const handleKeyDown = cardKeys(busy, advance, () => answer(false), {
     ...Object.fromEntries(rowKeys.map((pick, index) => [`${index + 1}`, pick])),
     ArrowDown: next,
     ArrowRight: next,
@@ -820,7 +841,7 @@ export function ConversationQuestionCard({
       fullHeight={inTranscript}
       actions={
         <>
-          <GhostButton onClick={() => onAnswer(requestId, false)} disabled={busy}>
+          <GhostButton onClick={() => answer(false)} disabled={busy}>
             {copy.panels.agentChat.pendingDock.dismiss}
           </GhostButton>
           <OutlineButton size="sm" onClick={advance} disabled={busy || !currentAnswered}>
@@ -918,7 +939,7 @@ export function ConversationQuestionCard({
               // The card's container hotkeys (digits pick options, arrows move)
               // must not fire while typing a free-text answer.
               event.stopPropagation()
-              cardKeys(busy, advance, () => onAnswer(requestId, false))(event)
+              cardKeys(busy, advance, () => answer(false))(event)
             }}
             placeholder={copy.panels.agentChat.pendingDock.yourAnswer}
             disabled={busy}

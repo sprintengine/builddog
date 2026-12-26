@@ -382,6 +382,7 @@ function LaneConversation({
         <div data-transcript-foot="">
           {questionAsked ? (
             <TranscriptQuestions
+              chat={`${workspaceId}:${owner}`}
               pendingApprovals={questions}
               onApprove={(...answer) => void respond(...answer)}
               busy={responding || !transport.capabilities.operate}

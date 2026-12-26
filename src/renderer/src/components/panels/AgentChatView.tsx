@@ -4859,6 +4859,7 @@ function ConversationChatBodyAt({
     () =>
       questions.length > 0 ? (
         <TranscriptQuestions
+          chat={`${workspaceId}:${agentId}`}
           pendingApprovals={questions}
           onApprove={answerQuestion}
           // Read-only: the question is shown, not answerable.
@@ -4869,7 +4870,7 @@ function ConversationChatBodyAt({
           onSelect={setSelectedRequestId}
         />
       ) : null,
-    [questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
+    [workspaceId, agentId, questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
   )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (a long-lived

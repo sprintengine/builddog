@@ -177,8 +177,10 @@ skip it, and it stays in the transcript once it is answered): the card is `Trans
 the answered one is `src/renderer/src/components/panels/agentChat/answeredQuestion.tsx`, which reads the answer with
 `packages/conversation-timeline/src/answeredQuestion.ts`, as the phone does
 (`mobile/src/features/conversations/TranscriptRow.tsx`, `RequestCard.tsx`, `questionStepLogic.ts`). Words reach the agent through
-`declines` on a send (`src/main/conversation-runtime.ts`). Tests:
+`declines` on a send (`src/main/conversation-runtime.ts`). What is picked and typed so far outlives leaving the chat, in
+`src/renderer/src/components/panels/agentChat/questionDrafts.ts`. Tests:
 `src/renderer/src/components/panels/agentChat/pendingDock.test.tsx`,
+`src/renderer/src/components/panels/agentChat/pendingDock.question.test.tsx`,
 `src/renderer/src/components/panels/agentChat/answeredQuestion.test.tsx`,
 `packages/conversation-timeline/test/answeredQuestion.test.ts`, `src/main/conversation-runtime-steer.test.ts`,
 `mobile/src/features/conversations/questionStep.regression.test.js`.

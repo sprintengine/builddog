@@ -169,3 +169,31 @@ test('Enter on Dismiss dismisses and never answers', async () => {
   await press('Enter')
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', false)
 })
+
+test('a half-answered question keeps its answers while its chat is away, and only for that chat', async () => {
+  const onAnswer = vi.fn()
+  const questions = [scale, { ...scale, question: 'Which theme?' }]
+  const card = (chat: string) => (
+    <ConversationQuestionCard requestId="q" questions={questions} onAnswer={onAnswer} busy={false} chat={chat} />
+  )
+  const checked = () => document.querySelector('[aria-checked="true"]')?.textContent
+  await act(async () => root!.render(card('w1:a1')))
+  await press('2')
+  await press('Enter')
+  await press('3')
+  await type(field('Which theme?')!, 'Dusk')
+  await act(async () => root!.render(<p />))
+  await act(async () => root!.render(card('w1:a1')))
+  expect(field('Which theme?')?.value).toBe('Dusk')
+  await act(async () => root!.render(<p />))
+  await act(async () => root!.render(card('w2:a1')))
+  expect(checked()).toBeUndefined()
+
+  await act(async () => root!.render(<p />))
+  await act(async () => root!.render(card('w1:a1')))
+  await act(async () => answerButton().click())
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which scale?': 'Comfortable', 'Which theme?': 'Dusk' })
+  await act(async () => root!.render(<p />))
+  await act(async () => root!.render(card('w1:a1')))
+  expect(checked()).toBeUndefined()
+})
