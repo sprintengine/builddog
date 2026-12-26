@@ -25,9 +25,12 @@ export function CliProviderStateLine({
   probeError?: string | null
 }): JSX.Element {
   const words = cliProviderStateWords(state, { binary, probeError })
+  // A check that failed is not an answer. In the grey of a settled row it reads
+  // as one, so it takes the warning ink; "not installed" is an answer and stays grey.
+  const unanswered = state.health === 'probe-failed' || state.health === 'unknown'
   return (
     <>
-      {words}
+      {unanswered ? <span className="text-[color:var(--tone-warn)]">{words}</span> : words}
       {state.resolvedPath ? (
         <>
           {' — '}
