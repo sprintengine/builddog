@@ -14,6 +14,7 @@ import { versionControlProviderSpec } from '../../settings/versionControlProvide
 import { errorMessage } from '../../../../../shared/errors'
 import { plainError } from '../../../utils/plainError'
 import { plainReason } from '../../../utils/reportFailure'
+import { InboxSearchInput } from '../../ui/InboxSearchInput'
 import { Input } from '../../ui/Input'
 import { LinkButton } from '../../ui/LinkButton'
 import {
@@ -346,15 +347,16 @@ function CloneBody() {
 
       {signedIn.length > 0 ? (
         <>
-          <Input
-            size="md"
-            type="search"
-            aria-label={words.search(entries.length)}
-            placeholder={words.search(entries.length)}
-            value={query}
-            spellCheck={false}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+          <div className="flex">
+            <InboxSearchInput
+              size="md"
+              ariaLabel={words.search(entries.length)}
+              placeholder={words.search(entries.length)}
+              value={query}
+              onChange={setQuery}
+              inputProps={{ spellCheck: false }}
+            />
+          </div>
           <SetupCard>
             {errors.map(({ forge, error }) => (
               <SetupRow

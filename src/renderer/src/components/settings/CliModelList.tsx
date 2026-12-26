@@ -15,6 +15,7 @@ import {
   GhostButton,
   IconButton,
   InlineNotice,
+  InboxSearchInput,
   Input,
   MicroChip,
   NewChip,
@@ -204,16 +205,12 @@ export function CliModelList({
       ) : null}
 
       <div className="mt-2 flex items-center gap-2">
-        <Input
+        <InboxSearchInput
           value={filter}
-          aria-label={words.filterModels(name)}
+          ariaLabel={words.filterModels(name)}
           placeholder={words.filter}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => setFilter(event.target.value)}
-          size="sm"
-          fullWidth={false}
-          className="min-w-0 flex-1"
+          onChange={setFilter}
+          inputProps={{ autoComplete: 'off', spellCheck: false }}
         />
         {allowTyping && !form ? (
           <GhostButton size="sm" onClick={() => openForm(null)} className="shrink-0">

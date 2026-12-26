@@ -5,6 +5,7 @@ import { FolderGlyph } from '../../ui/FileTypeGlyph'
 import { MachineServerGlyph } from '../../AppIcons'
 import {
   ComposerPlusGlyph,
+  InboxSearchInput,
   Input,
   KnowledgeGlyph,
   MENU_DIVIDER_CLASS,
@@ -544,15 +545,13 @@ function McpPage({
   return (
     <>
       {servers.length > 4 ? (
-        <div className="px-1.5 pb-1">
-          <Input
-            type="text"
-            size="sm"
-            data-sliding-menu-autofocus="true"
+        <div className="flex px-1.5 pb-1">
+          <InboxSearchInput
+            slidingMenuAutofocus
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
             placeholder={words.findServer}
-            aria-label={words.findServer}
+            ariaLabel={words.findServer}
           />
         </div>
       ) : null}
