@@ -24,6 +24,7 @@ import {
   type FilterMenuGroup,
   type OverflowMenuItem,
 } from '../ui'
+import { Chevron, Disclosure } from '../ui/Disclosure'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 import {
   CatalogueListingRows,
@@ -766,13 +767,14 @@ export function ModulesSettingsTab(): JSX.Element {
                     aria-controls={ids.builtInList}
                     onClick={() => setBuiltInExpanded(!builtInOpen)}
                   >
-                    <ChevronDownIcon
-                      className={`icon-sm mr-1 inline-block align-middle text-[color:var(--text-subtle)] ${builtInOpen ? '' : '-rotate-90'}`}
+                    <Chevron
+                      open={builtInOpen}
+                      className="mr-1 inline-block icon-sm align-middle text-[color:var(--text-subtle)]"
                     />
                     {appCopy.settings.modulesSettingsTab.builtIn}
                   </LinkButton>
                 </SettingsSectionTitle>
-                <div id={ids.builtInList} hidden={!builtInOpen}>
+                <Disclosure open={builtInOpen} id={ids.builtInList}>
                   <SettingCard as="ul" ariaLabel={appCopy.settings.modulesSettingsTab.builtIn}>
                     {builtInVisible.map((manifest) => (
                       <BuiltInRow
@@ -786,7 +788,7 @@ export function ModulesSettingsTab(): JSX.Element {
                       />
                     ))}
                   </SettingCard>
-                </div>
+                </Disclosure>
               </section>
             ) : null}
           </>

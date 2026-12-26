@@ -5,8 +5,8 @@ import type { ConversationImportScan } from './useConversationImportScan'
 import { showToast } from '../../store/toastStore'
 import { windowChatStores } from '../../studio/chatStores'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
-import { ChevronDownIcon } from '../AppIcons'
 import { CardButton, Checkbox, IconButton, RowButton, Spinner, Tooltip } from '../ui'
+import { Chevron, Disclosure } from '../ui/Disclosure'
 import {
   DEFAULT_IMPORT_RANGE,
   IMPORT_RANGES,
@@ -161,7 +161,7 @@ export function ConversationImportPicker({
           <span className="flex-1 text-left font-semibold text-[color:var(--text-strong)]">
             {words.chooseThemYourself}
           </span>
-          <Chevron open={byHand} />
+          <Chevron rest="down" open={byHand} />
         </RowButton>
         {byHand ? (
           <FolderList folders={folders} selected={selected} onSelectedChange={onSelectedChange} disabled={disabled} />
@@ -172,16 +172,6 @@ export function ConversationImportPicker({
         <p className="text-meta text-[color:var(--text-muted)]">{describeTotals(selectionTotals(all, selected))}</p>
       ) : null}
     </div>
-  )
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <ChevronDownIcon
-      className={`size-icon-xs shrink-0 transition-transform duration-[var(--motion-fast)] ease-[var(--motion-ease)] motion-reduce:transition-none ${
-        open ? 'rotate-180' : ''
-      }`}
-    />
   )
 }
 
@@ -239,11 +229,11 @@ function FolderList({
                   aria-label={words.sessionsIn(open ? words.hide : words.choose, folder.name)}
                   onClick={() => setOpenFolder(open ? null : folder.folderPath)}
                 >
-                  <Chevron open={open} />
+                  <Chevron rest="down" open={open} />
                 </IconButton>
               </Tooltip>
             </div>
-            {open ? (
+            <Disclosure open={open}>
               <ul className="mb-2 ml-6 space-y-0.5" aria-label={words.sessionsIn2(folder.name)}>
                 {folder.sessions.map((session) => {
                   const key = sessionKey(session)
@@ -282,7 +272,7 @@ function FolderList({
                   )
                 })}
               </ul>
-            ) : null}
+            </Disclosure>
           </li>
         )
       })}

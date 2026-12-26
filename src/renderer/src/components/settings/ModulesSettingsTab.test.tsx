@@ -652,10 +652,9 @@ test('built-in modules are folded away until asked for', async () => {
   await mount()
   const toggle = button('Built in', panel())!
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
-  expect(list('Built in')!.closest('[hidden]')).toBeTruthy()
+  expect(list('Built in')).toBeFalsy()
   await click(toggle)
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
-  expect(list('Built in')!.closest('[hidden]')).toBeNull()
   expect(list('Built in')!.textContent).toContain('Always on')
 })
 

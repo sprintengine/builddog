@@ -239,6 +239,7 @@ export { ActionResultMessage, InlineNotice } from './InlineNotice'
 export type { ActionResult } from './InlineNotice'
 export { Skeleton } from './Skeleton'
 
+export { Chevron, Details, Disclosure } from './Disclosure'
 export { LoadingOverlay } from './LoadingOverlay'
 
 export { KbdChord } from './KbdChord'

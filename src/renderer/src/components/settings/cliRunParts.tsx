@@ -1,8 +1,7 @@
 import { useMemo, useRef } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { CopyGlyphButton } from '../ui'
-import { FOCUS_RING_CLASS } from '../ui/tokens'
+import { CopyGlyphButton, Details } from '../ui'
 import { createCliOutputLatestLineReader, type CliOutputLatestLineReader } from '../workspace/manager/cliUpdateProgress'
 
 // What a CLI's running install (CliInstall.tsx) and its update
@@ -52,18 +51,13 @@ export function LogDetails({
 }) {
   if (!text.trim()) return null
   return (
-    <details>
-      <summary
-        className={`cursor-pointer select-none text-meta text-[color:var(--text-muted)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
-      >
-        {summary}
-      </summary>
+    <Details summary={summary}>
       <pre
         aria-label={label}
         className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-[var(--radius-sm)] bg-[color:var(--bg-app)] px-2.5 py-1.5 font-mono text-meta leading-[1.5] text-[color:var(--text-muted)]"
       >
         {text}
       </pre>
-    </details>
+    </Details>
   )
 }

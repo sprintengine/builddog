@@ -1,6 +1,6 @@
 import React, { type JSX } from 'react'
+import { Details } from './Disclosure'
 import { LifecycleGlyph } from './LifecycleGlyph'
-import { FOCUS_RING_CLASS } from './tokens'
 import { copy as appCopy } from '../../../../shared/copy'
 
 export type InlineNoticeTone = 'error' | 'warn'
@@ -74,16 +74,11 @@ export function InlineNotice({ tone, title, hint, detail, children, action, clas
   )
 
   const details = detail ? (
-    <details className="mt-1.5">
-      <summary
-        className={`cursor-pointer select-none text-meta text-[color:var(--text-muted)] hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
-      >
-        {appCopy.ui.inlineNotice.showDetails}
-      </summary>
+    <Details className="mt-1.5" summary={appCopy.ui.inlineNotice.showDetails}>
       <pre className="font-mono mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded-xs border border-[color:var(--border-default)] bg-[color:var(--bg-surface)] px-2 py-1.5 text-micro leading-[1.5] text-[color:var(--text-muted)]">
         {detail}
       </pre>
-    </details>
+    </Details>
   ) : null
 
   // Structured card: plain sentence → what it means → raw detail → action row.
