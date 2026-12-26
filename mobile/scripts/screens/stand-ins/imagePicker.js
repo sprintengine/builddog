@@ -1,7 +1,7 @@
 // The phone's photos and camera: two pictures in the library, and a camera that
 // the person has said no to, so that both ways it can go are drawn.
 const picture = (ground, mark) =>
-  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="${ground}"/><rect x="18" y="26" width="84" height="12" rx="6" fill="${mark}"/><rect x="18" y="50" width="60" height="12" rx="6" fill="${mark}"/><rect x="18" y="74" width="72" height="12" rx="6" fill="${mark}"/></svg>`)}`;
+  `data:image/svg+xml;base64,${btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="${ground}"/><rect x="18" y="26" width="84" height="12" rx="6" fill="${mark}"/><rect x="18" y="50" width="60" height="12" rx="6" fill="${mark}"/><rect x="18" y="74" width="72" height="12" rx="6" fill="${mark}"/></svg>`)}`;
 
 export const UIImagePickerPreferredAssetRepresentationMode = { Compatible: "compatible" };
 export const requestMediaLibraryPermissionsAsync = async () => ({ granted: true });

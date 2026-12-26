@@ -48,4 +48,13 @@ export default [
   open('composer-servers', '1 server running', /5173/),
   open('composer-subagents', '1 subagent working', /Working/),
   open('composer-knowledge', 'Knowledge base', /studio-knowledge/),
+  {
+    name: 'composer-knowledge-change',
+    ...from,
+    run: async (phone) => {
+      await phone.tap('Knowledge base')
+      await phone.tap('Change')
+    },
+    shows: 'GitHub repository',
+  },
 ]

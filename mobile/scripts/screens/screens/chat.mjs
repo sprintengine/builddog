@@ -103,7 +103,7 @@ export default [
   listed('chat-notices', 'ws-notices', 'Audit the pairing flow'),
   listed('chat-files', 'ws-files', 'Compare the quarter against the plan'),
   { name: 'chat-link-two-desktops', group, path: '/chat-twins/ws-docs', covers: ['ChatLink'], shows: /several desktops/ },
-  { name: 'chat-link-nowhere', group, path: '/chat/ws-nowhere', shows: /isn’t on a desktop/ },
+  { name: 'chat-link-nowhere', group, path: '/chat/ws-nowhere', shows: 'Couldn’t find that chat' },
   { name: 'subagents', group, path: '/agents', env: running, covers: ['ConversationAgents'], shows: 'Finished' },
   { name: 'subagent-steps', group, path: '/agent/agent-gateway', env: running, covers: ['ConversationAgent'], shows: 'Stop this subagent' },
   { name: 'subagent-failed', group, path: '/agent/agent-tests', env: running, shows: /Failed/ },

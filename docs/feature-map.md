@@ -98,6 +98,15 @@ added, waits for it, in New chat and in a chat (`src/renderer/src/components/pan
 Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `composerEditing.test.ts`, `draftStore.test.ts`,
 `chatMemoryKeys.test.ts`, `src/renderer/src/utils/markdownDirection.test.tsx`,
 `src/renderer/src/components/panels/agentChat/useAttachmentHold.test.tsx`.
+**A picture or file on its way up from the phone** (it shows at once with how far it has got, and turns into Retry with
+the reason when it fails): `mobile/src/features/conversations/addingUploads.ts`, drawn by `ComposerAttachments.tsx`; what the
+phone's own settings refuse is `needsSettings.ts`, which offers Open Settings. Tests:
+`mobile/src/features/conversations/addingUploads.regression.test.js`.
+**A failed reply on the phone** (Retry, or Compact or Sign in where that is what fixes it):
+`mobile/src/features/conversations/failedTurn.ts`. Tests: `mobile/src/features/conversations/failedTurn.regression.test.js`.
+**What a permission asks for, on the phone** (a plain sentence first, the raw request behind Details):
+`mobile/src/features/conversations/requestFacts.ts`, drawn by `RequestCard.tsx`. Tests:
+`mobile/src/features/conversations/requestFacts.regression.test.js`.
 **Queued messages** (what is sent while a chat works, each a turn of its own; send now, edit, remove, reorder): kept by the chat's
 server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
 (`sendQueuedNow`, `moveQueued`, and `resumeQueued` after a person's Stop held the queue) and `studio-scheduled-messages.ts`; the desktop's rows are
@@ -2180,6 +2189,14 @@ extension's theme may set `sideLines` instead, which `.side-lines` draws as fine
 `src/renderer/src/components/settings/SystemThemeRows.tsx`. Tests: `src/shared/themes/built-in-themes.test.ts`,
 `src/renderer/src/hooks/useAppTheme.test.tsx`, `src/renderer/src/utils/servedThemes.test.ts`,
 `src/renderer/src/components/settings/AppThemePicker.test.tsx`.
+
+**The phone's shared parts** (every screen waits, fails, asks and says it is done in one way): an empty list, a failed read
+and a desktop out of reach are `mobile/src/components/StateBlock.tsx`; the question before something that cannot be undone is
+`ConfirmSheet.tsx`, over `BottomSheet.tsx`, and before edits are left it is `LeaveQuestion.tsx`; a form's labels are
+`FormField.tsx`; toasts wait their turn in `toastQueue.ts`, and what can be dragged away follows `dragAwayLogic.ts`; the few
+taps that the phone gives are `haptics.ts`. Which of them the Scheduled screen shows is
+`mobile/src/features/scheduled/scheduledView.ts`. Tests: `mobile/src/components/dragAway.regression.test.js`,
+`mobile/src/features/scheduled/scheduledView.regression.test.js`.
 
 **The phone's look** (Settings ▸ Appearance on the phone: System, Light, Dark, BuildDog Light and BuildDog Dark; System
 is the BuildDog pair): the colours, steps and shadows are `mobile/src/theme/tokens.ts`, whose shared values
