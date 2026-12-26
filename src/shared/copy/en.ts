@@ -3924,7 +3924,7 @@ export const en = {
           theRequestBodyIsNot: 'The request body is not valid.',
           theRegistrationIsNotValid: 'The registration is not valid JSON.',
           thisBuildDogDoesNotAnswer2:
-            'That address doesn’t work for this BuildDog. Use the MCP URL from Settings › Remote access, and start the sign-in again from your MCP client.',
+            'That address doesn’t work for this BuildDog. Use the address for your other machines from Settings › Remote access, and start the sign-in again from your MCP client.',
         },
         // src/main/automation/tailnet/tailnet-oauth.ts
         tailnetOauth: {
@@ -12632,7 +12632,6 @@ export const en = {
       chatsUpTo: (ceiling: unknown) => `chats up to ${ceiling}`,
       waitingToPair: 'Waiting to pair',
       theCodeExpires: (expiresIn: unknown) => `the code expires ${expiresIn}`,
-      whenAScriptOrApp: 'Scripts and apps built with @builddog/agent-sdk show here once you pair them.',
       giveItToTheApp: 'Give this pairing code to the app. It works once, for ten minutes, and won’t be shown again.',
     },
     // src/renderer/src/components/settings/MachineGhRow.tsx
