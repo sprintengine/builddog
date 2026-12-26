@@ -2207,6 +2207,7 @@ function runAgentStallCheck(session: TerminalSession): void {
   if (decision.action !== 'stalled') return
 
   session.agentState = { phase: 'stalled', since: Date.now(), source: 'lifecycle' }
+  session.firstMessagePending = false
   // A live background agent keeps the parent's pane spinning, so a quiet pane
   // means nothing is outstanding: whatever the count says, it has drifted (a
   // lost SubagentStop), and left alone it would hold every future Stop.
@@ -2621,6 +2622,10 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
 
   const previousPhase = session.agentState?.phase
   session.agentState = { phase: resolution.phase, since: frame.ts, source: 'hook' }
+  // Any word past its start says that the agent has read its first message, or
+  // that something other than that message holds it.
+  const firstMessageArrived = session.firstMessagePending === true && resolution.phase !== 'starting'
+  if (firstMessageArrived) session.firstMessagePending = false
   // The CLI's own hook says it is up; a first message waiting on it can go
   // once the screen is quiet.
   session.deferredPrompt?.observeHookFrame()
@@ -2719,6 +2724,7 @@ function ingestAgentStateFrame(frame: AgentStateFrame): void {
   if (
     (activityChanged ||
       attentionChanged ||
+      firstMessageArrived ||
       cliSessionIdChanged ||
       promptChanged ||
       fileChange ||
@@ -2840,8 +2846,11 @@ function armDeferredPrompt(session: TerminalSession, text: string, personText: s
       // The hand-back is what the person wrote, not what the launch would have
       // typed: for a CLI whose host context rides the prompt, that also carries
       // the whole host-context document.
-      if (outcome.kind === 'abandoned')
+      if (outcome.kind === 'abandoned') {
         reportUndeliveredPrompt(session, personText?.trim() ? personText : text, outcome.reason)
+        session.firstMessagePending = false
+        if (terminals.get(session.sessionId) === session) broadcastTerminalSessionsChanged(session)
+      }
     },
   })
 }
@@ -3647,6 +3656,10 @@ async function spawnTerminalNow(
       hostContextPath,
       ...(launchPromptPath ? { launchPromptPath } : {}),
       ...(channelToken ? { channelToken } : {}),
+    }
+    // A resume never sends the first message a second time.
+    if (sessionKind === 'agent' && !shellOnly && !resume && initialPrompt?.trim()) {
+      terminalSession.firstMessagePending = true
     }
     if (deferredPrompt) armDeferredPrompt(terminalSession, deferredPrompt, initialPrompt)
     unowned = undefined

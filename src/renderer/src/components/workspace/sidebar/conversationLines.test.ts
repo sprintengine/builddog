@@ -142,6 +142,11 @@ test('a terminal agent mid-turn holds Settle while another waits at a prompt', (
   // agent beside it still counts.
   assert.equal(workspaceIsWorking('needs-input', [], [terminal('idle'), terminal('working')]), true)
   assert.equal(workspaceIsWorking('needs-input', [], [terminal('idle')]), false)
+  // One waiting at an empty prompt can be put away; one whose first message has
+  // not reached it yet cannot, as the server says (`terminalAgentWorking`).
+  const starting = { ...terminal('idle'), agentState: { phase: 'starting', since: 1, source: 'hook' } } as const
+  assert.equal(workspaceIsWorking('idle', [], [starting]), false)
+  assert.equal(workspaceIsWorking('idle', [], [{ ...starting, firstMessagePending: true }]), true)
   // A paused process runs no turn, whatever it last said.
   assert.equal(workspaceIsWorking('idle', [], [terminal('working', false)]), false)
 })

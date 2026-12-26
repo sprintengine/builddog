@@ -11,6 +11,7 @@ import { createTerminalSnapshotSidecarStore } from './terminal-snapshot-sidecar'
 import { createAgentPromptStore } from './agent-prompt-store'
 import { createAgentLaunchService } from './agent-launch-service'
 import { emptyAgentLaunchSettings } from '../shared/launch-settings'
+import { terminalAgentWorking } from '../shared/conversation/phase'
 import { createWorktreeLeases, type WorktreeBlocked, type WorktreeHold } from './worktree-leases'
 import { test } from 'vitest'
 
@@ -166,6 +167,7 @@ test('terminal-runtime', async () => {
       await assertWithdrawnLaunchStartsNoProcess(runtimeModule)
       await assertAgentSpawnExposesAgentIdentityEnv(runtimeModule)
       await assertIngestAgentStateFrameUpdatesSession(runtimeModule)
+      await assertFirstMessageIsPendingUntilTheAgentStartsOnIt(runtimeModule)
       await assertTurnEndIsHeldWhileBackgroundWorkIsOpen(runtimeModule)
       await assertTurnEndSurvivesLateFrames(runtimeModule)
       await assertFileLedgerFollowsHookReportedEdits(runtimeModule)
@@ -2936,6 +2938,60 @@ test('terminal-runtime', async () => {
     } finally {
       if (priorAgentId === undefined) delete process.env.BUILDDOG_AGENT_ID
       else process.env.BUILDDOG_AGENT_ID = priorAgentId
+      await runtime.shutdown()
+    }
+  }
+
+  // Settle and Snooze end a chat's processes, so an agent whose first message is
+  // still on its way to it is held from them, and one asked nothing is not.
+  async function assertFirstMessageIsPendingUntilTheAgentStartsOnIt(runtimeModule: RuntimeModule): Promise<void> {
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-first-message-'))
+    const runtime = runtimeModule.createTerminalRuntime({
+      diagnosticsEnabled: false,
+      logMainPerfEvent: () => undefined,
+      syncMcpConfig: async (): Promise<SyncResult> => ({ ok: true }),
+    })
+    const held = (sessionId: string) =>
+      terminalAgentWorking(runtime.sessions.listTerminals().find((session) => session.sessionId === sessionId)!)
+    const ingest = (agentId: string, event: string, after: number) =>
+      runtime.ingestAgentStateFrame({
+        type: 'agent_state',
+        agentId,
+        workspaceId: 'ws-first',
+        sessionId: null,
+        event,
+        ts: Date.now() + after,
+      })
+    try {
+      for (const [sessionId, initialPrompt] of [
+        ['sess-asked', 'Fix the login test'],
+        ['sess-empty', undefined],
+      ] as const) {
+        const spawn = await runtime.sessions.spawnTerminal(mockSender, {
+          sessionId,
+          cols: 120,
+          rows: 30,
+          cwd: workspaceRoot,
+          cli: 'claude-code',
+          kind: 'agent',
+          shellOnly: false,
+          workspaceId: 'ws-first',
+          agentId: sessionId,
+          ...(initialPrompt ? { initialPrompt } : {}),
+        })
+        assert.equal(spawn.ok, true, JSON.stringify(spawn))
+      }
+      assert.equal(held('sess-asked'), true, 'its message is on the way')
+      assert.equal(held('sess-empty'), false, 'nothing was asked')
+      ingest('sess-asked', 'SessionStart', 50)
+      ingest('sess-empty', 'SessionStart', 50)
+      assert.equal(held('sess-asked'), true, 'it is up, and has not read the message yet')
+      assert.equal(held('sess-empty'), false, 'at its empty prompt')
+      ingest('sess-asked', 'UserPromptSubmit', 100)
+      assert.equal(held('sess-asked'), true, 'at work on it')
+      ingest('sess-asked', 'Stop', 200)
+      assert.equal(held('sess-asked'), false, 'done')
+    } finally {
       await runtime.shutdown()
     }
   }
