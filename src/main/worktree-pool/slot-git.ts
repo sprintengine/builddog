@@ -1,5 +1,5 @@
 import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'fs/promises'
-import { tmpdir } from 'os'
+import { availableParallelism, tmpdir } from 'os'
 import { basename, dirname, join, resolve } from 'path'
 import type { GitCommandResult } from '../git'
 import { runGitCommand, type GitRunOptions } from '../git-run'
@@ -217,10 +217,23 @@ export async function revParseCommit(run: SlotGitRunner, cwd: string, ref: strin
 const checkoutWorkersByRepo = new Map<string, Promise<string>>()
 
 /**
+ * How many workers git writes a tree on when the person has not said: one per
+ * core (0). On macOS at most six, because APFS takes one lock for each folder
+ * that files are made in, and past about that many the workers only wait for
+ * each other and take the cores from everything else.
+ */
+export function defaultCheckoutWorkers(
+  platform: NodeJS.Platform = process.platform,
+  cores: number = availableParallelism(),
+): string {
+  return platform === 'darwin' ? String(Math.max(1, Math.min(cores, 6))) : '0'
+}
+
+/**
  * `-c checkout.workers=<n>` for a git that writes a whole working tree
  * (`worktree add`, `read-tree -u`). Unset, git checks a tree out one file at a
- * time; with it, git writes files on as many workers as the machine has cores
- * (0), and a large tree lands several times faster. A value the person set
+ * time; with it, git writes files on several workers
+ * ({@link defaultCheckoutWorkers}), and a large tree lands several times faster. A value the person set
  * themselves is kept. Read once per repository and remembered for the run, so
  * only the first checkout in a repository pays for the read; a read that
  * failed is not remembered. A git older than 2.32 ignores the key.
@@ -233,11 +246,11 @@ export async function parallelCheckoutConfig(run: SlotGitRunner, repoRoot: strin
         const value = result.stdout.trim()
         // Unset answers exit 1 with nothing on stderr; anything else is a failed read.
         if (!result.ok && result.stderr.trim()) checkoutWorkersByRepo.delete(repoRoot)
-        return result.ok && /^-?\d+[kmg]?$/iu.test(value) ? value : '0'
+        return result.ok && /^-?\d+[kmg]?$/iu.test(value) ? value : defaultCheckoutWorkers()
       },
       () => {
         checkoutWorkersByRepo.delete(repoRoot)
-        return '0'
+        return defaultCheckoutWorkers()
       },
     )
     checkoutWorkersByRepo.set(repoRoot, workers)
