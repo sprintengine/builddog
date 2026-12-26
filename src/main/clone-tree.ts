@@ -2,6 +2,8 @@ import { constants } from 'fs'
 import { copyFile, lstat, mkdir, readdir, readlink, symlink } from 'fs/promises'
 import { join } from 'path'
 
+import { treeFsCall } from './tree-fs'
+
 /**
  * Copy a file or a directory tree, sharing blocks with the source wherever the
  * filesystem can.
@@ -21,6 +23,9 @@ import { join } from 'path'
  * whatever it points at. Anything that is neither a regular file, a directory
  * nor a symlink (a FIFO, a socket a dev server left behind) is not copied.
  * Nor is anything whose place in the destination is already taken by a link.
+ *
+ * Every call of the walk takes its turn (`tree-fs.ts`), so a dependency folder
+ * does not hold up the app's other file reads.
  */
 export async function cloneTree(
   source: string,
@@ -28,42 +33,25 @@ export async function cloneTree(
   deps: { copy?: (from: string, to: string, mode: number) => Promise<void> } = {},
 ): Promise<void> {
   const copy = deps.copy ?? ((from: string, to: string, mode: number) => copyFile(from, to, mode))
-  // One limit across the whole walk, not per directory: nested fan-out would
-  // multiply, and a dependency folder is tens of thousands of entries against a
-  // descriptor limit that is low by default on macOS.
-  let active = 0
-  const waiting: Array<() => void> = []
-  const acquire = (): Promise<void> =>
-    active < CLONE_CONCURRENCY
-      ? ((active += 1), Promise.resolve())
-      : new Promise<void>((resolve) => waiting.push(resolve))
-  const release = (): void => {
-    const next = waiting.shift()
-    if (next) next()
-    else active -= 1
-  }
-
   const cloneFile = async (from: string, to: string): Promise<void> => {
-    await acquire()
     try {
-      await copy(from, to, constants.COPYFILE_FICLONE)
+      await treeFsCall(() => copy(from, to, constants.COPYFILE_FICLONE))
     } catch (error) {
       // A filesystem that refuses the clone outright rather than falling back.
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw error
-      await copy(from, to, 0)
-    } finally {
-      release()
+      await treeFsCall(() => copy(from, to, 0))
     }
   }
 
   const walk = async (from: string, to: string): Promise<void> => {
-    const info = await lstat(from)
+    const info = await treeFsCall(() => lstat(from))
     // A link already standing where a copy would go is left alone, never
     // written or descended through: the copy stays inside the destination.
-    const existing = await lstat(to).catch(() => null)
+    const existing = await treeFsCall(() => lstat(to)).catch(() => null)
     if (existing?.isSymbolicLink()) return
     if (info.isSymbolicLink()) {
-      await symlink(await readlink(from), to).catch((error: NodeJS.ErrnoException) => {
+      const target = await treeFsCall(() => readlink(from))
+      await treeFsCall(() => symlink(target, to)).catch((error: NodeJS.ErrnoException) => {
         if (error.code !== 'EEXIST') throw error
       })
       return
@@ -76,12 +64,10 @@ export async function cloneTree(
     // blocks until something writes to the other end, which is never, and it
     // holds one of libuv's four threadpool threads while it waits.
     if (!info.isDirectory()) return
-    await mkdir(to, { recursive: true })
-    const children = await readdir(from)
+    await treeFsCall(() => mkdir(to, { recursive: true }))
+    const children = await treeFsCall(() => readdir(from))
     await Promise.all(children.map((name) => walk(join(from, name), join(to, name))))
   }
 
   await walk(source, destination)
 }
-
-const CLONE_CONCURRENCY = 32

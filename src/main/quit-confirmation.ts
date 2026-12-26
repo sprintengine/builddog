@@ -3,7 +3,9 @@
  * person's own quit is asked while agent turns are running, or while this
  * computer's schedules and pull request watches would stop with it (owner
  * ruling: stopping them is never silent, so the question names them), and the
- * rules for which quits are never asked.
+ * rules for which quits are never asked. Unsaved edits in the code editor are
+ * asked about too, by name, and with the setting off as well: it is about
+ * agents, and an edit that is lost does not come back.
  *
  * Only a quit the person started is asked about: Cmd+Q, the app menu's or
  * the tray's Quit, and closing the last window where that ends the process.
@@ -35,9 +37,12 @@ export type QuitStopping = {
   chats?: number
   schedules: readonly string[]
   watches: readonly string[]
+  /** The names of files with edits that were never saved. */
+  unsaved?: readonly string[]
 }
 
-const stopsAnything = (stopping: QuitStopping): boolean =>
+/** Whether a quit stops work, which is what the setting is about. */
+export const stopsWork = (stopping: QuitStopping): boolean =>
   stopping.agents > 0 || stopping.schedules.length > 0 || stopping.watches.length > 0
 
 export type QuitConfirmationDeps = {
@@ -47,6 +52,8 @@ export type QuitConfirmationDeps = {
   stopAsking(): void
   /** What a quit would stop now. Asked only when the switch is on. */
   whatQuitStops(): Promise<QuitStopping>
+  /** The files with edits that were never saved, in any window. */
+  unsavedFiles?(): readonly string[]
   /** Show the question. `signal` aborting takes it down unanswered. */
   ask(input: { stopping: QuitStopping; signal: AbortSignal }): Promise<QuitConfirmationAnswer>
   /** Test seam for the unasked window's timer; `setTimeout` otherwise. */
@@ -88,15 +95,18 @@ export function createQuitConfirmation(deps: QuitConfirmationDeps) {
   let question: AbortController | null = null
 
   async function decide(): Promise<'quit' | 'stay'> {
-    if (settled() || !deps.isEnabled()) return 'quit'
-    let stopping: QuitStopping
-    try {
-      stopping = await deps.whatQuitStops()
-    } catch {
-      // A count that cannot be had must not keep the person in the app.
-      return 'quit'
+    if (settled()) return 'quit'
+    let stopping: QuitStopping = { agents: 0, schedules: [], watches: [] }
+    if (deps.isEnabled()) {
+      try {
+        stopping = await deps.whatQuitStops()
+      } catch {
+        // A count that cannot be had must not keep the person in the app.
+      }
     }
-    if (settled() || !stopsAnything(stopping)) return 'quit'
+    const unsaved = deps.unsavedFiles?.() ?? []
+    if (settled() || (!stopsWork(stopping) && unsaved.length === 0)) return 'quit'
+    if (unsaved.length > 0) stopping = { ...stopping, unsaved }
     question = new AbortController()
     let answer: QuitConfirmationAnswer
     try {
@@ -244,9 +254,15 @@ function named(kind: (count: number, list: string) => string, names: readonly st
   return kind(names.length, copy.main.quitConfirmation.namedList(shown, names.length - shown.length))
 }
 
-/** The question's words. Something stops: at least one agent, schedule or watch. */
+/** What losing these files' unsaved edits would mean, naming the first few. */
+export function unsavedFilesDetail(files: readonly string[]): string {
+  return named(copy.main.unsavedFiles.willBeLost, files)
+}
+
+/** The question's words. Something is lost or stops: at least one file, agent, schedule or watch. */
 export function quitConfirmationDetail(stopping: QuitStopping): string {
   const lines: string[] = []
+  if (stopping.unsaved?.length) lines.push(unsavedFilesDetail(stopping.unsaved))
   const chats = Math.min(stopping.chats ?? 0, stopping.agents)
   const terminals = stopping.agents - chats
   if (terminals > 0) lines.push(copy.server.quitConfirmation.agentsStop(terminals, chats > 0))

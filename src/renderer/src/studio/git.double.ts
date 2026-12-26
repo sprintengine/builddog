@@ -43,6 +43,8 @@ function blank(): Api {
     pushGitBranch: () => notStubbed('pushGitBranch'),
     fetchGitRemotes: () => notStubbed('fetchGitRemotes'),
     pullGitBranchWithStash: () => notStubbed('pullGitBranchWithStash'),
+    stopGitAction: () => notStubbed('stopGitAction'),
+    getGitWorkingChats: () => notStubbed('getGitWorkingChats'),
     switchGitBranch: () => notStubbed('switchGitBranch'),
     mergeGitRef: () => notStubbed('mergeGitRef'),
     rebaseGitBranch: () => notStubbed('rebaseGitBranch'),

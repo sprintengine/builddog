@@ -520,7 +520,12 @@ export type GitCommandResult = {
    * says so in words rather than as git's exit status.
    */
   stoppedOnConflicts?: boolean
+  /** The person stopped it (`git.stopAction`) before it finished. */
+  stopped?: boolean
 }
+
+/** A chat whose agent is at work in a checkout, named as the chat list names it. */
+export type GitWorkingChat = { workspaceId: string; name: string }
 
 export type GitWorktreeEntry = {
   path: string

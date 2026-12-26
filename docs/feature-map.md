@@ -1121,7 +1121,10 @@ the server tree that WSL, SSH machines and containers run carries no ripgrep (`s
 `src/renderer/src/components/panels/GitPanel.tsx`, the window's client `src/renderer/src/studio/git.ts` (a checkout on
 another machine is followed on its own server). What tells an open view to read a checkout again is
 `src/main/git-repo-watch.ts`, held by `src/server/git/checkout-watch.ts`; a chat's turn that worked in its checkout is
-said by `src/server/git/chat-checkout-activity.ts`. A chat's Create PR
+said by `src/server/git/chat-checkout-activity.ts`. The Stop beside a push, fetch or pull under way (`git.stopAction`) ends
+git through `src/server/git/remote-actions.ts`; why one failed is put in plain words by `src/main/git-remote-failure.ts`
+(tests: `src/main/git-remote-actions.test.ts`, `src/renderer/src/components/panels/GitPanel.remoteActions.test.tsx`). A branch switch or a pull first asks which chats are working in the
+checkout (`git.workingChats`, `src/server/git/working-chats.ts`). A chat's Create PR
 (`src/renderer/src/components/panels/agentChat/createPullRequest.tsx`) is asked of the server that holds the chat,
 whichever machine that is (`src/renderer/src/components/panels/agentChat/pullRequestHost.ts`,
 `src/server/pull-requests/pull-request-creation.ts`), and what fails on another machine is said with its name. Wire:
@@ -1174,9 +1177,18 @@ saved with its layout (`updateLayout` in `src/renderer/src/store/slices/layoutSl
 `src/renderer/src/components/workspace/WorkspaceLayout.pairedView.test.tsx`.
 
 **Editor pane** (and `editor.open`): `src/renderer/src/components/panels/EditorPanel.tsx`,
+its right-click menu, which the editor window shares: `src/renderer/src/components/panels/editor/CodeEditorMenu.tsx`,
+a Markdown file drawn a part at a time, there, in the editor window and in a Document tab:
+`src/renderer/src/components/panels/editor/MarkdownPreview.tsx` and its test `src/renderer/src/components/panels/editor/MarkdownPreview.test.tsx`,
 `src/main/automation/editor-tools.ts`. Saving an open file, for ⌘S and before a file with unsaved edits pops out:
 `src/renderer/src/utils/editorFileSave.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
 `src/main/automation/editor-tools.test.ts`.
+
+**Unsaved files** (asked about before a window that holds some is closed or reloaded, and before a quit or a
+restart to update): each window says which it holds, `src/renderer/src/utils/unsavedFiles.ts`; the desktop app's
+main process asks, `src/main/unsaved-files.ts`, and names them in the quit question, `src/main/quit-confirmation.ts`.
+A browser tab shows the browser's own question. Tests: `src/renderer/src/utils/unsavedFiles.test.ts`,
+`src/main/unsaved-files.test.ts`, `src/main/quit-confirmation.test.ts`.
 
 **Editor window** (a file beside its folder's tree, in a window of its own): `src/renderer/src/components/auxWindows/ExternalEditorWindow.tsx`,
 its tree `src/renderer/src/components/auxWindows/EditorFileTree.tsx`, opened by

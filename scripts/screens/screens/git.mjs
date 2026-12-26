@@ -152,8 +152,8 @@ export default [
     name: 'git-drop-stash',
     tab: 'Stashes',
     show: async (ui) => {
-      await ui.click('Drop stash@{0}')
-      await ui.waitFor(dialog(ui, 'Drop stash@{0}?'))
+      await ui.click('Delete stash@{0}')
+      await ui.waitFor(dialog(ui, 'Delete these stashed changes?'))
     },
   }),
   onTab({

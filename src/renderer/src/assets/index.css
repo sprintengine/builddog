@@ -4358,6 +4358,34 @@ body[data-selection-pane-focused]
   margin-block: 0;
 }
 
+/* A long code block's header stays in reach as it scrolls (code-block/component.css):
+ * in a reply, below the window's band, which the chat scrolls up under. Not in
+ * something with a ground or a scroller of its own: the person's bubble, a plan. */
+.chat-column-gutter {
+  --code-block-top: var(--band-clearance, 0px);
+}
+.chat-column-gutter .markdown-rendered {
+  --code-block-header: sticky;
+  --code-block-ground: linear-gradient(var(--bg-well), var(--bg-well)), var(--agent-surface);
+}
+.chat-column-gutter
+  :is(.overflow-hidden, .overflow-auto, .overflow-y-auto, [data-user-message-collapsed], [data-conversation-plan])
+  .markdown-rendered {
+  --code-block-header: static;
+  --code-block-ground: transparent;
+}
+
+/* A Markdown file drawn in the Editor pane, the editor window or a Document tab. */
+.markdown-file-preview {
+  --code-block-header: sticky;
+  --code-block-ground: linear-gradient(var(--bg-well), var(--bg-well)), var(--bg-app);
+  --code-block-top: -2rem;
+}
+.markdown-file-preview[data-ground='surface'] {
+  --code-block-ground: linear-gradient(var(--bg-well), var(--bg-well)), var(--bg-surface);
+  --code-block-top: -1.5rem;
+}
+
 /* The lines an agent pointed at in a file it showed (agentChat/fileView): the
  * violet that says an agent is somewhere, as a tab or a Files row wears it, as
  * a soft ground under the lines and a 2px edge beside their numbers, with the

@@ -2287,6 +2287,21 @@ test('a turn over there is reverted by that machine, and files that moved are sh
   }
 })
 
+test('a turn over there with nothing left to put back says so and asks nothing', async () => {
+  const chat = await mountRemote({ access: 'operate', checkpointRevert: true })
+  try {
+    await settleTurn(chat)
+    chat.far['conversation.revert'].mockImplementationOnce(() => ({ ok: true, files: [], reverted: false }))
+    await chat.act(async () => buttons(chat, 'Revert to before this turn')[0]!.click())
+    await settle(chat)
+    expect(dialog(chat)).toBeNull()
+    expect(await toastTitles()).toContain('Nothing to revert')
+    expect(chat.far['conversation.revert']).toHaveBeenCalledOnce()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a pairing that may only follow sees no Revert, even where the machine reverts', async () => {
   const chat = await mountRemote({ access: 'read', checkpointRevert: true })
   try {

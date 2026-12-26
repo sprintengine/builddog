@@ -148,7 +148,7 @@ export default [
   {
     name: 'window-editor-code-menu',
     group: 'Windows',
-    covers: ['menu:EditorPanel'],
+    covers: ['menu:CodeEditorMenu'],
     run: async (ui) => {
       const editor = await openEditorWindow(ui)
       await editor.getByRole('button', { name: 'Edit Markdown source' }).click()

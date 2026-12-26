@@ -63,6 +63,7 @@ import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
 import { readFolderGitInfo } from '../../main/workspace-git-info'
 import { announceChangelistsChanged, onChangelistsChanged } from './changelist-events'
 import { getGitRepoWatch, onCheckoutChanges } from './checkout-watch'
+import { createRemoteActions } from './remote-actions'
 import { createVersionControl } from './version-control'
 import { checkCliTool } from './cli-tool-check'
 
@@ -91,6 +92,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
   const versionControl = createVersionControl()
   const cloneListeners = new Set<(progress: CloneProgress) => void>()
   const clones = new Map<string, AbortController>()
+  const remoteActions = createRemoteActions()
   let hostTokens: GhHostTokenResolver | null = null
   const newProjectDeps = realNewProjectDeps(async () => (tokens ? tokens.resolveToken() : null))
   const noAccount = (): never => {
@@ -145,10 +147,13 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.moveChangelistPaths': ({ repoRoot, id, paths }) =>
       changed(repoRoot, moveGitChangelistPaths(store(), repoRoot, id, paths)),
 
+    'git.workingChats': async ({ repoRoot }) => ({ chats: (await options.workingChats?.(repoRoot)) ?? [] }),
     'git.revertPaths': ({ repoRoot, paths }) => revertGitPaths(repoRoot, paths),
-    'git.push': ({ repoRoot }) => pushGitBranch(repoRoot),
-    'git.fetch': ({ repoRoot }) => fetchGitRemotes(repoRoot),
-    'git.pullWithStash': ({ repoRoot }) => pullGitBranchWithStash(repoRoot),
+    'git.push': ({ repoRoot, actionId }) => remoteActions.run(actionId, (stop) => pushGitBranch(repoRoot, stop)),
+    'git.fetch': ({ repoRoot, actionId }) => remoteActions.run(actionId, (stop) => fetchGitRemotes(repoRoot, stop)),
+    'git.pullWithStash': ({ repoRoot, actionId }) =>
+      remoteActions.run(actionId, (stop) => pullGitBranchWithStash(repoRoot, stop)),
+    'git.stopAction': async ({ actionId }) => ({ stopping: remoteActions.stop(actionId) }),
     'git.switchBranch': ({ repoRoot, branch }) => switchGitBranch(repoRoot, branch),
     'git.mergeRef': ({ repoRoot, ref }) => mergeGitRef(repoRoot, ref),
     'git.rebase': ({ repoRoot, onto }) => rebaseGitBranch(repoRoot, onto),

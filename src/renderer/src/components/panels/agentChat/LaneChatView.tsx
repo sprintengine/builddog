@@ -366,7 +366,7 @@ function LaneConversation({
         tabIndex={-1}
         role="log"
         aria-label={copy.panels.agentChat.laneChatView.conversation(name)}
-        className={`chat-column-gutter min-h-0 flex-1 overflow-y-auto pb-6 pt-[calc(var(--band-clearance,0px)+1rem)] focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
+        className={`chat-column-gutter min-h-0 flex-1 overflow-y-auto pb-6 pt-[calc(var(--band-clearance,0px)+1rem)] [--code-block-top:-1rem]! focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
       >
         {rows.map((row) => (
           <div key={row.id}>

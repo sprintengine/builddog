@@ -1,4 +1,7 @@
-import type { IpcMain } from 'electron'
+import { BrowserWindow, type IpcMain } from 'electron'
+import { copy } from '../../shared/copy'
+import { askToLoseUnsavedFiles } from '../quit-confirmation-electron'
+import { unsavedFiles } from '../unsaved-files'
 import type { AppUpdateChannelSetting, AppUpdateCheckResult, AppUpdateState } from '../../shared/electron-api'
 import { isUpdateTrack } from '../update-channel-store'
 import type { BuildDogUpdateService } from '../update-service'
@@ -20,7 +23,13 @@ export function registerUpdateIpc(ipcMain: IpcMain, { updateService }: UpdateIpc
     return updateService.downloadUpdate()
   })
 
-  ipcMain.handle('update:quit-and-install', (): Promise<AppUpdateCheckResult> => {
+  ipcMain.handle('update:quit-and-install', async (event): Promise<AppUpdateCheckResult> => {
+    const unsaved = unsavedFiles()
+    if (
+      unsaved.length > 0 &&
+      !(await askToLoseUnsavedFiles(BrowserWindow.fromWebContents(event.sender), unsaved, 'update'))
+    )
+      return { ok: false, state: updateService.getState(), message: copy.main.unsavedFiles.saveThenUpdate }
     return updateService.quitAndInstall()
   })
 

@@ -1,7 +1,7 @@
 import { isAbsolute, resolve } from 'path'
 import type { GitFileStatus, GitRepoOperation, GitStatusEntry, GitStatusSnapshot } from './git'
 import { pathExists, runGit, toAbsolutePath } from './git-utils'
-import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { readHeadBranch } from './git-head-branch'
 import type { GitRowSummary } from '../shared/electron-api'
 
 type GitStatusCode = {
@@ -92,7 +92,7 @@ export async function getGitOperationInProgress(repoRoot: string): Promise<GitRe
  * The sidebar row's one-line git story:
  * branch plus working-tree ±lines against HEAD.
  *
- * Deliberately tiny — two git subprocesses, no file list — because the
+ * Deliberately tiny — one git subprocess, no file list — because the
  * sidebar polls it once per visible workspace on a slow cadence, where the
  * full porcelain status would be waste. Anything unreadable (not a repo, no
  * HEAD yet, git missing) reports the quiet shape rather than throwing: a row
@@ -101,22 +101,16 @@ export async function getGitOperationInProgress(repoRoot: string): Promise<GitRe
 export type { GitRowSummary } from '../shared/electron-api'
 
 export async function getGitRowSummary(repoRoot: string): Promise<GitRowSummary> {
-  let branch: string | null = null
-  let isRepo = true
-  try {
-    // symbolic-ref, not rev-parse: it names the branch even on an unborn HEAD
-    // (fresh init, nothing committed) and fails on a detached checkout — both
-    // exactly what the row wants shown.
-    branch = branchNameFromHeadRef(await runGit(repoRoot, [...HEAD_BRANCH_REF_ARGS]))
-  } catch {
-    branch = null
+  // An unborn HEAD (fresh init, nothing committed) names its branch and a
+  // detached checkout names none: both exactly what the row wants shown.
+  const { branch, known } = await readHeadBranch(repoRoot)
+  if (!known) {
     try {
       await runGit(repoRoot, ['rev-parse', '--git-dir'])
     } catch {
-      isRepo = false
+      return { branch: null, additions: 0, deletions: 0 }
     }
   }
-  if (!isRepo) return { branch: null, additions: 0, deletions: 0 }
   try {
     // Staged + unstaged against HEAD in one number pair. Untracked files are
     // invisible to `diff` — accepted: the row summarises edits, not inventory.

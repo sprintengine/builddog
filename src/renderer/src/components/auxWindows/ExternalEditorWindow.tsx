@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MonacoEditor from '../editor/MonacoEditor'
 import type * as Monaco from 'monaco-editor'
+import { setUnsavedFiles } from '../../utils/unsavedFiles'
 import { detectLanguage } from '../../utils/files'
 import {
   isEditorBeingTyped,
@@ -13,8 +14,8 @@ import {
 import type { EditorRange } from '../../../../shared/editor-reveal'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
-import { renderMarkdown } from '../../utils/markdown'
-import { maskMarkdownFrontmatter } from '../../utils/markdownFrontmatter'
+import { CodeEditorMenu, codeEditorMenuAt, type CodeEditorMenuAt } from '../panels/editor/CodeEditorMenu'
+import { MarkdownPreview, markdownPreviewParts, type MarkdownPreviewPart } from '../panels/editor/MarkdownPreview'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
 import { TITLE_BAR_HEIGHT, TRAFFIC_LIGHT_INSET } from '../workspace/AppTitleBar'
 import { WindowCloseButton } from '../workspace/WindowControls'
@@ -61,7 +62,7 @@ import {
 } from '../panels/editor/EditorDiskNotice'
 import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
-import { isPathOrChild } from '../../utils/paths'
+import { isPathOrChild, workspaceRelativePath } from '../../utils/paths'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { canOpenAnyFile, pickAnyFile } from '../../utils/openAnyFile'
@@ -69,7 +70,6 @@ import { canOpenAnyFile, pickAnyFile } from '../../utils/openAnyFile'
 // Match EditorPanel: above this size the rendered preview is disabled and the
 // file falls back to the Monaco source view so a huge document can't hang the
 // markdown renderer.
-const MARKDOWN_PREVIEW_MAX_CHARS = 2 * 1024 * 1024
 
 // This window has no workspace shell, so its reveal landings share one key.
 const EXTERNAL_WINDOW_LANDING_SCOPE = 'external-editor'
@@ -349,12 +349,17 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
     contentRef.current?.focus()
   }, [])
 
+  // The menu of the file it was opened on: another file coming forward closes it.
+  const [editorMenu, setEditorMenu] = useState<CodeEditorMenuAt | null>(null)
+  useEffect(() => setEditorMenu(null), [activePath])
+
   const activeBuffer = activePath ? buffers[activePath] : undefined
   const activeTextBuffer = activeBuffer && !activeBuffer.loading && activeBuffer.kind === 'text' ? activeBuffer : null
   const isMarkdown = activeTab ? detectLanguage(activeTab.name) === 'markdown' : false
-  const markdownPreviewTooLarge =
-    isMarkdown && !!activeTextBuffer && activeTextBuffer.value.length > MARKDOWN_PREVIEW_MAX_CHARS
-  const showPreview = isMarkdown && !!activeTextBuffer && markdownMode === 'preview' && !markdownPreviewTooLarge
+  const previewText = isMarkdown && markdownMode === 'preview' ? (activeTextBuffer?.value ?? null) : null
+  const previewParts = useMemo(() => (previewText === null ? null : markdownPreviewParts(previewText)), [previewText])
+  const markdownPreviewTooLarge = previewText !== null && previewParts === null
+  const showPreview = previewParts !== null
 
   // Land on the rendered preview each time a markdown file becomes active, so
   // opening one shows the formatted document rather than the last source view.
@@ -491,6 +496,12 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
     closeTab(activeTab.path)
   }, [activeTab, closeTab, saveBuffer])
 
+  // Closed from its title bar, reloaded, or gone with a quit, the window asks first.
+  useEffect(() => {
+    setUnsavedFiles(tabs.filter((tab) => isDirty(buffers[tab.path])).map((tab) => tab.name))
+  }, [buffers, tabs])
+  useEffect(() => () => setUnsavedFiles([]), [])
+
   // The whole window, however many tabs it holds. Where Escape refuses outright
   // while anything is unsaved, a click on Close is a deliberate choice, so it
   // asks once — naming what would be lost — instead of doing nothing.
@@ -508,6 +519,8 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
       })
       if (!confirmed) return
     }
+    // Answered here, so the window's own guard has nothing left to ask about.
+    setUnsavedFiles([])
     void window.api.windowClose()
   }, [confirmDialog])
 
@@ -805,7 +818,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
             activeBuffer,
             activePath,
             setBuffers,
-            showPreview,
+            previewParts,
             monacoTheme,
             codeFontFamily,
             (editor) => {
@@ -818,7 +831,22 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
               })
               landActive()
             },
+            (event) => {
+              if (!editorRef.current) return
+              event.preventDefault()
+              setEditorMenu(codeEditorMenuAt(event, editorRef.current))
+            },
           )}
+          {editorMenu && activeTab ? (
+            <CodeEditorMenu
+              at={editorMenu}
+              editor={() => editorRef.current}
+              name={activeTab.name}
+              path={activeTab.path}
+              relativePath={workspaceRelativePath(treeRoot, activeTab.path)}
+              onClose={() => setEditorMenu(null)}
+            />
+          ) : null}
           {activeAgentHere ? <AgentEdge /> : null}
         </div>
       </div>
@@ -840,10 +868,11 @@ function renderBody(
   buffer: FileBuffer | undefined,
   activePath: string | null,
   setBuffers: React.Dispatch<React.SetStateAction<Record<string, FileBuffer>>>,
-  showPreview: boolean,
+  previewParts: MarkdownPreviewPart[] | null,
   monacoTheme: 'vs' | 'vs-dark',
   codeFontFamily: string,
   onEditorMount?: (editor: Monaco.editor.IStandaloneCodeEditor) => void,
+  onContextMenu?: (event: React.MouseEvent) => void,
 ): React.ReactNode {
   // Kit states, not the window's own dialect: the sentences a person
   // reads are `EmptyState` copy rather than `--text-disabled` mono, and a read
@@ -880,43 +909,48 @@ function renderBody(
       </div>
     )
   }
-  if (showPreview) {
+  if (previewParts) {
     return (
-      <div className="h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
-        <div className="mx-auto max-w-4xl">{renderMarkdown(maskMarkdownFrontmatter(buffer.value))}</div>
+      <div className="markdown-file-preview h-full overflow-y-auto bg-[color:var(--bg-app)] px-8 pb-8 pt-8 [scrollbar-gutter:stable]">
+        <div className="mx-auto max-w-4xl">
+          <MarkdownPreview key={activePath} parts={previewParts} />
+        </div>
       </div>
     )
   }
   return (
-    <MonacoEditor
-      key={activePath}
-      height="100%"
-      beforeMount={configureMonacoLanguages}
-      theme={monacoTheme}
-      language={detectLanguage(activeTab.name)}
-      value={buffer.value}
-      // A window opened moments ago may have measured a fallback face; see
-      // `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
-      onMount={(editor, monaco) => {
-        remeasureMonacoFontsOnLoad(editor, monaco)
-        onEditorMount?.(editor)
-      }}
-      options={{
-        fontSize: 13,
-        fontFamily: codeFontFamily,
-        minimap: { enabled: false },
-        scrollBeyondLastLine: false,
-        automaticLayout: true,
-        tabSize: 2,
-      }}
-      onChange={(value) => {
-        if (value === undefined) return
-        setBuffers((prev) => {
-          const current = prev[activePath]
-          if (!current || current.kind !== 'text') return prev
-          return { ...prev, [activePath]: { ...current, value } }
-        })
-      }}
-    />
+    <div className="h-full" onContextMenu={onContextMenu}>
+      <MonacoEditor
+        key={activePath}
+        height="100%"
+        beforeMount={configureMonacoLanguages}
+        theme={monacoTheme}
+        language={detectLanguage(activeTab.name)}
+        value={buffer.value}
+        // A window opened moments ago may have measured a fallback face; see
+        // `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
+        onMount={(editor, monaco) => {
+          remeasureMonacoFontsOnLoad(editor, monaco)
+          onEditorMount?.(editor)
+        }}
+        options={{
+          fontSize: 13,
+          fontFamily: codeFontFamily,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          automaticLayout: true,
+          tabSize: 2,
+          contextmenu: false,
+        }}
+        onChange={(value) => {
+          if (value === undefined) return
+          setBuffers((prev) => {
+            const current = prev[activePath]
+            if (!current || current.kind !== 'text') return prev
+            return { ...prev, [activePath]: { ...current, value } }
+          })
+        }}
+      />
+    </div>
   )
 }

@@ -8,12 +8,12 @@ import { promisify } from 'node:util'
 import {
   MISSING_DIRECTORY,
   NOT_A_CHECKOUT,
-  branchFromHeadFile,
   clearCheckoutResolveMemo,
   hostCwdForResolution,
   parseCommonGitDir,
   resolveCheckoutForCwd,
 } from './checkout-resolve'
+import { branchFromHeadFile } from './git-head-branch'
 import { gitSpawnCounter } from './git-run'
 import { test } from 'vitest'
 

@@ -1390,7 +1390,9 @@ pairing that holds `machine:operate` reaches them, as only it reaches the
 desktop's terminals. `git` (2026-11-13) is git on a BuildDog's machine, by the repository's
 folder: the reads under `files:read` with the `git.checkoutChanged` and
 `git.changelistsChanged` streams; staging, commits, resolved conflicts, stashing
-and changelists under `files:write`. What moves a branch, rewrites history or
+and changelists under `files:write`. A push, fetch or pull may carry an
+`actionId`, and `git.stopAction` (2026-12-26) ends the one it names; `git.workingChats` (an owner's) names the chats at work in
+a checkout, which a branch switch and a pull are confirmed against. What moves a branch, rewrites history or
 discards work, reaches a remote, touches the agents' worktrees, or uses the
 GitHub account BuildDog holds (`github.*`) is an owner's as well. The machine's
 version-control CLIs are `versionControl.*` under `providers:read`. A client

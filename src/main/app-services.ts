@@ -81,6 +81,7 @@ import { createAgentKeepAwake, terminalAgentWorking } from './agent-keep-awake'
 import { createWorkingChats } from './working-chats'
 import { countWorkingTerminalAgents, createQuitConfirmation, type QuitStopping } from './quit-confirmation'
 import { askToQuitWhileWorking } from './quit-confirmation-electron'
+import { unsavedFiles } from './unsaved-files'
 import { workspaceLastActiveAt } from '../shared/workspace-lifecycle'
 import type { BackgroundStatus } from '../shared/background-mode'
 import { syncStudioMcpConfig } from './studio-mcp-sync'
@@ -1316,6 +1317,7 @@ export function createAppServices(
     isEnabled: () => quitConfirmationStore.isEnabled(),
     stopAsking: () => quitConfirmationStore.set(false),
     whatQuitStops,
+    unsavedFiles,
     ask: askToQuitWhileWorking,
   })
 

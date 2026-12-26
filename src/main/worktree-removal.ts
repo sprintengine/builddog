@@ -1,8 +1,9 @@
-import { lstat, readFile, readdir, realpath, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { lstat, readFile, readdir, realpath, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import { comparablePath } from '../shared/host-paths'
 import { errorMessage } from '../shared/errors'
+import { removeTree, treeFsCall } from './tree-fs'
 import type { GitCommandResult } from './git'
 import { gitRunsInWsl } from './git-run'
 import { toFilesystemPath } from './git-utils'
@@ -44,12 +45,11 @@ export type TreeFs = {
 }
 
 const nodeTreeFs: TreeFs = {
-  lstat: (path) => lstat(path),
-  readdir: (path) => readdir(path, { withFileTypes: true }),
-  unlink: (path) => unlink(path),
-  rmdir: (path) => rmdir(path),
-  // Retried, as Windows briefly refuses a file a scanner or indexer has open.
-  rm: (path) => rm(path, { recursive: true, force: true, maxRetries: 3 }),
+  lstat: (path) => treeFsCall(() => lstat(path)),
+  readdir: (path) => treeFsCall(() => readdir(path, { withFileTypes: true })),
+  unlink: (path) => treeFsCall(() => unlink(path)),
+  rmdir: (path) => treeFsCall(() => rmdir(path)),
+  rm: (path) => removeTree(path),
 }
 
 export type WorktreeRemoveOptions = {

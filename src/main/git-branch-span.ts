@@ -1,7 +1,7 @@
 import { resolve } from 'path'
 
 import { pathExists, runGitCommand } from './git-utils'
-import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { readHeadBranch } from './git-head-branch'
 import type { ChangedFileCounts } from '../shared/electron-api'
 
 /**
@@ -229,13 +229,11 @@ export async function isLinkedWorktree(cwd: string): Promise<boolean | null> {
 /**
  * The branch name, or null on a detached HEAD / unreadable repo.
  *
- * `symbolic-ref` rather than `rev-parse --abbrev-ref`: it names the branch even
- * on an unborn HEAD and fails on a detached checkout, which is exactly the
- * distinction the row needs.
+ * It names the branch even on an unborn HEAD and none on a detached checkout,
+ * which is exactly the distinction the row needs.
  */
 export async function readBranchName(cwd: string): Promise<string | null> {
-  const result = await runGitCommand(cwd, [...HEAD_BRANCH_REF_ARGS])
-  return result.ok ? branchNameFromHeadRef(result.stdout) : null
+  return (await readHeadBranch(cwd)).branch
 }
 
 /**

@@ -404,3 +404,25 @@ test('git-changelists', async () => {
 
   await suiteRun
 })
+
+test('what was changed before an agent starts stays out of its list; what changes after joins it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'builddog-changelists-start-'))
+  try {
+    const repo = join(root, 'repo')
+    const userData = join(root, 'user-data')
+    execFileSync('git', ['init', '-q', repo])
+    writeFileSync(join(repo, 'mine.txt'), 'mine\n')
+    // Nothing has read this checkout's lists before: no Git pane was open.
+    const nadia: ChangelistOwner = { kind: 'agent', agentId: 'agent-1', workspaceId: 'ws-1', name: 'Nadia' }
+    const started = await ensureOwnedChangelist(userData, repo, nadia, { activate: true })
+    const pathsIn = (lists: Changelist[], id: string) => lists.find((list) => list.id === id)?.paths
+    assert.deepEqual(pathsIn(started, changelistOwnerId(nadia)), [])
+    assert.deepEqual(pathsIn(started, DEFAULT_CHANGELIST_ID), ['mine.txt'])
+    writeFileSync(join(repo, 'agents.txt'), 'agents\n')
+    const later = await getGitChangelists(userData, repo)
+    assert.deepEqual(pathsIn(later, changelistOwnerId(nadia)), ['agents.txt'])
+    assert.deepEqual(pathsIn(later, DEFAULT_CHANGELIST_ID), ['mine.txt'])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

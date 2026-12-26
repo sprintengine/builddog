@@ -3018,6 +3018,17 @@ export const en = {
       quit2: 'Quit',
       cancel: 'Cancel',
     },
+    // src/main/unsaved-files.ts, and the quit question
+    unsavedFiles: {
+      willBeLost: (count: number, list: string) =>
+        count === 1
+          ? `${list} has changes you haven’t saved. They will be lost.`
+          : `${count} files have changes you haven’t saved: ${list}. They will be lost.`,
+      close: { question: 'Close without saving?', goAhead: 'Close without saving' },
+      reload: { question: 'Reload without saving?', goAhead: 'Reload without saving' },
+      update: { question: 'Restart to update without saving?', goAhead: 'Restart without saving' },
+      saveThenUpdate: 'Save your files, then restart to update.',
+    },
     // src/main/quit-confirmation-store.ts
     quitConfirmationStore: {
       quitConfirmationSettingNotPersisted: 'Quit confirmation setting not saved',
@@ -3439,7 +3450,12 @@ export const en = {
     // src/main/git-branch-actions.ts
     gitBranchActions: {
       pullFailedChangesStashed: (message: string | null) =>
-        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash. They weren't put back because the pull didn't finish.`,
+        `${message ?? 'Git pull failed.'}\n\nYour changes are safe in the Git stash, but they couldn't be put back cleanly. Find them under Stashes.`,
+      pullStoppedOnConflictsChangesStashed: (message: string | null) =>
+        `${message ?? 'The merge stopped on conflicts.'}\n\nYour uncommitted changes are safe in the Git stash. Once the conflicts are resolved, put them back from Stashes.`,
+      pushStopped: 'Push stopped. If it had already reached the remote, Fetch will show it.',
+      fetchStopped: 'Fetch stopped.',
+      pullStopped: 'Pull stopped. Your files haven’t changed.',
       stashReapplyDidNotFinish: (message: string | null) =>
         `${message ?? 'Git reapplied the stash with conflicts.'}\n\nThe pull finished, but your stashed changes couldn't be put back cleanly. Resolve any conflicts in your files. If there are conflicts, Git also keeps your changes in the stash.`,
       refNamesCannotStartWithDash: (kind: 'branch' | 'tag') =>
@@ -3477,7 +3493,7 @@ export const en = {
     // src/main/git-stash.ts
     gitStash: {
       appliedWithConflicts: (message: string | null) =>
-        `${message ?? 'Git applied the stash with conflicts.'}\n\nYour changes were applied with conflicts, and Git kept the stash entry. Resolve the conflicts, then drop the entry. Popping it again would apply the same changes twice.`,
+        `${message ?? 'Git applied the stash with conflicts.'}\n\nYour changes were applied with conflicts, and Git kept the stash entry. Resolve the conflicts, then delete that stash. Popping it again would apply the same changes twice.`,
       noLocalChangesToStash: 'No local changes to stash.',
       chooseAStashEntry: 'Choose a stash entry.',
       theStashListChangedSince: 'The stash list has changed, so we refreshed it. Try again.',
@@ -4511,6 +4527,26 @@ export const en = {
       gitExitedWithCode: (code: unknown) => `git exited with code ${code}.`,
       gitWasStopped: 'git was stopped.',
       gitCommandFailed: 'Git command failed.',
+    },
+    // src/main/git-remote-failure.ts
+    gitRemoteFailure: {
+      remoteHasNewerCommits: 'The remote has commits that you don’t have yet. Pull first, then push again.',
+      branchIsProtected:
+        'This branch is protected on the remote, so you can’t push to it directly. Push to another branch and open a pull request.',
+      remoteRefused: 'The remote refused this push. Its reason is below.',
+      unknownHost:
+        'This computer hasn’t connected to that server before, or the server’s key has changed. Run git fetch once in a terminal to check the key, then try again.',
+      notAllowed: (pushing: boolean) =>
+        `The account that Git is signed in with here isn’t allowed to ${pushing ? 'push to' : 'read'} this repository. Sign in with another account, or ask its owner for access.`,
+      signIn:
+        'Git couldn’t sign in to the remote. Sign in on the computer this repository is on (for GitHub, run gh auth login in a terminal), then try again.',
+      notFound:
+        'The remote has no such repository, or the account that Git is signed in with here can’t see it. Check its address, or sign in with another account.',
+      noRemote:
+        'This repository has no remote to talk to. Add one in a terminal with git remote add origin, followed by its address.',
+      unreachable: 'Couldn’t reach the remote. Check your connection, then try again.',
+      hookRefused:
+        'A check that this repository runs before each push refused it. Fix what it says below, then push again.',
     },
     // src/main/git-worktree-list.ts
     gitWorktreeList: {
@@ -6881,6 +6917,10 @@ export const en = {
         theseFilesWillBeRestored: 'These files will be restored. Staged changes and the conversation are kept.',
         revertUndone: 'Revert undone',
         filesReverted: 'Files reverted',
+        nothingToRevert: 'Nothing to revert',
+        filesAreAlreadyAsBefore: 'Your files are already as they were before this turn.',
+        nothingToPutBack: 'Nothing to put back',
+        filesAreAlreadyAsBeforeTheRevert: 'Your files are already as they were before the revert.',
         someNewFilesWereLeft: 'Some new files were kept',
         gitIgnoredSoTheyMay: (join: unknown) => `Git ignores these, so they may be older than this turn: ${join}`,
         couldnTRestoreFiles: (value: unknown) => `Couldn't restore files: ${value}`,
@@ -8603,6 +8643,19 @@ export const en = {
     },
     // src/renderer/src/components/panels/GitPanel.tsx
     gitPanel: {
+      chatsAreWorkingHere: (count: number) =>
+        count === 1 ? 'A chat is working in this folder' : `${count} chats are working in this folder`,
+      filesMoveUnderThem: (step: 'switch' | 'pull', names: readonly string[]) => {
+        const shown = names.slice(0, 3).map((name) => `“${name}”`)
+        const more = names.length - shown.length
+        const all = more > 0 ? [...shown, `${more} more`] : shown
+        const who = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0]
+        return `${who} ${names.length === 1 ? 'is' : 'are'} in the middle of a task. ${step === 'pull' ? 'Pulling' : 'Switching branch'} changes the files ${names.length === 1 ? 'it is' : 'they are'} working on. You can wait until ${names.length === 1 ? 'it has' : 'they have'} finished.`
+      },
+      pullAnyway: 'Pull anyway',
+      stop: 'Stop',
+      stopping: 'Stopping…',
+      tooLateToStop: 'It’s too late to stop: Git is already updating your files. It will finish in a moment.',
       missing: 'Missing',
       prunable: 'Prunable',
       locked: 'Locked',
@@ -8681,10 +8734,11 @@ export const en = {
       messageOptional: 'Message (optional)',
       whatIsInThisStash: 'What is in this stash?',
       stash: 'Stash',
-      drop: (ref: unknown) => `Drop ${ref}?`,
-      deletesTheStash: 'Deletes the stash “',
-      thisCanTBeUndone2: '”. This can’t be undone.',
-      dropStash: 'Drop stash',
+      deleteThisStash: 'Delete these stashed changes?',
+      stashNamed: (message: string, branch: string | null) =>
+        branch ? `“${message}”, from ${branch}.` : `“${message}”.`,
+      deletingAStashIsFinal: 'They’ll be gone for good. The files you have now don’t change.',
+      deleteStash: 'Delete stash',
       checkout: (shortHash: unknown) => `Checkout ${shortHash}?`,
       detachesHEADAt: 'Switches to ',
       commitsMadeHereAreEasy: '”. You won’t be on a branch, so commits you make here are easy to lose.',
@@ -8743,8 +8797,7 @@ export const en = {
       apply: (ref: unknown) => `Apply ${ref}`,
       apply2: 'Apply',
       delete3: (ref: unknown) => `Delete ${ref}`,
-      drop2: (ref: unknown) => `Drop ${ref}`,
-      drop3: 'Drop',
+      delete4: 'Delete',
       commitScope: 'Commit scope',
       commitMessage: 'Commit message',
       commitPush: 'Commit & Push…',
@@ -8860,8 +8913,8 @@ export const en = {
       applyingStash: 'Applying stash',
       popped: (ref: unknown) => `Popped ${ref}.`,
       applied: (ref: unknown) => `Applied ${ref}.`,
-      droppingStash: 'Dropping stash',
-      dropped: (ref: unknown) => `Dropped ${ref}.`,
+      deletingStash: 'Deleting stash',
+      deletedStash: (message: string) => `Deleted “${message}”.`,
       checkingOutCommit: 'Checking out commit',
       checkedOutDetachedHEAD: (shortHash: unknown) => `Checked out ${shortHash} (detached HEAD).`,
       creatingBranch: 'Creating branch',
@@ -19499,7 +19552,6 @@ export const en = {
           localServers: 'Local servers',
           onTailnet: 'On tailnet',
           copyTheTailnetLinkFor: (port: unknown) => `Copy the Tailscale link for localhost:${port}`,
-          tailnetLinkCopied: 'Tailnet link copied',
           stopSharingLocalhostOnThe: (port: unknown) => `Stop sharing localhost:${port} on your Tailscale network`,
           shareLocalhostOnTheTailnet: (port: unknown) => `Share localhost:${port} on your Tailscale network`,
           localhostIsOffTheTailnet: (port: unknown) => `localhost:${port} is no longer shared`,

@@ -363,7 +363,7 @@ function ReplayPlayer({
           onScroll={onScroll}
           onWheel={onManualScroll}
           onTouchMove={onManualScroll}
-          className={`chat-column-gutter relative min-h-0 flex-1 overflow-y-auto py-4 focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
+          className={`chat-column-gutter relative min-h-0 flex-1 overflow-y-auto py-4 [--code-block-top:-1rem]! focus:outline-none ${FOCUS_RING_INSET_CLASS}`}
         >
           {windowStart > 0 ? (
             <div className="flex justify-center pb-3">

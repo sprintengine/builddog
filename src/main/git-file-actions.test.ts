@@ -5,7 +5,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { revertGitPaths, stageGitPaths, unstageGitPaths } from './git-file-actions'
-import { test } from 'vitest'
+import * as gitUtils from './git-utils'
+import { test, vi } from 'vitest'
+
+vi.mock('./git-utils', async (original) => {
+  const actual = await original<typeof import('./git-utils')>()
+  return { ...actual, runGitCommand: vi.fn(actual.runGitCommand) }
+})
 
 test('git-file-actions', async () => {
   // Everything after `--` is a pathspec, so a file really named `src/[id].tsx` is
@@ -137,4 +143,33 @@ test('git-file-actions', async () => {
   const suiteRun = main()
 
   await suiteRun
+})
+
+// Windows refuses to start a program whose command line is over 32,767
+// characters, so no git here may be given the paths of a big change as
+// arguments.
+test('a change of a thousand files is staged, unstaged and discarded without one long command line', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'builddog-git-many-'))
+  const repo = join(root, 'repo')
+  const run = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' })
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main', repo])
+  run('-c', 'user.name=Test', '-c', 'user.email=dev@example.com', 'commit', '--quiet', '--allow-empty', '-m', 'base')
+  const folder = `a-folder-with-a-long-name/${'nested-'.repeat(8)}`
+  mkdirSync(join(repo, folder), { recursive: true })
+  const names = Array.from({ length: 1000 }, (_, index) => `${folder}/[file]-${index}.ts`)
+  for (const name of names) writeFileSync(join(repo, name), 'new\n')
+  const paths = names.map((name) => join(repo, name))
+  const runs = vi.mocked(gitUtils.runGitCommand)
+  runs.mockClear()
+
+  assert.equal((await stageGitPaths(repo, paths)).ok, true)
+  assert.equal(run('diff', '--cached', '--name-only').trim().split('\n').length, 1000)
+  assert.equal((await unstageGitPaths(repo, paths.slice(0, 500))).ok, true)
+  assert.equal(run('diff', '--cached', '--name-only').trim().split('\n').length, 500)
+  const reverted = await revertGitPaths(repo, paths)
+  assert.equal(reverted.ok, true, reverted.message ?? '')
+  assert.equal(run('status', '--porcelain'), '')
+
+  const longest = Math.max(...runs.mock.calls.map(([, args]) => args.join(' ').length))
+  assert.ok(longest < 30_000, `no command line grows with the change (${longest})`)
 })

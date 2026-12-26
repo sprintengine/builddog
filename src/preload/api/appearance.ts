@@ -12,6 +12,7 @@ export const appearanceApi = {
   // dialog's "Don't ask again" writes it, so Settings reads it back from main.
   getQuitConfirmation: () => ipc.invoke('app:get-quit-confirmation'),
   setQuitConfirmation: (enabled) => ipc.invoke('app:set-quit-confirmation', enabled),
+  setUnsavedFiles: (names) => ipc.send('app:unsaved-files', names),
   getAgentBrowserTools: () => ipc.invoke('app:get-agent-browser-tools'),
   setAgentBrowserTools: (enabled) => ipc.invoke('app:set-agent-browser-tools', enabled),
   getAgentNotifications: () => ipc.invoke('app:get-agent-notifications'),

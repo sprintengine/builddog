@@ -18,6 +18,13 @@ bottom:
      this order: a surface's own actions, Paste into terminal (shell blocks
      only, see Variants), Show source (drawn blocks only), Wrap lines, Copy
      code.
+   - _While it scrolls:_ in a chat's replies and in a Markdown preview the
+     header sticks to the top until the block's last line has gone by, so Copy
+     stays in reach on a block longer than the window. The source passes under
+     it, so the surface asks for it (`--code-block-header: sticky`) and names
+     the opaque colour that its blocks stand on (`--code-block-ground`), and
+     how far down something covers its top edge (`--code-block-top`; a
+     scroller's own top padding comes off it).
 2. **Source** — a real `<pre><code>`, mono at `font.size.body`, leading
    `font.line.code` (1.6), padded `space.md` × `space.lg`.
 3. **Fold control** (long blocks only) — a ghost button with the chevron,

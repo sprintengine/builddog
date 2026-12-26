@@ -213,6 +213,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   ...(Object.keys(STUDIO_TERMINALS_TOPICS) as StudioTopic[]),
   'usage.report',
   // Git that moves a branch, rewrites history or discards work.
+  'git.workingChats',
   'git.revertPaths',
   'git.switchBranch',
   'git.mergeRef',
@@ -233,6 +234,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'git.push',
   'git.fetch',
   'git.pullWithStash',
+  'git.stopAction',
   // The worktrees agents run in.
   'git.pruneWorktrees',
   'git.unlockAgentWorktree',

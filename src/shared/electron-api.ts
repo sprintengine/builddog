@@ -565,6 +565,9 @@ export type ElectronApi = {
   // Renderer → main mirror of `appSettings.keepRunningInBackground`.
   // Main reads it inside `window-all-closed`, when no renderer is left to ask.
   setBackgroundMode: (enabled: boolean) => Promise<void>
+  // The files this window holds unsaved edits of, for the questions main asks
+  // before a quit, a close or a reload loses them. A browser tab asks its own.
+  setUnsavedFiles?: (names: string[]) => void
   // "Ask before quitting while agents are working", which main owns: the quit
   // dialog's "Don't ask again" turns it off with no renderer involved. Both
   // answer with the value main now holds; null from a client with no quit of

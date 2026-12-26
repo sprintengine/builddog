@@ -29,7 +29,7 @@ import { readFile, realpath, stat } from 'fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'path'
 import type { ObservedCheckout } from '../shared/observed-checkout'
 import { pathExists, runGitCommand } from './git-utils'
-import { branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
+import { branchFromHeadFile, branchNameFromHeadRef, HEAD_BRANCH_REF_ARGS } from './git-head-branch'
 import { isWindowsPath, isWslDriveMountPath, wslToWindowsPath } from '../shared/host-paths'
 
 export type ResolvedCheckoutFacts = Pick<
@@ -207,20 +207,6 @@ async function readCheckoutFacts(
   }
 
   return { facts: { gitRoot, repoRoot, branch, isLinkedWorktree }, headPath }
-}
-
-/**
- * The branch a HEAD file names: the name on a branch, null when detached, and
- * undefined when the file cannot be read or says something this does not
- * recognise, which sends the caller to git. Exported for its unit test.
- */
-export function branchFromHeadFile(content: string | null): string | null | undefined {
-  if (content === null) return undefined
-  const text = content.trim()
-  const ref = text.match(/^ref:\s*refs\/heads\/(.+)$/)
-  if (ref) return ref[1] === '.invalid' ? undefined : ref[1]
-  if (/^[0-9a-f]{40,64}$/i.test(text)) return null
-  return undefined
 }
 
 type CheckoutMemoEntry = { facts: ResolvedCheckoutFacts; headPath: string; headIdentity: string }
