@@ -7,7 +7,7 @@ import {
   type HostGhMachine,
   type HostGhStatus,
 } from '../../../../shared/host-gh'
-import { ProviderRow, ProviderStateId, SettingRow } from '../ui'
+import { CopyGlyphButton, LinkButton, OutlineButton, ProviderRow, ProviderStateId, SettingRow } from '../ui'
 import { SettingCard } from './SettingsAtoms'
 import { gitApi } from '../../studio/git'
 import { copy } from '../../../../shared/copy'
@@ -15,9 +15,10 @@ import { copy } from '../../../../shared/copy'
 // GitHub CLI on a WSL distribution or an SSH machine: listed beside that
 // machine's agent CLIs, installed or missing, and whether it is signed in.
 // A chat there opens its pull requests with that machine's `gh`, and the
-// marks for its chats are looked up with it. Studio never installs it from
-// here and never signs anyone in: the row names the command, and the person
-// runs it in a terminal on that machine.
+// marks for its chats are looked up with it. BuildDog never installs it there:
+// the row names the command, which the person copies into a terminal on that
+// machine. An SSH machine that is connected signs in from its row, through this
+// computer's browser, as a container does.
 
 /** The mono `gh` mark, the binary's own name in the row's monogram box. */
 export function GhMark(): React.JSX.Element {
@@ -29,6 +30,24 @@ export function GhMark(): React.JSX.Element {
     >
       gh
     </span>
+  )
+}
+
+/** A command to run on that machine, with a button that copies it. */
+function Command({ text }: { text: string }): React.JSX.Element {
+  return (
+    <>
+      <ProviderStateId>{text}</ProviderStateId>
+      <CopyGlyphButton text={text} label={copy.settings.settingsPanel.copyTheCommand} />
+    </>
+  )
+}
+
+function InstallPage({ url }: { url: string }): React.JSX.Element {
+  return (
+    <LinkButton size="inherit" onClick={() => void window.api.openExternal(url)}>
+      {url}
+    </LinkButton>
   )
 }
 
@@ -46,6 +65,7 @@ export function MachineGhRow({
   machineLabel,
   as = 'li',
   layout = 'provider',
+  signIn,
 }: {
   /** `loading` while it is asked; null when the machine did not answer. */
   status: HostGhStatus | null | 'loading'
@@ -53,6 +73,8 @@ export function MachineGhRow({
   machineLabel: string
   as?: 'li' | 'div'
   layout?: 'provider' | 'setting'
+  /** Signs in there through this computer's browser, where the machine is reached for it. */
+  signIn?: { busy: boolean; onPress: () => void }
 }): React.JSX.Element {
   const missing = status !== 'loading' && status !== null && !status.installed
   if (layout === 'setting')
@@ -68,9 +90,13 @@ export function MachineGhRow({
             ) : null}
           </>
         }
-        help={<GhSettingState status={status} machine={machine} />}
+        help={<GhSettingState status={status} machine={machine} offered={signIn !== undefined} />}
       >
-        {null}
+        {signIn && status !== 'loading' && status?.signedIn === false ? (
+          <OutlineButton size="xs" busy={signIn.busy} disabled={signIn.busy} onClick={signIn.onPress}>
+            {signIn.busy ? copy.settings.machineGhRow.signingIn : copy.settings.machineGhRow.signIn}
+          </OutlineButton>
+        ) : null}
       </SettingRow>
     )
   return (
@@ -112,12 +138,8 @@ function GhStateLine({
       <>
         {copy.settings.machineGhRow.notInstalledOn(gh, machineLabel)}{' '}
         {hint.command
-          ? copy.settings.machineGhRow.installItThereWithCommand(
-              <ProviderStateId key="command">{hint.command}</ProviderStateId>,
-            )
-          : copy.settings.machineGhRow.installItThereAsUrlDescribes(
-              <ProviderStateId key="url">{hint.url}</ProviderStateId>,
-            )}
+          ? copy.settings.machineGhRow.installItThereWithCommand(<Command key="command" text={hint.command} />)
+          : copy.settings.machineGhRow.installItThereAsUrlDescribes(<InstallPage key="url" url={hint.url} />)}
         {why}
       </>
     )
@@ -127,9 +149,9 @@ function GhStateLine({
     return (
       <>
         {copy.settings.machineGhRow.notSignedInRun(
-          <ProviderStateId key="login">{login}</ProviderStateId>,
+          <Command key="login" text={login} />,
           machineLabel,
-          reuse ? <ProviderStateId key="reuse">{reuse}</ProviderStateId> : null,
+          reuse ? <Command key="reuse" text={reuse} /> : null,
         )}
         {why}
       </>
@@ -150,9 +172,12 @@ function GhStateLine({
 function GhSettingState({
   status,
   machine,
+  offered,
 }: {
   status: HostGhStatus | null | 'loading'
   machine: HostGhMachine
+  /** The row has a Sign in button, so no command has to be typed. */
+  offered: boolean
 }): React.JSX.Element {
   const words = copy.settings.machineGhRow
   // not-copy: gh is the command's own name, which a person types as it is.
@@ -172,19 +197,26 @@ function GhSettingState({
       <>
         {words.notInstalled}{' '}
         {hint.command
-          ? words.installItThereWithCommand(<ProviderStateId key="command">{hint.command}</ProviderStateId>)
-          : words.installItThereAsUrlDescribes(<ProviderStateId key="url">{hint.url}</ProviderStateId>)}
+          ? words.installItThereWithCommand(<Command key="command" text={hint.command} />)
+          : words.installItThereAsUrlDescribes(<InstallPage key="url" url={hint.url} />)}
         {why}
       </>
     )
   }
   if (status.signedIn === false) {
+    if (offered)
+      return (
+        <>
+          {words.notSignedIn}
+          {why}
+        </>
+      )
     const [login, reuse] = ghSignInCommands(machine)
     return (
       <>
         {words.notSignedInThere(
-          <ProviderStateId key="login">{login}</ProviderStateId>,
-          reuse ? <ProviderStateId key="reuse">{reuse}</ProviderStateId> : null,
+          <Command key="login" text={login} />,
+          reuse ? <Command key="reuse" text={reuse} /> : null,
         )}
         {why}
       </>

@@ -2116,7 +2116,10 @@ logic in `src/renderer/src/components/setup/cloneRepositories.ts`. A row for Git
 Forgejo and Codeberg (`tea`) reads the Version control probe, installs the tool (`versionControl.install`,
 `src/main/forge-cli-install.ts`: Homebrew where it is, else GitHub's checksummed release of `gh` in the app's own
 tool folder) and signs in through the browser (`providers.signIn*`, the flows in
-`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The repositories come a page at a
+`src/server/machine/machine-sign-in.ts`, which the desktop's own server serves too). The checking, installing and
+signing in are held by the window in `src/renderer/src/components/settings/useForgeTools.ts`, which Settings ▸ Git and
+issues draws as well (`src/renderer/src/components/settings/ForgeToolRow.tsx`; test:
+`src/renderer/src/components/settings/ForgeTools.test.tsx`). The repositories come a page at a
 time from `versionControl.listRepositories` (`src/main/forge-repositories.ts`), and the ticked ones are cloned with
 `github.clone` and handed to the projects step as `clonedProjects`. The window's calls are
 `src/renderer/src/studio/forgeSetup.ts`. Tests: `src/renderer/src/components/setup/cloneRepositories.test.ts`,

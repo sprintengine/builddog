@@ -40,6 +40,7 @@ type Api = Pick<
   | 'sshEnvironmentSuggestions'
   | 'sshEnvironmentAdd'
   | 'sshEnvironmentUpdate'
+  | 'sshSignIn'
   | 'sshEnvironmentConnect'
   | 'sshEnvironmentDisconnect'
   | 'sshEnvironmentStopServer'
@@ -269,6 +270,8 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
   const advancedId = useId()
   const [installDir, setInstallDir] = useState(machine.settings.installDir ?? '')
   const [advanced, setAdvanced] = useState(false)
+  // Signed in to GitHub from this row. What the machine last said comes from its last connect, before that.
+  const [signedIn, setSignedIn] = useState(false)
   const action = useAction()
   const write = (patch: Partial<SshEnvironmentSettings>) =>
     void action.run({
@@ -291,9 +294,26 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
         {machine.gh ? (
           <MachineGhRow
             layout="setting"
-            status={machine.gh}
+            status={signedIn ? { ...machine.gh, signedIn: true } : machine.gh}
             machine={{ kind: 'ssh', os: machine.gh.os }}
             machineLabel={machine.label}
+            signIn={
+              machine.state === 'connected'
+                ? {
+                    busy: action.busy('sign-in-github'),
+                    onPress: () =>
+                      void action.run({
+                        key: 'sign-in-github',
+                        failed: copy.settings.machineGhRow.couldNotSignIn(machine.label),
+                        act: () => api.sshSignIn(machine.id, 'github'),
+                        done: () => {
+                          setSignedIn(true)
+                          reportDone(copy.settings.machineGhRow.signedInOn(machine.label))
+                        },
+                      }),
+                  }
+                : undefined
+            }
           />
         ) : null}
         <SettingToggle

@@ -1,32 +1,34 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
-import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
+import type { VersionControlProviderId } from '../../../../shared/version-control'
 import { hostPlatform } from '../../clientCapabilities'
-import { gitApi } from '../../studio/git'
-import { IconButton, InlineNotice, ProviderRow, ProviderStateId, RefreshIcon, Spinner, Tooltip } from '../ui'
+import {
+  CopyGlyphButton,
+  IconButton,
+  InlineNotice,
+  OutlineButton,
+  ProviderRow,
+  ProviderStateId,
+  RefreshIcon,
+  Spinner,
+  Tooltip,
+} from '../ui'
+import { ExtensionIcon } from '../ui/ExtensionIcon'
+import { forgeRow } from '../setup/cloneRepositories'
+import { ForgeActions, ForgeStateLine } from './ForgeToolRow'
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle } from './SettingsAtoms'
+import { useForgeTools } from './useForgeTools'
 import {
   resolveVersionControlRow,
   versionControlSections,
-  type VersionControlProbeStatus,
+  type VersionControlProviderSpec,
   type VersionControlRowView,
 } from './versionControlProviders'
 
-// The mono mark for a version-control provider. The repo ships no brand logo for
-// either of these — `git` and `gh` are command-line binaries whose identity IS
-// their name — so the mark is the binary's name in the same 22px monogram box
-// the tracker connections list uses, sized by ProviderRow's slot.
-function VersionControlMark({ monogram }: { monogram: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-icon-lg items-center justify-center rounded-[var(--radius-xs)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-app)] font-mono text-micro font-semibold text-[color:var(--text-muted)]"
-    >
-      {monogram}
-    </span>
-  )
+/** The provider's own mark, on the light plate that every shipped brand mark wears. */
+function VersionControlMark({ spec }: { spec: VersionControlProviderSpec }) {
+  return <ExtensionIcon slug={spec.brand} name={spec.label} size={22} />
 }
 
 // The state line for one provider row: the words from the view model, with the
@@ -34,9 +36,9 @@ function VersionControlMark({ monogram }: { monogram: string }) {
 // report — there is no "unknown version" placeholder and no caption explaining
 // what the provider is for.
 //
-// The install and auth lines are the only sentences on this page that carry more
-// than a state, and they earn it: the one command that fixes the row is a
-// consequence the screen cannot otherwise show.
+// This is the line of git itself and of a WSL machine's git, which the app does
+// not install. A forge's tool it does install and sign in, so its line and its
+// button come from `ForgeRowState`.
 function VersionControlStateLine({ view }: { view: VersionControlRowView }) {
   switch (view.kind) {
     case 'checking':
@@ -61,7 +63,8 @@ function VersionControlStateLine({ view }: { view: VersionControlRowView }) {
           {copy.settings.settingsPanel.notInstalledRun(
             <ProviderStateId key="command">{view.command}</ProviderStateId>,
             Boolean(view.thenAuthenticate),
-          )}
+          )}{' '}
+          <CopyGlyphButton text={view.command} label={copy.settings.settingsPanel.copyTheCommand} />
         </>
       ) : (
         <>
@@ -94,43 +97,18 @@ function VersionControlStateLine({ view }: { view: VersionControlRowView }) {
 // only looks like it does something is worse than the absence of one. The dot
 // and the state line carry health; nothing here pretends to carry enablement.
 export function VersionControlSections({ githubToken }: { githubToken: React.ReactNode }) {
-  const [probes, setProbes] = useState<Partial<Record<VersionControlProviderId, VersionControlProviderProbe>>>({})
+  const tools = useForgeTools()
+  const { status: probeStatus, checking } = tools
+  const [expandedId, setExpandedId] = useState<VersionControlProviderId | null>(null)
+  // not-copy: Codeberg's host, the server that tea signs in to unless another is typed.
+  const [server, setServer] = useState('codeberg.org')
+  const sections = useMemo(() => versionControlSections(), [])
+  const platform = hostPlatform()
+  const probeOf = (id: VersionControlProviderId) => tools.probes.find((probe) => probe.id === id && !probe.machine)
   // Git on the other machines of this computer (the WSL machines turned on in
   // Settings ▸ Machines), each its own row: a WSL workspace's git is its
   // distribution's (owner decision 2026-09-24). Empty on macOS and Linux.
-  const [machineProbes, setMachineProbes] = useState<VersionControlProviderProbe[]>([])
-  const [probeStatus, setProbeStatus] = useState<VersionControlProbeStatus>('loading')
-  const [probeError, setProbeError] = useState<string | null>(null)
-  const [checking, setChecking] = useState(false)
-  const [expandedId, setExpandedId] = useState<VersionControlProviderId | null>(null)
-  const sections = useMemo(() => versionControlSections(), [])
-  const platform = hostPlatform()
-
-  const runProbe = useCallback(async () => {
-    setChecking(true)
-    try {
-      const results = await gitApi.probeVersionControlProviders()
-      // Replace rather than merge: a re-check is a fresh reading of the machine,
-      // so a provider that disappeared must not keep its old version line.
-      setProbes(Object.fromEntries(results.filter((result) => !result.machine).map((result) => [result.id, result])))
-      setMachineProbes(results.filter((result) => result.machine))
-      setProbeStatus('ready')
-      setProbeError(null)
-    } catch (error) {
-      // The whole round-trip failed, which is one fact about the list — stated
-      // once under the first band rather than repeated down every row. The rows
-      // keep whatever they had already resolved; only the ones with no answer
-      // read as unknown.
-      setProbeStatus('error')
-      setProbeError(errorMessage(error))
-    } finally {
-      setChecking(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void runProbe()
-  }, [runProbe])
+  const machineProbes = tools.probes.filter((probe) => probe.machine)
 
   return (
     <div>
@@ -149,7 +127,7 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
                     <IconButton
                       aria-label={copy.settings.settingsPanel.reCheckNow}
                       disabled={checking}
-                      onClick={() => void runProbe()}
+                      onClick={() => void tools.check()}
                     >
                       {checking ? <Spinner className="icon-sm" /> : <RefreshIcon />}
                     </IconButton>
@@ -160,15 +138,19 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
               {section.title}
             </SettingsSectionTitle>
 
-            {/* The app's one error card, not a tone-bar: a 1px hairline, the soft
-              tint, and the tone glyph, with the raw message behind "Show
-              details" rather than inline. No action of its own — the re-check
-              control that would retry it sits on the band above. */}
-            {index === 0 && probeStatus === 'error' ? (
+            {/* Why the check failed, once for the page. The rows keep what an
+              earlier check found. */}
+            {index === 0 && tools.error ? (
               <InlineNotice
                 tone="warn"
                 title={copy.settings.settingsPanel.versionControlCouldNotBe}
-                detail={probeError ?? undefined}
+                hint={tools.error.text}
+                detail={tools.error.detail}
+                action={
+                  <OutlineButton size="xs" busy={checking} disabled={checking} onClick={() => void tools.check()}>
+                    {copy.actions.tryAgain}
+                  </OutlineButton>
+                }
               />
             ) : null}
 
@@ -177,7 +159,9 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
               full-bleed inside it — as the Remote tab's machines do. */}
             <SettingCard as="ul" ariaLabel={section.title}>
               {section.providers.map((spec) => {
-                const view = resolveVersionControlRow(spec, probes[spec.id], probeStatus, platform)
+                const view = resolveVersionControlRow(spec, probeOf(spec.id), probeStatus, platform)
+                const forge = spec.id === 'git' ? null : spec.id
+                const row = forge ? forgeRow(forge, tools.probes, probeStatus, tools.actions[forge], platform) : null
                 // Only GitHub has per-instance configuration to reveal (the app's own
                 // access token). ProviderRow draws no chevron for a row with nothing
                 // behind it, so git renders as a plain row rather than an empty
@@ -190,11 +174,31 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
                     <ProviderRow
                       as="li"
                       surface="card"
-                      icon={<VersionControlMark monogram={spec.monogram} />}
+                      icon={<VersionControlMark spec={spec} />}
                       health={view.tone}
                       name={others.length > 0 ? copy.settings.settingsPanel.onThisPc(spec.label) : spec.label}
                       version={view.version}
-                      stateLine={<VersionControlStateLine view={view} />}
+                      stateLine={
+                        forge && row ? (
+                          <ForgeStateLine forge={forge} row={row} platform={platform} />
+                        ) : (
+                          <VersionControlStateLine view={view} />
+                        )
+                      }
+                      actions={
+                        forge && row ? (
+                          <ForgeActions
+                            forge={forge}
+                            row={row}
+                            server={server}
+                            onServer={setServer}
+                            onInstall={() => void tools.install(forge)}
+                            onSignIn={() => void tools.signIn(forge, server)}
+                            onCheck={() => void tools.recheck(forge)}
+                            onCancel={() => tools.cancelSignIn(forge)}
+                          />
+                        ) : null
+                      }
                       expanded={expandedId === spec.id}
                       onExpandedChange={(next) => setExpandedId(next ? spec.id : null)}
                     >
@@ -209,7 +213,7 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
                           key={`${spec.id}:${probe.machine?.hostId}`}
                           as="li"
                           surface="card"
-                          icon={<VersionControlMark monogram={spec.monogram} />}
+                          icon={<VersionControlMark spec={spec} />}
                           health={machineView.tone}
                           name={`${spec.label} — ${probe.machine?.label ?? ''}`}
                           version={machineView.version}

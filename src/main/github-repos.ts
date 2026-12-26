@@ -1,4 +1,4 @@
-import type { GitHubTokenStore } from './github-token-store'
+import type { GitHubTokenStatus, GitHubTokenStore } from './github-token-store'
 import type { GitHubRepoListResult, GitHubRepoSummary } from '../shared/electron-api'
 import { copy } from '../shared/copy'
 
@@ -19,6 +19,44 @@ type GitHubRepoApiRecord = {
 const MAX_PAGES = 3
 
 /**
+ * Save a token once GitHub says whose it is, and answer with the account. A
+ * token stored unasked was called saved, and failed later in the clone picker,
+ * far from where it was typed. One that GitHub knows but gives no account for,
+ * such as an app's own token, is saved without a name.
+ */
+export async function saveGitHubToken(
+  tokenStore: Pick<GitHubTokenStore, 'writeToken'>,
+  token: string,
+): Promise<GitHubTokenStatus> {
+  const trimmed = token.trim()
+  let login: string | undefined
+  if (trimmed) {
+    let response: Response
+    try {
+      response = await fetch('https://api.github.com/user', { headers: gitHubHeaders(trimmed) })
+    } catch (cause) {
+      throw new Error(copy.main.githubRepos.couldNotReachGitHubToCheck, { cause })
+    }
+    if (response.status === 401) throw new Error(copy.main.githubRepos.gitHubDoesNotKnowThisToken)
+    if (response.status >= 500) throw new Error(copy.main.githubRepos.couldNotReachGitHubToCheck)
+    if (response.ok) {
+      const account = (await response.json().catch(() => null)) as { login?: unknown } | null
+      if (typeof account?.login === 'string') login = account.login
+    }
+  }
+  const status = await tokenStore.writeToken(trimmed)
+  return login ? { ...status, login } : status
+}
+
+const gitHubHeaders = (token: string): Record<string, string> => ({
+  Accept: 'application/vnd.github+json',
+  // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
+  Authorization: `Bearer ${token}`,
+  'User-Agent': 'builddog-workspace-clone',
+  'X-GitHub-Api-Version': '2022-11-28',
+})
+
+/**
  * The signed-in user's repositories for the new-workspace clone picker.
  * Never throws — the picker renders each failure reason differently (connect
  * hint vs. bad token vs. retry), so the reason travels in the result.
@@ -31,14 +69,7 @@ export async function listGitHubRepos(
     return { ok: false, reason: 'no_token', message: copy.main.githubRepos.noGitHubTokenIsConfigured }
   }
 
-  const headers: Record<string, string> = {
-    Accept: 'application/vnd.github+json',
-    // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
-    Authorization: `Bearer ${token}`,
-    'User-Agent': 'builddog-workspace-clone',
-    'X-GitHub-Api-Version': '2022-11-28',
-  }
-
+  const headers = gitHubHeaders(token)
   const repos: GitHubRepoSummary[] = []
   let nextUrl: string | null =
     'https://api.github.com/user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member'

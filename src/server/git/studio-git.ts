@@ -56,7 +56,7 @@ import { sharedGhRunner, sharedHostCliRunner } from '../../main/github/gh'
 import { installForgeCli, realForgeInstallDeps } from '../../main/forge-cli-install'
 import { listForgeRepositories } from '../../main/forge-repositories'
 import { createGhHostTokenResolver, type GhHostTokenResolver } from '../../main/github/host-token'
-import { listGitHubRepos } from '../../main/github-repos'
+import { listGitHubRepos, saveGitHubToken } from '../../main/github-repos'
 import { createNewProject, listGitHubOwners, realNewProjectDeps } from '../../main/new-project'
 import { readRepositoryIdentityRead } from '../../main/repository-identity'
 import { getWorkspaceChangeSummary } from '../../main/workspace-change-summary'
@@ -173,7 +173,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.unlockAgentWorktree': ({ repoRoot, worktreePath }) => unlockAgentGitWorktree(repoRoot, worktreePath),
 
     'github.tokenStatus': () => (tokens ? tokens.getStatus() : noAccount()),
-    'github.setToken': ({ token }) => (tokens ? tokens.writeToken(token) : noAccount()),
+    'github.setToken': ({ token }) => (tokens ? saveGitHubToken(tokens, token) : noAccount()),
     'github.clearToken': () => (tokens ? tokens.clearToken() : noAccount()),
     'github.listRepos': () => (tokens ? listGitHubRepos(tokens) : noAccount()),
     'github.listOwners': () => listGitHubOwners(newProjectDeps),

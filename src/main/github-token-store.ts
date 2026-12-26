@@ -9,6 +9,8 @@ export type GitHubTokenStatus = {
   configured: boolean
   source: 'settings' | 'environment' | 'none'
   encryptionAvailable: boolean
+  /** Whose the token is, in the answer to saving one. */
+  login?: string
 }
 
 export type GitHubTokenStoreOptions = {

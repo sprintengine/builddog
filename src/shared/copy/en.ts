@@ -4587,6 +4587,10 @@ export const en = {
     },
     // src/main/github-repos.ts
     githubRepos: {
+      gitHubDoesNotKnowThisToken:
+        'GitHub doesn’t accept this token. It may be mistyped, expired or deleted. The token wasn’t saved.',
+      couldNotReachGitHubToCheck:
+        'Couldn’t reach GitHub to check the token, so it wasn’t saved. Try again in a moment.',
       noGitHubTokenIsConfigured: 'You haven’t added a GitHub token.',
       gitHubRejectedTheSavedToken: 'GitHub didn’t accept your saved token. Check it in Settings → Git and issues.',
       gitHubReturnedHTTP: (status: unknown) => `GitHub answered with an error (HTTP ${status}).`,
@@ -12214,6 +12218,11 @@ export const en = {
               ' inside WSL.',
             ] as const),
       signedIn: 'Signed in.',
+      notSignedIn: 'Not signed in.',
+      signIn: 'Sign in',
+      signingIn: 'Signing in…',
+      couldNotSignIn: (machine: string) => `Couldn’t sign in to GitHub on ${machine}`,
+      signedInOn: (machine: string) => `Signed in to GitHub on ${machine}`,
     },
     // src/renderer/src/components/settings/MachineMarkPicker.tsx
     machineMarkPicker: {
@@ -12572,6 +12581,7 @@ export const en = {
       available: 'Available',
       availabilityUnknownTheCheckDid: 'Couldn’t check if this is available',
       reCheckNow: 'Re-check now',
+      copyTheCommand: 'Copy the command',
       versionControlCouldNotBe: 'Couldn’t check your git tools.',
       fromTheModule: (moduleId: unknown) => `From the ${moduleId} extension`,
       settingsCategories: 'Settings categories',
@@ -12620,12 +12630,23 @@ export const en = {
           ? (['Not installed — ', command, ', then sign in'] as const)
           : (['Not installed — ', command] as const),
       notInstalledNoBinaryOnPath: <T>(binary: T) => ['Not installed. Couldn’t find ', binary] as const,
-      savedBuildDogCanNowRead: 'Saved. BuildDog can now read private GitHub repositories.',
-      couldNotSaveTheGitHub: 'Couldn’t save the GitHub token.',
+      signedInToGitHubAs: (login: string) => `Signed in to GitHub as ${login}`,
+      gitHubTokenSaved: 'GitHub token saved',
+      buildDogCanNowRead: 'BuildDog can now list and clone the private repositories that the token reaches.',
+      tokenLetsBuildDog:
+        'Lets BuildDog list and clone your private repositories. To publish a new project, the token also needs to write Contents and Administration.',
+      createAToken: 'Create a token',
+      savedAs: (login: string) => `Saved, ${login}`,
+      checkingTheToken: 'Checking…',
+      clearTheToken: 'Clear the GitHub token?',
+      clearTheTokenBody:
+        'BuildDog can’t list or clone your private repositories until you add one again. The token itself keeps working on GitHub until you delete it there.',
+      clearing: 'Clearing…',
+      couldNotSaveTheGitHub: 'Couldn’t save the GitHub token',
       savedTokenClearedGitHubImports:
         'Your saved token is gone. GitHub imports still use another token that is set on this computer.',
-      gitHubTokenCleared: 'GitHub token cleared.',
-      couldNotClearTheGitHub: 'Couldn’t clear the GitHub token.',
+      gitHubTokenCleared: 'GitHub token cleared',
+      couldNotClearTheGitHub: 'Couldn’t clear the GitHub token',
       checking2: 'Checking',
       saved: 'Saved',
       environment: 'Environment',
@@ -12963,6 +12984,25 @@ export const en = {
       folderPathPlaceholder: '/home/dev/my-extension',
       install: 'Install',
       load: 'Load',
+    },
+    // src/renderer/src/components/settings/ForgeToolRow.tsx
+    forgeToolRow: {
+      missing: (name: string) => `Not installed. BuildDog can install ${name}’s command-line tool for you.`,
+      install: 'Install',
+      installTool: (name: string) => `Install ${name}’s command-line tool`,
+      installing: 'Installing. This can take a few minutes, and carries on if you leave this page.',
+      installingShort: 'Installing…',
+      runThis: 'To install it, run',
+      howToInstall: 'How to install it',
+      signedOut: 'Installed, but not signed in.',
+      signedOutServer: 'Installed, but not signed in. Type your server’s address, then sign in.',
+      signInTo: (name: string) => `Sign in to ${name}`,
+      copyTheCode: 'Copy the code',
+    },
+    // src/renderer/src/components/settings/useForgeTools.ts
+    forgeTools: {
+      // The heading of a failure in the diagnostics log.
+      log: 'Couldn’t set up a git tool',
     },
     // src/renderer/src/components/settings/versionControlProviders.ts
     versionControlProviders: {
