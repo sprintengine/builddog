@@ -112,6 +112,21 @@ const linking: LinkingOptions<VerifyRootParamList> = {
           // `…/model` opens it with the model picker up.
           NewChat: "new/:deviceId/:workspaceId/:projectName/:desktopName/:sheet?",
           ChatLink: "chat/:workspaceId",
+          // The screens that bring in a place no list has, and the ones a
+          // desktop answers over the wire, which need one that does (scripts/screens/).
+          ChooseFolder: "folder/:deviceId/:desktopName/:purpose/:path",
+          NewProject: "new-project/:deviceId/:desktopName",
+          GitImport: "git-import/:deviceId/:desktopName",
+          StartingChat: "starting/:deviceId/:commandId/:desktopName/:text",
+          PullRequest: "pull-request/:deviceId/:url",
+          PullRequestFile: "pull-request-file/:deviceId/:url/:path",
+          Residents: "residents",
+          Resident: "resident/:deviceId/:residentId",
+          ResidentMaker: "resident-maker/:deviceId/:residentId?",
+          ResidentRoutines: "routines/:deviceId/:residentId",
+          ResidentRoutine: "routine/:deviceId/:residentId/:routineId?",
+          Scheduled: "scheduled",
+          Web: "web",
           Notices: "notices",
           SettingsHome: "settings",
           // A door, full screen (see fakeDoors.ts); Canvas opens on its list of boards:
