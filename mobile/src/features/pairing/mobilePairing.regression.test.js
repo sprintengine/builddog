@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { isPairingDeepLink, parsePairingPayload } = require(path.join(buildRoot, "src/features/pairing/pairingPayload.js"));
+const { isPairingDeepLink, pairingLinkProblem, parsePairingPayload } = require(path.join(buildRoot, "src/features/pairing/pairingPayload.js"));
 const { resolveGateRoute, resolveRootRoute, shouldShowSignedInNavigation } = require(path.join(
   buildRoot,
   "src/navigation/sessionFlow.js",
@@ -88,4 +88,11 @@ test("only Studio's tailnet link pairs: a bare code or a retired link form is re
     assert.equal(isPairingDeepLink(input), false, `${input} must not be claimed as a pairing link`);
   }
   assert.equal(parsePairingPayload("").ok, false);
+});
+
+test("the link field says why what is in it cannot pair, and nothing while a link is being typed", () => {
+  assert.match(pairingLinkProblem("https://example.com"), /not a BuildDog pairing link/u);
+  assert.match(pairingLinkProblem("builddog-tailnet://pair?endpoint=100.64.0.2:4000"), /incomplete/u);
+  for (const quiet of ["", "  ", "build", "builddog-tailnet://", "builddog-tailnet://pair?endpoint=100.64.0.2:4000&token=abc"])
+    assert.equal(pairingLinkProblem(quiet), null, quiet);
 });
