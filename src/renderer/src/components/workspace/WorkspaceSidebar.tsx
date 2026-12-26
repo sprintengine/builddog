@@ -70,7 +70,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useStableHandlers } from './sidebar/useStableHandlers'
 import { useRemoteSessions } from './otherMachines/useRemoteSessions'
 import { useEnvironments } from '../../hooks/useEnvironments'
-import { chatTransferMachines, moveChatToMachine, type ChatTransferMachine } from './otherMachines/chatTransfers'
+import { askToMoveChat, chatTransferMachines, type ChatTransferMachine } from './otherMachines/chatTransfers'
 import { useEnvironmentChatRows } from './otherMachines/useEnvironmentChatRows'
 import { drawnEnvironmentRows, localChatRows, restsOffRail } from './sidebar/localChatRows'
 import { listedAgentsByChat } from './sidebar/restingChats'
@@ -1907,7 +1907,7 @@ function WorkspaceSidebar({
       transfer: chatTransferMachines({ route, workspaceId }),
       onTransfer: (machine: ChatTransferMachine) => {
         setChatMenu(null)
-        void moveChatToMachine({ route, workspaceId, agentId }, title, machine)
+        void askToMoveChat({ route, workspaceId, agentId }, title, machine)
       },
     }
   }

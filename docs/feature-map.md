@@ -288,7 +288,8 @@ code in `transfer-git.ts`, the files attached to its messages in `transfer-files
 `transfer-package.ts`; the transcript's half is `departChat` and
 `receiveTranscript` in `src/main/conversation-runtime.ts`. The client carries it: `carryChat` and `keepChat` in
 `packages/client-runtime/src/chats/chatTransfer.ts`, used by
-`src/renderer/src/components/workspace/otherMachines/chatTransfers.ts` and, on the phone,
+`src/renderer/src/components/workspace/otherMachines/chatTransfers.ts` (`askToMoveChat` says what goes along first, and a
+machine that cannot take the chat stays in the menu with why) and, on the phone,
 `mobile/src/features/conversations/chatTransfer.ts`. What a chat that left says in the composer's place is
 `src/renderer/src/components/panels/agentChat/ChatTransferBar.tsx` and
 `mobile/src/features/conversations/ChatTransferBar.tsx`. Wire: `chatTransfer.*`

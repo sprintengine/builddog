@@ -7744,6 +7744,15 @@ export const en = {
           const more = names.length - 3
           return `${names.length === 1 ? 'This attached file' : 'These attached files'} did not come along: ${shown}${more > 0 ? ` and ${more} more` : ''}. A chat takes files of up to 25 MB each and 100 MB in all. Folders, and files that were moved or deleted, stay behind.`
         },
+        askTitle: (title: string, machine: string) => `Continue “${title}” on ${machine}?`,
+        whatMoves: (machine: string) =>
+          `The conversation, its branch and your uncommitted changes go to ${machine}, and you carry on there. The chat here stops taking messages. If its agent is working, the move waits for it to finish.`,
+        whatMovesTo:
+          'The conversation, its branch and your uncommitted changes go to the machine you choose, and you carry on there. If the agent is working, the move waits for it to finish.',
+        moveTo: (machine: string) => `Move to ${machine}`,
+        moving: 'Moving…',
+        projectNotThere: 'Doesn’t have this project',
+        notInGit: 'Only a Git project can move',
         couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
         mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
         machineNotConnected: (machine: string) => `${machine} is not connected.`,
@@ -20515,7 +20524,6 @@ export const en = {
         snoozeUntil: 'Snooze until',
         moveToProject: 'Move to project',
         continueOnAnotherMachine: 'Continue on another machine',
-        noOtherMachineHasIt: 'Project not found there',
         findAProject: 'Find a project',
         noProjectMatches: 'No project matches',
         noOtherProject: 'No other project',

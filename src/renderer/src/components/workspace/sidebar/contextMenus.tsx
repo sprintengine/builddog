@@ -562,7 +562,9 @@ export function EnvironmentChatContextMenu({
           <ChatMenuItem
             key={machine.route}
             icon={machine.identity ? <MachineGlyph identity={machine.identity} /> : undefined}
-            tooltip={tips.continueOn(machine.name)}
+            tooltip={machine.unavailable ?? tips.continueOn(machine.name)}
+            disabled={machine.unavailable !== undefined}
+            hint={machine.unavailable}
             onClick={() => onTransfer(machine)}
           >
             {machine.name}
@@ -679,12 +681,7 @@ export function EnvironmentChatContextMenu({
             {/* The chat and its work carried to another machine that has the
                 same repository (chatTransfers.ts). */}
             {transfer ? (
-              <SlidingMenuRow
-                to={MACHINE_PAGE}
-                disabled={transfer.length === 0}
-                hint={transfer.length === 0 ? appCopy.workspace.sidebar.contextMenus.noOtherMachineHasIt : undefined}
-                tooltip={tips.continueOnAnotherMachine(transfer.length > 0)}
-              >
+              <SlidingMenuRow to={MACHINE_PAGE} tooltip={tips.continueOnAnotherMachine()}>
                 {appCopy.workspace.sidebar.contextMenus.continueOnAnotherMachine}
               </SlidingMenuRow>
             ) : null}

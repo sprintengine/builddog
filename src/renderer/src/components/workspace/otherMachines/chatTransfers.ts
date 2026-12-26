@@ -14,8 +14,9 @@ import { machineNameOf, resolveMachineIdentity, type MachineIdentity } from '../
 import { currentEnvironments } from '../../../hooks/useEnvironments'
 import { followedEnvironmentChats, WINDOW_STUDIO_TARGET } from '../../../studio/environmentChats'
 import { environmentCommandId, withEnvironmentStudio, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import { showToast } from '../../../store/toastStore'
+import { showToast, useToastStore } from '../../../store/toastStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
+import { confirmAction } from '../../actions/confirmAction'
 import { shortMachineName } from '../../remote/machineRowModel'
 import { machineCopyOf } from '../agentComposer/newChatMachines'
 import { requestChatLinkOpen } from './environmentChatOpenRequest'
@@ -35,8 +36,9 @@ export type ChatTransferMachine = {
   name: string
   /** How the machine is drawn; null for this computer, which has no mark. */
   identity: MachineIdentity | null
-  /** A workspace there in the chat's repository. */
-  project: string
+  /** A workspace there in the chat's repository; null where the chat cannot go, and `unavailable` says why. */
+  project: string | null
+  unavailable?: string
 }
 
 /** A chat by the route of the machine that keeps it. */
@@ -69,7 +71,8 @@ function machineOf(route: string): { name: string; identity: MachineIdentity | n
 }
 
 /**
- * The connected machines that have the repository that a chat is in. Null when
+ * The connected machines a chat could continue on: those that have its
+ * repository first, then the rest, each with why it cannot take it. Null when
  * the move cannot be offered at all: the chat's machine does not serve it, or
  * no other machine that serves it is connected.
  */
@@ -77,19 +80,23 @@ export function chatTransferMachines(chat: Pick<TransferChat, 'route' | 'workspa
   const from = sourceOf(chat.route)?.snapshot()
   if (!from?.rows.chatRecord?.transfer) return null
   const repository = from.rows.browse?.workspaces.find((entry) => entry.id === chat.workspaceId)?.repository ?? null
-  let connected = 0
   const machines: ChatTransferMachine[] = []
   for (const source of followedEnvironmentChats()) {
     const { route, environmentId, rows, stale } = source.snapshot()
     const entry = environmentOf(route)
     if (route === chat.route || !environmentId || environmentId === from.environmentId) continue
     if (stale || !rows.browse?.reachable || !rows.chatRecord?.transfer || entry?.guest || entry?.chatContainer) continue
-    connected += 1
-    const project = machineCopyOf(rows.browse, repository)
-    if (project && !machines.some((machine) => machine.environmentId === environmentId))
-      machines.push({ route, environmentId, ...machineOf(route), project: project.id })
+    if (machines.some((machine) => machine.environmentId === environmentId)) continue
+    const project = machineCopyOf(rows.browse, repository)?.id ?? null
+    machines.push({
+      route,
+      environmentId,
+      ...machineOf(route),
+      project,
+      ...(project ? {} : { unavailable: repository ? words.projectNotThere : words.notInGit }),
+    })
   }
-  return connected > 0 ? machines : null
+  return machines.length > 0 ? machines.sort((a, b) => Number(!a.project) - Number(!b.project)) : null
 }
 
 /** What a window calls the machine of an environment: its own name for it, else the name that the chat kept. */
@@ -145,17 +152,32 @@ export function openTransferredChat(place: { environmentId: string; workspaceId:
   source.refresh()
 }
 
+/** Say what a move takes along and what it leaves, and start it on a yes. The chat's own bar shows how far it is. */
+export function askToMoveChat(chat: TransferChat, title: string, to: ChatTransferMachine): Promise<boolean> {
+  return confirmAction({
+    title: words.askTitle(title, to.name),
+    body: words.whatMoves(to.name),
+    confirmLabel: words.moveTo(to.name),
+    pendingLabel: words.moving,
+    tone: 'default',
+    failed: words.couldNotMove(title, to.name),
+    act: async () => void moveChatToMachine(chat, title, to),
+  })
+}
+
 /** Move a chat to a machine, and open it there. Asked again after a move that did not finish, it goes on with it. */
 export async function moveChatToMachine(
   chat: TransferChat,
   title: string,
   to: Pick<ChatTransferMachine, 'route' | 'name' | 'project'>,
 ): Promise<void> {
+  const again = () => void moveChatToMachine(chat, title, to)
   const key = chatTransferKey(chat)
   if (useChatTransferStore.getState().running[key]) return
   const source = side(chat.route)
   const destination = side(to.route)
-  if (!source || !destination) return refused(title, to.name, words.machineNotConnected(to.name))
+  if (!to.project) return refused(title, to.name, words.noCopyThere(to.name))
+  if (!source || !destination) return refused(title, to.name, words.machineNotConnected(to.name), again)
   const stop = new AbortController()
   const cancel = () => stop.abort()
   setRunning(key, { machine: to.name, progress: { stage: 'packing' }, cancel })
@@ -169,7 +191,7 @@ export async function moveChatToMachine(
       signal: stop.signal,
       onProgress: (progress) => setRunning(key, { machine: to.name, progress, cancel }),
     })
-    settled(key, title, to.name, destination.place.environmentId, result)
+    settled(key, title, to.name, destination.place.environmentId, result, again)
   } finally {
     setRunning(key, null)
     sourceOf(chat.route)?.refresh()
@@ -181,7 +203,7 @@ export function resumeTransfer(chat: TransferChat, title: string, transfer: Conv
   const name = transferMachineName(transfer.to)
   const route = routeOfEnvironment(transfer.to.environmentId)
   const to = chatTransferMachines(chat)?.find((machine) => machine.route === route)
-  if (to) void moveChatToMachine(chat, title, to)
+  if (to?.project) void moveChatToMachine(chat, title, to)
   else refused(title, name, route && side(route) ? words.noCopyThere(name) : words.machineNotConnected(name))
 }
 
@@ -209,14 +231,39 @@ export async function keepTransferredChat(
   settled(chatTransferKey(chat), title, name, transfer.to.environmentId, result)
 }
 
-function refused(title: string, machine: string, why: string): void {
-  showToast({ tone: 'error', title: words.couldNotMove(title, machine), description: why })
+function refused(title: string, machine: string, why: string, again?: () => void): void {
+  const toast = showToast({
+    tone: 'error',
+    title: words.couldNotMove(title, machine),
+    description: why,
+    ...(again
+      ? {
+          actions: [
+            {
+              id: 'try-again',
+              label: words.tryAgain,
+              run: () => {
+                useToastStore.getState().dismissToast(toast)
+                again()
+              },
+            },
+          ],
+        }
+      : {}),
+  })
 }
 
-function settled(key: string, title: string, machine: string, environmentId: string, result: ChatTransferResult): void {
+function settled(
+  key: string,
+  title: string,
+  machine: string,
+  environmentId: string,
+  result: ChatTransferResult,
+  again?: () => void,
+): void {
   if (!result.ok) {
     if (!result.cancelled)
-      refused(title, machine, result.stayed ? result.message : words.mayHaveArrived(result.message))
+      refused(title, machine, result.stayed ? result.message : words.mayHaveArrived(result.message), again)
     return
   }
   const place = { environmentId, workspaceId: result.arrival.workspaceId }
