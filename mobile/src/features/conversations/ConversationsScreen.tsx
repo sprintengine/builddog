@@ -941,14 +941,16 @@ function HighlightSwatches({
             accessibilityState={{ selected: chosen }}
             key={color ?? "none"}
             onPress={() => (chosen ? undefined : onPick(color))}
-            style={[styles.swatchHit, chosen ? styles.swatchChosen : null]}
+            style={styles.swatchHit}
           >
-            <View
-              style={[
-                styles.swatch,
-                color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
-              ]}
-            />
+            <View style={[styles.swatchRing, chosen ? styles.swatchChosen : null]}>
+              <View
+                style={[
+                  styles.swatch,
+                  color ? { backgroundColor: conversationHighlightHexByTheme[isDark ? "dark" : "light"][color] } : styles.swatchNone,
+                ]}
+              />
+            </View>
           </Pressable>
         );
       })}
@@ -1696,17 +1698,22 @@ const createStyles = (theme: Theme) => {
     groupOn: { flexShrink: 1 },
     swatches: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      gap: space.sm,
-      paddingHorizontal: space.lg,
+      // The first ring starts a little left of the words above, so that its
+      // colour lines up with them.
+      marginLeft: -space.xs,
       paddingVertical: space.md,
     },
+    // All eight on one line on any phone: each takes an eighth of it.
     swatchHit: {
-      width: hitTargetMin,
+      flex: 1,
+      maxWidth: hitTargetMin,
       height: hitTargetMin,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: hitTargetMin / 2,
+    },
+    swatchRing: {
+      padding: space["3xs"],
+      borderRadius: 18,
       borderWidth: 2,
       borderColor: "transparent",
     },
@@ -1714,9 +1721,9 @@ const createStyles = (theme: Theme) => {
       borderColor: colors.textPrimary,
     },
     swatch: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 26,
+      height: 26,
+      borderRadius: 13,
     },
     swatchNone: {
       borderWidth: 1.5,

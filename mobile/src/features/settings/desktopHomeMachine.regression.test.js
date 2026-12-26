@@ -37,6 +37,8 @@ const react = {
       own[i] = { deps, cleanup: run() };
     });
   },
+  createContext: (value) => ({ Provider: "Fragment", value }),
+  useContext: (context) => context.value,
   isValidElement: (value) => Boolean(value && value.type),
   Children: { toArray: (children) => [children].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false) },
 };

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { KeyboardRoom, useFootInset } from "./KeyboardRoom";
@@ -6,6 +6,14 @@ import { useReducedMotion } from "./motion";
 import { useThemedStyles } from "../theme/ThemeProvider";
 import { space, typography, type Theme } from "../theme/tokens";
 import { copy } from "../../../src/shared/copy";
+
+const InSheet = createContext(false);
+
+/** Whether this is drawn straight on a sheet, whose rows line their words up with its title. */
+export const useInSheet = () => useContext(InSheet);
+
+/** How far a sheet's row reaches out past the sheet's own margin, for its fill. */
+export const SHEET_ROW_REACH = space.lg;
 
 interface BottomSheetProps {
   visible: boolean;
@@ -72,7 +80,7 @@ export function BottomSheet({ visible, onClose, title, closeLabel, onDismiss, on
             keyboardShouldPersistTaps="handled"
             style={styles.bodyScroll}
           >
-            {children}
+            <InSheet.Provider value>{children}</InSheet.Provider>
           </ScrollView>
         </View>
       </KeyboardRoom>
@@ -122,9 +130,11 @@ const createStyles = ({ colors, depth }: Theme) =>
     },
     bodyScroll: {
       flexGrow: 0,
+      marginHorizontal: -SHEET_ROW_REACH,
     },
     body: {
       gap: space.sm,
+      paddingHorizontal: SHEET_ROW_REACH,
       paddingBottom: space.sm,
     },
   });
