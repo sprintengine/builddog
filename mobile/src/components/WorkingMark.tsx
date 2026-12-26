@@ -82,11 +82,14 @@ function useSharedClock(running: boolean): Animated.Value | null {
 export function WorkingMark({
   size = 12,
   label = copy.phone.components.workingMark.working,
+  ink,
 }: {
   /** The mark's box in points. 12 draws the desktop's 14px mark at phone scale. */
   size?: number;
   /** Accessible name, e.g. "Agent working". */
   label?: string;
+  /** On a filled control, the control's own ink; the success ink otherwise. */
+  ink?: string;
 }) {
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
@@ -118,7 +121,7 @@ export function WorkingMark({
             width: diameter,
             height: diameter,
             borderRadius: diameter / 2,
-            backgroundColor: colors.toneGood,
+            backgroundColor: ink ?? colors.toneGood,
             transform: lifted[dot],
           }}
         />

@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { FocusRing, useFocusRing } from "./FocusRing";
-import { useThemedStyles } from "../theme/ThemeProvider";
+import { WorkingMark } from "./WorkingMark";
+import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 import { controlSize, radius, raisedControl, space, typography, type Theme, fontWeight } from "../theme/tokens";
 
 interface PrimaryButtonProps {
@@ -15,6 +16,12 @@ interface PrimaryButtonProps {
    */
   variant?: "primary" | "secondary" | "danger" | "ghost";
   disabled?: boolean;
+  /**
+   * What the button does is under way: it keeps its full colour, shows the
+   * working mark and takes no press. Say what is happening in `label`
+   * ("Saving…"), so that working never looks like not allowed.
+   */
+  busy?: boolean;
   accessibilityLabel?: string;
 }
 
@@ -23,17 +30,19 @@ export function PrimaryButton({
   onPress,
   variant = "primary",
   disabled = false,
+  busy = false,
   accessibilityLabel,
 }: PrimaryButtonProps) {
   const { styles, labelStyles, pressedStyles } = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const { focused, focusProps } = useFocusRing();
 
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: disabled || busy, busy }}
+      disabled={disabled || busy}
       onPress={onPress}
       {...focusProps}
       style={({ pressed }) => [
@@ -41,10 +50,18 @@ export function PrimaryButton({
         styles[variant],
         pressed && !disabled ? styles.pressed : null,
         pressed && !disabled ? pressedStyles[variant] : null,
-        disabled ? styles.disabled : null,
+        disabled && !busy ? styles.disabled : null,
+        disabled && !busy && variant !== "ghost" ? styles.disabledFill : null,
       ]}
     >
-      <Text style={[styles.label, labelStyles[variant]]}>{label}</Text>
+      {busy ? (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <WorkingMark ink={StyleSheet.flatten(labelStyles[variant]).color as string} size={18} />
+        </View>
+      ) : null}
+      <Text style={[styles.label, labelStyles[variant], disabled && !busy ? { color: colors.textSubtle } : null]}>
+        {label}
+      </Text>
       {focused && !disabled ? <FocusRing radius={radius.control} /> : null}
     </Pressable>
   );
@@ -59,6 +76,8 @@ const createStyles = (theme: Theme) => {
       // positioning context.
       position: "relative",
       minHeight: controlSize.md,
+      flexDirection: "row",
+      gap: space.sm,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: radius.control,
@@ -75,15 +94,21 @@ const createStyles = (theme: Theme) => {
       backgroundColor: "transparent",
       paddingHorizontal: space.lg,
     },
-    // A control that cannot be pressed does not catch the light.
+    // A control that cannot be pressed does not catch the light, and its words
+    // stay readable: they are often what says what is still missing.
     disabled: {
-      opacity: 0.45,
       boxShadow: "none",
+    },
+    disabledFill: {
+      backgroundColor: colors.bgSelected,
+      borderColor: "transparent",
     },
     pressed: {
       transform: [{ scale: 0.97 }],
     },
     label: {
+      flexShrink: 1,
+      textAlign: "center",
       ...typography.body,
       fontWeight: fontWeight.medium,
     },

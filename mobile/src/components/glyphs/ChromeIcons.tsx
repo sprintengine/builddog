@@ -26,6 +26,22 @@ function useChromeInk(tone: keyof ThemeColors = "textMuted"): string {
   return colors[tone];
 }
 
+/** A pencil: words that can be changed where they stand. */
+export function PencilIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
+  const ink = useChromeInk(tone);
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
+      <Path
+        d="M3 13l.6-2.8 7-7a1.5 1.5 0 0 1 2.2 2.2l-7 7L3 13zM9.4 4.4l2.2 2.2"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </GlyphFrame>
+  );
+}
+
 /** A bolt — the access a new chat's agent runs with (New chat's access chip). */
 export function BoltIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
   const ink = useChromeInk(tone);

@@ -9117,6 +9117,32 @@ export const en = {
       bottomSheet: {
         close: (title: unknown) => `Close ${title}`,
       },
+      // mobile/src/components/StateBlock.tsx: desktops that do not answer, said one way everywhere
+      cantReach: {
+        title: (names: readonly string[]) =>
+          names.length === 0
+            ? 'Can’t reach your desktops'
+            : names.length > 3
+              ? `Can’t reach ${names.length} of your desktops`
+              : `Can’t reach ${names.slice(0, -1).join(', ')}${names.length > 1 ? ' or ' : ''}${names[names.length - 1]}`,
+        check: (count: number) =>
+          count === 1
+            ? 'Check that it’s on, that BuildDog is open there, and that Tailscale is connected on it and on this phone.'
+            : 'Check that they’re on, that BuildDog is open there, and that Tailscale is connected on them and on this phone.',
+        tryAgain: 'Try again',
+        trying: 'Trying…',
+      },
+      // mobile/src/components/ConfirmSheet.tsx
+      confirmSheet: {
+        cancel: 'Cancel',
+      },
+      // mobile/src/components/LeaveQuestion.tsx
+      leaveQuestion: {
+        title: 'Leave without saving?',
+        body: 'Your changes here will be lost.',
+        leave: 'Leave without saving',
+        stay: 'Keep editing',
+      },
       // mobile/src/components/Popout.tsx
       popout: {
         backFrom: (page: string) => `Back from ${page}`,
@@ -9251,6 +9277,11 @@ export const en = {
         remove: (name: unknown) => `Remove ${name}`,
         file: (name: unknown) => `File ${name}`,
         addingAPicture: 'Adding a picture',
+        adding: (name: string, percent: string) => `${name}, ${percent} added`,
+        notAddedLabel: (name: string) => `${name}, not added`,
+        notAdded: (name: string, reason: string) => `${name} wasn’t added. ${reason}`,
+        retry: 'Retry',
+        retryNamed: (name: string) => `Try adding ${name} again`,
         collapseTheMessage: 'Collapse the message',
       },
       // mobile/src/features/conversations/chatFiles.ts
@@ -9268,10 +9299,11 @@ export const en = {
         thisChatIsOnSeveral: 'This chat is on several desktops. Open it on:',
         on: (title: unknown, desktopName: unknown) => `${title} on ${desktopName}`,
         tryAgain: 'Try again',
-        thatChatIsntOnA: 'That chat isn’t on a desktop you’re paired with.',
+        thatChatIsntOnA: 'Couldn’t find that chat',
+        backToChats: 'Back to chats',
+        pairADesktop: 'Pair a desktop',
         noPairedDesktopSharesIts:
           'None of your paired desktops share their chats with this phone. Update BuildDog there, or pair again with chat access.',
-        didntAnswerSoItMay: (desktops: string[]) => `${desktops.join(', ')} didn’t answer, so it may be there.`,
         itMayHaveBeenSettled: 'It may have been settled, or it’s on a desktop that this phone isn’t paired with.',
       },
       // mobile/src/features/conversations/ChatPage.tsx
@@ -9314,7 +9346,8 @@ export const en = {
         cancel: 'Cancel',
         chooseProject: 'Choose project',
         readingTheDesktopsProjects: "Reading the desktops' projects",
-        noProjectsOpenOnA: 'None of your paired desktops has a project open. Open one in BuildDog to see it here.',
+        noProjectsTitle: 'No projects to start in',
+        noProjectsOpenOnA: 'Open a project in BuildDog on one of your desktops and it shows here.',
         on: (projectName: unknown, name: unknown) => `${projectName} on ${name}`,
         openFolder: 'Open folder',
         fromGit: 'From Git',
@@ -9333,7 +9366,13 @@ export const en = {
         back: 'Back',
         home: 'Home',
         readingTheFolders: 'Reading the folders',
-        noFoldersInHere: 'No folders in here.',
+        noFoldersInHere: 'No folders in here',
+        noFoldersStart: 'You can still start a chat in this folder.',
+        noFoldersParent: 'You can still make the project in this folder.',
+        cantOpen: (name: string) => `Couldn’t open ${name}`,
+        tryAgain: 'Try again',
+        chooseAnother: 'Choose another folder',
+        onDesktop: (name: string) => `On ${name}`,
         startAChatHere: 'Start a chat here',
         makeTheProjectHere: 'Make the project here',
         repository: (name: string) => `${name}, a repository`,
@@ -9346,6 +9385,11 @@ export const en = {
         projectName: 'Project name',
         where: (path: string) => `In ${path}`,
         chooseWhereItGoes: 'Choose a folder for it',
+        folder: 'Folder it goes in',
+        onDesktop: (name: string) => `On ${name}`,
+        chooseAFolder: 'Choose a folder',
+        findingTheFolder: 'Finding where new projects go…',
+        made: (name: string) => `Created ${name}`,
         create: 'Create',
         creating: 'Creating…',
         theDesktopDidNotSay: 'The desktop didn’t say where new projects go. Choose a folder for this one.',
@@ -9360,8 +9404,27 @@ export const en = {
         readingTheRepositories: 'Reading the repositories',
         repositoryChanged: (fullName: string, age: string | null) => (age ? `${fullName}, changed ${age}` : fullName),
         signInToGitHubOn: (desktop: string) => `Sign in to GitHub on ${desktop}`,
+        signInTitle: 'See your GitHub repositories',
+        signInBody: (desktop: string) =>
+          `Sign in once on ${desktop} and they’re listed here. You can also paste an address above.`,
+        signInWaitingTitle: 'Waiting for you to sign in',
+        copyCode: 'Copy code',
+        codeCopied: 'Code copied',
+        codeNotCopied: 'Couldn’t copy the code. Type it in instead.',
+        openThePage: 'Open the page',
+        pageDidNotOpen: 'The sign-in page didn’t open. Try again.',
+        cancelSignIn: 'Cancel sign-in',
+        signInFailed: 'You’re not signed in',
+        cantList: 'Couldn’t list your repositories',
+        canStillPaste: 'You can still paste an address above.',
+        tryAgain: 'Try again',
+        noneFound: 'No repositories to show',
+        noneFoundBody: 'Your GitHub account has none that you can reach. Paste an address above to clone another one.',
+        noneMatch: (text: string) =>
+          `Nothing of yours matches “${text}”. To clone another repository, paste its full address.`,
+        moreFailed: 'Couldn’t load the rest.',
         startingTheSignIn: 'Starting the sign-in…',
-        enterCodeOnThePage: (code: string) => `Enter ${code} on the page that opened.`,
+        enterCodeOnThePage: 'Enter this code on the page that opened:',
         finishOnThePage: 'Finish signing in on the page that opened.',
         clonesInto: (folder: string, desktop: string) => `Clones into ${folder} on ${desktop}`,
         theDesktopDidNotSay: 'The desktop didn’t say where new projects go.',
@@ -9706,6 +9769,9 @@ export const en = {
         itsStartWasCutTo: 'The start of this reply was cut. Open the agent’s chat to see all of it.',
         failureDetails: 'Details',
         failureDetailsOf: (title: unknown) => `${title}. Details`,
+        retryTheMessage: 'Retry',
+        compactTheChat: 'Compact',
+        doThisOn: (desktop: string) => `Do this on ${desktop}, then come back and retry.`,
         signInTo: (name: string) => `Sign in to ${name}`,
         openThePage: 'Open the page',
         pasteTheCodeFromThePage: 'Paste the code from the page',
@@ -9748,6 +9814,8 @@ export const en = {
         subagentOf2: <T>(parent: T) => ['Subagent of ', parent] as const,
         loadEarlierMessages: 'Load earlier messages',
         loadingEarlierMessages: 'Loading earlier messages…',
+        failedMessageIsBack:
+          'That message is back in the box. If it had pictures or files, add them again before you send it.',
         answerKeptInTheBox: 'That question closed before you answered. What you typed is in the box.',
         partOfThisChatWas: 'Part of this chat was too long to send, so it’s cut short.',
         showInFull: 'Show in full',
@@ -9814,6 +9882,9 @@ export const en = {
         reviewThePlan: 'Review the plan',
         willStartOnItOnce: (agent: string) => `${agent} will start on it once you approve.`,
         requestedByASubagent: 'Requested by a subagent',
+        requestDetails: 'Details',
+        chooseOne: 'Choose one',
+        chooseAny: 'Choose any that apply',
         approvePlan: 'Approve plan',
         deny: 'Deny',
         dismiss: 'Dismiss',
@@ -9833,9 +9904,16 @@ export const en = {
         thatTimeHasPassedPick: 'That time has passed. Pick a later one.',
         couldNotQueueTheMessage: 'Couldn’t queue the message.',
         desktopUnavailable: 'Can’t reach the desktop.',
-        fileUploadFailed: 'File upload failed.',
-        imageUploadFailed: 'Image upload failed.',
-        sendAMessageToContinue: 'Send a message to continue this conversation.',
+        openSettings: 'Open Settings',
+        fileUploadFailed: 'Couldn’t add the file.',
+        imageUploadFailed: 'Couldn’t add the picture.',
+        oneWasNotAdded: 'Something you attached wasn’t added. Try it again, or remove it, then send.',
+        sendAMessageToContinue: 'Nothing here yet. Send a message to start.',
+        cantReachDesktop: (desktop: string) =>
+          `Can’t reach ${desktop}. Still trying. What you send goes when it’s back.`,
+        theDesktop: 'the desktop',
+        tryNow: 'Try now',
+        rewinding: 'Rewinding…',
         imageAttachment: 'Image attachment',
         notSent: (reason: unknown) => `Not sent: ${reason}`,
         thisDesktopRevokedThisPhone: 'This desktop removed this phone’s access. Pair again to continue.',
@@ -10021,6 +10099,8 @@ export const en = {
         finishingDictation: 'Finishing dictation',
         scheduling: 'Scheduling',
         startingTheChat: 'Starting the chat',
+        startingOn: (desktop: string) => `Starting on ${desktop}…`,
+        schedulingOn: (desktop: string) => `Scheduling on ${desktop}…`,
         makingItsContainer: 'Setting up its container',
         didNotSayWhereItsContainer: (machine: string) =>
           `${machine} started the chat in a container. Find it under Chats.`,
@@ -10058,6 +10138,10 @@ export const en = {
         cacheCold: 'Cache cold',
         theNextMessageReSends: (tokens: unknown) =>
           `Your next message re-reads ${tokens} at full price, even if you compact now. Compacting makes later messages cheaper.`,
+        soonCostsMore: (minutes: string, tokens: string | null) =>
+          `In ${minutes}, this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more to continue. Compact it now to pay less.`,
+        nowCostsMore: (tokens: string | null) =>
+          `Your next message in this long chat${tokens ? ` (~${tokens} tokens)` : ''} costs more. Compact it to make later ones cheaper.`,
         compactsByItselfLine: (minutes: unknown) => `Auto compact will run in ${minutes} at most`,
         underAMinute: 'under a minute',
         theWholeConversation: 'the whole conversation',
@@ -10236,13 +10320,10 @@ export const en = {
       },
       // mobile/src/features/conversations/photoPicks.ts
       photoPicks: {
-        imageUploadFailed: 'Image upload failed.',
         photosLeftOut: (refused: number, picked: number, reasons: string) =>
           `${refused === 1 ? `One of the ${picked} photos was` : `${refused} of the ${picked} photos were`} left out. ${reasons}`,
         noRoomFor: (over: number, room: number) =>
           `${over === 1 ? 'One photo was' : `${over} photos were`} left out. The message only had room for ${room} more.`,
-        noneOfThePhotosUploaded: (count: number, reasons: string) => `None of the ${count} photos uploaded: ${reasons}`,
-        didNotUpload: (names: string, reasons: string) => `${names} didn’t upload: ${reasons}`,
       },
       // mobile/src/features/conversations/pickChatFile.ts
       pickChatFile: {
@@ -10541,14 +10622,20 @@ export const en = {
         notices: 'Notices',
         needsYou: (length: unknown) => `Needs you ${length}`,
         canWait: (length: unknown) => `Can wait ${length}`,
-        open: 'Open',
         markAllRead: 'Mark all read',
         opensTheChatThatIs: 'Opens the chat that is waiting.',
         opensIt: 'Opens it.',
         noDesktopPaired: 'No desktop paired',
+        reading: 'Checking your desktops',
+        notHeardFrom: (names: readonly string[]) =>
+          names.length > 2
+            ? `${names.length} desktops didn’t answer, so there may be more.`
+            : `${names.join(' and ')} didn’t answer, so there may be more.`,
+        needsYouBody: 'A chat that has a question for you, or wants to run something, shows here.',
+        canWaitBody: 'A chat that finishes while you’re away shows here.',
         fromMachines: (count: number) => `From ${count} machines`,
-        nothingIsWaitingOnYou: 'Nothing is waiting on you.',
-        nothingNewSinceYouLast: 'Nothing new since you last looked.',
+        nothingIsWaitingOnYou: 'Nothing is waiting on you',
+        nothingNewSinceYouLast: 'Nothing new since you last looked',
       },
     },
     pairing: {
@@ -10574,25 +10661,32 @@ export const en = {
       // mobile/src/features/pairing/PairingScreen.tsx
       pairingScreen: {
         pairThisPhone: 'Pair this phone',
-        scanTheSquareInStudio:
-          'Scan the QR code in BuildDog → Settings → Remote access, or tap or paste a pairing link. Both devices need Tailscale.',
+        scanTheSquareInStudio: 'Scan the QR code in BuildDog → Settings → Remote access. Both devices need Tailscale.',
         pairingLink: 'Pairing link',
+        orPasteTheLink: 'Or use a pairing link',
+        paste: 'Paste',
+        nothingToPaste: 'There’s no link to paste. Copy the one under the QR code first.',
+        pairedWith: (desktop: string) => `Paired with ${desktop}`,
         builddogTailnetPair: 'builddog-tailnet://pair?…',
         scanStudioSCode: 'Scan the desktop’s code',
         pairing: 'Pairing…',
         pairPhone: 'Pair phone',
         cancel: 'Cancel',
         pairOverYourTailnet: 'Pair over Tailscale?',
-        pairsDirectlyWithADesktop: 'This connects to a desktop on your Tailscale network. Only confirm if it’s yours.',
+        pairsDirectlyWithADesktop: 'This phone will be able to use BuildDog on this desktop. Only pair if it’s yours.',
         tailnetEndpoint: 'Tailscale address',
-        confirmDesktop: 'Confirm desktop',
         theDesktopRefusedTheTailnet: 'The desktop didn’t accept the pairing.',
         defaultDeviceName: (os: string) =>
           `BuildDog ${os === 'ios' ? 'iPhone' : os === 'android' ? 'Android' : 'Mobile'}`,
       },
       // mobile/src/features/pairing/WelcomeScreen.tsx
       welcomeScreen: {
-        pairWithStudioOnA: 'Pair with BuildDog on a desktop on your Tailscale network.',
+        pairWithStudioOnA: 'Your desktop’s chats, on your phone.',
+        steps: [
+          'Turn on Tailscale on this phone and on your desktop.',
+          'On the desktop, open BuildDog → Settings → Remote access.',
+          'Scan the QR code it shows.',
+        ],
         pairWithADesktop: 'Pair with a desktop',
       },
       // mobile/src/features/pairing/pairingSession.ts
@@ -10677,6 +10771,7 @@ export const en = {
         pullRequest: 'Pull request',
         back: 'Back',
         loadingPullRequest: 'Loading pull request',
+        couldNotLoad: 'Couldn’t load this pull request',
         tryAgain: 'Try again',
         openOnGitHub: 'Open on GitHub',
         checks: 'Checks',
@@ -10783,7 +10878,10 @@ export const en = {
         scheduled: 'Scheduled',
         newScheduledAgent: 'New scheduled agent',
         readingTheDesktopsScheduledAgents: "Loading your desktops' scheduled agents",
-        noScheduledAgentsYetEach: 'No scheduled agents yet.',
+        noneTitle: 'Nothing scheduled yet',
+        noneBody:
+          'Give an agent a prompt and a time, and your desktop runs it for you. Each run is a chat in your list.',
+        noneBodyNoNew: 'A prompt that you schedule on a desktop shows here.',
         runNowPauseResumeOr: 'Run now, pause, resume or close it.',
         in: (title: unknown, projectName: unknown, scheduleStatusLine: unknown) =>
           `${title}, in ${projectName}. ${scheduleStatusLine}.`,
@@ -10792,6 +10890,11 @@ export const en = {
         resumeSchedule: 'Resume schedule',
         pauseSchedule: 'Pause schedule',
         closeSchedule: 'Close schedule',
+        closeQuestion: (title: string) => `Close “${title}”?`,
+        closing: 'Closing…',
+        startingIt: 'Starting…',
+        saving: 'Saving…',
+        runNowSub: 'Starts a chat with this prompt',
         closeScheduleKeepsChats: 'This stops the schedule for good. The chats it started are kept.',
         theDesktopDidNotAnswer: 'The desktop didn’t respond.',
         theDesktopRefusedIt: 'The desktop didn’t accept that.',
@@ -10845,17 +10948,19 @@ export const en = {
     session: {
       // mobile/src/features/session/SessionStatusScreen.tsx
       sessionStatusScreen: {
-        desktopConnected: 'Desktop connected',
-        continue: 'Continue',
-        reconnectDesktop: 'Reconnect desktop',
-        pairAgainToKeepDriving: 'Pair again to keep using it from this phone.',
+        cantReach: (desktop: string) => `Can’t reach ${desktop}`,
+        checkIt: 'Check that it’s awake, BuildDog is open on it, and Tailscale is on there and on this phone.',
+        tryAgain: 'Try again',
+        pairAgainWith: (desktop: string) => `Pair again with ${desktop}`,
         pairAgain: 'Pair again',
-        sessionExpiredPairAgainTo: 'Session expired. Pair again to continue.',
-        pairDesktop: 'Pair desktop',
-        theDesktopRevokedThisPhone: 'The desktop removed this phone’s access. Pair again.',
+        sessionExpiredPairAgainTo: 'This phone’s access ran out. Scan a new code on the desktop to carry on.',
+        theDesktopRevokedThisPhone: 'The desktop removed this phone’s access. Scan a new code there to carry on.',
         switchDesktop: 'Switch desktop',
-        connectionDetails: 'Connection details',
-        removePairing: 'Remove pairing',
+        settings: 'Settings',
+        removePairing: 'Remove this desktop',
+        removeQuestion: (desktop: string) => `Remove ${desktop} from this phone?`,
+        removeBody: 'Its chats stay on the desktop. To use it from this phone again, you’ll need a new code from it.',
+        remove: 'Remove',
       },
     },
     settings: {
@@ -10872,6 +10977,9 @@ export const en = {
       chatGroupingScreen: {
         backToSettings: 'Back to settings',
         chatList: 'Chat list',
+        order: 'Order',
+        rowSize: 'Row size',
+        besideTheTitle: 'Beside the title',
         listChatsNewestFirst: 'List chats newest first',
         groupChatsByProject: 'Group chats by project',
         groupChatsByDate: 'Group chats by date',
@@ -10897,6 +11005,7 @@ export const en = {
       desktopHomeMachine: {
         isHome: (machine: string) => `${machine} is your home machine`,
         noneYet: 'No home machine yet',
+        sharedSettings: 'Shared settings',
         choose: 'Choose a home machine',
         whatChoosingDoes: 'Your other computers copy its settings. Nothing syncs until you choose one.',
         upToDate: (desktop: string) => `${desktop} is up to date`,
@@ -10941,13 +11050,21 @@ export const en = {
         desktopName: 'Desktop name',
         endpoint: 'Address',
         lastSeen: 'Last seen',
-        protocol: 'Protocol',
+        protocol: 'Version and access',
         storage: 'Storage',
         useThisDesktop: 'Use this desktop',
-        pairAnotherDesktop: 'Pair another desktop',
         forgetThisDesktop: 'Forget this desktop',
+        forgetQuestion: (desktop: string) => `Forget ${desktop}?`,
+        forget: 'Forget',
         removesThisDesktopFromThis:
-          'This removes the desktop from this phone only. To end the pairing on the desktop too, revoke this phone there.',
+          'It leaves this phone only, and its chats stay on the desktop. To use it from here again, you’ll need a new code from it.',
+        removedThisPhone: (desktop: string) =>
+          `${desktop} removed this phone’s access. Scan a new code there to use it again.`,
+        sessionEnded: (desktop: string) =>
+          `This phone’s access to ${desktop} ran out. Scan a new code there to use it again.`,
+        pairAgain: 'Pair again',
+        support: 'Support',
+        detailsForSupport: 'Details for support',
         desktopState: 'desktop state',
         everythingButPairing: 'everything except managing pairing',
         noScopes: 'no access',
@@ -10975,6 +11092,8 @@ export const en = {
         desktops: 'Desktops',
         endpointsThisPhoneSId: 'See your paired desktops or pair a new one.',
         pairedDesktops: 'Paired desktops',
+        needsPairing: (count: number, all: number) =>
+          all === 1 ? 'Needs pairing again' : `${count} ${count === 1 ? 'needs' : 'need'} pairing again`,
         devServersADesktopPublishes: 'Dev servers your desktops share on your Tailscale network.',
         web: 'Web',
         agentsDesktopsRunOnA: 'Agents that run on your desktops on a schedule',
@@ -11048,8 +11167,11 @@ export const en = {
       webTargetsScreen: {
         backToSettings: 'Back to settings',
         web: 'Web',
-        noWebPagesSharedYet:
-          'No web pages shared yet. Share a dev server from a desktop’s browser tab and it shows here.',
+        noneTitle: 'No web pages shared yet',
+        noWebPagesSharedYet: 'Share a dev server from a desktop’s browser tab, and you can open it here.',
+        didNotOpen: (label: string) => `Couldn’t open ${label}`,
+        copyAddress: 'Copy address',
+        copied: 'Address copied',
         openOnInYourBrowser: (label: unknown, shortMachineName: unknown) =>
           `Open ${label} on ${shortMachineName} in your browser`,
       },
