@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useId, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import type { SshEnvironmentSettings, SshEnvironmentSummary, SshPaneTraffic } from '../../../../shared/ssh-environments'
 import {
-  CopyGlyphButton,
+  Field,
+  GhostButton,
   GroupHeader,
   InlineNotice,
   Input,
@@ -11,17 +12,20 @@ import {
   Popover,
   PrimaryButton,
   Select,
-  useConfirmDialog,
   type OverflowMenuItem,
 } from '../ui'
-import { Modal, ModalBody, ModalHeader } from '../ui/Modal'
+import { Modal, ModalBody, ModalFooter, ModalHeader } from '../ui/Modal'
 import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { MachineGhRow } from './MachineGhRow'
 import { SettingsRow, SettingToggle } from './SettingsAtoms'
-import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainError, type PlainError } from '../../utils/plainError'
+import { orThrow, reportDone, reportFailure } from '../../utils/reportFailure'
+import { confirmAction } from '../actions/confirmAction'
+import { WaitingLine } from '../actions/StateRows'
+import { useAction, type Actions } from '../actions/useAction'
+import { MachineDiagnosticsDialog } from './MachineDiagnosticsDialog'
 
 // An SSH machine's parts of Settings › Machines: its row's own
 // actions, its detail, and the dialog that adds one. The row itself is the
@@ -45,10 +49,12 @@ type Api = Pick<
   | 'onSshEnvironmentsChanged'
 >
 
+const words = copy.settings.sshMachinesSection
+
 const PANE_TRAFFIC_ITEMS: Array<{ value: SshPaneTraffic; label: string }> = [
-  { value: 'all', label: copy.settings.sshMachinesSection.everythingThroughTheMachine },
-  { value: 'loopback', label: copy.settings.sshMachinesSection.onlyItsLocalhost },
-  { value: 'off', label: copy.settings.sshMachinesSection.nothingTabsUseThisComputer },
+  { value: 'all', label: words.everythingThroughTheMachine },
+  { value: 'loopback', label: words.onlyItsLocalhost },
+  { value: 'off', label: words.nothingTabsUseThisComputer },
 ]
 
 const ROW_FIELD = 'w-60 max-w-full font-mono'
@@ -57,13 +63,21 @@ const MUTED = 'text-body leading-5 text-[color:var(--text-muted)]'
 /** The machine list, kept current from main's pushes. */
 export function useSshMachines(api: Api | null = window.api): {
   machines: SshEnvironmentSummary[]
+  /** Why the list could not be read. The last one read stays, so no machine looks as if it were gone. */
+  error: PlainError | null
   reload: () => Promise<void>
 } {
   const [machines, setMachines] = useState<SshEnvironmentSummary[]>([])
+  const [error, setError] = useState<PlainError | null>(null)
   const reload = useCallback(async () => {
     if (typeof api?.sshEnvironmentsList !== 'function') return
-    const listed = await api.sshEnvironmentsList().catch(() => [])
-    setMachines(Array.isArray(listed) ? listed : [])
+    try {
+      const listed = await api.sshEnvironmentsList()
+      setMachines(Array.isArray(listed) ? listed : [])
+      setError(null)
+    } catch (failure) {
+      setError(plainError(failure))
+    }
   }, [api])
   useEffect(() => {
     void reload()
@@ -71,15 +85,12 @@ export function useSshMachines(api: Api | null = window.api): {
       typeof api?.onSshEnvironmentsChanged === 'function' ? api.onSshEnvironmentsChanged(() => void reload()) : null
     return typeof off === 'function' ? off : undefined
   }, [api, reload])
-  return { machines, reload }
+  return { machines, error, reload }
 }
 
 /** Where `ssh -G` said a machine is reached, as `user@host:port`, with the jump host when there is one. */
 export function sshAddress(resolved: NonNullable<SshEnvironmentSummary['resolved']>): string {
-  return copy.settings.sshMachinesSection.addressVia(
-    `${resolved.user}@${resolved.hostname}:${resolved.port}`,
-    resolved.proxyJump,
-  )
+  return words.addressVia(`${resolved.user}@${resolved.hostname}:${resolved.port}`, resolved.proxyJump)
 }
 
 /**
@@ -92,15 +103,19 @@ export function sshAddress(resolved: NonNullable<SshEnvironmentSummary['resolved
 export function sshMachineMenuItems(
   machine: SshEnvironmentSummary,
   api: Api,
-  confirmDialog: ReturnType<typeof useConfirmDialog>['confirm'],
+  action: Pick<Actions, 'run'>,
 ): OverflowMenuItem[] {
-  const words = copy.settings.sshMachinesSection
   if (machine.state === 'connected')
     return [
       {
         id: 'disconnect',
         label: words.disconnect2,
-        onSelect: () => void api.sshEnvironmentDisconnect(machine.id),
+        onSelect: () =>
+          void action.run({
+            key: machine.id,
+            failed: words.couldNotDisconnect(machine.label),
+            act: () => api.sshEnvironmentDisconnect(machine.id),
+          }),
       },
     ]
   // This app's own update of its server did not start (the row says why):
@@ -110,7 +125,12 @@ export function sshMachineMenuItems(
       {
         id: 'retry-update',
         label: words.retryUpdate,
-        onSelect: () => void api.sshEnvironmentUpgradeServer(machine.id),
+        onSelect: () =>
+          void action.run({
+            key: machine.id,
+            failed: words.couldNotUpdate(machine.label),
+            act: () => api.sshEnvironmentUpgradeServer(machine.id),
+          }),
       },
     ]
   if (machine.action === 'upgrade')
@@ -119,11 +139,15 @@ export function sshMachineMenuItems(
         id: 'update-server',
         label: words.updateTheServer,
         onSelect: () =>
-          void confirmDialog({
+          void confirmAction({
             title: words.updateTheStudioServerOn(machine.label),
             body: words.itWasStartedOutsideThis,
             confirmLabel: words.updateIt,
-          }).then((yes) => (yes ? api.sshEnvironmentUpgradeServer(machine.id) : undefined)),
+            pendingLabel: words.updating,
+            tone: 'default',
+            failed: words.couldNotUpdate(machine.label),
+            act: () => api.sshEnvironmentUpgradeServer(machine.id),
+          }),
       },
     ]
   return []
@@ -133,52 +157,59 @@ export function sshMachineMenuItems(
  * Forgets a machine once the person said so. Containers that this app made on
  * it would be stranded, so each is deleted first as a container is, or, the
  * machine being gone, only their records are dropped, as the person says.
- * Resolves to what went wrong, in words, or null.
  */
 async function forgetSshMachine(
   machine: SshEnvironmentSummary,
   machines: readonly SshEnvironmentSummary[],
   api: Api & ContainerApi,
-  confirmDialog: ReturnType<typeof useConfirmDialog>['confirm'],
-): Promise<string | null> {
-  const words = copy.settings.sshMachinesSection
-  const yes = await confirmDialog({
+): Promise<void> {
+  const pendingLabel = words.forgetting
+  const failed = words.couldNotForget(machine.label)
+  // A machine forgotten takes its chats' views from the windows, and what
+  // each keeps of them: main records it once it went.
+  const holding: { containers: string[]; message: string } = { containers: [], message: '' }
+  const asked = await confirmAction({
     title: words.forget(machine.label),
     body: words.itsChatsStayOnThe,
     confirmLabel: words.forget2,
-    tone: 'danger',
+    pendingLabel,
+    failed,
+    act: async () => {
+      const answer = await api.sshEnvironmentForget(machine.id)
+      if (answer.ok || !answer.containers?.length) return answer
+      // Not a failure: there is more to ask before it can go.
+      Object.assign(holding, { containers: answer.containers, message: answer.message })
+      return undefined
+    },
   })
-  if (!yes) return null
-  // A machine forgotten takes its chats' views from the windows, and what
-  // each keeps of them: main records it once it went.
-  const forgotten = await api.sshEnvironmentForget(machine.id)
-  if (forgotten.ok) return null
-  if (!forgotten.containers?.length) return forgotten.message
-  const remove = await confirmDialog({
+  if (!asked || holding.containers.length === 0) return
+  const remove = await confirmAction({
     title: words.deleteTheContainersOnFirst(machine.label),
-    body: words.eachIsShownWithWhat(forgotten.message),
+    body: words.eachIsShownWithWhat(holding.message),
     confirmLabel: words.deleteThemThenForget,
-    tone: 'danger',
+    pendingLabel,
+    failed,
+    act: async () => undefined,
   })
   if (remove) {
-    for (const id of forgotten.containers) {
+    for (const id of holding.containers) {
       const hosted = machines.find((each) => each.id === id)
-      if (!hosted) continue
-      const outcome = await deleteContainer(hosted, api, confirmDialog)
-      if (!outcome.deleted) return outcome.message
+      if (hosted && !(await deleteContainer(hosted, api))) return
     }
-    const after = await api.sshEnvironmentForget(machine.id)
-    return after.ok ? null : after.message
+    await api
+      .sshEnvironmentForget(machine.id)
+      .then(orThrow)
+      .catch((error: unknown) => reportFailure(failed, error))
+    return
   }
-  const recordsOnly = await confirmDialog({
+  await confirmAction({
     title: words.forgetSContainerRecordsOnly(machine.label),
     body: words.theContainersStayOnUntracked(machine.label),
     confirmLabel: words.forgetTheRecords,
-    tone: 'danger',
+    pendingLabel,
+    failed,
+    act: () => api.sshEnvironmentForget(machine.id, { containers: 'forget-records' }),
   })
-  if (!recordsOnly) return null
-  const dropped = await api.sshEnvironmentForget(machine.id, { containers: 'forget-records' })
-  return dropped.ok ? null : dropped.message
 }
 
 /**
@@ -191,15 +222,11 @@ export function useSshMachineMenu(
   api: (Api & ContainerApi) | null,
   machines: readonly SshEnvironmentSummary[],
 ): { itemsFor: (machine: SshEnvironmentSummary) => OverflowMenuItem[]; dialogs: React.ReactNode } {
-  const { confirm: confirmDialog } = useConfirmDialog()
+  const action = useAction()
   const [diagnosed, setDiagnosed] = useState<SshEnvironmentSummary | null>(null)
-  const words = copy.settings.sshMachinesSection
-  const report = (message: string | null) => {
-    if (message) showToast({ tone: 'error', title: message })
-  }
   const itemsFor = (machine: SshEnvironmentSummary): OverflowMenuItem[] => {
     if (!api) return []
-    const connection = sshMachineMenuItems(machine, api, confirmDialog)
+    const connection = sshMachineMenuItems(machine, api, action)
     if (machine.container) return connection
     return [
       ...connection,
@@ -210,12 +237,14 @@ export function useSshMachineMenu(
               id: 'stop-server',
               label: words.stopTheServer,
               onSelect: () =>
-                void confirmDialog({
+                void confirmAction({
                   title: words.stopTheStudioServerOn(machine.label),
                   body: words.runningChatsGetAMinute,
                   confirmLabel: words.stopIt,
-                  tone: 'danger',
-                }).then((yes) => (yes ? api.sshEnvironmentStopServer(machine.id) : undefined)),
+                  pendingLabel: words.stopping,
+                  failed: words.couldNotStop(machine.label),
+                  act: () => api.sshEnvironmentStopServer(machine.id),
+                }),
             },
           ]
         : []),
@@ -224,84 +253,29 @@ export function useSshMachineMenu(
         id: 'forget',
         label: words.forget2,
         destructive: true,
-        onSelect: () =>
-          void forgetSshMachine(machine, machines, api, confirmDialog).then(report, (error: unknown) =>
-            report(errorMessage(error)),
-          ),
+        onSelect: () => void forgetSshMachine(machine, machines, api),
       },
     ]
   }
   const dialogs =
-    api && diagnosed ? <SshDiagnosticsDialog machine={diagnosed} api={api} onClose={() => setDiagnosed(null)} /> : null
+    api && diagnosed ? (
+      <MachineDiagnosticsDialog machine={diagnosed} api={api} onClose={() => setDiagnosed(null)} />
+    ) : null
   return { itemsFor, dialogs }
-}
-
-/** A machine's diagnostics, redacted for copying: read when the dialog opens. */
-function SshDiagnosticsDialog({
-  machine,
-  api,
-  onClose,
-}: {
-  machine: SshEnvironmentSummary
-  api: Api
-  onClose: () => void
-}): React.JSX.Element {
-  const titleId = useId()
-  const [result, setResult] = useState<{ ok: true; text: string } | { ok: false; message: string } | null>(null)
-  useEffect(() => {
-    let current = true
-    void api
-      .sshEnvironmentDiagnostics(machine.id)
-      .then(
-        (read) => read,
-        (error: unknown) => ({ ok: false as const, message: errorMessage(error) }),
-      )
-      .then((read) => {
-        if (current) setResult(read)
-      })
-    return () => {
-      current = false
-    }
-  }, [api, machine.id])
-  return (
-    <Modal open onClose={onClose} labelledBy={titleId} size="wide">
-      <ModalHeader
-        title={copy.settings.sshMachinesSection.diagnosticsFor(machine.label)}
-        titleId={titleId}
-        onClose={onClose}
-      />
-      <ModalBody>
-        {result === null ? null : result.ok ? (
-          // The text alone, with the one thing to do with it in its corner.
-          <div className="relative">
-            <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-app)] py-2 pl-3 pr-8 font-mono text-meta text-[color:var(--text-default)]">
-              {result.text}
-            </pre>
-            <span className="absolute right-1.5 top-1.5">
-              <CopyGlyphButton
-                text={result.text}
-                label={copy.settings.sshMachinesSection.copyTheDiagnostics}
-                size="xs"
-              />
-            </span>
-          </div>
-        ) : (
-          <InlineNotice tone="error" title={result.message} />
-        )}
-      </ModalBody>
-    </Modal>
-  )
 }
 
 export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSummary; api: Api }): React.JSX.Element {
   const installId = useId()
   const advancedId = useId()
   const [installDir, setInstallDir] = useState(machine.settings.installDir ?? '')
-  const [problem, setProblem] = useState<string | null>(null)
   const [advanced, setAdvanced] = useState(false)
-  const words = copy.settings.sshMachinesSection
+  const action = useAction()
   const write = (patch: Partial<SshEnvironmentSettings>) =>
-    void api.sshEnvironmentUpdate(machine.id, patch).then((result) => setProblem(result.ok ? null : result.message))
+    void action.run({
+      key: Object.keys(patch).join(),
+      failed: words.couldNotChange(machine.label),
+      act: () => api.sshEnvironmentUpdate(machine.id, patch),
+    })
   return (
     <div className="space-y-3">
       {/* Facts its last connect found that change what the person can expect
@@ -311,7 +285,6 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
           {note}
         </p>
       ))}
-      {problem ? <InlineNotice tone="warn" title={problem} /> : null}
       <div className="divide-y divide-[color:var(--border-subtle)]">
         {/* The machine's GitHub CLI, as its last connect found it: its chats
             open pull requests with it. Asked again on the next connect. */}
@@ -326,6 +299,7 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
         <SettingToggle
           label={words.keepTheServerRunning}
           enabled={machine.settings.keepRunning}
+          disabled={action.busy('keepRunning')}
           onChange={(keepRunning) => write({ keepRunning })}
         />
       </div>
@@ -338,12 +312,14 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
               ariaLabel={words.browserTabTrafficThrough(machine.label)}
               items={PANE_TRAFFIC_ITEMS}
               value={machine.settings.paneTraffic}
+              disabled={action.busy('paneTraffic')}
               onChange={(paneTraffic) => write({ paneTraffic })}
             />
           </SettingsRow>
           <SettingToggle
             label={words.downloadNodeJsOnThe}
             enabled={machine.settings.remoteDownload}
+            disabled={action.busy('remoteDownload')}
             onChange={(remoteDownload) => write({ remoteDownload })}
           />
           <SettingsRow label={words.installDirectory} help={words.onlyForANoexecHome} htmlFor={installId}>
@@ -351,7 +327,11 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
               id={installId}
               value={installDir}
               onChange={(event) => setInstallDir(event.target.value)}
-              onBlur={() => write({ installDir: installDir.trim() || null })}
+              onBlur={() => {
+                const next = installDir.trim() || null
+                // Leaving the field with nothing changed is not a write.
+                if (next !== machine.settings.installDir) write({ installDir: next })
+              }}
               placeholder={words.localShareBuilddogStudio}
               size="md"
               fullWidth={false}
@@ -364,8 +344,8 @@ export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSumm
   )
 }
 
-/** How many of the SSH config's hosts the list under the field shows at once. */
-const SHOWN_SUGGESTIONS = 8
+/** How many of the SSH config's hosts the list shows at once: few enough that the fields under it stay in view. */
+const SHOWN_SUGGESTIONS = 4
 
 /**
  * The destination that `ssh` is given: the host, with the user name and the
@@ -385,8 +365,9 @@ export function sshDestination(host: string, user: string, port: string): string
  * The dialog that adds an SSH machine: one field for the host, with the hosts
  * of the SSH config listed under it as it is typed in, and a user name and a
  * port for a host that the config does not describe. One button checks the
- * host with `ssh -G`, saves it, and connects to it; what goes wrong is said in
- * the dialog, which stays open.
+ * host with `ssh -G`, saves it, and connects to it. The dialog stays through
+ * the connect, saying the step that it is at, and closes once the machine
+ * answers: what goes wrong is said here, beside the fields that it is about.
  */
 export function AddSshMachineDialog({
   api,
@@ -401,26 +382,40 @@ export function AddSshMachineDialog({
   return (
     <Modal open={open} onClose={onClose} labelledBy={titleId} size="standard">
       <ModalHeader
-        title={copy.settings.sshMachinesSection.addAnSSHMachine}
-        subtitle={copy.settings.sshMachinesSection.theFirstConnectionInstalls}
+        title={words.addAnSSHMachine}
+        subtitle={words.theFirstConnectionInstalls}
         titleId={titleId}
         onClose={onClose}
       />
-      <ModalBody>
-        <AddSshMachineForm api={api} onAdded={onClose} />
-      </ModalBody>
+      <AddSshMachineForm api={api} onClose={onClose} />
     </Modal>
   )
 }
 
-function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }): React.JSX.Element {
-  const words = copy.settings.sshMachinesSection
+function AddSshMachineForm({ api, onClose }: { api: Api; onClose: () => void }): React.JSX.Element {
+  const formId = useId()
+  const hostId = useId()
+  const userId = useId()
+  const portId = useId()
+  // The machine once it is saved: a connect that fails leaves it here, so that
+  // trying again connects to it and never adds a second one.
+  const saved = useRef<{ id: string; destination: string } | null>(null)
+  const [savedId, setSavedId] = useState<string | null>(null)
+  const { machines } = useSshMachines(api)
+  const step = machines.find((machine) => machine.id === savedId)
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+    }
+  }, [])
   const listId = useId()
   const [host, setHost] = useState('')
   const [user, setUser] = useState('')
   const [port, setPort] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<PlainError | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
   // Where `ssh -G` says each listed host is, asked once per host as it is shown.
   const [addresses, setAddresses] = useState<Readonly<Record<string, string | null>>>({})
@@ -435,9 +430,8 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
   }, [api])
 
   const typed = host.trim().toLowerCase()
-  const matches = suggestions
-    .filter((name) => name.toLowerCase().includes(typed) && name.toLowerCase() !== typed)
-    .slice(0, SHOWN_SUGGESTIONS)
+  const matching = suggestions.filter((name) => name.toLowerCase().includes(typed) && name.toLowerCase() !== typed)
+  const matches = matching.slice(0, SHOWN_SUGGESTIONS)
   const showList = listOpen && matches.length > 0 && !busy
 
   // The address beside each host shown, asked of `ssh -G` without holding the
@@ -470,26 +464,36 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
   const add = async () => {
     if (!host.trim() || busy) return
     if (port.trim() && !/^\d{1,5}$/u.test(port.trim())) {
-      setError(words.thePortIsANumber)
+      setError({ text: words.thePortIsANumber })
       return
     }
     const destination = sshDestination(host, user, port)
     setBusy(true)
     setError(null)
     setListOpen(false)
+    let name = destination
     try {
-      // Saving checks the host with `ssh -G` first and says why when it cannot be reached that way.
-      const result = await api.sshEnvironmentAdd({ destination })
-      if (!result.ok) {
-        setError(result.message)
-        return
+      // Another host than the one that did not answer: the first is not one they meant to keep.
+      if (saved.current && saved.current.destination !== destination) {
+        await api.sshEnvironmentForget(saved.current.id)
+        saved.current = null
       }
-      onAdded()
-      showToast({ tone: 'good', title: words.addedConnecting(destination) })
+      if (!saved.current) {
+        // Saving checks the host with `ssh -G` first and says why when it cannot be reached that way.
+        const added = orThrow(await api.sshEnvironmentAdd({ destination })) as { ok: true; id?: string }
+        if (!added.id) return onClose()
+        saved.current = { id: added.id, destination }
+        setSavedId(added.id)
+      }
+      name = saved.current.destination
       // The person's own press, so ssh may ask them (a new host key, a password) in this app's dialogs.
-      if (result.id) void api.sshEnvironmentConnect(result.id).catch(() => undefined)
+      orThrow(await api.sshEnvironmentConnect(saved.current.id))
+      reportDone(words.isConnected(name))
+      if (!closed.current) onClose()
     } catch (thrown) {
-      setError(errorMessage(thrown))
+      // Closed while it connected: the row says how it stands, and the toast why.
+      if (closed.current) return reportFailure(words.couldNotConnect(name), thrown)
+      setError(plainError(thrown))
     } finally {
       setBusy(false)
     }
@@ -512,105 +516,136 @@ function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }):
     }
   }
 
+  const failedToConnect = error !== null && savedId !== null
   return (
-    <form
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void add()
-      }}
-    >
-      <Popover
-        open={showList}
-        onOpenChange={setListOpen}
-        ariaLabel={words.hostsFromYourSSHConfig}
-        popupRole="listbox"
-        className="w-full"
-        surfaceClassName={`${MENU_LIST_CLASS} min-w-[var(--popover-trigger-width)] max-w-[var(--popover-trigger-width)]`}
-        renderTrigger={({ ref, triggerProps }) => (
-          <Input
-            ref={ref as unknown as React.Ref<HTMLInputElement>}
-            role="combobox"
-            aria-label={words.sshHostOrAlias}
-            aria-autocomplete="list"
-            aria-expanded={triggerProps['aria-expanded']}
-            aria-controls={triggerProps['aria-controls']}
-            aria-activedescendant={showList && active >= 0 ? optionId(active) : undefined}
-            placeholder={words.sshHostOrAlias}
-            value={host}
-            autoFocus
-            spellCheck={false}
-            autoComplete="off"
-            autoCapitalize="off"
-            size="md"
-            // Opened by typing, the arrow keys or a click, not by the focus the dialog gives it as it opens.
-            onClick={() => setListOpen(true)}
-            onBlur={() => setListOpen(false)}
-            onChange={(event) => {
-              setHost(event.target.value)
-              setListOpen(true)
-              setActive(-1)
-              setError(null)
-            }}
-            onKeyDown={onHostKeyDown}
-          />
-        )}
-      >
-        {matches.map((name, index) => (
-          <MenuOption
-            key={name}
-            id={optionId(index)}
-            role="option"
-            tabIndex={-1}
-            selected={index === active}
-            // The field keeps focus: a press on a row picks it without blurring the field.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => pick(name)}
-          >
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0">{name}</span>
-              {addresses[name] ? (
-                <span className="min-w-0 truncate text-[color:var(--text-muted)]">{addresses[name]}</span>
+    <>
+      <ModalBody>
+        <form
+          id={formId}
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void add()
+          }}
+        >
+          <Field label={words.sshHostOrAlias} htmlFor={hostId} help={words.hostHelp}>
+            <Popover
+              open={showList}
+              onOpenChange={setListOpen}
+              ariaLabel={words.hostsFromYourSSHConfig}
+              popupRole="listbox"
+              className="w-full"
+              surfaceClassName={`${MENU_LIST_CLASS} min-w-[var(--popover-trigger-width)] max-w-[var(--popover-trigger-width)]`}
+              renderTrigger={({ ref, triggerProps }) => (
+                <Input
+                  ref={ref as unknown as React.Ref<HTMLInputElement>}
+                  role="combobox"
+                  id={hostId}
+                  aria-label={words.sshHostOrAlias}
+                  disabled={busy}
+                  aria-autocomplete="list"
+                  aria-expanded={triggerProps['aria-expanded']}
+                  aria-controls={triggerProps['aria-controls']}
+                  aria-activedescendant={showList && active >= 0 ? optionId(active) : undefined}
+                  placeholder={words.hostExample}
+                  value={host}
+                  autoFocus
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  size="md"
+                  // Opened by typing, the arrow keys or a click, not by the focus the dialog gives it as it opens.
+                  onClick={() => setListOpen(true)}
+                  onBlur={() => setListOpen(false)}
+                  onChange={(event) => {
+                    setHost(event.target.value)
+                    setListOpen(true)
+                    setActive(-1)
+                    setError(null)
+                  }}
+                  onKeyDown={onHostKeyDown}
+                />
+              )}
+            >
+              {matches.map((name, index) => (
+                <MenuOption
+                  key={name}
+                  id={optionId(index)}
+                  role="option"
+                  tabIndex={-1}
+                  selected={index === active}
+                  // The field keeps focus: a press on a row picks it without blurring the field.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pick(name)}
+                >
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="shrink-0">{name}</span>
+                    {addresses[name] ? (
+                      <span className="min-w-0 truncate text-[color:var(--text-muted)]">{addresses[name]}</span>
+                    ) : null}
+                  </span>
+                </MenuOption>
+              ))}
+              {matching.length > matches.length ? (
+                <p className="px-2 py-1 text-meta text-[color:var(--text-muted)]">
+                  {words.moreHosts(matching.length - matches.length)}
+                </p>
               ) : null}
-            </span>
-          </MenuOption>
-        ))}
-      </Popover>
-      <div className="flex gap-2">
-        <Input
-          aria-label={words.username}
-          placeholder={words.username}
-          value={user}
-          spellCheck={false}
-          autoComplete="off"
-          autoCapitalize="off"
-          size="md"
-          className="min-w-0 flex-1"
-          fullWidth={false}
-          onChange={(event) => {
-            setUser(event.target.value)
-            setError(null)
-          }}
-        />
-        <Input
-          aria-label={words.port}
-          placeholder={words.port}
-          value={port}
-          inputMode="numeric"
-          autoComplete="off"
-          size="md"
-          className="w-24 shrink-0"
-          fullWidth={false}
-          onChange={(event) => {
-            setPort(event.target.value)
-            setError(null)
-          }}
-        />
-      </div>
-      {error ? <InlineNotice tone="error" title={error} /> : null}
-      <PrimaryButton type="submit" size="md" className="w-full" disabled={busy || !host.trim()} busy={busy}>
-        {busy ? words.adding : words.addMachine}
-      </PrimaryButton>
-    </form>
+            </Popover>
+          </Field>
+          <div className="flex gap-3">
+            <Field label={words.username} htmlFor={userId} help={words.usernameHelp} className="min-w-0 flex-1">
+              <Input
+                id={userId}
+                value={user}
+                disabled={busy}
+                spellCheck={false}
+                autoComplete="off"
+                autoCapitalize="off"
+                size="md"
+                onChange={(event) => {
+                  setUser(event.target.value)
+                  setError(null)
+                }}
+              />
+            </Field>
+            <Field label={words.port} htmlFor={portId} help={words.portHelp} className="w-32 shrink-0">
+              <Input
+                id={portId}
+                placeholder="22"
+                value={port}
+                disabled={busy}
+                inputMode="numeric"
+                autoComplete="off"
+                size="md"
+                onChange={(event) => {
+                  setPort(event.target.value)
+                  setError(null)
+                }}
+              />
+            </Field>
+          </div>
+          {error ? (
+            <InlineNotice
+              tone="error"
+              title={failedToConnect ? words.couldNotConnect(host.trim()) : error.text}
+              {...(failedToConnect ? { hint: error.text } : {})}
+              {...(error.detail ? { detail: error.detail } : {})}
+            />
+          ) : null}
+          {busy ? (
+            <WaitingLine label={step?.working ? step.stateText : savedId ? words.connecting : words.checkingTheHost} />
+          ) : null}
+        </form>
+      </ModalBody>
+      <ModalFooter>
+        <GhostButton size="md" onClick={onClose}>
+          {busy || failedToConnect ? words.close : words.cancel}
+        </GhostButton>
+        <PrimaryButton type="submit" form={formId} size="md" disabled={busy || !host.trim()} busy={busy}>
+          {busy ? (savedId ? words.connecting : words.adding) : failedToConnect ? words.tryAgain : words.addMachine}
+        </PrimaryButton>
+      </ModalFooter>
+    </>
   )
 }

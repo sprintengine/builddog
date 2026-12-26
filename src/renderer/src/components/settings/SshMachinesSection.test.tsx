@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { useToastStore } from '../../store/toastStore'
-import { ConfirmDialogProvider } from '../ui'
+import { ConfirmActionHost } from '../actions/confirmAction'
 import {
   AddSshMachineDialog,
   SshMachineDetail,
@@ -87,18 +87,22 @@ afterEach(() => {
 })
 
 const render = async (node: React.ReactNode) => {
-  act(() => root.render(<ConfirmDialogProvider>{node}</ConfirmDialogProvider>))
+  act(() =>
+    root.render(
+      <>
+        {node}
+        <ConfirmActionHost />
+      </>,
+    ),
+  )
   await flush()
 }
 
 test('an SSH machine’s own menu items: Disconnect while connected, Update for a server it may replace, else none', async () => {
-  const asked: string[] = []
-  const confirm = async ({ title }: { title: string }) => {
-    asked.push(title)
-    return true
-  }
+  await render(null)
+  const run = async ({ act }: { act: () => Promise<unknown> }) => (await act(), true)
   const items = (overrides: Parameters<typeof machine>[0]) =>
-    sshMachineMenuItems(machine(overrides), api as never, confirm as never)
+    sshMachineMenuItems(machine(overrides), api as never, { run } as never)
   const connected = items({ id: 'e1', state: 'connected', stateText: 'Connected', action: null })
   const blocked = items({ id: 'e2', label: 'mac-mini', state: 'version-blocked', action: 'upgrade' })
   // Connect is the machine list's own action, the same for every machine.
@@ -109,11 +113,16 @@ test('an SSH machine’s own menu items: Disconnect while connected, Update for 
   expect(calls).toContainEqual(['disconnect', 'e1'])
   ;(blocked[0] as { onSelect: () => void }).onSelect()
   await flush()
-  expect(asked).toEqual(['Update the BuildDog server on mac-mini?'])
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Update the BuildDog server on mac-mini?')
+  expect(calls.some(([name]) => name === 'upgrade')).toBe(false)
+  await act(async () => button('Update it').click())
+  await flush()
   expect(calls).toContainEqual(['upgrade', 'e2'])
 })
 
-const field = (name: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
+const field = (name: string) =>
+  [...document.querySelectorAll('label')].find((label) => label.textContent?.startsWith(name))!
+    .control as HTMLInputElement
 const type = async (input: HTMLInputElement, value: string) => {
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   await act(async () => {
@@ -157,7 +166,7 @@ test('adding: the hosts of the SSH config are listed under the field with where 
   expect(calls).toContainEqual(['add', { destination: 'build-box' }])
   expect(calls).toContainEqual(['connect', 'e2'])
   expect(closed).toBe(1)
-  expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Added build-box. Connecting to it now.')
+  expect(useToastStore.getState().toasts.at(-1)?.title).toBe('build-box is connected')
 })
 
 test('a host still listed after the next letter shows where it goes, though its answer came late', async () => {
@@ -212,6 +221,27 @@ test('a host that cannot be added says why in the dialog, which stays open', asy
   expect(calls).toEqual([])
 })
 
+test('a machine that does not connect says why in the dialog, and trying again adds no second one', async () => {
+  let closed = 0
+  const answers = [{ ok: false as const, message: 'connect ETIMEDOUT 192.0.2.10:22' }, { ok: true as const }]
+  const failing = {
+    ...api,
+    sshEnvironmentConnect: async (id: string) => (calls.push(['connect', id]), answers.shift()!),
+  }
+  await render(<AddSshMachineDialog api={failing as never} open onClose={() => (closed += 1)} />)
+  await type(field('SSH host or alias'), 'nas')
+  await submit()
+  expect(closed).toBe(0)
+  const alert = document.querySelector('[role="alert"]')?.textContent
+  expect(alert).toContain('Couldn’t connect to nas')
+  expect(alert).toContain('It took too long to answer.')
+  await act(async () => button('Try again').click())
+  await flush()
+  expect(closed).toBe(1)
+  expect(calls.filter(([name]) => name === 'add')).toHaveLength(1)
+  expect(calls.filter(([name]) => name === 'connect')).toHaveLength(2)
+})
+
 let menuItems: Array<{ id: string; label?: string; onSelect?: () => void }> = []
 function MenuHarness({ machine: shown }: { machine: SshEnvironmentSummary }) {
   const menu = useSshMachineMenu(api as never, [shown])
@@ -223,9 +253,10 @@ test('Diagnostics, Stop the server and Forget are in the machine’s More menu, 
   const words = (shown: SshEnvironmentSummary) => {
     act(() =>
       root.render(
-        <ConfirmDialogProvider>
+        <>
           <MenuHarness machine={shown} />
-        </ConfirmDialogProvider>,
+          <ConfirmActionHost />
+        </>,
       ),
     )
     return menuItems.map((item) => item.label ?? '—')
@@ -277,5 +308,5 @@ test('the detail: Keep the server running in view, the rest under Advanced, and 
     ({ ok: false as const, message: 'The install directory must be a path.' }) as never
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')][0]!.click())
   await flush()
-  expect(host.textContent).toContain('The install directory must be a path.')
+  expect(useToastStore.getState().toasts.at(-1)?.description).toContain('The install directory must be a path.')
 })

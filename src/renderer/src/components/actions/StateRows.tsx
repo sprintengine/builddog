@@ -2,7 +2,7 @@ import React from 'react'
 
 import { copy } from '../../../../shared/copy'
 import type { PlainError } from '../../utils/plainError'
-import { OutlineButton, SettingRow } from '../ui'
+import { OutlineButton, SettingRow, Spinner } from '../ui'
 
 // The two rows for a setting that cannot be used yet. Both keep the setting's
 // place and its name, and both hold the way on: a row that vanished, or that
@@ -71,5 +71,15 @@ export function RequirementRow({
         </OutlineButton>
       ) : null}
     </SettingRow>
+  )
+}
+
+/** What a page or a dialog waits for, in words that end in "…". */
+export function WaitingLine({ label }: { label: string }): React.JSX.Element {
+  return (
+    <div role="status" className="flex min-w-0 items-center gap-2 text-body text-[color:var(--text-muted)]">
+      <Spinner />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+    </div>
   )
 }
