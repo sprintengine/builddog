@@ -697,6 +697,18 @@ test('the picture under the chat follows again once the agent opens another page
   }
 })
 
+test('its row menu leads to its routines, and they open once', async () => {
+  await show()
+  await act(async () => {
+    rowNamed('Biscuit')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }))
+  })
+  await press('Routines')
+  const open = () => document.querySelector('[role="dialog"][aria-label="Routines"]')
+  expect(open()).not.toBeNull()
+  await press('Routines')
+  expect(open()).toBeNull()
+})
+
 test('a routine is added on a schedule, paused and run', async () => {
   const routine = {
     id: 'rt-1',

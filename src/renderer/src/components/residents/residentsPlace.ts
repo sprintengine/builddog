@@ -10,7 +10,10 @@ import { residentOfChat } from '../../studio/residents'
 // keeps it, since two desktops can both have agents.
 
 export type ResidentsPlace =
-  { kind: 'resident'; route: string; id: string } | { kind: 'edit'; route: string; id: string } | { kind: 'new' }
+  // `routines`: its routines were asked for with it. The page opens them and takes the ask away.
+  | { kind: 'resident'; route: string; id: string; routines?: true }
+  | { kind: 'edit'; route: string; id: string }
+  | { kind: 'new' }
 
 let place: ResidentsPlace | null = null
 const listeners = new Set<() => void>()

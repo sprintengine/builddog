@@ -24,6 +24,7 @@ import { ResidentPicture } from './ResidentPicture'
 import { ResidentRoutines } from './ResidentRoutines'
 import { ResidentChatContext } from './residentChat'
 
+import { goToResidentsPlace, useResidentsPlace } from './residentsPlace'
 const AgentChatView = React.lazy(() => import('../panels/AgentChatView'))
 const words = copy.residents
 
@@ -303,6 +304,12 @@ function RoutinesButton({
   snapshot: ResidentDesktop['snapshot']
 }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const place = useResidentsPlace()
+  useEffect(() => {
+    if (place?.kind !== 'resident' || !place.routines) return
+    setOpen(true)
+    goToResidentsPlace({ kind: 'resident', route: place.route, id: place.id })
+  }, [place])
   const routines = snapshot.routines.filter((routine) => routine.residentId === resident.id)
   return (
     <Popover
