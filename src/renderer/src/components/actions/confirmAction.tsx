@@ -37,14 +37,19 @@ type Asked = ConfirmedAct & { id: number; answer: (did: boolean) => void }
 
 let nextId = 0
 const useAsked = create<{ asked: Asked | null }>()(() => ({ asked: null }))
+// The questions whose act is running: each is answered by its act, not by what happens to its dialog.
+const working = new WeakSet<Asked>()
 
 /**
  * Ask, and do it on a yes. Answers whether it was done. A question that is
- * still open gives way to a new one, as if it had been cancelled.
+ * still open gives way to a new one, as if it had been cancelled. One whose act
+ * has started answers when the act ends, also after its dialog has closed, so
+ * an act that never ends never answers: do not hold anything back on it.
  */
 export function confirmAction(act: ConfirmedAct): Promise<boolean> {
   return new Promise((resolve) => {
-    useAsked.getState().asked?.answer(false)
+    const before = useAsked.getState().asked
+    if (before && !working.has(before)) before.answer(false)
     useAsked.setState({ asked: { ...act, id: ++nextId, answer: resolve } })
   })
 }
@@ -67,6 +72,7 @@ function ConfirmActionDialog({ asked }: { asked: Asked }): React.JSX.Element {
   }
 
   const go = async () => {
+    working.add(asked)
     setPending(true)
     setFailure(null)
     try {
@@ -79,6 +85,7 @@ function ConfirmActionDialog({ asked }: { asked: Asked }): React.JSX.Element {
         asked.answer(false)
         return
       }
+      working.delete(asked)
       const plain = plainError(error)
       logFailure(asked.failed, plain)
       setFailure(plain)
