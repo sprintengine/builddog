@@ -23,6 +23,7 @@ import { PEER_MISMATCH_SENTENCE } from "../../api/tailnetTransport";
 import { holdCarriedWhileInFront } from "../../api/desktopStudio";
 import { chatSessionOf, desktopIdOf } from "./containerChats";
 import type { ConversationApi, ConversationConnectionState } from "../../api/desktopConversations";
+import { clockTime } from "../../components/formatTimestamp";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
 import { ChevronIcon, ScheduleIcon, iconSize } from "../../components/glyphs";
@@ -196,7 +197,7 @@ import { errorMessage } from "../../../../src/shared/errors";
 import { leadingSlashCommand } from "../../../../src/shared/conversation/commands";
 import * as Crypto from "expo-crypto";
 import type { PhoneThisChat } from "./ChatActionsSheet";
-import { forkAgentId, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
+import { forkAgentId, messageTimeLabel, phoneActionMessages, phoneChatActions, type ChatActionMessage } from "./chatActionsLogic";
 import { draftAfterEdit, draftWithReferenceNames } from "../../../../src/shared/chat-reference";
 import { ComposerReferenceList, useComposerReferences } from "./ComposerReferences";
 import { longPasteIn } from "../../../../src/shared/long-paste";
@@ -1369,7 +1370,7 @@ export function ConversationScreen({
       openable.map((turn) => ({
         turn,
         label: turn.changes ? turnChangesLabel(turn.changes) : appCopy.phone.conversations.conversationScreen.viewChangedFiles,
-        time: new Date(turn.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        time: messageTimeLabel(turn.at, Date.now()),
       })),
     [openable],
   );
@@ -1568,12 +1569,9 @@ export function ConversationScreen({
   const servers = serverWords(activeThread.localServers ?? listedThread.localServers);
   // A reset later today reads as its time; one further off names its day too.
   const clock = (at: number) =>
-    new Date(at).toLocaleString(
-      [],
-      at - Date.now() > 20 * 3_600_000
-        ? { weekday: "short", hour: "2-digit", minute: "2-digit" }
-        : { hour: "2-digit", minute: "2-digit" },
-    );
+    at - Date.now() > 20 * 3_600_000
+      ? `${new Date(at).toLocaleDateString([], { weekday: "short" })} ${clockTime(at)}`
+      : clockTime(at);
   const pageRows: ChatPageRow[] = [
     ...(branch
       ? [

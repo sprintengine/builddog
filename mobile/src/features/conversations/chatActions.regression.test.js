@@ -91,16 +91,16 @@ test("a message's row is its words on one line, for the row to clamp to two", ()
 
 test("a message's time is worded as the desktop's pages word it", () => {
   const now = new Date(2026, 11, 4, 15, 0).getTime();
-  const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s+/gu, "\u00a0");
   const today = new Date(2026, 11, 4, 14, 20).getTime();
   const yesterday = new Date(2026, 11, 3, 9, 5).getTime();
   const thisWeek = new Date(2026, 11, 1, 9, 5).getTime();
   const lastYear = new Date(2025, 5, 2, 9, 5).getTime();
-  assert.equal(messageTimeLabel(today, now, "Yesterday"), clock(today));
-  assert.equal(messageTimeLabel(yesterday, now, "Yesterday"), `Yesterday ${clock(yesterday)}`);
-  assert.match(messageTimeLabel(thisWeek, now, "Yesterday"), new RegExp(`^\\S+ ${clock(thisWeek)}$`));
-  assert.match(messageTimeLabel(lastYear, now, "Yesterday"), /2025/);
-  assert.equal(messageTimeLabel(undefined, now, "Yesterday"), "");
+  assert.equal(messageTimeLabel(today, now), clock(today));
+  assert.equal(messageTimeLabel(yesterday, now), `Yesterday ${clock(yesterday)}`);
+  assert.match(messageTimeLabel(thisWeek, now), new RegExp(`^\\S+ ${clock(thisWeek)}$`));
+  assert.match(messageTimeLabel(lastYear, now), /2025/);
+  assert.equal(messageTimeLabel(undefined, now), "");
 });
 
 test("a fork is named as every client names one", () => {

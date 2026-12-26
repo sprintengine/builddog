@@ -199,7 +199,7 @@ export function ChatActionsPageView({
         // round 11). A message with pictures or files is listed as it is, and
         // a tap says why the phone leaves it to the desktop: the phone would
         // give it back without them.
-        const time = messageTimeLabel(message.createdAt, now, phoneWords.yesterday);
+        const time = messageTimeLabel(message.createdAt, now);
         const text = messageRowText(message.text);
         return (
           <SheetOption

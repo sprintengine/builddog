@@ -2,6 +2,7 @@ import { Fragment, memo, useCallback, useState, type ComponentProps } from "reac
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ConversationSubagent, ConversationListedThread as ConversationThread } from "../../../../packages/conversation-protocol/src/public";
 import { CopyButton } from "../../components/CopyButton";
+import { unbroken } from "../../components/formatTimestamp";
 import { CheckIcon, ChevronIcon, iconSize } from "../../components/glyphs";
 import { MarkdownDocument, type QuoteMark } from "../../components/document/MarkdownDocument";
 import { PrimaryButton } from "../../components/PrimaryButton";
@@ -10,6 +11,7 @@ import { monoFontFamily } from "../../theme/fonts";
 import { controlSize, fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import { AttachedFileCards } from "./AttachedFileCards";
+import { messageTimeLabel } from "./chatActionsLogic";
 import { STUDIO_NAME } from "./studioNotice";
 import { compactionLabel, handoffLabel, planBody, planTitle, turnChangesLabel, turnMetaParts } from "./conversationLogic";
 import type { ConversationRow } from "../../../../packages/conversation-timeline/src/public";
@@ -297,10 +299,8 @@ export const ConversationItem = memo(function ConversationItem({
       </View>
     );
   if (row.kind === "meta") {
-    const parts = [
-      ...turnMetaParts(row, thread),
-      new Date(row.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    ];
+    // It wraps between its facts, never inside one.
+    const parts = [...turnMetaParts(row, thread), messageTimeLabel(row.at, Date.now())].map(unbroken);
     const line = <Text style={styles.turnMeta}>{parts.join(" · ")}</Text>;
     const turn = row.turn;
     // The finished turn's footer is where its reply is copied from, as on the
@@ -487,6 +487,7 @@ const createStyles = (theme: Theme) => {
     meta: { ...typography.meta, color: colors.textMuted },
     metaLine: { flexDirection: "row", alignItems: "center", gap: space.xs },
     turnMeta: {
+      flexShrink: 1,
       ...typography.meta,
       fontSize: 12.5,
       color: colors.textSubtle,
