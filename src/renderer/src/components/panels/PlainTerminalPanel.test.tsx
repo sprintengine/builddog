@@ -123,3 +123,38 @@ test('a shell that ended offers a new one', async () => {
   assert.deepEqual(asked, ['open', 'close', 'open'])
   assert.doesNotMatch(pane.host.textContent ?? '', new RegExp(words.ended, 'u'))
 })
+
+test('a shell that did start, though its answer was lost, loses the notice once it is heard', async () => {
+  let alive = false
+  let print: (data: string) => void = () => {}
+  terminalsDouble.openTerminal = async (sessionId) => ({ ok: false, sessionId, message: 'Lost.', exitCode: 1 })
+  terminalsDouble.terminalStatus = async () => ({ processAlive: alive, suspended: false })
+  terminalsDouble.onTerminalData = (_sessionId, listener) => {
+    print = listener
+    return () => undefined
+  }
+  const pane = await open()
+  // The last words of one that never started are no sign of life.
+  await act(async () => print('gone'))
+  assert.match(pane.host.textContent ?? '', new RegExp(words.couldNotStart, 'u'))
+  alive = true
+  await act(async () => print('$ '))
+  assert.doesNotMatch(pane.host.textContent ?? '', new RegExp(words.couldNotStart, 'u'))
+})
+
+test('a terminal that is built again drops the notice about the one before', async () => {
+  let starts = 0
+  terminalsDouble.terminalStatus = async () => ({ processAlive: false, suspended: false })
+  terminalsDouble.openTerminal = async (sessionId) => {
+    starts += 1
+    return starts === 1 ? { ok: false, sessionId, message: 'Gone.', exitCode: 1 } : { ok: true, sessionId }
+  }
+  const pane = await open()
+  assert.match(pane.host.textContent ?? '', new RegExp(words.couldNotStart, 'u'))
+  await act(async () =>
+    root?.render(<PlainTerminalPanel workspaceId="w1" terminalId="t1" cwdOverride="/Users/dev/other" />),
+  )
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  assert.equal(starts, 2)
+  assert.doesNotMatch(pane.host.textContent ?? '', new RegExp(words.couldNotStart, 'u'))
+})

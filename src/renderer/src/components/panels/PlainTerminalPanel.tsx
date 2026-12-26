@@ -126,6 +126,10 @@ function PlainTerminalPanelOnItsMachine({
     const container = containerRef.current
     const mount = terminalMountRef.current
     if (!container || !mount) return
+    // The terminal built here says for itself how its shell is: a notice about
+    // the one before, or a press of Start again that built none, is over.
+    setStopped(null)
+    restarting.current = false
     if (!cwdOverride && savedFolderPath && !folderReadyPath) return
     // A shell on another machine waits for that machine's list to say where
     // the chat's folder is, rather than starting in its home folder.
@@ -328,6 +332,29 @@ function PlainTerminalPanelOnItsMachine({
       term.refresh(0, Math.max(0, term.rows - 1))
     })
     let reportedTerminalFailure = false
+    // Whether the notice says that the shell could not start. An open whose
+    // answer was lost can have started it all the same: the shell is heard once
+    // the connection is back. The machine is asked then, because one that never
+    // started has a last output to show again too.
+    let failedToStart = false
+    const noteFailedStart = (error: PlainError) => {
+      setStopped({ kind: 'failed', error })
+      failedToStart = true
+    }
+    const clearIfRunning = () => {
+      if (!failedToStart) return
+      failedToStart = false
+      terminals.terminalStatus(sessionId).then(
+        ({ processAlive }) => {
+          if (disposed) return
+          if (processAlive) setStopped((current) => (current?.kind === 'failed' ? null : current))
+          else failedToStart = true
+        },
+        () => {
+          failedToStart = true
+        },
+      )
+    }
     // Flow control: tell main what this pane has parsed, so a burst the pane
     // cannot keep up with pauses the pty instead of queueing ahead of the
     // person's own keystroke echo.
@@ -358,9 +385,11 @@ function PlainTerminalPanelOnItsMachine({
     })
 
     const disposeData = terminals.onTerminalData(sessionId, (data) => {
+      clearIfRunning()
       replayGate.handleLiveData(data)
     })
     const disposeReplay = terminals.onTerminalReplay(sessionId, (data) => {
+      clearIfRunning()
       replayGate.handleReplay(data)
     })
 
@@ -383,7 +412,7 @@ function PlainTerminalPanelOnItsMachine({
     })
 
     const disposeError = terminals.onTerminalError(sessionId, (message) => {
-      setStopped({ kind: 'failed', error: plainError(message) })
+      noteFailedStart(plainError(message))
       reportedTerminalFailure = true
       publishDiagnosticSync({
         level: 'error',
@@ -497,7 +526,8 @@ function PlainTerminalPanelOnItsMachine({
             // Said in the pane too: a shell refused (another machine that
             // does not take this device as its owner's) must not look like
             // one that is only slow to print.
-            setStopped({ kind: 'failed', error: plainError(spawnResult.message) })
+            noteFailedStart(plainError(spawnResult.message))
+            clearIfRunning()
             if (!reportedTerminalFailure) {
               reportedTerminalFailure = true
               publishDiagnosticSync({
@@ -518,7 +548,8 @@ function PlainTerminalPanelOnItsMachine({
           .catch((error) => {
             replayGate.finishReplayWait()
             if (disposed) return
-            setStopped({ kind: 'failed', error: plainError(error) })
+            noteFailedStart(plainError(error))
+            clearIfRunning()
             if (reportedTerminalFailure) return
             reportedTerminalFailure = true
             publishDiagnosticSync({
