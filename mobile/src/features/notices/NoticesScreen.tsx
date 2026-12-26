@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card, StatusDot } from "../../components/Card";
 import { Chip } from "../../components/Chip";
-import { FolderGlyph, iconSize } from "../../components/glyphs";
+import { FolderGlyph, RemoteMachineGlyph, iconSize } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { SegmentedToggle } from "../../components/SegmentedToggle";
 import { useNow } from "../../components/useNow";
@@ -25,7 +25,7 @@ export function NoticesScreen({
   chats,
   residents,
   openedAt,
-  desktopName,
+  machines,
   readIds,
   onMarkAllRead,
   onBack,
@@ -34,7 +34,8 @@ export function NoticesScreen({
   chats: readonly ChatListRow[];
   residents: NoticeBuildInput["residents"];
   openedAt: Record<string, number>;
-  desktopName: string | null;
+  /** Every paired machine's name by its id. */
+  machines: ReadonlyMap<string, string>;
   readIds: string[];
   onMarkAllRead: (ids: string[]) => void;
   onBack: () => void;
@@ -45,7 +46,7 @@ export function NoticesScreen({
   const now = useNow(false);
   const [lane, setLane] = useState<NoticeLane>("needs-you");
 
-  const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now }), [chats, residents, now, openedAt]);
+  const notices = useMemo(() => buildNotices({ chats, residents, openedAt, now, machines }), [chats, residents, now, openedAt, machines]);
   const lanes = splitNotices(notices, readIds);
   const rows = lane === "needs-you" ? lanes.needsYou : lanes.canWait;
   const unreadIds = new Set(lanes.unreadCanWait.map((notice) => notice.id));
@@ -55,7 +56,9 @@ export function NoticesScreen({
       <ScrollView contentContainerStyle={contentStyle}>
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.h1}>{copy.phone.notices.noticesScreen.notices}</Text>
-          <Text style={styles.sub}>{desktopName ?? copy.phone.notices.noticesScreen.noDesktopPaired}</Text>
+          <Text style={styles.sub}>{machines.size > 1
+              ? copy.phone.notices.noticesScreen.fromMachines(machines.size)
+              : ([...machines.values()][0] ?? copy.phone.notices.noticesScreen.noDesktopPaired)}</Text>
         </View>
 
         <SegmentedToggle
@@ -127,7 +130,7 @@ function NoticeRow({
   return (
     <Pressable
       accessibilityHint={waiting ? copy.phone.notices.noticesScreen.opensTheChatThatIs : copy.phone.notices.noticesScreen.opensIt}
-      accessibilityLabel={[notice.title, notice.message, notice.context].filter(Boolean).join(", ")}
+      accessibilityLabel={[notice.title, notice.message, notice.context, notice.machine].filter(Boolean).join(", ")}
       accessibilityRole="button"
       onPress={onOpen}
       style={({ pressed }) => [
@@ -152,9 +155,10 @@ function NoticeRow({
             {notice.message}
           </Text>
         ) : null}
-        {notice.context ? (
+        {notice.context || notice.machine ? (
           <View style={styles.rowChips}>
-            <Chip icon={<FolderGlyph size={iconSize.xs} />} label={notice.context} />
+            {notice.context ? <Chip icon={<FolderGlyph size={iconSize.xs} />} label={notice.context} /> : null}
+            {notice.machine ? <Chip icon={<RemoteMachineGlyph size={iconSize.xs} />} label={notice.machine} /> : null}
           </View>
         ) : null}
       </View>

@@ -10477,6 +10477,7 @@ export const en = {
         opensTheChatThatIs: 'Opens the chat that is waiting.',
         opensIt: 'Opens it.',
         noDesktopPaired: 'No desktop paired',
+        fromMachines: (count: number) => `From ${count} machines`,
         nothingIsWaitingOnYou: 'Nothing is waiting on you.',
         nothingNewSinceYouLast: 'Nothing new since you last looked.',
       },

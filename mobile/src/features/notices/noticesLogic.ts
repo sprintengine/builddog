@@ -39,6 +39,8 @@ export interface Notice {
   message: string | null;
   /** The project the notice belongs to, as the row's chip. */
   context: string | null;
+  /** The machine it is on, where the notices come from more than one. */
+  machine: string | null;
   /** When it happened, for the row's age. */
   at: number;
   /** Where opening it lands: the chat itself, or the chat of one of the person's long-lived agents. */
@@ -50,6 +52,8 @@ export interface NoticeBuildInput {
   /** When this phone last opened each chat, by `chatOpenedKey`; a turn seen is not a turn to report. */
   openedAt: Record<string, number>;
   now: number;
+  /** Every paired machine's name by its id; with more than one, a notice says which it is from. */
+  machines?: ReadonlyMap<string, string>;
   /** The person's long-lived agents, which are in no chat list. */
   residents?: readonly { deviceId: string; resident: Pick<Resident, "id" | "name" | "state" | "needs" | "lastAt"> }[];
 }
@@ -71,6 +75,7 @@ export interface NoticeBuildInput {
  */
 export function buildNotices(input: NoticeBuildInput): Notice[] {
   const notices: Notice[] = [];
+  const machineOf = (deviceId: string) => ((input.machines?.size ?? 0) > 1 ? (input.machines?.get(deviceId) ?? null) : null);
 
   for (const row of input.chats) {
     const { thread } = row;
@@ -87,6 +92,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
         title: thread.phase === "waiting_for_approval" ? copy.phone.notices.noticesLogic.needsApproval(title) : copy.phone.notices.noticesLogic.askedAQuestion(title),
         message: null,
         context,
+        machine: machineOf(row.deviceId),
         at: thread.updatedAt,
         target,
       });
@@ -106,6 +112,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
         title: copy.phone.notices.noticesLogic.finished(title),
         message: null,
         context,
+        machine: machineOf(row.deviceId),
         at: ended,
         target,
       });
@@ -122,6 +129,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
       title: copy.phone.residents.notice.needsYou(resident.name),
       message: resident.needs,
       context: null,
+      machine: machineOf(deviceId),
       at: resident.lastAt ?? input.now,
       target: { deviceId, residentId: resident.id },
     });

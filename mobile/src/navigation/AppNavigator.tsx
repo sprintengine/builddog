@@ -8,6 +8,7 @@
  * Notices, New and the desktop screens are pushes from it.
  */
 
+import { useMemo } from "react";
 import { CommonActions, type NavigationState } from "@react-navigation/native";
 import { Text } from "react-native";
 import { createNativeStackNavigator, type NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -236,6 +237,7 @@ export function AppNavigator() {
   // builder — a badge that could disagree with its own screen would be worse
   // than no badge.
   const desktops = useDesktopsAgents(sessions);
+  const machines = useMemo(() => new Map(sessions.map((each) => [each.deviceId, each.desktopName])), [sessions]);
   const residents = desktops.flatMap(({ session: { deviceId }, agents }) =>
     (agents.residents?.residents ?? []).map((resident) => ({ deviceId, resident })),
   );
@@ -727,7 +729,7 @@ export function AppNavigator() {
       <HomeStack.Screen name="Notices">
         {({ navigation }) => (
           <NoticesScreen
-            desktopName={session?.desktopName ?? null}
+            machines={machines}
             onBack={() => navigation.goBack()}
             onMarkAllRead={notices.markAllRead}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
