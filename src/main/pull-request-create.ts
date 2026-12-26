@@ -285,6 +285,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
       branch: facts.branch,
       headSha,
       uncommittedChanges,
+      commits: facts.unmergedCommits,
       base: facts.defaultBranch,
       forge: facts.forge,
     }

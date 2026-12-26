@@ -78,6 +78,7 @@ test('a branch with committed, unproposed work is ready, uncommitted work or not
   assert.equal(state.base, 'main')
   assert.equal(state.forge, 'github')
   assert.equal(state.uncommittedChanges, 0)
+  assert.ok((state.commits ?? 0) > 0, 'and how many commits it would carry')
 
   await writeFile(path.join(clone, 'scratch.txt'), 'wip\n')
   await writeFile(path.join(clone, 'marks.ts'), 'export const marks = 2\n')

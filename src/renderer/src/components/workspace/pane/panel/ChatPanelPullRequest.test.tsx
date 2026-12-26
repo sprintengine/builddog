@@ -294,6 +294,24 @@ test('a held Create PR failure on a checkout no longer ready is dismissed, not r
   await waitFor(() => (title.value === 'feat: marks' ? title : null))
   const create = [...dom.window.document.querySelectorAll('button')].find((node) => node.textContent === 'Create')
   await act(async () => create?.click())
+  // The dialog stays open on what was written, and says why. Closed, the row says it.
+  const dialog = await waitFor(() => dom.window.document.querySelector('[role="dialog"] [role="alert"]'))
+  expect(dialog.textContent).toContain('The push was refused.')
+  expect(title.value).toBe('feat: marks')
+  const cancel = [...dom.window.document.querySelectorAll('button')].find((node) => node.textContent === 'Cancel')
+  await act(async () => cancel?.click())
+  await waitFor(() => container.querySelector('[data-create-pull-request-error]'))
+  // Opened again, the words are still there, and nothing is drafted over them.
+  await act(async () => buttonNamed('Create PR')?.click())
+  const again = await waitFor(() => dom.window.document.querySelector<HTMLInputElement>('input[maxlength="300"]'))
+  expect(again.value).toBe('feat: marks')
+  await act(async () =>
+    [...dom.window.document.querySelectorAll('button')].find((node) => node.textContent === 'Create')?.click(),
+  )
+  await waitFor(() => dom.window.document.querySelector('[role="dialog"] [role="alert"]'))
+  await act(async () =>
+    [...dom.window.document.querySelectorAll('button')].find((node) => node.textContent === 'Cancel')?.click(),
+  )
   await waitFor(() => container.querySelector('[data-create-pull-request-error]'))
   // Still ready: the failure stays beside Create PR, which tries again.
   expect(buttonNamed('Create PR')).toBeTruthy()

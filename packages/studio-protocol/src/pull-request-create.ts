@@ -46,6 +46,8 @@ export type StudioCreatePullRequestState = {
    * when git could not say.
    */
   uncommittedChanges: number | null
+  /** How many commits the pull request would carry; null when git could not count them. */
+  commits: number | null
   base: string | null
   forge: 'github' | StudioPullRequestForge | null
 }

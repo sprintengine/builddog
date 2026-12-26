@@ -7,10 +7,12 @@ import {
 } from '../../../../../shared/git/pull-request-create'
 import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
 import type { PullRequestForge } from '../../../../../shared/git/pr-url'
-import { Field, GhostButton, PullRequestGlyph, Spinner, LoadingLine } from '../../ui'
+import { Field, GhostButton, InlineNotice, LinkButton, PullRequestGlyph, Spinner, LoadingLine } from '../../ui'
 import { Input, Textarea } from '../../ui/Input'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../../ui/Modal'
 import { copyToClipboardWithToast } from '../../../utils/copyToClipboardWithToast'
+import { plainError } from '../../../utils/plainError'
+import { reportDone } from '../../../utils/reportFailure'
 import type { PullRequestHost } from './pullRequestHost'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
@@ -193,11 +195,16 @@ export type CreatePullRequestFlow = {
    * screen unread.
    */
   held: boolean
+  /** What was typed before the dialog last closed or failed, to open on again. Null once it was used. */
+  kept: KeptText | null
   openDialog: () => void
-  closeDialog: () => void
+  closeDialog: (kept: KeptText | null) => void
   dismiss: () => void
   create: (text: { title: string; body: string }, pin: PullRequestCheckoutPin | null) => void
 }
+
+/** A title and description a person has seen, and the branch they are about. */
+type KeptText = { title: string; body: string; branch: string | null }
 
 /**
  * The state behind "Create PR", for the chat view to hold while the chat is
@@ -211,15 +218,19 @@ export function useCreatePullRequestFlow(
 ): CreatePullRequestFlow | null {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [progress, setProgress] = useState<Progress>(null)
+  const [kept, setKept] = useState<KeptText | null>(null)
   const noun = pullRequestNoun(forge)
 
+  // The dialog stays open until the request exists, saying which step it is on:
+  // a push that is refused leaves the words where they were written. Closed on
+  // the way, the row says the rest, and the words are still there to open again.
   // `pin`: the branch and commit the dialog opened on. The push and the
   // creation are refused once the checkout has moved off it.
   const create = useCallback(
     (text: { title: string; body: string }, pin: PullRequestCheckoutPin | null) => {
       if (!host) return
       const run = async () => {
-        setDialogOpen(false)
+        setKept({ ...text, branch: pin?.branch ?? null })
         setProgress({ step: 'pushing' })
         const pushed = await host.push(pin ?? undefined).catch((error: unknown) => failed(error))
         if (!pushed.ok) {
@@ -232,6 +243,8 @@ export function useCreatePullRequestFlow(
           setProgress({ step: 'failed', message: created.message })
           return
         }
+        setDialogOpen(false)
+        setKept(null)
         if (created.kind === 'page' || created.kind === 'list' || created.kind === 'existing') {
           // A page: the forge opens it from there, and nothing exists to record
           // yet. A list: the request is probably there, but with no address
@@ -266,6 +279,7 @@ export function useCreatePullRequestFlow(
         setProgress({ step: 'recording' })
         const recorded = await host.link(created.url, text.title)
         setProgress(recorded.ok ? null : { step: 'failed', message: recorded.message })
+        if (recorded.ok) reportDone(appCopy.panels.agentChat.createPullRequest.isOpen(noun))
         onSettled()
       }
       void run()
@@ -281,16 +295,20 @@ export function useCreatePullRequestFlow(
             dialogOpen,
             progress,
             held: dialogOpen || progress !== null,
+            kept,
             openDialog: () => {
               setProgress(null)
               setDialogOpen(true)
             },
-            closeDialog: () => setDialogOpen(false),
+            closeDialog: (text) => {
+              setKept(text)
+              setDialogOpen(false)
+            },
             dismiss: () => setProgress(null),
             create,
           }
         : null,
-    [host, dialogOpen, progress, create],
+    [host, dialogOpen, progress, kept, create],
   )
 }
 
@@ -307,7 +325,9 @@ export function CreatePullRequestDialogHost({
     <CreatePullRequestDialog
       host={flow.host}
       noun={pullRequestNoun(forge)}
-      onCancel={flow.closeDialog}
+      kept={flow.kept}
+      progress={flow.progress}
+      onClose={flow.closeDialog}
       onCreate={flow.create}
     />
   )
@@ -316,7 +336,8 @@ export function CreatePullRequestDialogHost({
 /** The "Create PR" button, and the progress and failures it says on the row. */
 export function CreatePullRequestControl({ slot }: { slot: CreatePullRequestSlot }): React.JSX.Element {
   const { flow, ready = true, forge = null } = slot
-  const { progress } = flow
+  // While the dialog is open, it says how it is going.
+  const progress = flow.dialogOpen ? null : flow.progress
   const noun = pullRequestNoun(forge)
   const busy = progress !== null && progress.step !== 'failed' && progress.step !== 'noted'
   const said = progress?.step === 'failed' || progress?.step === 'noted'
@@ -400,32 +421,55 @@ function failed(error: unknown): { ok: false; message: string } {
 /**
  * The confirm step: the drafted title and description, editable, and
  * "Create". Drafting failing is said here, and leaves both fields to write by
- * hand.
+ * hand. So is a push or a creation that failed: the words stay as they are.
  */
 function CreatePullRequestDialog({
   host,
   noun,
-  onCancel,
+  kept,
+  progress,
+  onClose,
   onCreate,
 }: {
   host: PullRequestHost
   /** "merge request" on GitLab, "pull request" elsewhere. */
   noun: string
-  onCancel: () => void
+  /** What was typed the last time; nothing is drafted over it. */
+  kept: KeptText | null
+  progress: Progress
+  onClose: (kept: KeptText | null) => void
   onCreate: (text: { title: string; body: string }, pin: PullRequestCheckoutPin | null) => void
 }): React.JSX.Element {
+  const words = appCopy.panels.agentChat.createPullRequest
   const titleId = useId()
   const titleFieldId = useId()
   const bodyFieldId = useId()
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [drafting, setDrafting] = useState(true)
+  // The words this opened on. Dropped when they are about another branch, or a new draft is asked for.
+  const [restored, setRestored] = useState(kept)
+  const [title, setTitle] = useState(kept?.title ?? '')
+  const [body, setBody] = useState(kept?.body ?? '')
+  const [edited, setEdited] = useState(kept !== null)
+  const [drafting, setDrafting] = useState(kept === null)
   const [draftError, setDraftError] = useState<string | null>(null)
+  const step = progress?.step
+  const busy = step === 'pushing' || step === 'creating' || step === 'recording'
+  const failure = progress?.step === 'failed' ? progress.message : null
   // The branch and commit the draft is written from, read as the dialog
   // opens: what "Create" confirms, and so all the push and creation may use.
   const pin = useRef<PullRequestCheckoutPin | null>(null)
-  // Read with the pin: changes in the working tree the pull request leaves out.
-  const [uncommitted, setUncommitted] = useState(0)
+  const [checkout, setCheckout] = useState<CreatePullRequestState | null>(null)
+
+  const draftAfresh = useCallback(() => {
+    setRestored(null)
+    setTitle('')
+    setBody('')
+    setEdited(false)
+    setDraftError(null)
+    setDrafting(true)
+  }, [])
+
+  // Read again after a failure: a checkout that moved on is refused under the
+  // old commit for ever, and the line below shows what the next Create sends.
   useEffect(() => {
     let alive = true
     void host
@@ -433,15 +477,21 @@ function CreatePullRequestDialog({
       .then((state) => {
         if (!alive) return
         if (state?.branch && state.headSha) pin.current = { branch: state.branch, headSha: state.headSha }
-        setUncommitted(state?.uncommittedChanges ?? 0)
+        setCheckout(state)
       })
       .catch(() => undefined)
     return () => {
       alive = false
     }
-  }, [host])
+  }, [host, failure])
+
+  const branch = checkout?.branch ?? null
+  useEffect(() => {
+    if (restored?.branch && branch && restored.branch !== branch) draftAfresh()
+  }, [restored, branch, draftAfresh])
 
   useEffect(() => {
+    if (restored) return
     let alive = true
     // Named, so closing the dialog mid-draft stops the CLI writing it rather
     // than leaving it to run to its deadline for an answer nobody will read.
@@ -469,7 +519,7 @@ function CreatePullRequestDialog({
       })
       .catch((error: unknown) => {
         pending = false
-        if (alive) setDraftError(appCopy.panels.agentChat.createPullRequest.theDraftCouldNotBe(errorMessage(error)))
+        if (alive) setDraftError(words.theDraftCouldNotBe(errorMessage(error)))
       })
       .finally(() => {
         if (alive) setDrafting(false)
@@ -478,32 +528,46 @@ function CreatePullRequestDialog({
       alive = false
       if (pending) void host.cancelDraft(draftId).catch(() => undefined)
     }
-    // Drafted once per opening, by the host it opened on.
-  }, [host])
+    // Drafted once per opening, by the host it opened on, and again when asked.
+  }, [host, restored, words])
 
   const submit = (event?: React.FormEvent) => {
     event?.preventDefault()
-    if (!title.trim() || drafting) return
+    if (!title.trim() || drafting || busy) return
     onCreate({ title: title.trim(), body }, pin.current)
   }
+  // Closing keeps what a person typed. A draft nobody touched is written again, from the branch as it is then.
+  const close = () => onClose(edited || busy || failure ? { title, body, branch: pin.current?.branch ?? null } : null)
 
+  const uncommitted = checkout?.uncommittedChanges ?? 0
+  const base = checkout?.base ?? null
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId} size="wide">
+    <Modal open onClose={close} labelledBy={titleId} size="wide">
       <form onSubmit={submit}>
         <ModalHeader
-          title={appCopy.panels.agentChat.createPullRequest.createA(noun)}
+          title={words.createA(noun)}
           titleId={titleId}
-          onClose={onCancel}
+          subtitle={branch && base ? words.branchInto(branch, base, checkout?.commits ?? null) : undefined}
+          onClose={close}
         />
         <ModalBody className="flex flex-col gap-3">
-          {drafting ? (
-            <LoadingLine
-              place="bare"
-              label={appCopy.panels.agentChat.createPullRequest.writingTitleAndDescriptionFrom}
+          {failure ? (
+            <InlineNotice
+              tone="error"
+              noAction="control-beside"
+              title={words.couldNotCreate(noun)}
+              hint={plainError(failure).text}
+              {...(plainError(failure).detail ? { detail: plainError(failure).detail } : {})}
             />
           ) : null}
+          {drafting ? <LoadingLine place="bare" label={words.writingTitleAndDescriptionFrom} /> : null}
           {draftError ? (
-            <p role="alert" className="text-body text-[color:var(--tone-error)]">
+            // Nothing has failed that stops anyone: the fields are there to write in.
+            <p
+              role="status"
+              className="text-meta text-[color:var(--text-muted)]"
+              data-create-pull-request-draft-note=""
+            >
               {draftError}
             </p>
           ) : null}
@@ -512,32 +576,48 @@ function CreatePullRequestDialog({
               {uncommittedNote(uncommitted)}
             </p>
           ) : null}
-          <Field label={appCopy.panels.agentChat.createPullRequest.title} htmlFor={titleFieldId}>
+          <Field label={words.title} htmlFor={titleFieldId}>
             <Input
               id={titleFieldId}
               value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              disabled={drafting}
+              onChange={(event) => {
+                setTitle(event.target.value)
+                setEdited(true)
+              }}
+              disabled={drafting || busy}
               maxLength={300}
             />
           </Field>
-          <Field label={appCopy.panels.agentChat.createPullRequest.description} htmlFor={bodyFieldId}>
+          <Field label={words.description} htmlFor={bodyFieldId}>
             <Textarea
               id={bodyFieldId}
               value={body}
-              onChange={(event) => setBody(event.target.value)}
-              disabled={drafting}
+              onChange={(event) => {
+                setBody(event.target.value)
+                setEdited(true)
+              }}
+              disabled={drafting || busy}
               rows={12}
-              className="font-mono"
             />
           </Field>
+          {restored && !busy ? (
+            <LinkButton className="self-start text-meta" onClick={draftAfresh}>
+              {words.writeANewDraft}
+            </LinkButton>
+          ) : null}
         </ModalBody>
         <ModalFooter>
-          <ModalButton type="button" onClick={onCancel}>
-            {appCopy.panels.agentChat.createPullRequest.cancel}
+          <ModalButton type="button" onClick={close}>
+            {busy ? words.hide : words.cancel}
           </ModalButton>
-          <ModalButton type="submit" variant="primary" disabled={drafting || !title.trim()}>
-            {appCopy.panels.agentChat.createPullRequest.create}
+          <ModalButton
+            type="submit"
+            variant="primary"
+            busy={busy}
+            disabled={drafting || !title.trim()}
+            title={!drafting && !title.trim() ? words.writeATitleFirst : undefined}
+          >
+            {busy ? stepWords(step, noun) : words.create}
           </ModalButton>
         </ModalFooter>
       </form>

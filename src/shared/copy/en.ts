@@ -7255,6 +7255,13 @@ export const en = {
           `Couldn’t open ${place}’s page, so we copied the ${described ? 'title and description' : 'title'} for you.`,
         pageCouldNotBeOpened: (place: string) => `Couldn’t open ${place}’s page.`,
         listOpenedToLookForIt: (reason: string, place: string, noun: string) =>
+        hide: 'Hide',
+        writeANewDraft: 'Write a new draft',
+        writeATitleFirst: 'Write a title first',
+        branchInto: (branch: string, base: string, commits: number | null) =>
+          `${branch} into ${base}${commits ? ` · ${commits} commit${commits === 1 ? '' : 's'}` : ''}`,
+        couldNotCreate: (noun: string) => `Couldn’t create the ${noun}`,
+        isOpen: (noun: string) => `Your ${noun} is open`,
           `${reason} We opened ${place}’s ${noun} list so you can look for it there.`,
         lookForItInList: (reason: string, place: string, noun: string) =>
           `${reason} Look for it in ${place}’s ${noun} list.`,
