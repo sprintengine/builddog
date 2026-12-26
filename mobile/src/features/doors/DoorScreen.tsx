@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, StyleSheet, Text, View } from "react-native";
+import { BackHandler, StyleSheet, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { WebView } from "react-native-webview";
 
 import type { PressedChat } from "../../api/surfacePanels";
-import { PrimaryButton } from "../../components/PrimaryButton";
+import { StateBlock } from "../../components/StateBlock";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useToast, type ToastTone } from "../../components/Toast";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { space, typography, type Theme } from "../../theme/tokens";
+import { space, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { errorMessage } from "../../../../src/shared/errors";
 import { doorRowToRestore } from "../../../../packages/surface-reader/src/session";
@@ -486,7 +486,8 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
       onBack={backToList ? () => setInDoor(false) : onBack}
       title={backToList ? (selectedLabel ?? doorTitle) : doorTitle}
     >
-      <View style={styles.body}>
+      {/* The page's own ground runs to the foot of the screen, under the home indicator. */}
+      <View style={[styles.body, page && !failure && !showList ? styles.pageGround : null]}>
         {surface && door && !failure ? (
           <View
             accessibilityElementsHidden={showList}
@@ -549,9 +550,12 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
         ) : null}
         {failure ? (
           <View style={styles.center}>
-            <Text style={styles.heading}>{copy.phone.doors.couldNotOpen}</Text>
-            <Text style={styles.sentence}>{failure}</Text>
-            <PrimaryButton label={copy.phone.doors.tryAgain} onPress={() => setAttempt((count) => count + 1)} variant="secondary" />
+            <StateBlock
+              action={{ label: copy.phone.doors.tryAgain, onPress: () => setAttempt((count) => count + 1) }}
+              body={failure}
+              failed
+              title={copy.phone.doors.couldNotOpen}
+            />
           </View>
         ) : showList ? (
           <View style={styles.cover}>
@@ -584,9 +588,8 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     body: { flex: 1 },
     fill: { flex: 1 },
+    pageGround: { backgroundColor: colors.bgSurface },
     page: { flex: 1, backgroundColor: colors.bgSurface },
     cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bgApp },
-    center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.lg, padding: space["2xl"] },
-    heading: { ...typography.body, color: colors.textPrimary, textAlign: "center" },
-    sentence: { ...typography.meta, color: colors.textMuted, textAlign: "center", maxWidth: 320 },
+    center: { flex: 1, justifyContent: "center", padding: space["2xl"] },
   });

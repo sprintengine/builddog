@@ -2,16 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card, CardRow } from "../../components/Card";
-import { iconSize, RemoteMachineGlyph } from "../../components/glyphs";
-import { PrimaryButton } from "../../components/PrimaryButton";
+import { iconSize, RemoteMachineGlyph, SearchIcon } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
+import { CantReach, StateBlock } from "../../components/StateBlock";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { useChats } from "./ChatsContext";
 import { chatOpenedKey, chatRowTitle, resolveChatLink, type ChatListRow } from "./conversationListLogic";
 import type { ChatLink, ConversationTarget } from "./conversationLogic";
 import { copy } from "../../../../src/shared/copy";
+
+const words = copy.phone.conversations.chatLinkScreen;
 
 /**
  * A chat link opened on the phone (`builddog://chat/<environmentId>/<id>`,
@@ -26,11 +28,14 @@ export function ChatLinkScreen({
   link,
   onBack,
   onOpen,
+  onPair,
 }: {
   link: ChatLink;
   onBack: () => void;
   /** Opens the chat in this screen's place. */
   onOpen: (target: ConversationTarget) => void;
+  /** To pairing, for a phone that no desktop shares its chats with. */
+  onPair: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
@@ -71,6 +76,8 @@ export function ChatLinkScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
 
+  const again = () => setAttempt((value) => value + 1);
+
   return (
     <ScreenFrame onBack={onBack} title={copy.phone.conversations.chatLinkScreen.openChat}>
       <ScrollView contentContainerStyle={contentStyle}>
@@ -94,22 +101,17 @@ export function ChatLinkScreen({
               ))}
             </Card>
           </View>
+        ) : streamingDesktops > 0 && failures.length > 0 ? (
+          // It may well be on one of these, so that is said before "not found".
+          <CantReach names={failures} onRetry={again} second={{ label: words.backToChats, onPress: onBack }} />
         ) : (
-          <Card>
-            <View style={styles.none}>
-              <Text accessibilityRole="alert" style={styles.noneTitle}>
-                {copy.phone.conversations.chatLinkScreen.thatChatIsntOnA}
-              </Text>
-              <Text style={styles.notice}>
-                {streamingDesktops === 0
-                  ? copy.phone.conversations.chatLinkScreen.noPairedDesktopSharesIts
-                  : failures.length
-                    ? copy.phone.conversations.chatLinkScreen.didntAnswerSoItMay(failures)
-                    : copy.phone.conversations.chatLinkScreen.itMayHaveBeenSettled}
-              </Text>
-              <PrimaryButton label={copy.phone.conversations.chatLinkScreen.tryAgain} onPress={() => setAttempt((value) => value + 1)} variant="secondary" />
-            </View>
-          </Card>
+          <StateBlock
+            action={streamingDesktops === 0 ? { label: words.pairADesktop, onPress: onPair } : { label: words.tryAgain, onPress: again }}
+            body={streamingDesktops === 0 ? words.noPairedDesktopSharesIts : words.itMayHaveBeenSettled}
+            icon={<SearchIcon size={iconSize.md} tone="textMuted" />}
+            second={{ label: words.backToChats, onPress: onBack }}
+            title={words.thatChatIsntOnA}
+          />
         )}
       </ScrollView>
     </ScreenFrame>
@@ -125,17 +127,5 @@ const createStyles = ({ colors }: Theme) =>
       ...typography.meta,
       color: colors.textMuted,
       paddingHorizontal: space["2xs"],
-    },
-    none: {
-      gap: space.md,
-      paddingVertical: space.sm,
-    },
-    noneTitle: {
-      ...typography.body,
-      color: colors.textPrimary,
-    },
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
     },
   });

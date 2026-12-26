@@ -4,6 +4,7 @@ import { Card, CardRow } from "../../components/Card";
 import { FolderGlyph, iconSize, NoProjectGlyph, RemoteMachineGlyph } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
+import { StateBlock } from "../../components/StateBlock";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
 import { projectPlaces, projectRows } from "./projectChoiceLogic";
@@ -56,9 +57,7 @@ export function ChooseProjectScreen({
         {read.some((group) => group.state === "reading") ? (
           <SkeletonRows label={words.readingTheDesktopsProjects} />
         ) : groups.length === 0 ? (
-          <Card>
-            <Text style={styles.notice}>{words.noProjectsOpenOnA}</Text>
-          </Card>
+          <StateBlock body={words.noProjectsOpenOnA} icon={<FolderGlyph size={iconSize.md} tone="textMuted" />} title={words.noProjectsTitle} />
         ) : (
           groups.map(({ desktop, rows }) => (
             <View key={desktop.deviceId} style={styles.group}>
@@ -133,11 +132,5 @@ const createStyles = ({ colors }: Theme) =>
       ...typography.meta,
       fontWeight: fontWeight.medium,
       color: colors.textMuted,
-    },
-    notice: {
-      ...typography.meta,
-      color: colors.textMuted,
-      paddingVertical: space.sm,
-      textAlign: "center",
     },
   });

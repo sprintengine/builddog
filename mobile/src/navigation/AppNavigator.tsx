@@ -50,7 +50,7 @@ import { PullRequestScreen } from "../features/pullRequests/PullRequestScreen";
 import { openPullRequest } from "../features/conversations/ChatMarkViews";
 import { NewChatScreen } from "../features/conversations/NewChatScreen";
 import { routesAfterNewChat, routesAfterRefusedStart, routesAfterSchedule } from "../features/conversations/launchLogic";
-import { openWebTarget, WebTargetsScreen } from "../features/web/WebTargetsScreen";
+import { WebTargetsScreen } from "../features/web/WebTargetsScreen";
 import { ScheduledAgentsScreen } from "../features/scheduled/ScheduledAgentsScreen";
 import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
 import { DoorScreen } from "../features/doors/DoorScreen";
@@ -229,7 +229,7 @@ export function AppNavigator() {
     isRefreshing,
     refreshSnapshot,
   } = useSessionData();
-  const { chats, openedAt } = useChats();
+  const { chats, failures, loaded, openedAt, refresh: refreshChats } = useChats();
   const { lastProject, refresh: refreshLastProject } = useLastProject();
   const notices = useNotices();
 
@@ -486,6 +486,8 @@ export function AppNavigator() {
             onBack={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("HomeOverview"))}
             // The chat takes the link's place, so Back from it is Back from the link.
             onOpen={(target) => navigation.dispatch(inPlaceOfTop(target))}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onPair={() => navigation.navigate("Pairing")}
           />
         )}
       </HomeStack.Screen>
@@ -740,6 +742,9 @@ export function AppNavigator() {
             openedAt={openedAt}
             readIds={notices.readIds}
             chats={chats}
+            loaded={loaded}
+            onRefresh={refreshChats}
+            unanswered={failures}
           />
         )}
       </HomeStack.Screen>
@@ -809,7 +814,6 @@ export function AppNavigator() {
             <WebTargetsScreen
               isRefreshing={isRefreshing}
               onBack={() => navigation.goBack()}
-              onOpen={openWebTarget}
               onRefresh={refreshSnapshot}
               targets={readWebTargets(snapshot)}
             />

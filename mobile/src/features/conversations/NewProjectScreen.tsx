@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card, CardRow } from "../../components/Card";
+import { FormField, FormInput } from "../../components/FormField";
 import { FolderGlyph, iconSize } from "../../components/glyphs";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useToast } from "../../components/Toast";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { monoFontFamily } from "../../theme/fonts";
-import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
+import { useThemedStyles } from "../../theme/ThemeProvider";
+import { space, typography, type Theme } from "../../theme/tokens";
 import { useChats } from "./ChatsContext";
 import { copy } from "../../../../src/shared/copy";
 
@@ -46,11 +47,11 @@ export function NewProjectScreen({
   onCreated: (project: { path: string; name: string }) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
   const contentStyle = useListContentStyle();
-  const { apiFor } = useChats();
+  const { apiFor, desktops } = useChats();
   const api = apiFor(deviceId);
   const toast = useToast();
+  const desktopName = desktops.find((desktop) => desktop.deviceId === deviceId)?.name;
   const [name, setName] = useState("");
   const [defaultParent, setDefaultParent] = useState<string | null>(null);
   const [state, setState] = useState<{ status: "editing" } | { status: "creating" } | { status: "error"; message: string }>({
@@ -89,6 +90,7 @@ export function NewProjectScreen({
       setState({ status: "editing" });
       // The folder is made either way; a step after it that did not happen is said, and the chat goes ahead.
       if (made.data.warning) toast.show(made.data.warning, "warn");
+      else toast.show(words.made(trimmed), "success");
       onCreated({ path: made.data.path, name: trimmed });
     } finally {
       creating.current = false;
@@ -96,10 +98,12 @@ export function NewProjectScreen({
   };
 
   return (
-    <ScreenFrame backLabel={words.cancel} onBack={onBack} title={words.newProject}>
+    <ScreenFrame backLabel={words.cancel} onBack={onBack} title={words.newProject}
+      subtitle={desktopName ? <Text numberOfLines={1} style={styles.sub}>{words.onDesktop(desktopName)}</Text> : undefined}
+    >
       <ScrollView contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
-        <Card>
-          <TextInput
+        <FormField error={parent && state.status === "error" ? state.message : null} label={words.name}>
+          <FormInput
             accessibilityLabel={words.name}
             autoCapitalize="none"
             autoCorrect={false}
@@ -111,32 +115,37 @@ export function NewProjectScreen({
             }}
             onSubmitEditing={() => void create()}
             placeholder={words.projectName}
-            placeholderTextColor={colors.textSubtle}
+            editable={state.status !== "creating"}
             returnKeyType="done"
-            style={styles.nameInput}
             value={name}
           />
-        </Card>
-        {parent ? (
+        </FormField>
+        <FormField error={!parent && state.status === "error" ? state.message : null} label={words.folder}>
           <Card variant="list">
             <CardRow
               accessibilityHint={words.chooseWhereItGoes}
-              accessibilityLabel={words.where(parent)}
+              accessibilityLabel={parent ? words.where(parent) : words.chooseAFolder}
               chevron
               first
               leading={<FolderGlyph size={iconSize.sm} tone="textMuted" />}
               onPress={onChooseParent}
               title={
-                <Text ellipsizeMode="head" numberOfLines={1} style={styles.path}>
-                  {parent}
-                </Text>
+                parent ? (
+                  <Text ellipsizeMode="head" numberOfLines={1} style={styles.path}>
+                    {parent}
+                  </Text>
+                ) : state.status === "error" ? (
+                  words.chooseAFolder
+                ) : (
+                  words.findingTheFolder
+                )
               }
             />
           </Card>
-        ) : null}
-        {state.status === "error" ? <Text style={styles.problem}>{state.message}</Text> : null}
+        </FormField>
         <View style={styles.actions}>
           <PrimaryButton
+            busy={state.status === "creating"}
             disabled={!canCreate}
             label={state.status === "creating" ? words.creating : words.create}
             onPress={() => void create()}
@@ -149,22 +158,11 @@ export function NewProjectScreen({
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    nameInput: {
-      ...typography.body,
-      fontWeight: fontWeight.medium,
-      color: colors.textPrimary,
-      // Android's own vertical padding would make the card taller than a row.
-      paddingVertical: 0,
-    },
+    sub: { ...typography.meta, color: colors.textMuted },
     path: {
       ...typography.meta,
       fontFamily: monoFontFamily,
       color: colors.textPrimary,
-    },
-    problem: {
-      ...typography.meta,
-      color: colors.toneError,
-      paddingHorizontal: space["2xs"],
     },
     actions: {
       paddingTop: space.sm,
