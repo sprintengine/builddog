@@ -667,6 +667,13 @@ copied is decided in `copyText.ts`. It is a native module, so it needs a
 build of the app made after it was added: on an older build Copy says so
 rather than the chat failing to open.
 
+Beside Copy and Quote on a finished turn, Share hands the same words to
+another app through the system's share sheet (React Native's own `Share`).
+
+A web address in your own message opens on a tap, and a long press says where
+it goes, as in a reply (`webLinks.ts`: only an address with its `http://` or
+`https://`, without the punctuation of the sentence around it).
+
 What the model thought on its way to a reply (`reasoning_delta`) is out in
 the open while its turn works (owner ruling 2026-11-20): an agent's thinking
 often says what it is about to do, and its later words assume you read it.

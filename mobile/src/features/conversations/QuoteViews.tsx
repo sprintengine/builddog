@@ -25,6 +25,8 @@ import { quoteLabel, type ChatQuote, type ChatQuoteToken } from "../../../../src
 import { parseChatLink } from "../../../../packages/studio-protocol/src/chat-link";
 import { ChatLinkText } from "./ChatLinkText";
 import { messageParts } from "./quoteLogic";
+import { webLinkParts } from "./webLinks";
+import { sayWhereItGoes } from "../../components/document/SiteMark";
 import { copy } from "../../../../src/shared/copy";
 
 // A quote, drawn as the desktop draws it (`agentChat/chatQuotes.tsx`): a chip
@@ -106,12 +108,12 @@ export function QuotedWords({
 function WordsWithReferences({ text }: { text: string }) {
   const styles = useThemedStyles(createStyles);
   const references = sentReferences(text);
-  if (!references.length) return <>{text}</>;
+  if (!references.length) return <WordsWithLinks text={text} />;
   let at = 0;
   return (
     <>
       {references.map(({ from, to, label, href }) => {
-        const before = text.slice(at, from);
+        const before = <WordsWithLinks text={text.slice(at, from)} />;
         at = to;
         const chat = parseChatLink(href);
         return (
@@ -133,7 +135,25 @@ function WordsWithReferences({ text }: { text: string }) {
           </Fragment>
         );
       })}
-      {text.slice(at)}
+      <WordsWithLinks text={text.slice(at)} />
+    </>
+  );
+}
+
+/** Plain words with the web addresses in them opening on a tap; held, one says where it goes, as in a reply. */
+function WordsWithLinks({ text }: { text: string }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <>
+      {webLinkParts(text).map(({ text: words, href }, index) => {
+        if (!href) return words;
+        const open = () => void Linking.openURL(href).catch(() => undefined);
+        return (
+          <Text key={index} accessibilityRole="link" onLongPress={sayWhereItGoes(href, open)} onPress={open} style={styles.referenceLink}>
+            {words}
+          </Text>
+        );
+      })}
     </>
   );
 }
