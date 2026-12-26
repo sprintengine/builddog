@@ -55,7 +55,7 @@
 
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { homedir, networkInterfaces, tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -143,6 +143,12 @@ function sshInstalled() {
     return false
   }
 }
+
+/** Pairing is offered only on a machine whose own Tailscale interface is up. */
+const onTailnet = () =>
+  Object.values(networkInterfaces()).some((addresses) =>
+    addresses.some(({ address }) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address)),
+  )
 
 function stamp() {
   return new Date().toISOString().replace(/[:T]/g, '-').replace(/\..*/, '')
@@ -293,6 +299,10 @@ async function captureScreens(options, screens, pass) {
         }
         if (screen.needs === 'ssh' && !sshInstalled()) {
           result.skipped = 'Skipped: ssh is not installed.'
+          continue
+        }
+        if (screen.needs === 'tailnet' && !onTailnet()) {
+          result.skipped = 'Skipped: Tailscale is not running.'
           continue
         }
         if (screen.needs === 'web' && !webClientBuilt(options.app)) {

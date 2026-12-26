@@ -264,6 +264,7 @@ export default [
     name: 'pair-device',
     group: 'Machines',
     covers: ['component:PairDeviceModal'],
+    needs: 'tailnet',
     run: async (ui) => {
       await ui.settings('remote')
       await ui.click('Pair a device')

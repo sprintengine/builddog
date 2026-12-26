@@ -316,6 +316,13 @@ export default [
     until: (ui) => menuItem(ui, 'Agent CLIs on this machine'),
   }),
   opened({
+    name: 'settings-pair-menu',
+    needs: 'tailnet',
+    section: 'remote',
+    press: 'More ways to pair',
+    until: (ui) => menuItem(ui, 'Paste a pairing link'),
+  }),
+  opened({
     name: 'settings-pair-app',
     covers: ['component:PairAppDialog'],
     section: 'remote',

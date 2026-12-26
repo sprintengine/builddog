@@ -19,8 +19,8 @@
 // - `after(ui)` puts back what the steps changed. Escape is pressed after
 //   every screen anyway, so a menu or a dialog needs no `after`.
 // - `needs: 'docker'` skips a screen when Docker is not running, `needs: 'ssh'`
-//   when the machine has no ssh, and `needs: 'web'` when the walked checkout has
-//   no web client built.
+//   when the machine has no ssh, `needs: 'tailnet'` when Tailscale is not
+//   running, and `needs: 'web'` when the walked checkout has no web client built.
 
 import chat from './screens/chat.mjs'
 import chatStates from './screens/chat-states.mjs'
