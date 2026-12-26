@@ -147,6 +147,7 @@
     "src/features/conversations/questionStepLogic.ts",
     "src/features/conversations/sentPhotos.ts",
     "src/features/conversations/webLinks.ts",
+    "src/features/conversations/pictureZoom.ts",
     "src/features/conversations/requestDrafts.ts",
     "src/features/conversations/chatFiles.ts",
     "src/features/diff/unifiedDiff.ts",

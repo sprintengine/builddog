@@ -788,7 +788,9 @@ phone's cache and drawn from there, so scrolling back never reads it again and
 no picture is held in memory as text. A picture Codex generated shows under its step
 without opening it, captioned with its prompt; an image an agent read shows when
 its step is opened. Only finished steps are fetched. Tapping a picture opens it
-full screen. A picture the desktop no longer has, or one too large to send,
+full screen, where a pinch looks closer; on Android a double tap does too, and
+one finger moves the picture (`ZoomablePicture.tsx`, `pictureZoom.ts`; the
+iPhone's own scroll view does the zooming there). A picture the desktop no longer has, or one too large to send,
 leaves one quiet line saying so, and is not asked for again. A desktop that
 does not advertise the capability shows no pictures and no placeholders.
 
