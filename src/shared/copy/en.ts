@@ -689,7 +689,7 @@ export const en = {
         helpers: 'BuildDog’s helpers',
         agents: 'Agents',
         agentTools: 'Tools that agents run',
-        terminals: 'Terminals',
+        terminals: 'Terminals and command shells',
         git: 'Git',
         otherPrograms: 'Other programs that chats run',
       },
@@ -10947,6 +10947,7 @@ export const en = {
         needsYouBody: 'A chat that has a question for you, or wants to run something, shows here.',
         canWaitBody: 'A chat that finishes while you’re away shows here.',
         fromMachines: (count: number) => `From ${count} machines`,
+        onlyWhileOpen: 'BuildDog can’t alert you while it’s closed. Open it to see what’s waiting.',
         nothingIsWaitingOnYou: 'Nothing is waiting on you',
         nothingNewSinceYouLast: 'Nothing new since you last looked',
       },
@@ -19898,7 +19899,8 @@ export const en = {
           },
           // src/renderer/src/components/workspace/globalSurface/extensions/catalogue/sourceStatus.ts
           sourceStatus: {
-            pluginsNotRead: (unread: unknown, total: unknown) => `${unread} of ${total} plugins couldn't be read`,
+            pluginsNotRead: (unread: number) =>
+              unread === 1 ? "1 plugin couldn't be read" : `${unread} plugins couldn't be read`,
             pluginsReadSoFar: (read: unknown, total: unknown) => `${read} of ${total} plugins read so far`,
             bundledCopy: 'Showing the copy bundled with this app',
             bundledCopyWhy: "The repository couldn't be read, so this list may be out of date.",

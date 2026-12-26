@@ -1296,7 +1296,7 @@ function WorktreeTableRow({
             )}
           </div>
           <div
-            className="mt-0.5 truncate text-meta text-[color:var(--text-subtle)]"
+            className={`mt-0.5 text-meta text-[color:var(--text-subtle)] ${install ? 'truncate' : 'line-clamp-2'}`}
             title={install ? (install.lastLine ?? undefined) : where}
           >
             {install ? WORDS.installingDependencies(install.lastLine ?? install.command) : where}

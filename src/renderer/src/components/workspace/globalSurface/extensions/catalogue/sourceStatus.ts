@@ -127,7 +127,7 @@ function scanShortfall(input: SourceStatusInput & { tokenConfigured: boolean }):
       ? words.bundledCopy
       : onlyWaiting
         ? words.pluginsReadSoFar(linked.read, linked.total)
-        : words.pluginsNotRead(unread, linked.total)
+        : words.pluginsNotRead(unread)
 
   // The token is the better fix when it is what stands in the way; otherwise
   // Sync, whenever Sync can change the answer now. A spent rate limit and a

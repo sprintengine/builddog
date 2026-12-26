@@ -57,7 +57,7 @@ test('the reported sync folds into one summary, with each cause behind it', () =
     input({ outcome: SYNCED, scan: scanOf({ read: 196, offline: 50, unreadable: 10, partial: 4 }) }),
   )
   assert.equal(status?.outcome, SYNCED, 'the outcome keeps its neutral tone')
-  assert.equal(status?.shortfall?.summary, "64 of 260 plugins couldn't be read")
+  assert.equal(status?.shortfall?.summary, "64 plugins couldn't be read")
   assert.deepEqual(status?.shortfall?.details, [
     "50 weren't read because GitHub stopped responding.",
     "4 are missing some files, so they can't be installed yet. Trying again usually fixes this.",
@@ -122,7 +122,7 @@ test('on the API path with no git, git is the advice and no setting is offered',
 
 test('a spent rate limit offers no button that cannot help this minute', () => {
   const withToken = sourceStatus(input({ transport: 'api', scan: scanOf({ read: 1, rateLimited: 10 }) }))
-  assert.equal(withToken?.shortfall?.summary, "10 of 11 plugins couldn't be read")
+  assert.equal(withToken?.shortfall?.summary, "10 plugins couldn't be read")
   assert.equal(
     withToken?.shortfall?.details[0],
     "10 weren't read because GitHub's rate limit ran out. Sync again once it resets.",

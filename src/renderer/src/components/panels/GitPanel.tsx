@@ -12,7 +12,7 @@ import React, {
 import { chordLabel } from '../../commands/chordLabel'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useGitStatus } from '../../hooks/useGitStatus'
-import { getGitScopeStatusAppearance, getGitStatusAppearance } from '../../utils/gitStatusAppearance'
+import { getGitScopeStatusAppearance } from '../../utils/gitStatusAppearance'
 import { focusOrAddGitConflictTab, focusOrAddTerminalTab } from '../../utils/modelRegistry'
 import { isImageFile } from '../../utils/files'
 import { openFileSurface } from '../../utils/openFileSurface'
@@ -3068,15 +3068,12 @@ function ConflictGroup({
       </div>
       <div className="space-y-1">
         {entries.map((entry) => {
-          const appearance = getGitStatusAppearance(entry.status)
           const pathParts = splitGitPath(entry.relativePath)
           // Same anatomy as the change rows below: file-type glyph leading,
           // name first, directory after in muted ink.
           const title = (
-            <span className="flex min-w-0 items-baseline gap-2 font-mono">
-              <span className={`min-w-0 max-w-full shrink-0 truncate font-semibold ${appearance.textClass}`}>
-                {pathParts.filename}
-              </span>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="min-w-0 max-w-full shrink-0 truncate">{pathParts.filename}</span>
               {pathParts.directory ? (
                 <span className="min-w-0 shrink truncate text-micro font-normal text-[color:var(--text-muted)]">
                   {pathParts.directory}
@@ -3095,22 +3092,20 @@ function ConflictGroup({
                     />
                   }
                   title={title}
-                  trailing={<span className="font-mono text-micro font-semibold opacity-80">!</span>}
                   onSelect={() => void onOpenFile(entry)}
                   ariaLabel={appCopy.panels.gitPanel.openConflicted(entry.relativePath)}
                 />
               </div>
               <Tooltip content={appCopy.panels.gitPanel.resolve(entry.relativePath)}>
-                <GhostButton
+                <OutlineButton
                   size="xs"
                   onClick={() => onResolve(entry)}
                   disabled={Boolean(busy)}
-                  tone="danger"
                   className="shrink-0"
                   aria-label={appCopy.panels.gitPanel.resolve(entry.relativePath)}
                 >
                   {appCopy.panels.gitPanel.resolve2}
-                </GhostButton>
+                </OutlineButton>
               </Tooltip>
             </div>
           )

@@ -3,6 +3,7 @@ import React from 'react'
 import {
   ChipButton,
   ContextMenu,
+  MENU_GROUP_LABEL_CLASS,
   MENU_LIST_CLASS,
   MenuItem,
   MenuOption,
@@ -242,6 +243,7 @@ export function LayoutTemplateChip(): React.JSX.Element | null {
           )
         }}
       >
+        <div className={`${MENU_GROUP_LABEL_CLASS} pb-0.5 pt-1.5`}>{words.layoutThatNewChatsOpenWith}</div>
         <LayoutTemplateOptions close={() => closeRef.current?.()} openActions={actions.open} />
       </Popover>
       {actions.menu}

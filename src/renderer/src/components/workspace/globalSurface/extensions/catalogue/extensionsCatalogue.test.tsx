@@ -734,7 +734,7 @@ test('extensionsCatalogue', async () => {
         'every linked plugin is listed, read or not',
       )
       assert.ok(
-        text().includes("2 of 4 plugins couldn't be read"),
+        text().includes("2 plugins couldn't be read"),
         'one status line states the shortfall rather than the tab reading as a complete listing',
       )
       const toggle = container.querySelector('p[role="status"] button[aria-expanded]') as HTMLButtonElement | null
