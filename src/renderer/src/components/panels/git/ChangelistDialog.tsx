@@ -96,6 +96,9 @@ export function ChangelistDialog({
         onClose={busy ? undefined : onCancel}
       />
       <ModalBody className="flex flex-col gap-3">
+        {mode === 'new' ? (
+          <p className="text-meta text-[color:var(--text-muted)]">{copy.panels.git.changelistDialog.aChangelistIs}</p>
+        ) : null}
         <Field label={copy.panels.git.changelistDialog.name} htmlFor={nameId} required>
           <Input
             id={nameId}

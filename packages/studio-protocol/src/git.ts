@@ -134,7 +134,8 @@ export type StudioGitMethodMap = {
    * files, which it is let finish.
    */
   'git.stopAction': Write<Repo & { actionId: string }, { stopping: boolean }>
-  'git.switchBranch': Write<Repo & { branch: string }, GitCommandResult>
+  /** `create`: the branch is new, and starts from what is checked out; uncommitted work comes along. */
+  'git.switchBranch': Write<Repo & { branch: string; create?: boolean }, GitCommandResult>
   'git.mergeRef': Write<Repo & { ref: string }, GitCommandResult>
   'git.rebase': Write<Repo & { onto: string }, GitCommandResult>
   'git.cherryPick': Write<Repo & { commit: string }, GitCommandResult>
@@ -408,7 +409,12 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'git.fetch': { ...owners(USES_REMOTE), params: commanded(stoppable) },
   'git.pullWithStash': { ...owners(USES_REMOTE), params: commanded(stoppable) },
   'git.stopAction': { ...owners(USES_REMOTE), params: commanded(shaped({ repoRoot: REPO, actionId: ACTION })) },
-  'git.switchBranch': { ...owners(MOVES_WORK), params: commanded(shaped({ repoRoot: REPO, branch: BRANCH })) },
+  'git.switchBranch': {
+    ...owners(MOVES_WORK),
+    params: commanded(
+      shaped({ repoRoot: REPO, branch: BRANCH, create: [boolean, '"create" is true or false.', 'optional'] }),
+    ),
+  },
   'git.mergeRef': {
     ...owners(MOVES_WORK),
     params: commanded(shaped({ repoRoot: REPO, ref: [gitRef, '"ref" is a ref.'] })),

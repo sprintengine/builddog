@@ -105,7 +105,7 @@ export type GitApi = {
   stopGitAction(repoRoot: string, actionId: string): Promise<boolean>
   /** The chats working in this checkout now, asked of the machine that has it. */
   getGitWorkingChats(repoRoot: string): Promise<GitWorkingChat[]>
-  switchGitBranch(repoRoot: string, branchName: string): Promise<GitCommandResult>
+  switchGitBranch(repoRoot: string, branchName: string, create?: boolean): Promise<GitCommandResult>
   mergeGitRef(repoRoot: string, ref: string): Promise<GitCommandResult>
   rebaseGitBranch(repoRoot: string, ontoRef: string): Promise<GitCommandResult>
   cherryPickGitCommit(repoRoot: string, commitHash: string): Promise<GitCommandResult>
@@ -261,7 +261,8 @@ export const gitApi: GitApi = {
     act('git.pullWithStash', { repoRoot, ...(actionId ? { actionId } : {}) }),
   stopGitAction: async (repoRoot, actionId) => (await act('git.stopAction', { repoRoot, actionId })).stopping,
   getGitWorkingChats: async (repoRoot) => (await call('git.workingChats', { repoRoot })).chats,
-  switchGitBranch: (repoRoot, branch) => act('git.switchBranch', { repoRoot, branch }),
+  switchGitBranch: (repoRoot, branch, create) =>
+    act('git.switchBranch', { repoRoot, branch, ...(create ? { create } : {}) }),
   mergeGitRef: (repoRoot, ref) => act('git.mergeRef', { repoRoot, ref }),
   rebaseGitBranch: (repoRoot, onto) => act('git.rebase', { repoRoot, onto }),
   cherryPickGitCommit: (repoRoot, commit) => act('git.cherryPick', { repoRoot, commit }),

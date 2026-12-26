@@ -286,6 +286,7 @@ function farMethods(
         branch: 'agent/remote-pr',
         headSha: 'abc1234def',
         uncommittedChanges: 2,
+        commits: 3,
         base: 'main',
         forge: 'github',
       },
@@ -3579,7 +3580,7 @@ test.each(['wsl:Ubuntu', 'ssh:box1', 'relay:connection.env-1'])(
         Array.from(chat.document.querySelectorAll('button')).find((item) => item.textContent?.trim() === words)
       await chat.act(async () => button('Create PR')!.click())
       await chat.act(async () => button('Create')!.click())
-      expect(chat.host.querySelector('[data-create-pull-request-error]')?.textContent).toContain(
+      expect(document.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain(
         'On mac-mini: To get started with GitHub CLI, please run:  gh auth login',
       )
     } finally {

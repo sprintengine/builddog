@@ -181,3 +181,14 @@ test('branchSteps', async () => {
   }
   console.log('branchSteps.test.ts: ok')
 })
+
+test('a commit picked out of the history is shown even when the branch does not count it as its own', () => {
+  const snapshot = { branch: 'main', baseOid: null, scope: 'folder', steps: [], hasUncommitted: true } as const
+  const asked = { kind: 'commit', hash: 'c0ffee1234', subject: 'Fix the parser' } as const
+  const entries = stripEntriesFrom({ ...snapshot, steps: [] }, asked)
+  assert.deepEqual(entries.at(-1), { label: 'Fix the parser', hint: 'c0ffee1', selection: asked })
+  assert.deepEqual(selectedEntry(entries, { kind: 'commit', hash: asked.hash }).selection, asked)
+  // One that a rebase took off the branch still falls back.
+  const gone = { kind: 'commit', hash: 'dead0001' } as const
+  assert.equal(selectedEntry(stripEntriesFrom({ ...snapshot, steps: [] }, gone), gone).selection.kind, 'uncommitted')
+})

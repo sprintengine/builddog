@@ -148,11 +148,14 @@ export function useBranchSteps(
   // Until the strip has been read there is nothing to resolve against, and the
   // step that was asked for is read as it is: the diff opens on what is not
   // committed yet without reading the whole branch first.
+  const asked = requested?.selection
   const resolved = useMemo(() => {
     if (!enabled) return SPAN
     if (!snapshot) return branchSelection
-    return selectedEntry(stripEntriesFrom(snapshot), branchSelection).selection
-  }, [enabled, snapshot, branchSelection])
+    return selectedEntry(stripEntriesFrom(snapshot, asked), branchSelection).selection
+    // `asked` is a fresh object each render, and moves with its key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, snapshot, branchSelection, requested?.key])
 
   useEffect(() => {
     if (!enabled || !repoRoot) {

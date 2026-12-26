@@ -114,7 +114,7 @@ export default [
       await ui.openChat('reply')
       await ui.command('diagnostics.open')
       const window = await ui.openWindow(() => ui.click('Open diagnostics in a separate window'))
-      await window.getByText('Performance Diagnostics').waitFor()
+      await window.getByText('Performance diagnostics').waitFor()
       return window
     },
     after: closeOtherWindows,

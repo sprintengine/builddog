@@ -335,3 +335,38 @@ test('picking an agent asks for its figures alone, and the other agents stay on 
   await act(async () => select()!.click())
   expect(options().map((entry) => entry.textContent)).toContain('Claude Code')
 })
+
+test('an empty period offers the longest one, and the filters leave Limits without moving the row', async () => {
+  answer = {
+    ok: true,
+    report: {
+      ...REPORT,
+      totals: { ...REPORT.totals, tokens: tokens(0, 0), costUsd: 0, sessions: 0 },
+      agents: [],
+      models: [],
+      points: [],
+    },
+  }
+  const view = await mount()
+  const press = async (label: string) => {
+    const button = [...view.querySelectorAll('button')].find((each) => each.textContent === label)!
+    await act(async () => button.click())
+  }
+  // The range outlives the dashboard, so start from a shorter one.
+  const pick = async (label: string) => {
+    const radio = [...view.querySelectorAll<HTMLElement>('[role="radio"]')].find((each) => each.textContent === label)!
+    await act(async () => radio.click())
+  }
+  await pick('7 days')
+  await press('Show 90 days')
+  expect(requests.at(-1)!.to - requests.at(-1)!.from).toBeGreaterThan(80 * 86_400_000)
+  expect(view.textContent).toContain('No usage in this period')
+  expect(view.textContent).not.toContain('Show 90 days')
+
+  const period = view.querySelector('[role="radiogroup"][aria-label="Period"]')!
+  expect(period.closest('[inert]')).toBeNull()
+  await pick('Limits')
+  expect(period.closest('[inert]')).not.toBeNull()
+  await pick('Cost')
+  await pick('30 days')
+})

@@ -134,7 +134,7 @@ test('the working tree lists the staged files and then the unstaged ones, withou
   ])
   expect(source!.root).toBe(ROOT)
   expect(source!.revision).toBe(3)
-  expect(source!.sides(source!.files[0]!)).toEqual({ base: 'New file', current: 'Staged version' })
+  expect(source!.sides(source!.files[0]!)).toEqual({ base: 'New file', current: 'Ticked for the commit' })
   // This computer's checkout offers everything but the scopes, which the window does not ask for.
   expect(source!.scopes).toBeUndefined()
   expect(source!.changelists).toBeUndefined()

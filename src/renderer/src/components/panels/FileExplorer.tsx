@@ -87,7 +87,8 @@ import { filesApi } from '../../studio/files'
 import { plainPathOf } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
-import { RetryButton, LoadingLine } from '../ui'
+import { GhostButton, RetryButton, LoadingLine } from '../ui'
+import { plainError } from '../../utils/plainError'
 
 const EMPTY_EXPANDED_PATHS: string[] = []
 const EMPTY_TREE_ROWS: TreeRow[] = []
@@ -333,6 +334,16 @@ function remapExpandedPaths(
   )
 }
 
+/** The ending most files here have, so that a new one is offered the likely one. */
+function usualExtension(entries: readonly { name: string; isDir: boolean }[]): string {
+  const counts = new Map<string, number>()
+  for (const { name, isDir } of entries) {
+    const dot = name.lastIndexOf('.')
+    if (!isDir && dot > 0) counts.set(name.slice(dot), (counts.get(name.slice(dot)) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '.txt'
+}
+
 function expandedPathRecordFromList(paths: string[], rootPath: string): Record<string, boolean> {
   const candidatePaths = new Set(paths.filter((path) => isPathOrChild(path, rootPath)))
   return Object.fromEntries(
@@ -462,6 +473,8 @@ export interface FileExplorerTreeProps {
   variant?: 'rooted' | 'banded'
   ariaLabel?: string
   query?: string
+  /** Empties the search field, offered where a search found nothing. */
+  onClearSearch?: () => void
   refreshToken?: number
   revealPath?: string | null
   revealToken?: number
@@ -518,6 +531,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     variant = 'rooted',
     ariaLabel,
     query = '',
+    onClearSearch,
     refreshToken = 0,
     revealPath = null,
     revealToken = 0,
@@ -971,9 +985,13 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   }
 
   const createEntry = async (targetDir: string, kind: 'file' | 'dir') => {
-    const defaultName = kind === 'file' ? 'untitled.ts' : 'new-folder'
+    const siblings = targetDir === rootPath ? tree.rootEntries : tree.childrenByPath[targetDir]
+    const defaultName = kind === 'file' ? `untitled${usualExtension(siblings ?? [])}` : 'new-folder'
     const rawName = await dialog.prompt({
       title: kind === 'file' ? appCopy.panels.fileExplorer.newFile : appCopy.panels.fileExplorer.newFolder,
+      body: appCopy.panels.fileExplorer.goesInto(
+        targetDir === rootPath ? rootName : targetDir.slice(rootPath.length + 1),
+      ),
       inputLabel: kind === 'file' ? appCopy.panels.fileExplorer.fileName : appCopy.panels.fileExplorer.folderName,
       initialValue: defaultName,
       confirmLabel: appCopy.panels.fileExplorer.create,
@@ -2034,11 +2052,16 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   // disabled ink that reads the same whichever of the three it is. A root that
   // could not be read at all is the kit's notice.
   if (!isPathsSource && tree.rootError && !tree.rootEntries) {
+    const failure = plainError(tree.rootError)
     return (
       <div className="px-2 py-2">
-        <InlineNotice tone="error" action={<RetryButton onClick={() => void refreshTree('manual')} />}>
-          {appCopy.panels.fileExplorer.thisFolderCouldNotBe}
-        </InlineNotice>
+        <InlineNotice
+          tone="error"
+          title={appCopy.panels.fileExplorer.thisFolderCouldNotBe}
+          hint={failure.text}
+          {...(failure.detail ? { detail: failure.detail } : {})}
+          action={<RetryButton onClick={() => void refreshTree('manual')} />}
+        />
       </div>
     )
   }
@@ -2052,7 +2075,19 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   }
 
   if (isSearching && activeRows.length === 0) {
-    return <EmptyState density="list" title={appCopy.panels.fileExplorer.noMatchingFiles} />
+    return (
+      <EmptyState
+        density="list"
+        title={appCopy.panels.fileExplorer.noFilesMatch(query.trim())}
+        action={
+          onClearSearch ? (
+            <GhostButton size="sm" onClick={onClearSearch}>
+              {appCopy.panels.fileExplorer.clearSearch}
+            </GhostButton>
+          ) : undefined
+        }
+      />
+    )
   }
 
   const banded = variant === 'banded'
@@ -2650,6 +2685,7 @@ export default function FileExplorer({ workspaceId }: Props) {
             persistence="workspace"
             rootPath={folderReadyPath}
             query={query}
+            onClearSearch={() => setQuery('')}
             refreshToken={refreshToken}
             revealPath={externalRevealPath ?? (canRevealActiveFile ? activeFilePath : null)}
             revealToken={revealToken}

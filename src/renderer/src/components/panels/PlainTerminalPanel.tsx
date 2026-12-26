@@ -25,6 +25,8 @@ import {
 import { createXtermOutputQueue, createXtermReplayGate } from '../../utils/xtermOutputQueue'
 import { createTerminalAckReporter } from '../../utils/terminalOutputAck'
 import { registerTerminalInstance, unregisterTerminalInstance } from '../../utils/diagnostics/terminalInstanceRegistry'
+import { InlineNotice, OutlineButton, RetryButton } from '../ui'
+import { plainError, type PlainError } from '../../utils/plainError'
 import { TerminalReplaySkeleton } from '../ui/TerminalReplaySkeleton'
 import { bindTerminalClipboardHandlers } from '../../utils/terminalClipboard'
 import { createTerminalFitScheduler } from '../../utils/terminalFitScheduler'
@@ -45,6 +47,8 @@ interface Props {
   cwdOverride?: string | null
   killOnUnmount?: boolean
   shouldKillOnUnmount?: (sessionId: string) => boolean
+  /** The shell runs one line and ends with it, so its end offers no new shell. */
+  runsOneCommand?: boolean
   /** The text size in pixels, for a small terminal (the terminal popover). Absent, the panes' own. */
   fontSize?: number
 }
@@ -55,6 +59,7 @@ function PlainTerminalPanelOnItsMachine({
   cwdOverride = null,
   killOnUnmount = false,
   shouldKillOnUnmount,
+  runsOneCommand = false,
   fontSize,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -67,6 +72,13 @@ function PlainTerminalPanelOnItsMachine({
   const find = useTerminalFind({ workspaceId, containerRef, terminalRef: studioTerminalRef })
   // Scrolled up away from the newest output, so "Jump to latest" is offered.
   const [scrolledAway, setScrolledAway] = useState(false)
+  // The shell is not running: it never started, or it ended. Said under the
+  // terminal with the way to start one again, over whatever it printed.
+  const [stopped, setStopped] = useState<StoppedShell | null>(null)
+  // Counts the presses of Start again; a new one builds the terminal afresh.
+  const [attempt, setAttempt] = useState(0)
+  // The press closed the old shell already, so the rebuild does not close the new one, which has its name.
+  const restarting = useRef(false)
   // Set by the mount effect, which owns the terminal and its focus path.
   const jumpToLatestRef = useRef<(() => void) | null>(null)
   const {
@@ -354,6 +366,7 @@ function PlainTerminalPanelOnItsMachine({
 
     const disposeExit = terminals.onTerminalExit(sessionId, (code) => {
       term.write(terminalExitLine(code, appCopy.panels.plainTerminalPanel.terminalExitedBanner(code)))
+      setStopped((current) => current ?? { kind: 'ended', code })
       if (code !== 0 && !reportedTerminalFailure) {
         reportedTerminalFailure = true
         publishDiagnosticSync({
@@ -370,7 +383,7 @@ function PlainTerminalPanelOnItsMachine({
     })
 
     const disposeError = terminals.onTerminalError(sessionId, (message) => {
-      term.write(`\r\n\x1b[31m${message}\x1b[0m\r\n`)
+      setStopped({ kind: 'failed', error: plainError(message) })
       reportedTerminalFailure = true
       publishDiagnosticSync({
         level: 'error',
@@ -484,7 +497,7 @@ function PlainTerminalPanelOnItsMachine({
             // Said in the pane too: a shell refused (another machine that
             // does not take this device as its owner's) must not look like
             // one that is only slow to print.
-            term.write(`\r\n\x1b[31m${spawnResult.message}\x1b[0m\r\n`)
+            setStopped({ kind: 'failed', error: plainError(spawnResult.message) })
             if (!reportedTerminalFailure) {
               reportedTerminalFailure = true
               publishDiagnosticSync({
@@ -504,6 +517,8 @@ function PlainTerminalPanelOnItsMachine({
           })
           .catch((error) => {
             replayGate.finishReplayWait()
+            if (disposed) return
+            setStopped({ kind: 'failed', error: plainError(error) })
             if (reportedTerminalFailure) return
             reportedTerminalFailure = true
             publishDiagnosticSync({
@@ -556,7 +571,9 @@ function PlainTerminalPanelOnItsMachine({
       // Last: it unbinds the theme and disposes the terminal itself, so nothing
       // above may still be reading `term`.
       studioTerminal.dispose()
-      if (killOnUnmount || shouldKillOnUnmount?.(sessionId)) {
+      if (restarting.current) {
+        restarting.current = false
+      } else if (killOnUnmount || shouldKillOnUnmount?.(sessionId)) {
         void terminals.closeTerminal(sessionId).catch(() => {})
       } else {
         logPerfEvent('PlainTerminalPanel', 'terminal-detached-from-renderer', {
@@ -569,6 +586,7 @@ function PlainTerminalPanelOnItsMachine({
       }
     }
   }, [
+    attempt,
     cwdOverride,
     folderReadyPath,
     folderThere,
@@ -589,34 +607,78 @@ function PlainTerminalPanelOnItsMachine({
   const folderBlocked = Boolean(!cwdOverride && savedFolderPath && !folderReadyPath)
 
   return (
-    <div className="relative h-full bg-[color:var(--terminal-bg)]">
-      <div
-        ref={containerRef}
-        tabIndex={0}
-        {...dropHandlers}
-        className="terminal-pane absolute inset-0 cursor-text overflow-hidden p-2"
-        // Marks this as a terminal surface, so a ⌘F pressed anywhere in it —
-        // including in the find bar — activates the `terminal` command scope.
-        {...{ [TERMINAL_SURFACE_ATTRIBUTE]: '' }}
-      >
-        <TerminalMount ref={terminalMountRef} />
-        <TerminalFindBar find={find} />
-        <TerminalJumpToLatest visible={scrolledAway} onJump={() => jumpToLatestRef.current?.()} />
-        {/* No replay skeleton on terminals (see TerminalView): xterm renders
+    <div className="flex h-full flex-col bg-[color:var(--terminal-bg)]">
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={containerRef}
+          tabIndex={0}
+          {...dropHandlers}
+          className="terminal-pane absolute inset-0 cursor-text overflow-hidden p-2"
+          // Marks this as a terminal surface, so a ⌘F pressed anywhere in it —
+          // including in the find bar — activates the `terminal` command scope.
+          {...{ [TERMINAL_SURFACE_ATTRIBUTE]: '' }}
+        >
+          <TerminalMount ref={terminalMountRef} />
+          <TerminalFindBar find={find} />
+          <TerminalJumpToLatest visible={scrolledAway} onJump={() => jumpToLatestRef.current?.()} />
+          {/* No replay skeleton on terminals (see TerminalView): xterm renders
             its own content; keep the skeleton only for the folder check. */}
-        {folderBlocked && checkingFolder ? <TerminalReplaySkeleton /> : null}
-        {overlays}
-        {server && folderThere.unreadable ? (
-          <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
-            {appCopy.panels.plainTerminalPanel.folderNotListedThere(server.target.name)}
-          </div>
-        ) : null}
-        {folderBlocked && folderMissing ? (
-          <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
-            {folderStatusMessage ?? appCopy.panels.plainTerminalPanel.savedWorkspaceFolderIsMissing}
-          </div>
-        ) : null}
+          {folderBlocked && checkingFolder ? <TerminalReplaySkeleton /> : null}
+          {overlays}
+          {server && folderThere.unreadable ? (
+            <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
+              {appCopy.panels.plainTerminalPanel.folderNotListedThere(server.target.name)}
+            </div>
+          ) : null}
+          {folderBlocked && folderMissing ? (
+            <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-meta text-[color:var(--text-muted)]">
+              {folderStatusMessage ?? appCopy.panels.plainTerminalPanel.savedWorkspaceFolderIsMissing}
+            </div>
+          ) : null}
+        </div>
       </div>
+      {stopped && (stopped.kind === 'failed' || !runsOneCommand) ? (
+        <StoppedShellNotice
+          stopped={stopped}
+          onStartAgain={() => {
+            // Opening a shell that ended shows what it printed, so it is closed first.
+            void terminals
+              .closeTerminal(sessionIdRef.current)
+              .catch(() => {})
+              .then(() => {
+                restarting.current = true
+                setStopped(null)
+                setAttempt((count) => count + 1)
+              })
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+type StoppedShell = { kind: 'ended'; code: number } | { kind: 'failed'; error: PlainError }
+
+function StoppedShellNotice({ stopped, onStartAgain }: { stopped: StoppedShell; onStartAgain: () => void }) {
+  const words = appCopy.panels.plainTerminalPanel
+  if (stopped.kind === 'failed')
+    return (
+      <div className="shrink-0 p-2">
+        <InlineNotice
+          tone="error"
+          title={words.couldNotStart}
+          hint={stopped.error.text}
+          {...(stopped.error.detail ? { detail: stopped.error.detail } : {})}
+          action={<RetryButton onClick={onStartAgain} />}
+        />
+      </div>
+    )
+  return (
+    <div role="status" className="flex shrink-0 items-center gap-2 px-3 py-2 text-meta text-[color:var(--text-muted)]">
+      <span className="min-w-0 flex-1">{words.ended}</span>
+      <OutlineButton size="sm" onClick={onStartAgain}>
+        {words.startAgain}
+      </OutlineButton>
     </div>
   )
 }

@@ -5,7 +5,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
-import { fetchGitRemotes, pullGitBranchWithStash, pushGitBranch, type GitActionStop } from './git-branch-actions'
+import {
+  commitGitChanges,
+  fetchGitRemotes,
+  pullGitBranchWithStash,
+  pushGitBranch,
+  type GitActionStop,
+} from './git-branch-actions'
 import { explainRemoteFailure } from './git-remote-failure'
 import { copy } from '../shared/copy'
 
@@ -154,6 +160,7 @@ test('a push that the remote or a check refuses says why and what to do', async 
   commit(ours, 'mine.txt', 'mine\n')
   const behind = await pushGitBranch(ours)
   assert.ok(behind.message?.startsWith(words.remoteHasNewerCommits), behind.message ?? '')
+  assert.equal(behind.failureStep, 'pull', 'so that a window can offer it')
 
   assert.equal((await pullGitBranchWithStash(ours)).ok, true)
   hook(ours, 'pre-push', 'echo the tests fail >&2; exit 1')
@@ -183,4 +190,15 @@ test('what a server says is put in plain words', () => {
     words.branchIsProtected,
   )
   assert.equal(said('fatal: something new'), 'fatal: something new')
+})
+
+test('a commit that is refused says why, with git’s own words under it', async () => {
+  const { ours } = clones()
+  const words = copy.main.gitCommitFailure
+  assert.ok((await commitGitChanges(ours, 'empty')).message?.startsWith(words.nothing))
+  writeFileSync(join(ours, 'file.txt'), 'mine\n')
+  git(ours, 'add', 'file.txt')
+  hook(ours, 'pre-commit', 'echo "2 problems in file.txt" >&2; exit 1')
+  const refused = await commitGitChanges(ours, 'mine')
+  assert.equal(refused.message, `${words.checkRefused}\n\n2 problems in file.txt`)
 })

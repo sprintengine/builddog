@@ -32,6 +32,17 @@ export type BrowserErrorCopy = {
   code: string
 }
 
+/** The port of an address on this machine, where a refusal means that no server is running. */
+function localPortOf(url: string): string | null {
+  try {
+    const { hostname, port, protocol } = new URL(url)
+    if (!/^(?:localhost|.+\.localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])$/u.test(hostname)) return null
+    return port || (protocol === 'https:' ? '443' : '80')
+  } catch {
+    return null
+  }
+}
+
 export function describeBrowserError(error: BrowserLoadError): BrowserErrorCopy {
   let host = ''
   try {
@@ -41,6 +52,10 @@ export function describeBrowserError(error: BrowserLoadError): BrowserErrorCopy 
   }
   const code = error.description || `ERR_${error.code}`
   const friendly = FRIENDLY[code]
+  const localPort = code === 'ERR_CONNECTION_REFUSED' ? localPortOf(error.url) : null
+  if (localPort) {
+    return { heading: words.nothingIsRunningThere(localPort), line: words.startYourServer, code }
+  }
   if (code.startsWith('RENDERER_')) {
     return {
       heading: words.thePageStoppedResponding,

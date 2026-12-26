@@ -398,6 +398,8 @@ type ButtonVariant = 'primary' | 'ghost' | 'danger'
 
 type ModalButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant
+  /** The action it names is running: the kit's working state, still focusable. */
+  busy?: boolean
 }
 
 // A NAME for the footer's three roles, not a fourth button. Every variant is

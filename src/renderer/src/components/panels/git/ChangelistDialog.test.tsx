@@ -44,7 +44,7 @@ test('ChangelistDialog', async () => {
     assert.equal(owning.length, 1, 'the kit Checkbox IS the label — a second one around it nests two')
     assert.equal(
       owning[0].textContent?.trim(),
-      'Make this the active changelist',
+      'Put new changes in this list',
       'and the words are the label’s own, not a sibling the input never knew about',
     )
     assert.equal(checkbox!.getAttribute('aria-label'), null, 'no second accessible name: the visible label is the name')

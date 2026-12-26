@@ -154,7 +154,7 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
     'git.pullWithStash': ({ repoRoot, actionId }) =>
       remoteActions.run(actionId, (stop) => pullGitBranchWithStash(repoRoot, stop)),
     'git.stopAction': async ({ actionId }) => ({ stopping: remoteActions.stop(actionId) }),
-    'git.switchBranch': ({ repoRoot, branch }) => switchGitBranch(repoRoot, branch),
+    'git.switchBranch': ({ repoRoot, branch, create }) => switchGitBranch(repoRoot, branch, create),
     'git.mergeRef': ({ repoRoot, ref }) => mergeGitRef(repoRoot, ref),
     'git.rebase': ({ repoRoot, onto }) => rebaseGitBranch(repoRoot, onto),
     'git.cherryPick': ({ repoRoot, commit }) => cherryPickGitCommit(repoRoot, commit),

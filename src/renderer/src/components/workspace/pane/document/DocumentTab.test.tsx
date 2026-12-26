@@ -45,11 +45,11 @@ async function render(active: boolean): Promise<HTMLElement> {
   return host
 }
 
-test('the document renders as markdown under its title and path', async () => {
+test('the document renders as markdown under its title and file name', async () => {
   files.set(PATH, '# Ship the pane\n\n## Context\n\n- **One** step')
   const view = await render(true)
   expect(view.textContent).toContain('Ship the pane')
-  expect(view.textContent).toContain(PATH)
+  expect(view.textContent).toContain('quiet-otter.md')
   // The header's title is a heading of its own; the document's follow it.
   expect([...view.querySelectorAll('h2')].map((node) => node.textContent)).toContain('Context')
   expect(view.querySelector('li strong')?.textContent).toBe('One')

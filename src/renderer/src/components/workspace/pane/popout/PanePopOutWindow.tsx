@@ -360,7 +360,9 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
               }}
               onItemContextMenu={(tabId, event) => {
                 event.preventDefault()
-                setTabMenu({ x: event.clientX, y: event.clientY, tabId })
+                // Under its tab, not over it. A key opens it with no pointer to go by.
+                const box = event.currentTarget.getBoundingClientRect()
+                setTabMenu({ x: event.clientX || box.left, y: box.bottom + 4, tabId })
               }}
               borderless
             />
@@ -415,15 +417,17 @@ export default function PanePopOutWindow({ popOutId, workspaceId }: Props) {
           <MenuItem onClick={() => closeTab(tabMenu.tabId)}>
             {appCopy.workspace.pane.popout.panePopOutWindow.close}
           </MenuItem>
-          <MenuItem disabled={tabs.length <= 1} onClick={() => closeTabsWhere((tab) => tab.id !== tabMenu.tabId)}>
-            {appCopy.workspace.pane.popout.panePopOutWindow.closeOthers}
-          </MenuItem>
-          <MenuItem
-            disabled={menuTabIndex === -1 || menuTabIndex >= tabs.length - 1}
-            onClick={() => closeTabsWhere((_tab, index) => index > menuTabIndex)}
-          >
-            {appCopy.workspace.pane.popout.panePopOutWindow.closeToTheRight}
-          </MenuItem>
+          {/* Only what there are other tabs for. */}
+          {tabs.length > 1 ? (
+            <MenuItem onClick={() => closeTabsWhere((tab) => tab.id !== tabMenu.tabId)}>
+              {appCopy.workspace.pane.popout.panePopOutWindow.closeOthers}
+            </MenuItem>
+          ) : null}
+          {menuTabIndex !== -1 && menuTabIndex < tabs.length - 1 ? (
+            <MenuItem onClick={() => closeTabsWhere((_tab, index) => index > menuTabIndex)}>
+              {appCopy.workspace.pane.popout.panePopOutWindow.closeToTheRight}
+            </MenuItem>
+          ) : null}
           {/* The tab goes home and shows in the pane; the window keeps the
               rest, and closes itself when that was its last. A Diff tab is
               shown in a window and nowhere else (diffShowsInWindow). */}

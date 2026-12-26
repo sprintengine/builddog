@@ -16,18 +16,37 @@ const stops: string[] = []
 let pulls = 0
 const STASH = { ref: 'stash@{0}', hash: 'abc', index: 0, branch: 'main', message: 'Half of the parser', createdAt: 1 }
 const droppedStashes: string[] = []
+const commits: string[] = []
+let statusReads = 0
+let files: Record<string, unknown> = {}
+const synced = {
+  current: 'main',
+  ahead: 1,
+  behind: 0,
+  unpublished: false,
+  branches: [{ name: 'main', current: true, upstream: 'origin/main' as string | null }],
+}
+let branches = synced
+const changed = (staged: boolean) => ({
+  [`${REPO}/a.ts`]: {
+    path: `${REPO}/a.ts`,
+    relativePath: 'a.ts',
+    status: 'modified',
+    staged,
+    unstaged: !staged,
+  },
+})
 const answers: Record<string, unknown> = {
   platform: 'linux',
   getGitRepoRoot: async (path: string) => path,
-  getGitStatus: async (repoRoot: string) => ({ repoRoot, updatedAt: 1, operation: null, files: {} }),
+  getGitStatus: async (repoRoot: string) => ({ repoRoot, updatedAt: (statusReads += 1), operation: null, files }),
   pathExists: async () => true,
   watchPath: async () => () => {},
-  getGitBranches: async () => ({
-    current: 'main',
-    ahead: 1,
-    behind: 2,
-    branches: [{ name: 'main', current: true, upstream: 'origin/main' }],
-  }),
+  getGitBranches: async () => branches,
+  commitGitChanges: async (_repoRoot: string, message: string) => {
+    commits.push(message)
+    return { ok: true, stdout: '', stderr: '', message: null }
+  },
   listGitStashes: async (repoRoot: string) => ({ repoRoot, stashes: [STASH], updatedAt: 1 }),
   getGitCommitGraph: async () => ({ commits: [], refs: [], totalCount: 0, hasMore: false }),
   listGitWorktrees: async () => ({ ok: false, message: '' }),
@@ -108,9 +127,10 @@ const words = copy.panels.gitPanel
 test('a push under way can be stopped, and the pane is usable again when it has ended', async () => {
   const { host, button, close } = await open()
   try {
-    const push = button(words.pushCommit2(1, ''))!
+    // With nothing to commit, the push is the pane's main button.
+    const push = button(words.syncStep('push', 1))!
     await act(async () => push.click())
-    assert.equal(push.disabled, true, 'the pane is held while it pushes')
+    assert.equal(push.getAttribute('aria-busy'), 'true', 'the pressed button shows that it works')
     const stop = button(words.stop)
     assert.ok(stop, 'and says how to end it')
     await act(async () => stop.click())
@@ -120,16 +140,17 @@ test('a push under way can be stopped, and the pane is usable again when it has 
 
     await act(async () => endPush({ ok: false, stopped: true, stdout: '', stderr: '', message: 'Push stopped.' }))
     await settle()
-    assert.equal(host.querySelector('[role="status"]')?.textContent, 'Push stopped.')
-    assert.equal(push.disabled, false)
+    assert.match(host.textContent ?? '', /Push stopped\./)
+    assert.equal(push.getAttribute('aria-busy'), null)
   } finally {
     close()
   }
 })
 
 test('a pull asks first, by name, when a chat is working in the folder', async () => {
+  branches = { ...synced, behind: 2 }
   const { button, close } = await open()
-  const pull = () => button(words.pullCommit2(2, 's'))!
+  const pull = () => button(words.syncStep('pull', 2))!
   try {
     await act(async () => pull().click())
     await settle()
@@ -145,6 +166,7 @@ test('a pull asks first, by name, when a chat is working in the folder', async (
     await settle()
     assert.equal(pulls, 1)
   } finally {
+    branches = synced
     close()
   }
 })
@@ -153,7 +175,11 @@ test('deleting a stash is asked about by what the person called it', async () =>
   const { host, button, close } = await open()
   try {
     await act(async () => host.querySelector<HTMLElement>('[role="tab"][aria-label^="Stashes"]')!.click())
-    await act(async () => button(words.delete3('stash@{0}'))!.click())
+    await act(async () => button(words.moreForStash('Half of the parser'))!.click())
+    const remove = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === words.deleteStashMenu,
+    )!
+    await act(async () => remove.click())
     const dialog = document.querySelector('[role="dialog"], [role="alertdialog"]')!
     assert.match(dialog.textContent ?? '', /“Half of the parser”, from main\./)
     assert.doesNotMatch(dialog.textContent ?? '', /stash@/)
@@ -163,5 +189,76 @@ test('deleting a stash is asked about by what the person called it', async () =>
     assert.match(host.textContent ?? '', /Deleted “Half of the parser”\./)
   } finally {
     close()
+  }
+})
+
+test('a push that the remote is ahead of says so in a sentence, keeps Git’s words behind it, and offers Pull', async () => {
+  const { host, button, close } = await open()
+  try {
+    await act(async () => button(words.syncStep('push', 1))!.click())
+    await act(async () =>
+      endPush({ ok: false, stdout: '', stderr: '', failureStep: 'pull', message: 'Pull first.\n\n ! [rejected] main' }),
+    )
+    await settle()
+    const alert = host.querySelector('[role="alert"]')!
+    assert.match(alert.textContent ?? '', /^Pull first\./)
+    assert.match(alert.querySelector('details')?.textContent ?? '', /\[rejected\]/)
+    const before = pulls
+    await act(async () => button(words.pull)!.click())
+    await settle()
+    await act(async () => button(words.pullAnyway)!.click())
+    await settle()
+    assert.equal(pulls, before + 1)
+  } finally {
+    close()
+  }
+})
+
+test('a branch that was never pushed offers to publish it, in the footer and over uncommitted files alike', async () => {
+  branches = { ...synced, ahead: 0, unpublished: true, branches: [{ name: 'main', current: true, upstream: null }] }
+  const clean = await open()
+  assert.ok(clean.button(words.publishBranch))
+  clean.close()
+  files = changed(false)
+  const dirty = await open()
+  try {
+    assert.ok(dirty.button(words.publishBranch))
+    assert.ok(dirty.button(words.commit), 'beside the commit box')
+  } finally {
+    dirty.close()
+    files = {}
+    branches = synced
+  }
+})
+
+test('Commit says what it waits for, and the keyboard commits once it waits for nothing', async () => {
+  const attempt = async (staged: boolean) => {
+    files = changed(staged)
+    const panel = await open()
+    const box = panel.host.querySelector('textarea')!
+    const waits = panel.host.textContent ?? ''
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'Fix the parser')
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const off = panel.button(words.commit)!.getAttribute('aria-disabled')
+    await act(async () => {
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }))
+    })
+    await settle()
+    panel.close()
+    return { waits, off }
+  }
+  try {
+    const nothingTicked = await attempt(false)
+    assert.match(nothingTicked.waits, new RegExp(words.tickFilesToCommit))
+    assert.equal(nothingTicked.off, 'true')
+    assert.deepEqual(commits, [])
+    const ready = await attempt(true)
+    assert.match(ready.waits, new RegExp(words.writeAMessage))
+    assert.equal(ready.off, null)
+    assert.deepEqual(commits, ['Fix the parser'])
+  } finally {
+    files = {}
   }
 })

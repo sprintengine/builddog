@@ -1165,7 +1165,10 @@ of every connected machine by `src/renderer/src/components/palette/conversationH
 another machine is followed on its own server). What tells an open view to read a checkout again is
 `src/main/git-repo-watch.ts`, held by `src/server/git/checkout-watch.ts`; a chat's turn that worked in its checkout is
 said by `src/server/git/chat-checkout-activity.ts`. The Stop beside a push, fetch or pull under way (`git.stopAction`) ends
-git through `src/server/git/remote-actions.ts`; why one failed is put in plain words by `src/main/git-remote-failure.ts`
+git through `src/server/git/remote-actions.ts`; what the Changes view's main button does next, and why it waits, is
+`src/renderer/src/components/panels/git/gitMainStep.ts`, and the current branch's picker, which also makes one, is
+`src/renderer/src/components/panels/git/BranchPicker.tsx`. A conflict is resolved in
+`src/renderer/src/components/panels/GitConflictResolverPanel.tsx`; why one failed is put in plain words by `src/main/git-remote-failure.ts`
 (tests: `src/main/git-remote-actions.test.ts`, `src/renderer/src/components/panels/GitPanel.remoteActions.test.tsx`). A branch switch or a pull first asks which chats are working in the
 checkout (`git.workingChats`, `src/server/git/working-chats.ts`). A chat's Create PR
 (`src/renderer/src/components/panels/agentChat/createPullRequest.tsx`) is asked of the server that holds the chat,
@@ -1173,6 +1176,12 @@ whichever machine that is (`src/renderer/src/components/panels/agentChat/pullReq
 `src/server/pull-requests/pull-request-creation.ts`), and what fails on another machine is said with its name. Wire:
 `pullRequests.createState` to `pullRequests.create` (capability `pull-request-create`). Tests:
 `AgentChatView.paired.test.tsx`. Doc: `docs/design/agent-changes.md`.
+
+**Performance diagnostics**: `src/renderer/src/components/diagnostics/DiagnosticsContent.tsx`, over the app
+(`src/renderer/src/components/diagnostics/DiagnosticsOverlay.tsx`) or in a window of its own. Its first page says in
+everyday words how things are (`src/renderer/src/components/diagnostics/DiagnosticsOverview.tsx`), and when something is
+worth a look is decided in `src/renderer/src/utils/diagnostics/healthSummary.ts` (test:
+`src/renderer/src/utils/diagnostics/healthSummary.test.ts`).
 
 **The data folder's database** (`studio.sqlite` in each data folder): opening, the worker connections and the damaged-file and
 folder errors in `src/server/db/database.ts`, chat history (logs and receipts) in

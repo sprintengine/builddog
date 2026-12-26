@@ -1668,14 +1668,18 @@ export function DiffSourceViewer({
             <SegmentedControl<DiffViewMode>
               iconOnly
               ariaLabel={appCopy.auxWindows.diffViewer.diffView}
-              value={diffView}
+              // What is drawn, which is not always what was picked: see `bodyView`.
+              value={bodyView}
               onChange={setDiffView}
               items={[
                 {
                   value: 'side-by-side',
                   label: appCopy.auxWindows.diffViewer.sideBySide,
                   icon: <SideBySideGlyph />,
-                  tooltip: appCopy.auxWindows.diffViewer.sideBySide,
+                  disabled: !roomForTwoColumns,
+                  tooltip: roomForTwoColumns
+                    ? appCopy.auxWindows.diffViewer.sideBySide
+                    : appCopy.auxWindows.diffViewer.sideBySideNeedsRoom,
                 },
                 {
                   value: 'unified',
@@ -1724,6 +1728,7 @@ export function DiffSourceViewer({
                 checked={boxInclude.checked}
                 indeterminate={boxInclude.indeterminate}
                 onChange={toggleInclude}
+                label={appCopy.auxWindows.diffViewer.inTheCommit}
                 ariaLabel={
                   listStageRef.current.list && filterList
                     ? appCopy.auxWindows.diffViewer.includeSChangesToIn(filterList.name, currentItem.relativePath)
@@ -1734,18 +1739,18 @@ export function DiffSourceViewer({
           ) : null}
           {viewedEnabled && currentItem ? (
             <span className="app-no-drag flex shrink-0 items-center gap-2 px-1 text-meta">
-              <span
-                className="whitespace-nowrap tabular-nums text-[color:var(--text-muted)]"
-                aria-label={appCopy.auxWindows.diffViewer.viewedOf(viewedCount, items.length)}
-              >
-                {viewedCount}/{items.length}
-              </span>
               <Checkbox
                 label={appCopy.auxWindows.diffViewer.viewed}
                 checked={currentViewed}
                 disabled={contentFingerprint === null}
                 onChange={toggleViewed}
               />
+              <span
+                className="whitespace-nowrap tabular-nums text-[color:var(--text-muted)]"
+                aria-label={appCopy.auxWindows.diffViewer.viewedOf(viewedCount, items.length)}
+              >
+                {viewedCount}/{items.length}
+              </span>
             </span>
           ) : null}
           {/* Not a live region: the file steppers already announce every move. */}

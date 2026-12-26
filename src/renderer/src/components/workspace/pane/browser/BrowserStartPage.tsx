@@ -6,6 +6,7 @@ import { copyToClipboardWithToast } from '../../../../utils/copyToClipboardWithT
 import { useWindowActive } from '../../../../utils/windowActivity'
 import { EmptyState, IconButton, RowButton, Heading } from '../../../ui'
 import { useTailnetShares } from './useTailnetShares'
+import { BrowserGlyph } from '../paneKinds'
 import { StrokeGlyph } from './StrokeGlyph'
 import { copy as appCopy } from '../../../../../../shared/copy'
 
@@ -85,6 +86,7 @@ export function BrowserStartPage({ workspaceId, active, recentUrls, onOpen }: Br
     return (
       <div className="h-full bg-[color:var(--bg-surface)]">
         <EmptyState
+          glyph={<BrowserGlyph className="icon-lg" />}
           title={appCopy.workspace.pane.browser.browserStartPage.nothingToOpenYet}
           body={appCopy.workspace.pane.browser.browserStartPage.enterAURLAboveOr}
         />

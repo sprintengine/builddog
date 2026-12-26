@@ -200,6 +200,8 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     () => '',
   )
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null)
+  /** What ⌘S does, for the notice of a save that failed. */
+  const saveRef = useRef<() => Promise<void>>(async () => {})
   const monacoRef = useRef<MonacoApi | null>(null)
   const gitDecorationsRef = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null)
   const [gitBaseContent, setGitBaseContent] = useState<{ path: string; content: string } | null>(null)
@@ -368,7 +370,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     // An editor opened early in the window's life may have measured a fallback
     // face; see `remeasureWhenMonoFontLoads` for why the caret drifts until then.
     remeasureMonacoFontsOnLoad(editor, monaco)
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, async () => {
+    const save = async () => {
       const state = useWorkspaceStore.getState()
       const view = chatViewOfWorkspace(state, workspaceId)
       const pathToSave = filePath ?? view?.editorState.activeFilePath
@@ -402,7 +404,9 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
       // next reload from disk take those keystrokes away.
       if (getEditorBuffer(workspaceId, file.path, content) === content) markFileClean(workspaceId, file.path)
       void refreshGitStatus()
-    })
+    }
+    saveRef.current = save
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => void save())
   }
 
   useEffect(() => {
@@ -857,6 +861,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
           notice={visibleDiskNotice}
           onReload={() => void reloadFromDisk(visibleDiskNotice.path)}
           onKeepMine={() => keepMine(visibleDiskNotice)}
+          onSaveAgain={() => void saveRef.current()}
         />
       ) : null}
       <div className="relative flex-1 overflow-hidden">

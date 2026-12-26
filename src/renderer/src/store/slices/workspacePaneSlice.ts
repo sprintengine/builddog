@@ -114,9 +114,10 @@ type DiffKept = NonNullable<NonNullable<WorkspacePaneTab['diff']>['kept']>
 
 function normalizeDiffStep(input: unknown): DiffStep | null {
   if (!input || typeof input !== 'object') return null
-  const raw = input as Partial<{ kind: unknown; hash: unknown }>
+  const raw = input as Partial<{ kind: unknown; hash: unknown; subject: unknown }>
   if (raw.kind === 'span' || raw.kind === 'uncommitted') return { kind: raw.kind }
-  if (raw.kind === 'commit' && typeof raw.hash === 'string') return { kind: 'commit', hash: raw.hash }
+  if (raw.kind === 'commit' && typeof raw.hash === 'string')
+    return { kind: 'commit', hash: raw.hash, ...(typeof raw.subject === 'string' ? { subject: raw.subject } : {}) }
   if (raw.kind === 'conversation' || raw.kind === 'latest-turn') return { kind: raw.kind }
   const turnSeq = (input as { turnSeq?: unknown }).turnSeq
   if (raw.kind === 'turn' && Number.isSafeInteger(turnSeq) && (turnSeq as number) > 0)

@@ -34,7 +34,7 @@ import { normalizeAgentRuntime } from '../../store/slices/agentsSlice'
 import { openExternalFileWindow } from '../auxWindows/openFileWindow'
 import { getRendererHost, selectModuleEnabled } from '../../modules'
 import { guardsExtensionEditorClose } from '../../modules/extension-editors'
-import { samePath } from '../../utils/paths'
+import { basename, samePath } from '../../utils/paths'
 import { isServerDocument } from '../../utils/serverDocuments'
 import { EXTENSIONS_BROWSE_DEEPLINK, MODULES_SETTINGS_TAB } from '../settings/extensionsRoute'
 import { ModuleNotInstalledSurface, workspaceModuleAbsence } from './ModuleAbsenceSurfaces'
@@ -53,6 +53,7 @@ import type { EditorState, HighlightColor, Workspace } from '../../../../shared/
 import {
   NEW_AGENT_TAB_COMPONENT,
   consumePendingAgentReveal,
+  focusOrAddGitConflictTab,
   layoutHealedOwnChatTabs,
   layoutSeededFromAgents,
   registerLayoutSwap,
@@ -1050,6 +1051,11 @@ function WorkspaceLayoutBody({
                   repoRoot={config.repoRoot}
                   filePath={config.filePath}
                   onFinished={() => removeGitConflictTab(workspaceId, config.repoRoot!, config.filePath!)}
+                  onNext={(path, relativePath) => {
+                    const name = copy.panels.gitPanel.resolve(basename(relativePath))
+                    if (focusOrAddGitConflictTab(workspaceId, config.repoRoot!, path, name))
+                      removeGitConflictTab(workspaceId, config.repoRoot!, config.filePath!)
+                  }}
                 />,
               )
             : DISABLED_SURFACE

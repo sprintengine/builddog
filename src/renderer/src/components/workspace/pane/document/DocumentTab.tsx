@@ -53,7 +53,8 @@ export function DocumentTab({ tab, active }: DocumentTabProps) {
     <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-surface)]">
       <PanelHeader
         title={title}
-        subtitle={path}
+        // The whole path is long and cut at its end, which is the part that says something.
+        subtitle={basename(path) === title ? undefined : basename(path)}
         primaryAction={
           content !== null ? (
             <CopyGlyphButton size="xs" label={copy.workspace.pane.document.documentTab.copyMarkdown} text={content} />

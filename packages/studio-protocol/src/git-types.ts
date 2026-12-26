@@ -410,7 +410,14 @@ export type BranchStepsSnapshot = {
 }
 
 /** Which slice of the branch a viewer is showing. */
-export type BranchStepSelection = { kind: 'span' } | { kind: 'uncommitted' } | { kind: 'commit'; hash: string }
+export type BranchStepSelection =
+  | { kind: 'span' }
+  | { kind: 'uncommitted' }
+  /**
+   * `subject` is there when a person picked the commit out of the history: it is
+   * shown under that name even when it is not one of the branch's own commits.
+   */
+  | { kind: 'commit'; hash: string; subject?: string }
 
 export type BranchStepFile = {
   path: string
@@ -469,8 +476,11 @@ export type GitBranch = {
 export type GitBranchSnapshot = {
   current: string | null
   branches: GitBranch[]
+  /** Commits to push: past the upstream, or on no remote when there is none to compare with. */
   ahead: number
   behind: number
+  /** The branch was never pushed, and there is a remote to push it to. */
+  unpublished: boolean
 }
 
 export type GitCommit = {
@@ -508,6 +518,9 @@ export type GitGraphOptions = {
   skip?: number
 }
 
+/** What would let a refused action through, so a window can offer it as a button: take in the remote's commits first. */
+export type GitFailureStep = 'pull'
+
 export type GitCommandResult = {
   ok: boolean
   stdout: string
@@ -520,6 +533,7 @@ export type GitCommandResult = {
    * says so in words rather than as git's exit status.
    */
   stoppedOnConflicts?: boolean
+  failureStep?: GitFailureStep
   /** The person stopped it (`git.stopAction`) before it finished. */
   stopped?: boolean
 }

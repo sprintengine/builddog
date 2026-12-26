@@ -99,10 +99,7 @@ test('changeRowMenu', async () => {
         'after-file',
         'delete-files',
         'after-changelists',
-        'new-changelist',
-        'delete-changelist',
-        'edit-changelist',
-        'set-active-changelist',
+        'changelist',
         'create-patch',
         'copy-as-patch',
         'stash',
@@ -160,7 +157,7 @@ test('changeRowMenu', async () => {
     onPlatform('linux')
     assert.deepEqual(
       rowMenu().flatMap((entry) => (entry.kind === 'item' && entry.shortcut ? [entry.shortcut] : [])),
-      ['Ctrl+Alt+Z', 'Ctrl+D', 'Ctrl+Down', 'Backspace', 'F2'],
+      ['Ctrl+Alt+Z', 'Ctrl+D', 'Ctrl+Down', 'Backspace'],
     )
     onPlatform('darwin')
   }
@@ -178,9 +175,8 @@ test('changeRowMenu', async () => {
         'show-diff': '⌘D',
         'open-in-editor': '⌘↓',
         'delete-files': '⌫',
-        'edit-changelist': 'F2',
       },
-      'two global commands (⌥⌘Z, ⌘D) and three keys the changes list itself owns',
+      'two global commands (⌥⌘Z, ⌘D) and two keys the changes list itself owns',
     )
     assert.equal(
       hints.has('move-to-changelist'),
@@ -192,6 +188,25 @@ test('changeRowMenu', async () => {
       '⌘⌥A',
       'and the untracked-only item carries its own',
     )
+  }
+
+  // ── what a changelist offers for itself, and never what it cannot do ─────────
+  {
+    const listItems = (currentChangelistId: string): ChangeRowMenuEntry[] => {
+      const entry = find(rowMenu({ currentChangelistId }), 'changelist')
+      return entry.kind === 'submenu' ? entry.items : []
+    }
+    assert.deepEqual(
+      ids(listItems('default')),
+      ['new-changelist', 'edit-changelist'],
+      'the default list cannot be deleted, and new changes already go there',
+    )
+    assert.deepEqual(ids(listItems('spike')), [
+      'new-changelist',
+      'edit-changelist',
+      'set-active-changelist',
+      'delete-changelist',
+    ])
   }
 
   // ── busy takes the acting items and leaves the reading ones ──────────────────
@@ -249,15 +264,15 @@ test('changeRowMenu', async () => {
         'show-changelist-diff',
         'move-to-changelist',
         'new-changelist',
-        'delete-changelist',
         'edit-changelist',
         'set-active-changelist',
+        'delete-changelist',
         'after-group-repo',
         'refresh',
       ],
       'the three "all" actions, then the two that act on the LIST, then the changelist half',
     )
-    assert.equal((find(bandMenu(), 'commit-changelist') as { label: string }).label, 'Commit Spike…')
+    assert.equal((find(bandMenu(), 'commit-changelist') as { label: string }).label, 'Commit only “Spike”…')
     assert.equal(
       (find(bandMenu(), 'show-changelist-diff') as { shortcut?: string }).shortcut,
       '⌘D',

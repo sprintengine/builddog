@@ -116,6 +116,44 @@ function byText(scope: ParentNode, selector: string, text: string): HTMLElement 
   return found
 }
 
+const open = async () => {
+  await act(async () =>
+    root.render(
+      <ConfirmDialogProvider>
+        <WorktreeManager
+          workspaceId="w1"
+          repoRoot={REPO}
+          projectRoot={REPO}
+          currentBranch="main"
+          branchOptions={[]}
+          onChanged={async () => {}}
+        />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+const type = async (input: HTMLInputElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+test('Create says what is missing, and the branch follows the name until it is typed', async () => {
+  await open()
+  await click(byText(host, 'button', 'New worktree'))
+  await click(byText(host, 'button', 'Create worktree'))
+  expect(host.textContent).toContain('Give the worktree a name.')
+  const [name, branch] = [...host.querySelectorAll<HTMLInputElement>('input:not([type="checkbox"])')]
+  await type(name!, 'Fix login')
+  expect(branch!.value).toBe('builddog/fix-login')
+  await type(branch!, 'mine')
+  await type(name!, 'Fix the login')
+  expect(branch!.value).toBe('mine')
+})
+
 test('removing a ready slot from the pool asks first, as Settings does', async () => {
   await act(async () =>
     root.render(
@@ -134,7 +172,7 @@ test('removing a ready slot from the pool asks first, as Settings does', async (
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
-  await click(host.querySelector<HTMLElement>(`[aria-label="Actions for worktree ${HEAD.slice(0, 8)}"]`)!)
+  await click(host.querySelector<HTMLElement>(`[aria-label="Actions for worktree Spare worktree (pool-01)"]`)!)
   await click(byText(document.body, '[role="menuitem"]', 'Remove this spare worktree'))
   const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
   expect(dialog?.textContent).toContain('Remove pool-01?')

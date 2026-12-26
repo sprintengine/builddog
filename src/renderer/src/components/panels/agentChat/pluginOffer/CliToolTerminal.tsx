@@ -65,6 +65,7 @@ export function CliToolTerminal({
         terminalId={terminalId}
         cwdOverride={cwd}
         killOnUnmount
+        runsOneCommand
         fontSize={FONT_SIZE}
       />
     </TerminalPopover>

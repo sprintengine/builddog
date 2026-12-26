@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { deleteChat } from '../seed.mjs'
 import { closeTool, openPane, setWindowSize } from '../ui.mjs'
 import { attachFiles } from './chat-states.mjs'
+import { closeDemoSite, openDemoPage } from './pane.mjs'
 
 const menuItem = (ui, name) => ui.page.getByRole('menuitem', { name }).filter({ visible: true }).first()
 const dialog = (ui, name) => ui.page.getByRole('dialog', { name })
@@ -396,9 +397,11 @@ const pane = [
     pane: 'Browser',
     covers: ['menu:BrowserTab'],
     show: async (ui) => {
+      await openDemoPage(ui)
       await ui.click('Screenshot')
       await ui.waitFor(menuItem(ui, 'Copy screenshot'))
     },
+    leave: closeDemoSite,
   }),
   inPane({
     // Nothing answers on this port of the computer.
@@ -407,7 +410,7 @@ const pane = [
     show: async (ui) => {
       await ui.page.getByPlaceholder('Enter a URL').filter({ visible: true }).fill('http://127.0.0.1:42025/')
       await ui.press('Enter')
-      await ui.waitFor(ui.page.getByText("This site can't be reached"))
+      await ui.waitFor(ui.page.getByText('Nothing is running on port 42025'))
     },
   }),
   inPane({
@@ -432,7 +435,7 @@ const pane = [
     pane: 'Files',
     show: async (ui) => {
       await ui.page.getByRole('searchbox', { name: 'Search files' }).fill('zzzz')
-      await ui.waitFor(ui.page.getByText('No matching files'))
+      await ui.waitFor(ui.page.getByText(/^No files match/))
     },
     leave: (ui) => ui.page.getByRole('searchbox', { name: 'Search files' }).fill(''),
   }),

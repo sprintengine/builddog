@@ -13,6 +13,8 @@ import {
   TruncatedText,
   type OverflowMenuItem,
 } from '../ui'
+import { formatDateTime } from '../../utils/clockFormat'
+import { formatMessageTime } from './agentChat/liveElapsed'
 import { setCommitDropData } from '../../utils/terminalDrop'
 import { copy as appCopy } from '../../../../shared/copy'
 
@@ -27,6 +29,7 @@ export type GitMergeTarget = {
 }
 
 export interface GitCommitActions {
+  showChanges: (commit: GitGraphCommit) => void
   merge: (target: GitMergeTarget) => void
   rebaseOnto: (target: GitMergeTarget) => void
   cherryPick: (commit: GitGraphCommit) => void
@@ -241,10 +244,12 @@ const KEBAB_GLYPH = (
   </svg>
 )
 
-const RESET_MODES: { mode: GitResetMode; label: string; hint: string }[] = [
-  { mode: 'soft', label: appCopy.panels.gitGraphView.soft, hint: appCopy.panels.gitGraphView.keepChangesStaged },
-  { mode: 'mixed', label: appCopy.panels.gitGraphView.mixed, hint: appCopy.panels.gitGraphView.keepChangesUnstaged },
-  { mode: 'hard', label: appCopy.panels.gitGraphView.hard, hint: appCopy.panels.gitGraphView.discardChanges },
+const words = appCopy.panels.gitGraphView
+
+const RESET_MODES: { mode: GitResetMode; label: string }[] = [
+  { mode: 'soft', label: words.keepChangesStaged },
+  { mode: 'mixed', label: words.keepChangesUnstaged },
+  { mode: 'hard', label: words.discardChanges },
 ]
 
 function buildCommitMenuItems(
@@ -256,94 +261,91 @@ function buildCommitMenuItems(
   isHead: boolean,
   isOnCurrentBranch: boolean,
 ): OverflowMenuItem[] {
-  const items: OverflowMenuItem[] = []
+  // What people come for first. The entries that rewrite the branch wait behind
+  // one row, a press further away than the ones that only look or copy.
+  const items: OverflowMenuItem[] = [
+    { id: 'show-changes', label: words.showChanges, onSelect: () => actions.showChanges(commit) },
+    { id: 'copy-hash', label: words.copyHash, onSelect: () => actions.copyHash(commit) },
+    { id: 'copy-subject', label: words.copySubject, onSelect: () => actions.copySubject(commit) },
+  ]
+  if (commit.commitWebUrl) {
+    items.push({ id: 'github', label: words.openOnGitHub, onSelect: () => actions.openOnGitHub(commit) })
+  }
+  items.push(
+    { kind: 'separator', id: 'sep' },
+    { id: 'branch', label: words.newBranchFromHere, onSelect: () => actions.createBranch(commit) },
+    { id: 'tag', label: words.newTagFromHere, onSelect: () => actions.createTag(commit) },
+    { id: 'checkout', label: words.checkoutThisCommit, onSelect: () => actions.checkout(commit) },
+  )
 
-  if (currentBranch && mergeTargets.length > 0) {
+  const changes: { id: string; label: string; danger?: boolean; onSelect: () => void }[] = []
+  if (currentBranch) {
     for (const target of mergeTargets) {
-      items.push({
+      changes.push({
         id: `merge-${target.ref}`,
         label:
           target.kind === 'commit'
-            ? appCopy.panels.gitGraphView.mergeCommitInto(currentBranch)
-            : appCopy.panels.gitGraphView.mergeInto(target.label, currentBranch),
+            ? words.mergeCommitInto(currentBranch)
+            : words.mergeInto(target.label, currentBranch),
         onSelect: () => actions.merge(target),
       })
     }
     for (const target of mergeTargets) {
-      items.push({
+      changes.push({
         id: `rebase-${target.ref}`,
         label:
           target.kind === 'commit'
-            ? appCopy.panels.gitGraphView.rebaseOntoThisCommit(currentBranch)
-            : appCopy.panels.gitGraphView.rebaseOnto(currentBranch, target.label),
+            ? words.rebaseOntoThisCommit(currentBranch)
+            : words.rebaseOnto(currentBranch, target.label),
         onSelect: () => actions.rebaseOnto(target),
       })
     }
-    items.push({ kind: 'separator', id: 'integrate-sep' })
+    // Cherry-picking a commit already reachable from HEAD yields an empty pick
+    // that parks CHERRY_PICK_HEAD — don't offer a dead end; conversely, reverting
+    // only makes sense for commits that ARE in the current history.
+    if (!isHead && !isOnCurrentBranch) {
+      changes.push({
+        id: 'cherry-pick',
+        label: words.cherryPickInto(currentBranch),
+        onSelect: () => actions.cherryPick(commit),
+      })
+    }
+    if (isOnCurrentBranch) {
+      changes.push({ id: 'revert', label: words.revertThisCommit, onSelect: () => actions.revertCommit(commit) })
+    }
+    if (!isHead) {
+      for (const { mode, label } of RESET_MODES) {
+        changes.push({
+          id: `reset-${mode}`,
+          label: words.resetToHere(currentBranch, label),
+          danger: mode === 'hard',
+          onSelect: () => actions.resetToCommit(commit, mode),
+        })
+      }
+    }
   }
-
-  // Cherry-picking a commit already reachable from HEAD yields an empty pick
-  // that parks CHERRY_PICK_HEAD — don't offer a dead end; conversely, reverting
-  // only makes sense for commits that ARE in the current history.
-  if (currentBranch && !isHead && !isOnCurrentBranch) {
-    items.push({
-      id: 'cherry-pick',
-      label: appCopy.panels.gitGraphView.cherryPickInto(currentBranch),
-      onSelect: () => actions.cherryPick(commit),
-    })
-  }
-  if (currentBranch && isOnCurrentBranch) {
-    items.push({
-      id: 'revert',
-      label: appCopy.panels.gitGraphView.revertThisCommit,
-      onSelect: () => actions.revertCommit(commit),
-    })
-  }
-  if (currentBranch && !isHead) {
+  if (currentBranch && changes.length > 0) {
     items.push({
       kind: 'flyout',
-      id: 'reset',
-      label: appCopy.panels.gitGraphView.resetToHere(currentBranch),
-      ariaLabel: appCopy.panels.gitGraphView.resetTo(currentBranch, commit.shortHash),
+      id: 'change-branch',
+      label: words.changeBranch(currentBranch),
+      ariaLabel: words.changeBranch(currentBranch),
       render: (close) => (
         <>
-          {RESET_MODES.map(({ mode, label, hint }) => (
+          {changes.map((change) => (
             <MenuItem
-              key={mode}
-              variant={mode === 'hard' ? 'danger' : undefined}
+              key={change.id}
+              variant={change.danger ? 'danger' : undefined}
               onClick={() => {
-                actions.resetToCommit(commit, mode)
+                change.onSelect()
                 close()
               }}
             >
-              {label} — {hint}
+              {change.label}
             </MenuItem>
           ))}
         </>
       ),
-    })
-  }
-  if (items.length > 0 && items[items.length - 1].kind !== 'separator') {
-    items.push({ kind: 'separator', id: 'history-sep' })
-  }
-
-  items.push(
-    { id: 'checkout', label: appCopy.panels.gitGraphView.checkoutThisCommit, onSelect: () => actions.checkout(commit) },
-    {
-      id: 'branch',
-      label: appCopy.panels.gitGraphView.newBranchFromHere,
-      onSelect: () => actions.createBranch(commit),
-    },
-    { id: 'tag', label: appCopy.panels.gitGraphView.newTagFromHere, onSelect: () => actions.createTag(commit) },
-    { kind: 'separator', id: 'sep' },
-    { id: 'copy-hash', label: appCopy.panels.gitGraphView.copyHash, onSelect: () => actions.copyHash(commit) },
-    { id: 'copy-subject', label: appCopy.panels.gitGraphView.copySubject, onSelect: () => actions.copySubject(commit) },
-  )
-  if (commit.commitWebUrl) {
-    items.push({
-      id: 'github',
-      label: appCopy.panels.gitGraphView.openOnGitHub,
-      onSelect: () => actions.openOnGitHub(commit),
     })
   }
 
@@ -404,6 +406,7 @@ const GitGraphCommitRow = memo(function GitGraphCommitRow({
   onSelect: (hash: string) => void
 }) {
   const isHead = commit.hash === headHash
+  const committedAt = Date.parse(commit.date)
   const refs = visibleRefs(commit)
   const localBranches = snapshotRefs
     .filter((ref) => ref.type === 'head' && ref.name !== 'HEAD')
@@ -442,6 +445,7 @@ const GitGraphCommitRow = memo(function GitGraphCommitRow({
         onFocus={() => onHover(commit.hash)}
         onBlur={() => onHover(null)}
         onClick={() => onSelect(commit.hash)}
+        onDoubleClick={() => actions.showChanges(commit)}
         onContextMenu={(event) => {
           event.preventDefault()
           openMenuRef.current?.()
@@ -486,7 +490,13 @@ const GitGraphCommitRow = memo(function GitGraphCommitRow({
             <span aria-hidden="true" className="shrink-0">
               ·
             </span>
-            <span className="shrink-0 whitespace-nowrap">{commit.date}</span>
+            <time
+              dateTime={commit.date}
+              title={Number.isNaN(committedAt) ? undefined : formatDateTime(committedAt)}
+              className="shrink-0 whitespace-nowrap"
+            >
+              {Number.isNaN(committedAt) ? commit.date : formatMessageTime(committedAt)}
+            </time>
             <span aria-hidden="true" className="shrink-0">
               ·
             </span>

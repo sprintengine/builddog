@@ -14,6 +14,7 @@ import { useRelativeNow } from '../../hooks/useRelativeNow'
 import CliIcon from '../CliIcon'
 import { askUsageLimits } from '../../store/usageLimitsStore'
 import { usageReadingAge, useUsageLimitsState } from '../panels/agentChat/usageLimits'
+import { UsageGlyph } from '../AppIcons'
 import { EmptyState, Heading } from '../ui'
 import { Meter } from '../ui/Meter'
 import { copy } from '../../../../shared/copy'
@@ -42,6 +43,7 @@ export function UsageLimitsView(): JSX.Element {
   if (snapshots.length === 0) {
     return (
       <EmptyState
+        glyph={<UsageGlyph className="icon-lg" />}
         title={copy.usage.usageLimitsView.noUsageLimitsReportedYet}
         body={copy.usage.usageLimitsView.theyAppearAfterASubscription}
       />

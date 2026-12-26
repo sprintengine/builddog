@@ -6,7 +6,7 @@ import type {
   TerminalReapEvent,
   WorkspaceMemorySample,
 } from '../../../../shared/electron-api'
-import { Badge, GhostButton, StatusDot, Heading } from '../ui'
+import { Badge, GhostButton, OutlineButton, StatusDot, Heading } from '../ui'
 import { Select } from '../ui/Select'
 import { Table } from '../ui/Table'
 import { Tabs, TabPanel, type TabItem } from '../ui/Tabs'
@@ -33,6 +33,8 @@ import { formatBytes, formatDiagnosticsReport } from '../../utils/diagnostics/fo
 import { aggregatePerfEvents, getPerfEventSamples } from '../../utils/diagnostics/perfEventStore'
 import { getLongTaskSamples, startLongTaskObserver, summarizeLongTasks } from '../../utils/diagnostics/longTaskStore'
 import { getFrameSamples, startFrameMonitor, summarizeFrameStats } from '../../utils/diagnostics/frameStatsStore'
+import { healthSummary, memorySize } from '../../utils/diagnostics/healthSummary'
+import { DiagnosticsOverview } from './DiagnosticsOverview'
 import { Sparkline } from './Sparkline'
 import {
   appendMetricsSample,
@@ -60,6 +62,8 @@ type Props = {
   // Surface-specific buttons rendered in the header (e.g. Pop-out, Close). The
   // Copy button is owned here so every surface gets it.
   headerActions?: React.ReactNode
+  /** Names the dialog that this is the whole of. */
+  titleId?: string
 }
 
 const PROCESS_KIND_LABEL: Record<ProcessMetricKind, string> = {
@@ -81,10 +85,10 @@ const WARNING_LABEL: Record<TerminalDiagnosticsWarning, string> = {
 }
 
 const WARNING_SHORT: Record<TerminalDiagnosticsWarning, string> = {
-  'hidden-but-visible': 'HIDDEN-VISIBLE',
-  'large-replay': 'BIG-REPLAY',
-  'long-idle': 'IDLE-6H',
-  stale: 'STALE-24H',
+  'hidden-but-visible': appCopy.diagnostics.diagnosticsContent.hiddenVisible,
+  'large-replay': appCopy.diagnostics.diagnosticsContent.muchSavedOutput,
+  'long-idle': appCopy.diagnostics.diagnosticsContent.idle6h,
+  stale: appCopy.diagnostics.diagnosticsContent.unseen24h,
 }
 
 const SORT_OPTIONS: { key: TerminalDiagnosticsSortKey; label: string }[] = [
@@ -121,9 +125,9 @@ const EMPTY_SYNC: SyncContext = { workspaceNames: new Map(), activeWorkspaceIds:
 function activityLabel(activity: TerminalDiagnosticsRow['activity']): string {
   switch (activity.kind) {
     case 'working':
-      return 'active'
+      return appCopy.diagnostics.diagnosticsContent.isActive
     case 'idle':
-      return 'idle'
+      return appCopy.diagnostics.diagnosticsContent.isIdle
     case 'failed':
       return `failed (${activity.exitCode})`
     case 'exited':
@@ -187,13 +191,14 @@ function WarnMetric({
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section>
-      <div className="mb-1">
+      <div className="mb-1 flex items-center justify-between gap-3">
         <Heading step="group" level={2}>
           {title}
         </Heading>
+        {action}
       </div>
       {children}
     </section>
@@ -262,10 +267,10 @@ function useWorkspaceSyncContext(): SyncContext {
   return context
 }
 
-type DiagnosticTabId = 'dashboard' | 'memory' | 'rendering' | 'terminals' | 'workspaces' | 'subsystems'
+type DiagnosticTabId = 'overview' | 'memory' | 'rendering' | 'terminals' | 'workspaces' | 'subsystems'
 
 const DIAGNOSTIC_TABS: TabItem<DiagnosticTabId>[] = [
-  { id: 'dashboard', label: appCopy.diagnostics.diagnosticsContent.dashboard },
+  { id: 'overview', label: appCopy.diagnostics.diagnosticsContent.overview },
   { id: 'memory', label: appCopy.diagnostics.diagnosticsContent.memory },
   { id: 'rendering', label: appCopy.diagnostics.diagnosticsContent.rendering },
   { id: 'terminals', label: appCopy.diagnostics.diagnosticsContent.terminals },
@@ -279,35 +284,12 @@ function isDiagnosticTabId(value: string | null): value is DiagnosticTabId {
   return value !== null && DIAGNOSTIC_TABS.some((tab) => tab.id === value)
 }
 
-// One headline stat block for the Dashboard grid. `tone` flips to the error
-// color so an at-risk metric reads as red without the operator parsing numbers.
-function DashboardCard({
-  label,
-  value,
-  detail,
-  tone,
-}: {
-  label: string
-  value: string
-  detail?: React.ReactNode
-  tone?: 'warn'
-}) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] px-3 py-2">
-      <span className="text-micro text-[color:var(--text-muted)]">{label}</span>
-      <WarnMetric
-        flagged={tone === 'warn'}
-        label={appCopy.diagnostics.diagnosticsContent.needsAttention(label)}
-        className={`text-title font-semibold tabular-nums ${tone === 'warn' ? '' : 'text-[color:var(--text-strong)]'}`}
-      >
-        {value}
-      </WarnMetric>
-      {detail ? <span className="text-micro tabular-nums text-[color:var(--text-muted)]">{detail}</span> : null}
-    </div>
-  )
+/** A session's or a terminal's id, short enough to read in a row; the whole one is the cell's tooltip. */
+function shortId(id: string): string {
+  return id.length > 8 ? `…${id.slice(-6)}` : id
 }
 
-export default function DiagnosticsContent({ headerActions }: Props) {
+export default function DiagnosticsContent({ headerActions, titleId }: Props) {
   // Keep lifecycle changes immediate through the semantic subscription, but do
   // not re-render Diagnostics for every high-churn live broadcast. The existing
   // one-second sample clock below reads the latest live snapshot, including the
@@ -335,7 +317,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
     } catch {
       // localStorage can throw in restricted contexts; fall back to the default.
     }
-    return 'dashboard'
+    return 'overview'
   })
   const handleTabChange = (id: DiagnosticTabId) => {
     setActiveTab(id)
@@ -490,68 +472,49 @@ export default function DiagnosticsContent({ headerActions }: Props) {
   }
 
   const totals = aggregation.totals
+  const findings = useMemo(
+    () =>
+      healthSummary({
+        history: getMetricsHistory(),
+        runningTerminals: totals.liveTerminalCount,
+        forgottenTerminals: aggregation.rows.filter((row) => row.warnings.includes('long-idle')).length,
+      }),
+    // The history is one append-only list; `now` moves with every sample of it.
+    [aggregation.rows, totals.liveTerminalCount, now],
+  )
+  const heaviestChats = useMemo(() => {
+    const samples = [...workspaceMemoryById.values()]
+      .filter((sample) => sample.totalMemoryBytes > 0)
+      .sort((a, b) => b.totalMemoryBytes - a.totalMemoryBytes)
+      .slice(0, 5)
+    const most = samples[0]?.totalMemoryBytes ?? 1
+    return samples.map((sample) => ({
+      id: sample.workspaceId,
+      name: workspaceNames.get(sample.workspaceId) ?? appCopy.diagnostics.diagnosticsContent.unnamedChat,
+      memory: memorySize(sample.totalMemoryBytes),
+      share: sample.totalMemoryBytes / most,
+    }))
+  }, [workspaceMemoryById, workspaceNames])
 
   return (
-    <div data-control-tab-scope className="flex h-full flex-col overflow-hidden font-mono text-meta">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-[color:var(--border-subtle)] px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-semibold text-[color:var(--text-strong)]">
+    <div data-control-tab-scope className="flex h-full flex-col overflow-hidden text-meta">
+      <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-5">
+        <div className="min-w-0">
+          <h2 id={titleId} className="text-title font-semibold tracking-tight text-[color:var(--text-strong)]">
             {appCopy.diagnostics.diagnosticsContent.performanceDiagnostics}
-          </span>
+          </h2>
+          <p className="mt-1 text-meta text-[color:var(--text-muted)]">
+            {appCopy.diagnostics.diagnosticsContent.whatThisIs}
+          </p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <GhostButton
-            size="xs"
-            onClick={handleToggleBaseline}
-            aria-label={
-              metricsTrend.baseline
-                ? appCopy.diagnostics.diagnosticsContent.clearMemoryBaseline
-                : appCopy.diagnostics.diagnosticsContent.markCurrentMetricsAsBaseline
-            }
-          >
-            {metricsTrend.baseline
-              ? appCopy.diagnostics.diagnosticsContent.clearBaseline
-              : appCopy.diagnostics.diagnosticsContent.markBaseline}
-          </GhostButton>
-          <GhostButton
-            size="xs"
-            onClick={handleCopy}
-            aria-label={appCopy.diagnostics.diagnosticsContent.copyDiagnosticsReportToClipboard}
-          >
-            {copied ? appCopy.diagnostics.diagnosticsContent.copied : appCopy.diagnostics.diagnosticsContent.copy}
-          </GhostButton>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <OutlineButton size="sm" onClick={handleCopy}>
+            {copied
+              ? appCopy.diagnostics.diagnosticsContent.copied
+              : appCopy.diagnostics.diagnosticsContent.copyForABugReport}
+          </OutlineButton>
           {headerActions}
         </div>
-      </div>
-
-      {/* Global summary. Its raised ground is its edge; a rule under it as
-          well drew the same boundary twice, one band under the header's. */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 bg-[color:var(--bg-surface-raised)] px-4 py-2">
-        <SummaryStat label={appCopy.diagnostics.diagnosticsContent.terminals} value={String(totals.terminalCount)} />
-        <SummaryStat label={appCopy.diagnostics.diagnosticsContent.live} value={String(totals.liveTerminalCount)} />
-        <SummaryStat
-          label={appCopy.diagnostics.diagnosticsContent.runtimeVisible}
-          value={String(totals.visibleTerminalCount)}
-        />
-        <SummaryStat
-          label={appCopy.diagnostics.diagnosticsContent.hiddenVisible}
-          value={String(totals.hiddenButVisibleCount)}
-          tone={totals.hiddenButVisibleCount > 0 ? 'warn' : undefined}
-        />
-        <SummaryStat
-          label={appCopy.diagnostics.diagnosticsContent.retainedReplay}
-          value={formatBytes(totals.totalRetainedReplayBytes)}
-        />
-        <SummaryStat
-          label={appCopy.diagnostics.diagnosticsContent.largestReplay}
-          value={formatBytes(totals.largestRetainedReplayBytes)}
-        />
-        <SummaryStat
-          label={appCopy.diagnostics.diagnosticsContent.warnings}
-          value={String(totals.warningCount)}
-          tone={totals.warningCount > 0 ? 'warn' : undefined}
-        />
       </div>
 
       <Tabs
@@ -560,106 +523,12 @@ export default function DiagnosticsContent({ headerActions }: Props) {
         value={activeTab}
         onChange={handleTabChange}
         idPrefix={tabsIdPrefix}
-        className="shrink-0 px-4"
+        className="shrink-0 px-6"
       />
 
-      <div className="flex flex-1 flex-col overflow-y-auto px-4 py-3">
-        {/* Dashboard — headline health at a glance */}
-        <TabPanel
-          idPrefix={tabsIdPrefix}
-          tabId="dashboard"
-          active={activeTab === 'dashboard'}
-          className="flex flex-col gap-3"
-        >
-          {metricsTrend.current ? (
-            (() => {
-              const c = metricsTrend.current
-              const sys = c.systemMemory
-              const peaks = metricsTrend.peaks
-              const growth = metricsTrend.growth
-              const cpu = Math.round((c.rendererCpuPercent + c.mainCpuPercent) * 10) / 10
-              return (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.estimatedMemoryUtilization}
-                    value={sys ? `${Math.round(sys.utilizationRatio * 100)}%` : '—'}
-                    detail={
-                      sys
-                        ? appCopy.diagnostics.diagnosticsContent.estimatedNonReclaimable(formatBytes(sys.usedBytes))
-                        : appCopy.diagnostics.diagnosticsContent.sampling
-                    }
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.reportedProcessMemory}
-                    value={formatBytes(c.totalRssBytes)}
-                    detail={appCopy.diagnostics.diagnosticsContent.rendererMainChildren(
-                      formatBytes(c.rendererRssBytes),
-                      formatBytes(c.mainRssBytes),
-                      formatBytes(c.childRssBytes),
-                    )}
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.growthRSS}
-                    value={formatPerMin(growth.rssBytesPerMin)}
-                    tone={(growth.rssBytesPerMin ?? 0) > 0 ? 'warn' : undefined}
-                    detail={appCopy.diagnostics.diagnosticsContent.overSSamples(
-                      Math.round(growth.windowMs / 1000),
-                      growth.sampleCount,
-                    )}
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.peakThisSession}
-                    value={peaks && peaks.totalRssBytes > 0 ? formatBytes(peaks.totalRssBytes) : '—'}
-                    detail={
-                      peaks && peaks.systemUtilizationRatio !== null
-                        ? appCopy.diagnostics.diagnosticsContent.estimatedUtilization(
-                            Math.round(peaks.systemUtilizationRatio * 100),
-                          )
-                        : peaks && peaks.totalRssAt
-                          ? formatRelativeMsAgo(peaks.totalRssAt, now) || appCopy.diagnostics.diagnosticsContent.justNow
-                          : undefined
-                    }
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.cPU}
-                    value={`${cpu}%`}
-                    detail={appCopy.diagnostics.diagnosticsContent.rendererMain(c.rendererCpuPercent, c.mainCpuPercent)}
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.rendering}
-                    value={
-                      frameStats.fps !== null
-                        ? appCopy.diagnostics.diagnosticsContent.fpsLast(frameStats.fps)
-                        : 'paused'
-                    }
-                    detail={appCopy.diagnostics.diagnosticsContent.openRenderingTabToSample}
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.mainThreadStalls}
-                    value={longTaskSummary.count > 0 ? `${longTaskSummary.count} last` : 'paused'}
-                    detail={appCopy.diagnostics.diagnosticsContent.openRenderingTabToObserve}
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.terminals}
-                    value={`${totals.liveTerminalCount} live`}
-                    tone={totals.hiddenButVisibleCount > 0 ? 'warn' : undefined}
-                    detail={appCopy.diagnostics.diagnosticsContent.visibleHiddenVisible(
-                      totals.visibleTerminalCount,
-                      totals.hiddenButVisibleCount,
-                    )}
-                  />
-                  <DashboardCard
-                    label={appCopy.diagnostics.diagnosticsContent.warnings}
-                    value={String(totals.warningCount)}
-                    tone={totals.warningCount > 0 ? 'warn' : undefined}
-                    detail={totals.warningCount > 0 ? appCopy.diagnostics.diagnosticsContent.seeTerminalsTab : 'none'}
-                  />
-                </div>
-              )
-            })()
-          ) : (
-            <Note>{appCopy.diagnostics.diagnosticsContent.collectingSamples}</Note>
-          )}
+      <div className="flex flex-1 flex-col overflow-y-auto px-6 py-4">
+        <TabPanel idPrefix={tabsIdPrefix} tabId="overview" active={activeTab === 'overview'}>
+          <DiagnosticsOverview findings={findings} chats={heaviestChats} />
         </TabPanel>
 
         {/* Memory */}
@@ -704,9 +573,18 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           </Section>
 
           {/* Memory trend + baseline diff */}
-          <Section title={appCopy.diagnostics.diagnosticsContent.memoryTrend}>
+          <Section
+            title={appCopy.diagnostics.diagnosticsContent.memoryTrend}
+            action={
+              <GhostButton size="xs" onClick={handleToggleBaseline}>
+                {metricsTrend.baseline
+                  ? appCopy.diagnostics.diagnosticsContent.clearBaseline
+                  : appCopy.diagnostics.diagnosticsContent.markBaseline}
+              </GhostButton>
+            }
+          >
             {metricsTrend.current ? (
-              <div className="flex flex-col gap-1 text-micro text-[color:var(--text-default)]">
+              <div className="flex flex-col gap-1 text-meta text-[color:var(--text-default)]">
                 <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
                   <span>
                     {appCopy.diagnostics.diagnosticsContent.reportedProcessMemory2(
@@ -800,7 +678,7 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                       Math.round(metricsTrend.growth.windowMs / 1000),
                       <WarnMetric
                         key="rss"
-                        flagged={(metricsTrend.growth.rssBytesPerMin ?? 0) > 0}
+                        flagged={findings.some((finding) => finding.id === 'growth' && finding.state === 'attention')}
                         label={appCopy.diagnostics.diagnosticsContent.rSSIsGrowing}
                       >
                         {formatPerMin(metricsTrend.growth.rssBytesPerMin)}
@@ -978,6 +856,31 @@ export default function DiagnosticsContent({ headerActions }: Props) {
           active={activeTab === 'terminals'}
           className="flex flex-col gap-4"
         >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <SummaryStat label={appCopy.diagnostics.diagnosticsContent.live} value={String(totals.liveTerminalCount)} />
+            <SummaryStat
+              label={appCopy.diagnostics.diagnosticsContent.runtimeVisible}
+              value={String(totals.visibleTerminalCount)}
+            />
+            <SummaryStat
+              label={appCopy.diagnostics.diagnosticsContent.hiddenVisible}
+              value={String(totals.hiddenButVisibleCount)}
+              tone={totals.hiddenButVisibleCount > 0 ? 'warn' : undefined}
+            />
+            <SummaryStat
+              label={appCopy.diagnostics.diagnosticsContent.retainedReplay}
+              value={formatBytes(totals.totalRetainedReplayBytes)}
+            />
+            <SummaryStat
+              label={appCopy.diagnostics.diagnosticsContent.largestReplay}
+              value={formatBytes(totals.largestRetainedReplayBytes)}
+            />
+            <SummaryStat
+              label={appCopy.diagnostics.diagnosticsContent.warnings}
+              value={String(totals.warningCount)}
+              tone={totals.warningCount > 0 ? 'warn' : undefined}
+            />
+          </div>
           {/* Terminal table */}
           <section>
             <div className="mb-1 flex items-center justify-between">
@@ -1019,8 +922,11 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                       // state; a tinted row ground said it a second time.
                       className="border-b border-[color:var(--border-subtle)]"
                     >
-                      <Td title={row.workspaceId ?? undefined}>{row.workspaceName ?? row.workspaceId ?? '—'}</Td>
-                      <Td title={row.sessionId}>{row.agentId ?? row.terminalId ?? row.sessionId}</Td>
+                      <Td title={row.workspaceId ?? undefined}>
+                        {row.workspaceName ??
+                          (row.workspaceId ? appCopy.diagnostics.diagnosticsContent.unnamedChat : '—')}
+                      </Td>
+                      <Td title={row.sessionId}>{shortId(row.agentId ?? row.terminalId ?? row.sessionId)}</Td>
                       <Td>{row.cli ? `${row.kind}·${row.cli}` : row.kind}</Td>
                       <Td>
                         {row.processAlive
@@ -1093,9 +999,12 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                         {formatRelativeMsAgo(event.reapedAt, now) || appCopy.diagnostics.diagnosticsContent.justNow}
                       </Td>
                       <Td title={event.workspaceId ?? undefined}>
-                        {(event.workspaceId ? workspaceNames.get(event.workspaceId) : null) ?? event.workspaceId ?? '—'}
+                        {event.workspaceId
+                          ? (workspaceNames.get(event.workspaceId) ??
+                            appCopy.diagnostics.diagnosticsContent.unnamedChat)
+                          : '—'}
                       </Td>
-                      <Td title={event.sessionId}>{event.agentId ?? event.terminalId ?? event.sessionId}</Td>
+                      <Td title={event.sessionId}>{shortId(event.agentId ?? event.terminalId ?? event.sessionId)}</Td>
                       <Td>{event.cli ? `${event.kind}·${event.cli}` : event.kind}</Td>
                       <Td>{REAP_REASON_LABEL[event.reason]}</Td>
                       <Td numeric>
@@ -1143,7 +1052,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                     const mem = workspaceMemoryById.get(workspace.workspaceId)
                     return (
                       <tr key={workspace.workspaceId} className="border-b border-[color:var(--border-subtle)]">
-                        <Td title={workspace.workspaceId}>{workspace.workspaceName ?? workspace.workspaceId}</Td>
+                        <Td title={workspace.workspaceId}>
+                          {workspace.workspaceName ?? appCopy.diagnostics.diagnosticsContent.unnamedChat}
+                        </Td>
                         <Td numeric>{mem ? formatBytes(mem.totalMemoryBytes) : '—'}</Td>
                         <Td numeric>{workspace.liveTerminalCount}</Td>
                         <Td numeric>{workspace.activeCount}</Td>
@@ -1269,7 +1180,9 @@ export default function DiagnosticsContent({ headerActions }: Props) {
                       <Td numeric>
                         {formatRelativeMsAgo(profile.recordedAt, now) || appCopy.diagnostics.diagnosticsContent.now}
                       </Td>
-                      <Td title={profile.sessionId}>{profile.agentId ?? profile.terminalId ?? profile.sessionId}</Td>
+                      <Td title={profile.sessionId}>
+                        {shortId(profile.agentId ?? profile.terminalId ?? profile.sessionId)}
+                      </Td>
                       <Td>{profile.kind}</Td>
                       <Td numeric>{formatBytes(profile.payloadBytes)}</Td>
                       <Td numeric>{profile.writeCount}</Td>
