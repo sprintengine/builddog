@@ -87,7 +87,7 @@ export function LaneChatView(props: LaneViewProps): React.JSX.Element {
   )
 }
 
-// What the chat's provider can do where the chat holds no session to say: after
+// What the chat's provider can do where no session of the chat says so: after
 // a restart a chat has none until it is sent something, and its finished agents
 // can still be reached then.
 function useProviderRelays(providerId: string, needed: boolean): boolean | undefined {
@@ -153,11 +153,14 @@ function LaneBody({
         : null,
     [stopEnabled, sessionId, ownerSession?.capabilities?.stopSubagent, transport],
   )
-  const listedRelays = useProviderRelays(providerId, ownerSession === undefined)
+  // A session that says what it can do leaves out what it cannot (Codex and the
+  // ACP agents pass no messages on): that is a no, not a chat at rest.
+  const can = ownerSession?.capabilities
+  const listedRelays = useProviderRelays(providerId, !can)
   const delivery = lane
     ? laneDelivery(lane, {
         operate: transport.capabilities.operate,
-        providerRelays: ownerSession?.capabilities?.messageSubagent ?? listedRelays,
+        providerRelays: can ? can.messageSubagent === true : listedRelays,
         transportRelays: transport.capabilities.agentMessages && typeof transport.messageSubagent === 'function',
         harnessName: cli ? harnessName(cli) : copy.panels.agentChat.laneChatView.thisHarness,
         ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
