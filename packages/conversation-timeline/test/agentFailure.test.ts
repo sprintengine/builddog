@@ -135,3 +135,23 @@ test('a CLI that does not know an option it was started with needs an update', (
   assert.equal(inferAgentFailure('provider', "error: unknown option '--fast'").kind, 'unknown', 'a command it ran')
   assert.equal(inferAgentFailure('provider', 'Claude Code process exited with code 1').kind, 'unknown')
 })
+
+test('a model whose long context wants usage credits says so in the provider’s words', () => {
+  const detail = 'API Error: Usage credits required for 1M context · switch models with /model'
+  const expected = {
+    kind: 'model_unavailable',
+    title: 'This model needs usage credits',
+    sentence:
+      'Claude says: Usage credits required for 1M context · switch models with /model. Pick another model for this chat, then retry.',
+    actions: ['retry'],
+  }
+  const claude = { agentName: 'Claude' }
+  assert.deepEqual(
+    presentAgentFailure({ failure: { kind: 'model_unavailable', retryable: false }, detail }, claude),
+    expected,
+  )
+  // An event from before the kind was named is read from its words.
+  assert.deepEqual(presentAgentFailure({ detail }, claude), expected)
+  // A plan that is spent is something else.
+  assert.equal(inferAgentFailure(undefined, "You're out of usage credits · resets 3pm").kind, 'unknown')
+})

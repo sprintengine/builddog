@@ -320,3 +320,36 @@ test('a chat on a cloud provider leaves the reading of a subscription chat besid
   await bedrock.adapter.disposeAll()
   await max.adapter.disposeAll()
 })
+
+test('a model whose long context wants usage credits is no limit of the plan, and Claude’s words are shown', () => {
+  const said = [
+    'API Error: Usage credits required for 1M context · switch models with /model',
+    'API Error: Request rejected (429) · Extra usage is required for long context requests.',
+  ]
+  for (const result of said) {
+    const hits = collectHits()
+    const state = mapperState()
+    subscribed(state)
+    // The refused call is a 429, which the CLI also reports as a rate limit.
+    mapSdkMessage(state, {
+      type: 'assistant',
+      session_id: 'native',
+      parent_tool_use_id: null,
+      error: 'rate_limit',
+      message: { model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text: result }] },
+    })
+    const events = mapSdkMessage(state, {
+      ...failedResult(result),
+      api_error_status: 429,
+      terminal_reason: 'api_error',
+    })
+    expect(hits).toEqual([])
+    expect(usageRateLimit('claude').limited).toBe(false)
+    const payload = events.find((event) => event.type === 'turn_failed')?.payload
+    expect(payload).toMatchObject({
+      message: result,
+      failure: { kind: 'model_unavailable', retryable: false, cli: 'claude-code' },
+    })
+    stopHits?.()
+  }
+})

@@ -1,3 +1,4 @@
+import { longContextCreditsRefusal } from '../../../packages/conversation-timeline/src/agentFailure'
 import { isRecord } from '../../shared/records'
 import {
   claudeUsageWindowDurationMs,
@@ -222,6 +223,10 @@ export function isClaudeUsageLimitResult(
   heard: { refused: boolean; authFailed: boolean; reported: string },
 ): boolean {
   if (heard.authFailed) return false
+  // A 429 too, but the plan has room: only the model's long context wants
+  // credits. Read as a limit, it held every Claude chat back until a reset
+  // that has nothing to do with it.
+  if (longContextCreditsRefusal(heard.reported) !== undefined) return false
   const reason = result.terminal_reason
   const status = result.api_error_status
   if (reason === 'blocking_limit') return heard.refused || isClaudeUsageLimitMessage(heard.reported)

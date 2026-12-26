@@ -38,6 +38,7 @@ import {
 import type { ChildProcess } from 'child_process'
 import { spawnClaudeLocalProcess } from './claude-local-process'
 import { PushStream } from './push-stream'
+import { longContextCreditsRefusal } from '../../../packages/conversation-timeline/src/agentFailure'
 import { answerWithin } from './answer-within'
 import { watchMcpSignIn } from './mcp-sign-in-watch'
 import { randomUUID } from 'node:crypto'
@@ -5399,6 +5400,8 @@ export function claudeTurnFailure(input: {
     if (/\b403\b/.test(input.reported)) return { kind: 'access_refused', retryable: false, cli }
     return { kind: 'auth_expired', retryable: false, cli }
   }
+  if (longContextCreditsRefusal(input.reported) !== undefined)
+    return { kind: 'model_unavailable', retryable: false, cli }
   if (input.rateLimited) return { kind: 'rate_limited', retryable: true, cli }
   if (/\boverloaded\b|\b529\b/i.test(input.reported)) return { kind: 'overloaded', retryable: true, cli }
   if (/prompt is too long|context (?:window|length)|exceed(?:s|ed)? the (?:model'?s )?context/i.test(input.reported))
