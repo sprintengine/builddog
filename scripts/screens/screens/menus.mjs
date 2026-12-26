@@ -66,7 +66,7 @@ const withScheduledAgent = ({ show, ...screen }) => ({
   after: async (ui) => {
     await ui.dismiss()
     await scheduledRow(ui).click({ button: 'right' })
-    await menuItem(ui, 'Delete schedule').click()
+    await menuItem(ui, 'Delete schedule…').click()
     await ui.page
       .getByRole('dialog', { name: /^Delete the schedule/ })
       .getByRole('button', { name: 'Delete schedule' })
@@ -169,7 +169,7 @@ const sidebar = [
     show: async (ui) => {
       await ui.click('Show all scheduled agents')
       await ui.click(`More for ${SCHEDULED}`)
-      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Delete schedule' }))
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Delete schedule…' }))
     },
   }),
   withScheduledAgent({

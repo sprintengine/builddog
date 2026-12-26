@@ -129,11 +129,7 @@ import { chatAddressIn, chatAddressOn } from '../panels/agentChat/chatMemoryKeys
 import { chatTargetOfRecord } from '../../../../shared/chat-views'
 import { windowEnvironmentIdsOf } from '../panels/agentChat/chatMemory'
 import { paneReachOf } from '../panels/agentChat/paneChat'
-import {
-  useRemoteScheduledAgents,
-  type RemoteScheduledMachine,
-  type ScheduledAgentRef,
-} from './sidebar/useRemoteScheduledAgents'
+import { useRemoteScheduledAgents, type ScheduledAgentRef } from './sidebar/useRemoteScheduledAgents'
 import { PauseAllScheduledAgentsControl, ScheduledAgentsPausedNotice } from './sidebar/ScheduledPauseControls'
 import { setScheduledAgentPaused } from '../../utils/scheduledAgentsPause'
 import type { ScheduledAgentView } from '../../../../shared/scheduled-agents'
@@ -1221,7 +1217,7 @@ function WorkspaceSidebar({
         : environments,
     [environments, remoteLink],
   )
-  const remoteScheduled = useRemoteScheduledAgents({
+  const remoteScheduledMachines = useRemoteScheduledAgents({
     enabled: scheduledAgentsEnabled,
     environments: scheduledEnvironments,
   })
@@ -2846,12 +2842,8 @@ function WorkspaceSidebar({
   // until resumed); while it holds, a line under the fold says so with Resume,
   // folded or not, since it is about every schedule and not about a row.
   const renderScheduledSection = () => {
-    const remoteCount = remoteScheduled.machines.reduce((count, machine) => count + machine.agents.length, 0)
+    const remoteCount = remoteScheduledMachines.reduce((count, machine) => count + machine.agents.length, 0)
     if (scheduledAgents.length === 0 && remoteCount === 0) return null
-    // The machine's own push says it too; this read is for one that missed it.
-    const changed = async (machine: RemoteScheduledMachine, done: Promise<boolean>) => {
-      if (await done) remoteScheduled.refresh(machine.route)
-    }
     return (
       <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.scheduledAgents}>
         <ShelfFold
@@ -2898,7 +2890,7 @@ function WorkspaceSidebar({
               machine's mark, driven over there. It opens in the same editor
               this computer's open in, and saves there. The pause of them all
               is that machine's, said on each of its rows. */}
-              {remoteScheduled.machines.flatMap((machine) =>
+              {remoteScheduledMachines.flatMap((machine) =>
                 machine.agents.map((agent) => (
                   <ScheduledAgentRow
                     key={`scheduled-${machine.route}-${agent.id}`}
@@ -2921,9 +2913,9 @@ function WorkspaceSidebar({
                           ...(onOpenScheduledAgent
                             ? { onOpen: () => onOpenScheduledAgent({ route: machine.route, id: agent.id }) }
                             : {}),
-                          onClose: () => void changed(machine, deleteScheduledAgent(machine, agent)),
-                          onTogglePause: () => void changed(machine, toggleScheduledAgentPause(machine, agent)),
-                          onRunNow: () => void changed(machine, runScheduledAgentNow(machine, agent)),
+                          onClose: () => void deleteScheduledAgent(machine, agent),
+                          onTogglePause: () => void toggleScheduledAgentPause(machine, agent),
+                          onRunNow: () => void runScheduledAgentNow(machine, agent),
                         }
                       : {})}
                   />

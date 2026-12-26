@@ -16,6 +16,7 @@ vi.mock('../../../studio/schedules', async () => ({
 
 const { schedulesDouble } = await import('../../../studio/schedules.double')
 const { resetScheduledAgentsStoreForTests } = await import('../../../store/scheduledAgentsStore')
+const { useToastStore } = await import('../../../store/toastStore')
 const { ConfirmActionHost } = await import('../../actions/confirmAction')
 const { ScheduledAgentsOpenersContext } = await import('./scheduledAgentsPlace')
 const { default: ScheduledAgentsPage } = await import('./ScheduledAgentsPage')
@@ -110,13 +111,16 @@ test('a schedule is deleted only on a yes, and a refusal is said in the question
   }
   await show([agentOf('triage')])
   await press('More for Do triage')
-  await press('Delete schedule')
+  await press('Delete schedule…')
   assert.deepEqual(asked, [])
   const dialog = document.querySelector('[role="dialog"][aria-modal="true"], [role="dialog"]')!
-  assert.match(dialog.textContent!, /The chats that it started stay\./)
+  assert.match(dialog.textContent!, /you can’t undo this\. The chats it started are kept\./)
   await press('Delete schedule', dialog)
   assert.deepEqual(asked, ['triage'])
   assert.match(document.body.textContent!, /It is being saved\./)
+  schedulesDouble.removeScheduledAgent = async () => ({ ok: true as const })
+  await press('Try again', dialog)
+  assert.equal(useToastStore.getState().toasts.at(-1)?.title, 'Schedule deleted')
 })
 
 test('with none, the page says what one is and makes one', async () => {

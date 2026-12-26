@@ -107,11 +107,12 @@ export async function pairedScheduledAgentAction(
   machine: PairedMachine | EnvironmentTarget,
   id: string,
   action: MeshScheduledAgentAction,
+  /** The same for a try after a lost answer, so a Run now that went through starts one chat. */
+  commandId: string = environmentCommandId(),
 ): Promise<MeshScheduledAgentActionResult> {
   if (!id) return { ok: false, code: 'invalid_arguments', message: copy.studio.pairedSchedules.nameTheScheduledAgent }
   if (!SCHEDULED_AGENT_ACTIONS.has(action))
     return { ok: false, code: 'invalid_arguments', message: copy.studio.pairedSchedules.runPauseResumeOrDelete }
-  const commandId = environmentCommandId()
   const answer = changeRefusal(
     await askSchedules<unknown>(
       machine,

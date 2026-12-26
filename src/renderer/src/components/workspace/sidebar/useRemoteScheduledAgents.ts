@@ -82,6 +82,15 @@ function subscribePublishedMachines(listener: () => void): () => void {
   }
 }
 
+// The Scheduled section holds the lists, and a change is asked for from the
+// page of every scheduled agent too, so its read is published with them.
+let publishedRead: ((route: string) => void) | null = null
+
+/** Read one machine's list again now, by its route. */
+export function refreshRemoteScheduledAgents(route: string): void {
+  publishedRead?.(route)
+}
+
 /**
  * The machines this desktop owns (its SSH machines and WSL distributions, not
  * a paired desktop) whose schedules the Scheduled section lists now: what
@@ -135,11 +144,7 @@ export function useRemoteScheduledAgents({
   enabled: boolean
   /** The machines to list (`useEnvironments`, less any whose route is switched off here). */
   environments: readonly EnvironmentEntry[]
-}): {
-  machines: RemoteScheduledMachine[]
-  /** Read one machine's list again now, by its route. */
-  refresh: (route: string) => void
-} {
+}): RemoteScheduledMachine[] {
   const [lists, setLists] = useState<
     ReadonlyMap<string, { agents: ScheduledAgentView[]; pausedAll: ScheduledAgentsPause | null; operate: boolean }>
   >(() => new Map())
@@ -254,5 +259,11 @@ export function useRemoteScheduledAgents({
     [lists, readable],
   )
   useEffect(() => publishRemoteScheduledMachines(machines), [machines])
-  return { machines, refresh: read }
+  useEffect(() => {
+    publishedRead = read
+    return () => {
+      if (publishedRead === read) publishedRead = null
+    }
+  }, [read])
+  return machines
 }

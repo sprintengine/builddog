@@ -317,7 +317,9 @@ export type MeshScheduledAgentsResult =
 export type MeshScheduledAgentAction = 'run' | 'pause' | 'resume' | 'delete'
 
 export type MeshScheduledAgentActionResult =
-  { ok: true; id: string; action: MeshScheduledAgentAction } | { ok: false; code: string; message: string }
+  | { ok: true; id: string; action: MeshScheduledAgentAction }
+  /** `unanswered` marks an ask that went and was not answered in time, so it may still be done there. */
+  | { ok: false; code: string; message: string; unanswered?: true }
 
 /**
  * A scheduled agent made on a paired machine from this New chat
