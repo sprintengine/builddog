@@ -688,6 +688,22 @@ export function acpRememberedToolCall<Call extends AcpToolCall>(tool: Call): Cal
   return kept
 }
 
+/**
+ * A list of text, strings or text blocks, as the text it is: kept as a list,
+ * the step and the agent's card drew it as JSON, brackets and quotes and all.
+ * A list that holds anything else is returned as it came.
+ */
+function acpTextList(list: readonly unknown[]): unknown {
+  const texts: string[] = []
+  for (const entry of list) {
+    const block = entry && typeof entry === 'object' ? (entry as { type?: unknown; text?: unknown }) : null
+    const text = block?.type === 'text' ? block.text : entry
+    if (typeof text !== 'string') return list
+    texts.push(text)
+  }
+  return texts.join('\n')
+}
+
 // The keys of OpenCode's raw output for a finished call. Only an object with
 // no others is read as its text: another agent's object with an `output`
 // beside fields of its own (an exit code) is shown whole, as it was before.
@@ -726,6 +742,7 @@ function acpReadEnvelopeText(output: string): string {
  * dropped. Output in another shape with no pictures is unchanged.
  */
 export function acpRawOutputText(rawOutput: unknown, read?: readonly string[]): unknown {
+  if (Array.isArray(rawOutput)) return acpTextList(rawOutput)
   if (
     rawOutput &&
     typeof rawOutput === 'object' &&
@@ -2054,15 +2071,17 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
                   )
                 : undefined,
             )
-          : content
-              .map((entry) =>
-                entry.type === 'content' && entry.content.type === 'text'
-                  ? entry.content.text
-                  : entry.type === 'diff'
-                    ? { path: entry.path, oldText: entry.oldText, newText: entry.newText }
-                    : '',
-              )
-              .filter(Boolean)
+          : acpTextList(
+              content
+                .map((entry) =>
+                  entry.type === 'content' && entry.content.type === 'text'
+                    ? entry.content.text
+                    : entry.type === 'diff'
+                      ? { path: entry.path, oldText: entry.oldText, newText: entry.newText }
+                      : '',
+                )
+                .filter(Boolean),
+            )
       // A step's pictures (a browser screenshot), kept to show under it rather
       // than as base64 in its output; on disk before the step says where. Its
       // words end with a line for any picture past those kept.
