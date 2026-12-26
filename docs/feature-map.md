@@ -1152,6 +1152,7 @@ saved with its layout (`updateLayout` in `src/renderer/src/store/slices/layoutSl
 `src/renderer/src/components/workspace/WorkspaceLayout.pairedView.test.tsx`.
 
 **Editor pane** (and `editor.open`): `src/renderer/src/components/panels/EditorPanel.tsx`,
+its right-click menu, which the editor window shares: `src/renderer/src/components/panels/editor/CodeEditorMenu.tsx`,
 `src/main/automation/editor-tools.ts`. Saving an open file, for ⌘S and before a file with unsaved edits pops out:
 `src/renderer/src/utils/editorFileSave.ts`. Tests: `src/renderer/src/components/panels/EditorPanel.diskSync.test.tsx`,
 `src/main/automation/editor-tools.test.ts`.

@@ -13,6 +13,7 @@ import {
 import type { EditorRange } from '../../../../shared/editor-reveal'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
+import { CodeEditorMenu, codeEditorMenuAt, type CodeEditorMenuAt } from '../panels/editor/CodeEditorMenu'
 import { renderMarkdown } from '../../utils/markdown'
 import { maskMarkdownFrontmatter } from '../../utils/markdownFrontmatter'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
@@ -61,7 +62,7 @@ import {
 } from '../panels/editor/EditorDiskNotice'
 import { filesApi } from '../../studio/files'
 import { gitApi } from '../../studio/git'
-import { isPathOrChild } from '../../utils/paths'
+import { isPathOrChild, workspaceRelativePath } from '../../utils/paths'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 import { canOpenAnyFile, pickAnyFile } from '../../utils/openAnyFile'
@@ -348,6 +349,10 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
     }
     contentRef.current?.focus()
   }, [])
+
+  // The menu of the file it was opened on: another file coming forward closes it.
+  const [editorMenu, setEditorMenu] = useState<CodeEditorMenuAt | null>(null)
+  useEffect(() => setEditorMenu(null), [activePath])
 
   const activeBuffer = activePath ? buffers[activePath] : undefined
   const activeTextBuffer = activeBuffer && !activeBuffer.loading && activeBuffer.kind === 'text' ? activeBuffer : null
@@ -818,7 +823,22 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
               })
               landActive()
             },
+            (event) => {
+              if (!editorRef.current) return
+              event.preventDefault()
+              setEditorMenu(codeEditorMenuAt(event, editorRef.current))
+            },
           )}
+          {editorMenu && activeTab ? (
+            <CodeEditorMenu
+              at={editorMenu}
+              editor={() => editorRef.current}
+              name={activeTab.name}
+              path={activeTab.path}
+              relativePath={workspaceRelativePath(treeRoot, activeTab.path)}
+              onClose={() => setEditorMenu(null)}
+            />
+          ) : null}
           {activeAgentHere ? <AgentEdge /> : null}
         </div>
       </div>
@@ -844,6 +864,7 @@ function renderBody(
   monacoTheme: 'vs' | 'vs-dark',
   codeFontFamily: string,
   onEditorMount?: (editor: Monaco.editor.IStandaloneCodeEditor) => void,
+  onContextMenu?: (event: React.MouseEvent) => void,
 ): React.ReactNode {
   // Kit states, not the window's own dialect: the sentences a person
   // reads are `EmptyState` copy rather than `--text-disabled` mono, and a read
@@ -888,35 +909,38 @@ function renderBody(
     )
   }
   return (
-    <MonacoEditor
-      key={activePath}
-      height="100%"
-      beforeMount={configureMonacoLanguages}
-      theme={monacoTheme}
-      language={detectLanguage(activeTab.name)}
-      value={buffer.value}
-      // A window opened moments ago may have measured a fallback face; see
-      // `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
-      onMount={(editor, monaco) => {
-        remeasureMonacoFontsOnLoad(editor, monaco)
-        onEditorMount?.(editor)
-      }}
-      options={{
-        fontSize: 13,
-        fontFamily: codeFontFamily,
-        minimap: { enabled: false },
-        scrollBeyondLastLine: false,
-        automaticLayout: true,
-        tabSize: 2,
-      }}
-      onChange={(value) => {
-        if (value === undefined) return
-        setBuffers((prev) => {
-          const current = prev[activePath]
-          if (!current || current.kind !== 'text') return prev
-          return { ...prev, [activePath]: { ...current, value } }
-        })
-      }}
-    />
+    <div className="h-full" onContextMenu={onContextMenu}>
+      <MonacoEditor
+        key={activePath}
+        height="100%"
+        beforeMount={configureMonacoLanguages}
+        theme={monacoTheme}
+        language={detectLanguage(activeTab.name)}
+        value={buffer.value}
+        // A window opened moments ago may have measured a fallback face; see
+        // `remeasureWhenMonoFontLoads` for why the caret drifts until it does.
+        onMount={(editor, monaco) => {
+          remeasureMonacoFontsOnLoad(editor, monaco)
+          onEditorMount?.(editor)
+        }}
+        options={{
+          fontSize: 13,
+          fontFamily: codeFontFamily,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          automaticLayout: true,
+          tabSize: 2,
+          contextmenu: false,
+        }}
+        onChange={(value) => {
+          if (value === undefined) return
+          setBuffers((prev) => {
+            const current = prev[activePath]
+            if (!current || current.kind !== 'text') return prev
+            return { ...prev, [activePath]: { ...current, value } }
+          })
+        }}
+      />
+    </div>
   )
 }

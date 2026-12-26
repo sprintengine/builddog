@@ -8,10 +8,11 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { getGitEntry, normalizePathKey, useGitStatus } from '../../hooks/useGitStatus'
 import { useAgentFileTrail } from './useAgentFileTrail'
 import { getGitLineChanges, type GitLineChange } from '../../utils/gitDiff'
+import { CodeEditorMenu, codeEditorMenuAt, type CodeEditorMenuAt } from './editor/CodeEditorMenu'
 import { renderMarkdown } from '../../utils/markdown'
 import { maskMarkdownFrontmatter } from '../../utils/markdownFrontmatter'
 import { isImageFile } from '../../utils/files'
-import { basename, isPathOrChild, trimPath } from '../../utils/paths'
+import { basename, isPathOrChild, trimPath, workspaceRelativePath } from '../../utils/paths'
 import {
   getEditorBuffer,
   getEditorDiskBaseline,
@@ -42,7 +43,6 @@ import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
 import { configureMonacoLanguages } from '../../utils/patchLanguage'
 import {
   AgentEdge,
-  ContextMenu,
   EmptyState,
   IconButton,
   InlineNotice,
@@ -72,8 +72,6 @@ import { EditorViewPicker } from '../extensions/EditorViewPicker'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
-import { plainPathOf } from '../../../../shared/machine-paths'
-import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { usePaneFolder } from './agentChat/paneFolder'
 import { usePaneChat } from './agentChat/paneChat'
 import { clientSupports } from '../../clientCapabilities'
@@ -113,18 +111,11 @@ const MARKDOWN_PREVIEW_MAX_CHARS = 2 * 1024 * 1024
 
 // What the editor's right-click menu needs to know, sampled at open time —
 // selection and tab count can both change while the menu is up.
-type EditorMenuState = { x: number; y: number; hasSelection: boolean; canCloseOtherEditorTabs: boolean }
+type EditorMenuState = CodeEditorMenuAt & { canCloseOtherEditorTabs: boolean }
 
 // What the file on disk did that the person has to know about: changed under
 // unsaved edits (holding what it changed to), or gone.
 type DiskNotice = EditorDiskNoticeState & { path: string }
-
-// The chord Monaco already binds for its clipboard and select-all actions.
-// Read per render, never once at module load: preload publishes `window.api`
-// after this module is first evaluated.
-function editorModifier(): string {
-  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : appCopy.panels.editorPanel.ctrl
-}
 
 function openFileState(workspaceId: string, path: string) {
   return chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.editorState.openFiles.find(
@@ -133,13 +124,6 @@ function openFileState(workspaceId: string, path: string) {
 }
 
 /** `path` relative to the workspace's folder, `/` between its parts; null outside it. */
-function workspaceRelativePath(folderPath: string | null, path: string | null): string | null {
-  if (!folderPath || !path) return null
-  const root = trimPath(folderPath)
-  if (!isPathOrChild(path, root) || path.length <= root.length + 1) return null
-  return path.slice(root.length + 1).replaceAll('\\', '/')
-}
-
 /** The lines that differ from git's copy of the file; none where either side is too big to compare as it is typed. */
 function detailedLineChanges(base: string, content: string): GitLineChange[] {
   const tooLarge = (text: string) =>
@@ -639,62 +623,10 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
     if (showPreview || !editorRef.current) return
 
     event.preventDefault()
-    const selection = editorRef.current.getSelection()
     setEditorMenu({
-      x: event.clientX,
-      y: event.clientY,
-      hasSelection: Boolean(selection && !selection.isEmpty()),
+      ...codeEditorMenuAt(event, editorRef.current),
       canCloseOtherEditorTabs: Boolean(activeFilePath && openFiles.some((file) => file.path !== activeFilePath)),
     })
-  }
-
-  // The clipboard actions run through Monaco's hidden textarea, so the editor
-  // has to hold focus when they fire. Closing the menu hands focus back on
-  // unmount, which happens after this handler returns — hence the deferral:
-  // focus and trigger land once React has finished putting focus back.
-  const runEditorAction = (action: string) => {
-    setEditorMenu(null)
-    window.setTimeout(() => {
-      const editor = editorRef.current
-      if (!editor) return
-      editor.focus()
-      editor.trigger('context-menu', action, null)
-    }, 0)
-  }
-
-  // Paste cannot go through Monaco's `clipboardPasteAction` like cut and copy
-  // do. Those two run `document.execCommand` over a selection the renderer
-  // already owns; paste asks for content the page has no permission to read, so
-  // Chromium refuses a programmatic one and the action silently no-ops. (It did
-  // under the native menu too — the row has never worked, verified by cutting
-  // the buffer and pasting it back.) ⌘V still works because a real key press
-  // hands Monaco a
-  // genuine paste event the OS filled in.
-  //
-  // So this reads the clipboard through the app's own IPC — the same route
-  // `clipboardPasteBridge` uses for plain inputs, which skips Monaco precisely
-  // because Monaco owns the keyboard path — and applies it as an edit. Empty
-  // clipboard is a no-op, never an edit that clears the selection.
-  //
-  // Deferred like `runEditorAction` and for the same reason: the menu hands
-  // focus back on unmount, after this handler returns. Not left to the IPC
-  // round trip to provide that ordering — the focus is what makes the edit land
-  // in the editor, and it should not depend on how slow a clipboard read is.
-  const pasteFromClipboard = () => {
-    setEditorMenu(null)
-    window.setTimeout(() => {
-      void (async () => {
-        const text = await window.api.clipboardReadText()
-        const editor = editorRef.current
-        if (!editor || !text) return
-        const selection = editor.getSelection()
-        if (!selection) return
-        editor.focus()
-        editor.pushUndoStop()
-        editor.executeEdits('context-menu', [{ range: selection, text, forceMoveMarkers: true }])
-        editor.pushUndoStop()
-      })()
-    }, 0)
   }
 
   const closeOtherEditorTabs = () => {
@@ -992,59 +924,19 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         {agentHere ? <AgentEdge /> : null}
       </div>
       {editorMenu ? (
-        <ContextMenu
-          x={editorMenu.x}
-          y={editorMenu.y}
-          ariaLabel={appCopy.panels.editorPanel.editorActionsFor(activeFile.name)}
+        <CodeEditorMenu
+          at={editorMenu}
+          editor={() => editorRef.current}
+          name={activeFile.name}
+          path={activeFile.path}
+          relativePath={activeRelativePath}
           onClose={() => setEditorMenu(null)}
-          surfaceClassName="min-w-[196px]"
         >
-          <MenuItem
-            disabled={!editorMenu.hasSelection}
-            shortcut={`${editorModifier()}X`}
-            onClick={() => runEditorAction('editor.action.clipboardCutAction')}
-          >
-            {appCopy.panels.editorPanel.cut}
-          </MenuItem>
-          <MenuItem
-            disabled={!editorMenu.hasSelection}
-            shortcut={`${editorModifier()}C`}
-            onClick={() => runEditorAction('editor.action.clipboardCopyAction')}
-          >
-            {appCopy.panels.editorPanel.copy}
-          </MenuItem>
-          <MenuItem shortcut={`${editorModifier()}V`} onClick={pasteFromClipboard}>
-            {appCopy.panels.editorPanel.paste}
-          </MenuItem>
-          <MenuDivider />
-          <MenuItem shortcut={`${editorModifier()}A`} onClick={() => runEditorAction('editor.action.selectAll')}>
-            {appCopy.panels.editorPanel.selectAll}
-          </MenuItem>
-          <MenuDivider />
-          {/* The file's own address, for a terminal, a commit message or another app. */}
-          <MenuItem
-            onClick={() => {
-              setEditorMenu(null)
-              void copyToClipboardWithToast(() => plainPathOf(activeFile.path))
-            }}
-          >
-            {appCopy.panels.editorPanel.copyPath}
-          </MenuItem>
-          {activeRelativePath ? (
-            <MenuItem
-              onClick={() => {
-                setEditorMenu(null)
-                void copyToClipboardWithToast(() => activeRelativePath)
-              }}
-            >
-              {appCopy.panels.editorPanel.copyRelativePath}
-            </MenuItem>
-          ) : null}
           <MenuDivider />
           <MenuItem disabled={!editorMenu.canCloseOtherEditorTabs} onClick={closeOtherEditorTabs}>
             {appCopy.panels.editorPanel.closeOtherEditorTabs}
           </MenuItem>
-        </ContextMenu>
+        </CodeEditorMenu>
       ) : null}
     </div>
   )

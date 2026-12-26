@@ -7,7 +7,7 @@
  * path resolution). Existing renderer import
  * sites and tests keep working unchanged.
  */
-import { isPathOrChild } from '../../../shared/paths'
+import { isPathOrChild, trimPath } from '../../../shared/paths'
 
 export * from '../../../shared/paths'
 
@@ -17,4 +17,12 @@ export * from '../../../shared/paths'
  */
 export function movedTreePath(path: string, fromPath: string, toPath: string): string {
   return isPathOrChild(path, fromPath) ? `${toPath}${path.slice(fromPath.length)}` : path
+}
+
+/** A file's path from its workspace's folder, or null for one outside it. */
+export function workspaceRelativePath(folderPath: string | null, path: string | null): string | null {
+  if (!folderPath || !path) return null
+  const root = trimPath(folderPath)
+  if (!isPathOrChild(path, root) || path.length <= root.length + 1) return null
+  return path.slice(root.length + 1).replaceAll('\\', '/')
 }
