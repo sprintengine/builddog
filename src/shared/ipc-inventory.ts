@@ -151,6 +151,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'app:get-browser-tab-auto-close': PREFERENCE('invoke'),
   'app:get-agent-notifications': PREFERENCE('invoke'),
   'app:get-finished-turn-notifications': PREFERENCE('invoke'),
+  'app:test-agent-notification': PREFERENCE('invoke'),
   'app:get-keep-awake': PREFERENCE('invoke'),
   'app:get-quit-confirmation': PREFERENCE('invoke'),
   'app:set-agent-browser-tools': PREFERENCE('invoke'),

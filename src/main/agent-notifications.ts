@@ -94,3 +94,38 @@ export function createAgentNotifier(deps: AgentNotifierDeps): AgentNotifier {
     },
   }
 }
+
+/** What of Electron's banner the test uses. */
+type TestBanner = {
+  once(event: 'show' | 'failed', listener: () => void): unknown
+  show(): void
+}
+
+// How long the system gets to say that it drew the banner. It says nothing at
+// all when the person has turned this app's banners off.
+const TEST_BANNER_WAIT_MS = 2_000
+
+/** Show one banner now, whatever window has focus, and say whether the system drew it. */
+export function sendTestBanner(deps: {
+  supported: () => boolean
+  make: (content: { title: string; body: string; silent: boolean }) => TestBanner
+  waitMs?: number
+}): (silent: boolean) => Promise<{ shown: boolean }> {
+  return (silent) =>
+    new Promise((resolve) => {
+      if (!deps.supported()) return resolve({ shown: false })
+      const banner = deps.make({
+        title: copy.main.agentNotifications.testTitle,
+        body: copy.main.agentNotifications.testBody,
+        silent,
+      })
+      const timer = setTimeout(() => resolve({ shown: false }), deps.waitMs ?? TEST_BANNER_WAIT_MS)
+      const answer = (shown: boolean) => () => {
+        clearTimeout(timer)
+        resolve({ shown })
+      }
+      banner.once('show', answer(true))
+      banner.once('failed', answer(false))
+      banner.show()
+    })
+}

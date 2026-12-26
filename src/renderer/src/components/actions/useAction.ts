@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { orThrow, reportFailure } from './reportFailure'
+import { orThrow, reportFailure } from '../../utils/reportFailure'
 
 export type ActionRequest<T> = {
   /** Which control was pressed. It is busy until the answer, and a second press meanwhile does nothing. */

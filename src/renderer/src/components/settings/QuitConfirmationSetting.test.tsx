@@ -5,6 +5,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, test } from 'vitest'
 
+import { copy } from '../../../../shared/copy'
+import { useToastStore } from '../../store/toastStore'
 import { QuitConfirmationSetting } from './QuitConfirmationSetting'
 
 // Settings → General, "Ask before quitting while agents are working": the
@@ -69,4 +71,25 @@ test('a client with no quit of its own shows nothing', async () => {
   install({ getQuitConfirmation: async () => null, setQuitConfirmation: async () => null })
   await act(async () => root.render(<QuitConfirmationSetting />))
   assert.equal(container.textContent, '')
+})
+
+test('a setting that cannot be read or saved says so, and keeps its row', async () => {
+  let readable = false
+  install({
+    getQuitConfirmation: async () => {
+      if (!readable) throw new Error('EACCES: permission denied')
+      return true
+    },
+    setQuitConfirmation: () => Promise.reject(new Error('ENOSPC: no space left on device')),
+  })
+  await act(async () => root.render(<QuitConfirmationSetting />))
+  assert.match(container.textContent ?? '', /Ask before quitting while agents are working/)
+  assert.ok(container.textContent?.includes(copy.utils.plainError.notAllowed))
+  readable = true
+  await act(async () => container.querySelector('button')!.click())
+  assert.equal(toggle()?.getAttribute('aria-checked'), 'true')
+
+  await act(async () => toggle()!.click())
+  assert.equal(toggle()?.getAttribute('aria-checked'), 'true')
+  assert.equal(useToastStore.getState().toasts.at(-1)?.description, copy.utils.plainError.diskFull)
 })

@@ -6110,6 +6110,8 @@ export const en = {
       waitingForYou: 'Waiting for you.',
       stoppedWithAnError: 'Stopped with an error.',
       finished: 'Finished.',
+      testTitle: 'Notifications work',
+      testBody: 'You’ll see one like this when a chat finishes or needs you.',
     },
     // src/main/agent-launch-notices.ts
     agentLaunchNotices: {
@@ -11497,6 +11499,19 @@ export const en = {
       notifyWhenAChatFinishes: 'Notify when a chat finishes or needs you',
       finishedTurns: 'Notify about finished turns',
       finishedTurnsHelp: 'Off: you hear from a chat only when it needs you or stops with an error.',
+      tryIt: 'Try a notification',
+      tryItHelp: 'Sends one now, so you can see that they get through.',
+      sendATest: 'Send a test',
+      sending: 'Sending…',
+      sent: 'Sent. Didn’t see it? Check that notifications are allowed for BuildDog, and that Focus or Do Not Disturb is off.',
+      notShown: 'Your system didn’t show it. Allow notifications for BuildDog in your system settings, then try again.',
+      couldNotSend: 'Couldn’t send a test notification',
+      openSystemSettings: 'Open system settings',
+      couldNotOpenSystemSettings: 'Couldn’t open system settings',
+    },
+    // src/renderer/src/components/settings/MainOwnedSettingToggle.tsx
+    mainOwnedSettingToggle: {
+      couldNotSave: (label: string) => `Couldn’t change “${label}”`,
     },
     // src/renderer/src/components/settings/AppThemePicker.tsx
     appThemePicker: {
@@ -11505,23 +11520,26 @@ export const en = {
     // src/renderer/src/components/settings/AppVersionRow.tsx
     appVersionRow: {
       buildDog: 'BuildDog ',
+      serverVersion: 'BuildDog on this server',
+      couldNotCheck: 'Couldn’t check for updates',
+      couldNotDownload: 'Couldn’t download the update',
+      couldNotRestart: 'Couldn’t restart to update',
+      couldNotOpenReleaseNotes: 'Couldn’t open the release notes',
       releaseNotes: 'Release notes',
       downloadBuildDog: (next: unknown) => `Download BuildDog ${next}`,
       downloadTheUpdate: 'Download the update',
       download: 'Download',
-      retryCheck: 'Retry check',
       checkForUpdates: 'Check for updates',
-      retryTheUpdateCheck: 'Retry the update check',
+      checking: 'Checking…',
       downloadingBuildDog: (next: unknown) => `Downloading BuildDog ${next}`,
       downloadingTheUpdate: 'Downloading the update',
       restarting: 'Restarting…',
       restartToUpdate: 'Restart to update',
-      statusLoading: 'loading',
       unpackagedBuild: 'unpackaged build',
       installingUpdate: (version: string | null | undefined) => (version ? `installing ${version}…` : 'installing…'),
       readyToInstall: (version: string | null | undefined) =>
         version ? `${version} ready to install` : 'ready to install',
-      statusChecking: 'checking…',
+      statusChecking: 'checking for updates…',
       updateAvailable: (version: string | null | undefined) => (version ? `${version} available` : 'update available'),
       downloadingUpdate: (version: string | null | undefined, percent: number) =>
         version ? `downloading ${version} · ${percent}%` : `downloading · ${percent}%`,
@@ -11537,6 +11555,11 @@ export const en = {
     // src/renderer/src/components/settings/OpenSourceLicences.tsx
     openSourceLicences: {
       openSourceLicences: 'Open-source licences',
+      view: 'View',
+      buildDogIsBuiltWith: 'BuildDog is built with this open-source software. Open a package to read its notice.',
+      search: 'Search packages and licences',
+      nothingMatches: (query: string) => `No package matches “${query}”`,
+      ownTerms: 'Its own terms',
       couldNotLoad: 'Couldn’t load the licences here. They also come with the app, in third-party-notices.txt.',
     },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
@@ -14404,6 +14427,10 @@ export const en = {
     },
   },
   store: {
+    // src/renderer/src/store/usageLimitResumeStore.ts
+    usageLimitResumeStore: {
+      couldNotChange: 'Couldn’t change when this resumes',
+    },
     // src/renderer/src/store/slices/workspacesSlice.ts
     workspacesSlice: {
       wasNotChanged: (name: unknown) => `“${name}” wasn’t changed`,

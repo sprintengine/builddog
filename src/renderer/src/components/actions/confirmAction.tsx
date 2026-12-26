@@ -6,7 +6,7 @@ import { logFailure, plainError, type PlainError } from '../../utils/plainError'
 import { InlineNotice } from '../ui'
 import { DangerButton, PrimaryButton } from '../ui/Buttons'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
-import { orThrow, reportFailure } from './reportFailure'
+import { orThrow, reportFailure } from '../../utils/reportFailure'
 
 // The question before something that cannot be taken back. A yes that closes
 // the dialog and then fails leaves the person believing that it happened: the

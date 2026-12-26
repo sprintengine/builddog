@@ -2,17 +2,17 @@ import React from 'react'
 
 import type { AppUpdateState } from '../../../../shared/electron-api'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
-import { ReleaseNotesIcon } from '../AppIcons'
+import { useEnvironments } from '../../hooks/useEnvironments'
+import { plainError } from '../../utils/plainError'
 import BuildDogMark from '../brand/BuildDogMark'
-import { IconButton, PrimaryButton, RefreshIcon, Spinner, Tooltip } from '../ui'
-import { OpenSourceLicencesLink } from './OpenSourceLicences'
+import { GhostButton, OutlineButton, PrimaryButton, SettingRow, Skeleton } from '../ui'
 import { copy } from '../../../../shared/copy'
 
 // Settings ▸ General's version row: which BuildDog this is, and —
 // when there is a newer one — that version, what it takes to get it, and how
 // far along getting it is (owner ruling 2026-09-25):
 //
-//   up to date     BuildDog 0.6.0 · Stable · up to date        ⟳
+//   up to date     BuildDog 0.6.0 · Stable · up to date        Check for updates
 //   available      … · Stable · 0.7.0 available                    Download
 //   downloading    … · Stable · downloading 0.7.0 · 42%  [progress bar]
 //   downloaded     … · Stable · 0.7.0 ready to install      Restart to update
@@ -77,13 +77,13 @@ function formatUpdateChannel(channel: AppUpdateState['channel'] | undefined): st
 // release Download fetches and Restart installs.
 export function formatUpdateStatus(state: AppUpdateState | null, now: number = Date.now()): string {
   const words = copy.settings.appVersionRow
-  if (!state) return words.statusLoading
+  if (!state) return ''
   if (!state.packaged) return words.unpackagedBuild
   const next = state.updateVersion
   if (state.status === 'installing') return words.installingUpdate(next)
   if (state.status === 'waiting') return copy.appUpdate.waiting(state.agentWait?.agents ?? 1)
   // A refused restart comes back as `downloaded` with the reason.
-  if (state.downloaded) return state.errorMessage ?? words.readyToInstall(next)
+  if (state.downloaded) return state.errorMessage ? plainError(state.errorMessage).text : words.readyToInstall(next)
   switch (state.status) {
     case 'checking':
       return words.statusChecking
@@ -96,7 +96,7 @@ export function formatUpdateStatus(state: AppUpdateState | null, now: number = D
     case 'not_available':
       return words.statusUpToDate
     case 'error':
-      return state.errorMessage ?? words.checkFailed
+      return state.errorMessage ? plainError(state.errorMessage).text : words.checkFailed
     default:
       return state.lastCheckedAt
         ? words.checkedAgo(formatRelativeMsAgo(Date.parse(state.lastCheckedAt), now))
@@ -120,109 +120,89 @@ export function AppVersionRow({
   onRestart: () => void
   onOpenReleaseNotes: () => void
 }): React.JSX.Element {
+  const words = copy.settings.appVersionRow
   const action = appVersionRowAction(state)
   const percent = appUpdateDownloadPercent(state)
   const next = state?.updateVersion ?? null
+  const failed = state?.status === 'error' || Boolean(state?.downloaded && state.errorMessage)
+  const checking = state?.status === 'checking' || (pending && action === 'check')
+  const restarting = pending || action === 'installing'
   return (
-    <>
-      {/* No rule under this row: the card below brings its own top border, and
-          a hairline immediately above it was two rules saying one boundary. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <BuildDogMark className="icon-md shrink-0" />
-          <div className="min-w-0">
-            <div className="text-body font-medium text-[color:var(--text-strong)]">
-              {copy.settings.appVersionRow.buildDog}
-              <span className="tabular-nums">{state?.version ?? '…'}</span>
-            </div>
-            <div
-              className={`mt-0.5 text-body tabular-nums ${
-                state?.status === 'error' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-muted)]'
-              }`}
+    // The first row of the page's card, so the app's version reads as one of its settings and not as a header of it.
+    <div>
+      <SettingRow
+        label={
+          <span className="flex items-center gap-2">
+            <BuildDogMark className="icon-md shrink-0" />
+            <span className="tabular-nums">
+              {words.buildDog}
+              {state?.version ?? ''}
+            </span>
+          </span>
+        }
+        help={
+          state ? (
+            <span
+              role="status"
+              className={`tabular-nums ${failed ? 'text-[color:var(--tone-error)]' : ''}`}
+              title={state.errorMessage ?? undefined}
             >
-              {formatUpdateChannel(state?.channel)} · {formatUpdateStatus(state)}
-            </div>
-            <div className="mt-0.5">
-              <OpenSourceLicencesLink />
-            </div>
+              {formatUpdateChannel(state.channel)} · {checking ? words.statusChecking : formatUpdateStatus(state)}
+            </span>
+          ) : (
+            <Skeleton className="mt-1 h-3 w-40 rounded-xs bg-[color:var(--bg-active)]" />
+          )
+        }
+      >
+        <GhostButton onClick={onOpenReleaseNotes}>{words.releaseNotes}</GhostButton>
+        {action === 'updateNow' ? (
+          // The first press is still pending while the install waits: this
+          // one ends the wait.
+          <PrimaryButton onClick={onRestart}>{copy.appUpdate.updateNow}</PrimaryButton>
+        ) : action === 'restart' || action === 'installing' ? (
+          <PrimaryButton onClick={onRestart} busy={restarting} disabled={restarting}>
+            {restarting ? words.restarting : words.restartToUpdate}
+          </PrimaryButton>
+        ) : action === 'download' ? (
+          <PrimaryButton
+            onClick={onDownload}
+            busy={pending}
+            disabled={pending}
+            aria-label={next ? words.downloadBuildDog(next) : words.downloadTheUpdate}
+          >
+            {words.download}
+          </PrimaryButton>
+        ) : action === 'check' && state ? (
+          <OutlineButton onClick={onCheck} busy={checking} disabled={checking}>
+            {checking ? words.checking : failed ? copy.actions.tryAgain : words.checkForUpdates}
+          </OutlineButton>
+        ) : null}
+      </SettingRow>
+      {percent !== null ? (
+        <div className="px-3 pb-3">
+          <div
+            role="progressbar"
+            aria-label={next ? words.downloadingBuildDog(next) : words.downloadingTheUpdate}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            className="h-1 overflow-hidden rounded-full bg-[color:var(--bg-active)]"
+          >
+            <div className="h-full rounded-full bg-[color:var(--accent-primary)]" style={{ width: `${percent}%` }} />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Tooltip content={copy.settings.appVersionRow.releaseNotes}>
-            <IconButton aria-label={copy.settings.appVersionRow.releaseNotes} onClick={onOpenReleaseNotes}>
-              <ReleaseNotesIcon className="icon-sm" />
-            </IconButton>
-          </Tooltip>
-          {action === 'updateNow' ? (
-            // The first press is still pending while the install waits: this
-            // one ends the wait.
-            <PrimaryButton size="md" onClick={onRestart}>
-              {copy.appUpdate.updateNow}
-            </PrimaryButton>
-          ) : action === 'restart' || action === 'installing' ? (
-            <PrimaryButton
-              size="md"
-              onClick={onRestart}
-              busy={pending || action === 'installing'}
-              disabled={pending || action === 'installing'}
-            >
-              {pending || action === 'installing' ? <Spinner className="icon-sm" /> : null}
-              {pending || action === 'installing'
-                ? copy.settings.appVersionRow.restarting
-                : copy.settings.appVersionRow.restartToUpdate}
-            </PrimaryButton>
-          ) : action === 'download' ? (
-            <PrimaryButton
-              size="md"
-              onClick={onDownload}
-              disabled={pending}
-              aria-label={
-                next
-                  ? copy.settings.appVersionRow.downloadBuildDog(next)
-                  : copy.settings.appVersionRow.downloadTheUpdate
-              }
-            >
-              {copy.settings.appVersionRow.download}
-            </PrimaryButton>
-          ) : action === 'check' ? (
-            <Tooltip
-              content={
-                state?.status === 'error'
-                  ? copy.settings.appVersionRow.retryCheck
-                  : copy.settings.appVersionRow.checkForUpdates
-              }
-            >
-              <IconButton
-                aria-label={
-                  state?.status === 'error'
-                    ? copy.settings.appVersionRow.retryTheUpdateCheck
-                    : copy.settings.appVersionRow.checkForUpdates
-                }
-                onClick={onCheck}
-                disabled={pending || state?.status === 'checking'}
-              >
-                {state?.status === 'checking' ? <Spinner className="icon-sm" /> : <RefreshIcon />}
-              </IconButton>
-            </Tooltip>
-          ) : null}
-        </div>
-      </div>
-      {percent !== null ? (
-        <div
-          role="progressbar"
-          aria-label={
-            next
-              ? copy.settings.appVersionRow.downloadingBuildDog(next)
-              : copy.settings.appVersionRow.downloadingTheUpdate
-          }
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          className="mt-3 h-1 overflow-hidden rounded-full bg-[color:var(--bg-active)]"
-        >
-          <div className="h-full rounded-full bg-[color:var(--accent-primary)]" style={{ width: `${percent}%` }} />
-        </div>
       ) : null}
-    </>
+    </div>
   )
+}
+
+/**
+ * The same row in a browser tab, which has no app of its own to update: the
+ * version of the server that it is open on, once that server has said it.
+ */
+export function ServerVersionRow(): React.JSX.Element | null {
+  const version = useEnvironments().find((entry) => entry.routes.some((route) => route.kind === 'local'))?.descriptor
+    ?.serverVersion
+  if (!version) return null
+  return <SettingRow label={copy.settings.appVersionRow.serverVersion}>{version}</SettingRow>
 }

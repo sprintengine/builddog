@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import type { AgentPhaseEvent } from '../shared/agent-runtime'
 import type { AgentNotificationMode } from '../shared/agent-notifications'
 import type { ShellNotice } from '../server/shell-bridge/shell-bridge'
-import { createAgentNotifier, type ChatLabel } from './agent-notifications'
+import { createAgentNotifier, type ChatLabel, sendTestBanner } from './agent-notifications'
 
 // The OS banner a chat raises when it finishes or waits on the person while
 // they are in another app.
@@ -142,4 +142,17 @@ test('a chat elsewhere follows the same rules: untitled, unlisted and while a wi
   const looking = harness({ focused: true })
   looking.notifier.onAgentPhase(phase({ machineChat: { environmentId: 'env-wsl', title: 'Fix the parser' } }))
   assert.equal(looking.shown.length, 0)
+})
+
+test('the test banner answers what the system did with it, and does not wait for ever', async () => {
+  const banner = (event: 'show' | 'failed' | null) => ({
+    once: (name: string, listener: () => void) => void (name === event && queueMicrotask(listener)),
+    show: () => {},
+  })
+  const send = (event: 'show' | 'failed' | null, supported = true) =>
+    sendTestBanner({ supported: () => supported, make: () => banner(event), waitMs: 1 })(true)
+  assert.deepEqual(await send('show'), { shown: true })
+  assert.deepEqual(await send('failed'), { shown: false })
+  assert.deepEqual(await send(null), { shown: false })
+  assert.deepEqual(await send('show', false), { shown: false })
 })

@@ -13,3 +13,7 @@ export const DEFAULT_AGENT_NOTIFICATION_MODE: AgentNotificationMode = 'banner'
 export function isAgentNotificationMode(value: unknown): value is AgentNotificationMode {
   return typeof value === 'string' && (AGENT_NOTIFICATION_MODES as readonly string[]).includes(value)
 }
+
+/** The system's own page for which apps may show banners. A window may open these two beside web links. */
+export const MACOS_NOTIFICATION_SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.notifications'
+export const WINDOWS_NOTIFICATION_SETTINGS_URL = 'ms-settings:notifications'

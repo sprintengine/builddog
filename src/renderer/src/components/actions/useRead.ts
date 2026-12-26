@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { UNSUPPORTED_ON_THIS_CLIENT } from '../../web/unsupported'
 import { plainError, type PlainError } from '../../utils/plainError'
 
 export type Read<T> = {
@@ -18,7 +19,8 @@ export type Read<T> = {
  * State that something else holds: main, a server, another machine. A read that
  * fails is a state of the row, with its reason and a way to ask again. It used
  * to be nothing at all, and the row with it, so a setting that could not be
- * read looked like one the app does not have. `read` keeps one identity.
+ * read looked like one the app does not have. `read` keeps one identity, and
+ * `value` stays undefined with no `error` on a client that has nothing to read.
  */
 export function useRead<T>(read: (() => Promise<T>) | undefined): Read<T> {
   const [value, setValue] = useState<T>()
@@ -40,7 +42,9 @@ export function useRead<T>(read: (() => Promise<T>) | undefined): Read<T> {
       },
       (failure: unknown) => {
         if (mine !== turn.current) return
-        setError(plainError(failure))
+        // A browser tab has no such setting, which is an answer and not a failure: the row is left out.
+        const absent = failure instanceof Error && failure.name === UNSUPPORTED_ON_THIS_CLIENT
+        setError(absent ? null : plainError(failure))
         setReading(false)
       },
     )

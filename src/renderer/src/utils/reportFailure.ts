@@ -1,6 +1,6 @@
-import { copy } from '../../../../shared/copy'
-import { showToast, useToastStore } from '../../store/toastStore'
-import { logFailure, plainError } from '../../utils/plainError'
+import { copy } from '../../../shared/copy'
+import { showToast, useToastStore } from '../store/toastStore'
+import { logFailure, plainError } from './plainError'
 
 const words = copy.actions
 

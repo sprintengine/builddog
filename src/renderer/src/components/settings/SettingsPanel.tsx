@@ -115,7 +115,9 @@ import { buildSettingsSearchIndex, searchSettings, spotlightSettings } from './s
 import { SettingsSearchField } from './SettingsSearchField'
 import { TicketTrackerSection } from './TicketTrackerSection'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
-import { AppVersionRow } from './AppVersionRow'
+import { useAction } from '../actions/useAction'
+import { AppVersionRow, ServerVersionRow } from './AppVersionRow'
+import { OpenSourceLicencesRow } from './OpenSourceLicences'
 import { useCliVersionChecks } from './useCliVersionChecks'
 import { useSettingsUpdateBadges } from './useSettingsUpdateBadges'
 import { subscribeAppUpdateState, useAppUpdateStore } from '../../store/appUpdateStore'
@@ -125,6 +127,10 @@ import { ResidentsSettingsTab } from './ResidentsSettingsTab'
 import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogGlyph } from '../dog/DogGlyph'
 import { copy as appCopy } from '../../../../shared/copy'
+
+// Where Settings opens with no section named. General is about the desktop app,
+// so a browser tab, where it holds little more than a version, opens on Appearance.
+const firstSettingsTab = (): SettingsTabId => (clientSupports('window-controls') ? 'general' : 'appearance')
 
 interface Props {
   onClose: () => void
@@ -440,6 +446,7 @@ export default function SettingsPanel({
   const chatPills = useWorkspaceStore((s) => s.appSettings.appearance.chatPills)
   const setAppearanceChatPills = useWorkspaceStore((s) => s.setAppearanceChatPills)
   const isMac = window.api.platform === 'darwin'
+  const ownsApp = clientSupports('window-controls')
   const chatListView = useWorkspaceStore((s) => s.chatListView)
   const sidebarWorkingSection = useWorkspaceStore((s) => s.appSettings.sidebarWorkingSection)
   const setSidebarWorkingSection = useWorkspaceStore((s) => s.setSidebarWorkingSection)
@@ -457,7 +464,6 @@ export default function SettingsPanel({
   const updateState = useAppUpdateStore((s) => s.state)
   const setUpdateState = useAppUpdateStore((s) => s.setState)
   const updateBadges = useSettingsUpdateBadges()
-  const [updateActionPending, setUpdateActionPending] = useState(false)
   // Built-in tab ids plus `module-section:<id>` for contributed sections. An
   // initialTab may name either; unknown values fall back to the default tab.
   // (Deep-links to the folded MCPs / Skill packs / Extensions tabs are routed to
@@ -468,7 +474,7 @@ export default function SettingsPanel({
     // A deep-link may land on a contributed section; a section that isn't
     // actually visible falls back to the first visible tab via the effect below.
     if (typeof resolved === 'string' && resolved.startsWith(MODULE_SECTION_TAB_PREFIX)) return resolved
-    return 'general'
+    return firstSettingsTab()
   })
 
   // The section the person (or a rule of the page) chose, said to the page's
@@ -504,7 +510,7 @@ export default function SettingsPanel({
       }
     } else if (resolved === null) {
       // Back to a page that was opened plainly: its first section.
-      setActiveSettingsTab('general')
+      setActiveSettingsTab(firstSettingsTab())
     }
   }, [initialTab])
 
@@ -601,15 +607,20 @@ export default function SettingsPanel({
   // what a panel mounted on its own (tests, the door chrome) needs.
   useEffect(() => subscribeAppUpdateState(), [])
 
-  const checkForUpdates = useCallback(async () => {
-    setUpdateActionPending(true)
-    try {
-      const result = await window.api.updateCheck()
-      setUpdateState(result.state)
-    } finally {
-      setUpdateActionPending(false)
-    }
-  }, [setUpdateState])
+  // Each answer carries the update's new state, and the version row says what
+  // went wrong with the update itself from there. What is left is a call that
+  // never got an answer, which the action says.
+  const updateAction = useAction()
+  const runUpdate = updateAction.run
+  const askUpdater = useCallback(
+    (failed: string, ask: () => Promise<{ state: AppUpdateState }>) =>
+      runUpdate({ key: 'update', failed, act: async () => setUpdateState((await ask()).state) }),
+    [runUpdate, setUpdateState],
+  )
+  const checkForUpdates = useCallback(
+    () => askUpdater(appCopy.settings.appVersionRow.couldNotCheck, () => window.api.updateCheck()),
+    [askUpdater],
+  )
 
   useEffect(() => {
     if (typeof checkForUpdatesRequestId === 'number') {
@@ -629,34 +640,24 @@ export default function SettingsPanel({
     [setUpdateState],
   )
 
-  const downloadUpdate = useCallback(async () => {
-    setUpdateActionPending(true)
-    try {
-      const result = await window.api.updateDownload()
-      setUpdateState(result.state)
-    } finally {
-      setUpdateActionPending(false)
-    }
-  }, [setUpdateState])
-
   // The press shows at once (the button goes busy before main is asked), and
-  // main's `installing` state keeps it busy until the app hands over.
-  const restartToInstall = useCallback(async () => {
-    setUpdateActionPending(true)
-    try {
-      const result = await window.api.updateQuitAndInstall()
-      setUpdateState(result.state)
-    } finally {
-      setUpdateActionPending(false)
-    }
-  }, [setUpdateState])
+  // main's `installing` state keeps it busy until the app hands over. A second
+  // press while agents hold the restart ends the wait, so it has a key of its own.
+  const restartToInstall = () =>
+    void runUpdate({
+      key: updateState?.status === 'waiting' ? 'restart-now' : 'update',
+      failed: appCopy.settings.appVersionRow.couldNotRestart,
+      act: async () => setUpdateState((await window.api.updateQuitAndInstall()).state),
+    })
 
-  const setAutoDownload = useCallback(
-    async (enabled: boolean) => {
-      setUpdateState(await window.api.updateSetAutoDownload(enabled))
-    },
-    [setUpdateState],
-  )
+  const setAutoDownload = (enabled: boolean) =>
+    void runUpdate({
+      key: 'auto-download',
+      failed: appCopy.settings.mainOwnedSettingToggle.couldNotSave(
+        appCopy.settings.settingsPanel.downloadUpdatesAutomatically,
+      ),
+      act: async () => setUpdateState(await window.api.updateSetAutoDownload(enabled)),
+    })
 
   const activeTab = visibleSettingsTabs.find((tab) => tab.id === activeSettingsTab) ?? visibleSettingsTabs[0]
   // Search over the settings (settingsSearch.ts), shown by contrast (owner,
@@ -990,32 +991,51 @@ export default function SettingsPanel({
           {/* The version row: identity on the left, the one state-driven action
               on the right — check, then Download, then Restart to update —
               with the download's progress under it (AppVersionRow). */}
-          <AppVersionRow
-            state={updateState}
-            pending={updateActionPending}
-            onCheck={() => void checkForUpdates()}
-            onDownload={() => void downloadUpdate()}
-            onRestart={() => void restartToInstall()}
-            onOpenReleaseNotes={() => void window.api.updateOpenReleaseNotes()}
-          />
-
-          <SettingCard className="mt-5">
-            <UpdateChannelSettings onResult={onUpdateChannelResult} />
-            {updateState ? (
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.downloadUpdatesAutomatically}
-                enabled={updateState.autoDownload}
-                onChange={(enabled) => void setAutoDownload(enabled)}
+          <SettingCard>
+            {ownsApp ? (
+              <AppVersionRow
+                state={updateState}
+                pending={updateAction.busy('update')}
+                onCheck={() => void checkForUpdates()}
+                onDownload={() =>
+                  void askUpdater(appCopy.settings.appVersionRow.couldNotDownload, () => window.api.updateDownload())
+                }
+                onRestart={restartToInstall}
+                onOpenReleaseNotes={() =>
+                  void runUpdate({
+                    key: 'notes',
+                    failed: appCopy.settings.appVersionRow.couldNotOpenReleaseNotes,
+                    act: () => window.api.updateOpenReleaseNotes(),
+                  })
+                }
               />
-            ) : null}
-            <SettingToggle
-              label={appCopy.settings.settingsRegistry.keepRunningWhenTheLast}
-              enabled={keepRunningInBackground}
-              onChange={setKeepRunningInBackground}
-            />
-            <QuitConfirmationSetting />
-            <KeepAwakeSetting />
+            ) : (
+              <ServerVersionRow />
+            )}
+            <OpenSourceLicencesRow />
           </SettingCard>
+
+          {/* Everything below is about the app's own process, which a browser tab has none of. */}
+          {ownsApp ? (
+            <SettingCard className="mt-5">
+              <UpdateChannelSettings onResult={onUpdateChannelResult} />
+              {updateState ? (
+                <SettingToggle
+                  label={appCopy.settings.settingsPanel.downloadUpdatesAutomatically}
+                  enabled={updateState.autoDownload}
+                  disabled={updateAction.busy('auto-download')}
+                  onChange={setAutoDownload}
+                />
+              ) : null}
+              <SettingToggle
+                label={appCopy.settings.settingsRegistry.keepRunningWhenTheLast}
+                enabled={keepRunningInBackground}
+                onChange={setKeepRunningInBackground}
+              />
+              <QuitConfirmationSetting />
+              <KeepAwakeSetting />
+            </SettingCard>
+          ) : null}
         </div>
       ) : null}
 

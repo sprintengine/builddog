@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
+import { copy } from '../../../../shared/copy'
 import type { AppUpdateState } from '../../../../shared/electron-api'
 import { AppVersionRow, appVersionRowAction, formatUpdateStatus } from './AppVersionRow'
 
@@ -135,7 +136,10 @@ test('a restart main refused is ready again, with the reason on the line', async
 
 test('a download that failed says why and offers Download again', async () => {
   await render(state({ status: 'error', updateVersion: '0.7.0', errorMessage: 'net::ERR_CONNECTION_RESET' }))
-  expect(host.textContent).toContain('net::ERR_CONNECTION_RESET')
+  // In plain words, with the raw ones on the line's tooltip.
+  expect(host.textContent).toContain(copy.utils.plainError.dropped)
+  expect(host.textContent).not.toContain('net::')
+  expect(host.querySelector('[role="status"]')?.getAttribute('title')).toBe('net::ERR_CONNECTION_RESET')
   await act(async () => buttonNamed('Download')!.click())
   expect(calls).toEqual(['download'])
 })
@@ -145,11 +149,20 @@ test('an action already asked for stays pressed until main answers', async () =>
   expect(buttonNamed('Download')!.disabled).toBe(true)
 })
 
+test('before main has answered nothing is claimed, and a check that is on its way shows on its button', async () => {
+  await render(null)
+  expect(host.textContent).not.toMatch(/unknown|loading|check for updates/iu)
+  await render(state(), true)
+  const check = buttonNamed('Checking…')!
+  expect(check.disabled).toBe(true)
+  expect(check.getAttribute('aria-busy')).toBe('true')
+})
+
 test('the steps as data', () => {
   expect(appVersionRowAction(null)).toBe('check')
   expect(appVersionRowAction(state({ packaged: false, status: 'available' }))).toBe('none')
   expect(appVersionRowAction(state({ status: 'error', errorMessage: 'offline' }))).toBe('check')
-  expect(formatUpdateStatus(state({ status: 'error', errorMessage: 'offline' }))).toBe('offline')
+  expect(formatUpdateStatus(state({ status: 'error', errorMessage: 'The feed is empty.' }))).toBe('The feed is empty.')
   expect(formatUpdateStatus(state({ packaged: false }))).toBe('unpackaged build')
 })
 
