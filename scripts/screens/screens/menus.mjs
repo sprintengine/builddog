@@ -65,14 +65,10 @@ const withScheduledAgent = ({ show, ...screen }) => ({
   after: async (ui) => {
     await ui.dismiss()
     await scheduledRow(ui).click({ button: 'right' })
-    await menuItem(ui, 'Close schedule').click()
-    const sure = ui.page
-      .getByRole('dialog')
-      .getByRole('button', { name: /^Close/ })
-      .last()
-    if (await sure.isVisible().catch(() => false)) await sure.click()
+    await menuItem(ui, 'Delete schedule…').click()
+    await ui.page.getByRole('dialog').getByRole('button', { name: 'Delete schedule' }).click()
     await scheduledRow(ui).waitFor({ state: 'hidden' })
-    // Its words stay behind as a draft.
+    // Its words may stay behind as a draft.
     const draft = ui.page.getByRole('button', { name: `Delete draft: ${SCHEDULED}` })
     await draft.click({ force: true, timeout: 3000 }).catch(() => {})
   },
@@ -150,6 +146,16 @@ const sidebar = [
     show: async (ui) => {
       await scheduledRow(ui).click({ button: 'right' })
       await ui.waitFor(menuItem(ui, 'Pause schedule'))
+    },
+  }),
+  withScheduledAgent({
+    // Its prompt and files go with it, so it is asked first.
+    name: 'sidebar-delete-schedule',
+    show: async (ui) => {
+      await scheduledRow(ui).click({ button: 'right' })
+      await menuItem(ui, 'Delete schedule…').click()
+      await ui.waitFor(ui.page.getByRole('dialog').getByRole('button', { name: 'Delete schedule' }))
+      await ui.moveMouseAway()
     },
   }),
   withScheduledAgent({
@@ -255,8 +261,7 @@ const newChat = [
     run: async (ui) => {
       await ui.newChat()
       await ui.typeInComposer('/')
-      // Skills to install are offered once a page of Extensions has read them.
-      await ui.waitFor(ui.page.getByText('No skills yet').or(ui.page.getByText('Available to install')))
+      await ui.waitFor(ui.page.getByRole('option', { name: /schedule/ }))
     },
     after: clearNewChat,
   },
@@ -334,10 +339,13 @@ async function clearNewChat(ui) {
 // ── The palette ─────────────────────────────────────────────────────────
 
 const palette = [
-  ...['Skills', 'Conversations'].map((tab) => ({
-    name: `palette-${tab.toLowerCase()}`,
+  ...[
+    ['skills', 'Skills'],
+    ['conversations', 'Chats'],
+  ].map(([scope, tab]) => ({
+    name: `palette-${scope}`,
     group: 'Palette',
-    covers: [`tab:palette/${tab.toLowerCase()}`],
+    covers: [`tab:palette/${scope}`],
     run: async (ui) => {
       await ui.palette()
       await ui.page.getByRole('tab', { name: tab }).first().click()

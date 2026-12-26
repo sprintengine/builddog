@@ -6676,6 +6676,8 @@ export const en = {
       noAgentInFocus: 'No agent in focus',
       noMatchingSkills: 'No matching skills.',
       openAProjectToSee: 'Open a project to see its skills.',
+      noSkillsYet: 'No skills installed yet',
+      whatASkillIs: 'A skill teaches your agents how to do one job, such as reviewing a pull request.',
       noSkillsInstalledHere: 'No skills installed here.',
     },
     // src/renderer/src/components/palette/scheduledAgentsCommands.ts
@@ -19315,7 +19317,8 @@ export const en = {
         typeToSearch: 'Type to start searching.',
         nothingMatches: (query: unknown) => `Nothing matches “${query}”`,
         noMCPServersYet: 'No MCP servers yet',
-        noSkillsYet: 'No skills yet',
+        noSkillsYet: 'No skills yet.',
+        browseSkills: 'Browse skills to install',
         tools: (count: number) => (count === 1 ? '1 tool' : `${count} tools`),
         couldntInstall: 'Couldn’t install',
         couldntAdd: 'Couldn’t add',

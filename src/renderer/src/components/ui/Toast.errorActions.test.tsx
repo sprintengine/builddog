@@ -29,3 +29,18 @@ test('a polite toast draws no Copy error', () => {
   const html = renderToStaticMarkup(<Toast tone="good" title="Chat exported" onDismiss={() => undefined} />)
   expect(html).not.toContain('Copy error')
 })
+
+test('one short answer sits on the title’s line; a long one, or two, take a row of their own', () => {
+  const row = (labels: string[]) =>
+    renderToStaticMarkup(
+      <Toast
+        tone="neutral"
+        title="Settled 1 chat"
+        actions={labels.map((label) => ({ id: label, label, run: () => undefined }))}
+        onDismiss={() => undefined}
+      />,
+    ).includes('flex-wrap')
+  expect(row(['Undo'])).toBe(false)
+  expect(row(['Copy backup path'])).toBe(true)
+  expect(row(['Later', 'Restart'])).toBe(true)
+})

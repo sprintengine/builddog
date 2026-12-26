@@ -109,8 +109,8 @@ export default [
     covers: ['component:WorkspaceSidebar'],
     run: async (ui) => {
       await openProjectMenu(ui)
-      await ui.page.getByRole('menuitem', { name: 'Forget folder…' }).click()
-      await ui.waitFor(ui.page.getByRole('dialog', { name: /^Forget folder/ }))
+      await ui.page.getByRole('menuitem', { name: 'Remove project…' }).click()
+      await ui.waitFor(ui.page.getByRole('dialog', { name: /^Remove / }))
       await ui.moveMouseAway()
     },
     after: groupAllChats,

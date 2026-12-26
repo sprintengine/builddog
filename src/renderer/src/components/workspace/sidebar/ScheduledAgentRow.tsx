@@ -310,10 +310,7 @@ export function ScheduledAgentRow({
             <MenuItem onClick={() => select('run-now')}>{copy.workspace.sidebar.scheduledAgentRow.runNow}</MenuItem>
           ) : null}
           {onTogglePause ? (
-            <MenuItem
-              onClick={() => select('toggle-pause')}
-              icon={ownPause ? <PlayGlyph className="icon-sm" /> : <PauseGlyph className="icon-sm" />}
-            >
+            <MenuItem onClick={() => select('toggle-pause')}>
               {ownPause
                 ? copy.workspace.sidebar.scheduledAgentRow.resumeSchedule
                 : copy.workspace.sidebar.scheduledAgentRow.pauseSchedule}

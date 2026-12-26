@@ -236,7 +236,10 @@ test('switching focused CLIs clears the old inventory while the next read is pen
   expect(host.textContent).toContain('Reading installed skills')
   expect(host.textContent).toContain('Claude Code skills')
   await act(async () => complete({ ok: true, skills: [], diagnostics: [] }))
-  expect(host.textContent).toContain('No skills installed here.')
+  // Said once, with the way to one, and no caution about restarting agents for skills that are not there.
+  expect(host.textContent?.match(/No skills installed/g)).toHaveLength(1)
+  expect(host.textContent).toContain('Browse skills')
+  expect(host.textContent).not.toContain('restart')
 })
 
 test('with no agent in focus the most recent agent’s CLI is listed, not an empty prompt', async () => {
@@ -272,7 +275,7 @@ test('read failures stay visible instead of claiming no skills are installed', a
   list.mockResolvedValue({ ok: false, message: 'Permission denied' })
   await render()
   expect(host.querySelector('[role="alert"]')?.textContent).toBe('Permission deniedTry again')
-  expect(host.textContent).not.toContain('No skills installed here.')
+  expect(host.textContent).not.toContain('No skills installed')
 })
 
 test('Backspace is left to the palette, which steps back to All', async () => {

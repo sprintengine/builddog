@@ -133,6 +133,11 @@ went — "Updated to BuildDog 0.7.0" (good) or "Update to 0.7.0 did
 not install" (warn, with the reason) — without buttons.
 These two were the only toasts with buttons until the third below.
 
+**One short answer sits beside the title (2026-12-26).** A toast that is not
+an error and has one action of seven letters or fewer (Undo, Open, Cancel),
+no body and no Details draws it on the title's line, before Dismiss. A row of
+its own made the smallest report twice as tall as what it says.
+
 **The action row's third consumer (2026-10-07).** ⌘⏎ in New chat starts the
 chat without opening it, and says so: "Started in the background" (good mark),
 the chat's name as its description, and one **Open** (primary). It is a

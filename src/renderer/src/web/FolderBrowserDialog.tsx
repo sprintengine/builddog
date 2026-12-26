@@ -119,7 +119,7 @@ export function FolderBrowserDialog({
           role="list"
           aria-label={copy.web.folderBrowserDialog.folders}
           aria-busy={loading}
-          className="min-h-0 flex-1 overflow-y-auto"
+          className="min-h-0 flex-1 overflow-y-auto text-body"
         >
           {loading && !listing ? <LoadingLine label={copy.web.folderBrowserDialog.loadingFolders} /> : null}
           {listing?.parent ? (

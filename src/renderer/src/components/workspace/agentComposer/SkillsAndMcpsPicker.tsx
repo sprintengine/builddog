@@ -657,6 +657,12 @@ export function SkillsAndMcpsPicker({
                 : tab === 'mcp'
                   ? words.noMCPServersYet
                   : words.noSkillsYet}
+              {/* The next step is a tab away; another machine's chat has no such tab. */}
+              {tab === 'skills' && !remote && !query.trim() ? (
+                <LinkButton className="ml-1.5" onClick={() => setTab('browse')}>
+                  {words.browseSkills}
+                </LinkButton>
+              ) : null}
             </div>
           ) : null}
           {(['installed', 'available', 'mcp'] as const).map((group) => {

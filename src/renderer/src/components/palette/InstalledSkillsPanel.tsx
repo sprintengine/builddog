@@ -15,7 +15,7 @@ import { hostPlatform } from '../../clientCapabilities'
 import { listTerminals, writeTerminal } from '../../studio/terminals'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { copy as appCopy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainReason } from '../../utils/reportFailure'
 import { everyWordIn } from '../../../../shared/text-search'
 import { EmptyState, LoadingLine, MenuNotice } from '../ui'
 
@@ -186,7 +186,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
             context: contextKey,
             result: {
               ok: false,
-              message: errorMessage(failure, appCopy.palette.installedSkillsPanel.couldNotReadInstalledSkills),
+              message: plainReason(appCopy.palette.installedSkillsPanel.couldNotReadInstalledSkills, failure),
             },
           })
       })
@@ -225,6 +225,8 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       }),
     [skills, limits],
   )
+  // Nothing installed in either place is one thing to say, not a line under each heading.
+  const noneInstalled = result?.ok === true && result.skills.length === 0 && Boolean(root)
   const entries = useMemo(() => groups.flatMap((group) => group.entries), [groups])
   const activeIndex = Math.min(selected, Math.max(0, entries.length - 1))
   const active = entries[activeIndex]
@@ -282,7 +284,7 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
       await action()
     } catch (failure) {
       if (currentContextRef.current === contextKey)
-        setError(errorMessage(failure, appCopy.palette.installedSkillsPanel.theActionFailed))
+        setError(plainReason(appCopy.palette.installedSkillsPanel.theActionFailed, failure))
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -404,9 +406,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
             <GhostButton size="xs" disabled={busy || !pluginId} onClick={() => setRefresh((value) => value + 1)}>
               {appCopy.palette.installedSkillsPanel.refresh}
             </GhostButton>
-            <GhostButton size="xs" onClick={onBrowse}>
-              {appCopy.palette.installedSkillsPanel.browseSkills}
-            </GhostButton>
+            {noneInstalled ? null : (
+              <GhostButton size="xs" onClick={onBrowse}>
+                {appCopy.palette.installedSkillsPanel.browseSkills}
+              </GhostButton>
+            )}
           </div>
           <div
             id={INSTALLED_SKILLS_RESULTS_ID}
@@ -433,7 +437,19 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
                     {diagnostic}
                   </MenuNotice>
                 ))}
-                {groups.map(({ scope, total, entries: rows }) => (
+                {noneInstalled ? (
+                  <EmptyState
+                    density="list"
+                    title={appCopy.palette.installedSkillsPanel.noSkillsYet}
+                    body={appCopy.palette.installedSkillsPanel.whatASkillIs}
+                    action={
+                      <OutlineButton size="sm" onClick={onBrowse}>
+                        {appCopy.palette.installedSkillsPanel.browseSkills}
+                      </OutlineButton>
+                    }
+                  />
+                ) : null}
+                {(noneInstalled ? [] : groups).map(({ scope, total, entries: rows }) => (
                   <div
                     key={scope}
                     role="group"
@@ -513,9 +529,11 @@ export const InstalledSkillsPanel = forwardRef<InstalledSkillsPanelHandle, Props
           </div>
         </>
       )}
-      <p className="px-4 py-2 text-micro text-[color:var(--text-muted)]">
-        {appCopy.palette.installedSkillsPanel.runningAgentsMayNeedARestart}
-      </p>
+      {result?.ok && result.skills.length > 0 ? (
+        <p className="px-4 py-2 text-micro text-[color:var(--text-muted)]">
+          {appCopy.palette.installedSkillsPanel.runningAgentsMayNeedARestart}
+        </p>
+      ) : null}
     </section>
   )
 })

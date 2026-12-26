@@ -39,6 +39,9 @@ const TOAST_AUTO_DISMISS_MS: Record<Tone, number | false> = {
   error: 10000,
 }
 
+/** The longest label that leaves the title its line. */
+const SHORT_LABEL = 7
+
 type ToastProps = {
   tone: Tone
   title: string
@@ -98,7 +101,14 @@ export function Toast({
     })
   }
   const rowActions = actions ?? []
-  const showRow = rowActions.length > 0 || tone === 'error'
+  // One short answer to one line, such as Undo, sits beside it: a row of its own
+  // made the smallest report twice as tall as what it says.
+  const only = rowActions[0]
+  const beside =
+    tone !== 'error' && rowActions.length === 1 && !content && !detail && only && only.label.length <= SHORT_LABEL
+      ? only
+      : null
+  const showRow = !beside && (rowActions.length > 0 || tone === 'error')
 
   // The clock is keyed on the POLICY, never on the callback: a host that
   // passes a fresh `onDismiss` closure each render (the region does, per
@@ -193,6 +203,20 @@ export function Toast({
           </div>
         ) : null}
       </div>
+      {beside ? (
+        // Its height is taken off the line it sits on, so the card is no taller for it.
+        <span className="-my-1 shrink-0">
+          {beside.primary ? (
+            <PrimaryButton size="xs" onClick={beside.run} busy={beside.busy}>
+              {beside.label}
+            </PrimaryButton>
+          ) : (
+            <GhostButton size="xs" onClick={beside.run} busy={beside.busy}>
+              {beside.label}
+            </GhostButton>
+          )}
+        </span>
+      ) : null}
       {onDismiss ? (
         <button
           type="button"
