@@ -13,6 +13,7 @@ import type { ChatQuoteToken } from '../../../../../shared/chat-quotes'
 import { markdownLivePreview } from './markdownLivePreview'
 import { pastedChatReference } from './pastedChatLink'
 import { composerQuoteChips, type QuoteChipHosts } from './composerQuoteChips'
+import { wrapSelection } from './composerWrapSelection'
 
 /**
  * The composer's field: a CodeMirror editor drawing its markdown in place (see
@@ -308,6 +309,7 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
           markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false }),
           EditorView.lineWrapping,
           markdownLivePreview,
+          wrapSelection,
           composerQuoteChips(() => (propsRef.current.renderQuoteChip ? chipHostsRef.current : null)),
           composerTheme,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on' }),
