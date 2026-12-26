@@ -143,7 +143,7 @@ export function ResidentMakerScreen({
         </View>
         {typing ? null : (
           <View style={styles.card}>
-            {/* The next choice is cut by the card's edge, which is what says there is more. */}
+            {/* Small enough that all six are in view on a 360 pt phone; it scrolls for larger text. */}
             <ScrollView
               contentContainerStyle={styles.kinds}
               horizontal
@@ -294,15 +294,15 @@ const createStyles = (theme: Theme) => {
       color: colors.textPrimary,
     },
     card: { ...raisedCard(theme), borderRadius: radius.shell, paddingVertical: space.sm, gap: space.sm },
-    kinds: { paddingHorizontal: space.sm, gap: space["2xs"] },
+    kinds: { flexGrow: 1, justifyContent: "space-between", paddingHorizontal: space.sm },
     kind: {
       minHeight: hitTargetMin,
       justifyContent: "center",
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space.sm,
       borderRadius: radius.chip,
     },
     kindOn: { backgroundColor: colors.bgSelected },
-    kindText: { ...typography.body, color: colors.textMuted },
+    kindText: { ...typography.meta, color: colors.textMuted },
     kindTextOn: { color: colors.textPrimary, fontWeight: fontWeight.medium },
     // Two rows of colours, so that the card is one height for every choice.
     options: { flexDirection: "row", flexWrap: "wrap", minHeight: 136, paddingHorizontal: space.sm },
