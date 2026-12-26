@@ -4,8 +4,6 @@ import { copy } from '../../../../../shared/copy'
 import { plainError } from '../../../utils/plainError'
 import { plainReason } from '../../../utils/reportFailure'
 import { normalizeFolderKey } from '../../../../../shared/project-hue'
-import { normalizeRecentWorkspaceFolders } from '../../../store/slices/settingsSlice'
-import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { basename } from '../../../utils/paths'
 import { FolderPlusIcon, GitBranchGlyph } from '../../AppIcons'
 import { CardButton } from '../../ui/CardButton'
@@ -13,7 +11,8 @@ import { Chevron } from '../../ui/Disclosure'
 import { LinkButton } from '../../ui/LinkButton'
 import { RowButton } from '../../ui/RowButton'
 import { SetupCard, SetupGlyphTile, SetupProblem, SetupRow, SetupTick } from '../parts'
-import { SETUP_NEW_CHAT_WORKTREE_KEY, rememberSetupNewChatWorktree } from '../setupBehave'
+import { SETUP_NEW_CHAT_WORKTREE_KEY } from '../setupBehave'
+import { addSetupProjects } from '../setupProjects'
 import { useSetupContinue, useSetupNavigation, useSetupState, type SetupStep } from '../setupStep'
 import { lastUsedPhrase } from './importedChats'
 import { useSetupImportScan } from './useSetupImportScan'
@@ -29,17 +28,6 @@ import { useSetupImportScan } from './useSetupImportScan'
 
 /** A folder chosen as a project. The clone sub-step writes the ones it cloned under `clonedProjects`. */
 export type SetupChosenFolder = { name: string; path: string }
-
-/** Make the folders projects, the way that a chat started in one does. */
-function addProjectFolders(paths: readonly string[]): void {
-  if (paths.length === 0) return
-  useWorkspaceStore.setState((state) => {
-    state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
-      paths,
-      state.appSettings.recentWorkspaceFolders,
-    )
-  })
-}
 
 const words = copy.setup.projects
 
@@ -58,10 +46,10 @@ function ProjectsBody() {
   const now = Date.now()
 
   useSetupContinue(() => {
-    const paths = [...cloned.map((folder) => folder.path), ...added.map((folder) => folder.path), ...ticked]
-    addProjectFolders(paths)
-    // A project with no entry starts with the switch on, so only "off" needs writing.
-    if (newChatWorktree === false) rememberSetupNewChatWorktree(paths, false)
+    addSetupProjects(
+      [...cloned.map((folder) => folder.path), ...added.map((folder) => folder.path), ...ticked],
+      newChatWorktree,
+    )
   })
 
   const tickFound = (path: string, on: boolean) =>

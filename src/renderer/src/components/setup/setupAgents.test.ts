@@ -50,6 +50,15 @@ test('an agent that is already on this computer is shown first even when it is n
   )
 })
 
+test('the agents that were found as the step opened lead, and one that is installed there keeps its place', () => {
+  const entries = ['claude-code', 'codex', 'opencode'].map(entry)
+  const now = { opencode: installedHere('opencode'), codex: installedHere('codex') }
+  assert.deepEqual(
+    splitAgentRows(entries, now, ['opencode']).first.map((row) => row.id),
+    ['opencode', 'claude-code', 'codex'],
+  )
+})
+
 test('the default is the pick, else the stored default, else the first installed agent', () => {
   assert.equal(shownDefaultAgent('codex', 'claude-code', ['claude-code', 'codex']), 'codex')
   assert.equal(shownDefaultAgent(null, 'codex', ['claude-code', 'codex']), 'codex')

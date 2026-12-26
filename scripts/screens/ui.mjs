@@ -349,12 +349,20 @@ export async function openFreshApp(ui, { name, plant, heading, firstRun = false 
   await page.getByRole('heading', { name: heading }).waitFor({ timeout: 60_000 })
   // The app places its own window as it starts, so the size is set after that.
   const main = await ui.app.browserWindow(ui.page)
-  const [width, height] = await main.evaluate((window) => window.getContentSize())
+  const [shownWidth, shownHeight] = await main.evaluate((window) => window.getContentSize())
+  // Setup opens in a window of its own size, smaller than the app's smallest,
+  // so its small picture is at that one and its large picture is of a window
+  // that the person made larger.
+  const [width, height] = firstRun && shownWidth < SETUP_ENLARGED_FROM ? SETUP_SIZE : [shownWidth, shownHeight]
   await setWindowSize(app, width, height)
   await page.mouse.move(width - 4, Math.round(height / 2))
   await page.waitForTimeout(800)
   return page
 }
+
+/** `FIRST_RUN_SETUP_WINDOW_SIZE` (src/main/first-run-setup-window.ts). */
+const SETUP_SIZE = [700, 470]
+const SETUP_ENLARGED_FROM = 1200
 
 const freshApps = []
 

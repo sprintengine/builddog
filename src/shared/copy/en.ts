@@ -13735,7 +13735,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/agentSetup.tsx
     agentSetup: {
       headline: ['Start from', 'your setup.'],
-      sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
+      sentence: 'Your agents keep instructions and tools on this computer. Choose which ones BuildDog uses.',
       couldNotApply: (why: string) => `BuildDog couldn’t set up your agents. ${why}`,
       couldNotRead: (why: string) => `BuildDog couldn’t read your agents’ setup. ${why}`,
       reading: 'Loading your agents’ setup…',
@@ -13967,7 +13967,10 @@ export const en = {
       add: 'Add',
       byHand: 'Or add a machine by hand, as user@host',
       byHandLabel: 'Add a machine by its SSH address',
-      note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
+      // Under the machines, while a row has one of the two buttons.
+      note: 'Install puts BuildDog’s server on that computer over SSH. Pair links to a BuildDog that is already running there.',
+      // Before any machine is listed, when the field is all that there is.
+      addNote: 'Add connects over SSH and puts BuildDog’s server there for you.',
       didNotWork: 'That didn’t work.',
     },
 
@@ -13987,8 +13990,8 @@ export const en = {
       turnOn: 'Turn it on',
       looking: 'Checking if your phone can reach this computer…',
       makingCode: 'Making a code for your phone…',
-      noTailscale: 'Your phone reaches this computer through Tailscale, which isn’t running here.',
-      noTailscaleNext: 'Open Tailscale and sign in, or get it first. This page will continue on its own.',
+      noTailscale: 'Tailscale is not running on this computer',
+      noTailscaleNext: 'Open it and sign in, or get it first. This page will continue on its own.',
       notListening: 'Remote access is on, but it couldn’t start.',
       tryAgain: 'Try again',
       paired: (name: string) => `${name} is paired with this computer.`,
@@ -14003,7 +14006,8 @@ export const en = {
       summary: 'Add panels and tools to the app.',
       nothingYet: 'There are no extensions to add yet.',
       reading: 'Loading extensions…',
-      couldNotRead: (message: string) => `Couldn’t load extensions. ${message}`,
+      couldNotRead: (message: string) =>
+        `Couldn’t load extensions. ${message} You can also add them later from Extensions.`,
       couldNotInstall: (name: string, message: string) => `Couldn’t install ${name}. ${message}`,
       installing: (name: string) => `Installing ${name}…`,
       pressDoneAgain: 'Press Done to try again.',
@@ -14014,6 +14018,24 @@ export const en = {
     plugins: {
       headline: ['Plug in', 'your tools.'],
       sentence: 'Plugins let your agents read and work in the tools you already use.',
+      // The popular plugins' own names, where the catalogue gives only an id in small letters.
+      names: {
+        github: 'GitHub',
+        vercel: 'Vercel',
+        figma: 'Figma',
+        supabase: 'Supabase',
+        slack: 'Slack',
+        atlassian: 'Atlassian',
+        stripe: 'Stripe',
+        notion: 'Notion',
+        linear: 'Linear',
+        gitlab: 'GitLab',
+        sentry: 'Sentry',
+        datadog: 'Datadog',
+        firebase: 'Firebase',
+        cloudflare: 'Cloudflare',
+        posthog: 'PostHog',
+      } as Readonly<Record<string, string>>,
       name: 'Connectors and plugins',
       summary: 'Give agents your issue tracker, docs and data.',
       search: 'Search every plugin',
@@ -14022,8 +14044,12 @@ export const en = {
       addName: (name: string) => `Add ${name}`,
       noMatch: 'No plugins match',
       reading: 'Loading plugins…',
-      couldNotRead: (message: string) => `Couldn’t load plugins. ${message}`,
-      needsProject: 'Plugins belong to a project, so add a project first.',
+      couldNotRead: (message: string) =>
+        `Couldn’t load plugins. ${message} You can also add them later from Extensions.`,
+      needsProject: 'Choose a project first',
+      needsProjectWhy: 'A plugin is added to a folder that your agents work in.',
+      addFolder: 'Add a folder',
+      addsTo: (project: string) => `Plugins are added to ${project}.`,
       couldNotAdd: (name: string, message: string) => `Couldn’t add ${name}. ${message}`,
     },
 

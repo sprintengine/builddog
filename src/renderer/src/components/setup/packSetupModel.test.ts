@@ -121,6 +121,20 @@ test('a plugin that is installed in the project is marked so', () => {
   assert.equal(rows[0]!.installed, true)
 })
 
+test('every popular plugin is called by its own name, not by its id', () => {
+  const rows = setupPluginRows({
+    sources: [OFFICIAL],
+    scans: { [OFFICIAL.id]: scan(POPULAR_PLUGIN_IDS.map((id) => plugin(id))) },
+    installed: [],
+    query: '',
+  })
+  assert.deepEqual(
+    rows.filter((row) => row.name === row.pluginId).map((row) => row.pluginId),
+    [],
+  )
+  assert.equal(rows[0]!.name, 'GitHub')
+})
+
 function listing(id: string, over: Partial<StudioCatalogueListing> = {}): StudioCatalogueListing {
   return {
     id,
