@@ -9362,7 +9362,7 @@ export const en = {
         showPills: 'See agent activity',
         mcpNeedsAttention: (count: number) =>
           count === 1 ? '1 MCP server needs attention' : `${count} MCP servers need attention`,
-        agentsWorking: (count: number) => (count === 1 ? '1 sub-agent working' : `${count} sub-agents working`),
+        agentsWorking: (count: number) => (count === 1 ? '1 subagent working' : `${count} subagents working`),
         working: 'Working',
         waitingOnYou: 'Waiting on you',
         tasks: 'Tasks',

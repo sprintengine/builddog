@@ -26,6 +26,6 @@ export default [
   open('composer-skills', 'Skills', /skill/i),
   open('composer-pull-requests', 'Pull request #42', /Launch a chat/),
   open('composer-servers', '1 server running', /5173/),
-  open('composer-subagents', '1 sub-agent working', /Working/),
+  open('composer-subagents', '1 subagent working', /Working/),
   open('composer-knowledge', 'Knowledge base', /studio-knowledge/),
 ]
