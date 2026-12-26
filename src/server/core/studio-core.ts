@@ -244,6 +244,7 @@ import { sessionsMoveFor } from '../agent-setup-import/session-copy'
 import { STUDIO_DATABASE_FILENAME } from '../db/database'
 import { workspaceLastActiveAt } from '../../shared/workspace-lifecycle'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/public'
+import { trimMessageText } from '../../shared/conversation/messageText'
 
 // The client id that a switch of a long-lived agent's model is sent under.
 const RESIDENTS_CLIENT_ID = 'studio-residents'
@@ -2140,7 +2141,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     withdraw: (id: string, text: string) => {
       // Only a message that still waits and holds this answer alone: one joined with other words keeps them.
       const waiting = scheduledMessages.state().messages.find((message) => message.id === id)
-      if (waiting?.queued && waiting.text === text.trim()) scheduledMessages.update({ kind: 'delete', id })
+      if (waiting?.queued && waiting.text === trimMessageText(text)) scheduledMessages.update({ kind: 'delete', id })
     },
   }
 

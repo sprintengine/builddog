@@ -592,7 +592,7 @@ function LaneComposer({
               ? copy.panels.agentChatView.sendAMessageToSkipThe
               : copy.panels.agentChat.laneChatView.sendAMessageTo(name)
           }
-          className="max-h-[280px] min-h-[40px] w-full"
+          className="max-h-[280px] min-h-[40px] w-full text-body"
         />
       </div>
       <div className="flex items-center justify-end gap-2 px-3 pb-3">

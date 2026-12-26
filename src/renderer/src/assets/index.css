@@ -4305,12 +4305,12 @@ body[data-selection-pane-focused]
 }
 
 /* A block quote's rule is the line's own left edge, so it runs unbroken down
- * the quote whether its markers are hidden or shown. `.cm-line` is in the
+ * the quote whether its markers are hidden or shown, on the side the line starts from. `.cm-line` is in the
  * selector to outrank the editor theme's line padding, which the editor
  * injects after this sheet. */
 .composer-markdown .cm-line.cm-md-quote {
-  border-left: 2px solid var(--border-default);
-  padding-left: 0.75em;
+  border-inline-start: 2px solid var(--border-default);
+  padding-inline-start: 0.75em;
   color: var(--text-muted);
 }
 
@@ -4353,6 +4353,11 @@ body[data-selection-pane-focused]
 .markdown-rendered[data-density] li > :is(ul, ol) {
   margin-top: var(--sem-space-2xs);
   margin-bottom: 0;
+}
+
+/* Code runs from the left inside a list or a quote that runs from the right. */
+.markdown-rendered .ds-code-block {
+  direction: ltr;
 }
 
 .markdown-rendered[data-density] li::marker {
@@ -4832,6 +4837,11 @@ body[data-selection-pane-focused]
     animation-timeline: scroll(self inline);
   }
 
+  /* A title in Hebrew or Arabic runs from the right, so it is its left end that is cut. */
+  .truncate:dir(rtl) {
+    animation-name: truncate-fade-rtl;
+  }
+
   /* Each fade costs the window time on every frame it draws, seen or not. The
      chats kept warm behind the one on screen, and a tool whose tab is not on
      screen, hold hundreds of labels nobody can see, so theirs are off until
@@ -4856,6 +4866,19 @@ body[data-selection-pane-focused]
   }
   100% {
     mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
+  }
+}
+
+@keyframes truncate-fade-rtl {
+  0% {
+    mask-image: linear-gradient(to left, transparent 0, black 0, black calc(100% - 2em), transparent);
+  }
+  2%,
+  98% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black calc(100% - 2em), transparent);
+  }
+  100% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black 100%, transparent);
   }
 }
 

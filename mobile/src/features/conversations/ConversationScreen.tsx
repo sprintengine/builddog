@@ -209,6 +209,7 @@ import { skillIntoDraft, skillsPillCount, type SkillsRead } from "./chatSkillsLo
 import { rememberSkillUse } from "../../storage/skillUses";
 import type { PhonePanel } from "../panels/panelLogic";
 import { useSurfacePanels } from "../panels/useSurfacePanels";
+import { trimMessageText } from "../../../../src/shared/conversation/messageText";
 
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
@@ -928,7 +929,7 @@ export function ConversationScreen({
           chat.setNotice(appCopy.phone.conversations.conversationScreen.thatTimeHasPassedPick);
           return;
         }
-        const result = await chat.scheduleMessage(messageForDesktop(message.trim(), chat.quoteTokens), sendAt);
+        const result = await chat.scheduleMessage(messageForDesktop(trimMessageText(message), chat.quoteTokens), sendAt);
         if (!mounted.current) return;
         if (!result.ok) {
           chat.setNotice(result.message);

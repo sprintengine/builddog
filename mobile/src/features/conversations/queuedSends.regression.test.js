@@ -37,6 +37,8 @@ test("the desktop's list has taken a message when one entry carries its words as
   assert.equal(heldByDesktop(held, "draft the phone side"), true);
   assert.equal(heldByDesktop(held, " check the gateway \n"), true);
   assert.equal(heldByDesktop(held, "draft the phone"), false);
+  const code = { id: "code", text: "  if (a) {\n    b()\n  }", createdAt: 3 };
+  assert.equal(heldByDesktop([code], "\n  if (a) {\n    b()\n  }\n"), true, "pasted code, held with its indentation");
   assert.equal(heldByDesktop([], "anything"), false);
 });
 

@@ -7091,6 +7091,12 @@ export const en = {
       apiBillingNotice: {
         dontShowAgain: "Don't show again",
       },
+      // src/renderer/src/components/panels/agentChat/useAttachmentHold.ts
+      attachmentHold: {
+        waiting: 'Sends once your files are added',
+        escToStop: 'Sends once your files are added. Press Esc to stop it.',
+        notSent: (reason: string) => `${reason} Your message wasn’t sent.`,
+      },
       // src/renderer/src/components/panels/agentChat/composerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
@@ -8320,6 +8326,7 @@ export const en = {
       attachedImage: 'attached image',
       remove: (value: unknown) => `Remove ${value}`,
       reading: 'Reading ',
+      addingFiles: (count: number) => (count === 1 ? 'Adding 1 file…' : `Adding ${count} files…`),
       attachedImage2: 'Attached image',
       copyImage: 'Copy image',
       imageCopied: 'Image copied',

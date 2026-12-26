@@ -2,15 +2,16 @@ import assert from 'node:assert/strict'
 import { test, vi } from 'vitest'
 
 import { filesApi } from '../studio/files'
+import { writeClipboardImage } from './clipboardImage'
 
 import {
-  pasteCarriesWordsWithPictures,
   pastedImagePaths,
   pathsForPathlessFiles,
   quotePromptPath,
   readPastedImagePaths,
   sortDroppedFiles,
   sortFiles,
+  sortPaste,
   splitShellWords,
 } from './imageFileTransfer'
 
@@ -262,23 +263,83 @@ test('a file from the system is attached by path, an image attaches as an image 
   }
 })
 
-test('pictures that exist only on the clipboard paste with the words beside them', () => {
+test('a paste attaches the pictures that are part of it, and never a picture of its words', () => {
   const onDisk = new Map<unknown, string>()
-  vi.stubGlobal('window', { api: { getPathForFile: (file: unknown) => onDisk.get(file) ?? '' } })
+  vi.stubGlobal('window', {
+    api: { getPathForFile: (file: unknown) => onDisk.get(file) ?? '', attachFile: () => '/Users/dev/notes.md' },
+  })
   try {
-    const copied = { name: 'image.png', type: 'image/png' } as File
+    const picture = { name: 'image.png', type: 'image/png' } as File
+    const paste = (files: File[], text = '', html = '') => {
+      const data = {
+        types: ['Files', 'text/plain', 'text/html'],
+        items: files.map((each) => ({ kind: 'file', getAsFile: () => each })),
+        files,
+        getData: (type: string) => (type === 'text/plain' ? text : type === 'text/html' ? html : ''),
+      } as unknown as DataTransfer
+      const { images, words } = sortPaste(data, { attachImages: true, attachByPath: true })
+      return { images: images.length, words }
+    }
+    // A screenshot alone has no words to type.
+    assert.deepEqual(paste([picture]), { images: 1, words: false })
+    assert.deepEqual(paste([picture], '  '), { images: 1, words: false })
+    // Cells or paragraphs, with a picture of them for programs that take only pictures.
+    assert.deepEqual(paste([picture], 'Total\t42', '<table><tr><td>Total</td><td>42</td></tr></table>'), {
+      images: 0,
+      words: true,
+    })
+    assert.deepEqual(paste([picture], 'Dear all,'), { images: 0, words: true })
+    // A document's selection that holds a picture.
+    assert.deepEqual(paste([picture], 'See the chart', '<p>See the chart <img src="x.png"></p>'), {
+      images: 1,
+      words: true,
+    })
+    // A picture copied from a page, with its address beside it.
+    assert.deepEqual(paste([picture], 'https://example.com/a.png', '<img src="https://example.com/a.png">'), {
+      images: 1,
+      words: false,
+    })
+    assert.deepEqual(paste([picture], '/private/tmp/Screenshot 1.png'), { images: 1, words: false })
+    // In a browser tab a copied file has no path, only its name.
+    assert.deepEqual(paste([{ name: 'shot.png', type: 'image/png' } as File], 'shot.png'), { images: 1, words: false })
+    // A picture file copied from the file manager, taken as a drop of it would be.
     const fromFinder = { name: 'shot.png', type: 'image/png' } as File
     onDisk.set(fromFinder, '/Users/dev/shot.png')
-    const pasted = (images: File[], files: string[] = []) => ({ images, files, paths: [], pathless: [] })
-    // A message copied whole from a chat: its picture and its words.
-    assert.equal(pasteCarriesWordsWithPictures(pasted([copied]), 'What is this?'), true)
-    // A screenshot alone has no words to type.
-    assert.equal(pasteCarriesWordsWithPictures(pasted([copied]), '  '), false)
-    // A picture file copied from the file manager: its words are only its name.
-    assert.equal(pasteCarriesWordsWithPictures(pasted([fromFinder]), 'shot.png'), false)
+    assert.deepEqual(paste([fromFinder], 'whatever it says'), { images: 1, words: false })
     // Anything else that came with it is taken as a drop of it would be.
-    assert.equal(pasteCarriesWordsWithPictures(pasted([copied], ['/Users/dev/notes.md']), 'notes.md'), false)
-    assert.equal(pasteCarriesWordsWithPictures(pasted([]), 'words'), false)
+    assert.deepEqual(paste([picture, { name: 'notes.md', type: 'text/markdown' } as File], 'notes.md'), {
+      images: 1,
+      words: false,
+    })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('a message copied from a chat with its picture pastes as both', async () => {
+  let written: { text?: string; html?: string } = {}
+  vi.stubGlobal('window', {
+    api: {
+      getPathForFile: () => '',
+      clipboardWriteImage: async (input: typeof written) => {
+        written = input
+      },
+    },
+  })
+  try {
+    await writeClipboardImage(
+      { mediaType: 'image/png', dataBase64: 'Zm9v' },
+      { text: 'What is this?', html: '<p>What is this?</p>' },
+    )
+    const picture = { name: 'image.png', type: 'image/png' } as File
+    const data = {
+      items: [{ kind: 'file', getAsFile: () => picture }],
+      files: [picture],
+      getData: (type: string) =>
+        (type === 'text/plain' ? written.text : type === 'text/html' ? written.html : '') ?? '',
+    } as unknown as DataTransfer
+    const pasted = sortPaste(data, { attachImages: true, attachByPath: true })
+    assert.deepEqual([pasted.images.length, pasted.words], [1, true])
   } finally {
     vi.unstubAllGlobals()
   }

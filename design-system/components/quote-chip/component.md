@@ -80,7 +80,8 @@ warning (that is `status.warn`), not a find match (`find.*`), not a link.
   check is named "Save".
 - The editor is a dialog named "Comment on quote N"; its field takes focus as
   it opens. Enter saves, ⌘/Ctrl+Enter saves and sends, Shift+Enter is a new
-  line, Escape closes it — and on a quote just made, takes the quote back out.
+  line, Escape closes it and keeps what was typed. With nothing typed on
+  a quote just made, it takes the quote back out.
   A press outside keeps what was typed.
 - The badges in the reply are drawn in an `aria-hidden` layer over the
   transcript; the marks change no text, so a screen reader reads the reply

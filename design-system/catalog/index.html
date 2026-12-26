@@ -13346,6 +13346,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .py-8 {
     padding-block: calc(var(--spacing) * 8);
   }
+.ds-surface-stage .ps-5 {
+    padding-inline-start: calc(var(--spacing) * 5);
+  }
 .ds-surface-stage .pt-2 {
     padding-top: calc(var(--spacing) * 2);
   }
@@ -13375,9 +13378,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 .ds-surface-stage .pl-3 {
     padding-left: calc(var(--spacing) * 3);
-  }
-.ds-surface-stage .pl-5 {
-    padding-left: calc(var(--spacing) * 5);
   }
 .ds-surface-stage .text-center {
     text-align: center;
@@ -17191,8 +17191,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   font-variant-numeric: tabular-nums;
 }
 .ds-surface-stage .composer-markdown .cm-line.cm-md-quote {
-  border-left: 2px solid var(--border-default);
-  padding-left: 0.75em;
+  border-inline-start: 2px solid var(--border-default);
+  padding-inline-start: 0.75em;
   color: var(--text-muted);
 }
 .ds-surface-stage .composer-markdown .cm-line.cm-md-fence {
@@ -17223,6 +17223,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .markdown-rendered[data-density] li > :is(ul, ol) {
   margin-top: var(--sem-space-2xs);
   margin-bottom: 0;
+}
+.ds-surface-stage .markdown-rendered .ds-code-block {
+  direction: ltr;
 }
 .ds-surface-stage .markdown-rendered[data-density] li::marker {
   color: var(--text-muted);
@@ -17446,6 +17449,12 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     animation-fill-mode: both;
     animation-timeline: scroll(self inline);
   }
+.ds-surface-stage .truncate:dir(rtl) {
+    animation-name: truncate-fade-rtl;
+  }
+.ds-surface-stage :is([data-layer-state='warm'], [data-pane-collapsed]) .truncate {
+    animation: none;
+  }
 .ds-surface-stage .truncate:focus-visible {
     animation: none;
   }
@@ -17459,6 +17468,17 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
   100% {
     mask-image: linear-gradient(to right, transparent 0, black 1em, black 100%, transparent);
+  }
+}
+@keyframes truncate-fade-rtl {
+  0% {
+    mask-image: linear-gradient(to left, transparent 0, black 0, black calc(100% - 2em), transparent);
+  }
+  2%, 98% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black calc(100% - 2em), transparent);
+  }
+  100% {
+    mask-image: linear-gradient(to left, transparent 0, black 1em, black 100%, transparent);
   }
 }
 .ds-surface-stage {
@@ -48287,7 +48307,7 @@ window.addEventListener('resize', repositionAll)
 <p><strong>The card is a popover, not a tooltip.</strong> It holds controls for a draft quote, and a tooltip is never interactive ([tooltip](../tooltip/component.md)). A sent quote's card holds no controls.</p>
 <p><strong>Gold is the quote's alone.</strong> <code>quote.*</code> marks quotes and nothing else: not a warning (that is <code>status.warn</code>), not a find match (<code>find.*</code>), not a link.</p>
 <h4>Accessibility</h4>
-<ul><li>The chip's link is named &quot;Quote N: label&quot; and states <code>aria-haspopup</code> and <code>aria-expanded</code> for its popover. The number inside it is <code>aria-hidden</code>, since the name already says it.</li><li>The pencil is named &quot;Edit comment on quote N&quot; and carries a tooltip; the check is named &quot;Save&quot;.</li><li>The editor is a dialog named &quot;Comment on quote N&quot;; its field takes focus as it opens. Enter saves, ⌘/Ctrl+Enter saves and sends, Shift+Enter is a new line, Escape closes it — and on a quote just made, takes the quote back out. A press outside keeps what was typed.</li><li>The badges in the reply are drawn in an <code>aria-hidden</code> layer over the transcript; the marks change no text, so a screen reader reads the reply as written.</li><li><code>quote.ink</code> clears AA as small text on the app's grounds, and <code>quote.on-badge</code> on <code>quote.badge</code>, in both modes.</li></ul>
+<ul><li>The chip's link is named &quot;Quote N: label&quot; and states <code>aria-haspopup</code> and <code>aria-expanded</code> for its popover. The number inside it is <code>aria-hidden</code>, since the name already says it.</li><li>The pencil is named &quot;Edit comment on quote N&quot; and carries a tooltip; the check is named &quot;Save&quot;.</li><li>The editor is a dialog named &quot;Comment on quote N&quot;; its field takes focus as it opens. Enter saves, ⌘/Ctrl+Enter saves and sends, Shift+Enter is a new line, Escape closes it and keeps what was typed. With nothing typed on a quote just made, it takes the quote back out. A press outside keeps what was typed.</li><li>The badges in the reply are drawn in an <code>aria-hidden</code> layer over the transcript; the marks change no text, so a screen reader reads the reply as written.</li><li><code>quote.ink</code> clears AA as small text on the app's grounds, and <code>quote.on-badge</code> on <code>quote.badge</code>, in both modes.</li></ul>
 <h4>Shipped implementation</h4>
 <p><code>src/renderer/src/components/panels/agentChat/chatQuotes.tsx</code> (<code>QuoteChip</code>, <code>SentQuoteChip</code>, <code>QuotePopover</code>, <code>QuoteCommentEditor</code>), <code>composerQuoteChips.ts</code> (the editor extension), <code>quoteHighlights.tsx</code> (marks, badges and the card), <code>quoteAnchors.ts</code> (finding a passage again) and <code>useChatQuotes.tsx</code> (the chat's wiring).</p>
 </div>
@@ -63793,14 +63813,14 @@ measureAll()
 <div class="catalog-surface-pair">
 <div class="ds-surface-stage" data-mode="light" data-theme="light">
 <div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="min-w-0"><div class="markdown-rendered" data-density="chat-compact"><p class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0"><strong class="font-semibold text-[color:var(--markdown-ink-strong)]">Release 2.1</strong> adds charts.</p>
-<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 pl-5 list-disc">
+<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 ps-5 list-disc">
 <li class="">Lines, areas and bars</li>
 <li class="">Stats and steps</li>
 </ul></div></div></div></div><div class="contents"></div></div>
 </div>
 <div class="ds-surface-stage" data-mode="dark" data-theme="dark">
 <div class="relative isolate flex h-full min-h-0 flex-col overflow-hidden" data-overlay-scope=""><div class="min-h-0 flex-1 overflow-auto p-[var(--sem-space-lg)]"><div data-components-view="" class="flex min-h-0 min-w-0 flex-col gap-2 text-body text-[color:var(--text-default)]"><div class="min-w-0"><div class="markdown-rendered" data-density="chat-compact"><p class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0"><strong class="font-semibold text-[color:var(--markdown-ink-strong)]">Release 2.1</strong> adds charts.</p>
-<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 pl-5 list-disc">
+<ul class="text-body leading-[1.55] text-[color:var(--markdown-ink)] mb-2 last:mb-0 ps-5 list-disc">
 <li class="">Lines, areas and bars</li>
 <li class="">Stats and steps</li>
 </ul></div></div></div></div><div class="contents"></div></div>

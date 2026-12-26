@@ -39,7 +39,7 @@ export function AnsweredQuestion({
       className="overflow-hidden rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)]"
     >
       <RowButton aria-expanded={open} disabled={question.options.length === 0} onClick={() => setOpen(!open)}>
-        <span className="min-w-0 flex-1 text-body text-[color:var(--text-default)]">
+        <span dir="auto" className="min-w-0 flex-1 text-body text-[color:var(--text-default)]">
           <InlineMarkdown text={question.question} />
         </span>
         <ChevronRightGlyph
@@ -53,6 +53,7 @@ export function AnsweredQuestion({
             <li key={option.label} className="flex items-start gap-2">
               <span className="min-w-0 flex-1">
                 <span
+                  dir="auto"
                   className={`block text-body leading-5 ${
                     chosen ? 'font-medium text-[color:var(--text-strong)]' : 'text-[color:var(--text-muted)]'
                   }`}
@@ -60,7 +61,7 @@ export function AnsweredQuestion({
                   <InlineMarkdown text={parseOptionLabel(option.label).text} />
                 </span>
                 {open && option.description ? (
-                  <span className="block text-meta text-[color:var(--text-muted)]">
+                  <span dir="auto" className="block text-meta text-[color:var(--text-muted)]">
                     <InlineMarkdown text={option.description} />
                   </span>
                 ) : null}
@@ -71,7 +72,9 @@ export function AnsweredQuestion({
         })}
         {words ? (
           <li className="flex items-start gap-2 text-body font-medium leading-5 text-[color:var(--text-strong)]">
-            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{words}</span>
+            <span dir="auto" className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+              {words}
+            </span>
             <Picked />
           </li>
         ) : null}

@@ -105,6 +105,7 @@ import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { errorMessage } from "../../../../src/shared/errors";
+import { trimMessageText } from "../../../../src/shared/conversation/messageText";
 
 /**
  * How long the list may take to answer after a launch before the chat opens
@@ -632,7 +633,7 @@ export function NewChatScreen({
   };
 
   const startChat = async (paired: MobileSession, draft: string, options: { worktree: boolean }) => {
-    const text = draft.trim();
+    const text = trimMessageText(draft);
     // The chat list's + opens New here next, however New came to this place.
     const startedKey = startedProjectKey(startIn);
     if (startedKey) void rememberProjectPick(target.deviceId, startedKey);

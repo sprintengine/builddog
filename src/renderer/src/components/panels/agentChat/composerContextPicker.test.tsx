@@ -241,6 +241,8 @@ async function mountCommandPicker() {
   const onPickCommand = vi.fn()
   const onPickReference = vi.fn()
   const onOpen = vi.fn()
+  const onPickMention = vi.fn()
+  const onSend = vi.fn()
   let picker!: ReturnType<typeof useComposerContextPicker>
   const status = { cliLabel: 'Claude Code', loading: false, answered: true, reportedCount: 2 }
   function Harness({ draft, commands = true }: { draft: string; commands?: boolean }) {
@@ -251,7 +253,8 @@ async function mountCommandPicker() {
       skillsEnabled: true,
       commandMenu: commands ? { commands: COMMANDS, status, onOpen } : null,
       onPickSkill: () => undefined,
-      onPickMention: () => undefined,
+      onPickMention,
+      onSend,
       chat: { chatId: 'ws-1', agentId: 'agent-1' },
       onPickReference,
       onPickCommand,
@@ -267,6 +270,9 @@ async function mountCommandPicker() {
     const event = {
       key: name,
       shiftKey,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
       nativeEvent: { isComposing: false },
       preventDefault: vi.fn(),
       stopPropagation: vi.fn(),
@@ -288,6 +294,8 @@ async function mountCommandPicker() {
     highlighted,
     onPickCommand,
     onPickReference,
+    onPickMention,
+    onSend,
     onOpen,
     async unmount() {
       await act(async () => root.unmount())
@@ -523,5 +531,67 @@ test('# lists pull requests by number and a pick hands over its link', async () 
   } finally {
     await menu.unmount()
     rows.pullRequests = []
+  }
+})
+
+test('an Enter pressed before the file search answers waits for it: it picks what is found, else sends', async () => {
+  const menu = await mountCommandPicker()
+  const found: Record<string, string[]> = { ma: ['src/main.ts', 'src/mapper.ts'], main: ['src/main.ts'] }
+  const answers = new Map<string, () => void>()
+  const { act } = await import('react')
+  Object.assign((menu.dom.window as unknown as { api: object }).api, {
+    cancelFileSearch: async () => undefined,
+    searchFiles: (_root: string, query: string) =>
+      new Promise((resolve) =>
+        answers.set(query, () =>
+          resolve({
+            ok: true,
+            results: (found[query] ?? []).map(file),
+            truncated: false,
+            engine: 'ripgrep',
+            elapsedMs: 0,
+            resultCount: found[query]?.length ?? 0,
+          }),
+        ),
+      ),
+  })
+  const answer = async (query: string) => {
+    await vi.waitFor(() => expect(answers.has(query)).toBe(true))
+    await act(async () => answers.get(query)!())
+  }
+  const paths = () => menu.options().map((row) => row.textContent)
+  try {
+    await menu.render('see @ma')
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onPickMention).not.toHaveBeenCalled()
+    await answer('ma')
+    expect(menu.onPickMention).toHaveBeenCalledWith({ path: 'src/main.ts', kind: 'file' }, { start: 4, end: 7 })
+    expect(menu.onSend).not.toHaveBeenCalled()
+
+    // What was found stays listed while the next letters are searched for, and Enter picks from it.
+    expect(paths()).toEqual(expect.arrayContaining(['src/mapper.ts']))
+    await menu.render('see @main')
+    expect(paths()).toEqual(['src/main.ts'])
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onPickMention).toHaveBeenCalledTimes(2)
+    await answer('main')
+
+    // Typed on after the Enter: that Enter is let go.
+    await menu.render('ping @alic')
+    expect(await menu.key('Enter')).toBe(true)
+    await menu.render('ping @alice')
+    await answer('alice')
+    expect(menu.onSend).not.toHaveBeenCalled()
+    expect(await menu.key('Enter')).toBe(false)
+
+    // A name that is no file: the message goes once the search has said so.
+    await menu.render('ping @bob')
+    expect(await menu.key('Enter')).toBe(true)
+    expect(menu.onSend).not.toHaveBeenCalled()
+    await answer('bob')
+    expect(menu.onSend).toHaveBeenCalledWith({ primary: false })
+    expect(menu.onPickMention).toHaveBeenCalledTimes(2)
+  } finally {
+    await menu.unmount()
   }
 })

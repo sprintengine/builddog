@@ -604,7 +604,7 @@ export const WorkspaceRow = React.memo(function WorkspaceRow({
         return RowMark ? <RowMark /> : null
       })()}
       {hasPeek ? (
-        <span data-marquee-text="" className={`${titleClass} truncate`}>
+        <span data-marquee-text="" dir="auto" className={`${titleClass} truncate`}>
           {workspace.name}
         </span>
       ) : (

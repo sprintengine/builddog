@@ -217,10 +217,11 @@ export function QuotePopover({
 /**
  * The comment on a quote, being written: under the cited words, or under its
  * chip when the reply is not drawn. Enter saves, ⌘/Ctrl+Enter saves and sends
- * the message, Shift+Enter is a new line, Escape lets it go — and a quote
- * just made goes with it, since Escape on the editor that opened with it is
- * changing one's mind about the quote. A click anywhere else keeps what was
- * typed.
+ * the message, Shift+Enter is a new line. Escape closes the editor: with
+ * nothing typed, a quote just made goes with it, since Escape on the editor
+ * that opened with it is changing one's mind about the quote. Once something
+ * was typed Escape keeps it, as a click anywhere else does, because there is
+ * no way to get lost words back.
  */
 export function QuoteCommentEditor({
   n,
@@ -259,7 +260,7 @@ export function QuoteCommentEditor({
     if (isImeKey(event)) return
     if (event.key === 'Escape') {
       event.preventDefault()
-      finish(onCancel)
+      finish(() => (valueRef.current === initial ? onCancel() : onSave(valueRef.current, false)))
       return
     }
     if (event.key !== 'Enter' || event.shiftKey || event.altKey) return

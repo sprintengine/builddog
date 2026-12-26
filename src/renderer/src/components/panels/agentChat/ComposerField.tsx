@@ -13,6 +13,9 @@ import type { ChatQuoteToken } from '../../../../../shared/chat-quotes'
 import { markdownLivePreview } from './markdownLivePreview'
 import { pastedChatReference } from './pastedChatLink'
 import { composerQuoteChips, type QuoteChipHosts } from './composerQuoteChips'
+import { composerLineDirection } from './composerLineDirection'
+import { liftListItem, nestListItem } from './composerListIndent'
+import { wrapSelection } from './composerWrapSelection'
 
 /**
  * The composer's field: a CodeMirror editor drawing its markdown in place (see
@@ -298,16 +301,20 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
           undoHistory.of(history()),
           // Enter is the composer's (send); Shift+Enter is the newline, and it
           // carries a list or quote on to the next line the way a markdown
-          // editor does. Backspace at a bare list marker takes the marker.
+          // editor does. Backspace at a bare list marker takes the marker. Tab
+          // is a list item's alone; anywhere else it moves focus.
           keymap.of([
             { key: 'Shift-Enter', run: (editor) => insertNewlineContinueMarkup(editor) || insertNewline(editor) },
             { key: 'Backspace', run: deleteMarkupBackward },
+            { key: 'Tab', run: nestListItem, shift: liftListItem },
             ...historyKeymap,
             ...standardKeymap,
           ]),
           markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false }),
           EditorView.lineWrapping,
           markdownLivePreview,
+          composerLineDirection,
+          wrapSelection,
           composerQuoteChips(() => (propsRef.current.renderQuoteChip ? chipHostsRef.current : null)),
           composerTheme,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on' }),

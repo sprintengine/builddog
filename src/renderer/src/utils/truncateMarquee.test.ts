@@ -67,6 +67,14 @@ test('cut text under a resting pointer slides to its end, and goes back when the
   expect(text.scrollLeft).toBe(0)
 })
 
+test('text that runs from the right slides the other way, to the end that is cut', () => {
+  const text = cutText(document.body, 120, { style: 'direction: rtl' })
+  over(text)
+  vi.advanceTimersByTime(MARQUEE_START_DELAY_MS)
+  paint(5000)
+  expect(text.scrollLeft).toBe(-120)
+})
+
 test('a pointer that only crosses the text moves nothing', () => {
   const text = cutText(document.body, 120)
   over(text)

@@ -12,6 +12,9 @@
 
 ### Added
 
+- **`trimMessageText`.** A message without the blank lines around it, and with the
+  indentation of its first line where more lines follow, so that pasted code keeps
+  its shape. The desktop and the phone trim every message with it.
 - **A chat that moves to another machine.** The event `chat_transferred` says that
   a chat is moving, has moved, or stayed after all, and `readConversationTransfer`
   reads it. A handoff carries `fromMachine` when the chat came from another

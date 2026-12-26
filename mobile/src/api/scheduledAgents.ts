@@ -11,6 +11,7 @@ import { pairingMay } from "./pairingGrant";
 import type { ApiResult } from "./types";
 import { copy } from "../../../src/shared/copy";
 import { isRecord } from "../../../src/shared/records";
+import { trimMessageText } from "../../../src/shared/conversation/messageText";
 
 // A desktop's scheduled agents, from the phone: the desktop's `schedules.*`
 // on its Studio protocol (desktopStudio.ts), answered by the same service its
@@ -114,7 +115,7 @@ export function scheduleActionMethod(
 export function buildScheduleDraft(draft: ScheduleDraft): StudioScheduleDraft {
   return {
     ...(draft.folder ? { workspaceRoot: draft.folder } : { workspaceId: draft.workspaceId }),
-    prompt: draft.prompt.trim(),
+    prompt: trimMessageText(draft.prompt),
     cron: draft.once != null ? cronForInstant(new Date(draft.once)) : draft.cron,
     timezone: draft.timezone,
     ...(draft.cli ? { cli: draft.cli } : {}),

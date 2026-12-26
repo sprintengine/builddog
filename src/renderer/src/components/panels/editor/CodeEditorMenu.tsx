@@ -17,13 +17,6 @@ export function codeEditorMenuAt(event: { clientX: number; clientY: number }, ed
   return { x: event.clientX, y: event.clientY, hasSelection: Boolean(selection && !selection.isEmpty()) }
 }
 
-// The chord Monaco already binds for its clipboard and select-all actions.
-// Read per render, never once at module load: preload publishes `window.api`
-// after this module is first evaluated.
-function editorModifier(): string {
-  return typeof window !== 'undefined' && window.api?.platform === 'darwin' ? '⌘' : appCopy.panels.editorPanel.ctrl
-}
-
 /**
  * The right-click menu of a code editor, in the pane and in the file editor's own
  * window: the app's menu, in place of the one Monaco draws for itself.

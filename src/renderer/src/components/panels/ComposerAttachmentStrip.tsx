@@ -7,12 +7,9 @@
 import { memo, useState } from 'react'
 
 import type { ConversationImageAttachment } from '../../../../shared/conversation-runtime'
-// The two button modules directly, not the `../ui` barrel: this strip is on the
-// lazily-loaded launch surface's path and should pull in two primitives, not the
-// whole kit.
-import { IconButton } from '../ui/Buttons'
 import { PictureMenu, systemViewer, ViewablePicture } from './agentChat/pictureViewer'
 import { ComposerFileChip } from './agentChat/ComposerFileChip'
+import { ComposerRemoveBadge } from './agentChat/ComposerRemoveBadge'
 import { copy } from '../../../../shared/copy'
 
 // A `data:` URL for rendering an attachment thumbnail. The base64 is already in
@@ -78,14 +75,14 @@ export const AttachmentThumbnail = memo(function AttachmentThumbnail({
 })
 
 // Images staged for the next turn, inside the composer surface above the text
-// field so the message reads as one thing. The remove control is a trailing
-// action revealed on hover or keyboard focus — the thumbnail is the content,
-// not a card of chrome. Files attached by path follow the images as cards
-// (ComposerFileChip): the agent receives their paths, the person sees the
-// files. Renders nothing when there is nothing staged.
+// field so the message reads as one thing. The remove control hangs over the
+// thumbnail's corner — the thumbnail is the content, not a card of chrome.
+// Files attached by path follow the images as cards (ComposerFileChip): the
+// agent receives their paths, the person sees the files. Renders nothing when there is nothing staged.
 export function ComposerAttachmentStrip({
   attachments,
   reading,
+  adding = 0,
   onRemove,
   files = [],
   onRemoveFile,
@@ -93,6 +90,8 @@ export function ComposerAttachmentStrip({
 }: {
   attachments: ConversationImageAttachment[]
   reading: number
+  /** Files being sent up or saved, before each has a path. */
+  adding?: number
   onRemove: (id: string) => void
   /** Files attached by path, in the order they were added. */
   files?: readonly string[]
@@ -101,32 +100,18 @@ export function ComposerAttachmentStrip({
   // sits it above a padded field, the launch surface inside a padded box.
   className?: string
 }) {
-  if (attachments.length === 0 && files.length === 0 && reading === 0) return null
+  if (attachments.length === 0 && files.length === 0 && reading === 0 && adding === 0) return null
   return (
     <ul className={`flex flex-wrap items-center gap-2 ${className}`}>
       {attachments.map((attachment) => (
         <li key={attachment.id} className="relative">
           <AttachmentThumbnail attachment={attachment} className="h-12 w-12" />
-          {/* The kit's `3xs` step pads its hit target out to the floor with a
-              centred pseudo-element, which makes the control `relative`; the
-              placement therefore belongs to this wrapper rather than to the
-              button. The resting ground is the caller's because `IconButton`
-              declares none at rest, and a bare cross over a photograph is not
-              legible. */}
-          <span className="absolute right-1 top-1">
-            <IconButton
-              size="3xs"
-              aria-label={copy.panels.composerAttachmentStrip.remove(
-                attachment.name ?? copy.panels.composerAttachmentStrip.attachedImage,
-              )}
-              onClick={() => onRemove(attachment.id)}
-              className="bg-[color:var(--bg-surface-raised)]/85"
-            >
-              <svg viewBox="0 0 16 16" fill="none" className="icon-xs" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
-            </IconButton>
-          </span>
+          <ComposerRemoveBadge
+            label={copy.panels.composerAttachmentStrip.remove(
+              attachment.name ?? copy.panels.composerAttachmentStrip.attachedImage,
+            )}
+            onRemove={() => onRemove(attachment.id)}
+          />
         </li>
       ))}
       {files.map((path) => (
@@ -138,6 +123,11 @@ export function ComposerAttachmentStrip({
         <li className="text-meta leading-5 text-[color:var(--text-muted)]">
           {copy.panels.composerAttachmentStrip.reading}
           {attachmentCountLabel(reading)}…
+        </li>
+      ) : null}
+      {adding > 0 ? (
+        <li className="text-meta leading-5 text-[color:var(--text-muted)]">
+          {copy.panels.composerAttachmentStrip.addingFiles(adding)}
         </li>
       ) : null}
     </ul>

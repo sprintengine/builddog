@@ -86,8 +86,15 @@ The effort levels are the picked model's own as well (`modelEfforts`, `fitEffort
 Its draft, and how each conversation was left, are kept on this device by the chat's address
 (`src/renderer/src/components/panels/agentChat/draftStore.ts`, `conversationViewState.ts`, keyed in
 `chatMemoryKeys.ts`; what was filed before addresses is moved by `chatMemory.ts`).
-Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `draftStore.test.ts`,
-`chatMemoryKeys.test.ts`.
+In the box, typing a quote, a bracket or a markdown mark over selected words puts it around them
+(`composerWrapSelection.ts`), Tab and Shift+Tab nest and lift a list item (`composerListIndent.ts`), and each line
+runs in the direction of its own words (`composerLineDirection.ts`; a reply's blocks and table cells do so through
+`src/renderer/src/utils/markdownDirection.ts`). A send pressed while a picture is read, or a file or a long paste is
+added, waits for it, in New chat and in a chat (`src/renderer/src/components/panels/agentChat/useAttachmentHold.ts`,
+`WaitingSendButton.tsx`), and one that cannot be added calls the send off.
+Tests: `src/renderer/src/components/panels/agentChat/ComposerField.test.tsx`, `composerEditing.test.ts`, `draftStore.test.ts`,
+`chatMemoryKeys.test.ts`, `src/renderer/src/utils/markdownDirection.test.tsx`,
+`src/renderer/src/components/panels/agentChat/useAttachmentHold.test.tsx`.
 **Queued messages** (what is sent while a chat works, each a turn of its own; send now, edit, remove, reorder): kept by the chat's
 server in `src/main/scheduled-messages/scheduled-messages.ts`, acted on through `src/server/core/conversation-host.ts`
 (`sendQueuedNow`, `moveQueued`, and `resumeQueued` after a person's Stop held the queue) and `studio-scheduled-messages.ts`; the desktop's rows are
