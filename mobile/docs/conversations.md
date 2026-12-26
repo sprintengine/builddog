@@ -1179,7 +1179,7 @@ a desktop that advertises `conversation-subagents` names in `subagents` frames
 (asked for with `watchSubagents` after every fence). The ones still working,
 or waiting on you, come first, oldest first, then the finished ones newest
 first, each with the logo of the harness it runs on and its status in the
-desktop's words ("Working · 42s", "Waiting on you", "Done in 1m 4s", "Failed
+desktop's words ("Working · 42s", "Needs you", "Done in 1m 4s", "Failed
 after 9s"; one its parent gave another task with `subagent.resume` leads with
 its round and is timed from it, "Round 2 · Done in 40s") and "Read-only" for
 one started to read and report. Only the chat's
