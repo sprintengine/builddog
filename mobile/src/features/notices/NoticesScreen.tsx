@@ -16,7 +16,7 @@ import { copy } from "../../../../src/shared/copy";
 /**
  * The bell.
  *
- * A big title, the desktop as its subtitle, and a two-segment toggle between
+ * The machines its notices come from under the title, and a two-segment toggle between
  * what needs you and what can wait. Everything on it is derived from the chat
  * list the phone already holds, so there is no notification store: a chat that
  * no longer waits is simply no longer listed.
@@ -52,15 +52,19 @@ export function NoticesScreen({
   const unreadIds = new Set(lanes.unreadCanWait.map((notice) => notice.id));
 
   return (
-    <ScreenFrame backLabel={copy.phone.notices.noticesScreen.backToChats} flush onBack={onBack}>
+    <ScreenFrame
+      backLabel={copy.phone.notices.noticesScreen.backToChats}
+      onBack={onBack}
+      subtitle={
+        <Text numberOfLines={1} style={styles.sub}>
+          {machines.size > 1
+            ? copy.phone.notices.noticesScreen.fromMachines(machines.size)
+            : ([...machines.values()][0] ?? copy.phone.notices.noticesScreen.noDesktopPaired)}
+        </Text>
+      }
+      title={copy.phone.notices.noticesScreen.notices}
+    >
       <ScrollView contentContainerStyle={contentStyle}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.h1}>{copy.phone.notices.noticesScreen.notices}</Text>
-          <Text style={styles.sub}>{machines.size > 1
-              ? copy.phone.notices.noticesScreen.fromMachines(machines.size)
-              : ([...machines.values()][0] ?? copy.phone.notices.noticesScreen.noDesktopPaired)}</Text>
-        </View>
-
         <SegmentedToggle
           onChange={setLane}
           options={[
@@ -169,22 +173,7 @@ function NoticeRow({
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    head: {
-      gap: space["3xs"],
-      paddingBottom: space.sm,
-    },
-    h1: {
-      fontSize: 30,
-      lineHeight: 34,
-      fontWeight: fontWeight.emphasis,
-      letterSpacing: -0.5,
-      color: colors.textPrimary,
-    },
-    sub: {
-      ...typography.body,
-      fontSize: 16,
-      color: colors.textMuted,
-    },
+    sub: { ...typography.meta, color: colors.textMuted },
     sectionRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -192,12 +181,7 @@ const createStyles = ({ colors }: Theme) =>
       paddingHorizontal: space["2xs"],
       paddingTop: space.sm,
     },
-    section: {
-      fontSize: 20,
-      lineHeight: 26,
-      fontWeight: fontWeight.emphasis,
-      color: colors.textPrimary,
-    },
+    section: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textSubtle },
     markRead: {
       ...typography.meta,
       color: colors.accentPrimary,

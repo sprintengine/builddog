@@ -299,11 +299,11 @@ const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     subtitle: { flexDirection: "row", alignItems: "center", gap: space.xs, minWidth: 0 },
     branches: { flexShrink: 1 },
-    sections: { gap: space["2xl"], paddingTop: space.lg },
+    sections: { gap: space["2xl"] },
     section: { gap: space.sm },
     sectionHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: space.sm },
     sectionTitle: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textSubtle },
-    block: { gap: space.sm, paddingTop: space.xl },
+    block: { gap: space.sm },
     title: { ...typography.heading, color: colors.textPrimary },
     body: { ...typography.body, color: colors.textPrimary },
     rowTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
