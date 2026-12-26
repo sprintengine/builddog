@@ -2615,8 +2615,7 @@ export const en = {
         },
         // src/main/environments/ssh/ssh-environment.ts
         sshEnvironment: {
-          minutesAgo: (minutes: number) =>
-            minutes <= 0 ? 'just now' : minutes === 1 ? '1 min ago' : `${minutes} min ago`,
+          minutesAgo: (minutes: number) => (minutes <= 0 ? 'just now' : `${minutes}m ago`),
           didNotFinishConnectingIn: (label: string, minutes: number, seconds: number) =>
             `${label} didn't finish connecting in ${minutes >= 2 ? `${minutes} minutes` : minutes === 1 ? 'a minute' : `${seconds} seconds`}. Check its diagnostics.`,
           disconnectedFrom: (label: string, lastReached: string | null, reason: string) =>
