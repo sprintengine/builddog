@@ -3,7 +3,7 @@ import { useState, type JSX, type ReactNode } from 'react'
 import type { Resident } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { ownDesktopName, residentsApi, type ResidentDesktop, type ResidentHome } from '../../studio/residents'
-import { ContextMenu, MenuItem, RowButton, useConfirmDialog } from '../ui'
+import { ContextMenu, MenuDivider, MenuItem, RowButton, useConfirmDialog } from '../ui'
 import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
 import { residentProblem } from './ResidentBrowser'
 import { ResidentFigure, residentClip } from './ResidentFigure'
@@ -137,6 +137,7 @@ export function ResidentsList({
           >
             {words.routines}
           </MenuItem>
+          <MenuDivider />
           <MenuItem
             variant="danger"
             onClick={() => {
