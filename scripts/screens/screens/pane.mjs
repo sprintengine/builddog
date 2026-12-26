@@ -18,7 +18,7 @@ async function moveChatTo(ui, engine) {
 // pictured, because it is named after nothing or after its blank page, by chance.
 let demoSite = null
 
-async function openDemoPage(ui) {
+export async function openDemoPage(ui) {
   demoSite = createServer((_, response) => {
     response.setHeader('content-type', 'text/html')
     response.end('<title>parser-kit docs</title><body style="font: 16px sans-serif"><h1>parser-kit</h1><p>Read a line.')
@@ -29,7 +29,7 @@ async function openDemoPage(ui) {
   await ui.waitFor(ui.page.getByRole('tab', { name: 'parser-kit docs' }))
 }
 
-function closeDemoSite() {
+export function closeDemoSite() {
   demoSite?.closeAllConnections()
   demoSite?.close()
   demoSite = null
@@ -73,6 +73,21 @@ export default [
     },
     after: closeTool,
   })),
+  {
+    // The shell ended on its own, and the pane says so and offers another.
+    name: 'pane-terminal-ended',
+    group: 'Pane',
+    run: async (ui) => {
+      await ui.openChat('reply')
+      await openPane(ui, 'Terminal')
+      await ui.page.getByRole('textbox', { name: 'Terminal input' }).focus()
+      await ui.page.keyboard.type('exit')
+      await ui.press('Enter')
+      await ui.waitFor(ui.button('Start a new one'))
+      await ui.moveMouseAway()
+    },
+    after: closeTool,
+  },
   {
     // A chat that moves to another agent hands over a file of its messages,
     // and its line in the chat opens that file in the pane.

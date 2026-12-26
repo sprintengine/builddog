@@ -317,7 +317,8 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
       if (next.tabId !== tab.id) return
       setState(next)
       const url = next.url === 'about:blank' || next.url.length > MAX_URL_LENGTH ? undefined : next.url
-      const title = next.title ? next.title.slice(0, MAX_TITLE_LENGTH) : undefined
+      // A blank page is titled after its address, which names nothing.
+      const title = next.title && next.title !== 'about:blank' ? next.title.slice(0, MAX_TITLE_LENGTH) : undefined
       const faviconUrl = next.faviconUrl ?? undefined
       if (url !== tab.url || title !== tab.title || faviconUrl !== tab.faviconUrl) {
         updatePaneTab(workspaceId, tab.id, { url, title, faviconUrl })
@@ -824,7 +825,9 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
                 content={
                   picking
                     ? appCopy.workspace.pane.browser.browserTab.stopInspecting
-                    : appCopy.workspace.pane.browser.browserTab.inspectElement
+                    : canCapture
+                      ? appCopy.workspace.pane.browser.browserTab.inspectElement
+                      : appCopy.workspace.pane.browser.browserTab.openAPageFirst
                 }
                 placement="bottom"
               >
@@ -862,13 +865,25 @@ export function BrowserTab({ workspaceId, tab, active }: BrowserTabProps) {
                   </MenuItem>
                 </ContextMenu>
               ) : null}
-              {/* OverflowMenu draws the trigger button itself; a custom trigger is
-                its CONTENT, never a second button inside it. One menu whatever
-                the page state, so a focused trigger is never unmounted under
-                the person; its items disable instead. */}
+              {/* One menu whatever the page state, so a focused trigger is never
+                unmounted under the person. With no page there is nothing to
+                take a picture of, and the button says so. */}
               <OverflowMenu
                 ariaLabel={appCopy.workspace.pane.browser.browserTab.screenshot}
-                trigger={() => <CameraGlyph />}
+                renderTriggerControl={(props, opened) => (
+                  <Tooltip
+                    content={
+                      canCapture
+                        ? appCopy.workspace.pane.browser.browserTab.screenshot
+                        : appCopy.workspace.pane.browser.browserTab.openAPageFirst
+                    }
+                    placement="bottom"
+                  >
+                    <IconButton {...props} pressed={opened} disabled={!canCapture}>
+                      <CameraGlyph />
+                    </IconButton>
+                  </Tooltip>
+                )}
                 items={[
                   {
                     id: 'copy',

@@ -12,6 +12,7 @@ import { formatDateTime } from '../../utils/clockFormat'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { basename, joinFilePath, samePath, trimPath } from '../../utils/paths'
 import { fileExplorerSelectionFromVerticalRange, fileExplorerSelectionRange } from '../../utils/fileExplorerSelection'
+import { isImeKey } from '../../utils/imeKey'
 import { findHealthyWorktreeScope, resolveWorkspaceWorktree, workspaceProjectRoot } from '../../utils/workspaceWorktree'
 import WorktreeManager from '../worktree/WorktreeManager'
 import PlainTerminalPanel from './PlainTerminalPanel'
@@ -3283,7 +3284,7 @@ function CommitComposer({
           value={commitMessage}
           onChange={(event) => onCommitMessageChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return
+            if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || isImeKey(event)) return
             event.preventDefault()
             commit()
           }}

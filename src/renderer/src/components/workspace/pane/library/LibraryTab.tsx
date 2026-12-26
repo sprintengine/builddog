@@ -13,7 +13,7 @@ import { useReadOnlyWhileCopyShown } from '../../../panels/agentChat/chatSource'
 import { useRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import { StoredAttachmentThumbnail } from '../../../panels/agentChat/storedAttachments'
 import { useToolImage } from '../../../panels/agentChat/useLocalImage'
-import { BrowserGlyph } from '../paneKinds'
+import { BrowserGlyph, LibraryGlyph } from '../paneKinds'
 import { agentDisplayTitle } from '../../../../../../shared/agent-state'
 import { copy } from '../../../../../../shared/copy'
 import { formatTimeOfDay } from '../../../../utils/clockFormat'
@@ -54,6 +54,7 @@ export function LibraryTab({ workspaceId, active }: { workspaceId: string; activ
       <div className="flex h-full min-h-0 flex-col bg-[color:var(--bg-surface)]">
         <PanelHeader title={copy.workspace.pane.library.libraryTab.library} />
         <EmptyState
+          glyph={<LibraryGlyph className="icon-lg" />}
           title={copy.workspace.pane.library.libraryTab.noChatInFocus}
           body={copy.workspace.pane.library.libraryTab.openAChatToSee}
         />
@@ -122,6 +123,7 @@ function ChatLibrary({
         ) : null}
         {session.hydrated && images.length === 0 ? (
           <EmptyState
+            glyph={<LibraryGlyph className="icon-lg" />}
             title={copy.workspace.pane.library.libraryTab.noPicturesYet}
             body={copy.workspace.pane.library.libraryTab.picturesYouAttachAndScreenshots}
           />

@@ -79,6 +79,7 @@ test('a detached HEAD is on no branch, and is not listed as one', async () => {
 
   assert.deepEqual(await getGitBranches(root), {
     current: null,
+    unpublished: false,
     branches: [{ name: 'main', current: false, upstream: null }],
     ahead: 0,
     behind: 0,

@@ -9051,6 +9051,9 @@ export const en = {
     // src/renderer/src/components/panels/PlainTerminalPanel.tsx
     plainTerminalPanel: {
       terminalExited: 'Terminal exited',
+      couldNotStart: 'This terminal couldn’t start',
+      ended: 'This terminal has ended.',
+      startAgain: 'Start a new one',
       terminalExitedWithCode: (code: unknown) => `Terminal exited with code ${code}.`,
       terminalFailedToStart: 'Terminal failed to start',
       terminalWasNotStarted: 'Terminal wasn’t started',
@@ -18271,10 +18274,10 @@ export const en = {
       noUsageInThisPeriod: 'No usage in this period',
       noAgentSessionsOnThis: 'No agent sessions on this machine yet',
       pickALongerPeriodTo: 'Pick a longer period to see earlier sessions.',
+      show90Days: 'Show 90 days',
       usageAppearsOnceClaudeCode:
         'When Claude Code, Codex, OpenCode, Gemini or Grok Build runs on this machine, its usage will show here.',
       overview: 'Overview',
-      show90Days: 'Show 90 days',
       byAgent: 'By agent',
       aPIEstimate: 'API estimate',
       machines: 'Machines',
@@ -20151,6 +20154,8 @@ export const en = {
         browserErrors: {
           thePageStoppedResponding: 'The page stopped responding',
           thisSiteCanTBe: "This site can't be reached",
+          nothingIsRunningThere: (port: string) => `Nothing is running on port ${port}`,
+          startYourServer: 'Start your server, then reload.',
           refusedToConnect: (host: string) => `${host} refused to connect.`,
           resetTheConnection: (host: string) => `${host} reset the connection.`,
           closedTheConnection: (host: string) => `${host} closed the connection.`,
@@ -20182,8 +20187,9 @@ export const en = {
         },
         // src/renderer/src/components/workspace/pane/browser/BrowserStartPage.tsx
         browserStartPage: {
-          nothingToOpenYet: 'Nothing to open yet',
-          enterAURLAboveOr: 'Enter a URL above, or start a dev server to see it here.',
+          nothingToOpenYet: 'Open a page',
+          enterAURLAboveOr:
+            'Type an address above. The servers you run and the pages you visit are listed here for next time.',
           localServers: 'Local servers',
           onTailnet: 'On tailnet',
           copyTheTailnetLinkFor: (port: unknown) => `Copy the Tailscale link for localhost:${port}`,
@@ -20219,6 +20225,7 @@ export const en = {
           thereIsNoChatHere: 'There’s no chat here to add the quote to.',
           theChatCouldNotTake: 'Couldn’t add the quote to the chat. You can paste it in instead.',
           screenshot: 'Screenshot',
+          openAPageFirst: 'Open a page first',
           copyScreenshot: 'Copy screenshot',
           saveToWorkspace: 'Save to workspace',
           sendToAgent: 'Send to agent',

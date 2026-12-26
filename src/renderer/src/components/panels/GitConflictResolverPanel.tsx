@@ -32,6 +32,7 @@ import { basename } from '../../utils/paths'
 import { plainError, type PlainError } from '../../utils/plainError'
 import { orThrow, reportDone } from '../../utils/reportFailure'
 import { gitApi } from '../../studio/git'
+import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
 
@@ -59,10 +60,13 @@ type Props = {
 
 const words = copy.panels.gitConflictResolverPanel
 
+const RESOLVER_SIZES: SizeAttributes = { 'data-wide': ({ width }) => width >= 640 }
+
 export default function GitConflictResolverPanel({ repoRoot, filePath, onFinished, onNext }: Props) {
   const [state, setState] = useState<ResolverState>({ status: 'loading' })
   // Counts the presses of Try again.
   const [attempt, setAttempt] = useState(0)
+  const sizeRef = useSizeAttributes<HTMLDivElement>(RESOLVER_SIZES)
   const language = detectLanguage(filePath)
   const monacoTheme = useMonacoBaseTheme()
   const codeFontFamily = useCodeFontFamily()
@@ -280,11 +284,11 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
 
       {/* Wide enough, the two sides stand together and the conflicts beside the
           result. In a side pane they stack, so that no editor is a sliver. */}
-      <div className="@container grid min-h-0 flex-1 grid-rows-[minmax(170px,32%)_minmax(0,1fr)]">
+      <div ref={sizeRef} className="group/resolver grid min-h-0 flex-1 grid-rows-[minmax(170px,32%)_minmax(0,1fr)]">
         {/* Rules here only where code meets code: an editor's gutter runs edge to
             edge, so the seams between the three editors and under each one's
             title keep a subtle line. The status line above them takes none. */}
-        <div className="grid min-h-0 border-b border-[color:var(--border-subtle)] @min-[640px]:grid-cols-2">
+        <div className="grid min-h-0 border-b border-[color:var(--border-subtle)] group-data-wide/resolver:grid-cols-2">
           <ConflictReadOnlyPane
             title={labels.ours}
             content={state.conflict.ours ?? ''}
@@ -299,8 +303,8 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
           />
         </div>
 
-        <div className="grid min-h-0 grid-rows-[minmax(0,40%)_minmax(0,1fr)] @min-[640px]:grid-cols-[240px_minmax(0,1fr)] @min-[640px]:grid-rows-1">
-          <aside className="min-h-0 overflow-y-auto border-b border-[color:var(--border-subtle)] @min-[640px]:border-r @min-[640px]:border-b-0 bg-[color:var(--bg-surface)]">
+        <div className="grid min-h-0 grid-rows-[minmax(0,40%)_minmax(0,1fr)] group-data-wide/resolver:grid-cols-[240px_minmax(0,1fr)] group-data-wide/resolver:grid-rows-1">
+          <aside className="min-h-0 overflow-y-auto border-[color:var(--border-subtle)] group-data-wide/resolver:border-r bg-[color:var(--bg-surface)]">
             <Section title={words.conflicts} count={blocks.length} level={3} inset>
               {blocks.length === 0 ? (
                 <div className="text-micro text-[color:var(--text-subtle)]">{words.noConflictMarkersRemain}</div>
@@ -321,7 +325,7 @@ export default function GitConflictResolverPanel({ repoRoot, filePath, onFinishe
                       >
                         {words.conflictAtLine(block.index + 1, blockLines[block.index]?.from ?? 1)}
                       </LinkButton>
-                      <div className="flex flex-wrap gap-1 @min-[640px]:grid">
+                      <div className="flex flex-wrap gap-1 group-data-wide/resolver:grid">
                         <ConflictActionButton
                           label={labels.useOurs}
                           onClick={() => applyBlock(block.index, block.ours)}

@@ -2,6 +2,7 @@ import React, { useId, useMemo, useState } from 'react'
 
 import { copy } from '../../../../../shared/copy'
 import { useActiveRowInView } from '../../../hooks/useActiveRowInView'
+import { isImeKey } from '../../../utils/imeKey'
 import { ComposerPlusGlyph, EmptyState, Popover } from '../../ui'
 import { ChevronDownGlyph } from '../../ui/CommonGlyphs'
 import { MenuTick } from '../../ui/MenuTick'
@@ -19,12 +20,13 @@ type Row = { kind: 'branch' | 'new'; name: string }
 
 /** The rows for what was typed: the branches that hold it, then the new branch it would make. */
 export function branchRows(branches: readonly string[], typed: string): Row[] {
-  const query = typed.trim()
-  const wanted = query.toLowerCase()
+  // A branch name holds no spaces, so what was typed with some is looked for as the name it would get.
+  const name = typed.trim().replace(/\s+/gu, '-')
+  const wanted = name.toLowerCase()
   const rows: Row[] = branches
-    .filter((name) => name.toLowerCase().includes(wanted))
-    .map((name) => ({ kind: 'branch', name }))
-  if (query && !branches.includes(query)) rows.push({ kind: 'new', name: query.replace(/\s+/gu, '-') })
+    .filter((branch) => branch.toLowerCase().includes(wanted))
+    .map((branch) => ({ kind: 'branch', name: branch }))
+  if (name && !branches.includes(name)) rows.push({ kind: 'new', name })
   return rows
 }
 
@@ -71,7 +73,7 @@ export function BranchPicker({
     else if (row.name !== current) onSwitch(row.name)
   }
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return
+    if (isImeKey(event)) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const step = event.key === 'ArrowDown' ? 1 : -1
