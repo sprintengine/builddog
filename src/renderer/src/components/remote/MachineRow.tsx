@@ -4,7 +4,7 @@ import type { TailnetScope } from '../../../../shared/tailnet'
 import type { TailnetMachine } from '../../../../shared/tailnet-machines'
 import { relativeSeen } from '../../../../shared/tailnet-machines'
 import { GhostButton, LinkButton, MicroChip, OutlineButton, Popover, SettingCard, deviceGlyphFor } from '../ui'
-import { conversationGapNote, grantWidens, missingScopes } from './scopePickerModel'
+import { conversationGapNote, grantWidens, missingScopes, scopeTitle } from './scopePickerModel'
 import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
 import { MachineNameField } from './MachineNameField'
@@ -197,7 +197,7 @@ export function MachineRow({
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {machine.isSelf || waiting ? null : paired ? (
-          <GhostButton size="xs" tone="danger" disabled={busy} onClick={() => onRevoke(machine)}>
+          <GhostButton size="xs" tone="danger" busy={busy} disabled={busy} onClick={() => onRevoke(machine)}>
             {appCopy.remote.machineRow.revoke}
           </GhostButton>
         ) : (
@@ -279,7 +279,7 @@ function ScopesPopover({
                 <LinkButton
                   onClick={() => onOperate(false)}
                   disabled={busy}
-                  aria-label={appCopy.remote.machineRow.takeBackScope(OPERATE)}
+                  aria-label={appCopy.remote.machineRow.takeBackScope(scopeTitle(OPERATE))}
                 >
                   {appCopy.remote.machineRow.takeBack}
                 </LinkButton>
@@ -305,7 +305,7 @@ function ScopesPopover({
                     <LinkButton
                       onClick={() => onOperate(true)}
                       disabled={busy}
-                      aria-label={appCopy.remote.machineRow.grantScope(OPERATE)}
+                      aria-label={appCopy.remote.machineRow.grantScope(scopeTitle(OPERATE))}
                     >
                       {appCopy.remote.machineRow.grant}
                     </LinkButton>
@@ -331,7 +331,7 @@ function ScopesPopover({
 }
 
 /**
- * The scopes, one to a line. `operate` is drawn on the `machine:operate` line:
+ * The scopes in words, one to a line. `operate` is drawn on the `machine:operate` line:
  * the one scope that no one-click Grant gives, so it is given and taken back
  * by name, on its own line.
  */
@@ -347,18 +347,18 @@ function ScopeLines({
   return (
     <ul
       className={[
-        'm-0 flex list-none flex-col gap-0.5 p-0 font-mono text-meta',
+        'm-0 flex list-none flex-col gap-0.5 p-0 text-meta',
         missing ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-default)]',
       ].join(' ')}
     >
       {scopes.map((scope) =>
         scope === OPERATE && operate ? (
           <li key={scope} className="flex items-baseline justify-between gap-2">
-            <span>{scope}</span>
-            <span className="font-sans">{operate}</span>
+            <span>{scopeTitle(scope)}</span>
+            {operate}
           </li>
         ) : (
-          <li key={scope}>{scope}</li>
+          <li key={scope}>{scopeTitle(scope)}</li>
         ),
       )}
     </ul>

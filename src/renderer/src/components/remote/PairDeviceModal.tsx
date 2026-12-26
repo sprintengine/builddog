@@ -3,7 +3,7 @@ import React from 'react'
 import { TAILNET_SCOPES, type TailnetScope } from '../../../../shared/tailnet'
 import { Field, GhostButton, PrimaryButton, Select, type SelectItem } from '../ui'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../ui/Modal'
-import { ScopePicker, ScopePresetControl } from './ScopePicker'
+import { ScopePicker } from './ScopePicker'
 import { STANDARD_SCOPES } from './scopePickerModel'
 import { copy } from '../../../../shared/copy'
 
@@ -134,20 +134,26 @@ export function PairDeviceModal({
               />
             </Field>
           ) : null}
-          <ScopePicker value={scopes} onChange={setScopes} disabled={busy} idPrefix="pair-device" withPreset={false} />
+          <ScopePicker value={scopes} onChange={setScopes} disabled={busy} idPrefix="pair-device" />
+          <p className="text-meta leading-5 text-[color:var(--text-muted)]">
+            {chosen.kind === 'peer'
+              ? copy.remote.pairDeviceModal.nextTypeTheCode(chosen.machineName)
+              : copy.remote.pairDeviceModal.nextScanTheCode}
+          </p>
         </div>
       </ModalBody>
-      {/* The preset strip sits beside the buttons rather than over the rows.
-          Over the rows it made the dialog taller than the window that setup
-          runs in, which gave the dialog a scroll bar. */}
       <ModalFooter>
-        <ScopePresetControl value={scopes} onChange={setScopes} disabled={busy} />
-        <span className="flex-1" />
         <GhostButton size="md" onClick={onClose} disabled={busy}>
           {copy.remote.pairDeviceModal.cancel}
         </GhostButton>
-        <PrimaryButton size="md" onClick={create} disabled={busy || scopes.length === 0}>
-          {chosen.kind === 'peer' ? copy.remote.pairDeviceModal.askToPair : copy.remote.pairDeviceModal.createLink}
+        <PrimaryButton size="md" onClick={create} busy={busy} disabled={busy || scopes.length === 0}>
+          {busy
+            ? chosen.kind === 'peer'
+              ? copy.remote.pairDeviceModal.asking
+              : copy.remote.pairDeviceModal.creating
+            : chosen.kind === 'peer'
+              ? copy.remote.pairDeviceModal.askToPair
+              : copy.remote.pairDeviceModal.createLink}
         </PrimaryButton>
       </ModalFooter>
     </Modal>

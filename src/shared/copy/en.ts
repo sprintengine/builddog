@@ -64,6 +64,11 @@ export const en = {
     checkAgain: 'Check again',
     checking: 'Checking…',
     couldNotRead: 'Couldn’t read this setting.',
+    revoke: 'Revoke',
+    revoking: 'Revoking…',
+    revokeTitle: (name: string) => `Revoke access for ${name}?`,
+    couldNotRevoke: (name: string) => `Couldn’t revoke access for ${name}`,
+    revoked: (name: string) => `${name} no longer has access`,
   },
   appUpdate: {
     check: 'Check for updates',
@@ -11178,6 +11183,10 @@ export const en = {
       pairWithMachine: (name: string) => `Pair with ${name}`,
       cancel: 'Cancel',
       askToPair: 'Ask to pair',
+      asking: 'Asking…',
+      creating: 'Creating…',
+      nextTypeTheCode: (name: string) => `Next: you get a six-digit code to type on ${name}.`,
+      nextScanTheCode: 'Next: you get a code to scan with the other device, and a link to open there instead.',
       createLink: 'Create link',
     },
     // src/renderer/src/components/remote/pairRequestAnswer.ts
@@ -12352,6 +12361,7 @@ export const en = {
       copyTheMCPURL: 'Copy the MCP URL',
       hTTPSWithTailscaleServe: 'HTTPS with Tailscale Serve',
       clientRegistrations: 'Client registrations',
+      whatResetDoes: 'Reset makes clients introduce themselves again. Signed-in clients keep their access.',
       reset: 'Reset',
       whatMayDo: (name: unknown) => `What ${name} may do`,
       cancel: 'Cancel',
@@ -12364,11 +12374,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/RemoteTailnetSettingsTab.tsx
     remoteTailnetSettingsTab: {
-      mCPRegistrationsResetClientsRegister:
-        'MCP registrations reset. Clients register again the next time they sign in.',
-      pairedWith: (machineName: unknown) => `Paired with ${machineName}.`,
-      copied: (label: unknown) => `${label} copied.`,
-      couldNotCopyThe: (toLowerCase: unknown) => `Couldn't copy the ${toLowerCase}.`,
+      pairedWith: (machineName: string) => `Paired with ${machineName}`,
       remoteControlOverYourTailnet: 'Remote control over your tailnet',
       cancel: 'Cancel',
       pairADevice: 'Pair a device',
@@ -12387,31 +12393,64 @@ export const en = {
       scopesInThisCode: 'What this code allows',
       copyLink: 'Copy link',
       noMachinesYet: 'No machines yet.',
-      couldNotReadTailnetRemote: 'Couldn’t load the remote control settings.',
       thisMachine: 'This machine',
-      thatDidNotWork: 'That didn’t work.',
-      startingTheListener: 'Turning on remote control.',
-      stoppingTheListener: 'Turning off remote control.',
-      askingToPair: (machineName: unknown) => `Asking ${machineName} to pair.`,
-      creatingAPairingCode: 'Creating a pairing code.',
-      cancellingThePairingCode: 'Cancelling the pairing code.',
-      revoking: (name: unknown) => `Revoking ${name}.`,
-      revokedCutOff: (name: unknown) =>
-        `${name} is revoked. The only way to cut it off everywhere at once is to remove it from your Tailscale network.`,
+      couldNotTurnOn: 'Couldn’t turn on remote control',
+      couldNotTurnOff: 'Couldn’t turn off remote control',
+      turnOff: 'Turn off',
+      turningOff: 'Turning off…',
+      turningOn: 'Turning on…',
+      turnOffTitle: 'Turn off remote control?',
+      turnOffBody: (names: readonly string[]) => {
+        const shown = names.slice(0, 3)
+        const more = names.length - shown.length
+        const who =
+          names.length === 1
+            ? names[0]
+            : more > 0
+              ? `${shown.join(', ')} and ${more} more`
+              : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`
+        return `${who} ${names.length === 1 ? 'loses its' : 'lose their'} connection to this machine now. The pairing is kept, so turning this on again brings it back.`
+      },
+      turnOnToPairTitle: 'Turn on remote control?',
+      turnOnToPairBody:
+        'Pairing needs it. Only devices that you pair can reach BuildDog, over your own Tailscale network.',
+      turnOnAndContinue: 'Turn on and continue',
+      couldNotAsk: (machineName: string) => `Couldn’t ask ${machineName} to pair`,
+      couldNotMakeACode: 'Couldn’t make a pairing code',
+      couldNotCancel: 'Couldn’t cancel the pairing code',
+      couldNotPairByLink: 'Couldn’t pair with that link',
+      pairing: 'Pairing…',
+      revokeMachineBody: (name: string, inbound: boolean, outbound: boolean) =>
+        [
+          inbound ? `${name} can’t see or use this machine any more.` : null,
+          outbound ? `You can’t reach the chats on ${name} from here any more.` : null,
+          'To undo this, pair again.',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      revokeClientBody: 'It’s signed out now, and can’t use your chats or workspaces until you let it sign in again.',
+      cutOffEverywhere: (name: string) =>
+        `Your other machines follow when they’re on. To cut it off everywhere at once, remove ${name} from your Tailscale network.`,
+      couldNotChangeWhatMayDo: (name: string) => `Couldn’t change what ${name} can do`,
+      couldNotTurnOnHttps: 'Couldn’t turn on HTTPS',
+      couldNotTurnOffHttps: 'Couldn’t turn off HTTPS',
+      reset: 'Reset',
+      resetting: 'Resetting…',
+      resetTitle: 'Reset client registrations?',
+      resetBody:
+        'Every MCP client has to register again the next time it signs in. Clients that are signed in now keep their access.',
+      couldNotReset: 'Couldn’t reset the registrations',
+      registrationsReset: 'Client registrations reset',
+      couldNotLook: 'Couldn’t look for other machines.',
+      tailscaleIsNotHere: 'Tailscale isn’t running on this machine',
+      whatTailscaleDoes: 'It joins your devices into one private network. Install it, sign in, and come back here.',
+      openTailscaleAndSignIn: 'Open Tailscale and sign in, then come back here.',
       revokedOn: (name: unknown, held: readonly string[], waiting: readonly string[]) => {
         const and = (names: readonly string[]) =>
           names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
         const done = held.length > 0 ? `${name} is revoked here and on ${and(held)}.` : `${name} is revoked here.`
         return `${done} ${and(waiting)} will follow when ${waiting.length === 1 ? 'it is' : 'they are'} on.`
       },
-      wideningWhatMayDo: (name: unknown) => `Giving ${name} more access.`,
-      turningOnHTTPS: 'Turning on HTTPS.',
-      turningOffHTTPS: 'Turning off HTTPS.',
-      resettingMCPClientRegistrations: 'Resetting MCP client registrations.',
-      changingWhatMayDo: (name: unknown) => `Changing what ${name} may do.`,
-      pairingWithThatMachine: 'Pairing with that machine.',
-      grantingMachineOperateTo: (name: string) => `Giving “Operate this machine” to ${name}.`,
-      takingMachineOperateBackFrom: (name: string) => `Taking “Operate this machine” back from ${name}.`,
       needsTailscale: 'Needs Tailscale',
     },
     // src/renderer/src/components/settings/RestartBanner.tsx
