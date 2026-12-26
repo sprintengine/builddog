@@ -223,6 +223,17 @@ app in `scripts/screens/screens/`, and name what it shows in `covers`;
 reach goes in `scripts/screens/not-pictured.mjs` with the reason. The phone app
 is not walked.
 
+**The shared components are pictured too.** `npm run screens:components` draws
+the real components of `src/renderer/src/components/ui/` in their variants,
+sizes and states, in light and dark, in a headless Chromium, with no build of
+the app (the first time, `npx playwright-core install chromium`). It takes the
+same `--app`, `--passes` and `--out`, and `npm run screens:compare` compares two
+of its runs in the same way. The nightly workflow does it beside the screens.
+`npm run lint` fails for a component there that no picture shows: add it to the
+file for its family in `scripts/screens/components/specimens/`, or, when it
+draws nothing of its own, to `scripts/screens/components/not-pictured.mjs` with
+the reason. The words in a specimen are fixtures and stay out of `copy`.
+
 ## The design-system rule
 
 UI contributions must consume the design system in `design-system/` rather

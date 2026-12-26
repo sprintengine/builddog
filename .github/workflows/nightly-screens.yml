@@ -20,6 +20,11 @@ name: Nightly screens
 # the same. Each side is walked twice, which tells what moves by itself, and
 # the walk is split in three to be done sooner. A part that did not finish
 # fails the run, and nothing is compared.
+#
+# The shared components are pictured beside the screens
+# (scripts/screens/components.mjs), each in its variants and states, and are
+# compared with them. They need no build of the app and no window, so one runner
+# does both sides.
 on:
   schedule:
     # 04:41 UTC, after the performance nightly and off the top of the hour.
@@ -177,9 +182,85 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  components:
+    name: Picture the components
+    needs: resolve
+    if: ${{ needs.resolve.outputs.run == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout the screens
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.harness }}
+          path: harness
+
+      - name: Checkout the app from before
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.before }}
+          path: before
+
+      - name: Checkout the app from after
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.resolve.outputs.after }}
+          path: after
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: harness/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            harness/package-lock.json
+            before/package-lock.json
+            after/package-lock.json
+
+      # Nothing here is built or started but the components, so no install runs scripts.
+      - name: Install
+        run: |
+          set -euo pipefail
+          for checkout in harness before after; do
+            (cd "$checkout" && npm ci --ignore-scripts)
+          done
+
+      - name: Fetch Chromium
+        working-directory: harness
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Picture every component from before, twice
+        run: node harness/scripts/screens/components.mjs --app before --passes 2 --out "$RUNNER_TEMP/before"
+
+      - name: Picture every component from after, twice
+        if: ${{ !cancelled() }}
+        run: node harness/scripts/screens/components.mjs --app after --passes 2 --out "$RUNNER_TEMP/after"
+
+      # Named as the parts of the walk are, so that they are compared with them.
+      - name: Upload the pictures from before
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-before-components
+          path: ${{ runner.temp }}/before
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload the pictures from after
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens-after-components
+          path: ${{ runner.temp }}/after
+          if-no-files-found: error
+          retention-days: 7
+
   compare:
     name: Compare the screens
-    needs: [resolve, walk]
+    needs: [resolve, walk, components]
     # A part that stopped early still has screens to compare.
     if: ${{ !cancelled() && needs.resolve.outputs.run == 'true' }}
     runs-on: ubuntu-latest
