@@ -139,9 +139,9 @@ export type ConnectOptions = {
    * just opened) and nothing at all has been heard for 3 s since it was asked,
    * the ping goes out then rather than at the end of `intervalMs`. It has the
    * same `timeoutMs`, so a slow request on a line that works is only pinged.
-   * Leave it off for a client that shows terminals: a server that has not yet
-   * noticed the old socket go keeps a terminal's output on it, so a connection
-   * made again that soon is sent none.
+   * The server may take a minute more to notice the old socket go; a terminal's
+   * output does not wait for that, because the server knows this client's run
+   * by its `instanceId` and moves the output to its new connection.
    *
    * `wakeTimeoutMs` is how long a wake's ping may go unanswered; absent, it is
    * `timeoutMs`. It is for a client whose sockets rarely outlive a sleep, such
