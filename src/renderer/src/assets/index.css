@@ -1713,18 +1713,18 @@ samp,
   width: 16px;
   height: 16px;
   translate: 0 -50%;
+  background: var(--text-on-accent);
+  box-shadow:
+    inset 0 0 0 1px var(--border-strong),
+    var(--shadow-control-thumb);
   transition: left var(--motion-normal) var(--motion-ease);
 }
 
-/* At the leading stop nothing is filled, so the thumb is resting on the neutral
- * track and takes a neutral ink instead. Pinned to --text-on-accent it
- * disappears there: dark ink on a dark groove in dark mode, which is the state
- * the control is in the first time it is ever shown. --text-muted rather than
- * the switch's full-strength off-thumb ink: the leading stop is the ramp at
- * rest, and --text-strong made the quietest state on the control the loudest
- * mark on it. */
-[data-slider="true"][data-at-start] .slider-thumb {
-  background: var(--text-muted);
+/* The one part a person drags is a light knob in both modes and at every stop.
+ * In dark the accent's own foreground is near black, the colour of the groove,
+ * and a knob in it read as a gap in the track. */
+:root[data-mode='dark'] .slider-thumb {
+  background: var(--text-strong);
 }
 
 /* "Loading…" (ui/LoadingLine): hold invisible briefly, then fade in. A read or a

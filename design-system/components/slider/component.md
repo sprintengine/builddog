@@ -32,8 +32,7 @@ Three stops is the floor.
 Two custom properties carry the state, set by the consumer as inline styles
 because they are per-instance data, not design values:
 `--ds-slider-position` (0–1) on the root, and `--ds-slider-tick` (0–1) on each
-tick. A tick past the thumb marks itself `data-reached="false"`; the root at
-the leading stop marks itself `data-at-start="true"`.
+tick. A tick past the thumb marks itself `data-reached="false"`.
 
 The root is `size.control.xs` tall and insets `space.sm` — half the thumb — on
 both sides, so the track ends exactly where the thumb's centre can reach. That
@@ -74,13 +73,13 @@ reads, and a vertical one would need its own convention for which end is more.
 
 ## States
 
-| State        | Treatment                                                                                            |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| Rest         | `bg.active` track with a `border.default` hairline, `accent.primary` fill, thumb in `text.on-accent` |
-| Leading stop | Nothing filled; the thumb takes `text.muted`, a neutral ink for the neutral ground it is resting on  |
-| Ticks        | `text.on-accent` at 55% where the fill has reached them, `text.disabled` past the thumb              |
-| Focus        | the shared `focus.ring` outline at `focus.ring-offset`, on `:focus-visible` only                     |
-| Disabled     | `aria-disabled="true"`: 45% opacity, `not-allowed`, no keyboard or pointer response                  |
+| State        | Treatment                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rest         | `bg.active` track with a `border.default` hairline, `accent.primary` fill, a light thumb: `text.on-accent` in light, `text.primary` in dark |
+| Leading stop | Nothing filled; the thumb is the same light knob                                                                                            |
+| Ticks        | `text.on-accent` at 55% where the fill has reached them, `text.disabled` past the thumb                                                     |
+| Focus        | the shared `focus.ring` outline at `focus.ring-offset`, on `:focus-visible` only                                                            |
+| Disabled     | `aria-disabled="true"`: 45% opacity, `not-allowed`, no keyboard or pointer response                                                         |
 
 The fill is the one place this control spends the accent, and it spends it the
 way the switch does — as the **state** of a setting, not as an action. The
@@ -89,13 +88,11 @@ primary _action_; a filled track is the same object as a thrown switch, and
 the two controls are deliberately made of the same material so a person reads
 them as one family.
 
-The thumb follows the surface under it, which is why the leading stop is
-called out. A thumb pinned to `text.on-accent` disappears against the neutral
-track at position zero — dark ink on a dark groove in dark mode — and that is
-the position a slider is in the moment it is first shown. It takes `text.muted`
-there rather than the switch's full-strength `text.primary`: the leading stop
-is the ramp at rest, and a full-strength thumb made the quietest state on the
-control the loudest mark on it.
+The thumb is a light knob in both modes and at every stop: `text.on-accent`
+in light, `text.primary` in dark, each with a `border.strong` hairline and the
+control's own small shadow. In dark the accent's foreground is near black, the
+colour of the groove, so a thumb in it read as a gap in the track rather than
+as the part to drag.
 
 ## Keyboard
 
