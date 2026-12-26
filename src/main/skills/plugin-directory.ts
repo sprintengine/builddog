@@ -127,7 +127,7 @@ export type PluginDirectoryInstallOptions = {
 }
 
 export type PluginDirectoryInstallResult =
-  { ok: true; dirName: string; root: string; fileCount: number } | { ok: false; message: string }
+  { ok: true; dirName: string; root: string; fileCount: number; replaced: boolean } | { ok: false; message: string }
 
 /**
  * Stage the whole directory, then swap it into place.
@@ -230,7 +230,7 @@ export async function installPluginDirectory(
     await cp(stage, swap, { recursive: true })
     await rm(destination, { recursive: true, force: true })
     await rename(swap, destination)
-    return { ok: true, dirName, root: destination, fileCount: options.files.length }
+    return { ok: true, dirName, root: destination, fileCount: options.files.length, replaced: standing !== null }
   } catch (error) {
     await rm(`${destination}.${process.pid}.tmp`, { recursive: true, force: true }).catch(() => undefined)
     return { ok: false, message: errorMessage(error) }
