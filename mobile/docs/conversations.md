@@ -721,6 +721,11 @@ composer's send (queue, steer and the long press included) at the top right,
 clear of the keyboard. Sending collapses it, and so does the system back.
 New's box is the same one.
 
+The box stays open while a message is being saved, so the keyboard does too,
+and what you type meanwhile stays in it. Dragging the conversation back up puts
+the keyboard away and leaves you where you dragged to; a drag that starts in an
+answer's field does not.
+
 Tucked under the composer, the strip says, on one line that never wraps: the
 machine's mark when the chat runs somewhere other than the paired desktop (its
 name on a press), the branch in monospace with the worktree's mark before it

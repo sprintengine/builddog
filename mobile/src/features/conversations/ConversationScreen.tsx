@@ -942,7 +942,7 @@ export function ConversationScreen({
           chat.setNotice(result.message);
           return;
         }
-        setText("");
+        setText((box) => withoutSentWords(box, message));
         setSendAt(null);
         return;
       }
@@ -967,8 +967,8 @@ export function ConversationScreen({
         declines,
       );
       if (mounted.current) {
-        setText("");
-        setUploads([]);
+        setText((box) => withoutSentWords(box, message));
+        setUploads((held) => held.filter((upload) => !uploads.includes(upload)));
       }
     } catch (error) {
       if (mounted.current)
@@ -2585,7 +2585,9 @@ export function ConversationScreen({
                     // desktop types nothing until the text comes back, so the
                     // box stays the person's.
                     accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
-                    editable: !sending && dictation.typing,
+                    // A send being saved does not hold it still: that would put
+                    // the keyboard away between two messages.
+                    editable: dictation.typing,
                     // The box holds the words; the quotes ride in front of them
                     // as chips, and a chat, pull request or model named in
                     // the words shows as its name.
