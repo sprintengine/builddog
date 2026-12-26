@@ -5525,6 +5525,7 @@ export default function WorkspaceManager() {
             workspaceWindowId={workspaceWindowId}
             workspaces={visibleWorkspaces}
             activeWorkspaceId={windowActiveWorkspaceId}
+            residentWorkspaceIds={residentWorkspaceIds}
             activeScopes={activeCommandScopes}
             commandAvailability={commandAvailability}
             moduleCommandContext={moduleCommandContext}

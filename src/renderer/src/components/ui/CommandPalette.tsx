@@ -98,8 +98,10 @@ import { SCHEDULED_AGENTS_SURFACE_ID } from '../workspace/scheduled/scheduledAge
 import { scheduledAgentPaletteCommands } from '../palette/scheduledAgentsCommands'
 import { isImeKey } from '../../utils/imeKey'
 import { chatPaletteCommands } from '../palette/chatCommands'
+import { commandMark } from '../palette/commandMark'
 import { layoutTemplatePaletteCommands } from '../palette/layoutTemplateCommands'
 import { applyLayoutTemplateToChat } from '../workspace/pane/layoutTemplateActions'
+import { workspaceLastUserMessageAt } from '../../utils/workspaceRecency'
 import { WorkingMark } from './WorkingMark'
 import { SearchGlyph } from './CommonGlyphs'
 import { formatRelativeMs } from '../../utils/relativeTime'
@@ -121,6 +123,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 
 const NO_PULL_REQUESTS: readonly BranchPullRequest[] = []
 const NO_LAYOUT_TEMPLATES: readonly ChatLayoutTemplate[] = []
+const NO_CHATS: ReadonlySet<string> = new Set()
 
 // The four canonical source groups the global-search palette organizes results
 // into (T6), plus the two disk-backed groups: Files (name matches, plus the
@@ -220,6 +223,8 @@ interface Props {
   workspaceWindowId: WorkspaceWindowId
   workspaces: Workspace[]
   activeWorkspaceId: WorkspaceId | null
+  /** The chats whose agent has a process now, the set that the sidebar's rows are drawn by. */
+  residentWorkspaceIds?: ReadonlySet<string>
   // The active command scopes and runtime availability that the keyboard
   // dispatcher uses, supplied by WorkspaceManager so the palette offers a panel
   // command only when the shortcut path would also run it.
@@ -257,6 +262,7 @@ export default function CommandPalette({
   workspaceWindowId,
   workspaces,
   activeWorkspaceId,
+  residentWorkspaceIds = NO_CHATS,
   activeScopes,
   commandAvailability,
   moduleCommandContext,
@@ -715,6 +721,7 @@ export default function CommandPalette({
       ...chatCommands,
     ].map((command) => ({
       ...command,
+      mark: commandMark(command.id),
       group: 'commands' as const,
     }))
 
@@ -827,6 +834,7 @@ export default function CommandPalette({
               label: appCopy.ui.commandPalette.gitManageWorktrees,
               description: chatFolderPath ?? appCopy.ui.commandPalette.openTheGitPanel,
               shortcut: shortcutFor('git.worktrees.open'),
+              mark: commandMark('git.worktrees.open'),
               group: 'commands' as const,
               run: () => {
                 useWorkspaceStore.getState().openPaneTab(chatOpenId, { kind: 'git' })
@@ -1314,7 +1322,8 @@ export default function CommandPalette({
     // not hold this query is not shown under it.
     const all = foldConversationMatches(matched, provided.commands, q).filter(inScope)
     const ordered = orderPaletteCommands(all, q)
-    if (q) return ordered
+    // The Actions tab is where the commands are looked through, so it lists them all.
+    if (q || scope === 'actions') return ordered
     const perGroup = new Map<CommandGroup, number>()
     return ordered.filter((command) => {
       const count = (perGroup.get(command.group) ?? 0) + 1
@@ -1337,13 +1346,24 @@ export default function CommandPalette({
   // The chats with a living process — the ones the resting page lists (owner
   // ruling 2026-09-11: "the recent threads that are still alive"). A parked
   // chat is still found by typing, and still sits in the sidebar.
-  const liveWorkspaces = useMemo(() => {
-    const alive = new Set<string>()
+  // Its process is a terminal's or its agent's own: most chats have only the
+  // second, and with terminals alone none of them was ever listed. Another
+  // machine does not say which of its resting chats hold a process, so its
+  // chats count while they work or wait for the person.
+  const livingChats = useMemo(() => {
+    const alive = new Set<string>(residentWorkspaceIds)
     for (const session of terminalSessions) {
       if (session.workspaceId && isLiveTerminal(session)) alive.add(session.workspaceId)
     }
-    return workspaces.filter((workspace) => alive.has(workspace.id))
-  }, [terminalSessions, workspaces])
+    return [
+      ...workspaces
+        .filter((workspace) => alive.has(workspace.id))
+        .map((workspace) => ({ id: workspace.id as string, writtenAt: workspaceLastUserMessageAt(workspace) })),
+      ...[...chatRows]
+        .filter(([, { row, here }]) => !here && row.activity !== 'idle')
+        .map(([id, { row }]) => ({ id, writtenAt: row.recencyAt })),
+    ]
+  }, [terminalSessions, workspaces, residentWorkspaceIds, chatRows])
   // The agent a chat's mark shows: the CLI of its most recent session, the way
   // the sidebar's rows wear the provider mark. A chat nothing has run in yet
   // falls back to its workspace type's icon.
@@ -1413,7 +1433,7 @@ export default function CommandPalette({
   const groupedResults = useMemo((): { key: CommandGroup; label: string; items: Command[] }[] => {
     if (agentChoice) return [{ key: 'agents', label: agentChoice.title, items: agentChoice.options }]
     if (restingPage) {
-      const { actions, recent } = composeRestingPage(commands, liveWorkspaces)
+      const { actions, recent } = composeRestingPage(commands, livingChats)
       return [
         ...(actions.length > 0
           ? [{ key: 'actions' as const, label: appCopy.ui.commandPalette.actions, items: actions }]
@@ -1436,7 +1456,7 @@ export default function CommandPalette({
       }
     })
     return order.map((key) => ({ key, label: PALETTE_GROUP_LABELS[key], items: items.get(key) ?? [] }))
-  }, [filtered, agentChoice, restingPage, commands, liveWorkspaces, wordsInstead, typed])
+  }, [filtered, agentChoice, restingPage, commands, livingChats, wordsInstead, typed])
 
   // The rows on screen, in the order they are drawn — which is what the arrow
   // keys traverse. Grouping compacts the ranked list (a group's rows are drawn
@@ -1680,7 +1700,7 @@ export default function CommandPalette({
               id={resultsId}
               role="listbox"
               aria-label={appCopy.ui.commandPalette.searchResults}
-              className="max-h-[360px] pb-2 pt-1"
+              className="max-h-[min(440px,56vh)] pb-2 pt-1"
             >
               {/* An action that failed says so where the person is looking, and
                 the list stays up: a skill whose install was refused must not

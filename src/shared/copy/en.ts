@@ -17995,7 +17995,7 @@ export const en = {
       newChatIn: (folderDisplayName: unknown) => `New chat in ${folderDisplayName}`,
       newChat: 'New chat',
       goToFile: 'Go to file',
-      openFile: 'Open file…',
+      openFile: 'Open a file from this computer…',
       searchProjectContents: 'Search project contents',
       openSettings: 'Open settings',
       openRemoteConnections: 'Open remote access',

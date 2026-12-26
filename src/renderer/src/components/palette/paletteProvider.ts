@@ -31,16 +31,30 @@ import { errorMessage } from '../../../../shared/errors'
  * sidebar's "New chat" wears, the generic file tile, the search glyph, the
  * settings gear, the remote-machine glyph, and for a chat the agent CLI's
  * mark in the sidebar's round chip (or the workspace type's icon when no
- * agent has run in it). A panel or git command wears none: the verb is the
- * whole row.
+ * agent has run in it). A command wears the glyph of the panel or the thing
+ * that it is about (`commandMark.ts`).
  */
 export type PaletteRowMark =
+  | { kind: PaletteCommandMark }
   | { kind: 'new-chat' }
   | { kind: 'go-to-file' }
   | { kind: 'search' }
   | { kind: 'settings' }
   | { kind: 'remote' }
   | { kind: 'chat'; workspaceId: string; mode: Workspace['mode'] }
+
+export type PaletteCommandMark =
+  | 'files'
+  | 'editor'
+  | 'git'
+  | 'worktree'
+  | 'agents'
+  | 'folder'
+  | 'usage'
+  | 'schedule'
+  | 'layout'
+  | 'chat-command'
+  | 'extension'
 
 /** A chat's matching message, as its row carries it (`PaletteCommand.conversationMatch`). */
 export type PaletteConversationMatch = {
