@@ -306,23 +306,29 @@ export function useChatFind(input: UseChatFindInput): ChatFind {
   // The transcript's head keeps room for the open bar, as its foot does for the
   // pills: scrolled to the very top there is nothing further to scroll, so
   // without it a match in the first message could only be read under the bar.
-  // A reader further down stays on the lines they were reading.
+  // A reader further down stays on the lines they were reading: the list keeps
+  // them there itself as its head changes size, so nothing is scrolled here for
+  // the bar to open: a second scroll moved the text by the bar's height.
   useLayoutEffect(() => {
     const transcript = latest.current.transcriptRef.current
     const bar = findBarOf(inputRef.current)
     if (!open || !transcript || !bar) return
     const room = Math.ceil(bar.offsetHeight)
-    const shift = (by: number) => {
-      const scroller = latest.current.listRef.current?.getScrollableNode()
-      if (scroller && scroller.scrollTop > 0) scroller.scrollTop += by
-    }
     transcript.style.setProperty('--find-clearance', `${room}px`)
-    shift(room)
     return () => {
-      // Before the head shrinks, or a reader at the end would be moved twice:
-      // once by the browser keeping them in range, and once here.
-      shift(-room)
+      const scroller = latest.current.listRef.current?.getScrollableNode()
+      const place = Math.max(0, (scroller?.scrollTop ?? 0) - room)
       transcript.style.removeProperty('--find-clearance')
+      if (!scroller || typeof ResizeObserver === 'undefined') return
+      // Near the end the browser moves the reader too, since the transcript is
+      // now too short for where they were, and the list then moves them again.
+      // The list hears of its head's size as this does, just before, so what is
+      // set here is what is painted.
+      const settled = new ResizeObserver(() => {
+        settled.disconnect()
+        scroller.scrollTop = place
+      })
+      settled.observe(scroller)
     }
   }, [open])
 
