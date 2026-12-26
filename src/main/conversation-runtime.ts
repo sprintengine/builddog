@@ -207,6 +207,7 @@ import {
 import { clampSuspendIdleAfterMs, DEFAULT_SUSPEND_IDLE_AFTER_MS } from './terminal-reap-policy'
 import type { TerminalRootInfo } from './workspace-memory'
 import type { PowerActivity } from './power-activity'
+import { createMachineRouteReader, type MachineRoute, type MachineRouteReader } from './machine-route'
 import { KNOWLEDGE_BASE_REMOVED_INSTRUCTION } from '../shared/knowledge-base'
 import type { ChatKnowledgeBase } from '../server/agent-setup/knowledge-bases'
 import {
@@ -333,6 +334,9 @@ type RuntimeSession = ConversationSessionSummary & {
   // reads them beside it, so a child a side question started or is using is
   // not ended under it.
   sideQuestionsOpen?: number
+  // The machine's way out to the network at the last answered turn; see
+  // `leaveLostNetwork`.
+  networkRoute?: MachineRoute
   // Turns Studio opened with its own `/compact` before the chat's cache
   // expired, whose end is not one the person is told about.
   quietTurnIds?: Set<string>
@@ -487,6 +491,8 @@ export type ConversationRuntimeOptions = {
    * (a launched agent's notice, a resume), whose sender has none to name.
    */
   reasoningEffortOf?: (chat: { workspaceId: string; agentId: string }) => string | undefined
+  /** Which way this machine's traffic leaves it; the machine's own unless a test says. */
+  machineRoute?: MachineRouteReader
   /** What a provider's model can do, as its CLI last said; null when it has not said. */
   modelTraits?: (providerId: string, modelId: string) => Promise<ChatModelTraits | null>
   /**
@@ -806,6 +812,7 @@ export class ConversationRuntime {
   private readonly transcriptLimits: ConversationTranscriptLimits
   private readonly now: () => number
   private readonly randomId: () => string
+  private readonly machineRoute: MachineRouteReader
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
   private readonly agentContextFor: (workspaceRoot: string) => Promise<readonly string[]>
@@ -949,6 +956,7 @@ export class ConversationRuntime {
     })
     this.randomId = options.randomId ?? (() => randomUUID().replaceAll('-', '').slice(0, 8))
     this.resolveSkills = options.resolveSkills ?? createConversationSkillsResolver()
+    this.machineRoute = options.machineRoute ?? createMachineRouteReader()
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
     this.agentContextFor = options.agentContextFor ?? defaultAgentContextFor
     this.worktreeLeases = options.worktreeLeases ?? worktreeLeases
@@ -1292,6 +1300,29 @@ export class ConversationRuntime {
     session.knowledgeTold = knowledge.line
     session.knowledgeOwed = knowledge.line ?? (told ? KNOWLEDGE_BASE_REMOVED_INSTRUCTION : undefined)
     await this.sayKnowledgeNotice(session, knowledge.notice)
+  }
+
+  /**
+   * An agent keeps its connection open between messages. When the network it
+   * was opened over is gone (another Wi-Fi, a VPN switched on or off), the next
+   * message waits on that dead connection for minutes, so an agent at rest is
+   * ended first, as the idle sweep ends one, and the turn starts it again on
+   * the same conversation. One with work still running in it is left alone.
+   */
+  private async leaveLostNetwork(session: RuntimeSession, adapter: ConversationProviderAdapter): Promise<void> {
+    const before = session.networkRoute
+    if (before) {
+      if (hasLiveWork(session) || !(await this.machineRoute.lost(before))) return
+      // Another send took the session, or it ended, while the route was read.
+      if (hasLiveWork(session) || this.sessions.get(session.sessionId) !== session) return
+      if (session.status !== 'ready' && session.status !== 'failed') return
+      if (adapter.disposeChildProcess?.(session.sessionId, { reason: 'network-changed' })) this.markResting(session)
+    }
+    await this.noteNetworkRoute(session)
+  }
+
+  private async noteNetworkRoute(session: RuntimeSession): Promise<void> {
+    session.networkRoute = (await this.machineRoute.current()) ?? undefined
   }
 
   /**
@@ -1826,6 +1857,7 @@ export class ConversationRuntime {
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
     if (!isSessionBusy(session) && session.stateful) await this.followKnowledgeBase(session, adapter)
+    if (!isSessionBusy(session) && session.stateful) await this.leaveLostNetwork(session, adapter)
 
     // A chat held to a mode runs every turn in it, so no sender (a queued
     // message, a paired device, a window that sends `default`) can take the
@@ -2129,6 +2161,9 @@ export class ConversationRuntime {
         // Owed until a turn that carried it ends well: one that failed may
         // never have reached the agent.
         if (knowledgeLine && (!emitted.completed || emitted.failed)) session.knowledgeOwed ??= knowledgeLine
+        // The agent reached its service over the way out there is now, however
+        // it began the turn.
+        if (session.stateful && emitted.completed && !emitted.failed) void this.noteNetworkRoute(session)
         // A steer may have moved the stream on to a later turn; the stream's
         // end is that turn's.
         const ownTurnId = providerTurn.turnId
@@ -3518,8 +3553,7 @@ export class ConversationRuntime {
   sweepIdleSessions(now: number = this.now()): string[] {
     const disposed: string[] = []
     for (const session of this.sessions.values()) {
-      if (isSessionBusy(session) || session.runningSubagents.size > 0 || session.backgroundTasks) continue
-      if (session.sideQuestionsOpen) continue
+      if (hasLiveWork(session)) continue
       if (now - Math.max(session.updatedAt, session.sideQuestionAt ?? 0) < this.idleThresholdMs) continue
       // An idle chat does not hold a file handle open for the rest of the run;
       // its next event reopens the stream.
@@ -6845,6 +6879,16 @@ function releaseTurn(session: RuntimeSession): void {
 // came from `sendTurn` or from the adapter's continuation channel. A
 // continuation turn clears `pendingRequestId`, so that field alone would report
 // an occupied session as free and let a second turn take it over.
+/** Whether something in the session's child would be lost if the child ended now. */
+function hasLiveWork(session: RuntimeSession): boolean {
+  return (
+    isSessionBusy(session) ||
+    session.runningSubagents.size > 0 ||
+    Boolean(session.backgroundTasks) ||
+    Boolean(session.sideQuestionsOpen)
+  )
+}
+
 function isSessionBusy(session: RuntimeSession): boolean {
   return session.activeTurnId !== null || session.pendingRequestId !== null
 }

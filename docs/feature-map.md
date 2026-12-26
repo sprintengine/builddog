@@ -238,6 +238,20 @@ that is pointed at the chat's messages, with one line where that happened): foun
 `src/main/conversation-runtime-handoff.test.ts`, `src/main/providers/claude-agent-provider-handoff.test.ts`,
 `packages/conversation-timeline/test/handoff.test.ts`.
 
+**A chat after a network change** (an agent at rest is started again before the next message when the Wi-Fi or VPN it
+last answered over is gone, since its open connection would hang): `leaveLostNetwork` in
+`src/main/conversation-runtime.ts`, reading `src/main/machine-route.ts`. Tests: `src/main/machine-route.test.ts`,
+`src/main/conversation-runtime-lifecycle.test.ts`.
+
+**A Claude chat with a slow MCP server** (one that did not answer is waited for once, then connects beside the chat for
+the next 15 minutes): `src/main/providers/claude-slow-mcp-servers.ts`, used by `claude-agent-provider.ts`. Tests:
+`src/main/providers/claude-agent-provider-mcp.test.ts`.
+
+**A step Claude is still writing** (a long file or command shows as soon as Claude starts it):
+`src/main/providers/claude-drafted-tools.ts`, which sends `tool_started` marked `drafting`; its words are in
+`packages/conversation-protocol/src/presentation.ts`. Tests: `src/main/providers/claude-drafted-tools.test.ts`,
+`packages/conversation-protocol/test/presentation.test.ts`.
+
 **Moving a chat to another agent** (the chat's model picker lists the other agents, and one line shows where the chat
 moved): `switchAgent` in `src/main/conversation-runtime.ts`, with what the new agent is told in
 `src/main/conversation-handoff-recap.ts`; the checks and the permission in `src/server/core/conversation-host.ts` and

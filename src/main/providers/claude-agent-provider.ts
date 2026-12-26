@@ -332,6 +332,7 @@ type ChildEndReason =
 const CHILD_END_WORDS: Record<ChildEndReason, string> = {
   idle: 'it was idle',
   rest: 'the chat was put to rest',
+  'network-changed': "the machine's network changed",
   'setting-changed': 'a setting changed',
   'session-stopped': 'the session was stopped',
   shutdown: 'the server is shutting down',

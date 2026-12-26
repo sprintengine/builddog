@@ -22,7 +22,7 @@ export type ConversationProviderSideQuestionInput = {
 
 /** Why a session's child process is ended, for the line that the log keeps about each end. */
 export type ConversationChildEndReason =
-  'idle' | 'rest' | 'setting-changed' | 'session-stopped' | 'shutdown' | 'revert' | 'start-failed'
+  'idle' | 'rest' | 'network-changed' | 'setting-changed' | 'session-stopped' | 'shutdown' | 'revert' | 'start-failed'
 
 /** How far `disposeChildProcess` goes, and why; see ConversationProviderAdapter. */
 export type ConversationDisposeOptions = { force?: boolean; reason?: ConversationChildEndReason }
