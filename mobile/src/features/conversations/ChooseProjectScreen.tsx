@@ -8,7 +8,7 @@ import { StateBlock } from "../../components/StateBlock";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
 import { projectPlaces, projectRows } from "./projectChoiceLogic";
-import { ProjectPlaceButtons, type ProjectPlaceRoutes } from "./ProjectPlaceButtons";
+import { AddProjectRow, ProjectPlaceButtons, type ProjectPlaceRoutes } from "./ProjectPlaceButtons";
 import { useProjectChoices, type ProjectChoice } from "./useProjectChoices";
 import { copy } from "../../../../src/shared/copy";
 
@@ -17,8 +17,9 @@ const words = copy.phone.conversations.chooseProjectScreen;
 /**
  * The first step of a new chat when there is no New to open on: this phone has
  * remembered no project yet, or the chat is a schedule from the Scheduled list.
- * Each desktop that may start a chat has the ways to bring in another place
- * (`ProjectPlaceButtons`) and, under them, its open projects and No project.
+ * One desktop has the ways to bring in another place (`ProjectPlaceButtons`)
+ * and, under them, its open projects and No project. With several, each has its
+ * projects first and those ways behind one last row (`AddProjectRow`).
  * New's own project pill shows the same list in a pop-out (`ProjectPopout`).
  *
  * The projects are grouped under the desktop that they are on, with the machine
@@ -50,6 +51,12 @@ export function ChooseProjectScreen({
       rows: projectRows({ projects: group.projects, startsIn: group.desktop.startsIn, scheduled }),
     }))
     .filter((group) => group.rows.length > 0 || projectPlaces(group.desktop.startsIn).length > 0);
+  const several = groups.length > 1;
+  const placesOn = (desktop: (typeof groups)[number]["desktop"]) => ({
+    desktop: { deviceId: desktop.deviceId, desktopName: desktop.name },
+    startsIn: desktop.startsIn,
+    ...routes,
+  });
 
   return (
     <ScreenFrame backLabel={words.cancel} onBack={onBack} title={words.chooseProject}>
@@ -61,7 +68,7 @@ export function ChooseProjectScreen({
         ) : (
           groups.map(({ desktop, rows }) => (
             <View key={desktop.deviceId} style={styles.group}>
-              {groups.length === 1 ? null : (
+              {!several ? null : (
                 <View style={styles.groupHead}>
                   <RemoteMachineGlyph size={iconSize.sm} />
                   <Text accessibilityRole="header" style={styles.groupName}>
@@ -69,12 +76,8 @@ export function ChooseProjectScreen({
                   </Text>
                 </View>
               )}
-              <ProjectPlaceButtons
-                desktop={{ deviceId: desktop.deviceId, desktopName: desktop.name }}
-                startsIn={desktop.startsIn}
-                {...routes}
-              />
-              {rows.length > 0 ? (
+              {several ? null : <ProjectPlaceButtons {...placesOn(desktop)} />}
+              {several || rows.length > 0 ? (
                 <Card variant="list">
                   {rows.map((row, index) =>
                     row.kind === "project" ? (
@@ -106,6 +109,7 @@ export function ChooseProjectScreen({
                       />
                     ),
                   )}
+                  {several ? <AddProjectRow {...placesOn(desktop)} first={rows.length === 0} /> : null}
                 </Card>
               ) : null}
             </View>

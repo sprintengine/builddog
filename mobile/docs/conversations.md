@@ -203,7 +203,8 @@ allows it. No project comes last, and is not offered to a schedule.
 Those three open screens of their own, and the place that comes back goes to
 the same New with its words kept. The Choose project screen shows the same
 list (`useProjectChoices.ts`, `projectChoiceLogic.ts`) where there is no New to
-open on.
+open on. With several desktops it lists each one's projects first, and those
+three are behind one Add a project row at the end of each.
 
 The chat list's + opens New on the project that this phone last picked or
 started a chat in, by whichever way New came to it, while its desktop still
