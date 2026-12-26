@@ -549,7 +549,8 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
   const safeBounds = normalizeWindowBounds(bounds)
   const win = new BrowserWindow({
     title: AUX_WINDOW_TITLES[kind],
-    width: safeBounds?.width ?? 1100,
+    // Wide enough for a diff's file list and its two sides beside it.
+    width: safeBounds?.width ?? 1280,
     height: safeBounds?.height ?? 720,
     ...(safeBounds ? { x: safeBounds.x, y: safeBounds.y } : {}),
     minWidth: 700,

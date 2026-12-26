@@ -7,6 +7,7 @@ import { paneKindFloats } from '../../../store/slices/workspacePaneSlice'
 import type { WorkspacePaneTab } from '../../../../../shared/workspace'
 import { SuspenseFallback } from '../../ui/SuspenseFallback'
 import { resolveWorkspaceWorktree } from '../../../utils/workspaceWorktree'
+import { basename } from '../../../utils/paths'
 import { useChangelists } from '../../../hooks/useChangelists'
 import { useWorkspaceTerminalSessions } from '../../../hooks/useTerminalSessions'
 import { defaultDiffChangelistId } from '../../../utils/diffChangelistDefault'
@@ -126,16 +127,20 @@ function BrowserIfAllowed({ children }: { children: React.ReactNode }) {
  * Where a popped-out tab's body would be. The body is mounted in the tab's own
  * window, and mounting it here as well would put one terminal or one page on
  * screen twice — and for a terminal or a browser, take it back
- * from the window. So the pane says where the tab is, and offers the two ways
- * to it: the window, or the tab back here.
+ * from the window. So the pane says what is out and where it is, and offers the
+ * ways to it: the window in front, or the tab back here. A diff only ever shows
+ * in its own window, so that one is closed from here instead.
  */
 function PanePoppedOutPlaceholder({ workspaceId, tab }: { workspaceId: string; tab: WorkspacePaneTab }) {
   const popOutId = tab.poppedOut
+  const words = appCopy.workspace.pane.workspacePaneBody
+  const focusPath = tab.kind === 'diff' ? tab.diff?.focusPath : null
   return (
     <div role="note" className="h-full bg-[color:var(--bg-surface)]">
       <EmptyState
         glyph={<OpenInWindowGlyph className="icon-lg" />}
-        title={appCopy.workspace.pane.workspacePaneBody.shownInASeparateWindow}
+        title={focusPath ? words.changesTo(basename(focusPath)) : paneTabLabel(tab)}
+        body={words.shownInASeparateWindow}
         action={
           <>
             {popOutId ? (
@@ -143,7 +148,11 @@ function PanePoppedOutPlaceholder({ workspaceId, tab }: { workspaceId: string; t
                 {appCopy.workspace.pane.workspacePaneBody.showWindow}
               </OutlineButton>
             ) : null}
-            {tab.kind === 'diff' ? null : (
+            {tab.kind === 'diff' ? (
+              <OutlineButton size="sm" onClick={() => useWorkspaceStore.getState().closePaneTab(workspaceId, tab.id)}>
+                {words.closeIt}
+              </OutlineButton>
+            ) : (
               <PrimaryButton size="sm" onClick={() => bringBackPaneTab(workspaceId, tab)}>
                 {appCopy.workspace.pane.workspacePaneBody.bringBack}
               </PrimaryButton>

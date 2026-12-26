@@ -248,10 +248,13 @@ test('diffToolbarModel', async () => {
   /* ── The two sides' names ─────────────────────────────────────────────────── */
 
   run('the sides are named by the revisions the loader actually read', () => {
-    assert.deepEqual(diffSideNames(working({ kind: 'staged' })), { base: 'HEAD', current: 'Staged version' })
+    assert.deepEqual(diffSideNames(working({ kind: 'staged' })), {
+      base: 'Last commit',
+      current: 'Ticked for the commit',
+    })
     assert.deepEqual(diffSideNames(working({ kind: 'unstaged' })), {
-      base: 'Staged version',
-      current: 'Current version',
+      base: 'Ticked for the commit',
+      current: 'Now',
     })
   })
 
@@ -271,8 +274,8 @@ test('diffToolbarModel', async () => {
     )
     // The uncommitted tail's modified side IS the working tree.
     assert.deepEqual(diffSideNames(branch({ originalRev: 'HEAD', modifiedRev: 'worktree' })), {
-      base: 'HEAD',
-      current: 'Current version',
+      base: 'Last commit',
+      current: 'Now',
     })
   })
 

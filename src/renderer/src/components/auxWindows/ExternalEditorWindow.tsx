@@ -26,6 +26,7 @@ import {
   GhostButton,
   IconButton,
   InlineNotice,
+  OutlineButton,
   Tabs,
   TabsScroller,
   Tooltip,
@@ -720,11 +721,21 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
               borderless
             />
           </TabsScroller>
+          {/* Only while there is something to save: its going is how a save shows that it landed. */}
+          {activePath && isDirty(buffers[activePath]) ? (
+            <Tooltip
+              content={appCopy.auxWindows.externalEditorWindow.saveWith(chordLabel('Primary+S'))}
+              placement="bottom"
+            >
+              <OutlineButton size="xs" onClick={saveActive} className="app-no-drag shrink-0">
+                {appCopy.auxWindows.externalEditorWindow.save}
+              </OutlineButton>
+            </Tooltip>
+          ) : null}
           <GhostButton
             size="xs"
             onClick={() => void dockActive()}
             disabled={!activeTab}
-            aria-label={appCopy.auxWindows.externalEditorWindow.dockCurrentFileBackInto}
             className="app-no-drag shrink-0"
           >
             <svg viewBox="0 0 16 16" fill="none" className="icon-sm" aria-hidden="true">
@@ -744,6 +755,7 @@ export default function ExternalEditorWindow({ incoming, nonce }: Props) {
         {activePath && diskNotices[activePath] ? (
           <EditorDiskNotice
             notice={diskNotices[activePath]}
+            onSaveAgain={saveActive}
             onReload={() => {
               const path = activePath
               void readFileOnDisk(filesApi, path).then((read) => {
