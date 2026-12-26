@@ -49,3 +49,14 @@ test("this machine's own way out is read without failing, and is not lost a mome
   const route = await reader.current()
   if (route) expect(await reader.lost(route)).toBe(false)
 })
+
+test('a system that will not list its interfaces tells no way out, and loses none', async () => {
+  const reader = createMachineRouteReader({
+    outgoingAddress: async () => '192.168.1.5',
+    interfaces: () => {
+      throw new Error('ERR_SYSTEM_ERROR')
+    },
+  })
+  expect(await reader.current()).toBeNull()
+  expect(await reader.lost({ address: '192.168.1.5', interfaceName: 'en0' })).toBe(false)
+})
