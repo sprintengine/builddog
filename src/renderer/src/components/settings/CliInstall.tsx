@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 import { agentSignInName } from '../../../../../packages/client-runtime/src/public'
 import type { CliInstallMethodInfo } from '../../../../shared/electron-api'
@@ -6,6 +6,7 @@ import { LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/executio
 import { copy } from '../../../../shared/copy'
 import { readWindowAgentSignIns } from '../../studio/agentSetupImport'
 import { plainError } from '../../utils/plainError'
+import { prefersReducedMotion } from '../panels/agentChat/reducedMotion'
 import { plainReason } from '../../utils/reportFailure'
 import { tellingFailureLine } from '../../../../shared/cli-update-failure'
 import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
@@ -105,8 +106,25 @@ export function CliInstallStatus({
   offerSignIn = false,
 }: ForCli & { name: string; offerSignIn?: boolean }) {
   const run = useCliInstalls().get(cli, hostId)
+  // The reason and its buttons open under the row, which in a small window or
+  // a long list is under the fold. They come into view as the install fails,
+  // and not when a page opens on a failure from before.
+  const failure = useRef<HTMLDivElement>(null)
+  const status = run?.status
+  const before = useRef(status)
+  useEffect(() => {
+    const failedNow = before.current === 'installing' && status === 'failed'
+    before.current = status
+    if (failedNow)
+      failure.current?.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  }, [status])
   if (run?.status === 'installing') return <Installing name={name} run={run} />
-  if (run?.status === 'failed') return <Failed cli={cli} name={name} hostId={hostId} run={run} />
+  if (run?.status === 'failed')
+    return (
+      <div ref={failure} className="install-failure">
+        <Failed cli={cli} name={name} hostId={hostId} run={run} />
+      </div>
+    )
   if (run?.status === 'installed' && offerSignIn && Date.now() - run.finishedAt < FRESH_MS)
     return <Ready cli={cli} name={name} run={run} hostId={hostId} />
   return null

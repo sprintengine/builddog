@@ -1760,6 +1760,12 @@ samp,
   }
 }
 
+/* Brought into view as an install fails, with the agent's own row above it and
+ * clear of the fade at the list's foot. */
+.install-failure {
+  scroll-margin: calc(var(--sem-size-control-lg) + var(--sem-space-2xl)) 0 var(--sem-space-2xl);
+}
+
 .install-status {
   animation: install-status-in var(--motion-normal) var(--motion-ease);
 }

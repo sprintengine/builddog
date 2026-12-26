@@ -2,11 +2,24 @@ import React, { memo, type JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
-import { ChatGlyph, GeneralSettingsIcon, NewChatIcon, RemoteMachineGlyph, WorkspaceTypeIcon } from '../AppIcons'
+import {
+  AgentsSettingsIcon,
+  ChatGlyph,
+  ExtensionsGlyph,
+  GeneralSettingsIcon,
+  NewChatIcon,
+  RemoteMachineGlyph,
+  ScheduleGlyph,
+  UsageGlyph,
+  WorkspaceTypeIcon,
+} from '../AppIcons'
 import CliIcon from '../CliIcon'
 import { SearchGlyph } from '../ui/CommonGlyphs'
+import { WorktreeGlyph } from '../ui/ComposerGlyphs'
+import { OpenInEditorGlyph, SideBySideGlyph } from '../ui/GitActionGlyphs'
+import { FilesGlyph, GitGlyph } from '../workspace/pane/paneKinds'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
-import { FileTypeGlyph } from '../ui/FileTypeGlyph'
+import { FileTypeGlyph, FolderGlyph } from '../ui/FileTypeGlyph'
 import { KbdChord } from '../ui/KbdChord'
 import { SkillMark } from '../ui/SkillMark'
 import { TruncatedText } from '../ui/TruncatedText'
@@ -130,6 +143,28 @@ function PaletteMark({
       return <GeneralSettingsIcon className="icon-sm shrink-0" />
     case 'remote':
       return <RemoteMachineGlyph className="icon-sm shrink-0" />
+    case 'files':
+      return <FilesGlyph className="icon-sm shrink-0" />
+    case 'editor':
+      return <OpenInEditorGlyph className="icon-sm shrink-0" />
+    case 'git':
+      return <GitGlyph className="icon-sm shrink-0" />
+    case 'worktree':
+      return <WorktreeGlyph className="icon-sm shrink-0" />
+    case 'agents':
+      return <AgentsSettingsIcon className="icon-sm shrink-0" />
+    case 'folder':
+      return <FolderGlyph className="icon-sm shrink-0" />
+    case 'usage':
+      return <UsageGlyph className="icon-sm shrink-0" />
+    case 'schedule':
+      return <ScheduleGlyph className="icon-sm shrink-0" />
+    case 'layout':
+      return <SideBySideGlyph className="icon-sm shrink-0" />
+    case 'chat-command':
+      return <ChatGlyph className="icon-sm shrink-0" />
+    case 'extension':
+      return <ExtensionsGlyph className="icon-sm shrink-0" />
     case 'chat':
       return (
         // The sidebar's provider chip, so a chat is recognised here by the
@@ -238,8 +273,8 @@ export const PaletteResultRow = memo(function PaletteResultRow(props: PaletteOpt
           hits is scanned before it is read. A skill or plugin wears its own
           artwork, down the same ladder the Extensions door draws (glyph → logo
           → the publishing account's avatar → monogram), so a row reads the same
-          in both places. A command wears none, the verb being the whole row, and
-          keeps the mark's place so that every label starts on one edge. */}
+          in both places. A row with no mark keeps the mark's place, so that
+          every label starts on one edge. */}
       {command.file ? (
         <FileTypeGlyph name={command.file} tone="kind" className="icon-sm shrink-0" />
       ) : command.mark ? (

@@ -1,3 +1,4 @@
+import { copy } from '../../../../shared/copy'
 import type { StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
 import type { InstalledPluginRecord } from '../../../../shared/electron-api'
 import {
@@ -102,7 +103,7 @@ export function setupPluginRows(input: {
         plugin,
         sourceId: source.id,
         pluginId: row.pluginId,
-        name: row.name,
+        name: (isOfficial(source) && row.name === row.pluginId && copy.setup.plugins.names[row.pluginId]) || row.name,
         sentence: firstSentence(row.description),
         installed: row.install.kind !== 'not-installed',
       })

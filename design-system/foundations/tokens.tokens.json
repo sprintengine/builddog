@@ -2711,14 +2711,18 @@
       },
       "opacity": {
         "$type": "number",
-        "$value": 0.8,
+        "$value": 0.95,
         "$description": "How much of bg.surface-raised the glass keeps; the rest is the page showing through.",
         "$extensions": {
           "com.builddog": {
             "role": "elevation",
-            "use": "The glass shells' ground: color-mix(bg.surface-raised, glass.opacity) over the blur. Where backdrop-filter is unsupported each falls back to solid bg.surface-raised.",
+            "use": "The glass shells' ground: color-mix(bg.surface-raised, glass.opacity) over the blur. Where backdrop-filter is unsupported each falls back to solid bg.surface-raised. Light keeps more of it: over a scrim, a fifth of a dimmed page turned a white panel a dull grey, darker than every other panel.",
             "doNotUse": "Tinting any other surface translucent.",
-            "components": ["toast", "popover", "command-palette"]
+            "components": ["toast", "popover", "command-palette"],
+            "modes": {
+              "light": 0.95,
+              "dark": 0.8
+            }
           }
         }
       },

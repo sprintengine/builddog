@@ -74,6 +74,10 @@ test('WorkspaceSidebar.newChatCover', async () => {
   const { act } = React
   const { createRoot } = await import('react-dom/client')
   const { default: WorkspaceSidebar } = await import('./WorkspaceSidebar')
+  const { useWorkspaceStore } = await import('../../store/workspaceStore')
+  const { USAGE_SURFACE_ID } = await import('../../store/slices/settingsSlice')
+  const { EXTENSIONS_PAGE_SURFACE_ID } = await import('./extensionsPage')
+  const { SCHEDULED_AGENTS_SURFACE_ID } = await import('./scheduled/scheduledAgentsPlace')
   // This computer's chats are the rows its own Studio lists.
   const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
@@ -159,6 +163,17 @@ test('WorkspaceSidebar.newChatCover', async () => {
     await render(finished)
     assert.deepEqual(visits(), [], 'nor when its turn ends')
     assert.equal(alphaMarked(), true, 'its finish earns the mark, as a chat out of sight does')
+
+    // A full page over it covers it as New chat does, the app's own pages
+    // included, which no module registers.
+    for (const page of [EXTENSIONS_PAGE_SURFACE_ID, SCHEDULED_AGENTS_SURFACE_ID, USAGE_SURFACE_ID]) {
+      act(() => useWorkspaceStore.setState({ activeGlobalSurface: page }))
+      await render({ ...finished, newChatOpen: false } as unknown as SidebarProps)
+      assert.deepEqual(visits(), [], `the chat under ${page} is not stamped as seen`)
+      assert.equal(alphaMarked(), true, `and keeps its mark under ${page}`)
+      assert.equal(container.querySelector('[role="treeitem"][aria-selected="true"]'), null, `nor selected: ${page}`)
+    }
+    act(() => useWorkspaceStore.setState({ activeGlobalSurface: null }))
 
     // Leaving New chat uncovers it: now it is looked at.
     await render({ ...finished, newChatOpen: false } as unknown as SidebarProps)

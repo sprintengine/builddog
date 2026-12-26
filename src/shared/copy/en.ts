@@ -684,7 +684,8 @@ export const en = {
     // The line under a name in the list.
     needsYou: (reason: string) => `Needs you: ${reason}`,
     needsYouPlain: 'Needs you',
-    stopped: 'Something went wrong',
+    stopped: 'Stopped. Open to see why',
+    cannotRunNow: 'Can’t run right now',
     notStarted: 'Not started yet',
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: (name: string) =>
@@ -703,6 +704,11 @@ export const en = {
     checkingDocker: 'Checking for Docker…',
     cannotRunOn: (computer: string | null) => `Dog bots can’t run on ${computer ?? 'this computer'} yet`,
     worksInAContainer: 'A dog bot works in a container, apart from your own files.',
+    // Where only another version of BuildDog could help.
+    newestAlready: 'You already have the newest version. Dog bots may work in a later one.',
+    newerIsReady: (version: string | null) =>
+      version ? `BuildDog ${version} is ready for you.` : 'A newer version is ready for you.',
+    getTheUpdate: 'Get the update',
     setUpDocker: 'Set up Docker',
     // The maker.
     whatItIs: 'A dog bot is a helper that keeps working for you, with its own chat, browser and routines.',
@@ -2466,8 +2472,7 @@ export const en = {
           // Read in the middle of a sentence, such as "BuildDog couldn't reach the dog bots' computer".
           label: "the dog bots' computer",
           off: 'Dog bots are off. Turn them on in Settings › Dog bots.',
-          thisBuildCannot:
-            'This version of BuildDog can’t make the computer that dog bots work on. Install the latest version.',
+          thisBuildCannot: 'Dog bots don’t work in this version of BuildDog. A newer version may fix that.',
           offByPolicy: "Your organization doesn't allow dog bots on this computer.",
           asleep: "The dog bots' computer is asleep. Open a dog bot to wake it.",
           notDeletedHere: "The dog bots' computer is deleted in Settings › Dog bots.",
@@ -5321,7 +5326,7 @@ export const en = {
       nightlyOffByPolicy: (organization: string) =>
         `${organization} manages BuildDog on this computer and allows only stable updates.`,
       anUpdateIsBeingInstalled: 'An update is being installed.',
-      updateChecksAreOnlyAvailable: 'Update checks are only available in packaged builds.',
+      updateChecksAreOnlyAvailable: 'This copy of BuildDog was built from source, so it can’t check for updates.',
       buildDogIsAvailable: (version: unknown) => `BuildDog ${version} is available.`,
       noDownloadedUpdateIsReady: 'There is no update ready to install.',
       restartingToInstallUpdate: 'Restarting to install update.',
@@ -5336,7 +5341,7 @@ export const en = {
       updateCheckFailed: 'Update check failed.',
       noUpdateCheckIsRunning: 'No update check is running.',
       unableToCheckForUpdates: 'Couldn’t check for updates.',
-      updateDownloadsAreOnlyAvailable: 'Update downloads are only available in packaged builds.',
+      updateDownloadsAreOnlyAvailable: 'This copy of BuildDog was built from source, so it can’t download updates.',
       unableToDownloadUpdate: 'Couldn’t download the update.',
       updateServerStoppedAnswering: 'The update server stopped answering. Check your connection and try again.',
       couldNotTellWhereBuildDog: 'BuildDog couldn’t find its own install folder, so the update wasn’t installed.',
@@ -8718,7 +8723,7 @@ export const en = {
         groupBy3: 'Group by',
         active: (name: unknown) => `${name} (active)`,
         changelist: 'Changelist',
-        directory: 'Directory',
+        directory: 'Folder',
         none: 'None',
       },
       // src/renderer/src/components/panels/git/commitMessageDraft.ts
@@ -13730,7 +13735,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/agentSetup.tsx
     agentSetup: {
       headline: ['Start from', 'your setup.'],
-      sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
+      sentence: 'Your agents keep instructions and tools on this computer. Choose which ones BuildDog uses.',
       couldNotApply: (why: string) => `BuildDog couldn’t set up your agents. ${why}`,
       couldNotRead: (why: string) => `BuildDog couldn’t read your agents’ setup. ${why}`,
       reading: 'Loading your agents’ setup…',
@@ -13962,7 +13967,10 @@ export const en = {
       add: 'Add',
       byHand: 'Or add a machine by hand, as user@host',
       byHandLabel: 'Add a machine by its SSH address',
-      note: "Install puts BuildDog's server on that computer over SSH. Pair links to a BuildDog that is already running there.",
+      // Under the machines, while a row has one of the two buttons.
+      note: 'Install puts BuildDog’s server on that computer over SSH. Pair links to a BuildDog that is already running there.',
+      // Before any machine is listed, when the field is all that there is.
+      addNote: 'Add connects over SSH and puts BuildDog’s server there for you.',
       didNotWork: 'That didn’t work.',
     },
 
@@ -13982,8 +13990,8 @@ export const en = {
       turnOn: 'Turn it on',
       looking: 'Checking if your phone can reach this computer…',
       makingCode: 'Making a code for your phone…',
-      noTailscale: 'Your phone reaches this computer through Tailscale, which isn’t running here.',
-      noTailscaleNext: 'Open Tailscale and sign in, or get it first. This page will continue on its own.',
+      noTailscale: 'Tailscale is not running on this computer',
+      noTailscaleNext: 'Open it and sign in, or get it first. This page will continue on its own.',
       notListening: 'Remote access is on, but it couldn’t start.',
       tryAgain: 'Try again',
       paired: (name: string) => `${name} is paired with this computer.`,
@@ -13998,7 +14006,8 @@ export const en = {
       summary: 'Add panels and tools to the app.',
       nothingYet: 'There are no extensions to add yet.',
       reading: 'Loading extensions…',
-      couldNotRead: (message: string) => `Couldn’t load extensions. ${message}`,
+      couldNotRead: (message: string) =>
+        `Couldn’t load extensions. ${message} You can also add them later from Extensions.`,
       couldNotInstall: (name: string, message: string) => `Couldn’t install ${name}. ${message}`,
       installing: (name: string) => `Installing ${name}…`,
       pressDoneAgain: 'Press Done to try again.',
@@ -14009,6 +14018,24 @@ export const en = {
     plugins: {
       headline: ['Plug in', 'your tools.'],
       sentence: 'Plugins let your agents read and work in the tools you already use.',
+      // The popular plugins' own names, where the catalogue gives only an id in small letters.
+      names: {
+        github: 'GitHub',
+        vercel: 'Vercel',
+        figma: 'Figma',
+        supabase: 'Supabase',
+        slack: 'Slack',
+        atlassian: 'Atlassian',
+        stripe: 'Stripe',
+        notion: 'Notion',
+        linear: 'Linear',
+        gitlab: 'GitLab',
+        sentry: 'Sentry',
+        datadog: 'Datadog',
+        firebase: 'Firebase',
+        cloudflare: 'Cloudflare',
+        posthog: 'PostHog',
+      } as Readonly<Record<string, string>>,
       name: 'Connectors and plugins',
       summary: 'Give agents your issue tracker, docs and data.',
       search: 'Search every plugin',
@@ -14017,8 +14044,12 @@ export const en = {
       addName: (name: string) => `Add ${name}`,
       noMatch: 'No plugins match',
       reading: 'Loading plugins…',
-      couldNotRead: (message: string) => `Couldn’t load plugins. ${message}`,
-      needsProject: 'Plugins belong to a project, so add a project first.',
+      couldNotRead: (message: string) =>
+        `Couldn’t load plugins. ${message} You can also add them later from Extensions.`,
+      needsProject: 'Choose a project first',
+      needsProjectWhy: 'A plugin is added to a folder that your agents work in.',
+      addFolder: 'Add a folder',
+      addsTo: (project: string) => `Plugins are added to ${project}.`,
       couldNotAdd: (name: string, message: string) => `Couldn’t add ${name}. ${message}`,
     },
 
@@ -17964,7 +17995,7 @@ export const en = {
       newChatIn: (folderDisplayName: unknown) => `New chat in ${folderDisplayName}`,
       newChat: 'New chat',
       goToFile: 'Go to file',
-      openFile: 'Open file…',
+      openFile: 'Open a file from this computer…',
       searchProjectContents: 'Search project contents',
       openSettings: 'Open settings',
       openRemoteConnections: 'Open remote access',

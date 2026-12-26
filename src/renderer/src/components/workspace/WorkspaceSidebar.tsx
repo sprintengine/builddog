@@ -35,7 +35,7 @@ import {
 import { folderIdentityKey, useFolderRepositoryIdentities } from './useFolderRepositoryIdentities'
 import { FolderIdentityIcon } from './FolderIdentityIcon'
 import { ProjectIconDialog } from './sidebar/ProjectIconDialog'
-import { getRendererHost, selectModuleEnabled } from '../../modules'
+import { selectModuleEnabled } from '../../modules'
 import type { WorkspaceTypeRowAction } from '../../modules/renderer-host'
 import { FOCUS_RING_CLASS } from '../ui/tokens'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
@@ -577,19 +577,13 @@ function WorkspaceSidebar({
     rowGitSummariesRef.current = next
     return next
   }, [workspaces, sessionsByWorkspaceId, gitSummaries])
-  // A door-routed full-page surface owns the card region (global-surfaces epic
-  // 1704). While one is active no project row is "current" — the door row carries
-  // the selection instead, so the sidebar shows exactly one selected thing. This
-  // resolves + module-gates the active surface exactly as WorkspaceManager does
-  // for the mount, so the two agree: a stale id whose surface is unregistered or
-  // whose module was disabled falls back to the workspace (region shows it, and a
-  // project row re-selects) rather than leaving nothing selected.
-  const activeGlobalSurface = useWorkspaceStore((s) => s.activeGlobalSurface)
-  const globalSurfaceActive = useMemo(() => {
-    if (!activeGlobalSurface) return false
-    const entry = getRendererHost().getGlobalSurface(activeGlobalSurface)
-    return entry !== undefined && selectModuleEnabled(moduleOverrides, entry.moduleId)
-  }, [activeGlobalSurface, moduleOverrides])
+  // A full page owns the card region, so while one is open no chat row is
+  // "current" and the chat under it counts as unseen. Any open id is a page:
+  // WorkspaceManager draws the app's own (Extensions, Scheduled agents, Usage,
+  // Settings), a module's, or for one whose module is gone the page that says
+  // so. Asking the module registry alone missed the app's own pages, and left
+  // the covered chat selected and its finished mark cleared with nobody looking.
+  const globalSurfaceActive = useWorkspaceStore((s) => Boolean(s.activeGlobalSurface))
   // The chat a person can see: the window's own, unless New chat or a door
   // covers it. A chat started with ⌘⏎ is not it, and neither is the one under
   // New chat while the person types the next task: each is stamped as seen,

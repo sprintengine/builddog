@@ -218,8 +218,9 @@ CLI), or the workspace type's icon when no agent has run in it — and draws it
 only in a list it shares with other kinds of result. In the Conversations tab
 every row is a chat, and the chip goes. A row that is recognised by its mark before it is read
 is what lets a list be scanned, and on the resting page the glyph is what
-makes an action row read as an action. A panel or git command wears none:
-the verb is the whole row, and a glyph invented for it would be decoration.
+makes an action row read as an action. A command wears the glyph of the
+panel or thing it is about (`palette/commandMark.ts`), and an extension's
+command wears the extensions glyph.
 
 **A chat row says why it is there** (owner, 2026-10-21). Line one is the
 title, the pull request it holds in the line's quietest ink with the
@@ -293,7 +294,7 @@ is glass, the terminal repaint hold that makes it affordable.
   the primary content. Either the line moves up to `font.size.body`, or the
   floor gains a documented exception for a mono code excerpt. Recorded here
   rather than quietly kept.
-- The results cap is a literal `360px`. It is a layout measure rather than a
+- The results cap is a literal `min(440px, 56vh)`. It is a layout measure rather than a
   token, like the side pane's rails, but it is undocumented in the source.
 
 ## Shipped implementation

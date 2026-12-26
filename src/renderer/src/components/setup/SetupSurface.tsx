@@ -277,7 +277,7 @@ export default function SetupSurface() {
       >
         <div className="setup-drag app-drag" aria-hidden="true" />
         {captionButtons ? (
-          <div className="setup-caption">
+          <div className="setup-caption" data-scene={SCENES[scene]}>
             <WindowControls isMaximized={false} />
           </div>
         ) : null}

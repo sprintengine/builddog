@@ -81,11 +81,19 @@ function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onChec
       break
     case 'probe-failed':
       description = words.couldNotCheck
-      trailing = <SetupSmallButton onClick={onCheck}>{words.checkAgain}</SetupSmallButton>
+      trailing = (
+        <SetupSmallButton quiet onClick={onCheck}>
+          {words.checkAgain}
+        </SetupSmallButton>
+      )
       break
     case 'missing':
       description = forge === 'tea' ? words.needsTea : words.needsTool(name)
-      trailing = <SetupSmallButton onClick={onInstall}>{words.setUp}</SetupSmallButton>
+      trailing = (
+        <SetupSmallButton quiet onClick={onInstall}>
+          {words.setUp}
+        </SetupSmallButton>
+      )
       break
     case 'installing': {
       const label = forge === 'tea' ? words.installingTea : words.installing(name)
@@ -103,12 +111,20 @@ function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onChec
           </LinkButton>
         </>
       )
-      trailing = <SetupSmallButton onClick={onCheck}>{words.checkAgain}</SetupSmallButton>
+      trailing = (
+        <SetupSmallButton quiet onClick={onCheck}>
+          {words.checkAgain}
+        </SetupSmallButton>
+      )
       break
     }
     case 'install-failed':
       description = words.couldNotInstall(plainError(row.message).text)
-      trailing = <SetupSmallButton onClick={onInstall}>{words.tryAgain}</SetupSmallButton>
+      trailing = (
+        <SetupSmallButton quiet onClick={onInstall}>
+          {words.tryAgain}
+        </SetupSmallButton>
+      )
       break
     case 'signed-out':
     case 'sign-in-failed':
@@ -137,7 +153,7 @@ function ProviderRow({ forge, row, server, onServer, onInstall, onSignIn, onChec
               }}
             />
           ) : null}
-          <SetupSmallButton onClick={onSignIn} disabled={forge === 'tea' && !serverHost(server)}>
+          <SetupSmallButton quiet onClick={onSignIn} disabled={forge === 'tea' && !serverHost(server)}>
             {words.signIn}
           </SetupSmallButton>
         </>

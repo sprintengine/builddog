@@ -95,7 +95,7 @@ export type SetupPickOption<V extends string> = {
   value: V
   title: string
   description?: string
-  /** Drawn above the title, such as a small picture of what the choice does. */
+  /** Drawn above the title, or after it in a brief choice: a small picture of what the choice does. */
   picture?: React.ReactNode
 }
 
@@ -108,11 +108,18 @@ export function SetupPick<V extends string>({
   options,
   value,
   onChange,
+  brief = false,
 }: {
   ariaLabel: string
   options: readonly SetupPickOption<V>[]
   value: V
   onChange: (value: V) => void
+  /**
+   * Each answer is one line, and only the picked one's description shows,
+   * under them all: for a step that asks more than one question, so that the
+   * small setup window holds every one. The others' are read out with them.
+   */
+  brief?: boolean
 }) {
   const group = useRef<HTMLDivElement>(null)
   const move = (event: React.KeyboardEvent, from: number) => {
@@ -128,7 +135,7 @@ export function SetupPick<V extends string>({
     onChange(options[next].value)
     group.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
   }
-  return (
+  const answers = (
     <div ref={group} role="radiogroup" aria-label={ariaLabel} className="setup-pick" data-count={options.length}>
       {options.map((option, index) => {
         const picked = option.value === value
@@ -140,17 +147,28 @@ export function SetupPick<V extends string>({
             role="radio"
             aria-checked={picked}
             aria-pressed={undefined}
+            aria-description={brief ? option.description : undefined}
             tabIndex={picked ? 0 : -1}
             className="setup-option"
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, index)}
           >
-            {option.picture}
+            {brief ? null : option.picture}
             <span className="setup-row-title">{option.title}</span>
-            {option.description ? <span className="setup-row-description">{option.description}</span> : null}
+            {brief ? option.picture : null}
+            {option.description && !brief ? <span className="setup-row-description">{option.description}</span> : null}
           </CardButton>
         )
       })}
+    </div>
+  )
+  if (!brief) return answers
+  return (
+    <div className="setup-pick-brief">
+      {answers}
+      <p className="setup-row-description setup-pick-meaning" aria-hidden="true">
+        {options.find((option) => option.value === value)?.description}
+      </p>
     </div>
   )
 }

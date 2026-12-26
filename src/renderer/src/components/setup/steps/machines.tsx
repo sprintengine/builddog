@@ -182,6 +182,11 @@ function MachinesBody() {
     () => (sshOn ? sshRows({ suggestions, sshMachines, tailnet, peers: scan?.peers ?? [] }) : []),
     [sshOn, suggestions, sshMachines, tailnet, scan],
   )
+  // Whether a row has Install or Pair, which is what the note is about.
+  const offers =
+    ssh.some((row) => !sshConnected(row.ssh)) ||
+    (stage.stage === 'ready' &&
+      tailnet.some((row) => row.route === 'pair' || (row.route === 'install' && !sshConnected(row.ssh))))
   const pairable = useMemo(
     () =>
       tailnet.flatMap((row) =>
@@ -345,7 +350,7 @@ function MachinesBody() {
 
       <SharedPlacesCard now={now} />
 
-      {sshOn ? <SetupNote>{words.note}</SetupNote> : null}
+      {sshOn ? <SetupNote>{offers ? words.note : words.addNote}</SetupNote> : null}
 
       {/* The dialog is drawn on <body>, but its keys still bubble through
           setup in React's tree, where Enter and Escape would move setup on
