@@ -34,6 +34,7 @@ import {
   approvalRuleCandidate,
   isPathWithinApprovalRoot,
 } from '../../../../../shared/conversation/approvalRules'
+import { isImeKey } from '../../../utils/imeKey'
 import { useClientToolOrigin } from '../../../studio/clientTools'
 import { copy } from '../../../../../shared/copy'
 
@@ -663,8 +664,8 @@ export function ConversationPlanCard({
 }
 
 // Structured question card, one question at a time ("1 of N" when the model
-// bundles several). Keyboard-first: 1–9 pick options, ↑↓ move, ⏎ advances or
-// submits, ⎋ dismisses. Answers submit with the ORIGINAL option labels so the
+// bundles several). Keyboard-first: 1–9 pick options, ↑↓ move, ⏎ picks the row
+// it is pressed on and, once that is picked, advances or submits, ⎋ dismisses. Answers submit with the ORIGINAL option labels so the
 // tool call round-trips; only the display strips "(Recommended)".
 //
 // Where the question takes free text, "Something else" is a row of its own,
@@ -695,6 +696,7 @@ export function ConversationQuestionCard({
   const [otherText, setOtherText] = useState<Record<string, string>>({})
   const [otherPicked, setOtherPicked] = useState<Record<string, boolean>>({})
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const optionsRef = useRef<HTMLDivElement | null>(null)
   const otherInputRef = useRef<HTMLInputElement | null>(null)
   // Set when "Something else" is picked, so the field it opens takes the caret
   // once it has rendered.
@@ -728,6 +730,8 @@ export function ConversationQuestionCard({
   }
   const currentAnswered = answerFor(question).length > 0
 
+  const optionRows = () => [...(optionsRef.current?.querySelectorAll<HTMLElement>(':scope > button') ?? [])]
+
   const toggleOther = (): void => {
     const next = !otherPicked[question.question]
     focusOtherInput.current = next
@@ -749,16 +753,22 @@ export function ConversationQuestionCard({
     })
   }
 
-  const moveSelection = (delta: number): void => {
-    if (question.multiSelect || question.options.length === 0) return
+  // The arrows step through the options, from the row with the keyboard or else
+  // the one picked, and the keyboard goes with them, so that Enter then acts on
+  // the row that shows. In a choose-one question each step is the pick; where
+  // several may be picked it only moves, and Space or Enter picks.
+  const step = (delta: -1 | 1): void => {
+    const rows = optionRows()
+    const labels = question.options.map((option) => option.label)
+    const count = question.multiSelect ? rows.length : labels.length
+    if (count === 0) return
+    const focused = rows.indexOf(document.activeElement as HTMLElement)
+    const from = focused >= 0 ? focused : picks[0] ? labels.indexOf(picks[0]) : -1
+    const to = delta > 0 ? (from + 1 < count ? from + 1 : 0) : from > 0 ? from - 1 : count - 1
+    rows[to]?.focus()
+    if (question.multiSelect) return
     setOtherPicked((current) => ({ ...current, [question.question]: false }))
-    setSelected((current) => {
-      const currentPicks = current[question.question] ?? []
-      const labels = question.options.map((option) => option.label)
-      const index = currentPicks[0] ? labels.indexOf(currentPicks[0]) : -1
-      const next = labels[(index + delta + labels.length) % labels.length]
-      return next ? { ...current, [question.question]: [next] } : current
-    })
+    setSelected((current) => ({ ...current, [question.question]: [labels[to]] }))
   }
 
   const advance = (): void => {
@@ -772,13 +782,25 @@ export function ConversationQuestionCard({
     onAnswer(requestId, true, answers)
   }
 
-  // The digits pick the options, and the one after them "Something else".
+  // Enter picks the row that it is pressed on, as a click does; on a row that is
+  // already picked it goes on, rather than taking the pick back.
+  const onRowEnter = (picked: boolean, goOn: () => void) => (event: React.KeyboardEvent) => {
+    if (!picked || event.key !== 'Enter' || event.repeat || isImeKey(event)) return
+    event.preventDefault()
+    goOn()
+  }
+
+  // The digits pick the options, and the one after them "Something else". The
+  // keyboard goes to the row, so that Enter does not act on the one it left.
   const rowKeys = [
-    ...question.options.map((option) => () => toggleOption(option.label)),
+    ...question.options.map((option, index) => () => {
+      optionRows()[index]?.focus()
+      toggleOption(option.label)
+    }),
     ...(offersOther ? [toggleOther] : []),
   ].slice(0, 9)
-  const next = () => moveSelection(1)
-  const previous = () => moveSelection(-1)
+  const next = () => step(1)
+  const previous = () => step(-1)
   const handleKeyDown = cardKeys(busy, advance, () => onAnswer(requestId, false), {
     ...Object.fromEntries(rowKeys.map((pick, index) => [`${index + 1}`, pick])),
     ArrowDown: next,
@@ -812,6 +834,7 @@ export function ConversationQuestionCard({
         <ConversationMarkdown size="compact" text={question.question} />
       </div>
       <div
+        ref={optionsRef}
         role={question.multiSelect ? 'group' : 'radiogroup'}
         aria-label={question.header ?? plainInlineText(question.question)}
         className="flex flex-col px-2 pt-1"
@@ -831,6 +854,7 @@ export function ConversationQuestionCard({
               selected={checked}
               disabled={busy}
               onClick={() => toggleOption(option.label)}
+              onKeyDown={onRowEnter(checked, advance)}
               // The marker says what kind of answer this is — a radio for one, a
               // box for several — not which digit picks it. The digits still
               // work; a numbered square on every row was a key hint by another
@@ -864,6 +888,9 @@ export function ConversationQuestionCard({
             selected={otherOpen}
             disabled={busy}
             onClick={toggleOther}
+            onKeyDown={onRowEnter(otherOpen, () =>
+              otherText[question.question]?.trim() ? advance() : otherInputRef.current?.focus(),
+            )}
             icon={
               <span className="mt-0.5 flex shrink-0">
                 {question.multiSelect ? <CheckboxBox checked={otherOpen} /> : <RadioMark checked={otherOpen} />}

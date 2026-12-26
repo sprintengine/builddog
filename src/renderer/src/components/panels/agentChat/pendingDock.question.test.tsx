@@ -97,3 +97,75 @@ test('a choose-many question sends the typed words after its picks', async () =>
   await act(async () => answerButton().click())
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which checks?': 'Tests, and the e2e suite' })
 })
+
+// A key as a browser gives it to the focused element: a button that is not
+// stopped is pressed by Enter.
+async function press(key: string, init: KeyboardEventInit = {}) {
+  const target = document.activeElement as HTMLElement
+  await act(async () => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+    if (target.dispatchEvent(event) && key === 'Enter' && target.tagName === 'BUTTON') target.click()
+  })
+}
+const scale: ConversationQuestion = {
+  question: 'Which scale?',
+  options: [{ label: 'Compact' }, { label: 'Comfortable' }],
+  multiSelect: false,
+}
+
+test('Enter on a clicked option answers with it instead of taking the pick back', async () => {
+  const onAnswer = vi.fn()
+  await mount(scale, onAnswer)
+  const [compact] = document.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+  await act(async () => {
+    compact.focus()
+    compact.click()
+  })
+  await press('Enter')
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which scale?': 'Compact' })
+})
+
+test('the arrows and digits take the keyboard to the row they pick, and Enter answers with that row', async () => {
+  const onAnswer = vi.fn()
+  await mount(scale, onAnswer)
+  const rows = [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+  await press('ArrowUp')
+  expect(document.activeElement).toBe(rows[1])
+  expect(rows[1].getAttribute('aria-checked')).toBe('true')
+  await press('1')
+  expect(document.activeElement).toBe(rows[0])
+  await press('ArrowDown')
+  await press('Enter')
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which scale?': 'Comfortable' })
+})
+
+test('Enter on an empty Something else goes to its field rather than closing it', async () => {
+  const onAnswer = vi.fn()
+  await mount(scale, onAnswer)
+  const other = [...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')][2]
+  await act(async () => other.click())
+  other.focus()
+  await press('Enter')
+  expect(document.activeElement).toBe(field('Which scale?'))
+  expect(onAnswer).not.toHaveBeenCalled()
+})
+
+test('in a choose-many question the arrows only move, and Enter picks before it answers', async () => {
+  const onAnswer = vi.fn()
+  await mount({ ...scale, multiSelect: true }, onAnswer)
+  await press('ArrowDown')
+  await press('ArrowDown')
+  await press('Enter')
+  expect(onAnswer).not.toHaveBeenCalled()
+  await press('Enter')
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', true, { 'Which scale?': 'Comfortable' })
+})
+
+test('Enter on Dismiss dismisses and never answers', async () => {
+  const onAnswer = vi.fn()
+  await mount(scale, onAnswer)
+  await press('1')
+  ;[...document.querySelectorAll('button')].find((button) => button.textContent === 'Dismiss')!.focus()
+  await press('Enter')
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith('q', false)
+})
