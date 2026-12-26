@@ -144,6 +144,17 @@ function defaultTime(epochMs: number): string {
 const sentenceEnd = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
 
 /**
+ * The provider's own reason, for a failure of no known kind, when it reads as a
+ * sentence: its first line, unless that is code or longer than a card can hold.
+ * The rest stays under the card's details.
+ */
+function plainReason(reason: string | undefined | null): string | null {
+  const line = reason?.trim().split('\n', 1)[0]?.trim() ?? ''
+  if (line.length < 4 || line.length > 200 || !/\s/.test(line) || /^[[{<]|\bat \S+:\d+/.test(line)) return null
+  return sentenceEnd(line.charAt(0).toUpperCase() + line.slice(1))
+}
+
+/**
  * One failure as a person reads it. `failure` is the structured one when the
  * event carried it; without it the reason and detail are read for a kind.
  */
@@ -277,7 +288,7 @@ export function presentAgentFailure(
       return {
         kind: 'unknown',
         title: `${agent} couldn't finish this turn`,
-        sentence: 'Something went wrong while responding.',
+        sentence: plainReason(input.detail) ?? plainReason(input.reason) ?? 'Something went wrong while responding.',
         actions: retry,
       }
   }

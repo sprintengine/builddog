@@ -16,13 +16,13 @@ const KNOWN_API_KEY_SOURCES = new Set([
   'oauth',
 ])
 
-// Where each billing source comes from, worded for the chat's warning. The
+// How to stop using each billing source, worded for the chat's warning. The
 // provider strips ANTHROPIC_API_KEY from the child's environment, so a session
 // still reporting it got the key from the `env` block of the Claude settings.
 const API_KEY_BILLING_SOURCES: Record<string, string> = {
-  ANTHROPIC_API_KEY: 'ANTHROPIC_API_KEY, set in your environment or the env block of your Claude settings',
-  apiKeyHelper: 'the apiKeyHelper command in your Claude settings',
-  '/login managed key': 'the API key saved by a Console /login',
+  ANTHROPIC_API_KEY: 'To change that, remove ANTHROPIC_API_KEY from your environment or your Claude settings.',
+  apiKeyHelper: 'To change that, remove apiKeyHelper from your Claude settings.',
+  '/login managed key': 'To change that, use /login in Claude Code with your subscription.',
 }
 
 /**
@@ -37,5 +37,5 @@ export function normalizeApiKeySource(value: unknown): string | null {
 /** The chat's warning for a session billing API usage, or null for one on the subscription. */
 export function apiKeyBillingNotice(source: string | null | undefined): string | null {
   if (!source || !Object.hasOwn(API_KEY_BILLING_SOURCES, source)) return null
-  return `This session is billing API usage, not your subscription. Its key comes from ${API_KEY_BILLING_SOURCES[source]}.`
+  return `This chat uses an API key, so you pay for what it uses instead of using your subscription. ${API_KEY_BILLING_SOURCES[source]}`
 }

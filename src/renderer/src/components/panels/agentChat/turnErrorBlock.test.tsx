@@ -120,7 +120,13 @@ test('an agent that the person added is shown by its own words, and by a button 
 test('a failure that is not about signing in offers no sign-in', () => {
   const html = render(failedTurn('network timeout'), chrome({ onSignIn: async () => undefined }))
   expect(html).not.toContain('Sign in')
-  expect(html).toContain('Something went wrong while responding.')
+  // The reason is known, so the card says it rather than only the toast.
+  expect(html).toContain('Network timeout.')
+  expect(html).not.toContain('Something went wrong while responding.')
+  // Code is no sentence: that stays under the details.
+  expect(render(failedTurn('{"error":{"type":"api_error"}}'), chrome())).toContain(
+    'Something went wrong while responding.',
+  )
 })
 
 test('the auth matcher reads real login failures and not words that merely contain "auth"', () => {

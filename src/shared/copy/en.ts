@@ -7172,8 +7172,9 @@ export const en = {
       contextWindowNotice: {
         compact: 'Compact',
         notNow: 'Not now',
-        contextFull: (percent: number, used: string, total: string) =>
-          `Context ${percent}% full · ${used} of ${total} tokens`,
+        contextFull: (percent: number) => `This chat is ${percent}% full.`,
+        compactToMakeRoom: 'Compact shortens what came before to a summary, to make room.',
+        startANewChatSoon: 'The agent may soon lose track of what came first. Start a new chat for the next task.',
       },
       // src/renderer/src/components/panels/agentChat/ConversationCodeBlock.tsx
       conversationCodeBlock: {

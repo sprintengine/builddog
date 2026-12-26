@@ -20,8 +20,8 @@ test('a subscription session raises no billing notice', () => {
 })
 
 test('each billing source names where its key came from', () => {
-  assert.match(apiKeyBillingNotice('ANTHROPIC_API_KEY') ?? '', /ANTHROPIC_API_KEY, set in your environment/)
-  assert.match(apiKeyBillingNotice('apiKeyHelper') ?? '', /apiKeyHelper command/)
-  assert.match(apiKeyBillingNotice('/login managed key') ?? '', /Console \/login/)
+  assert.match(apiKeyBillingNotice('ANTHROPIC_API_KEY') ?? '', /remove ANTHROPIC_API_KEY from your environment/)
+  assert.match(apiKeyBillingNotice('apiKeyHelper') ?? '', /remove apiKeyHelper/)
+  assert.match(apiKeyBillingNotice('/login managed key') ?? '', /use \/login in Claude Code/)
   assert.equal(apiKeyBillingNotice('toString'), null, 'prototype keys are not sources')
 })
