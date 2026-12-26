@@ -1236,7 +1236,7 @@ test('extensionsCatalogue', async () => {
         taken.push(sourceId)
         return { ok: true }
       }
-      const readAndCancel = async (repo: string, id: string): Promise<void> => {
+      const readAndCancel = async (repo: string, id: string, created: boolean): Promise<void> => {
         await press(container.querySelector('button[aria-label="Add source"]') as HTMLElement)
         await press(buttonNamed('Add skill source from GitHub…'))
         const field = dialog()?.querySelector('input') as HTMLInputElement
@@ -1246,13 +1246,17 @@ test('extensionsCatalogue', async () => {
         })
         await press(buttonNamed('Add', dialog()!))
         await press(buttonNamed('Cancel', dialog()!))
-        await act(async () => landed.pop()!({ ok: true, source: { ...ACME_SOURCE, id, repo }, scan: ACME_SCAN }))
+        await act(async () =>
+          landed.pop()!({ ok: true, source: { ...ACME_SOURCE, id, repo }, scan: ACME_SCAN, created }),
+        )
         await settle()
       }
       const open = tabNames()
-      await readAndCancel('acme/new-one', 'github:acme/new-one')
+      await readAndCancel('acme/new-one', 'github:acme/new-one', true)
       assert.deepEqual(taken, ['github:acme/new-one'], 'what the read added is taken out again')
-      await readAndCancel('acme/skills', ACME_SOURCE.id)
+      await readAndCancel('acme/skills', ACME_SOURCE.id, false)
+      // Added in another way while this read ran, under an address that reads differently.
+      await readAndCancel('https://github.com/acme/later', 'github:acme/later', false)
       assert.deepEqual(taken, ['github:acme/new-one'], 'a source that was in the list is left there')
       assert.deepEqual(tabNames(), open)
       delete api.skillsAddSource
@@ -1312,6 +1316,51 @@ test('extensionsCatalogue', async () => {
       await settle()
       assert.ok(buttonNamed('Remove plugin', dialog()!), 'it can be removed')
       await closeDialog()
+    })
+
+    await run('an install that fails after its dialog was closed is said over the list', async () => {
+      let answer: (value: unknown) => void = () => {}
+      const { components } = HUB_SCAN.plugins![0]!
+      components.mcpServers = [
+        {
+          id: 'one',
+          name: 'one',
+          description: '',
+          transport: 'http',
+          command: '',
+          args: [],
+          url: 'https://mcp.example.com',
+          env: {},
+          envVarNames: [],
+          headers: {},
+          declaredIn: '.mcp.json',
+          declaredBy: 'read-one',
+        },
+      ]
+      api.skillsInstallPlugin = () => new Promise((resolve) => (answer = resolve))
+      api.skillsListInstalledPlugins = async () => ({ ok: true, plugins: [] })
+      await act(async () => root.render(React.createElement(ExtensionsGlobalSurface, { key: 'closed-early' })))
+      const open = async (): Promise<void> => {
+        await act(async () =>
+          dispatchExtensionsSurfaceTarget({ view: 'plugins', sourceId: HUB_SOURCE.id, pluginId: 'read-one' }),
+        )
+        await settle()
+        await press(buttonNamed('Install plugin', dialog()!))
+      }
+      await open()
+      await act(async () => answer({ ok: false, message: 'The disk is full.' }))
+      await settle()
+      assert.ok(dialog()?.textContent?.includes('The disk is full.'))
+      assert.equal(text().includes('The disk is full.'), false, 'said once, in the dialog')
+      await closeDialog()
+      await open()
+      await closeDialog()
+      await act(async () => answer({ ok: false, message: 'The disk is full.' }))
+      await settle()
+      assert.equal(dialog(), null)
+      assert.ok(text().includes('The disk is full.'))
+      delete api.skillsInstallPlugin
+      components.mcpServers = []
     })
 
     await act(async () => {

@@ -93,6 +93,9 @@ const SKILLS_FILTER_LIST_ID = 'plugin-detail-skills'
 /** More skills than this and Install asks first: each one is read by every agent in every chat here. */
 const MANY_SKILLS = 10
 
+/** What a control of a plugin's dialog starts its action with, so that one plugin's failure is never another's. */
+export const pressedIn = (pluginId: string, control: string): string => `${pluginId}\u0000${control}`
+
 export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
   const { plugin } = props
   const titleId = 'plugin-detail-title'
@@ -104,6 +107,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
   const commit = commitLine(plugin, props.source)
   const installed = props.install.kind !== 'not-installed'
   const busy = props.busyItem !== null
+  const busyWith = (control: string) => props.busyItem === pressedIn(plugin.id, control)
   const [query, setQuery] = useState('')
   const skills = plugin.components.skills
   const servers = plugin.components.mcpServers
@@ -123,7 +127,12 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
       hooks.length >
     0
   const failureOf = (pressed: string): React.ReactNode => (
-    <PressedFailure report={props.report} sourceId={props.source.id} pressed={pressed} className="px-0" />
+    <PressedFailure
+      report={props.report}
+      sourceId={props.source.id}
+      pressed={pressedIn(plugin.id, pressed)}
+      className="px-0"
+    />
   )
   const showFilter = skills.length + servers.length > 8
   // What Install would bring in: whatever of the plugin is not here yet.
@@ -236,7 +245,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
                         availability={props.availability}
                         workspaceRoot={props.workspaceRoot ?? null}
                         busy={busy}
-                        busyThis={props.busyItem === `skill:${skill.id}`}
+                        busyThis={busyWith(`skill:${skill.id}`)}
                         onInstall={() => props.onInstallSkill(skill.id)}
                         onRemove={() => props.onRemoveSkill(skill.id)}
                         failure={failureOf(`skill:${skill.id}`)}
@@ -260,7 +269,7 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
                         installed={props.installedMcpIds.has(server.id)}
                         availability={props.availability}
                         busy={busy}
-                        busyThis={props.busyItem === `mcp:${server.id}`}
+                        busyThis={busyWith(`mcp:${server.id}`)}
                         onInstall={() => props.onInstallMcp(server.id)}
                         onRemove={() => props.onRemoveMcp(server.id)}
                         failure={failureOf(`mcp:${server.id}`)}
@@ -401,20 +410,20 @@ export function PluginDetailPane(props: PluginDetailPaneProps): JSX.Element {
           {props.install.kind === 'update-available' ? (
             <PrimaryButton
               size="md"
-              busy={props.busyItem === 'update'}
-              disabled={props.busyItem !== 'update' && (!props.availability.enabled || busy || props.reading)}
+              busy={busyWith('update')}
+              disabled={!busyWith('update') && (!props.availability.enabled || busy || props.reading)}
               onClick={props.onUpdateInstalled}
             >
-              {props.busyItem === 'update' ? words.updating : words.updateInstalled}
+              {busyWith('update') ? words.updating : words.updateInstalled}
             </PrimaryButton>
           ) : plugin.componentsKnown && holds && !complete ? (
             <PrimaryButton
               size="md"
-              busy={props.busyItem === 'install'}
-              disabled={props.busyItem !== 'install' && (!props.availability.enabled || busy || props.reading)}
+              busy={busyWith('install')}
+              disabled={!busyWith('install') && (!props.availability.enabled || busy || props.reading)}
               onClick={() => void install()}
             >
-              {props.busyItem === 'install' ? words.installing : installed ? words.installRest : words.installPlugin}
+              {busyWith('install') ? words.installing : installed ? words.installRest : words.installPlugin}
             </PrimaryButton>
           ) : null}
         </ModalFooter>
