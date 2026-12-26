@@ -5,7 +5,7 @@
 // visual weight — longer or hint-carrying choices belong to radio rows.
 import React, { useCallback, useRef } from 'react'
 import { Badge, type MarkBadge } from './Badge'
-import { FOCUS_RING_CLASS } from './tokens'
+import { FOCUS_RING_INSET_CLASS } from './tokens'
 import { Tooltip } from './Tooltip'
 import { toolbarItemProps, useInToolbarBand } from './Toolbar'
 
@@ -153,7 +153,9 @@ export function SegmentedControl<V extends string = string>({
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
       onKeyDown={handleKeyDown}
-      className={`inline-flex items-stretch gap-0.5 rounded-sm bg-[color:var(--bg-well)] p-0.5 ${TRACK_SIZE[iconOnly ? 'icon' : size]} ${className ?? ''}`}
+      // `overflow-x-auto`: where even a wrapped row is narrower than the strip,
+      // it scrolls in its own track rather than running out of the page.
+      className={`inline-flex max-w-full shrink-0 items-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none] gap-0.5 rounded-sm bg-[color:var(--bg-well)] p-0.5 ${TRACK_SIZE[iconOnly ? 'icon' : size]} ${className ?? ''}`}
     >
       {items.map((item) => {
         const checked = item.value === value
@@ -180,7 +182,7 @@ export function SegmentedControl<V extends string = string>({
               if (!checked) onChange(item.value)
             }}
             className={`
-              interactive inline-flex shrink-0 items-center whitespace-nowrap rounded-[calc(var(--radius-sm)-2px)] ${iconOnly ? ICON_ONLY_SEGMENT : SEGMENT_SIZE[size]} font-medium ${FOCUS_RING_CLASS}
+              interactive inline-flex shrink-0 items-center whitespace-nowrap rounded-[calc(var(--radius-sm)-2px)] ${iconOnly ? ICON_ONLY_SEGMENT : SEGMENT_SIZE[size]} font-medium ${FOCUS_RING_INSET_CLASS}
               ${
                 checked
                   ? 'control-thumb bg-[color:var(--bg-thumb)] text-[color:var(--text-strong)]'

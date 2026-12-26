@@ -52,6 +52,9 @@ type TableCellProps = {
   children?: React.ReactNode
   /** Right-align and use tabular figures, so digits line up column-wise. */
   numeric?: boolean
+  /** Keep a short name on one line: "mac-mini" breaks at its hyphen when a long
+   *  column beside it takes the width. For names, never for sentences. */
+  nowrap?: boolean
   title?: string
   colSpan?: number
   scope?: 'col' | 'row'
@@ -67,6 +70,7 @@ type TableCellProps = {
 function TableHead({
   children,
   numeric,
+  nowrap,
   title,
   colSpan,
   scope = 'col',
@@ -88,6 +92,7 @@ function TableHead({
         // held above its own rows, not an overlay layer.
         sticky ? 'sticky top-0 z-[var(--z-sticky)] bg-[color:var(--bg-surface)]' : '',
         numeric ? 'text-right' : 'text-left',
+        nowrap ? 'whitespace-nowrap' : '',
         className ?? '',
       ].join(' ')}
     >
@@ -96,7 +101,7 @@ function TableHead({
   )
 }
 
-function TableCell({ children, numeric, title, colSpan, className }: TableCellProps): JSX.Element {
+function TableCell({ children, numeric, nowrap, title, colSpan, className }: TableCellProps): JSX.Element {
   return (
     <td
       title={title}
@@ -104,6 +109,7 @@ function TableCell({ children, numeric, title, colSpan, className }: TableCellPr
       className={[
         'px-2 py-1 text-[color:var(--text-default)]',
         numeric ? 'text-right tabular-nums' : 'text-left',
+        nowrap ? 'whitespace-nowrap' : '',
         className ?? '',
       ].join(' ')}
     >

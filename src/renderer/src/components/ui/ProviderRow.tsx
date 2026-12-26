@@ -180,7 +180,7 @@ export function ProviderRow({
             aria-hidden="true"
             data-health={health}
             className={[
-              'absolute -left-1 -top-1 flex size-2.5 items-center justify-center rounded-full',
+              'absolute -left-1 -top-1 flex size-3 items-center justify-center rounded-full',
               // Tracks the fill the face will actually take. A face that no
               // longer paints a hover fill must not ring its dot in the hover
               // colour either, or the keyline halos on a surface-coloured row.
@@ -189,7 +189,7 @@ export function ProviderRow({
               inCard ? DOT_GROUND_RESTING_CARD : DOT_GROUND_RESTING,
             ].join(' ')}
           >
-            <StatusDot tone={health} size={10} />
+            <StatusDot tone={health} size={12} />
           </span>
         ) : null}
       </span>
@@ -224,7 +224,7 @@ export function ProviderRow({
             </span>
           ) : null}
         </span>
-        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)]">
+        <span className="mt-px block text-meta leading-[var(--text-line-default)] text-[color:var(--text-muted)] [overflow-wrap:anywhere]">
           {stateLine}
         </span>
       </span>

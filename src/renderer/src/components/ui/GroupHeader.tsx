@@ -112,7 +112,9 @@ export function GroupHeader({
         />
       ) : null}
 
-      <span className="min-w-0 flex-none truncate font-semibold text-[color:var(--text-strong)]">{title}</span>
+      <span className="min-w-0 flex-initial truncate font-semibold text-[color:var(--text-strong)]" title={title}>
+        {title}
+      </span>
       {count !== undefined ? (
         <span className="shrink-0 font-normal tabular-nums text-[color:var(--text-muted)]">{count}</span>
       ) : null}

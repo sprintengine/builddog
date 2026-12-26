@@ -101,7 +101,7 @@ test('each paired app shows what it may do, its ceiling and whether it is connec
   await render()
   expect(host.textContent).toContain('release-bot')
   expect(host.textContent).toContain('Connected · chats up to Manual')
-  const pills = [...host.querySelectorAll('[role="group"][aria-label="What release-bot may do"] span')].map(
+  const pills = [...host.querySelectorAll('[role="group"][aria-label="What release-bot may do"] > span')].map(
     (pill) => pill.textContent,
   )
   expect(pills).toEqual(['conversation:read', 'conversation:create'])

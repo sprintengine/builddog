@@ -7,6 +7,7 @@ import { Switch } from './Switch'
 import { Tooltip } from './Tooltip'
 import { PauseGlyph, PlayGlyph, StepListGlyph, TourGlyph } from './TourGlyphs'
 import { copy } from '../../../../shared/copy'
+import { useSizeAttributes, type SizeAttributes } from '../../hooks/useSizeAttributes'
 
 // The diff tour's band (design-system/components/tour-strip): the tour's name,
 // where you are in it, and the few controls that act on the tour and nothing
@@ -36,6 +37,12 @@ export type TourStripProps = {
   stepHint?: string
 }
 
+/** By the strip's own width: a tour is often read in half a window. */
+const STRIP_SIZES: SizeAttributes = {
+  'data-tight': ({ width }) => width < 576,
+  'data-narrow': ({ width }) => width < 448,
+}
+
 export function TourStrip({
   title,
   index,
@@ -53,11 +60,15 @@ export function TourStrip({
   stepHint = '[ / ]',
 }: TourStripProps): JSX.Element {
   const followId = React.useId()
+  const sizeRef = useSizeAttributes<HTMLDivElement>(STRIP_SIZES)
   return (
-    <div className="tour-strip relative flex h-control-lg shrink-0 items-center gap-2 bg-[color:var(--bg-surface)] px-3">
-      <TourGlyph className="icon-sm shrink-0 text-[color:var(--text-subtle)]" />
+    <div
+      ref={sizeRef}
+      className="tour-strip group/strip relative flex h-control-lg shrink-0 items-center gap-2 bg-[color:var(--bg-surface)] px-3"
+    >
+      <TourGlyph className="icon-sm shrink-0 group-data-[tight]/strip:hidden text-[color:var(--text-subtle)]" />
       <span
-        className="min-w-0 truncate text-body font-medium tracking-tight text-[color:var(--text-strong)]"
+        className="min-w-32 truncate group-data-[narrow]/strip:min-w-10 text-body font-medium tracking-tight text-[color:var(--text-strong)]"
         title={title}
       >
         {title}
@@ -72,7 +83,7 @@ export function TourStrip({
         ariaLabel={copy.ui.tourStrip.tourSteps}
         onPageChange={(page) => onStep(page - 1)}
       />
-      <span className="flex-1" />
+      <span className="min-w-0 flex-1 group-data-[narrow]/strip:hidden" />
       {pointer ? (
         <ChipButton className="shrink-0" onClick={pointer.onGo}>
           {copy.ui.tourStrip.agentPointsToStep}
@@ -90,11 +101,17 @@ export function TourStrip({
       </Tooltip>
       <span className="flex shrink-0 items-center gap-1.5">
         <Switch checked={follow} onChange={onFollowChange} ariaLabelledBy={followId} />
-        <span id={followId} className="whitespace-nowrap text-meta text-[color:var(--text-muted)]">
+        <span
+          id={followId}
+          className="whitespace-nowrap text-meta text-[color:var(--text-muted)] group-data-[tight]/strip:sr-only"
+        >
           {copy.ui.tourStrip.followAgent}
         </span>
       </span>
-      <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-[color:var(--border-subtle)]" />
+      <span
+        aria-hidden
+        className="mx-0.5 group-data-[narrow]/strip:hidden h-4 w-px shrink-0 bg-[color:var(--border-subtle)]"
+      />
       <Tooltip content={listOpen ? copy.ui.tourStrip.hideSteps : copy.ui.tourStrip.showSteps} placement="bottom">
         <IconButton aria-label={copy.ui.tourStrip.steps} pressed={listOpen} onClick={onToggleList}>
           <StepListGlyph />

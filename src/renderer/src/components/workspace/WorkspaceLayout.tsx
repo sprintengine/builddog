@@ -68,7 +68,7 @@ import { dropClosedTabLaunches } from './agentComposer/newAgentTabLaunch'
 import { getHighlightSwatch } from '../../utils/highlight'
 import { resolveWorkspaceWorktree } from '../../utils/workspaceWorktree'
 import { ChatGlyph, GitBranchGlyph } from '../AppIcons'
-import { AgentPill, EmptyState as KitEmptyState, MachineGlyph, PrimaryButton } from '../ui'
+import { AgentPill, EditedGlyph, EmptyState as KitEmptyState, MachineGlyph, PrimaryButton } from '../ui'
 import { ViewedAgentTabLogo, ViewedAgentTabName } from '../panels/agentChat/ViewedAgentTab'
 import { useAgentFileTrail } from '../panels/useAgentFileTrail'
 import { normalizePathKey } from '../../hooks/useGitStatus'
@@ -1845,11 +1845,12 @@ function WorkspaceLayoutBody({
             ) : null}
             {file?.isDirty && (
               <span
+                role="img"
                 className="shrink-0 text-[color:var(--tone-warn)]"
                 aria-label={copy.workspace.workspaceLayout.unsavedChanges}
                 title={copy.workspace.workspaceLayout.unsavedChanges}
               >
-                •
+                <EditedGlyph className="size-icon-xs" />
               </span>
             )}
           </span>

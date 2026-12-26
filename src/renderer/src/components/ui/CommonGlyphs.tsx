@@ -48,6 +48,16 @@ export function ChevronDownGlyph({ className }: GlyphProps): React.JSX.Element {
   )
 }
 
+/** Edited and not saved: a pencil. A tab wears it where its × stands at rest. */
+export function EditedGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path d="M3 13l.6-2.7 7-7a1.3 1.3 0 0 1 1.9 0l.2.2a1.3 1.3 0 0 1 0 1.9l-7 7L3 13Z" {...STROKE} />
+      <path d="M9.4 4.6l2 2" {...STROKE} />
+    </svg>
+  )
+}
+
 /** Information: a lower-case i in a circle. */
 export function InfoGlyph({ className }: GlyphProps): React.JSX.Element {
   return (
