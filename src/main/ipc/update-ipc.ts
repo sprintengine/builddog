@@ -1,4 +1,4 @@
-import { BrowserWindow, type IpcMain } from 'electron'
+import { BrowserWindow, type IpcMain, type WebContents } from 'electron'
 import { copy } from '../../shared/copy'
 import { askToLoseUnsavedFiles } from '../quit-confirmation-electron'
 import { unsavedFiles } from '../unsaved-files'
@@ -11,6 +11,18 @@ type UpdateIpcDependencies = {
 }
 
 export function registerUpdateIpc(ipcMain: IpcMain, { updateService }: UpdateIpcDependencies): void {
+  // The files that the person has agreed to lose to the update under way.
+  let given = new Set<string>()
+  const mayLeave = (sender: WebContents): boolean | Promise<boolean> => {
+    const files = unsavedFiles()
+    if (files.every((file) => given.has(file))) return true
+    const win = sender.isDestroyed() ? null : BrowserWindow.fromWebContents(sender)
+    return askToLoseUnsavedFiles(win, files, 'update').then((leave) => {
+      if (leave) given = new Set([...given, ...files])
+      return leave
+    })
+  }
+
   ipcMain.handle('update:get-state', (): AppUpdateState => {
     return updateService.getState()
   })
@@ -24,13 +36,14 @@ export function registerUpdateIpc(ipcMain: IpcMain, { updateService }: UpdateIpc
   })
 
   ipcMain.handle('update:quit-and-install', async (event): Promise<AppUpdateCheckResult> => {
-    const unsaved = unsavedFiles()
-    if (
-      unsaved.length > 0 &&
-      !(await askToLoseUnsavedFiles(BrowserWindow.fromWebContents(event.sender), unsaved, 'update'))
-    )
+    if (!(await mayLeave(event.sender)))
       return { ok: false, state: updateService.getState(), message: copy.main.unsavedFiles.saveThenUpdate }
-    return updateService.quitAndInstall()
+    // Asked again after the wait for agents, for what was edited meanwhile.
+    try {
+      return await updateService.quitAndInstall(() => mayLeave(event.sender))
+    } finally {
+      given = new Set()
+    }
   })
 
   ipcMain.handle('update:get-channel', (): AppUpdateChannelSetting => {
