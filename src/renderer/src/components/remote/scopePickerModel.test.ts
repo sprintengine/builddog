@@ -5,6 +5,8 @@ import {
   GRANT_SCOPES,
   READ_ONLY_SCOPES,
   SCOPE_ROWS,
+  accessInWords,
+  clientAccessInWords,
   grantWidens,
   STANDARD_SCOPES,
   conversationGapNote,
@@ -117,13 +119,41 @@ test('scopePickerModel', async () => {
     assert.deepEqual(missingScopes(STANDARD_SCOPES), [])
   })
 
+  check('machine:operate alone is said as what it carries, which is all but who has access', () => {
+    // What another of the owner's machines introduces holds it and nothing else.
+    const alone: TailnetScope[] = ['machine:operate']
+    assert.equal(accessInWords(alone), accessInWords(STANDARD_SCOPES))
+    assert.match(accessInWords(alone), /^Can do everything here that you can, except manage who has access$/u)
+    assert.deepEqual(missingScopes(alone), [])
+    assert.equal(grantWidens(alone), false)
+    assert.equal(conversationGapNote(alone), null)
+  })
+
+  check('a guest is said to do what its scopes carry, and nothing they do not', () => {
+    assert.equal(
+      accessInWords(READ_ONLY_SCOPES),
+      'Can read your chats and extensions, and see your projects and scheduled agents',
+    )
+    // Files on this disk are machine:operate's alone.
+    for (const scope of GRANT_SCOPES) assert.doesNotMatch(accessInWords([scope]), /file|command/u, scope)
+    assert.equal(accessInWords([]), 'Can’t do anything yet')
+  })
+
+  check('an MCP client is said to do what the tools it is served do', () => {
+    // No tool reads a chat to a client that may read chats.
+    assert.equal(clientAccessInWords(['conversation:read']), 'Can see your chats’ pull requests')
+    assert.match(clientAccessInWords(['conversation:operate']), /start and move chats/u)
+    assert.match(clientAccessInWords(['machine:operate']), /run commands .* can’t manage who has access/u)
+    assert.equal(clientAccessInWords([]), 'Can’t do anything yet')
+  })
+
   check('the conversation note says what the missing conversation scope costs', () => {
     assert.equal(conversationGapNote(STANDARD_SCOPES), null)
     // Operating a chat is the whole grant; it alone leaves nothing out.
     assert.equal(conversationGapNote(['conversation:operate']), null)
     assert.equal(conversationGapNote(READ_ONLY_SCOPES), 'It can read chats here but not send to them.')
     const blind = "It can't see chats here."
-    assert.equal(conversationGapNote(missingScopes(['conversation:read', 'conversation:operate'])), blind)
+    assert.equal(conversationGapNote(['workspace:read', 'workspace:operate']), blind)
     assert.equal(conversationGapNote([]), blind)
   })
 
