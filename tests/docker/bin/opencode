@@ -17,7 +17,11 @@
 //                     (scripts/screens/screens/chat.mjs), as plugin.offer does
 //   !working          the start of a reply and a step that never ends: the turn
 //                     stays open until Stop, and looks the same all the while
-//   !fail             the turn fails with an error
+//   !tasks            a thought and a task list, then a reply
+//   !agents           sends two agents off, of which one stays at work until Stop
+//   !broken           a command that fails with an error, then a reply
+//   !full             a reply that leaves little room in the context window
+//   !fail             the turn fails with an error ("!fail later": after a few seconds)
 'use strict'
 const { createInterface } = require('node:readline')
 
@@ -100,8 +104,10 @@ async function prompt({ sessionId, prompt: blocks }) {
     .join('\n')
     .trim()
   const command = text.split(/\s/u)[0]
-  if (command === '!fail')
+  if (command === '!fail') {
+    if (text.startsWith('!fail later')) await sleep(4000)
     throw Object.assign(new Error('The stand-in agent failed this turn on purpose.'), { code: -32603 })
+  }
   if (command === '!slow') {
     await say(sessionId, 'This reply is slow on purpose. '.repeat(25), 150)
   } else if (command === '!tool') {
@@ -236,6 +242,74 @@ async function prompt({ sessionId, prompt: blocks }) {
       content: [{ type: 'content', content: { type: 'text', text: 'The card is in the chat.' } }],
     })
     await say(sessionId, 'This plugin can help with that.', 40)
+  } else if (command === '!tasks') {
+    update(sessionId, {
+      sessionUpdate: 'agent_thought_chunk',
+      content: { type: 'text', text: 'The lexer drops the spaces, so each offset has to be counted before the split.' },
+    })
+    update(sessionId, {
+      sessionUpdate: 'plan',
+      entries: [
+        { content: 'Read the lexer', priority: 'high', status: 'completed' },
+        { content: 'Keep each token’s start offset', priority: 'high', status: 'in_progress' },
+        { content: 'Test empty input', priority: 'medium', status: 'pending' },
+      ],
+    })
+    await say(sessionId, 'One step is done and two are left.', 40)
+  } else if (command === '!agents') {
+    // The spawn tool of OpenCode, which the chat reads as an agent of its own.
+    const agents = [
+      { description: 'Find every use of a token', subagent_type: 'explore', done: 'Tokens are used in two files.' },
+      { description: 'Check the parser’s tests', subagent_type: 'general' },
+    ]
+    for (const [index, { done, ...input }] of agents.entries()) {
+      const call = { toolCallId: `agent-${Date.now()}-${index}` }
+      const rawInput = { ...input, prompt: `${input.description}, and say what you found.` }
+      update(sessionId, {
+        sessionUpdate: 'tool_call',
+        ...call,
+        title: 'task',
+        kind: 'other',
+        status: 'in_progress',
+        rawInput,
+      })
+      if (done)
+        update(sessionId, {
+          sessionUpdate: 'tool_call_update',
+          ...call,
+          status: 'completed',
+          content: [{ type: 'content', content: { type: 'text', text: done } }],
+        })
+    }
+    await untilCancelled(sessionId)
+  } else if (command === '!broken') {
+    const toolCallId = `tool-${Date.now()}`
+    update(sessionId, {
+      sessionUpdate: 'tool_call',
+      toolCallId,
+      title: 'npm test',
+      kind: 'execute',
+      status: 'in_progress',
+      rawInput: { command: 'npm test' },
+    })
+    update(sessionId, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId,
+      status: 'failed',
+      content: [
+        {
+          type: 'content',
+          content: {
+            type: 'text',
+            text: 'not ok 1 - keeps the start offset\n  expected: 4\n  actual: 3\n1 test failed.',
+          },
+        },
+      ],
+    })
+    await say(sessionId, 'One test fails: an offset is one too small.', 40)
+  } else if (command === '!full') {
+    await say(sessionId, 'This chat has read a lot of files.', 40)
+    update(sessionId, { sessionUpdate: 'usage_update', size: 200_000, used: 186_000 })
   } else if (command === '!working') {
     await say(sessionId, 'The lexer splits on spaces. Next I will look at how the parser reads its tokens.', 10)
     update(sessionId, {
