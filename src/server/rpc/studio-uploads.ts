@@ -316,8 +316,11 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
         } else {
           delete upload.spentBy
           upload.at = now()
+          // Its connection closed while the send ran: it waits with none, inside the bounds of those.
+          if (upload.connection === null) upload.orphanedAt = upload.at
         }
       }
+      if (!recorded) boundOrphans()
     },
 
     release(connection) {

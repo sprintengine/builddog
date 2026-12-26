@@ -134,6 +134,32 @@ test('what waits with no connection is bounded for each client, the oldest going
   assert.deepEqual(uploads.discard('tablet', [theirs]), { discarded: 1 })
 })
 
+test('a picture whose connection closed during a send that did not run is bounded with the others', () => {
+  let at = 1
+  const uploads = staged({ now: () => at })
+  const whole = Buffer.alloc(STUDIO_UPLOAD_CHUNK_BYTES)
+  const ids = Array.from({ length: STUDIO_MAX_UPLOADS_PER_SEND + 1 }, (_, index) => {
+    at++
+    const holder = { client: 'phone', connection: `p${index}` }
+    const begun = uploads.begin(holder, png(STUDIO_MAX_UPLOAD_BYTES))
+    assert.ok(begun.ok)
+    for (let offset = 0; offset < STUDIO_MAX_UPLOAD_BYTES; offset += whole.length)
+      uploads.append(holder, {
+        uploadId: begun.uploadId,
+        offset,
+        dataBase64: whole.subarray(0, Math.min(whole.length, STUDIO_MAX_UPLOAD_BYTES - offset)).toString('base64'),
+      })
+    assert.ok(uploads.spend('phone', [begun.uploadId], `phone:c${index}`, 'picture').ok)
+    uploads.release(holder.connection)
+    return begun.uploadId
+  })
+  for (const [index] of ids.entries()) {
+    at++
+    uploads.settle('phone', `phone:c${index}`, false)
+  }
+  assert.deepEqual(uploads.discard('phone', ids), { discarded: STUDIO_MAX_UPLOADS_PER_SEND })
+})
+
 test('a recorded send lets its bytes go but keeps that they were sent; an unrecorded one hands them back', () => {
   const uploads = staged()
   const picture = finished(uploads)
