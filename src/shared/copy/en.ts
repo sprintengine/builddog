@@ -684,7 +684,8 @@ export const en = {
     // The line under a name in the list.
     needsYou: (reason: string) => `Needs you: ${reason}`,
     needsYouPlain: 'Needs you',
-    stopped: 'Something went wrong',
+    stopped: 'Stopped. Open to see why',
+    cannotRunNow: 'Can’t run right now',
     notStarted: 'Not started yet',
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: (name: string) =>
@@ -703,6 +704,11 @@ export const en = {
     checkingDocker: 'Checking for Docker…',
     cannotRunOn: (computer: string | null) => `Dog bots can’t run on ${computer ?? 'this computer'} yet`,
     worksInAContainer: 'A dog bot works in a container, apart from your own files.',
+    // Where only another version of BuildDog could help.
+    newestAlready: 'You already have the newest version. Dog bots may work in a later one.',
+    newerIsReady: (version: string | null) =>
+      version ? `BuildDog ${version} is ready for you.` : 'A newer version is ready for you.',
+    getTheUpdate: 'Get the update',
     setUpDocker: 'Set up Docker',
     // The maker.
     whatItIs: 'A dog bot is a helper that keeps working for you, with its own chat, browser and routines.',
@@ -2466,8 +2472,7 @@ export const en = {
           // Read in the middle of a sentence, such as "BuildDog couldn't reach the dog bots' computer".
           label: "the dog bots' computer",
           off: 'Dog bots are off. Turn them on in Settings › Dog bots.',
-          thisBuildCannot:
-            'This version of BuildDog can’t make the computer that dog bots work on. Install the latest version.',
+          thisBuildCannot: 'Dog bots don’t work in this version of BuildDog. A newer version may fix that.',
           offByPolicy: "Your organization doesn't allow dog bots on this computer.",
           asleep: "The dog bots' computer is asleep. Open a dog bot to wake it.",
           notDeletedHere: "The dog bots' computer is deleted in Settings › Dog bots.",
@@ -5321,7 +5326,7 @@ export const en = {
       nightlyOffByPolicy: (organization: string) =>
         `${organization} manages BuildDog on this computer and allows only stable updates.`,
       anUpdateIsBeingInstalled: 'An update is being installed.',
-      updateChecksAreOnlyAvailable: 'Update checks are only available in packaged builds.',
+      updateChecksAreOnlyAvailable: 'This copy of BuildDog was built from source, so it can’t check for updates.',
       buildDogIsAvailable: (version: unknown) => `BuildDog ${version} is available.`,
       noDownloadedUpdateIsReady: 'There is no update ready to install.',
       restartingToInstallUpdate: 'Restarting to install update.',
@@ -5336,7 +5341,7 @@ export const en = {
       updateCheckFailed: 'Update check failed.',
       noUpdateCheckIsRunning: 'No update check is running.',
       unableToCheckForUpdates: 'Couldn’t check for updates.',
-      updateDownloadsAreOnlyAvailable: 'Update downloads are only available in packaged builds.',
+      updateDownloadsAreOnlyAvailable: 'This copy of BuildDog was built from source, so it can’t download updates.',
       unableToDownloadUpdate: 'Couldn’t download the update.',
       updateServerStoppedAnswering: 'The update server stopped answering. Check your connection and try again.',
       couldNotTellWhereBuildDog: 'BuildDog couldn’t find its own install folder, so the update wasn’t installed.',

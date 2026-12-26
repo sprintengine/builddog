@@ -1,5 +1,6 @@
 /* The pages of the long-lived agents (components/residents). An agent's page
- * stands on the painting that the person gave it, the same under every theme.
+ * stands on the painting that the person gave it, which has its night under a
+ * dark theme: full daylight was the brightest thing in the dark app by far.
  * The words and controls stand on plates of the theme's own ground, so they
  * keep the theme's inks and read as they do anywhere else. */
 
@@ -22,6 +23,12 @@
 [data-resident-painting='night'],
 [data-resident-ground='night'] {
   --resident-painting: url('./paintings/setup-night.webp');
+}
+
+/* Moonlight: the same picture, dimmed and cooled. The night one is dark already. */
+[data-mode='dark'] [data-resident-painting]:not([data-resident-painting='night']),
+[data-mode='dark'] [data-resident-ground]:not([data-resident-ground='night'])::before {
+  filter: brightness(0.5) saturate(0.75);
 }
 
 [data-resident-painting] {

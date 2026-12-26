@@ -402,6 +402,7 @@ import { AppUpdateRailButton } from './AppUpdateRailButton'
 import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cliUpdateToast'
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
+import { usePaintingOnScreen } from '../residents/paintingOnScreen'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { useCliVersionChecks } from '../settings/useCliVersionChecks'
 import { useManagedPolicy } from '../../studio/managedPolicy'
@@ -1174,6 +1175,7 @@ export default function WorkspaceManager() {
   // (surfaceView.ts). The navigation history reads it so a multi-view door is
   // as many history locations as it has views.
   const activeSurfaceView = useSurfaceView(activeGlobalSurface ?? '')
+  const paintingOnScreen = usePaintingOnScreen()
   const activeGlobalSurfaceEntry = useMemo(() => {
     if (!activeGlobalSurface) return null
     // The Extensions page resolves from the app, never the registry: it is
@@ -5489,7 +5491,7 @@ export default function WorkspaceManager() {
           since the split chrome has no full-width bar to host them. */}
         {captionButtons ? (
           <div
-            data-window-controls={activeGlobalSurface === RESIDENTS_SURFACE_ID ? 'on-painting' : undefined}
+            data-window-controls={paintingOnScreen ? 'on-painting' : undefined}
             className="app-no-drag absolute right-0 top-0 z-[var(--z-float)] flex h-[36px] items-center"
           >
             <WindowControls isMaximized={windowState.isMaximized} />
