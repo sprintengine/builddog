@@ -2,7 +2,7 @@ import type { ElectronApi } from '../../../../shared/electron-api'
 import type { StudioExtensionApproval } from '../../../../../packages/studio-protocol/src/public'
 import type { ModuleLifecycleClient } from '../../studio/moduleLifecycle'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainReason } from '../../utils/reportFailure'
 
 export type AddThirdPartyModuleOutcome =
   | { status: 'cancelled' }
@@ -63,7 +63,7 @@ export async function addThirdPartyModuleFromFolder(
   } catch (error) {
     return {
       status: 'failed',
-      message: errorMessage(error, copy.settings.addThirdPartyModuleFromFolder.couldnTInstallTheExtension),
+      message: plainReason(copy.settings.addThirdPartyModuleFromFolder.couldnTInstallTheExtension, error),
     }
   }
 }

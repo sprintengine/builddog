@@ -111,7 +111,7 @@ import {
 } from '../AppIcons'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
-import { buildSettingsSearchIndex, searchSettings, spotlightSettings } from './settingsSearch'
+import { buildSettingsSearchIndex, focusFoundSetting, searchSettings, spotlightSettings } from './settingsSearch'
 import { SettingsSearchField } from './SettingsSearchField'
 import { TicketTrackerSection } from './TicketTrackerSection'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
@@ -695,6 +695,12 @@ export default function SettingsPanel({
     const found = new Set(searchResults.map((result) => result.tab))
     return visibleSettingsTabs.map((tab) => tab.id).filter((id) => found.has(id))
   }, [searchResults, visibleSettingsTabs])
+  // How many settings each of them holds that were found, for its row in the rail.
+  const foundIn = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const result of searchResults) if (!result.section) counts.set(result.tab, (counts.get(result.tab) ?? 0) + 1)
+    return counts
+  }, [searchResults])
   // Typing moves the page to the best match, in place: a search is one stop in
   // the window's history, not one for each letter.
   const changeSearchQuery = useCallback(
@@ -737,6 +743,34 @@ export default function SettingsPanel({
     if (spotlightLabels.length === 0 || !bodyRef.current || !spotlightLayerRef.current) return
     return spotlightSettings(bodyRef.current, spotlightLayerRef.current, spotlightLabels)
   }, [spotlightLabels])
+
+  // Enter in the field goes on to what was found: the first lit setting, or the
+  // section when that is the result. Nothing found keeps the person typing.
+  const openFound = useCallback(() => {
+    if (searchResults.length === 0) return
+    if (bodyRef.current && focusFoundSetting(bodyRef.current, spotlightLabels)) return
+    tabRefs.current[activeSettingsTab]?.focus()
+  }, [searchResults, spotlightLabels, activeSettingsTab])
+  // "/" and Ctrl/Cmd+F go to the field. A field or a dialog that holds the focus
+  // keeps the key it was pressed for.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || !(event.target instanceof Element)) return
+      const primary = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+      const find = primary && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f'
+      const slash = event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey
+      if (!find && !slash) return
+      if (event.target.closest('[aria-modal="true"]')) return
+      if (slash && event.target.closest('input, textarea, select, [contenteditable]')) return
+      const field = searchFieldRef.current?.querySelector('input')
+      if (!field) return
+      event.preventDefault()
+      field.focus()
+      field.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isMac])
 
   const onSettingsTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -786,11 +820,11 @@ export default function SettingsPanel({
   // It scrolls here too — the category list outgrows a short window, and the
   // shell's aside does not scroll for it.
   const sectionsNode = (
-    <div
+    <ScrollArea
       role="tablist"
       aria-label={appCopy.settings.settingsPanel.settingsCategories}
       aria-orientation="vertical"
-      className="min-h-0 flex-1 overflow-y-auto px-1 py-2"
+      className="flex-1 px-1 py-2"
     >
       {railGroups.map((group) => (
         <div key={group.label} className="mt-3 first:mt-0">
@@ -804,6 +838,7 @@ export default function SettingsPanel({
                 tab={tab}
                 active={activeSettingsTab === tab.id}
                 dimmed={searching && !searchSections.includes(tab.id)}
+                found={foundIn.get(tab.id)}
                 badge={tab.id === 'general' ? updateBadges.general : tab.id === 'agents' ? updateBadges.agents : null}
                 onClick={() => chooseSettingsTab(tab.id)}
                 onKeyDown={(event) => onSettingsTabKeyDown(event, tabIndexById.get(tab.id) ?? 0)}
@@ -812,7 +847,7 @@ export default function SettingsPanel({
           </div>
         </div>
       ))}
-    </div>
+    </ScrollArea>
   )
   // The search heads the column, outside the scrollport, so it stays put while
   // the sections or the results scroll under it.
@@ -822,6 +857,7 @@ export default function SettingsPanel({
         query={searchQuery}
         onQueryChange={changeSearchQuery}
         onStep={stepSearchSection}
+        onOpen={openFound}
         fieldRef={searchFieldRef}
       />
       {sectionsNode}
@@ -857,13 +893,23 @@ export default function SettingsPanel({
           className="space-y-5"
         >
           <SettingsPageHeader title={appCopy.settings.settingsPanel.appearance} />
-          <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
+          <section className="space-y-3">
+            <SettingsSectionTitle>{appCopy.settings.appThemePicker.theme}</SettingsSectionTitle>
+            <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
+          </section>
           <SystemThemeRows />
           {/* Only what changes how the app looks (owner, 2026-12-13). The
               message box's extras moved to Chats, and the reading rows that
               few people change to Advanced. */}
           <SettingCard>
-            <SettingsRow label={appCopy.settings.settingsPanel.windowMaterial}>
+            <SettingsRow
+              label={appCopy.settings.settingsPanel.windowMaterial}
+              help={
+                isMac
+                  ? appCopy.settings.settingsPanel.windowMaterialWhatMac
+                  : appCopy.settings.settingsPanel.windowMaterialWhat
+              }
+            >
               {/* A value choice, so the kit's segmented control: one tab stop,
                   arrow keys, and a neutral selected segment — not an
                   aria-pressed pair painted with the accent. Glass needs the
@@ -1288,7 +1334,7 @@ export default function SettingsPanel({
         <div className="shrink-0 px-1 pt-2">
           <RowButton density="nav" onClick={backToChats} className="text-body leading-5">
             <ChevronLeftIcon className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
-            <span className="min-w-0 truncate">{appCopy.settings.settingsPanel.chats}</span>
+            <span className="min-w-0 truncate">{appCopy.settings.settingsPanel.backToChats}</span>
           </RowButton>
         </div>
         {sidebarNode}
@@ -1330,15 +1376,17 @@ const SettingsTabButton = React.forwardRef<
     active: boolean
     /** A search is on and found nothing in this section: the row drops back. */
     dimmed?: boolean
+    /** How many of its settings the search found. It takes the badge's place meanwhile. */
+    found?: number
     /** An update waiting on this tab (owner ruling 2026-09-25): General's app
      *  update, Agents' CLI updates. Null or 0 draws nothing. */
     badge?: SettingsUpdateBadge | null
     onClick: () => void
     onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void
   }
->(function SettingsTabButton({ tab, active, dimmed, onClick, badge, onKeyDown }, ref) {
+>(function SettingsTabButton({ tab, active, dimmed, found, onClick, badge, onKeyDown }, ref) {
   const Icon = tab.icon ?? tab.moduleSection?.icon
-  const shownBadge = badge && badge.count > 0 ? badge : null
+  const shownBadge = !found && badge && badge.count > 0 ? badge : null
   return (
     <RowButton
       ref={ref}
@@ -1356,7 +1404,13 @@ const SettingsTabButton = React.forwardRef<
       // A badged tab names itself, the way a badged tab in the strip does: the
       // count is a named live region, and inside the button it would land in
       // the name-from-contents as well. The explicit name says it once.
-      aria-label={shownBadge ? `${tab.label}, ${shownBadge.detail}` : undefined}
+      aria-label={
+        found
+          ? appCopy.settings.settingsSearch.sectionFound(tab.label, found)
+          : shownBadge
+            ? `${tab.label}, ${shownBadge.detail}`
+            : undefined
+      }
       tabIndex={active ? 0 : -1}
       onClick={onClick}
       onKeyDown={onKeyDown}
@@ -1370,6 +1424,9 @@ const SettingsTabButton = React.forwardRef<
         />
       ) : null}
       <span className="min-w-0 truncate">{tab.label}</span>
+      {found ? (
+        <span className="ml-auto shrink-0 pl-1 text-meta tabular-nums text-[color:var(--text-muted)]">{found}</span>
+      ) : null}
       {shownBadge ? (
         // Trailing the label, as an Extensions drawer row wears its count.
         <span className="ml-auto flex shrink-0 pl-1">

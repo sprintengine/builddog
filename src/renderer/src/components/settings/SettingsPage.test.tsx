@@ -137,9 +137,9 @@ test('a section reached with the arrow keys moves the history entry, and a click
   expect(useWorkspaceStore.getState().settingsOverlay.sectionMovedInPlace).toBeUndefined()
 })
 
-test('the Chats row leaves the page and shows the chats', async () => {
+test('Back to chats leaves the page and shows the chats', async () => {
   await openPage('agents')
-  const chats = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Chats')
+  const chats = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Back to chats')
   expect(chats, 'the row back to the chats heads the sections').toBeTruthy()
   await act(async () => chats!.click())
   await settle()
@@ -205,6 +205,43 @@ test('the arrow keys step through the sections that hold something found', async
   await settle()
   expect(selectedSection()).toBe('sidebar')
   expect(host.querySelectorAll('.settings-spotlight-dim')).toHaveLength(1)
+})
+
+test('Enter goes on to the found setting’s control, and each section says how many it holds', async () => {
+  // jsdom lays nothing out: a box that holds a control is as wide as the page, and a label's column is not.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return { left: 0, top: 0, width: this.querySelector('button, input') ? 720 : 500, height: 40 } as DOMRect
+  })
+  await openPage('general')
+  await act(async () => typeInSearch('chat width'))
+  await settle()
+  expect(sectionTab('appearance').getAttribute('aria-label')).toBe('Appearance, 1 found')
+  const field = host.querySelector<HTMLInputElement>('input[type="search"]')!
+  await act(async () => {
+    field.focus()
+    field.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+  })
+  const group = document.activeElement?.closest('[role="radiogroup"], [role="group"], [role="tablist"]')
+  expect(group?.getAttribute('aria-label')).toBe('Chat width')
+  vi.restoreAllMocks()
+})
+
+test('"/" and Cmd+F go to the search, and a field keeps its slash', async () => {
+  await openPage('advanced')
+  const press = (target: Element, key: string, metaKey = false) =>
+    act(async () => {
+      target.dispatchEvent(new window.KeyboardEvent('keydown', { key, metaKey, bubbles: true, cancelable: true }))
+    })
+  const field = host.querySelector<HTMLInputElement>('input[type="search"]')!
+  await press(sectionTab('advanced'), '/')
+  expect(document.activeElement).toBe(field)
+
+  const minutes = host.querySelector<HTMLInputElement>('#terminal-idle-suspend-minutes')!
+  await act(async () => minutes.focus())
+  await press(minutes, '/')
+  expect(document.activeElement).toBe(minutes)
+  await press(minutes, 'f', true)
+  expect(document.activeElement).toBe(field)
 })
 
 test('a search with no match says so in place of the page, until it is cleared or a section is chosen', async () => {

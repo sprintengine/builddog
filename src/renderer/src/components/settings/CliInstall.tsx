@@ -4,7 +4,7 @@ import { agentSignInName } from '../../../../../packages/client-runtime/src/publ
 import type { CliInstallMethodInfo } from '../../../../shared/electron-api'
 import { LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainReason } from '../../utils/reportFailure'
 import { tellingFailureLine } from '../../../../shared/cli-update-failure'
 import { useAnsiPlainText } from '../../hooks/useAnsiPlainText'
 import { GhostButton, InlineNotice, LifecycleGlyph, LinkButton, OutlineButton, PrimaryButton, Spinner } from '../ui'
@@ -305,7 +305,7 @@ export function CliInstallOptions({
     setLooked(null)
     look(cli, hostId).then(
       (methods) => alive && setLooked({ methods }),
-      (error: unknown) => alive && setLooked({ error: errorMessage(error) }),
+      (error: unknown) => alive && setLooked({ error: plainReason(words.couldNotLook(''), error) }),
     )
     return () => {
       alive = false

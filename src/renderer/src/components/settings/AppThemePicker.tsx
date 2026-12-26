@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import { APP_THEMES, type AppTheme, type ColorScheme, type ThemeSwatches } from '../../../../shared/app-theme'
 import { readyServedThemes, servedThemesVersion, subscribeServedThemes } from '../../utils/servedThemes'
+import { CheckIcon } from '../AppIcons'
 import { CardButton, TruncatedText } from '../ui'
 import { copy } from '../../../../shared/copy'
 
@@ -123,8 +124,12 @@ function AppThemePicker({ value, onChange }: AppThemePickerProps) {
             tabIndex={index === fallbackTabIndex ? 0 : -1}
             onClick={() => onChange(theme.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className="items-center gap-2.5 px-3 pb-3 pt-4"
+            className="relative items-center gap-2.5 px-3 pb-3 pt-4"
           >
+            {/* The edge alone is easy to miss among thirty cards, so the chosen one wears a tick too. */}
+            {isSelected ? (
+              <CheckIcon className="icon-sm absolute right-2 top-2 text-[color:var(--text-strong)]" />
+            ) : null}
             {theme.swatches ? <ThemeSwatch swatches={theme.swatches} scheme={scheme ?? 'dark'} /> : <SystemSwatch />}
             <TruncatedText
               as="span"

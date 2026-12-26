@@ -335,7 +335,7 @@ test('an open row keeps its place when its own probe answers "missing"', async (
 
 test('a WSL probe that failed is said once, naming the machine', async () => {
   await renderSection(UBUNTU, { ...ubuntuProbe, map: {}, status: 'error', error: 'wsl.exe timed out', checkedAt: null })
-  expect(host.textContent).toContain("Couldn't check agent CLIs on WSL: Ubuntu: wsl.exe timed out")
+  expect(host.textContent).toContain("Couldn't check agent CLIs on WSL: Ubuntu: It took too long to answer.")
 })
 
 test('a WSL machine still being asked reads as checking, not as missing', async () => {

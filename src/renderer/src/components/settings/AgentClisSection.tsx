@@ -47,8 +47,8 @@ import { isImeKey } from '../../utils/imeKey'
 import { agentSettingsApi } from '../../studio/agentSettings'
 import { windowChatServices } from '../panels/agentChat/windowChat'
 import type { ConversationSecretStatusResult } from '../../../../shared/electron-api'
-import { copy as appCopy } from '../../../../shared/copy'
 import { plainError } from '../../utils/plainError'
+import { copy as appCopy } from '../../../../shared/copy'
 import { orThrow, reportDone } from '../../utils/reportFailure'
 import { confirmAction } from '../actions/confirmAction'
 import { UnreadableRow } from '../actions/StateRows'
@@ -639,10 +639,11 @@ export function AgentClisSection({
           plugin registry failure, and until now it was surfaced nowhere at
           all: every row simply read "Not found". */}
       {cliAvailabilityStatus === 'error' && cliAvailabilityError ? (
+        // The heading's own Re-check asks again, so the notice needs no button.
         <InlineNotice tone="warn">
           {appCopy.settings.agentClisSection.agentClisCouldNotBeChecked(
             showMachine ? machine.label : null,
-            cliAvailabilityError,
+            plainError(cliAvailabilityError).text,
           )}
         </InlineNotice>
       ) : null}

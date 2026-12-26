@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { plainReason } from '../../utils/reportFailure'
 import { cancelForgeSignIn, pasteSignInCode, startAgentSignIn, waitForForgeSignIn } from '../../studio/forgeSetup'
 import { Input } from '../ui/Input'
 
@@ -11,6 +11,8 @@ import { Input } from '../ui/Input'
 // installed in Settings ▸ Agents both use it.
 
 const words = copy.setup.signIn
+// What the log calls it; the page puts the reason after the same words.
+const FAILED = words.signInFailed('').trim()
 
 export type AgentSignIn =
   | { kind: 'starting' }
@@ -49,7 +51,7 @@ export function useAgentSignIns(onDone: (cli: string) => void) {
     try {
       const started = await startAgentSignIn(cli)
       if (!started.ok) {
-        put(cli, { kind: 'failed', message: started.message })
+        put(cli, { kind: 'failed', message: plainReason(FAILED, started.message) })
         return
       }
       // The person moved on while it started, so nothing shows it any more.
@@ -66,7 +68,7 @@ export function useAgentSignIns(onDone: (cli: string) => void) {
       if (running.current.get(cli) !== started.id) return
       running.current.delete(cli)
       if (!done.ok) {
-        put(cli, { kind: 'failed', message: done.message })
+        put(cli, { kind: 'failed', message: plainReason(FAILED, done.message) })
         return
       }
       put(cli, null)
@@ -74,7 +76,7 @@ export function useAgentSignIns(onDone: (cli: string) => void) {
     } catch (error) {
       if (id && running.current.get(cli) !== id) return
       running.current.delete(cli)
-      put(cli, { kind: 'failed', message: errorMessage(error) })
+      put(cli, { kind: 'failed', message: plainReason(FAILED, error) })
     }
   }
 
@@ -91,7 +93,7 @@ export function useAgentSignIns(onDone: (cli: string) => void) {
       if (!(await pasteSignInCode(id, code.trim()))) showPasted(false)
     } catch (error) {
       running.current.delete(cli)
-      put(cli, { kind: 'failed', message: errorMessage(error) })
+      put(cli, { kind: 'failed', message: plainReason(FAILED, error) })
     }
   }
 

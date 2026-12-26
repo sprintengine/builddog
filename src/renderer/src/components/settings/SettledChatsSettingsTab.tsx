@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react'
 
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { showToast } from '../../store/toastStore'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { Checkbox, EmptyState, GhostButton, OutlineButton, Tooltip } from '../ui'
 import { DangerButton } from '../ui/Buttons'
@@ -20,7 +19,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useDeleteSettledChats } from '../../hooks/useDeleteSettledChats'
 import { settleEnvironmentChat } from '../../studio/environmentChatRecords'
 import { copy } from '../../../../shared/copy'
-import { errorMessage } from '../../../../shared/errors'
+import { useAction } from '../actions/useAction'
 
 const SETTLED_PAGE = 100
 
@@ -94,6 +93,7 @@ export function SettledChatsSection({
   // Another environment's chat rests there: that environment is asked to
   // bring it back, so every device lists it again, and it leaves this list
   // once its list is read again.
+  const { run, busy: bringingBack } = useAction()
   const unsettle = useCallback(
     (chat: SettledChatEntry) => {
       const where = chat.environment
@@ -101,20 +101,14 @@ export function SettledChatsSection({
         setWorkspaceSettled(chat.chatId, false)
         return
       }
-      const refused = (message: string) =>
-        showToast({
-          tone: 'error',
-          title: copy.settings.settledChatsSettingsTab.theChatWasNotBrought,
-          description: message,
-        })
-      void settleEnvironmentChat({ route: where.route, name: where.machineName }, chat.chatId, false)
-        .then((answer) => {
-          if (answer.ok) refresh(where.route)
-          else refused(answer.message)
-        })
-        .catch((error: unknown) => refused(errorMessage(error)))
+      void run({
+        key: chat.key,
+        failed: copy.settings.settledChatsSettingsTab.theChatWasNotBrought,
+        act: () => settleEnvironmentChat({ route: where.route, name: where.machineName }, chat.chatId, false),
+        done: () => refresh(where.route),
+      })
     },
-    [setWorkspaceSettled, refresh],
+    [setWorkspaceSettled, refresh, run],
   )
   const open = useStableCallback((chat: SettledChatEntry) =>
     chat.environment ? onOpenEnvironmentChat(chat.environment) : onOpenChat(chat.chatId),
@@ -188,6 +182,7 @@ export function SettledChatsSection({
                 now={now}
                 selected={selected.has(chat.key)}
                 busy={deleting.has(chat.key)}
+                returning={bringingBack(chat.key)}
                 onToggleSelected={toggleSelected}
                 onUnsettle={unsettle}
                 onOpen={open}
@@ -240,6 +235,7 @@ const SettledChatRow = React.memo(function SettledChatRow({
   now,
   selected,
   busy,
+  returning,
   onToggleSelected,
   onUnsettle,
   onOpen,
@@ -250,6 +246,8 @@ const SettledChatRow = React.memo(function SettledChatRow({
   selected: boolean
   /** Being deleted now. */
   busy: boolean
+  /** Its machine is being asked to bring it back. */
+  returning: boolean
   onToggleSelected: (key: string) => void
   onUnsettle: (chat: SettledChatEntry) => void
   onOpen: (chat: SettledChatEntry) => void
@@ -281,6 +279,8 @@ const SettledChatRow = React.memo(function SettledChatRow({
         <GhostButton
           size="xs"
           aria-label={copy.settings.settledChatsSettingsTab.unSettle(chat.title)}
+          busy={returning}
+          disabled={returning || busy}
           onClick={() => onUnsettle(chat)}
         >
           {copy.settings.settledChatsSettingsTab.unSettle2}

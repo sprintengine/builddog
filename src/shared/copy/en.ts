@@ -11492,6 +11492,7 @@ export const en = {
       existingLine: "Shared with your terminal. Doesn't sync.",
       heading: 'Setup your agents use',
       couldNotChoose: 'Couldn’t change the setup your agents use',
+      couldNotChooseWhy: (why: string) => `Couldn’t change the setup your agents use. ${why}`.trim(),
       // The import that a switch to BuildDog's own setup offers (AgentSetupImportRows.tsx).
       importRows: 'What to bring over from your existing setup',
       bringOver: (name: string) => `Bring over ${name}`,
@@ -12641,6 +12642,10 @@ export const en = {
       editorWindow: 'Editor window',
       inTheApp: 'In the app',
       windowMaterial: 'Window material',
+      windowMaterialWhat:
+        'How the sidebar looks. Tinted gives it a wash of the theme’s colour, and Solid keeps it plain.',
+      windowMaterialWhatMac: 'How the sidebar looks. Glass lets your desktop show through it.',
+      backToChats: 'Back to chats',
       glass: 'Glass',
       tinted: 'Tinted',
       solid: 'Solid',
@@ -12700,6 +12705,7 @@ export const en = {
       noSettingsMatch: (query: string) => `No settings match “${query}”`,
       tryAnotherWord: 'Try another word, or choose a section from the list.',
       clearSearch: 'Clear search',
+      sectionFound: (section: string, count: number) => `${section}, ${count} found`,
     },
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsRegistry: {
