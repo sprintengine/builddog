@@ -15,9 +15,9 @@ const drafts = new Map<string, QuestionDraft>()
 // draft, so the oldest give way.
 const MOST_DRAFTS = 50
 
-/** A chat by the route that reaches its machine, and one request in it. */
-export function questionDraftKey(route: string, chat: string, requestId: string): string {
-  return [route, chat, requestId].join('\0')
+/** A chat by the route that reaches its machine (null for this computer), and one request in it. */
+export function questionDraftKey(route: string | null, chat: string, requestId: string): string {
+  return [route ?? '', chat, requestId].join('\0')
 }
 
 export function questionDraftOf(key: string | null): QuestionDraft | undefined {
