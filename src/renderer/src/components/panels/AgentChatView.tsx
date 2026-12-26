@@ -4585,6 +4585,9 @@ function ConversationChatBodyAt({
     caret: menuCaret,
     // The type-ahead reads this machine's inventory, and a remote chat's that
     // machine's, as its "+" does.
+    // Another machine's chat has no folder here, but the files opened from it
+    // are remembered, each under its machine's own spelling.
+    visitedRoot: workspaceRoot ?? (chatFolder ? chatFileToOpen(chatFolder, shellReach, environment.route) : null),
     skillsEnabled: supportsSkills,
     remoteSkills: pairedSkills,
     // A file mention names a file in the chat's folder: on this machine's
