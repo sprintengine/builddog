@@ -131,7 +131,10 @@ function startOfDay(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
 }
 
-/** When a repository last changed, as a person says it: today, on Friday, last week, in November, in 2024. */
+/**
+ * When a repository last changed, as a person says it: today, on Friday, last week, in November, in 2024.
+ * The day and the month are in English, as the sentence around them is.
+ */
 export function updatedWords(updatedAt: string | null, now: Date = new Date()): string | null {
   if (!updatedAt) return null
   const then = new Date(updatedAt)
@@ -139,10 +142,10 @@ export function updatedWords(updatedAt: string | null, now: Date = new Date()): 
   const days = Math.round((startOfDay(now) - startOfDay(then)) / DAY_MS)
   if (days <= 0) return words.updatedToday
   if (days === 1) return words.updatedYesterday
-  if (days < 7) return words.updatedOn(new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(then))
+  if (days < 7) return words.updatedOn(new Intl.DateTimeFormat('en', { weekday: 'long' }).format(then))
   if (days < 14) return words.updatedLastWeek
   if (then.getFullYear() === now.getFullYear())
-    return words.updatedIn(new Intl.DateTimeFormat(undefined, { month: 'long' }).format(then))
+    return words.updatedIn(new Intl.DateTimeFormat('en', { month: 'long' }).format(then))
   return words.updatedIn(String(then.getFullYear()))
 }
 
