@@ -3,6 +3,7 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { copy as appCopy } from '../../../../shared/copy'
 import type { WorktreeInventory, WorktreeInventoryInput } from '../../../../shared/ipc/worktree-pool'
 
 const GB = 1024 ** 3
@@ -336,6 +337,37 @@ test('Free up space removes the extra ready slot and the merged worktree, keepin
   await click(free!)
   expect(calls.actions).toEqual([{ kind: 'evict', repoRoot: REPO, slotId: 'pool-04' }])
   expect(calls.removed).toEqual([{ repoRoot: REPO, path: '/code/by-hand' }])
+})
+
+test('Free up space says what failed after its window was closed, and in the window while it is open', async () => {
+  const words = appCopy.settings.worktreesFreeSpaceDialog
+  let end: (outcome: { ok: boolean; message: string }) => void = () => {}
+  Object.assign((window as unknown as { api: object }).api, {
+    worktreePoolAction: () => new Promise((resolve) => (end = resolve)),
+  })
+  await render()
+  const start = async () => {
+    await click(button(host, 'Free up space…'))
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    await click([...dialog.querySelectorAll('button')].find((each) => each.textContent?.startsWith('Free 4.0 GB'))!)
+    return dialog
+  }
+  const fail = () =>
+    act(async () => {
+      end({ ok: false, message: 'A file in it is open.' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  const dialog = await start()
+  await fail()
+  expect(dialog.textContent).toContain(words.couldNotFree)
+  expect(toasted()).not.toContain(words.couldNotFree)
+  await click([...dialog.querySelectorAll('button')].find((each) => each.textContent === words.cancel)!)
+
+  const again = await start()
+  await click([...again.querySelectorAll('button')].find((each) => each.textContent === appCopy.actions.close)!)
+  await fail()
+  expect(toasted()).toContain(words.couldNotFree)
+  expect(toasted()).toContain('A file in it is open.')
 })
 
 test('Free up space keeps what the person unticked when the page reads the worktrees again', async () => {
