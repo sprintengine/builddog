@@ -131,7 +131,7 @@ function ResidentReply({ row, chrome }: { row: AssistantRow; chrome: TimelineChr
       {/* A reply the connection cut off part way wears the same mark. */}
       {entry.status === 'interrupted' || entry.cutOff ? (
         <span data-copy-exclude="" className="text-micro text-[color:var(--text-subtle)]">
-          {appCopy.panels.agentChat.timelineRows.interrupted}
+          {appCopy.panels.agentChat.timelineRows.stopped}
         </span>
       ) : null}
       {entry.status !== 'streaming' ? (

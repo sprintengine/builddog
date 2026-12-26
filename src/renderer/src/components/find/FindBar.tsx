@@ -37,6 +37,11 @@ export type FindBarProps = {
   onBlur?: () => void
   inputRef: React.RefObject<HTMLInputElement | null>
   /**
+   * The surface runs up under the window's title band, as a chat does, so the
+   * bar starts below it. A surface that already starts below says nothing.
+   */
+  underBand?: boolean
+  /**
    * Markers the host needs on the bar's root — a terminal pane's chrome
    * attribute, which its native listeners step aside for.
    */
@@ -82,6 +87,7 @@ export function FindBar({
   onClose,
   onBlur,
   inputRef,
+  underBand = false,
   rootAttributes,
 }: FindBarProps) {
   return (
@@ -90,7 +96,7 @@ export function FindBar({
       // names. It also clears the drag-target overlay (`z-10`) the panes draw,
       // so the bar stays reachable while a file is being dragged over one. In a
       // chat with the agent's card open it stands to the card's left.
-      className="absolute right-[calc(var(--chat-card-room,0px)+var(--sem-space-lg))] top-3 z-[var(--z-float)] flex items-center gap-1 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] px-1.5 py-1 shadow-[var(--shadow-popover)]"
+      className={`find-bar-enter absolute right-[calc(var(--chat-card-room,0px)+var(--sem-space-lg))] ${underBand ? 'top-[calc(var(--band-clearance,0px)+var(--sem-space-sm))]' : 'top-3'} z-[var(--z-float)] flex items-center gap-1 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)] px-1.5 py-1 shadow-[var(--shadow-popover)]`}
       role="search"
       aria-label={label}
       {...rootAttributes}
@@ -132,7 +138,7 @@ export function FindBar({
       />
       <span
         aria-live="polite"
-        className="min-w-[4rem] shrink-0 text-center text-meta tabular-nums text-[color:var(--text-muted)]"
+        className={`min-w-[4rem] shrink-0 text-center text-meta tabular-nums ${query && status && !hasMatches ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--text-muted)]'}`}
       >
         {status}
       </span>

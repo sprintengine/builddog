@@ -1810,6 +1810,28 @@ samp,
   }
 }
 
+/* Something that turns up where a person is already looking: a short rise. */
+.quiet-enter {
+  animation: toast-enter var(--motion-normal) var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiet-enter {
+    animation: none;
+  }
+}
+
+/* The find bar comes down out of the edge it hangs from. */
+.find-bar-enter {
+  animation: popover-enter var(--motion-normal) var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find-bar-enter {
+    animation: none;
+  }
+}
+
 .toast-enter {
   animation: toast-enter var(--motion-normal) var(--motion-ease);
 }
@@ -3443,6 +3465,18 @@ body[data-selection-pane-focused]
   right: 0;
   width: var(--band-notch-right, 0px);
   border-bottom-left-radius: var(--shell-card-radius);
+}
+
+/* Between those notches the text goes on up behind the title pill. It fades out
+   over the band's height, so a line half under the pill reads as one leaving. */
+.transcript-under-band::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  height: var(--band-clearance, 0px);
+  background: linear-gradient(to bottom, var(--agent-surface) 40%, transparent);
+  pointer-events: none;
 }
 
 /* A terminal is one colour from the window's top edge down (owner ruling

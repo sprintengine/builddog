@@ -3684,10 +3684,10 @@ test('the "+" schedules a message on a machine that keeps them: it goes there, a
       Array.from(tray()!.querySelectorAll('button')).find((item) => item.textContent?.trim() === label)!
     await chat.act(async () => inTray('Send now').click())
     expect(chat.far['conversation.sendScheduledNow']).toHaveBeenCalledExactlyOnceWith({ key: ref, scheduledId: 'sm-1' })
-    await chat.act(async () => inTray('Delete').click())
+    await chat.act(async () => tray()!.querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!.click())
     expect(chat.far['conversation.cancelScheduled']).toHaveBeenCalledExactlyOnceWith({ key: ref, scheduledId: 'sm-1' })
-    // Edit takes it back from there, into this composer still set for its time.
-    await chat.act(async () => inTray('Edit').click())
+    // A press on its words takes it back from there, into this composer still set for its time.
+    await chat.act(async () => inTray('Start the migration.').click())
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(chat.far['conversation.cancelScheduled']).toHaveBeenCalledTimes(2)
     expect(chat.draft()).toBe('Start the migration.')

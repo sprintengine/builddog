@@ -265,7 +265,6 @@ export default [
     message: '!permission to say hello',
     show: async (ui) => {
       await ui.waitFor(ui.button('Allow once'))
-      await ui.waitFor(ui.page.getByText('5s', { exact: true }))
     },
   }),
   ownChat({
@@ -273,7 +272,6 @@ export default [
     message: '!question',
     show: async (ui) => {
       await ui.waitFor(ui.page.getByText('Tree nodes only'))
-      await ui.waitFor(ui.page.getByText('5s', { exact: true }))
     },
   }),
   ownChat({

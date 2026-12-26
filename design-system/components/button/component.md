@@ -122,7 +122,11 @@ capsule of the same height when the action is a word ("Schedule", "Save").
 Its fill, highlight and press are the primary's own; only the corner moves.
 The shipped primitive is `SendButton` beside `PrimaryButton` in `ui/Buttons`,
 which swaps the size step's radius out rather than adding a second
-`rounded-*` utility. It is a primitive of its own rather than a prop on the
+`rounded-*` utility. While a turn runs the disc is Stop, in the same place:
+`fill="ink"` fills it with `text.strong` and draws the square in the app ground,
+so the act that halts is never mistaken for the one that sends. Its tooltip
+names Esc, and it says "Stopping…" until the agent has stopped. It is a
+primitive of its own rather than a prop on the
 primary, because the primary's props are the module SDK's contract.
 
 Every other button keeps `radius.control`: a pill-shaped button anywhere else

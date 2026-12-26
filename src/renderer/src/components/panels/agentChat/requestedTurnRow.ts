@@ -43,9 +43,11 @@ export function withRequestedTurn(
    * time counting.
    */
   waitingOn: string | null = null,
+  /** The agent has asked the person something and waits for the answer: it is not thinking. */
+  asking = false,
 ): ConversationTimelineRow[] {
   const last = rows.at(-1)
-  if (requestedAt === null || !last) return rows as ConversationTimelineRow[]
+  if (requestedAt === null || !last || asking) return rows as ConversationTimelineRow[]
   const cached = cache.current
   if (last.kind === 'user' && sending && waitingOn !== null) {
     const row = {

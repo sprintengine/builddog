@@ -2802,11 +2802,13 @@ test('a context window past 90% says so in the composer tray until it is put awa
   })
   try {
     const tray = () => chat.host.querySelector<HTMLElement>('[data-composer-tray]')
-    expect(tray()?.textContent).toContain('Context 92% full · 184k of 200k tokens')
+    expect(tray()?.textContent).toContain(
+      'This chat is 92% full. The agent may soon lose track of what came first. Start a new chat',
+    )
     // A model provider runs no /compact, so none is offered.
     expect(chat.button('Compact')).toBeUndefined()
     await chat.act(async () => chat.button('Not now')!.click())
-    expect(tray()?.textContent ?? '').not.toContain('Context 92% full')
+    expect(tray()?.textContent ?? '').not.toContain('This chat is 92% full')
   } finally {
     await chat.unmount()
   }
@@ -3045,7 +3047,7 @@ test('a view opened on a chat already waiting on a request answers it, and Stop 
   try {
     await settleStudio(chat.act)
     const allow = Array.from(chat.host.querySelectorAll('button')).find(
-      (button) => button.getAttribute('aria-label') === 'Allow once',
+      (button) => button.textContent?.trim() === 'Allow once',
     )
     expect(allow, 'the request card is up').toBeDefined()
     await chat.act(async () => allow!.click())
@@ -3560,7 +3562,7 @@ test('the "+" schedules the next message: Enter hands it to the chat\'s Studio f
     const tray = chat.host.querySelector<HTMLElement>('[role="group"][aria-label="Scheduled message"]')
     expect(tray?.textContent).toContain('Sends ')
     expect(tray?.textContent).toContain('Carry on with the migration.')
-    const edit = Array.from(tray!.querySelectorAll('button')).find((item) => item.textContent?.trim() === 'Edit')
+    const edit = tray!.querySelector<HTMLButtonElement>('button[aria-label^="Edit: "]')
     await chat.act(async () => edit!.click())
     await settleStudio(chat.act)
     expect(studio.commands[1]).toEqual({ kind: 'cancelScheduled', scheduledId: 'sm-1' })

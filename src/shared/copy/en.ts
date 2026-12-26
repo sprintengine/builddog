@@ -7100,6 +7100,9 @@ export const en = {
         paste: 'Paste',
         selectAll: 'Select all',
         enter: 'Enter',
+        stopResponding: 'Stop responding',
+        stopEsc: 'Stop (Esc)',
+        stopping: 'Stopping…',
       },
       // src/renderer/src/components/panels/agentChat/ComposerDropOverlay.tsx
       composerDropOverlay: {
@@ -7232,7 +7235,7 @@ export const en = {
         conversationReplayed: (title: unknown) => `${title} conversation, replayed`,
         showEarlierMessages: 'Show earlier messages',
         endOfTheConversation: 'End of the conversation',
-        fromTheStart: 'From the start',
+        replayAgain: 'Replay again',
         replay: (title: unknown) => `Replay · ${title}`,
       },
       // src/renderer/src/components/panels/agentChat/conversationVisual.tsx
@@ -7870,7 +7873,10 @@ export const en = {
         folder: (path: unknown) => `Folder: ${path}`,
         attachedFiles: 'Attached files',
         copyReply: 'Copy reply',
-        interrupted: 'Interrupted',
+        stopped: 'Stopped',
+        cutOff: 'Cut off',
+        continueTurn: 'Continue',
+        continueHint: 'Ask the agent to carry on from here',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
         linesAddedRemoved: (added: number, removed: number) =>
           `${added} ${added === 1 ? 'line' : 'lines'} added, ${removed} removed`,
@@ -8290,8 +8296,6 @@ export const en = {
       retry: 'Retry',
       message: (label: unknown) => `Message ${label}`,
       schedule: 'Schedule',
-      stopping: 'Stopping',
-      stopResponding: 'Stop responding',
       subagentGone: 'This subagent is no longer available.',
       couldNotRestoreAttachments: (left: unknown, machineName: unknown) =>
         `Couldn't restore ${left} from ${machineName}. Attach them again to send.`,

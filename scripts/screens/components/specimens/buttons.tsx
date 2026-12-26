@@ -98,6 +98,11 @@ export const specimens: Specimen[] = [
           <SendGlyph className="icon-sm" />
         </SendButton>
       )),
+      stop: () => (
+        <SendButton fill="ink" aria-label="Stop">
+          <span className="size-2.5 rounded-xs bg-current" aria-hidden="true" />
+        </SendButton>
+      ),
       disabled: () => (
         <SendButton aria-label="Send" disabled>
           <SendGlyph className="icon-sm" />

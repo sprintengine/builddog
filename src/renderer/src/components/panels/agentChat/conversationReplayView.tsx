@@ -4,7 +4,6 @@ import type { ConversationEvent } from '../../../../../shared/conversation-runti
 import { CloseIconButton, IconButton, OutlineButton } from '../../ui/Buttons'
 import { EmptyState } from '../../ui/EmptyState'
 import { InlineNotice } from '../../ui/InlineNotice'
-import { KbdChord } from '../../ui/KbdChord'
 import { Pager } from '../../ui/Pager'
 import { SegmentedControl } from '../../ui/SegmentedControl'
 import { Switch } from '../../ui/Switch'
@@ -87,7 +86,7 @@ export function ConversationReplayView({
         }
       }}
       // design-tokens-allow: a focus target the replay takes itself (tabIndex -1), never a tab stop; a ring round the whole pane would mark nothing
-      className="absolute inset-0 z-[var(--z-float)] flex flex-col bg-[color:var(--agent-surface)] focus:outline-none"
+      className="absolute inset-0 z-[var(--z-float)] flex flex-col pt-[var(--band-clearance,0px)] bg-[color:var(--agent-surface)] focus:outline-none"
     >
       {source.status === 'ready' ? (
         <ReplayPlayer events={source.events} title={title} assistantName={assistantName} cli={cli} onLeave={onLeave} />
@@ -397,7 +396,17 @@ function ReplayPlayer({
         </div>
       </SubagentTypesProvider>
 
-      {atEnd ? <ReplayEnd /> : null}
+      {atEnd ? (
+        <ReplayEnd
+          onReplay={() => {
+            act({ type: 'restart' })
+            act({ type: 'toggle' })
+            // The buttons go with the end, and the keys stay the player's.
+            playerRef.current?.focus({ preventScroll: true })
+          }}
+          onLeave={onLeave}
+        />
+      ) : null}
     </div>
   )
 }
@@ -448,6 +457,9 @@ const ReplayRow = memo(function ReplayRow({
   )
 })
 
+/** The air between the replay's band and the message that it stops at. */
+const MESSAGE_AIR_PX = 16
+
 /**
  * Keep the replay in view: the newest message at the top of the view, then the
  * end of its reply as it grows past the bottom — until the person scrolls
@@ -474,7 +486,7 @@ function useReplayFollow(rows: readonly { id: string; kind: string }[]) {
     anchorSeenRef.current = anchorId
     if (movedOn) followingRef.current = true
     if (!scroller || !end || !followingRef.current) return
-    const wanted = Math.max(anchorRef.current?.offsetTop ?? 0, end.offsetTop - scroller.clientHeight)
+    const wanted = Math.max((anchorRef.current?.offsetTop ?? 0) - MESSAGE_AIR_PX, end.offsetTop - scroller.clientHeight)
     // Where the scroll will actually stop, so the replay knows it has arrived.
     const top = Math.max(0, Math.min(wanted, scroller.scrollHeight - scroller.clientHeight))
     const distance = Math.abs(scroller.scrollTop - top)
@@ -516,20 +528,22 @@ function useReplayFollow(rows: readonly { id: string; kind: string }[]) {
 }
 
 /**
- * Where the composer was, once the replay has ended: the end said in words,
- * and Home, the one way back to the start that no button offers. Space, the
- * arrows and Esc have the band's buttons and tooltips.
+ * Where the composer was, once the replay has ended: the end said in words, and
+ * the two ways on. Home goes back to the start as well, without playing.
  */
-function ReplayEnd() {
+function ReplayEnd({ onReplay, onLeave }: { onReplay: () => void; onLeave: () => void }) {
   return (
-    <div className="chat-column-gutter flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 pb-4 pt-2 text-meta text-[color:var(--text-muted)]">
+    <div className="quiet-enter chat-column-gutter flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-2 pb-4 pt-2 text-meta text-[color:var(--text-muted)]">
       <span className="text-[color:var(--text-default)]">
         {copy.panels.agentChat.conversationReplayView.endOfTheConversation}
       </span>
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        {/* not-copy: A key cap's legend, drawn as the keyboard prints it and as the app's other key caps draw it. */}
-        <KbdChord keys={['Home']} />
-        {copy.panels.agentChat.conversationReplayView.fromTheStart}
+      <span className="inline-flex items-center gap-2">
+        <GhostButton size="sm" onClick={onLeave}>
+          {copy.panels.agentChat.conversationReplayView.leaveReplay}
+        </GhostButton>
+        <OutlineButton size="sm" onClick={onReplay}>
+          {copy.panels.agentChat.conversationReplayView.replayAgain}
+        </OutlineButton>
       </span>
     </div>
   )
