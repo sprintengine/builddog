@@ -17,6 +17,7 @@ import { logPerfEvent } from '../../utils/perfDiagnostics'
 import { recordReplayProfile } from '../../utils/diagnostics/replayProfileStore'
 import { createTerminalFitScheduler } from '../../utils/terminalFitScheduler'
 import { onTerminalFocusRequest } from '../../utils/terminalFocusRequest'
+import { terminalExitLine } from '../../utils/terminalExitLine'
 import { createTerminalDiagnostics } from '../../utils/terminalDiagnostics'
 import { createStudioTerminal, type StudioTerminal, type TerminalSurface } from '../../utils/createStudioTerminal'
 import { useTerminalFind } from '../../hooks/useTerminalFind'
@@ -656,7 +657,7 @@ function TerminalViewOnThisComputer({
       // a genuine startup error surfaces ahead of the exit banner — under the
       // frozen view, which stays.
       replayGate.releaseResumeHoldForExit()
-      term.write(`\r\n\x1b[31m${appCopy.panels.terminalView.terminalExitedBanner(code)}\x1b[0m\r\n`)
+      term.write(terminalExitLine(code, appCopy.panels.terminalView.terminalExitedBanner(code)))
       const currentSessionId = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)?.agents[
         agentId
       ]?.cliSessionId

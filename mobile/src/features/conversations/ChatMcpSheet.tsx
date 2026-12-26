@@ -320,6 +320,7 @@ function ServerDetail({
   return (
     <View style={styles.detail}>
       {plugin ? <Text style={styles.meta}>{words.fromPlugin(plugin)}</Text> : null}
+      {server.error ? <Text style={styles.said}>{server.error}</Text> : null}
       {pluginSkills.length > 0 ? (
         <View style={styles.section}>
           <View style={styles.chips}>

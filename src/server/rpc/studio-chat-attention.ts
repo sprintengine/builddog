@@ -1,5 +1,5 @@
 import type { StudioChatAttention } from '../../../packages/studio-protocol/src/public'
-import type { ConversationEvent } from '../../shared/conversation-runtime'
+import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { createConversationAttentionListener } from '../../main/conversation-attention'
 
 // Every chat's phase as it moves, served as `conversation.attention`. The
@@ -32,6 +32,8 @@ export function listedChatTitle(workspaces: readonly ListedWorkspace[], workspac
 export type ChatAttentionFeedDeps = {
   /** Every event of every chat on this server, payloads included. */
   onEvent(listener: (event: ConversationEvent) => void): () => void
+  /** The session an event is of, as it stands now. */
+  sessionOf(event: ConversationEvent): ConversationSessionSummary | undefined
   /** The chat's title (`listedChatTitle`). */
   titleOf(workspaceId: string): string | null
 }
@@ -42,8 +44,9 @@ export function createChatAttentionFeed(
 ): (listener: (attention: StudioChatAttention) => void) => () => void {
   const listeners = new Set<(attention: StudioChatAttention) => void>()
   let stop: (() => void) | null = null
-  const adapter = () =>
-    createConversationAttentionListener({
+  const start = (): (() => void) => {
+    const adapter = createConversationAttentionListener({
+      sessionOf: deps.sessionOf,
       onAgentPhase: (event) => {
         if (!event.workspaceId) return
         const attention: StudioChatAttention = {
@@ -55,15 +58,22 @@ export function createChatAttentionFeed(
           event: event.event,
           turnEnd: event.turnEnd,
           turnFailure: event.turnFailure,
+          ...(event.backgroundWork ? { backgroundWork: true } : {}),
           ts: event.ts,
           title: deps.titleOf(event.workspaceId),
         }
         for (const listener of [...listeners]) listener(attention)
       },
     })
+    const unsubscribe = deps.onEvent(adapter)
+    return () => {
+      unsubscribe()
+      adapter.dispose()
+    }
+  }
   return (listener) => {
     listeners.add(listener)
-    stop ??= deps.onEvent(adapter())
+    stop ??= start()
     return () => {
       listeners.delete(listener)
       if (listeners.size > 0 || !stop) return

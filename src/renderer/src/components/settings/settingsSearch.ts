@@ -99,6 +99,11 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
     label: words.agentNotificationsSetting.notifyWhenAChatFinishes,
     terms: 'notifications alerts sound',
   },
+  {
+    tab: 'chats',
+    label: words.agentNotificationsSetting.finishedTurns,
+    terms: 'notifications alerts done quiet only needs me',
+  },
   { tab: 'chats', label: words.settingsPanel.chatPills, terms: 'composer pills message box' },
   { tab: 'chats', label: words.settingsPanel.showSubscriptionUsageLimits, terms: 'quota plan' },
   { tab: 'chats', label: words.settingsPanel.openFilesIn, terms: 'editor window tab' },

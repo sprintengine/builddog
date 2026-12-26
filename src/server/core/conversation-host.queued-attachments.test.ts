@@ -67,7 +67,7 @@ async function fixture() {
   const upload = async (index: number) => {
     const picture = join(dataDir, 'staging', `picture-${index}`)
     await mkdir(dirname(picture), { recursive: true })
-    await writeFile(picture, 'png-bytes')
+    await writeFile(picture, PICTURE)
     const file = join(dataDir, TAILNET_UPLOADS_DIRNAME, 'device', `upload-${index}`, 'notes.txt')
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, 'the notes')
@@ -114,6 +114,9 @@ async function fixture() {
   }
 }
 
+// Named `.png` by the device, and a GIF by its contents: it goes as what it is.
+const PICTURE = 'GIF89abcd'
+
 test('a queued message is held whole, says what it carries, and goes with all of it', async () => {
   const f = await fixture()
   try {
@@ -154,7 +157,8 @@ test('a queued message is held whole, says what it carries, and goes with all of
     assert.equal(sent.message, 'Look at these.')
     assert.equal(sent.attachments?.length, 1)
     assert.equal(sent.attachments?.[0]?.name, 'screenshot.png')
-    assert.equal(sent.attachments?.[0]?.dataBase64, Buffer.from('png-bytes').toString('base64'))
+    assert.equal(sent.attachments?.[0]?.mediaType, 'image/gif')
+    assert.equal(sent.attachments?.[0]?.dataBase64, Buffer.from(PICTURE).toString('base64'))
     assert.deepEqual(sent.files, [{ path: file }])
     assert.deepEqual(
       sent.skills?.map((skill) => skill.id),

@@ -1102,6 +1102,7 @@ test('every chat’s phase is pushed as the server works it out, and the adapter
       events.add(listener)
       return () => events.delete(listener)
     },
+    sessionOf: () => undefined,
     titleOf: () => 'Fix the parser',
   })
   const { server } = await served({ chat })

@@ -86,6 +86,16 @@ test('a chat that no longer reads as the action left it is skipped', () => {
   expect(restored).toEqual(['b'])
 })
 
+test('a chat deleted since is not counted when another joins its group', () => {
+  let there = true
+  recordUndoable('settle', { chat: 'a', restore: () => {}, stillAsLeft: () => there })
+  there = false
+  recordUndoable('settle', { chat: 'b', restore: () => {}, stillAsLeft: () => true })
+  expect(titles()).toEqual(['Settled 1 chat'])
+  recordUndoable('settle', { chat: 'c', restore: () => {}, stillAsLeft: () => true })
+  expect(titles()).toEqual(['Settled 2 chats'])
+})
+
 test('a group whose toast has gone can no longer be undone', () => {
   const restored: string[] = []
   recordUndoable('settle', { chat: 'a', restore: () => restored.push('a') })

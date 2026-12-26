@@ -1,4 +1,5 @@
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import { errorMessage } from '../../shared/errors'
 import { agentPolicyRefusal, withPolicyAgentEnv } from '../agent-policy'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { answerMcpElicitation, type McpElicitation } from './mcp-elicitation'
@@ -267,6 +268,10 @@ type Session = {
   children: Map<string, Child>
   // MCP servers already reported as failing to start, by name.
   failedServers: Set<string>
+  // The MCP servers handed to the app-server, and those left out of it because
+  // the person's `config.toml` has one of another kind under the same name.
+  handedServerIds: string[]
+  leftOutServerIds: Set<string>
   // The preset moved to `none` from an override the thread keeps; the
   // app-server is restarted before the next turn so the thread resumes
   // without it. Set while a turn was running, when it could not be then. Set
@@ -1529,9 +1534,26 @@ export function createCodexConversationProvider(
       case 'guardianWarning':
         note(state, text(params.message))
         return
+      // A hook of the person's that ended the turn. Codex completes such a turn
+      // as any other, with less of an answer or none, and only this says why. A
+      // hook that blocks a tool or a finish leaves the turn running.
+      case 'hook/completed': {
+        const run = record(params.run)
+        if (run.status !== 'stopped' && !(run.status === 'blocked' && run.eventName === 'userPromptSubmit')) return
+        const entries = Array.isArray(run.entries) ? run.entries.map(record) : []
+        const reason = entries
+          .filter((entry) => entry.kind === 'stop' || entry.kind === 'feedback')
+          .map((entry) => text(entry.text).trim())
+          .filter(Boolean)
+          .join(' ')
+        note(state, copy.main.providers.codexConversationProvider.aHookStoppedThisTurn(reason))
+        return
+      }
       case 'configWarning':
       case 'deprecationNotice': {
         const details = text(params.details)
+        // Two servers under one name: Codex is started again without BuildDog's, which says so.
+        if (method === 'configWarning' && clashingMcpServer(details, state.handedServerIds)) return
         if (method === 'configWarning' && details) state.configWarning = details
         note(state, `${text(params.summary)}${details ? ` ${details}` : ''}`)
         return
@@ -1563,7 +1585,17 @@ export function createCodexConversationProvider(
           publishMcpServerStatus({
             cli: 'codex',
             cwd: state.input.workspaceRoot,
-            servers: [{ id: name, status, ...(status === 'failed' && error ? { error } : {}) }],
+            servers: [
+              {
+                id: name,
+                status,
+                ...(status === 'failed' && error
+                  ? { error }
+                  : leftOutNote(state, name)
+                    ? { error: leftOutNote(state, name) }
+                    : {}),
+              },
+            ],
           })
         if (params.status !== 'failed' || !name || state.failedServers.has(name)) return
         state.failedServers.add(name)
@@ -1786,6 +1818,10 @@ export function createCodexConversationProvider(
   async function mentionedSkills(state: Session, message: string) {
     return message.includes('$') ? codexSkillInputs(message, await listedSkillsSoon(state)) : []
   }
+  /** What the list says of a server whose namesake, added in BuildDog, this app-server was started without. */
+  function leftOutNote(state: Session, id: string): string {
+    return state.leftOutServerIds.has(id) ? copy.main.providers.codexConversationProvider.mcpServerLeftOut(id) : ''
+  }
   // Codex's own account of each MCP server: whether it connected, whether it
   // waits for a sign-in, and the tools it brought. Published for the composer
   // beside the startup states its notifications carry.
@@ -1807,7 +1843,7 @@ export function createCodexConversationProvider(
         const id = text(server.name)
         const status = codexServerStatus(text(server.runtimeStatus), text(server.authStatus))
         if (!id || !status) return []
-        const error = text(server.toolsError)
+        const error = text(server.toolsError) || leftOutNote(state, id)
         const tools = record(server.tools)
         const plugin = text(server.pluginId)
         return [
@@ -1839,7 +1875,9 @@ export function createCodexConversationProvider(
   async function ensureConnected(state: Session) {
     if (state.transport) return
     if (state.starting) return state.starting
-    state.starting = (async () => {
+    // Tried again on each start: the person may have renamed one since.
+    state.leftOutServerIds.clear()
+    const start = async (): Promise<void> => {
       const command = await (options.resolveExecutable ?? resolveExecutable)(state.input)
       // The managed policy's variables go last, over the person's own (agent-policy.ts).
       const env = withPolicyAgentEnv('codex', await (options.buildEnv ?? buildEnv)(state.input))
@@ -1872,7 +1910,8 @@ export function createCodexConversationProvider(
             )
           : null,
         [...(state.input.mcpServers ?? []), ...extensionServers],
-      )
+      ).filter((server) => !state.leftOutServerIds.has(server.id))
+      state.handedServerIds = mcpServers.map((server) => server.id)
       // The gateway and the session's own MCP servers, as config overrides
       // on top of the person's own `config.toml`, for this process only.
       // The gateway's override is merged into an entry a terminal launch
@@ -2023,6 +2062,15 @@ export function createCodexConversationProvider(
         state.transport = null
         state.spawnedAt = null
         transport.close()
+        // Codex merges a server handed to it into the one of the same name in the
+        // person's `config.toml`, and reads no configuration at all when one is a
+        // command and the other an address. The person's own stays.
+        const clash = clashingMcpServer(errorMessage(error), state.handedServerIds)
+        if (clash) {
+          state.leftOutServerIds.add(clash)
+          note(state, leftOutNote(state, clash))
+          return start()
+        }
         if (error instanceof CodexSpawnError) forgetExecutable('codex')
         // A start Codex never answered says what to try, on which machine,
         // and names an oversized log database when that is the likely cause.
@@ -2043,7 +2091,8 @@ export function createCodexConversationProvider(
           })
         throw error
       }
-    })().finally(() => {
+    }
+    state.starting = start().finally(() => {
       state.starting = undefined
     })
     return state.starting
@@ -2139,6 +2188,8 @@ export function createCodexConversationProvider(
         spawnedAt: null,
         children: new Map(),
         failedServers: new Set(),
+        handedServerIds: [],
+        leftOutServerIds: new Set(),
         neverAsks: false,
         lastTurnId: null,
         lastNativeId: null,
@@ -2887,6 +2938,18 @@ const CODEX_MCP_STATUS: Readonly<Record<string, AgentMcpServerStatus>> = {
   starting: 'pending',
   ready: 'connected',
   failed: 'failed',
+}
+
+/**
+ * The server handed to Codex that it could not put together with one of
+ * another kind under the same name, from its words for it (codex-cli 0.179.0:
+ * "url is not supported for stdio\nin `mcp_servers.notes`"); null for any other
+ * failure, and for a server that is only the person's own.
+ */
+export function clashingMcpServer(message: string, handed: readonly string[]): string | null {
+  const id = / is not supported for (?:stdio|streamable_http)\s+in `mcp_servers\.([^`]+)`/.exec(message)?.[1]
+  if (!id) return null
+  return handed.find((server) => id === server || id.replace(/^"|"$/g, '') === server) ?? null
 }
 
 /**

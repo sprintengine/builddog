@@ -580,6 +580,9 @@ export type ElectronApi = {
   /** Banners for a chat that finished or waits on the person (Settings → General); null where main has none. */
   getAgentNotifications: () => Promise<AgentNotificationMode | null>
   setAgentNotifications: (mode: AgentNotificationMode) => Promise<AgentNotificationMode | null>
+  /** Whether a finished turn raises a banner too, or only a chat that waits on the person or failed; null where main has none. */
+  getFinishedTurnNotifications: () => Promise<boolean | null>
+  setFinishedTurnNotifications: (enabled: boolean) => Promise<boolean | null>
   // "Keep the computer awake while agents work", which main owns: it takes and
   // releases the power-save blocker as agents start and stop. Null from a
   // client whose machine is not this one to keep awake (a browser tab).

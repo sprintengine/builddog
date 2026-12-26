@@ -111,6 +111,10 @@ export function diffMetricsSamples(baseline: MetricsSample, current: MetricsSamp
   }
 }
 
+// The page samples every second or so, and a few megabytes between two samples
+// reads as gigabytes an hour. No rate is given until the samples span this long.
+const GROWTH_MIN_SPAN_MS = 30_000
+
 // Slope over the window as bytes/min — a sustained positive RSS/heap slope under
 // steady workload is the leak signal. First-vs-last keeps it cheap and obvious.
 export function computeGrowthRates(
@@ -125,10 +129,11 @@ export function computeGrowthRates(
   }
   const first = scoped[0]
   const last = scoped[scoped.length - 1]
-  const elapsedMin = (last.sampledAt - first.sampledAt) / 60_000
-  if (elapsedMin <= 0) {
+  const elapsedMs = last.sampledAt - first.sampledAt
+  if (elapsedMs < GROWTH_MIN_SPAN_MS) {
     return { windowMs, sampleCount: scoped.length, rssBytesPerMin: null, heapBytesPerMin: null }
   }
+  const elapsedMin = elapsedMs / 60_000
   const rssBytesPerMin = Math.round((last.totalRssBytes - first.totalRssBytes) / elapsedMin)
   const heapBytesPerMin =
     last.rendererHeapUsedBytes !== null && first.rendererHeapUsedBytes !== null

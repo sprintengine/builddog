@@ -1,3 +1,4 @@
+import { withoutAppImageEnv } from './inherited-session-env'
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { delimiter, isAbsolute, join, resolve } from 'node:path'
@@ -328,7 +329,8 @@ export function createLoginShellPathResolver(deps: {
   async function ask(env: NodeJS.ProcessEnv): Promise<{ path: string; env: Record<string, string> } | null> {
     for (const descriptor of loginShellPathDescriptors(deps.shell())) {
       try {
-        const outcome = await deps.run(descriptor, env)
+        // The shell keeps the PATH that it is given, and an AppImage's mount is on this process's.
+        const outcome = await deps.run(descriptor, withoutAppImageEnv(env))
         if (outcome.timedOut) continue
         const path = parseLoginShellPath(outcome.stdout)
         if (path) return { path, env: parseLoginShellEnv(outcome.stdout) }

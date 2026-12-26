@@ -130,6 +130,8 @@ const browserEmptyStates = {
   setAgentBrowserTools: async () => null,
   getAgentNotifications: async () => null,
   setAgentNotifications: async () => null,
+  getFinishedTurnNotifications: async () => null,
+  setFinishedTurnNotifications: async () => null,
   // Nor a machine of its own to keep awake: the desktop's agents are the desktop's.
   getKeepAwake: async () => null,
   setKeepAwake: async () => null,

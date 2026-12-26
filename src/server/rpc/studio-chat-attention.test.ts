@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { StudioChatAttention } from '../../../packages/studio-protocol/src/public'
-import type { ConversationEvent, ConversationEventType } from '../../shared/conversation-runtime'
+import type {
+  ConversationEvent,
+  ConversationEventType,
+  ConversationSessionSummary,
+} from '../../shared/conversation-runtime'
 import { createChatAttentionFeed, listedChatTitle } from './studio-chat-attention'
 
 // A server works out its chats' phases from their whole events, for the
@@ -10,11 +14,13 @@ import { createChatAttentionFeed, listedChatTitle } from './studio-chat-attentio
 
 function harness(titles: Record<string, string | null> = { 'ws-1': 'Fix the parser' }) {
   const listeners = new Set<(event: ConversationEvent) => void>()
+  const session: Partial<ConversationSessionSummary> = { status: 'ready' }
   const feed = createChatAttentionFeed({
     onEvent: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
+    sessionOf: () => session as ConversationSessionSummary,
     titleOf: (workspaceId) => titles[workspaceId] ?? null,
   })
   let seq = 0
@@ -33,7 +39,7 @@ function harness(titles: Record<string, string | null> = { 'ws-1': 'Fix the pars
         createdAt: seq,
       } satisfies ConversationEvent)
   }
-  return { feed, send, listening: () => listeners.size }
+  return { feed, send, session, listening: () => listeners.size }
 }
 
 test('a turn that ends and a question asked are each one move, with the chat’s title', () => {
@@ -48,9 +54,9 @@ test('a turn that ends and a question asked are each one move, with the chat’s
     heard.map(({ phase, previousPhase, turnEnd, title }) => ({ phase, previousPhase, turnEnd, title })),
     [
       { phase: 'thinking', previousPhase: 'idle', turnEnd: false, title: 'Fix the parser' },
-      { phase: 'awaiting_input', previousPhase: 'idle', turnEnd: false, title: 'Fix the parser' },
+      { phase: 'awaiting_input', previousPhase: 'thinking', turnEnd: false, title: 'Fix the parser' },
       { phase: 'thinking', previousPhase: 'awaiting_input', turnEnd: false, title: 'Fix the parser' },
-      { phase: 'idle', previousPhase: 'idle', turnEnd: true, title: 'Fix the parser' },
+      { phase: 'idle', previousPhase: 'thinking', turnEnd: true, title: 'Fix the parser' },
     ],
   )
   assert.deepEqual(
@@ -60,7 +66,7 @@ test('a turn that ends and a question asked are each one move, with the chat’s
       agentId: 'agent-1',
       executionId: 's1',
       phase: 'idle',
-      previousPhase: 'idle',
+      previousPhase: 'thinking',
       event: 'turn_completed',
       turnEnd: true,
       turnFailure: false,
@@ -80,6 +86,22 @@ test('what the payload says is heard: a rule’s answer, a steered turn and a st
   assert.deepEqual(
     heard.map(({ phase, turnEnd, turnFailure }) => ({ phase, turnEnd, turnFailure })),
     [{ phase: 'idle', turnEnd: false, turnFailure: true }],
+  )
+})
+
+test('a turn that ends over background agents says that they still work, and not that the chat is done', () => {
+  const h = harness()
+  const heard: StudioChatAttention[] = []
+  h.feed((attention) => heard.push(attention))
+  h.send('turn_started')
+  h.session.backgroundAgents = 2
+  h.send('turn_completed')
+  assert.deepEqual(
+    heard.map(({ phase, turnEnd, backgroundWork }) => ({ phase, turnEnd, backgroundWork })),
+    [
+      { phase: 'thinking', turnEnd: false, backgroundWork: undefined },
+      { phase: 'idle', turnEnd: false, backgroundWork: true },
+    ],
   )
 })
 

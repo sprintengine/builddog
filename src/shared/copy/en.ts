@@ -2943,6 +2943,10 @@ export const en = {
         codexStoppedAtTheGoals: 'Codex stopped because the goal used up its token budget.',
         use: (app: unknown) => `Use ${app}`,
         codexHitAnErrorAnd: (message: unknown) => `Codex hit an error and is retrying: ${message}`,
+        aHookStoppedThisTurn: (reason: string) =>
+          `One of your Codex hooks stopped this turn${reason ? `: ${reason}` : '.'}`,
+        mcpServerLeftOut: (name: string) =>
+          `Your Codex settings already have an MCP server named “${name}”, of another kind. Codex uses that one, and the one you added in BuildDog is left out. Rename one of them to use both.`,
         codexsMCPServerDidNot: (name: unknown, error: string) =>
           `Codex's MCP server “${name}” did not start${error ? `: ${error}` : '.'}`,
       },
@@ -11409,6 +11413,8 @@ export const en = {
       banner: 'Banner',
       bannerAndSound: 'Banner and sound',
       notifyWhenAChatFinishes: 'Notify when a chat finishes or needs you',
+      finishedTurns: 'Notify about finished turns',
+      finishedTurnsHelp: 'Off: you hear from a chat only when it needs you or stops with an error.',
     },
     // src/renderer/src/components/settings/AppThemePicker.tsx
     appThemePicker: {
@@ -12464,6 +12470,16 @@ export const en = {
       studioServer: 'BuildDog server',
       openLog: 'Open log',
       restartServer: 'Restart server',
+      restartTitle: 'Restart the server?',
+      unnamedChat: 'An unnamed chat',
+      chatsStopAndCarryOn: (count: number, list: string) =>
+        count === 1
+          ? `${list} is still working. It stops now and carries on after the restart.`
+          : `${list} are still working. They stop now and carry on after the restart.`,
+      terminalsStop: (count: number, list: string) =>
+        count === 1
+          ? `${list} is working in a terminal. It stops, and won’t carry on by itself.`
+          : `${list} are working in terminals. They stop, and won’t carry on by themselves.`,
       retry: 'Retry',
       starting: 'Starting',
       running: 'Running',

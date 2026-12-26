@@ -562,6 +562,7 @@ function ServerDetail({
               </div>
             </section>
           ) : null}
+          {server.error ? <p className="break-words text-meta text-[color:var(--text-muted)]">{server.error}</p> : null}
           <ToolsSection known={known} tools={tools} query={query} reported={reported} />
         </>
       ) : (

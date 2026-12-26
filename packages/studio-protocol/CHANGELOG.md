@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (a chat whose background agents outlast its turn)
+
+- `StudioChatAttention.backgroundWork`: the chat still has background agents,
+  or a monitor that will wake it, at work. Its turn's end (`turnEnd`) is pushed
+  once they are done. A chat that still works is pushed again every few minutes.
+
 ### Added (keep worktrees that have ignored files)
 
 - `WorktreePoolSettings.keepIgnoredFiles`: a pool worktree with ignored files

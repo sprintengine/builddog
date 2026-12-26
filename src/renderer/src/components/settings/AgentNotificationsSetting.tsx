@@ -1,6 +1,6 @@
 import type { AgentNotificationMode } from '../../../../shared/agent-notifications'
 import { SegmentedControl } from '../ui'
-import { useMainOwnedSetting } from './MainOwnedSettingToggle'
+import { MainOwnedSettingToggle, useMainOwnedSetting } from './MainOwnedSettingToggle'
 import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
@@ -23,13 +23,24 @@ export function AgentNotificationsSetting() {
   )
   if (!mode) return null
   return (
-    <SettingsRow label={copy.settings.agentNotificationsSetting.notifyWhenAChatFinishes}>
-      <SegmentedControl<AgentNotificationMode>
-        ariaLabel={copy.settings.agentNotificationsSetting.notifyWhenAChatFinishes}
-        items={ITEMS}
-        value={mode}
-        onChange={change}
-      />
-    </SettingsRow>
+    <>
+      <SettingsRow label={copy.settings.agentNotificationsSetting.notifyWhenAChatFinishes}>
+        <SegmentedControl<AgentNotificationMode>
+          ariaLabel={copy.settings.agentNotificationsSetting.notifyWhenAChatFinishes}
+          items={ITEMS}
+          value={mode}
+          onChange={change}
+        />
+      </SettingsRow>
+      {/* With no banners at all there is nothing for it to leave out. */}
+      {mode === 'off' ? null : (
+        <MainOwnedSettingToggle
+          label={copy.settings.agentNotificationsSetting.finishedTurns}
+          description={copy.settings.agentNotificationsSetting.finishedTurnsHelp}
+          read={window.api?.getFinishedTurnNotifications}
+          write={(enabled) => window.api.setFinishedTurnNotifications(enabled)}
+        />
+      )}
+    </>
   )
 }

@@ -64,7 +64,7 @@ import { hostRegistry } from './hosts/host-registry'
 import { createStudioAgentServices } from '../server/core/studio-agent-services'
 import { createBackgroundModeStore } from './background-mode-store'
 import { createQuitConfirmationStore } from './quit-confirmation-store'
-import { createAgentNotificationsStore } from './agent-notifications-store'
+import { createAgentNotificationsStore, createFinishedTurnNotificationsStore } from './agent-notifications-store'
 import { readStudioEnvironmentId } from '../server/environment/environment-id'
 import { createAgentBrowserToolsStore } from './agent-browser-tools-store'
 import {
@@ -699,6 +699,7 @@ export function createAppServices(
   // another app (agent-notifications.ts). Main owns the setting: the banners
   // are raised here, with no renderer to ask.
   const agentNotificationsStore = createAgentNotificationsStore(settingsStore)
+  const finishedTurnNotificationsStore = createFinishedTurnNotificationsStore(settingsStore)
   const ownEnvironmentId = readStudioEnvironmentId(app.getPath('userData'), {
     log: (message) => void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' }),
   })
@@ -712,6 +713,7 @@ export function createAppServices(
     // machines or containers comes with that server's environment id.
     environmentId: ownEnvironmentId,
     mode: () => agentNotificationsStore.mode(),
+    finishedTurns: () => finishedTurnNotificationsStore.isEnabled(),
     isAnyWindowFocused: anyWindowFocused,
     chatLabel: (workspaceId) => {
       const title = ownChatTitle(workspaceId)
@@ -732,7 +734,7 @@ export function createAppServices(
     },
     isEnabled: () => keepAwakeStore.isEnabled(),
     // The live word on each terminal agent, by its pty and hook state. A chat
-    // runs in the server: it is held only by its own events (and the stale cap).
+    // runs in a server, which says every few minutes that it still works.
     liveWorking: () => {
       const terminals = shellTerminals.list().filter((session) => session.kind === 'agent')
       return (workspaceId, agentId) => {
@@ -1395,6 +1397,7 @@ export function createAppServices(
     quitConfirmationStore,
     quitConfirmation,
     agentNotificationsStore,
+    finishedTurnNotificationsStore,
     agentNotifier,
     agentBrowserToolsStore,
     browserTabAutoClose,

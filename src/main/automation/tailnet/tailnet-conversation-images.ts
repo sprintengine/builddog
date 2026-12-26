@@ -2,6 +2,11 @@ import { constants } from 'node:fs'
 import { open, realpath, stat, type FileHandle } from 'node:fs/promises'
 
 import { inferConversationToolKind } from '../../../shared/conversation/toolKind'
+import {
+  IMAGE_SNIFF_BYTES,
+  sniffConversationImage,
+  type ConversationImageMediaType,
+} from '../../../shared/conversation-image-type'
 import { MAX_IMAGE_DATA_URL_BYTES } from '../../filesystem-read-limits'
 import { copy } from '../../../shared/copy'
 
@@ -21,34 +26,6 @@ import { copy } from '../../../shared/copy'
  * agent made or read is not being sent to a model.
  */
 export const CONVERSATION_IMAGE_MAX_BYTES = MAX_IMAGE_DATA_URL_BYTES
-
-export type ConversationImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
-
-/** Bytes enough to tell the four formats apart. */
-const SNIFF_BYTES = 12
-
-/**
- * What the first bytes of a file say it is, among the four formats every
- * client of this route can draw. Anything else — an SVG (a document, and a
- * script host), a BMP, a text file wearing `.png` — is not served.
- */
-export function sniffConversationImage(head: Uint8Array): ConversationImageMediaType | null {
-  const ascii = (start: number, end: number) => String.fromCharCode(...head.subarray(start, end))
-  if (
-    head.length >= 8 &&
-    head[0] === 0x89 &&
-    ascii(1, 4) === 'PNG' &&
-    head[4] === 0x0d &&
-    head[5] === 0x0a &&
-    head[6] === 0x1a &&
-    head[7] === 0x0a
-  )
-    return 'image/png'
-  if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg'
-  if (head.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp'
-  if (head.length >= 6 && (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a')) return 'image/gif'
-  return null
-}
 
 // A path a chat previews as a picture (the renderer's `previewsAsImage`). The
 // name only decides whether a read is a picture read at all; the bytes decide
@@ -134,8 +111,8 @@ export async function openConversationImage(
       await file.close()
       return { ok: false, refusal: tooLarge(maxBytes) }
     }
-    const head = Buffer.alloc(SNIFF_BYTES)
-    const { bytesRead } = await file.read(head, 0, SNIFF_BYTES, 0)
+    const head = Buffer.alloc(IMAGE_SNIFF_BYTES)
+    const { bytesRead } = await file.read(head, 0, IMAGE_SNIFF_BYTES, 0)
     const mediaType = sniffConversationImage(head.subarray(0, bytesRead))
     if (!mediaType) {
       await file.close()

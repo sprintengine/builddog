@@ -1019,10 +1019,13 @@ whole events and serves them as `conversation.attention` (`src/server/rpc/studio
 `packages/studio-protocol/src/chat.ts`); the desktop's server follows it on its owner connection to each server
 (`src/server/desktop/machine-chat-attention.ts`) and hands each move to the shell on the channel that its own chats
 take, marked with the environment that holds the chat (`machineChat`), which a banner's click opens it by
-(`src/main/agent-notifications.ts`, `src/main/agent-attention.ts`, `src/main/agent-keep-awake.ts`). Paired desktops
+(`src/main/agent-notifications.ts`, `src/main/agent-attention.ts`, `src/main/agent-keep-awake.ts`). The phases are
+worked out in `src/main/conversation-attention.ts`, on the desktop as on each server: a turn that finishes over
+background agents is announced once they are done, the computer stays awake until then, and a chat that still works
+is said again every few minutes. Paired desktops
 raise their own. Their "always allow" rules are listed and revoked in Settings ▸ Agents under each machine's name
 (`src/renderer/src/components/settings/ConversationApprovalSettings.tsx`, `approvalRuleServers` in
-`src/renderer/src/studio/environmentChatRecords.ts`). Tests: `src/server/rpc/studio-chat-attention.test.ts`,
+`src/renderer/src/studio/environmentChatRecords.ts`). Tests: `src/main/conversation-attention.test.ts`, `src/server/rpc/studio-chat-attention.test.ts`,
 `src/server/desktop/machine-chat-attention.test.ts`, `src/main/agent-notifications.test.ts`,
 `src/main/agent-attention.test.ts`, `src/main/agent-keep-awake.test.ts`,
 `src/renderer/src/components/settings/ConversationApprovalSettings.remote.test.tsx`, and the wsl row's approval in

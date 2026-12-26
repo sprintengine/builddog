@@ -40,6 +40,8 @@ export type AgentNotifierDeps = {
   /** This desktop's environment, whose own chats and terminals the unmarked phases are. */
   environmentId: string
   mode: () => AgentNotificationMode
+  /** Whether a turn that finished says so. A chat that waits on the person or failed says so either way. */
+  finishedTurns: () => boolean
   isAnyWindowFocused: () => boolean
   /** This desktop's chat an event belongs to; null for one the sidebar does not list, which is never announced. */
   chatLabel: (workspaceId: string, agentId: string) => ChatLabel | null
@@ -78,6 +80,7 @@ export function createAgentNotifier(deps: AgentNotifierDeps): AgentNotifier {
     onAgentPhase(event) {
       const mode = deps.mode()
       if (mode === 'off' || !event.workspaceId) return
+      if (event.phase !== 'awaiting_input' && !event.turnFailure && !deps.finishedTurns()) return
       if (deps.isAnyWindowFocused()) return
       const elsewhere = event.machineChat
       const label = elsewhere

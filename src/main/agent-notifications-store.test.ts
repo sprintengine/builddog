@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
-import { createAgentNotificationsStore } from './agent-notifications-store'
+import { createAgentNotificationsStore, createFinishedTurnNotificationsStore } from './agent-notifications-store'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -43,4 +43,12 @@ test('a write of something that is not a mode is ignored', () => {
   store.set('off')
   store.set('loud')
   assert.equal(store.mode(), 'off')
+})
+
+test('finished turns are announced until they are switched off, and the choice is read back', () => {
+  const dir = profile()
+  const store = createFinishedTurnNotificationsStore({ resolveUserDataDir: () => dir })
+  assert.equal(store.isEnabled(), true)
+  store.set(false)
+  assert.equal(createFinishedTurnNotificationsStore({ resolveUserDataDir: () => dir }).isEnabled(), false)
 })

@@ -3,8 +3,12 @@ import { useEffect, useState } from 'react'
 import type { StudioServerInfo, StudioServerStatus } from '../../../../shared/studio-server-status'
 import { useStudioServerStatus } from '../studioServer/useStudioServerStatus'
 import { uptimeWords } from '../studioServer/studioServerWords'
+import { restartQuestionBody } from '../studioServer/restartQuestion'
 import { offersRetry } from '../studioServer/studioServerToast'
-import { GhostButton } from '../ui'
+import { useConversationSessions } from '../../hooks/conversationSessionsStore'
+import { useTerminalSessions } from '../../hooks/useTerminalSessions'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import { GhostButton, useConfirmDialog } from '../ui'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
@@ -21,6 +25,9 @@ const PHASE_WORDS: Record<StudioServerStatus['phase'], string> = {
 
 export function StudioServerSettings() {
   const [status] = useStudioServerStatus()
+  const confirmDialog = useConfirmDialog()
+  const chats = useConversationSessions()
+  const terminals = useTerminalSessions()
   const [info, setInfo] = useState<StudioServerInfo | null>(null)
 
   const running = status?.phase === 'running'
@@ -41,6 +48,21 @@ export function StudioServerSettings() {
       cancelled = true
     }
   }, [running, status?.pid])
+
+  // The restart ends every process the server runs, so it asks first while a
+  // chat works, and names the chats. With none working there is nothing to lose.
+  const restart = async () => {
+    const body = restartQuestionBody(chats, terminals, useWorkspaceStore.getState().workspaces)
+    if (body !== null) {
+      const agreed = await confirmDialog.confirm({
+        title: copy.settings.studioServerSettings.restartTitle,
+        body,
+        confirmLabel: copy.settings.studioServerSettings.restartServer,
+      })
+      if (!agreed) return
+    }
+    await window.api.studioServerRestart()
+  }
 
   if (!status) return null
   return (
@@ -70,7 +92,7 @@ export function StudioServerSettings() {
                 {copy.settings.studioServerSettings.retry}
               </GhostButton>
             ) : (
-              <GhostButton onClick={() => void window.api.studioServerRestart()} disabled={!running}>
+              <GhostButton onClick={() => void restart()} disabled={!running}>
                 {copy.settings.studioServerSettings.restartServer}
               </GhostButton>
             )}

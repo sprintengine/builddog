@@ -12,6 +12,7 @@ import { recordReplayProfile } from '../../utils/diagnostics/replayProfileStore'
 import { createStudioTerminal, type StudioTerminal, type TerminalSurface } from '../../utils/createStudioTerminal'
 import { useTerminalFind } from '../../hooks/useTerminalFind'
 import { isTerminalChromeTarget, TERMINAL_SURFACE_ATTRIBUTE } from '../../utils/keyboard'
+import { terminalExitLine } from '../../utils/terminalExitLine'
 import { createTerminalDiagnostics } from '../../utils/terminalDiagnostics'
 import { createTerminalFileLinkProvider, terminalWslDistro } from '../../utils/terminalFileLinks'
 import { parseTerminalOscCwd } from '../../utils/terminalOscLinks'
@@ -344,7 +345,7 @@ function PlainTerminalPanelOnItsMachine({
     })
 
     const disposeExit = terminals.onTerminalExit(sessionId, (code) => {
-      term.write(`\r\n\x1b[31m${appCopy.panels.plainTerminalPanel.terminalExitedBanner(code)}\x1b[0m\r\n`)
+      term.write(terminalExitLine(code, appCopy.panels.plainTerminalPanel.terminalExitedBanner(code)))
       if (code !== 0 && !reportedTerminalFailure) {
         reportedTerminalFailure = true
         publishDiagnosticSync({

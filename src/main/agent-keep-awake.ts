@@ -25,10 +25,11 @@ import type { TerminalSessionSnapshot } from '../shared/ipc/terminal'
 // stays. A pty's exit drops its agent at once (`onAgentExit`), and once a
 // minute each counted agent is checked against what the runtime now says of
 // it (`liveWorking`) — the terminal runtime turns a turn gone quiet into
-// `stalled`, which is not working. An agent the live state does not know of
-// (a chat on an out-of-process server, or on one of this desktop's WSL
-// distributions, SSH machines or containers) is dropped once it has reported
-// nothing for `STALE_AGENT_MS`. Everything is let go when the app quits. The
+// `stalled`, which is not working. A chat runs in a server, this desktop's or
+// one on a WSL distribution, an SSH machine or a container, which says every
+// few minutes that a chat it holds still works (`conversation-attention.ts`),
+// background agents after the turn's end included (`backgroundWork`). One that
+// has not been said for `STALE_AGENT_MS`, its server gone say, is dropped. Everything is let go when the app quits. The
 // setting is read on every change, so turning it off releases the blocker at
 // once and turning it on with agents working takes it.
 //
@@ -83,10 +84,9 @@ export type AgentKeepAwake = {
 
 const WORKING_PHASES = new Set<AgentPhaseEvent['phase']>(['thinking', 'tool_use'])
 
-// The cap on an agent the live state cannot vouch for. Such an agent's own
-// events are what end it (a chat's turn end), so this only catches one that
-// went missing; long enough for one slow step that reports nothing between
-// its start and its end.
+// The cap on an agent the live state cannot vouch for. Its server says that it
+// still works well within this, and its own events end it (a chat's turn end),
+// so this only catches one whose server went away.
 export const STALE_AGENT_MS = 20 * 60 * 1000
 export const CHECK_EVERY_MS = 60 * 1000
 
@@ -167,7 +167,8 @@ export function createAgentKeepAwake(deps: AgentKeepAwakeDeps): AgentKeepAwake {
 
   function onAgentPhase(event: AgentPhaseEvent): void {
     const key = agentKey(event.workspaceId, event.agentId, event.machineChat?.environmentId)
-    if (WORKING_PHASES.has(event.phase) && event.event !== 'session_closed') {
+    const works = WORKING_PHASES.has(event.phase) || event.backgroundWork === true
+    if (works && event.event !== 'session_closed') {
       working.set(key, {
         workspaceId: event.workspaceId,
         agentId: event.agentId,

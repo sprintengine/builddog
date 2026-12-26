@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { expect, test, vi } from 'vitest'
 import {
+  clashingMcpServer,
   codexMcpTools,
   CODEX_GOAL_TURN_WAIT_MS,
   CODEX_INTERRUPT_GRACE_MS,
@@ -32,6 +33,7 @@ import type {
 } from '../../shared/conversation-runtime'
 import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 import { resolveGatewayLaunchToken } from '../../server/core/gateway-launch-tokens'
+import { mcpServerStatusFor } from '../mcp-server-status/registry'
 import { conversationCommandsFor } from '../conversation-commands/registry'
 import { onUsageLimitHit, resetUsageLimitsStore, usageLimitsStore, usageRateLimit } from '../usage-limits/store'
 import type { UsageLimitHit } from '../../shared/usage-limits'
@@ -1999,6 +2001,75 @@ test('forcing disposal ends a Codex turn still running', async () => {
   await done
   expect(f.events.at(-1)).toMatchObject({ type: 'turn_completed', payload: { interrupted: true } })
   expect(f.transports.closed).toBe(1)
+})
+
+test('a turn that a hook of the person’s ended says so, with the reason that the hook gave', async () => {
+  const f = fixture()
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  const completed = (run: Record<string, unknown>) =>
+    f.message({ method: 'hook/completed', params: { threadId: 'native-thread', turnId: 'native-turn', run } })
+  await completed({ eventName: 'stop', status: 'completed', entries: [] })
+  // Blocking a tool or a finish leaves Codex working.
+  await completed({ eventName: 'stop', status: 'blocked', entries: [{ kind: 'feedback', text: 'Run the tests.' }] })
+  await completed({ eventName: 'stop', status: 'stopped', entries: [{ kind: 'stop', text: 'Out of office hours.' }] })
+  await completed({
+    eventName: 'userPromptSubmit',
+    status: 'blocked',
+    entries: [{ kind: 'feedback', text: 'No secrets in prompts.' }],
+  })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  expect(f.events.filter((event) => event.payload?.adapterNote).map((event) => event.payload!.output)).toEqual([
+    'One of your Codex hooks stopped this turn: Out of office hours.',
+    'One of your Codex hooks stopped this turn: No secrets in prompts.',
+  ])
+})
+
+test('a server under the name of one of another kind in the person’s config is left out, and the chat starts', async () => {
+  const clash = 'url is not supported for stdio\nin `mcp_servers.notes`\n'
+  const refused = `failed to load configuration: ${clash}`
+  const f = fixture({
+    workspaceRoot: '/workspace/clash',
+    refuse: (method) => {
+      if (method === 'thread/start' && f.connection.args?.some((arg) => arg.startsWith('mcp_servers.notes=')))
+        throw new CodexRpcError(refused)
+      if (method === 'initialize')
+        void f.connection.onMessage({ method: 'configWarning', params: { summary: 'Invalid', details: clash } })
+    },
+  })
+  Object.assign(f.input, {
+    mcpServers: [
+      { id: 'notes', name: 'Notes', transport: 'http', url: 'https://example.com/mcp' },
+      { id: 'docs', name: 'Docs', transport: 'stdio', command: 'docs' },
+    ],
+  })
+  await f.adapter.startSession(f.input)
+  const done = f.send()
+  await f.started
+  await f.message({
+    method: 'mcpServer/startupStatus/updated',
+    params: { threadId: 'native-thread', name: 'notes', status: 'ready', error: null },
+  })
+  expect(mcpServerStatusFor('codex', '/workspace/clash').get('notes')).toMatchObject({
+    status: 'connected',
+    error: expect.stringContaining('the one you added in BuildDog is left out'),
+  })
+  await f.message({ method: 'turn/completed', params: { turn: { status: 'completed' } } })
+  await done
+  expect(f.transports).toEqual({ created: 2, closed: 1 })
+  expect(f.connection.args?.filter((arg) => arg.startsWith('mcp_servers.docs='))).toHaveLength(1)
+  const notes = f.events.filter((event) => event.payload?.adapterNote).map((event) => String(event.payload!.output))
+  expect(notes.filter((note) => note.includes('left out'))).toHaveLength(1)
+  expect(f.events.at(-1)?.type).toBe('turn_completed')
+})
+
+test('a fault in the person’s own MCP server is not taken for a clash', () => {
+  const said = 'failed to load configuration: url is not supported for stdio\nin `mcp_servers.notes`\n'
+  expect(clashingMcpServer(said, ['notes'])).toBe('notes')
+  expect(clashingMcpServer(said, ['docs'])).toBeNull()
+  expect(clashingMcpServer('invalid transport\nin `mcp_servers.notes`', ['notes'])).toBeNull()
 })
 
 test('what Codex reports beside the reply is said in the turn, once', async () => {

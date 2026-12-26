@@ -123,7 +123,9 @@ function cancelOlder(chat: string, ask: ChatAsk): void {
 export function recordUndoable(kind: UndoKind, entry: UndoEntry): void {
   const newest = groups.at(-1)
   if (newest && newest.kind === kind) {
-    newest.entries.push(entry)
+    // A chat deleted since, or changed on another device, has nothing left to
+    // undo, so it is not counted either.
+    newest.entries = [...newest.entries.filter((each) => each.stillAsLeft?.() !== false), entry]
     showToastFor(newest)
   } else {
     const group: UndoGroup = { kind, entries: [entry], toastId: '' }

@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path'
+import { sniffConversationImage } from '../shared/conversation-image-type'
 import type {
   ConversationProviderModelsInput,
   ConversationSecretSetInput,
@@ -169,7 +170,9 @@ export function parseImageAttachments(
     }
     attachments.push({
       id,
-      mediaType,
+      // By its contents: a model refuses a picture whose type is not what it is,
+      // and the type here often comes from the file's name.
+      mediaType: sniffConversationImage(Buffer.from(dataBase64.slice(0, 16), 'base64')) ?? mediaType,
       dataBase64,
       ...(typeof name === 'string' ? { name } : {}),
       byteLength: decodedBytes,

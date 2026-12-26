@@ -25,11 +25,14 @@ function phase(overrides: Partial<AgentPhaseEvent>): AgentPhaseEvent {
   }
 }
 
-function harness(options: { mode?: AgentNotificationMode; focused?: boolean; label?: ChatLabel | null } = {}) {
+function harness(
+  options: { mode?: AgentNotificationMode; finishedTurns?: boolean; focused?: boolean; label?: ChatLabel | null } = {},
+) {
   const shown: ShellNotice[] = []
   const notifier = createAgentNotifier({
     environmentId: 'env-here',
     mode: () => options.mode ?? 'banner',
+    finishedTurns: () => options.finishedTurns ?? true,
     isAnyWindowFocused: () => options.focused ?? false,
     chatLabel: () => (options.label === undefined ? { title: 'Pricing page polish' } : options.label),
     show: (notice) => shown.push(notice),
@@ -61,6 +64,18 @@ test('a failed turn says so', () => {
   const { notifier, shown } = harness()
   notifier.onAgentPhase(phase({ turnFailure: true }))
   assert.equal(shown[0]?.body, 'Stopped with an error.')
+})
+
+test('with finished turns off, only a chat that waits or failed raises a banner', () => {
+  const { notifier, shown } = harness({ finishedTurns: false })
+  notifier.onAgentPhase(phase({}))
+  assert.equal(shown.length, 0)
+  notifier.onAgentPhase(phase({ phase: 'awaiting_input', previousPhase: 'tool_use', turnEnd: false }))
+  notifier.onAgentPhase(phase({ turnFailure: true }))
+  assert.deepEqual(
+    shown.map((notice) => notice.body),
+    ['Waiting for you.', 'Stopped with an error.'],
+  )
 })
 
 test('a chat is known by its title alone, with no agent named in the body', () => {

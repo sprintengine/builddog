@@ -3135,17 +3135,18 @@ export default function WorkspaceManager() {
   // besides launch that forgets the draft. Every other way off the door
   // (Back, a sidebar click, a door) only parks it:
   // `setNewChatPanelState(null)` alone.
-  // A door making an extension is not the parked draft (its `draftKey` is
-  // unset), so closing it, or picking its project, leaves the draft as it was.
+  // A door making an extension or editing a scheduled agent is not the parked
+  // draft (its `draftKey` is unset), so closing it, or picking its project,
+  // leaves the draft as it was.
   const newChatPanelIsDraftRef = useRef(true)
-  newChatPanelIsDraftRef.current = newChatPanelState?.mode !== 'extension'
+  newChatPanelIsDraftRef.current = newChatPanelState === null || openDoorIsChatDraft(newChatPanelState)
   const closeNewChatPanel = useCallback(() => {
     setNewChatPanelState(null)
     if (newChatPanelIsDraftRef.current) clearNewChatDraft(workspaceWindowId)
   }, [workspaceWindowId])
   // The project the door is scoped to rides with the draft, so a reopen lands
   // on the project the person last picked — Browse, the selector, or a clone.
-  const newChatPanelFolderPath = newChatPanelState?.mode === 'extension' ? undefined : newChatPanelState?.folderPath
+  const newChatPanelFolderPath = openDoorIsChatDraft(newChatPanelState) ? newChatPanelState?.folderPath : undefined
   // The scheduled agent the door is editing, as main last listed it. One
   // closed from elsewhere while it is open closes the door with it.
   const editingScheduledAgentId = newChatPanelState?.editingScheduledAgentId ?? null
@@ -3364,8 +3365,7 @@ export default function WorkspaceManager() {
   // project" beside a composer showing the chosen one. Only while the door is
   // showing the draft (not a scheduled agent being edited, not an extension).
   const rescopeOpenDraft = (path: string) => {
-    const open = newChatPanelState
-    if (!open || open.mode === 'extension' || open.editingScheduledAgentId || open.editingRemoteScheduledAgent) return
+    if (!openDoorIsChatDraft(newChatPanelState)) return
     rescopeNewChatDraft(workspaceWindowId, path)
   }
   // "No project": main makes the root the chats without one live under, and
@@ -4952,14 +4952,7 @@ export default function WorkspaceManager() {
               openScheduledAgent={openScheduledAgent}
               onOpenDraft={sidebarOpenDraft}
               onDeleteDraft={sidebarDeleteDraft}
-              openDraftId={
-                newChatPanelState &&
-                newChatPanelState.mode !== 'extension' &&
-                !newChatPanelState.editingScheduledAgentId &&
-                !newChatPanelState.editingRemoteScheduledAgent
-                  ? openNewChatDraftId
-                  : null
-              }
+              openDraftId={openDoorIsChatDraft(newChatPanelState) ? openNewChatDraftId : null}
               // The chat behind a starting one is covered as it is behind New chat.
               newChatOpen={newChatPanelState !== null || startingShown !== null}
               onNewChatInFolder={sidebarNewChatInFolder}
@@ -5170,11 +5163,11 @@ export default function WorkspaceManager() {
                               // from it and writes through, the host clears it. A
                               // scheduled agent being edited is not a draft.
                               // An extension being made is not the next chat either.
-                              draftKey={
-                                editingScheduledAgent || newChatPanelState.mode === 'extension'
-                                  ? undefined
-                                  : workspaceWindowId
-                              }
+                              // Asked of what the door was opened on, not of the
+                              // agent found: one deleted while it is open is gone a
+                              // render before the door closes, and its words would be
+                              // kept as the next chat's draft.
+                              draftKey={openDoorIsChatDraft(newChatPanelState) ? workspaceWindowId : undefined}
                               initialMode={newChatPanelState.mode ?? 'chat'}
                               editingScheduledAgent={editingScheduledAgent}
                               editingScheduledAgentRemote={editingScheduledAgentRemote}
