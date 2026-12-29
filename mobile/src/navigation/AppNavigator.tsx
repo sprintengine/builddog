@@ -31,6 +31,9 @@ import { folderName } from "../features/conversations/folderPickLogic";
 import { ConversationsScreen } from "../features/conversations/ConversationsScreen";
 import { ConversationScreen, StartingChatScreen } from "../features/conversations/ConversationScreen";
 import { ConversationLinkScreen } from "../features/conversations/ConversationLinkScreen";
+import { ArtifactScreen } from "../features/conversations/ArtifactScreen";
+import type { ArtifactOwner, ArtifactTarget } from "../features/conversations/chatArtifacts";
+import type { OpenArtifact } from "../features/conversations/ArtifactCard";
 import { ChatLinkScreen } from "../features/conversations/ChatLinkScreen";
 import { routesInPlaceOfTop } from "../features/conversations/conversationListLogic";
 import { askOfChat } from "../features/conversations/chatRequests";
@@ -61,6 +64,9 @@ import { studioTargetOf } from "../api/desktopStudio";
 import { chatSessionOf } from "../features/conversations/containerChats";
 import { ResidentBrowserScreen } from "../features/residents/ResidentBrowserScreen";
 import { ResidentChatScreen } from "../features/residents/ResidentChatScreen";
+import type { PhoneProject } from "../features/projects/phoneProjects";
+import { ProjectMakerScreen } from "../features/projects/ProjectMakerScreen";
+import { ProjectStartScreen } from "../features/projects/ProjectStartScreen";
 import { NewResidentScreen } from "../features/residents/NewResidentScreen";
 import { ResidentMakerScreen } from "../features/residents/ResidentMakerScreen";
 import { ResidentRoutineScreen } from "../features/residents/ResidentRoutineScreen";
@@ -149,6 +155,25 @@ function openPressedChat(
 }
 
 /**
+ * The chat that owns the artifact on screen. Its own screen, when it lies
+ * beneath, holds what the person was typing, so it is gone back to; else it
+ * opens over the artifact, and Back returns to it. An agent's chat that was
+ * not found opens by its ids, on the screen that says what is wrong.
+ */
+function openArtifactOwner(
+  navigation: NativeStackNavigationProp<HomeStackParamList>,
+  { deviceId, workspaceId, agentId, over }: ArtifactTarget,
+  owner: ArtifactOwner | null,
+) {
+  const chat = { deviceId, workspaceId, agentId };
+  const steps = over ? 1 : stepsBackToChat(navigation, chat);
+  if (steps) navigation.pop(steps);
+  // not-copy: this is a route name that the navigator matches, and no person reads it.
+  else if (owner) navigation.push("Conversation", { deviceId, ...owner });
+  else navigation.push("ConversationLink", chat);
+}
+
+/**
  * New on a place just chosen. Choosing from New's own project pill goes back
  * to that New, which keeps its words and moves to the place; otherwise New
  * opens, in the place of a form (`replace`) or over the screen.
@@ -191,7 +216,7 @@ function openMadeProject(
   );
 }
 
-/** The screens that bring in a place that no list has, for Choose project and for New's project pill. */
+/** The screens that bring in a place that no list has, for Choose folder and for New's project pill. */
 function placeRoutes(navigation: NativeStackNavigationProp<HomeStackParamList>, scheduled: boolean): ProjectPlaceRoutes {
   const kept = scheduled ? { scheduled: true } : {};
   return {
@@ -230,7 +255,7 @@ export function AppNavigator() {
     isRefreshing,
     refreshSnapshot,
   } = useSessionData();
-  const { chats, failures, loaded, openedAt, refresh: refreshChats } = useChats();
+  const { chats, failures, loaded, openedAt, projects, refresh: refreshChats } = useChats();
   const { lastProject, refresh: refreshLastProject } = useLastProject();
   const notices = useNotices();
 
@@ -270,6 +295,12 @@ export function AppNavigator() {
     onOpenEditorShown: openEditorShown(navigation, chat),
     onOpenFile: (file: HomeStackParamList["ConversationEditorFiles"]["files"][number]) =>
       navigation.push("ConversationEditorFiles", { ...chat, files: [file], linked: true }),
+    onOpenArtifact: ((artifact) =>
+      navigation.push(
+        // not-copy: this is a route name that the navigator matches, and no person reads it.
+        "Artifact",
+        { ...chat, ...artifact, over: true },
+      )) satisfies OpenArtifact,
     onOpenPullRequest: viewsPullRequests(chat.deviceId)
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
       : undefined,
@@ -285,6 +316,41 @@ export function AppNavigator() {
       navigation.push("ChatLink", { environment: environmentId, workspaceId: chatId }),
     onOpenPanel: ({ extensionId, panelId, title }: { extensionId: string; panelId: string; title: string }) =>
       navigation.push("SurfacePanel", { ...chat, extensionId, panelId, title }),
+  });
+  const projectAt = (at: { deviceId?: string; projectId?: string } | undefined) =>
+    projects.find((project) => project.id === at?.projectId && project.deviceId === at.deviceId);
+  /** A project's chat, or the page that starts it. */
+  const openProject = (navigation: NativeStackNavigationProp<HomeStackParamList>, project: PhoneProject) => {
+    const { deviceId, id, chatId, agentId } = project;
+    if (!chatId || !agentId) return navigation.navigate("ProjectStart", { deviceId, projectId: id });
+    const row = chats.find(
+      ({ deviceId: on, thread }) => on === deviceId && thread.workspaceId === chatId && thread.agentId === agentId,
+    );
+    // not-copy: this is a route name that the navigator matches, and no person reads it.
+    if (row) navigation.navigate("Conversation", { deviceId, thread: row.thread });
+    else navigation.navigate("ConversationLink", { deviceId, workspaceId: chatId, agentId });
+  };
+  /** What a chat's first message does to the stack, from New and from a project alike. */
+  const startRoutes = (navigation: NativeStackNavigationProp<HomeStackParamList>) => ({
+    onStarted: (deviceId: string, thread: HomeStackParamList["Conversation"]["thread"], opening?: HomeStackParamList["Conversation"]["opening"]) =>
+      // One reset, not a replace: the picker under the composer leaves
+      // too, so Back from the new chat lands on the list.
+      navigation.dispatch((state: NavigationState) => {
+        const replacesStarting = state.routes[state.routes.length - 1]?.name === "StartingChat";
+        const routes = routesAfterNewChat(state.routes, {
+          // not-copy: this is a route name that the navigator matches, and no person reads it.
+          name: "Conversation",
+          params: { deviceId, thread, ...(opening ? { opening } : {}), ...(replacesStarting ? { replacesStarting } : {}) },
+        });
+        return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+      }),
+    // Sent: the chat shows at once as starting, over New, which keeps the words until the desktop answers.
+    onStarting: (starting: HomeStackParamList["StartingChat"]) => navigation.push("StartingChat", starting),
+    onStartRefused: (commandId: string) =>
+      navigation.dispatch((state: NavigationState) => {
+        const routes = routesAfterRefusedStart(state.routes, commandId);
+        return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
+      }),
   });
   const residentAt = ({ deviceId, residentId }: { deviceId: string; residentId?: string }) => {
     const snapshot = desktops.find((desktop) => desktop.session.deviceId === deviceId)?.agents.residents ?? null;
@@ -316,6 +382,9 @@ export function AppNavigator() {
             }
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenScheduled={() => navigation.navigate("Scheduled")}
+            onOpenProject={(project) => openProject(navigation, project)}
+            onEditProject={({ deviceId, id }) => navigation.navigate("ProjectMaker", { deviceId, projectId: id })}
+            onNewProject={() => navigation.navigate("ProjectMaker")}
             onOpenSettings={() => navigation.navigate("SettingsHome")}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onPairAgain={() => navigation.navigate("Pairing")}
@@ -443,6 +512,16 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
+      <HomeStack.Screen name="Artifact">
+        {({ navigation, route }) => (
+          <ArtifactScreen
+            key={JSON.stringify([route.params.deviceId, route.params.workspaceId, route.params.agentId, route.params.artifactId])}
+            target={route.params}
+            onClose={() => navigation.goBack()}
+            onOpenOwner={(owner) => openArtifactOwner(navigation, route.params, owner)}
+          />
+        )}
+      </HomeStack.Screen>
       <HomeStack.Screen name="PullRequest">
         {({ navigation, route }) => (
           <PullRequestScreen
@@ -511,6 +590,11 @@ export function AppNavigator() {
             onBack={() => navigation.goBack()}
             onChoose={(path) => {
               const { deviceId, desktopName, scheduled } = route.params;
+              if (route.params.purpose === "work") {
+                const { projectId } = route.params;
+                navigation.popTo("ProjectMaker", { deviceId, folder: path, ...(projectId ? { projectId } : {}) });
+                return;
+              }
               if (route.params.purpose === "parent") {
                 // Back to the form, with the folder it goes in; the folders walked to get here leave.
                 navigation.popTo("NewProject", { deviceId, desktopName, parentDir: path, ...(scheduled ? { scheduled } : {}) });
@@ -533,6 +617,51 @@ export function AppNavigator() {
             purpose={route.params.purpose}
           />
         )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="ProjectMaker">
+        {({ navigation, route }) => {
+          const { deviceId, projectId, folder } = route.params ?? {};
+          const editing = projectId ? projectAt(route.params) : undefined;
+          // Deleted elsewhere while it was being changed: the form must not make a second one.
+          if (projectId && !editing) return <Gone onBack={() => navigation.goBack()} words={copy.phone.projects.gone} />;
+          return (
+            <ProjectMakerScreen
+              editing={editing}
+              folder={folder && deviceId ? { deviceId, path: folder } : undefined}
+              onBack={() => navigation.goBack()}
+              onChooseFolder={(place) =>
+                navigation.navigate("ChooseFolder", {
+                  deviceId: place.deviceId,
+                  desktopName: place.machineName,
+                  path: "~",
+                  purpose: "work",
+                  ...(projectId ? { projectId } : {}),
+                })
+              }
+              onDone={(project) =>
+                // A new one opens in the maker's place, so Back from it is Back to the list.
+                projectId
+                  ? navigation.goBack()
+                  : navigation.replace("ProjectStart", { deviceId: project.deviceId, projectId: project.id })
+              }
+            />
+          );
+        }}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="ProjectStart">
+        {({ navigation, route }) => {
+          const project = projectAt(route.params);
+          if (!project) return <Gone onBack={() => navigation.goBack()} words={copy.phone.projects.gone} />;
+          const [folder] = project.repositories;
+          return (
+            <ProjectStartScreen
+              folder={folder}
+              onBack={() => navigation.goBack()}
+              project={project}
+              {...startRoutes(navigation)}
+            />
+          );
+        }}
       </HomeStack.Screen>
       <HomeStack.Screen name="NewProject">
         {({ navigation, route }) => (
@@ -577,27 +706,7 @@ export function AppNavigator() {
             onCancel={() => navigation.goBack()}
             // Over New, which keeps its words and its schedule for the place that comes back.
             {...placeRoutes(navigation, false)}
-            onStarted={(deviceId, thread, opening) =>
-              // One reset, not a replace: the picker under the composer leaves
-              // too, so Back from the new chat lands on the list.
-              navigation.dispatch((state: NavigationState) => {
-                const replacesStarting = state.routes[state.routes.length - 1]?.name === "StartingChat";
-                const routes = routesAfterNewChat(state.routes, {
-                  // not-copy: this is a route name that the navigator matches, and no person reads it.
-                  name: "Conversation",
-                  params: { deviceId, thread, ...(opening ? { opening } : {}), ...(replacesStarting ? { replacesStarting } : {}) },
-                });
-                return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
-              })
-            }
-            // Sent: the chat shows at once as starting, over New, which keeps the words until the desktop answers.
-            onStarting={(starting) => navigation.push("StartingChat", starting)}
-            onStartRefused={(commandId) =>
-              navigation.dispatch((state: NavigationState) => {
-                const routes = routesAfterRefusedStart(state.routes, commandId);
-                return CommonActions.reset({ ...state, routes, index: routes.length - 1 });
-              })
-            }
+            {...startRoutes(navigation)}
             onScheduled={() =>
               // New leaves, as it does for a chat, and the schedules are on top.
               navigation.dispatch((state: NavigationState) => {

@@ -6,7 +6,7 @@ import type { WorkspaceRegistryActor } from '../../../shared/workspace-registry'
 import type { ConversationMoveResult } from '../conversation-move'
 import { deviceRig, refusalOf, type DeviceRig } from './tailnet-studio.test-helper'
 
-// Move to project from a chat's row menu, on the real tailnet listener
+// Move to folder from a chat's row menu, on the real tailnet listener
 // (`chat-move`): a pairing that may drive a chat moves it to another of the
 // machine's projects, once per command id, written as a paired device's; a
 // folder outside the machine's projects is refused before the move is asked;

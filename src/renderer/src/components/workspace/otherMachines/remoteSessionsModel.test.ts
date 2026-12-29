@@ -13,6 +13,7 @@ import {
   interleaveChats,
   NEW_CHAT_GRACE_MS,
   openSpecOfConversation,
+  outsideProjects,
   remoteHighlightAfter,
   remoteLinkStateOf,
   remotePaneTabLabel,
@@ -492,7 +493,7 @@ test('what of its chats a machine takes from here is read off its Studio’s wel
     regenerateTitle: false,
     move: false,
   })
-  // Move to project is its own capability (`chat-move`), beside the chats' records.
+  // Move to folder is its own capability (`chat-move`), beside the chats' records.
   assert.equal(chatManageOf({ lifecycle: true, unwatchPullRequest: false, move: true }).move, true)
   assert.equal(chatManageOf({ lifecycle: false, unwatchPullRequest: false, move: true }).move, false)
 })
@@ -535,4 +536,30 @@ test('a listed pull request from the chat’s current branch is stamped as a loc
   assert.equal(onBranch?.onSessionBranch, true)
   const [elsewhere] = branchPullRequestsOfWire([listed])
   assert.equal('onSessionBranch' in elsewhere!, false)
+})
+
+test('a project’s chat keeps its row for whoever opens it, and is in no list of chats', () => {
+  const projects = [{ id: 'p1', chatId: 'rw1' }] as unknown as RemoteBrowseEntry['projects']
+  const listed = rows([source('tailnet:c1', 'mac-mini', { projects, conversations: [chat('rw1'), chat('rw2')] })])
+  assert.deepEqual(listed.map((row) => [row.workspaceId, row.projectId]).sort(), [
+    ['rw1', 'p1'],
+    ['rw2', null],
+  ])
+  assert.deepEqual(
+    outsideProjects(listed).map((row) => row.workspaceId),
+    ['rw2'],
+  )
+  const settled = rows(
+    [
+      source('ssh:build-box', 'build-box', {
+        projects,
+        browse: browse([held('rw1', 'Storefront', { settledAt: 5 }), held('rw2', 'Rested', { settledAt: 5 })]),
+      }),
+    ],
+    { settled: true },
+  )
+  assert.deepEqual(
+    settled.map((row) => row.workspaceId),
+    ['rw2'],
+  )
 })

@@ -6,7 +6,7 @@ import { terminalsDouble } from '../../studio/terminals.double'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
-// Right-click a chat ▸ Move to project slides the menu to a page of the
+// Right-click a chat ▸ Move to folder slides the menu to a page of the
 // chat's machine's projects (one sliding menu, owner ruling 2026-12-03), the
 // one it is in checked; choosing another asks that machine's Studio to move
 // it (`conversation.move`), this computer's chats and a paired machine's
@@ -71,7 +71,7 @@ function rowsInView(): HTMLElement[] {
 
 const rowNamed = (label: string) => rowsInView().find((row) => (row.textContent ?? '').trim().startsWith(label))
 
-test('Move to project on a chat here slides to this computer’s projects and moves it there', async () => {
+test('Move to folder on a chat here slides to this computer’s projects and moves it there', async () => {
   domWindow.api = {
     platform: 'darwin',
     detectProjectLogo: async () => null,
@@ -152,15 +152,15 @@ test('Move to project on a chat here slides to this computer’s projects and mo
   try {
     // ── The row, and its page ──
     await openMenuOn('w1')
-    const move = rowNamed('Move to project')
-    assert.ok(move, 'the chat’s menu offers Move to project')
+    const move = rowNamed('Move to folder')
+    assert.ok(move, 'the chat’s menu offers Move to folder')
     assert.equal(move.getAttribute('aria-haspopup'), 'menu', 'and it slides to a page')
     assert.equal(move.hasAttribute('disabled'), false)
     act(() => move.click())
     await settle(act)
     const page = dom.window.document.querySelector('[data-sliding-menu-page][data-active="true"]')
     assert.equal(page?.getAttribute('role'), 'group')
-    assert.equal(page?.getAttribute('aria-label'), 'Move to project', 'the page is named by its title')
+    assert.equal(page?.getAttribute('aria-label'), 'Move to folder', 'the page is named by its title')
     const projects = rowsInView().map((row) => (row.textContent ?? '').trim())
     assert.deepEqual(projects, ['acme', 'site'], 'this computer’s projects, in the sidebar’s order')
     assert.equal(rowNamed('acme')?.getAttribute('aria-checked'), 'true', 'the one it is in is checked')
@@ -175,11 +175,11 @@ test('Move to project on a chat here slides to this computer’s projects and mo
     })
     await settle(act)
     assert.ok(dom.window.document.querySelector('[role="menu"]'), 'the menu stays open')
-    assert.equal(dom.window.document.activeElement, rowNamed('Move to project'), 'focus is back on the row')
+    assert.equal(dom.window.document.activeElement, rowNamed('Move to folder'), 'focus is back on the row')
 
     // ── ArrowRight slides in again; a pick moves it, there ──
     act(() => {
-      rowNamed('Move to project')!.dispatchEvent(
+      rowNamed('Move to folder')!.dispatchEvent(
         new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
       )
     })
@@ -194,7 +194,7 @@ test('Move to project on a chat here slides to this computer’s projects and mo
 
     // ── A chat in a worktree stays with it, and says so ──
     await openMenuOn('w2')
-    const off = rowNamed('Move to project')
+    const off = rowNamed('Move to folder')
     assert.ok(off, 'a worktree chat still shows the row')
     assert.equal(off.hasAttribute('disabled'), true, 'off')
     assert.match(off.textContent ?? '', /In a worktree/, 'saying why')
@@ -220,14 +220,14 @@ test('Move to project on a chat here slides to this computer’s projects and mo
     assert.ok(back, 'the page has its back arrow')
     act(() => back.click())
     await settle(act)
-    assert.ok(rowNamed('Move to project'), 'back on the first page')
+    assert.ok(rowNamed('Move to folder'), 'back on the first page')
   } finally {
     act(() => root.unmount())
     container.remove()
   }
 })
 
-test('Move to project on a paired machine’s chat offers that machine’s projects, where it takes the move', async () => {
+test('Move to folder on a paired machine’s chat offers that machine’s projects, where it takes the move', async () => {
   const connection = {
     id: 'c1',
     machineName: 'mac-mini',
@@ -361,7 +361,7 @@ test('Move to project on a paired machine’s chat offers that machine’s proje
       row.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
     })
     await settle(act)
-    const move = rowNamed('Move to project')
+    const move = rowNamed('Move to folder')
     assert.ok(move, 'a machine that takes the move offers it')
     act(() => move.click())
     await settle(act)

@@ -1,5 +1,5 @@
 // What New lists when it asks where a chat starts, in the project pill's
-// pop-out and on the Choose project screen alike. Pure, so that the regression
+// pop-out and on the Choose folder screen alike. Pure, so that the regression
 // suite reads the rows that both of them draw.
 
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";

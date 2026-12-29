@@ -12,7 +12,7 @@ import { newChatDesktops } from "./projectChoiceLogic";
 export interface ProjectChoice {
   deviceId: string;
   desktopName: string;
-  /** What the strip calls where the chat starts: the project's name, the folder's, or "No project". */
+  /** What the strip calls where the chat starts: the project's name, the folder's, or "No folder". */
   projectName: string;
   start: NewChatStart;
 }

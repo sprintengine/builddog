@@ -81,7 +81,8 @@ import { PullRequestGlyph } from '@renderer/components/ui/PullRequestGlyph'
 import { RefreshIcon } from '@renderer/components/ui/RefreshIcon'
 import { ToolKindGlyph } from '@renderer/components/ui/ToolKindGlyph'
 import { ExtensionIcon } from '@renderer/components/ui/ExtensionIcon'
-import { SkillMark } from '@renderer/components/ui/SkillMark'
+import { SkillGlyphDrawing, SkillMark, SkillWordGlyphDrawing } from '@renderer/components/ui/SkillMark'
+import { projectGlyphShapes } from '../../../../packages/conversation-timeline/src/projectLook'
 import { MACHINE_COLOURS, MACHINE_KINDS } from '../../../../packages/studio-protocol/src/agent-settings'
 import type { Specimen } from '../specimen'
 
@@ -404,7 +405,7 @@ export const specimens: Specimen[] = [
   },
   {
     name: 'logos',
-    covers: ['ExtensionIcon', 'SkillMark'],
+    covers: ['ExtensionIcon', 'SkillGlyphDrawing', 'SkillMark', 'SkillWordGlyphDrawing'],
     cells: {
       extensions: () => (
         <div style={row}>
@@ -421,6 +422,15 @@ export const specimens: Specimen[] = [
           <SkillMark name="changelog" logo={{ glyph: '📝' }} />
           <SkillMark name="changelog" size={16} />
           <SkillMark name="changelog" size={40} />
+          <SkillWordGlyphDrawing id="page" className="icon-md" />
+          <SkillWordGlyphDrawing id="picture" className="icon-md" />
+        </div>
+      ),
+      drawings: () => (
+        <div style={row}>
+          <SkillWordGlyphDrawing id="page" className="size-6" />
+          <SkillWordGlyphDrawing id="picture" className="size-6" />
+          <SkillGlyphDrawing shapes={projectGlyphShapes('folder')} className="size-6" />
         </div>
       ),
     },

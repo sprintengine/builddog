@@ -70,7 +70,7 @@ export type StudioConversationBackendDeps = {
    * owner's write as the gateway's, a paired client's as a paired device's.
    */
   lifecycle?: Pick<ConversationLifecycle, 'settle' | 'visit'>
-  /** The folder a chat under no project starts in; Studio's own "No project" folders unless a test gives one. */
+  /** The folder a chat under no project starts in; Studio's own "No folder" folders unless a test gives one. */
   makeProjectlessFolder?: (prompt: string | null) => Promise<string>
   /**
    * Where a client's files sent with a message are kept (`tailnet-file-uploads.ts`):
@@ -314,7 +314,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     },
     ...(deps.chatContainers ? { chatContainers: true } : {}),
     ...(deps.chatContainers?.watchSetup ? { watchContainerSetup: deps.chatContainers.watchSetup } : {}),
-    async create(request, launchCommandId, startedBy, limit) {
+    async create(request, launchCommandId, startedBy, limit, project) {
       if (request.container) {
         if (!deps.chatContainers)
           return {
@@ -384,10 +384,13 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
         ...(limit ? { limit } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
+        // Whoever made it opens it: a project started on a phone does not take
+        // over the window of the computer that keeps it.
+        ...(project ? { projectId: project.id, chatName: project.name, background: true } : {}),
         launchCommandId,
       })
       if (!launched.ok) {
-        // A launch refused leaves no empty "No project" folder behind; one it
+        // A launch refused leaves no empty "No folder" folder behind; one it
         // already wrote into is kept (rmdir takes only an empty folder).
         if (projectlessFolder) await rmdir(projectlessFolder).catch(() => undefined)
         return { ok: false, code: launched.code, message: launched.message }

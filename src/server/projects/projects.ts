@@ -1,0 +1,283 @@
+import { randomUUID } from 'node:crypto'
+import { stat } from 'node:fs/promises'
+import { isAbsolute } from 'node:path'
+
+import type {
+  StudioCreatedConversation,
+  StudioProject,
+  StudioProjectChoices,
+  StudioProjectRecord,
+  StudioProjects,
+  StudioProjectWork,
+} from '../../../packages/studio-protocol/src/public'
+import { isSubagentRecord } from '../../shared/agent-state'
+import { copy } from '../../shared/copy'
+import { projectWorkOf } from '../../shared/conversation/activity'
+import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
+import { errorMessage } from '../../shared/errors'
+import type { Workspace } from '../../shared/workspace'
+import { openProjectsStore } from './projects-store'
+
+// The person's projects, on the server that keeps them: a name, a look and
+// folders, each with one ordinary chat that is made with its first message
+// (`projects.*` on the Studio protocol).
+//
+// The chat's record names its project (`Workspace.projectId`) and the project
+// names its chat (`chatId`). The project's word counts: a copy of the chat's
+// record carries the same `projectId` and is an ordinary chat all the same.
+
+type Chat = Pick<Workspace, 'id' | 'agents' | 'createdAt' | 'projectId'>
+export type ProjectRefusal<C extends string = 'not_found' | 'conflict'> = { ok: false; code: C; message: string }
+type Answer<R, C extends string = 'not_found'> = Promise<{ ok: true; result: R } | ProjectRefusal<C>>
+
+export type ProjectsDeps = {
+  /** The folder that holds a folder for each project. */
+  root: string
+  chats: {
+    record(workspaceId: string): Chat | null
+    records(): readonly Chat[]
+    /** Deleted, and not only missing: a registry that has not loaded holds nothing either. */
+    deleted(workspaceId: string): boolean
+    sessions(workspaceId: string): readonly ConversationSessionSummary[]
+    rename(workspaceId: string, name: string): void
+    /** Stop the chat's agents and delete it. */
+    delete(workspaceId: string): Promise<{ ok: true } | { ok: false; message: string }>
+  }
+  log(message: string): void
+  now?: () => number
+  /** How long changes are gathered before the clients hear of them. */
+  gatherMs?: number
+}
+
+export type Projects = ReturnType<typeof createProjects>
+
+type Started = { ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }
+
+/** Where a project's chat is made: in its first folder, or null for one of its own. */
+export type ProjectChatPlace = { projectId: string; name: string; folder: string | null }
+
+const NOTHING_STARTED: StudioProjectWork = { state: 'new', working: 0 }
+
+export function createProjects(deps: ProjectsDeps) {
+  const now = deps.now ?? Date.now
+  const words = copy.server.projects
+  const store = openProjectsStore(deps.root, deps.log)
+  const projects = new Map<string, StudioProjectRecord>(store.found.map((project) => [project.id, project]))
+  // The project of each chat, so that asking about a chat is one look-up.
+  const byChat = new Map<string, string>()
+  for (const project of projects.values()) if (project.chatId) byChat.set(project.chatId, project.id)
+  const starting = new Set<string>()
+  const deleting = new Set<string>()
+  const listeners = new Set<(all: StudioProjects) => void>()
+
+  const gone = (): ProjectRefusal<'not_found'> => ({ ok: false, code: 'not_found', message: words.noSuchProject })
+
+  /** The agent that a person talks to in a project's chat: the first that no other agent started. */
+  const leadOf = (chat: Chat | null): string | undefined =>
+    Object.entries(chat?.agents ?? {}).find(([, agent]) => !isSubagentRecord(agent))?.[0]
+
+  /** The newest session of each of a chat's agents, which is the one that its rows are drawn from. */
+  const sessionsOf = (chatId: string): ConversationSessionSummary[] => {
+    const newest = new Map<string, ConversationSessionSummary>()
+    for (const session of deps.chats.sessions(chatId)) {
+      const held = newest.get(session.agentId)
+      if (!held || held.updatedAt < session.updatedAt) newest.set(session.agentId, session)
+    }
+    return [...newest.values()]
+  }
+
+  const shown = (project: StudioProjectRecord): StudioProject => {
+    const chat = project.chatId ? deps.chats.record(project.chatId) : null
+    const agentId = leadOf(chat)
+    if (!project.chatId || !chat || !agentId) return { ...project, work: NOTHING_STARTED }
+    const subagents = new Set(Object.entries(chat.agents).flatMap(([id, agent]) => (isSubagentRecord(agent) ? id : [])))
+    return { ...project, agentId, work: projectWorkOf(sessionsOf(project.chatId), subagents) }
+  }
+  const list = (): StudioProjects => ({
+    projects: [...projects.values()]
+      .sort((a, b) => a.sortOrder - b.sortOrder || b.createdAt - a.createdAt)
+      .map((project) => shown(project)),
+  })
+
+  let told = ''
+  let gathering: ReturnType<typeof setTimeout> | null = null
+  const tell = () => {
+    if (gathering) clearTimeout(gathering)
+    gathering = null
+    if (listeners.size === 0) return
+    const all = list()
+    // A turn writes many events that change nothing a project says.
+    const said = JSON.stringify(all)
+    if (said === told) return
+    told = said
+    for (const listener of listeners) listener(all)
+  }
+  const tellSoon = () => {
+    gathering ??= setTimeout(tell, deps.gatherMs ?? 50)
+    gathering.unref?.()
+  }
+
+  /** Put a changed project in place, and write it. A write that fails puts the old one back. */
+  const keep = async (project: StudioProjectRecord): Promise<void> => {
+    const before = projects.get(project.id)
+    projects.set(project.id, project)
+    try {
+      await store.write(project)
+    } catch (error) {
+      if (projects.get(project.id) === project) {
+        if (before) projects.set(project.id, before)
+        else projects.delete(project.id)
+      }
+      // A client may have been told of it while it was written.
+      tellSoon()
+      throw error
+    }
+    tell()
+  }
+
+  const link = (projectId: string, chatId: string | null) => {
+    const project = projects.get(projectId)
+    if (!project || (project.chatId ?? null) === chatId) return
+    if (project.chatId) byChat.delete(project.chatId)
+    if (chatId) byChat.set(chatId, projectId)
+    const { chatId: _before, ...rest } = project
+    const linked = { ...rest, ...(chatId ? { chatId } : {}) }
+    projects.set(projectId, linked)
+    // The chat's own record names the project, so a link that could not be
+    // written is found again from there when the server next starts.
+    void store
+      .write(linked)
+      .catch((error: unknown) => deps.log(`A project's chat could not be written down: ${errorMessage(error)}`))
+    tellSoon()
+  }
+
+  /** Bring the links in line with the chats that are there: one that was just made, and one that was deleted. */
+  const chatsChanged = () => {
+    for (const project of projects.values())
+      if (project.chatId && deps.chats.deleted(project.chatId)) link(project.id, null)
+    for (const chat of deps.chats.records()) {
+      const project = chat.projectId ? projects.get(chat.projectId) : undefined
+      if (project && !project.chatId && !deleting.has(project.id)) link(project.id, chat.id)
+    }
+    tellSoon()
+  }
+  chatsChanged()
+
+  /** Why a folder cannot be one of a project's, in words. */
+  const missingFolder = async (repositories: readonly string[]): Promise<ProjectRefusal<'not_found'> | null> => {
+    for (const path of repositories) {
+      const found = isAbsolute(path) ? await stat(path).catch(() => null) : null
+      if (!found?.isDirectory()) return { ok: false, code: 'not_found', message: words.noSuchFolder(path) }
+    }
+    return null
+  }
+
+  return {
+    list,
+    onChanged(listener: (all: StudioProjects) => void): () => void {
+      if (listeners.size === 0) told = JSON.stringify(list())
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    async create(choices: StudioProjectChoices): Answer<{ project: StudioProject }> {
+      const missing = await missingFolder(choices.repositories)
+      if (missing) return missing
+      const slug = await store.claim(choices.name)
+      const at = now()
+      const project: StudioProjectRecord = {
+        id: randomUUID(),
+        slug,
+        ...choices,
+        createdAt: at,
+        updatedAt: at,
+        // A new one goes first, where the person who made it looks for it. A
+        // client joins the lists of several servers, so its place is by the
+        // time that it was made, which they all count the same way.
+        sortOrder: Math.min(-at, ...[...projects.values()].map((other) => other.sortOrder - 1)),
+      }
+      try {
+        await keep(project)
+      } catch (error) {
+        await store.remove(slug).catch(() => undefined)
+        throw error
+      }
+      return { ok: true, result: { project: shown(project) } }
+    },
+    async update({
+      id,
+      ...changes
+    }: { id: string; sortOrder?: number } & Partial<StudioProjectChoices>): Answer<{ project: StudioProject }> {
+      const added = (changes.repositories ?? []).filter((path) => !projects.get(id)?.repositories.includes(path))
+      const missing = projects.has(id) ? await missingFolder(added) : null
+      if (missing) return missing
+      const project = projects.get(id)
+      if (!project || deleting.has(id)) return gone()
+      const changed = { ...project, ...changes, updatedAt: now() }
+      await keep(changed)
+      // One name, on the project and on its chat's own title.
+      if (changed.chatId && changed.name !== project.name) deps.chats.rename(changed.chatId, changed.name)
+      return { ok: true, result: { project: shown(projects.get(id) ?? changed) } }
+    },
+    async delete(id: string): Answer<Record<string, never>, 'not_found' | 'conflict'> {
+      const project = projects.get(id)
+      if (!project) return gone()
+      if (starting.has(id) || deleting.has(id)) return { ok: false, code: 'conflict', message: words.stillStarting }
+      deleting.add(id)
+      try {
+        if (project.chatId && deps.chats.record(project.chatId)) {
+          const deleted = await deps.chats.delete(project.chatId)
+          if (!deleted.ok) return { ok: false, code: 'conflict', message: deleted.message || words.chatNotDeleted }
+        }
+        await store.remove(project.slug)
+        projects.delete(id)
+        if (project.chatId) byChat.delete(project.chatId)
+      } finally {
+        deleting.delete(id)
+      }
+      tell()
+      return { ok: true, result: {} }
+    },
+    /**
+     * Make a project's one chat through `start`, or say why not. Two clients
+     * that send a first message at once make one chat between them.
+     */
+    async startChat(
+      id: string,
+      start: (place: ProjectChatPlace) => Promise<Started>,
+    ): Promise<Started | ProjectRefusal> {
+      const project = projects.get(id)
+      if (!project || deleting.has(id)) return gone()
+      if (project.chatId || starting.has(id)) return { ok: false, code: 'conflict', message: words.hasAChat }
+      starting.add(id)
+      try {
+        const started = await start({ projectId: id, name: project.name, folder: project.repositories[0] ?? null })
+        if (started.ok) link(id, started.conversation.workspaceId)
+        return started
+      } finally {
+        starting.delete(id)
+      }
+    },
+    /**
+     * The project whose chat this is, or null. For what a chat's runtime is
+     * given as it is made: two look-ups, and no reading of files. A sub-agent
+     * of the chat is not the project's chat.
+     */
+    ofChat(chat: { workspaceId: string; agentId: string }): StudioProjectRecord | null {
+      const id = byChat.get(chat.workspaceId)
+      if (!id || leadOf(deps.chats.record(chat.workspaceId)) !== chat.agentId) return null
+      return projects.get(id) ?? null
+    },
+    /** The project that a listed chat is the chat of. */
+    idOfChat: (workspaceId: string): string | null => byChat.get(workspaceId) ?? null,
+    chatsChanged,
+    /** Something happened in a chat, which its project may now say. */
+    chatMoved(workspaceId: string): void {
+      if (byChat.has(workspaceId)) tellSoon()
+    },
+    async dispose(): Promise<void> {
+      if (gathering) clearTimeout(gathering)
+      listeners.clear()
+      await store.settled()
+    },
+  }
+}

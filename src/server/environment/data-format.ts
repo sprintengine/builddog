@@ -323,6 +323,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'module-data',
   'module-secrets',
   'module-storage',
+  // The person's projects, a folder for each (projects/projects-store.ts).
+  'projects',
   'provider-secrets',
   'pull-requests',
   'repositories',

@@ -244,6 +244,20 @@ test('"/" and Cmd+F go to the search, and a field keeps its slash', async () => 
   expect(document.activeElement).toBe(field)
 })
 
+test('"/" pressed before the page has drawn keeps its place in the search', async () => {
+  const frames: FrameRequestCallback[] = []
+  const later = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame))
+  await openPage('advanced')
+  await act(async () => {
+    sectionTab('advanced').dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
+    )
+  })
+  await act(async () => frames.splice(0).forEach((frame) => frame(0)))
+  later.mockRestore()
+  expect(document.activeElement).toBe(host.querySelector('input[type="search"]'))
+})
+
 test('a search with no match says so in place of the page, until it is cleared or a section is chosen', async () => {
   await openPage('general')
   const page = () => host.querySelector<HTMLElement>('#settings-panel-general')!.parentElement!

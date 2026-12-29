@@ -6,7 +6,7 @@ import { copy } from '../../../../../shared/copy'
 // The menu a right-click on a selection of several chats opens
 // (sidebarBulkSelection.ts): the marks and rest a chat's own menu offers that
 // mean the same for many at once. What only makes sense for one chat (Open,
-// Rename, Reveal, New chat in project) is left to that chat's own menu.
+// Rename, Reveal, New chat in folder) is left to that chat's own menu.
 //
 // Each item says how many of the selection it reaches, since some chats in it
 // may not take it: one still working is not settled or snoozed, one that is

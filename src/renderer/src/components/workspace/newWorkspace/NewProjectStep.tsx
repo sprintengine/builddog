@@ -17,7 +17,7 @@ import { isImeKey } from '../../../utils/imeKey'
 import { thisMachineProjectSources, type ProjectSources } from '../../../studio/projectSources'
 import { copy } from '../../../../../shared/copy'
 
-// The New-chat project selector's "New project" step: a name, where it goes on
+// The New-chat project selector's "New folder" step: a name, where it goes on
 // this machine, and — only if the person ticks it — a GitHub repository for it.
 //
 // Publishing is the one thing here that reaches past this machine: it makes a

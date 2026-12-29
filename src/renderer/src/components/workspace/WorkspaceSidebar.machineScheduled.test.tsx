@@ -397,7 +397,7 @@ test('WorkspaceSidebar.machineScheduled', async () => {
       'and its schedules are listed from that read',
     )
 
-    // The box's chat is its row by address; New chat in project opens New
+    // The box's chat is its row by address; New chat in folder opens New
     // chat on the box, in the project that chat stands in there.
     const chatRow = [...container.querySelectorAll<HTMLElement>('[data-remote-conversation]')].find((candidate) =>
       (candidate.textContent ?? '').includes('On the box'),
@@ -407,9 +407,9 @@ test('WorkspaceSidebar.machineScheduled', async () => {
       chatRow.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
     })
     const newChat = [...dom.window.document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find(
-      (item) => (item.textContent ?? '').trim().startsWith('New chat in project'),
+      (item) => (item.textContent ?? '').trim().startsWith('New chat in folder'),
     )
-    assert.ok(newChat, 'its menu offers New chat in project')
+    assert.ok(newChat, 'its menu offers New chat in folder')
     act(() => {
       newChat.click()
     })

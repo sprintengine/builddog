@@ -32,7 +32,7 @@ import { errorMessage } from '../../../shared/errors'
 /**
  * Where a new project comes from, on one machine: a clone, a new folder, and
  * the folder that either lands in. New chat's project menus take one of these,
- * so a paired machine offers Import from Git and New project as this one does,
+ * so a paired machine offers Import from Git and New folder as this one does,
  * each run by that machine's own server.
  */
 export type ProjectSources = {

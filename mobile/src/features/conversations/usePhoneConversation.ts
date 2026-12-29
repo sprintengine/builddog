@@ -312,6 +312,7 @@ export function usePhoneConversation(
   // Whether the files a chat's agent showed are read from here, as a card each.
   const showsFileViews = offers.fileViews;
   const showsSecretAsks = offers.secretAsks;
+  const showsArtifacts = offers.artifacts;
   // Read by a send as it is made: a turn running, and messages the phone holds.
   const turnBusyRef = useRef(false);
   const phoneQueuedRef = useRef(0);
@@ -375,7 +376,7 @@ export function usePhoneConversation(
     const context = followContext(held?.context ?? null, events);
     folding.current = { state, context };
     // A step held out of its turn's fold only where the phone draws its card.
-    const projected = phoneRows(state.projection, context.reading, { fileViews: showsFileViews, secretAsks: showsSecretAsks });
+    const projected = phoneRows(state.projection, context.reading, { fileViews: showsFileViews, secretAsks: showsSecretAsks, artifacts: showsArtifacts });
     const rows = keepUnchangedRows(shown.current.rows, projected.rows);
     const lanes = keepUnchanged(shown.current.lanes, projected.lanes, (lane) => lane.id);
     const changedTurns = keepUnchanged(shown.current.changedTurns, projected.changedTurns, (turn) => turn.id);
@@ -390,7 +391,7 @@ export function usePhoneConversation(
       workflows: state.projection.workflows,
     };
     return { ...projected, rows, lanes, changedTurns, pills };
-  }, [events, showsFileViews, showsSecretAsks]);
+  }, [events, showsFileViews, showsSecretAsks, showsArtifacts]);
   turnBusyRef.current = projection.turnBusy;
   phoneQueuedRef.current = queued.length;
   desktopWaitingRef.current = handing.length > 0 || desktopSendsMore(desktopHeld);

@@ -17,7 +17,7 @@ test("the buttons are a folder, Git and a new project, each only where the deskt
   assert.deepEqual(projectPlaces({ noProject: true, folder: false, newProject: false, gitClone: false }), []);
 });
 
-test("the projects keep their order, with the current one ticked and No project last", () => {
+test("the projects keep their order, with the current one ticked and No folder last", () => {
   const rows = projectRows({ projects, startsIn: all, scheduled: false, current: "/api" });
   assert.deepEqual(
     rows.map((row) => [row.key, row.selected]),
@@ -30,7 +30,7 @@ test("the projects keep their order, with the current one ticked and No project 
   assert.equal(projectRows({ projects, startsIn: all, scheduled: false, current: "none" }).at(-1).selected, true);
 });
 
-test("a schedule is never offered No project, nor is a desktop that does not take it", () => {
+test("a schedule is never offered No folder, nor is a desktop that does not take it", () => {
   assert.equal(projectRows({ projects, startsIn: all, scheduled: true }).length, 2);
   assert.equal(projectRows({ projects, startsIn: { ...all, noProject: false }, scheduled: false }).length, 2);
 });

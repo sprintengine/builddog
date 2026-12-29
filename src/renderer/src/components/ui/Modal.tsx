@@ -55,8 +55,12 @@ type ModalProps = {
    * `panel` — a fixed-height flex column that clips its own overflow, for a
    * workbench whose interior panes scroll independently. One height for all of
    * them, so two workbenches opened in a row are the same box.
+   *
+   * `window` — the whole window but its margin, with no shell of its own: the
+   * caller stands two or more shells side by side in it, as an open artifact
+   * and its chat do.
    */
-  layout?: 'scroll' | 'panel'
+  layout?: 'scroll' | 'panel' | 'window'
   children: React.ReactNode
   /**
    * Bounded by the panel it sits in, not the window (the modal spec's
@@ -126,6 +130,7 @@ export function modalSurfaceAbove(panel: HTMLElement | null): boolean {
 }
 
 const PANEL_LAYOUT_CLASS = 'flex h-[min(760px,85vh)] flex-col overflow-hidden'
+const WINDOW_LAYOUT_CLASS = 'flex h-full w-full gap-3'
 const SCROLL_LAYOUT_CLASS = 'max-h-[92vh] overflow-y-auto'
 const CONTAINED_LAYOUT_CLASS = 'max-h-full overflow-y-auto'
 
@@ -298,7 +303,13 @@ export function Modal({
           // A contained shell is bounded by its panel, not the window: at most the
           // panel's width and height, scrolling inside it (the modal spec's
           // contained variant), so a narrow panel never clips its own dialog.
-          style={contained ? { ...overlayWidthStyle(size), maxWidth: '100%' } : overlayWidthStyle(size)}
+          style={
+            layout === 'window'
+              ? undefined
+              : contained
+                ? { ...overlayWidthStyle(size), maxWidth: '100%' }
+                : overlayWidthStyle(size)
+          }
           // Geometry from the scale, not from here: `OVERLAY_SHELL_CLASS` is the
           // same chrome the Command Palette and every migrated shell draw.
           // This primitive used to spell its own `rounded-[8px]` and
@@ -309,7 +320,7 @@ export function Modal({
           // does because the indicator sits at the edge of the surface. The
           // `outline-none` this replaced left a keyboard user with no sign of
           // where focus was until the first Tab.
-          className={`overlay-shell-enter ${OVERLAY_SHELL_CLASS} ${layout === 'panel' ? PANEL_LAYOUT_CLASS : contained ? CONTAINED_LAYOUT_CLASS : SCROLL_LAYOUT_CLASS} ${FOCUS_RING_INSET_CLASS}`}
+          className={`overlay-shell-enter ${layout === 'window' ? WINDOW_LAYOUT_CLASS : OVERLAY_SHELL_CLASS} ${layout === 'window' ? '' : layout === 'panel' ? PANEL_LAYOUT_CLASS : contained ? CONTAINED_LAYOUT_CLASS : SCROLL_LAYOUT_CLASS} ${FOCUS_RING_INSET_CLASS}`}
         >
           <OverlaySurfaceContext.Provider value={true}>{children}</OverlaySurfaceContext.Provider>
         </div>

@@ -82,10 +82,13 @@ export type LinkFindingParser = {
  * Only an address that names its scheme (`https://…`, `mailto:…`) becomes a
  * link. Guessing from a bare name would link every `README.md` and
  * `package.json` a reply mentions, since those end like web addresses do.
- * A chat's own link (`builddog://chat/…`) names its scheme too.
+ * A chat's own link (`builddog://chat/…`) names its scheme too, and so does one
+ * to an artifact (`builddog://artifact/…`).
  */
 export function linkOnlyWholeAddresses<Parser extends LinkFindingParser>(parser: Parser): Parser {
   parser.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
-  parser.linkify.add("builddog:", { validate: /^\/\/chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+)?/i });
+  parser.linkify.add("builddog:", {
+    validate: /^\/\/(?:chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+)?|artifact(?:\/[\w-]+){4}(?:\?under=[\w,-]+)?)/i,
+  });
   return parser;
 }

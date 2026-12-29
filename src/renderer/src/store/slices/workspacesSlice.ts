@@ -1631,7 +1631,7 @@ export function createWorkspacesSlice(
         // Recents feed New chat's project picker, so a worktree chat contributes
         // the PROJECT it was cut from — its own folder would show up there as a
         // project named after the worktree slug. A chat started without a
-        // project adds nothing: "No project" is a row of the picker's own.
+        // project adds nothing: "No folder" is a row of the picker's own.
         const recentFolder = workspaceProjectRoot(newWorkspace) ?? folderPath
         if (recentFolder && !isProjectlessChatsRoot(recentFolder)) {
           state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(

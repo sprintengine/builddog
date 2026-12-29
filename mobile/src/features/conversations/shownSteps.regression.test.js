@@ -124,6 +124,16 @@ test("an ask for a secret is a card where the desktop keeps it, and otherwise th
   assert.equal(shownCard({ ...asked, name: "mcp__other__secret_ask" }, kept), null, "another server's tool of the name");
 });
 
+test("something the agent made and named is a card where the desktop sends it, and otherwise the step it was", () => {
+  const saved = { name: "mcp__builddog__artifact_save", status: "ok", input: { title: "Checkout" }, output: "{}" };
+  const sent = { fileViews: false, secretAsks: false, artifacts: true };
+  assert.equal(shownCard(saved, sent), "artifact");
+  assert.equal(phoneShownToUser(saved, sent), true);
+  assert.equal(shownCard(saved, { ...sent, artifacts: false }), null, "a pairing that is not sent them");
+  assert.equal(shownCard({ ...saved, status: "error" }, sent), null, "one that was not saved");
+  assert.equal(shownCard({ ...saved, name: "mcp__other__artifact_save" }, sent), null, "another server's tool of the name");
+});
+
 test("the files are read from the call's answer, each once, by the path Studio resolved", () => {
   const files = fileViewFiles({ status: "ok", output: JSON.stringify({ ...SHOWN, files: [...SHOWN.files, SHOWN.files[0], { path: "" }, 7] }) });
   assert.deepEqual(files.map((file) => file.path), ["/Users/dev/app/docs/pairing.md", "/Users/dev/app/CLAUDE.md"]);

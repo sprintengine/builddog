@@ -1,3 +1,4 @@
+import { conversationWorkingRoot } from '../../shared/agent-state'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
@@ -59,6 +60,7 @@ import { createEditorShowTools } from '../../main/automation/editor-tools'
 import { createEditorShowBackends } from '../../main/editor-reveal/editor-tool-backends'
 import { KEY_TOOLSET } from '../residents/key-tools'
 import { createAgentSecretTools, forFilesOnly } from '../agent-secrets/agent-secret-tools'
+import { createArtifactTools } from '../artifacts/artifact-tools'
 import { createAgentSurfaceTools } from '../agent-surfaces/agent-surface-tools'
 import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/workspace-tools'
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
@@ -433,6 +435,25 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ),
     // Surfaces an agent draws in its chat, to show the person something live or ask with it.
     ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
+    // What an agent makes for the person and names, with its versions.
+    ...createArtifactTools({
+      artifacts: core.artifacts,
+      folderOf: ({ workspaceId, agentId }) => {
+        const record = core.workspaceRegistry.getRecord(workspaceId)
+        return conversationWorkingRoot(record?.agents[agentId], record?.folderPath) ?? null
+      },
+      agentsOver: ({ workspaceId, agentId }) => {
+        const agents = core.workspaceRegistry.getRecord(workspaceId)?.agents
+        const over: string[] = []
+        let parent = agents?.[agentId]?.subagentOf?.agentId
+        while (parent && !over.includes(parent)) {
+          over.unshift(parent)
+          parent = agents?.[parent]?.subagentOf?.agentId
+        }
+        return over
+      },
+      environmentId: () => readStudioEnvironmentId(platform.paths.dataDir()),
+    }),
     // A password or a key that the agent asks the person for on a private card, and web requests made with one.
     ...createAgentSecretTools({
       secrets: core.agentSecrets,

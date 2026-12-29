@@ -205,7 +205,7 @@ export type RowMachine = { ref: MachineRef | null; name: string }
  * The NAME stays in the tooltip and the accessible name, never in the row's
  * own width: `mac-mini.example.ts.net` would take the row.
  */
-function MachineRowGlyph({
+export function MachineRowGlyph({
   machine,
   projectInk,
 }: {
@@ -446,7 +446,7 @@ export function RowPieces({
             // the row's own ink: the hue identifies the project, and a coloured
             // word would be a second, louder saying of it. The scope, not just
             // the root: a paired machine's chat reports its own folder inside
-            // the root, and that is "No project" too.
+            // the root, and that is "No folder" too.
             return projectlessScopeOf(project.folderPath) ? (
               <NoProjectGlyph key={piece} className="icon-xs shrink-0" />
             ) : (

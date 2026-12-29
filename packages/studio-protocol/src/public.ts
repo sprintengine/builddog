@@ -74,6 +74,9 @@ export * from './surfaces.js'
 // The surfaces that a chat's agent draws in its chat, kept as records of the chat.
 export * from './agent-surfaces.js'
 export * from './agent-secrets.js'
+export * from './artifacts.js'
+// The projects that a person makes, each kept by one server.
+export * from './projects.js'
 export * from './access.js'
 export * from './access-types.js'
 export * from './web-devices.js'

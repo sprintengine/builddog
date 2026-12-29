@@ -32,7 +32,7 @@ words on screen, here or in a chat, where only a link that is down or refused
 is named under the title; a screen reader hears what is loading.
 
 Chats are in the order you last wrote in each, newest first, in Recent and in
-each By project group alike, and the groups themselves go by their most
+each By folder group alike, and the groups themselves go by their most
 recently written chat. A chat's state tints its row and never moves it: one
 that finishes a turn or starts waiting on you stays where it was, as in the
 desktop's sidebar: chats stay put, ordered by when you last sent them a
@@ -97,7 +97,7 @@ named after its project (`demo-app-04` reads `demo-app`), a worktree cut from
 a worktree, a Windows path and an SSH machine's `ssh://` path.
 
 A chat started without a project, in a folder of its own under the desktop's
-`.builddog/chats`, lists as "No project" with that mark, in no colour, and
+`.builddog/chats`, lists as "No folder" with that mark, in no colour, and
 all such chats of a desktop group together; New does not offer such a folder
 as a project. Before, each one was a project named after its folder.
 
@@ -198,17 +198,17 @@ Looking at another desktop moves nothing until a place on it is chosen. The
 system back closes the pop-out on the page that it opened on, and goes to the
 list of desktops only from a page that was reached through it.
 Under the top row are Open folder, From Git and New, each where the desktop
-allows it. No project comes last, and is not offered to a schedule.
+allows it. No folder comes last, and is not offered to a schedule.
 Those three open screens of their own, and the place that comes back goes to
-the same New with its words kept. The Choose project screen shows the same
+the same New with its words kept. The Choose folder screen shows the same
 list (`useProjectChoices.ts`, `projectChoiceLogic.ts`) where there is no New to
 open on. With several desktops it lists each one's projects first, and those
-three are behind one Add a project row at the end of each.
+three are behind one Add a folder row at the end of each.
 
 The chat list's + opens New on the project that this phone last picked or
 started a chat in, by whichever way New came to it, while its desktop still
 offers it (`useLastProject.ts`, read ahead so that the tap waits on nothing),
-and otherwise opens Choose project.
+and otherwise opens Choose folder.
 
 The "+" holds the pictures and files, and under a line **Schedule**, Container
 and Knowledge base, each where the desktop offers it
@@ -615,6 +615,56 @@ frame is built. The WebView refuses every navigation but its own first load and
 the frame's `srcdoc`, opens no window and stores nothing. What the page sends
 the app (a height, a link, a part tapped, "nothing to draw") is read as untrusted: its shape
 is checked, the height capped, and a link offered at most once a second.
+
+### What an agent made and named
+
+An agent saves a page, a document, a diagram or a picture under a name with
+`artifact.save`, and again as a new version when it changes it. The phone shows
+one in three places, all read from the server of the chat that owns it
+(`artifacts.list` and `artifacts.read`, `mobile/src/api/artifacts.ts`), so a chat
+on any of a desktop's machines or in a chat container has what the desktop's own
+chats have:
+
+- **In the chat, a card** in place of the step that saved it
+  (`ArtifactCard.tsx`): the mark of its kind, its title, "Version N" and the top
+  of it, drawn small and still. An older version keeps its line and drops its
+  drawing once there is a newer one. A tap opens it. A save that failed, one
+  that the desktop no longer keeps, or one from a chat whose server does not
+  advertise `artifacts` is the step it was.
+- **In a reply, a link** (`builddog://artifact/…`, written as Markdown or
+  bare): the mark of its kind and its words, or its title where it has none
+  (`ArtifactLinkText.tsx`). A chat that only a link names is asked once what its
+  artifacts are called. One in a chat container that is not open is not asked,
+  because a link that is only looked at must not start a container, so its
+  mark is the plain one until it is opened. A link to a machine that this phone
+  does not reach says so.
+- **On the chat's page**, the Artifacts row lists all the chat has, the newest
+  version of each.
+
+It opens with the whole screen (`ArtifactScreen.tsx`, the route `Artifact`): its
+title, the version to pick where there are several, After and Before where an
+earlier one is kept, Comment and Close. Opened at the newest version, it goes on
+to the next one as the agent saves it; an older one stays. A page, and a diagram's drawing, run in
+the sealed page that a visual in a reply has, with no more reach than it. A
+document is drawn as a reply is, and a picture in the picture viewer's own
+stage. A version never changes after it is saved, so one that was read is not
+read again while the app runs (the last 24).
+
+The header names the chat that owns it, and a tap goes there: Back, where the
+artifact was opened from that chat, else the chat opens over the screen. A
+sub-agent's chat is in no list, so it is found on the server from the chat at
+the top, down the agents that the link names (`findArtifactOwner`). A tap or a
+comment before it is found waits a few seconds for it.
+
+**Comment** works as it does on a visual: the next tap picks the part under it
+and presses nothing. On a document the part is a heading, a paragraph, a list
+item, a table or a quote (`markdownParts.ts`); on a picture, and on a diagram too
+large for the sealed page, it is the place in percent. The quote is named
+"<title>, version N" and goes to the chat that owns the artifact, also when it
+was opened from another chat: that chat opens with the quote in its message box
+and the quote's sheet up for the words (`chatRequests.ts`, kind `comment`). A
+line at the foot names that chat while a part is being picked. A pairing that
+may only follow chats has no Comment.
 
 ### A message cut to fit
 
@@ -1267,7 +1317,8 @@ The title pill opens the chat's page, the phone's form of the desktop's
 right-hand panel. It heads the chat with its harness's logo, its title, its
 project, its machine, and the harness and model in words ("Claude Code · Opus
 5.5"); a subagent's page has a card up to its parent first. Then what the
-agent touched (Changes, Subagents, Browser, Library), then the facts
+agent touched (Changes, Subagents, Browser, Library) and what it made and
+named (Artifacts, where it has any), then the facts
 that are controls of their own, as the desktop's panel carries them off the
 strip under its composer: Branch (with its worktree, opening the changed
 files), Pull request (opening it), Server (the local servers its agents

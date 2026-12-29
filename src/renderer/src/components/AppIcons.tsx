@@ -23,7 +23,7 @@ export function ChatGlyph({ className }: IconProps) {
   )
 }
 
-// "No project": the chats started without one (shared/projectless-chats.ts).
+// "No folder": the chats started without one (shared/projectless-chats.ts).
 // A speech bubble, because what lives there is chats rather than a codebase,
 // and dashed in the disabled ink for the reason the unfiled folder is: it
 // is not a project, so it never wears a project's hue.

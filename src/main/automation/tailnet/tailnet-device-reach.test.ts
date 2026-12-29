@@ -210,6 +210,13 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'schedules.markSeen': WORKSPACE_OPERATE,
   'schedules.pauseAll': WORKSPACE_OPERATE,
   'schedules.resumeAll': WORKSPACE_OPERATE,
+  // The person's projects here, which hold their folders as schedules do. A
+  // device that is not the owner's names only folders this machine has open.
+  // Deleting one deletes its chat, so it takes the same scope as that.
+  'projects.list': WORKSPACE,
+  'projects.create': WORKSPACE_OPERATE,
+  'projects.update': WORKSPACE_OPERATE,
+  'projects.delete': CHAT_OPERATE,
   'usage.rows': WORKSPACE,
   // A project's knowledge base there, kept beside its workspaces as its
   // schedules are: read with them, set where the device may operate them.
@@ -258,6 +265,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // A person's answer to an agent that asks for a secret, as a message to it is.
   'agentSecrets.save': CHAT_OPERATE,
   'agentSecrets.dismiss': CHAT_OPERATE,
+  'artifacts.read': CHAT_READ,
 }
 
 const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
@@ -279,6 +287,7 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'usageLimitResumes.changed': CHAT_READ,
   'pullRequests.changed': WORKSPACE,
   'schedules.changed': WORKSPACE,
+  'projects.changed': WORKSPACE,
   'extension.events': CHAT_READ,
   'extension.studioEvents': CHAT_READ,
   'extension.notifications': CHAT_READ,
@@ -290,6 +299,7 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'surfaces.panel': CHAT_READ,
   'agentSurfaces.surface': CHAT_READ,
   'agentSecrets.asks': CHAT_READ,
+  'artifacts.list': CHAT_READ,
   'speech.changed': CHAT_READ,
   'agentSync.setupChanged': WORKSPACE,
 }

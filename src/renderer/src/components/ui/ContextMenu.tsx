@@ -568,7 +568,7 @@ export function MenuSwatchRow({ label, value, onPick, onClear, onItemKeyDown, sw
 }
 
 type ProjectColorSwatchRowProps = {
-  /** Section label above the row. Defaults to "Project color", the spelling
+  /** Section label above the row. Defaults to "Folder color", the spelling
    *  the sibling "Highlight color" row already uses in the same menu. */
   label?: string
   /** The override in force: a hue, `'none'` for a deliberate no-colour, or

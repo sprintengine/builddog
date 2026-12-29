@@ -22,6 +22,31 @@ New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 with the `actionId` that a push, fetch or pull may carry, `create` on
 `git.switchBranch`, and `residents.computer.check`.
 
+### Added (what a chat's agent made, by name)
+
+- The push topic `artifacts.list` (`{ key }`) sends what one chat's agent saved
+  with `artifact.save`, at once and then on each change: each artifact's id,
+  title, format and versions, with no content. `artifacts.read` (`{ key,
+artifactId, version? }`) answers one version's content. Both need
+  `conversation:read` and are offered as `artifacts`.
+- `parseArtifactLink` and `artifactLinkFor` read and write
+  `builddog://artifact/<environmentId>/<chatId>/<agentId>/<artifactId>`, which
+  a client opens from a chat. A sub-agent's names the agents over it, its
+  chat's own first, in `?under=`. `parseStudioLink` does not read it, so the OS
+  hands none over.
+
+### Added (projects)
+
+- `projects.list`, `projects.create`, `projects.update` and `projects.delete`,
+  with the push topic `projects.changed`, offered as `projects`. A project is a
+  name, a glyph, a hue and folders on its server; `StudioProject.work` says how
+  its chat and that chat's agents are doing. Deleting one deletes its chat, so
+  it takes `conversation:operate`; the other changes take `workspaces:operate`.
+- `conversation.create` takes `projectId` in place of `workspaceId`, `folder`
+  and `noProject`: the chat is made in the project's first folder, or in one of
+  its own when the project has none. A second one is refused `conflict`.
+- `workspaces.list` names `projectId` on a project's chat.
+
 ### Added (a conflict's answer never overwrites a newer conflict)
 
 - `git.resolveConflict` takes `replaces`, the file's text as the window last

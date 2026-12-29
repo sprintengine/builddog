@@ -172,15 +172,23 @@ function VisualViewer({
   );
 }
 
-function VisualPage({
+/**
+ * The sealed page that a visual is drawn in: in a reply, full screen, and for
+ * an artifact that is a page (`ArtifactBody.tsx`), whose content is trusted no
+ * more than a reply's.
+ */
+export function VisualPage({
   source,
   onFail,
+  maxHeight,
   fullScreen = false,
   commenting = false,
   onComment,
 }: {
   source: string;
   onFail: (note: string) => void;
+  /** Its first so many points and no more, for a small still look at it. */
+  maxHeight?: number;
   fullScreen?: boolean;
   /** A tap says where it was, and presses nothing in the visual. */
   commenting?: boolean;
@@ -274,9 +282,10 @@ function VisualPage({
     }
   };
 
-  const height = reported === null ? null : visualFrameHeight(reported);
+  const whole = reported === null ? null : visualFrameHeight(reported);
+  const height = whole !== null && maxHeight !== undefined ? Math.min(whole, maxHeight) : whole;
   // Full screen, the page fills the screen and scrolls inside it whatever its height.
-  const scrolls = fullScreen || (reported !== null && reported > VISUAL_FRAME_MAX_HEIGHT);
+  const scrolls = fullScreen || (maxHeight === undefined && reported !== null && reported > VISUAL_FRAME_MAX_HEIGHT);
   return (
     <>
       {/* In the reply, the well keeps the placeholder's room until the visual

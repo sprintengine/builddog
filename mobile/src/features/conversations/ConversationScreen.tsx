@@ -37,6 +37,8 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
+import { projectOfChat } from "../projects/phoneProjects";
+import { ProjectTile } from "../projects/ProjectTile";
 import { ResidentInChat } from "../residents/ResidentInChat";
 import { ResidentFigure } from "../residents/ResidentFigure";
 import { onBubble } from "../residents/residentLines";
@@ -145,6 +147,8 @@ import { scheduledMessageStatus } from "../scheduled/scheduledMessages";
 import { defaultSendAt } from "../scheduled/sendTime";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { useComposerDictation } from "../dictation/useComposerDictation";
+import type { OpenArtifact } from "./ArtifactCard";
+import { useArtifactList, useChatArtifacts } from "./useChatArtifacts";
 import { usePublishConversation } from "./liveConversation";
 import { PlaceLight, PlaceLightProvider, usePlaceLight } from "./placeLight";
 import { rowLight } from "./chatPlaceLogic";
@@ -324,6 +328,7 @@ export function ConversationScreen({
   onOpenChanges,
   onOpenEditorShown,
   onOpenFile,
+  onOpenArtifact,
   onOpenPullRequest,
   onOpenPanel: openPanel,
   opening,
@@ -379,6 +384,8 @@ export function ConversationScreen({
   onOpenEditorShown?: (shown: StudioEditorShown) => void;
   /** Opens a file that a reply links to, to read. */
   onOpenFile?: (file: FileViewFile) => void;
+  /** Opens something that the chat's agent made and named, full screen over the chat. */
+  onOpenArtifact?: OpenArtifact;
   /** An extension's surface panel on this chat's desktop, kept for this chat's workspace. */
   onOpenPanel?: (panel: PhonePanel) => void;
 }) {
@@ -393,6 +400,7 @@ export function ConversationScreen({
     openedAt,
     recentWorkspaces,
     settleChat,
+    projects,
   } = useChats();
   // A chat in one of the desktop's chat containers, or on one of its WSL
   // distributions or SSH machines, is reached through the desktop, on a
@@ -445,6 +453,9 @@ export function ConversationScreen({
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
   const secretAsks = useChatSecretAsks(chat.offers, chat.api, thread, !resident?.keepsKeys);
+  // What the chat's agent made and named, which its cards draw and its page lists.
+  const artifacts = useChatArtifacts(chat.offers, chat.api, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
+  const artifactList = useArtifactList(artifacts);
   // The files and pictures that its replies name, relative ones in the chat's folder.
   const [replyFolder, setReplyFolder] = useState<string | null>(null);
   const files = useReplyFiles(chat.offers, chat.api, toolDetailChat(deviceId, thread.workspaceId, thread.agentId), replyFolder, onOpenFile);
@@ -671,6 +682,8 @@ export function ConversationScreen({
     held: () => dragging.current,
   });
   const messageBox = useRef<TextInput>(null);
+  // Puts a place on a visual or an artifact in the draft; `open` says when its sheet may come up. Filled in below.
+  const takeVisualComment = useRef<(citation: VisualCitation, open: (show: () => void) => void) => void>(() => undefined);
   // What the chat already says, whose quotes keep their numbers while they are in sight.
   const said = () => [
     ...chat.rows.flatMap((row) => (row.kind === "message" && row.role === "user" ? [row.text] : [])),
@@ -703,6 +716,8 @@ export function ConversationScreen({
       // Once the chat's screen has slid in: a keyboard that comes up during the slide is dropped again.
       setTimeout(() => messageBox.current?.focus(), 400);
     },
+    // The same wait: iOS opens no sheet over a screen that is still sliding.
+    onComment: (citation) => takeVisualComment.current(citation, (show) => void setTimeout(show, 400)),
   });
   const mounted = useRef(true);
   // A revoked phone is recorded against its desktop; when that desktop is the
@@ -1251,6 +1266,15 @@ export function ConversationScreen({
     setText((typed) => [typed.trim() ? typed : "", ...words].filter(Boolean).join("\n"));
     setControlNote({ text: appCopy.phone.conversations.conversationScreen.answerKeptInTheBox, alert: false });
   }, [live, stepChat, chat.pending, actionErrors]);
+  // An artifact opens with the name of this chat, which its header leads back to.
+  const openOverChat = useRef<OpenArtifact | undefined>(undefined);
+  openOverChat.current = (target) =>
+    onOpenArtifact?.({ ...target, owner: { name: chatTitleRef.current, cli: chatThreadCli(activeThread) } });
+  const opensArtifacts = onOpenArtifact !== undefined;
+  const openArtifact = useMemo<OpenArtifact | undefined>(
+    () => (opensArtifacts ? (target) => openOverChat.current?.(target) : undefined),
+    [opensArtifacts],
+  );
   const source = useMemo<StepDetailSource>(
     () => ({
       request: chat.request,
@@ -1262,6 +1286,8 @@ export function ConversationScreen({
       chat: stepChat,
       fileViews,
       secretAsks,
+      artifacts,
+      ...(openArtifact ? { onOpenArtifact: openArtifact } : {}),
       desktopName: session?.desktopName ?? null,
       workflows: chat.pills.workflows,
       ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
@@ -1276,6 +1302,8 @@ export function ConversationScreen({
       stepChat,
       fileViews,
       secretAsks,
+      artifacts,
+      openArtifact,
       session?.desktopName,
       chat.pills.workflows,
       onOpenWorkflow,
@@ -1323,10 +1351,13 @@ export function ConversationScreen({
   // the transcript, or its skeleton, is on screen meanwhile. Only a link that
   // is down or refused is said, in the warning's ink.
   const status = CONNECTION_WORDS[chat.state];
+  const inProject = projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = resident
     ? resident.name
+    : inProject
+    ? inProject.name
     : parent
     ? chat.listedTitle || thread.title || appCopy.phone.conversations.conversationScreen.subagent
     : chat.listedTitle || listedThread.agentTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
@@ -1826,8 +1857,7 @@ export function ConversationScreen({
   }, []);
   // A place tapped in a visual or a picture is a quote as a passage is: into
   // the draft, then its sheet for the comment.
-  const commentOnVisual = useRef<(citation: VisualCitation) => void>(() => undefined);
-  commentOnVisual.current = (citation) => {
+  takeVisualComment.current = (citation, open) => {
     const token = quoteToken({ ...citation, n: nextQuoteNumber([text, ...said()]), comment: "" });
     if (token.length > QUOTE_TOKEN_MAX_CHARS) {
       chat.setNotice(quoteRefusalText("too_long"));
@@ -1835,12 +1865,13 @@ export function ConversationScreen({
     }
     setText((current) => withQuoteToken(current, token));
     const shown = splitQuoteDraft(token).quotes[0];
-    if (shown) sheetHandoff.after(() => setShownQuote({ quote: shown, draft: true }));
+    if (shown) open(() => setShownQuote({ quote: shown, draft: true }));
   };
+  const afterViewer = sheetHandoff.after;
   const viewerGone = sheetHandoff.onDismiss;
   const visualComments = useMemo<VisualComments | null>(
-    () => (canOperate ? { comment: (citation) => commentOnVisual.current(citation), onDismiss: viewerGone } : null),
-    [canOperate, viewerGone],
+    () => (canOperate ? { comment: (citation) => takeVisualComment.current(citation, afterViewer), onDismiss: viewerGone } : null),
+    [canOperate, afterViewer, viewerGone],
   );
   const openSentQuote = useCallback((quote: ChatQuoteToken) => setShownQuote({ quote, draft: false }), []);
   // A subagent this chat started, opened over it with the way back up.
@@ -2087,6 +2118,7 @@ export function ConversationScreen({
               style={({ pressed }) => [styles.titlePill, pressed ? styles.titlePillPressed : null]}
             >
               {resident ? <ResidentFigure clip="waiting-for-input" look={resident.look} size={28} still /> : null}
+              {inProject ? <ProjectTile glyph={inProject.glyph} hue={inProject.hue} size={24} /> : null}
               <Text numberOfLines={1} style={styles.titlePillText}>
                 {chatTitle}
               </Text>
@@ -2786,7 +2818,9 @@ export function ConversationScreen({
                     placeholder:
                       dictation.placeholder ??
                       (!declines
-                        ? appCopy.phone.conversations.conversationScreen.reply
+                        ? inProject
+                          ? appCopy.projects.message(inProject.name)
+                          : appCopy.phone.conversations.conversationScreen.reply
                         : skipsQuestion
                           ? appCopy.phone.conversations.conversationScreen.sendingSkipsTheQuestion
                         : pending?.entry.requestKind === "plan"
@@ -3032,6 +3066,8 @@ export function ConversationScreen({
         ]}
         sent={sentImages}
         images={images}
+        artifacts={openArtifact ? (artifactList ?? []) : []}
+        onOpenArtifact={openArtifact}
       />
       {/* More than one turn changed files: which one to open. */}
       <BottomSheet onClose={() => setSheet(null)} title={appCopy.phone.conversations.conversationScreen.changedFiles} visible={sheet === "changes"}>

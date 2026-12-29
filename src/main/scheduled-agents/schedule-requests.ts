@@ -79,7 +79,7 @@ function placeOf(
   // chat file it: the checkout its worktree recorded, or the one an app-made
   // worktree's container names (a chat started in a pool slot by its folder
   // records none). A chat with no project runs in its own folder, not in the
-  // "No project" root every such chat sits in.
+  // "No folder" root every such chat sits in.
   const project = workspaceProjectRootOf(workspace)
   const folderPath = project && !isProjectlessChatsRoot(project) ? project : workspace.folderPath
   return { ok: true, value: { folderPath, hostId: workspace.hostId ?? null } }

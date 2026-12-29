@@ -249,7 +249,7 @@ test('a browser’s window-only state is not taken, and every owner’s client s
   assert.equal((await shownFrom('v-3', 'env-mac', 'a', window)).ok, false)
   assert.equal((await shownFrom('v-4', '', ['a'], window)).ok, false)
 
-  // "No project" is any owner's client's, a browser tab and a paired machine's included.
+  // "No folder" is any owner's client's, a browser tab and a paired machine's included.
   for (const context of [tab, window, paired]) assert.equal((await ask('projectlessChats.root', {}, context)).ok, true)
   assert.equal((await ask('projectlessChats.createFolder', { commandId: 'p-2', prompt: 'hi' }, tab)).ok, true)
 

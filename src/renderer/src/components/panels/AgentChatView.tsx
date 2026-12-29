@@ -14,7 +14,7 @@
 import { paneSpellingOf } from '../../../../shared/machine-spelling'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
@@ -236,6 +236,7 @@ import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usag
 import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { agentEffortCommand, composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
+import { useChatProject } from '../projects/projectsModel'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
 import {
   detectComposerTrigger,
@@ -265,6 +266,17 @@ import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import { VisualCommentsProvider } from './agentChat/visualCommentStore'
+import {
+  ArtifactOwnerContext,
+  handOver,
+  heldByArtifact,
+  InArtifactContext,
+  lendResident,
+  lendToArtifacts,
+  NoChatBeside,
+  takeHandedOver,
+  useHeldByArtifact,
+} from './agentChat/artifacts/openArtifact'
 import {
   forwardPasteToComposer,
   isEditableElement,
@@ -554,15 +566,27 @@ const NO_MODES: readonly string[] = []
  * off its environment's list (`useListedChat`).
  */
 export default function AgentChatView({ workspaceId, agentId, chat }: Props & { chat: PaneChat }) {
-  if (chat.listed && chat.environment)
-    return (
-      <ListedChatView
-        workspaceId={workspaceId}
-        agentId={agentId}
-        chat={{ ...chat, environment: chat.environment, listed: chat.listed }}
-      />
-    )
-  return <RecordChatView workspaceId={workspaceId} agentId={agentId} environment={chat.environment} />
+  const inArtifact = useContext(InArtifactContext)
+  const held = useHeldByArtifact(chat, agentId)
+  const owner = useMemo(() => ({ workspaceId, rootAgentId: agentId, chat }), [workspaceId, agentId, chat])
+  const resident = useResidentChat()
+  const lent = held && !inArtifact ? resident : null
+  useEffect(() => (lent ? lendResident(lent) : undefined), [lent])
+  // An open artifact of this chat draws the chat beside itself, and a chat is drawn once (openArtifact.ts).
+  if (held && !inArtifact) return <ChatShell>{null}</ChatShell>
+  return (
+    <ArtifactOwnerContext.Provider value={owner}>
+      {chat.listed && chat.environment ? (
+        <ListedChatView
+          workspaceId={workspaceId}
+          agentId={agentId}
+          chat={{ ...chat, environment: chat.environment, listed: chat.listed }}
+        />
+      ) : (
+        <RecordChatView workspaceId={workspaceId} agentId={agentId} environment={chat.environment} />
+      )}
+    </ArtifactOwnerContext.Provider>
+  )
 }
 
 /**
@@ -602,6 +626,7 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
   if (!binding)
     return (
       <ChatShell>
+        <NoChatBeside />
         <InlineNotice noAction="nothing-helps" tone="error" className="mx-3 my-2">
           {appCopy.panels.agentChatView.thisAgentHasNoConversation}
         </InlineNotice>
@@ -1070,6 +1095,14 @@ function ConversationChatBodyAt({
   // it is read first.
   useEffect(() => {
     const left = takeQueued()
+    // Between its own place and beside an open artifact, the chat was never closed: it goes on as it was.
+    const handed = address ? takeHandedOver(address, agentId) : null
+    if (handed) {
+      setAttachments((current) => [...handed.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
+      setQueuedTurns((current) => [...handed.queuedTurns, ...current])
+      setQueueHeld(handed.queueHeld)
+      return
+    }
     if (!left.length) return
     const picturesNotKept = left.reduce((count, turn) => count + turn.picturesNotKept, 0)
     if (left.length > 1) {
@@ -1098,7 +1131,15 @@ function ConversationChatBodyAt({
       title: appCopy.panels.agentChatView.yourQueuedMessageWasNot,
       description: appCopy.panels.agentChatView.itSBackInThe(picturesNotKept),
     })
-  }, [takeQueued, setDraft, setDraftMetadata])
+  }, [address, agentId, takeQueued, setDraft, setDraftMetadata])
+  const inArtifact = useContext(InArtifactContext)
+  const owner = useContext(ArtifactOwnerContext)
+  const handingOverRef = useRef<() => void>(() => undefined)
+  handingOverRef.current = () => {
+    if (address && (inArtifact || (owner && heldByArtifact(owner.chat, owner.rootAgentId))))
+      handOver(address, agentId, { attachments, queuedTurns, queueHeld })
+  }
+  useEffect(() => () => handingOverRef.current(), [])
   // The queue lives in this view, and is kept in the draft store beside it,
   // so that a message waiting for a machine that is away is not lost with
   // the view (`QueuedComposerTurn`).
@@ -4750,6 +4791,8 @@ function ConversationChatBodyAt({
       ? requestShown.requestId
       : null
   declinesRef.current = declines
+  // A project's chat is written to by the project's name, as its empty page says it.
+  const ownProject = useChatProject({ environment: null, chatId })
   const composerPlaceholder =
     requestShown && declinesWithWords
       ? requestShown.requestKind === 'plan'
@@ -4759,7 +4802,9 @@ function ConversationChatBodyAt({
           : appCopy.panels.agentChatView.respondToTheRequestAbove
       : !ready && !startupHolding
         ? readinessLabel(readiness)
-        : CHAT_COMPOSER_PLACEHOLDER
+        : ownProject && !binding.subagent && ownProject.agentId === (listedAgentId ?? agentId)
+          ? appCopy.projects.message(ownProject.name)
+          : CHAT_COMPOSER_PLACEHOLDER
 
   // Retry lives on the failed turn's error block in the transcript; only the
   // latest failed turn is retryable (retry re-sends the last user message).
@@ -6042,6 +6087,20 @@ function ConversationChatBodyAt({
     permissions: panelPermissions,
     permissionLabel: chatCli ? agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode) : null,
   })
+  // What this chat's agent made is read, and commented on, through its view.
+  const artifactFolder = workspaceRoot ?? ''
+  const artifactCwd = workspaceRoot ?? chatFolder ?? ''
+  useEffect(
+    () =>
+      lendToArtifacts({
+        transport,
+        key: { workspaceId, agentId, workspaceRoot: artifactFolder },
+        name: label,
+        cwd: artifactCwd,
+        comments: visualComments,
+      }),
+    [transport, workspaceId, agentId, artifactFolder, artifactCwd, label, visualComments],
+  )
   const view = (
     // Everything in the view reads the chat through the transport it holds:
     // read only while a last-known conversation is drawn.

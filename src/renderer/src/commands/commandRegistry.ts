@@ -119,7 +119,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['global'],
     defaultKeybindings: ['Primary+N', 'Primary+Shift+O'],
   }),
-  // New chat, scoped to "No project": the chat runs in a folder of its own
+  // New chat, scoped to "No folder": the chat runs in a folder of its own
   // that the app makes for it (shared/projectless-chats.ts), for a question or
   // a one-off task that belongs to no codebase. ⌘N with Option held, because
   // it is New chat with one thing changed; bound nowhere else in the app or

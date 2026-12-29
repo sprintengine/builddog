@@ -260,6 +260,14 @@ in the chat (never moved past the BuildDog's own clock). The chat's BuildDog
 refuses the change `conflict` when the chat reads otherwise now or has had
 activity since.
 
+A person's projects (capability `projects`, 2026-12-29) are read with
+`projects.list` and the push topic `projects.changed` (`workspaces:read`), and
+changed with `projects.create`, `projects.update` (`workspaces:operate`) and
+`projects.delete` (`conversation:operate`, since the project's chat goes with
+it). `conversation.create` takes `projectId` for the first message of one, and
+refuses a second chat `conflict`. A connection that is not an owner's names as a
+project's folder only one that the BuildDog knows.
+
 A chat is named again on its own BuildDog with `conversation.regenerateTitle`
 (capability `chat-regenerate-title`, 2026-12-23; `conversation:operate`): an
 agent CLI there titles it from its first message, and the answer is the new

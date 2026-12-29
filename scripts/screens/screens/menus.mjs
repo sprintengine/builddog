@@ -139,7 +139,7 @@ const sidebar = [
       await ui.openChat('reply')
     },
   },
-  grouped('By project'),
+  grouped('By folder'),
   grouped('By status'),
   grouped('By date'),
   grouped('By connection'),

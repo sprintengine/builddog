@@ -54,16 +54,16 @@ test('the builder draws an example row, not the names of its pieces', () => {
   // in place of the branch, then the agent's latest words.
   expect(text).toContain('Opened a pull request with the fix')
   expect(text).not.toContain('fix/sign-in-redirect')
-  expect(text).not.toContain('Project name')
+  expect(text).not.toContain('Folder name')
 })
 
 test('a piece taken off with its × goes to the spares, and a click on a spare puts it back on the first line', () => {
   render(CHAT_ROW_PRESETS.verbose)
-  const removeProject = container.querySelector<HTMLElement>('[aria-label="Remove Project name"]')!
+  const removeProject = container.querySelector<HTMLElement>('[aria-label="Remove Folder name"]')!
   act(() => removeProject.click())
   expect(lines()[0]).toEqual(['machine', 'icon', 'status'])
 
-  const addProject = container.querySelector<HTMLElement>('[aria-label="Add Project name"]')!
+  const addProject = container.querySelector<HTMLElement>('[aria-label="Add Folder name"]')!
   act(() => addProject.click())
   expect(lines()[0]).toEqual(['machine', 'icon', 'project', 'status'])
 })
@@ -71,5 +71,5 @@ test('a piece taken off with its × goes to the spares, and a click on a spare p
 test('the title has no ×, because every row has one', () => {
   render(CHAT_ROW_PRESETS.condensed)
   expect(container.querySelector('[aria-label="Remove Title"]')).toBeNull()
-  expect(container.querySelector('[aria-label="Remove Project icon"]')).not.toBeNull()
+  expect(container.querySelector('[aria-label="Remove Folder icon"]')).not.toBeNull()
 })

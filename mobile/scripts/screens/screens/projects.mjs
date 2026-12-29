@@ -1,0 +1,51 @@
+// The person's projects: their rows are on the chat list (home.mjs).
+
+const group = 'Projects'
+const home = { group, path: '/home', opens: 'Storefront' }
+
+export default [
+  { name: 'project-menu', ...home, run: (phone) => phone.hold(/^Project Storefront/), shows: 'Delete project' },
+  {
+    name: 'project-delete',
+    ...home,
+    run: async (phone) => {
+      await phone.hold(/^Project Storefront/)
+      await phone.tap('Delete project')
+    },
+    shows: 'Delete Storefront?',
+  },
+  { name: 'project-maker', group, path: '/project-maker', covers: ['ProjectMaker'], shows: 'Surprise me' },
+  {
+    name: 'project-maker-colour',
+    group,
+    path: '/project-maker',
+    opens: 'Surprise me',
+    run: async (phone) => {
+      await phone.type('Project name', 'Weather app')
+      await phone.tap('Color')
+    },
+    shows: 'Create',
+  },
+  {
+    name: 'project-maker-repository',
+    group,
+    path: '/project-maker',
+    opens: 'Surprise me',
+    run: (phone) => phone.tap('Repository'),
+    shows: 'Another folder',
+  },
+  {
+    name: 'project-made',
+    group,
+    path: '/project-maker',
+    opens: 'Surprise me',
+    run: async (phone) => {
+      await phone.type('Project name', 'Weather app')
+      await phone.tap('Create')
+    },
+    shows: 'What should we build?',
+  },
+  { name: 'project-edit', group, path: '/project-maker/dev_verify/project-storefront', shows: 'Save' },
+  { name: 'project-start', group, path: '/project/dev_verify/project-weather', covers: ['ProjectStart'], shows: 'What should we build?' },
+  { name: 'project-chat', ...home, run: (phone) => phone.tap(/^Project Storefront/), shows: 'Message Storefront' },
+]

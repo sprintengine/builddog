@@ -503,6 +503,11 @@ test('every method the server serves has its call in the SDK, under the same sco
     // A person's answer to an agent that asks for a secret.
     'agentSecrets.save': 'request',
     'agentSecrets.dismiss': 'request',
+    'artifacts.read': 'request',
+    'projects.list': 'request',
+    'projects.create': 'request',
+    'projects.update': 'request',
+    'projects.delete': 'request',
     // What runs on the Studio: listed, and changed from Settings, by name.
     'extension.list': 'request',
     'extension.setEnabled': 'request',

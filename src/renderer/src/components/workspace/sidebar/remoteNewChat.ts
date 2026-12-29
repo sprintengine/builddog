@@ -6,12 +6,12 @@ import {
 import { isWslHostId, type ExecutionHostId } from '../../../../../shared/execution-host'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 
-/** Where New chat in project opens for another machine's chat: on that machine by its project, or in a folder here. */
+/** Where New chat in folder opens for another machine's chat: on that machine by its project, or in a folder here. */
 export type RemoteNewChat =
   { machine: { route: string; workspaceId: string } } | { folder: string; hostId?: ExecutionHostId }
 
 /**
- * New chat in project on another machine's chat. A paired desktop's or an SSH
+ * New chat in folder on another machine's chat. A paired desktop's or an SSH
  * machine's opens New chat on that machine, where this window may start a
  * chat (`conversation.create` on `conversation:operate`), in the project the
  * chat stands in there. A WSL distribution is a machine of this computer's,

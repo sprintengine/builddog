@@ -365,3 +365,13 @@ test('a drive is spelled under the mount root the distribution says, and refused
   assert.match(refused.ok ? '' : refused.message, /drive/iu)
   assert.deepEqual(unmounted, [], 'never asked for')
 })
+
+test('a project’s first message names the project and no folder, and a refused picture leaves its chat there', async () => {
+  const air = pictureMachine(async () => {
+    throw new Error('That picture is too large.')
+  })
+  const created = await createEnvironmentChat(MACHINE, { projectId: 'p-1', prompt: 'Logo', images: [PICTURE] })
+  assert.ok(created.ok, created.ok ? '' : created.message)
+  assert.match(created.firstMessageFailed ?? '', /That picture is too large/u)
+  assert.deepEqual(air.settles, [])
+})

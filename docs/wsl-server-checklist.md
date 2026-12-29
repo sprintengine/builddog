@@ -179,7 +179,7 @@ data folder and the distribution's are both in an older format.
    (`\\wsl.localhost\Ubuntu-24.04\home\dev\repo`), and pick "This PC
    (Windows)" in the machine list.
    **Expect:** the machine can be picked, and the tray above the box warns
-   "This project is on the WSL file system. Run it in WSL for faster file
+   "This folder is on the WSL file system. Run it in WSL for faster file
    operations.", with a "Run in WSL: Ubuntu-24.04" button.
    Send a message.
    **PowerShell:** `Get-CimInstance Win32_Process -Filter "Name like 'claude%' or Name like 'node%'" | Select ProcessId, CommandLine`.

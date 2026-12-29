@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { AppSettings, CliRuntimeSettings } from '../../../../shared/workspace'
 import type { Workspace } from '../../../../shared/workspace'
 import { useWorkspaceStore } from '../workspaceStore'
-import type { ChatListView, DiffViewMode, SettingsOverlayState } from './settingsSlice'
+import type { ChatListView, DiffViewMode, SettingsOverlayState, SidebarShows } from './settingsSlice'
 import { DEFAULT_CHAT_ROW_LAYOUT } from '../../components/workspace/sidebar/chatRowLayout'
 import {
   createSettingsSlice,
@@ -374,6 +374,7 @@ test('settingsSlice', async () => {
     activeModalSurface: null as string | null,
     activeModalSurfaceWorkspaceId: null as string | null,
     chatListView: 'projects' as ChatListView,
+    sidebarShows: 'both' as SidebarShows,
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: 280,
@@ -1624,6 +1625,7 @@ function pageCarrier() {
     activeModalSurface: null as string | null,
     activeModalSurfaceWorkspaceId: null as string | null,
     chatListView: 'all' as ChatListView,
+    sidebarShows: 'both' as SidebarShows,
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: 280,

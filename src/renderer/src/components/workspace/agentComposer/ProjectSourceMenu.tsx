@@ -45,7 +45,7 @@ const words = copy.workspace.agentComposer.projectSourceMenu
 // The New-chat project selector's body, on the sliding menu (owner ruling
 // 2026-12-03, "one sliding menu everywhere"): the projects used last under a
 // search field, then Open a folder…, and the two ways to a project that is not
-// on the disk yet, Import from Git and New project, each sliding to a page of
+// on the disk yet, Import from Git and New folder, each sliding to a page of
 // its own with the back arrow at its head. The pages are the shipped clone
 // machinery (git-clone) and the new-project form, stepped in place rather than
 // stacking a second dialog on the first. The Git page asks for a URL, a branch
@@ -105,7 +105,7 @@ export function ProjectSourceMenu({
    */
   colorOf?: (path: string) => ProjectColor | null
   /**
-   * Scope to "No project": the chat runs in a folder the app makes for it
+   * Scope to "No folder": the chat runs in a folder the app makes for it
    * (shared/projectless-chats.ts). Absent hides the row — the Design door's
    * question is which system on disk, and "none" is not an answer to it.
    */
@@ -125,7 +125,7 @@ export function ProjectSourceMenu({
   onClone?: (request: ProjectCloneRequest) => Promise<ProjectCloneResult>
   /**
    * Makes a new project and ADOPTS it, held by the host for the same reason
-   * as `onClone`. Absent hides the New project source.
+   * as `onClone`. Absent hides the New folder source.
    */
   onCreateProject?: (request: NewProjectRequest) => Promise<NewProjectResult>
   onClose: () => void
@@ -278,7 +278,7 @@ export function ProjectSourceMenu({
 
   return (
     // The menu's width, set once for every page (the sliding menu's rule): the
-    // forms on the Git and New project pages are what it is sized for.
+    // forms on the Git and New folder pages are what it is sized for.
     <div className={`w-[340px] max-w-[calc(100vw-16px)] ${MENU_LIST_CLASS}`}>
       <SlidingMenu root={root} page={page} />
     </div>

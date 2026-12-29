@@ -2,6 +2,13 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (how a project looks)
+
+- `projectLookOf` gives a project's glyph and colour from its name,
+  `PROJECT_GLYPHS` and `PROJECT_LOOK_HUES` are what a maker offers,
+  `projectGlyphShapes` draws a glyph by its id, and `surprisingProjectLook`
+  picks another look by chance.
+
 ### Changed (words that say more)
 
 - `presentAgentFailure` says the provider's own first sentence for a failure of

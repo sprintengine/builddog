@@ -5,7 +5,7 @@
  * root in the person's home: `~/.builddog/chats/<date>-<words>-<id>`.
  *
  * The root plays the project: the sidebar files every such chat under it as
- * "No project", New chat scoped to it means "start without a project", and the
+ * "No folder", New chat scoped to it means "start without a project", and the
  * folder a launch makes inside it is that one chat's, the way a worktree is.
  * A folder of its own rather than one shared folder so two chats never trip
  * over each other's files, and so a chat's files are where its row reveals.
@@ -34,7 +34,7 @@ export function projectlessChatsRootIn(home: string): string {
   return pathJoin(home, STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR)
 }
 
-/** True for the root itself: the "No project" scope. */
+/** True for the root itself: the "No folder" scope. */
 export function isProjectlessChatsRoot(pathValue: string | null | undefined): boolean {
   const trimmed = pathValue?.trim()
   if (!trimmed) return false
@@ -59,7 +59,7 @@ export function projectlessChatsRootOf(pathValue: string | null | undefined): st
 }
 
 /**
- * The "No project" scope a path stands for — the root for the root and for a
+ * The "No folder" scope a path stands for — the root for the root and for a
  * chat's folder in it — or null when the path is an ordinary folder. New chat
  * opened from a project-less chat starts another one, never a chat inside the
  * first one's folder.

@@ -340,13 +340,13 @@ test('WorkspaceSidebar.remoteManage', async () => {
       },
     })
 
-    // ── New chat in project ──
+    // ── New chat in folder ──
     await escape()
     const newChatMenu = await openMenuOn(remoteRowOf('Parser, reviewed'))
-    await click(newChatMenu, 'New chat in project')
+    await click(newChatMenu, 'New chat in folder')
     assert.deepEqual(newChats.at(-1), { route: 'tailnet:c1', workspaceId: 'rw1' })
     const followedNewChat = await openMenuOn(followedRow())
-    await click(followedNewChat, 'New chat in project')
+    await click(followedNewChat, 'New chat in folder')
     assert.deepEqual(newChats.at(-1), { route: 'tailnet:c1', workspaceId: 'rw4' })
     // …and the project's own header, founded here by that machine's chats.
     const headerActions = container.querySelector<HTMLElement>('[aria-label="Folder actions: parser"]')
@@ -354,7 +354,7 @@ test('WorkspaceSidebar.remoteManage', async () => {
     await act(async () => {
       headerActions.click()
     })
-    await click(menu()!, 'New chat in project')
+    await click(menu()!, 'New chat in folder')
     assert.equal(newChats.length, 3)
     assert.equal((newChats.at(-1) as { route: string }).route, 'tailnet:c1')
   } finally {

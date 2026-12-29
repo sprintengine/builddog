@@ -1,8 +1,8 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { combinedAgentActivity } from '../../../../../shared/conversation/activity'
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import {
-  combinedAgentActivity,
   conversationFinishedAt,
   conversationLastInputAt,
   conversationLineMark,

@@ -10,6 +10,7 @@ import {
   type StudioChatMethod,
   type StudioCommandAnswer,
   type StudioCallerLimit,
+  type StudioConversationCreate,
   type StudioConversationKey,
   type StudioCreatedConversation,
   type StudioErrorBody,
@@ -115,6 +116,7 @@ import type { ChatTransferDomain } from '../chat-transfer/chat-transfer-domain'
 import { createStudioChatTransferHandlers } from './studio-chat-transfer'
 import { createStudioFileViewsHandlers } from './studio-file-views'
 import type { EditorStates } from '../editor-state/editor-state'
+import { createStudioProjectsHandlers, type StudioProjectsDomain } from './studio-projects'
 import { createStudioResidentsHandlers, type StudioResidents } from './studio-residents'
 import { createStudioResidentComputerHandlers, type StudioResidentComputer } from './studio-resident-computer'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
@@ -128,6 +130,7 @@ import { createStudioSharedPlacesHandlers } from './studio-shared-places'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
 import type { AgentSecrets } from '../agent-secrets/agent-secrets'
+import type { Artifacts } from '../artifacts/artifacts'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createRemoteArtwork, type RemoteArtwork } from '../extensions/catalogue/remote-artwork'
 import {
@@ -348,6 +351,10 @@ export type StudioRpcRouterOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The secrets that chats' agents ask for; without them, `agentSecrets.*` is answered `unavailable`. */
   agentSecrets?: Pick<AgentSecrets, 'answer' | 'dismiss'>
+  /** The projects that this server keeps; without them, `projects.*` and a create that names one are answered `unavailable`. */
+  projects?: StudioProjectsDomain
+  /** What chats' agents saved under a name; without it, `artifacts.read` is answered `unavailable`. */
+  artifacts?: Pick<Artifacts, 'read'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows; without it, `editorState.read` is answered `unavailable`. */
@@ -843,18 +850,33 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     if (found) return { ok: true, result: { conversation: found } }
     let pending = creating.get(launchCommandId)
     if (!pending) {
-      pending = backend
-        .create(
-          capped,
+      const { projectId, ...unplaced } = capped
+      const start = (made: StudioConversationCreate, project?: { id: string; name: string }) =>
+        backend.create(
+          made,
           launchCommandId,
           starterOfGrant(grant),
           isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
+          project,
         )
-        .catch((error: unknown) => ({
-          ok: false as const,
-          code: 'conversation_start_failed',
-          message: errorMessage(error),
-        }))
+      // A project's chat goes where the project says, and never where the client does.
+      const { projects } = options
+      if (projectId !== undefined && !projects) return unserved('conversation.create')
+      const making =
+        projectId === undefined || !projects
+          ? start(capped)
+          : projects.startChat(projectId, ({ folder, name }) => {
+              const { workspaceId: _none, noProject: _no, folder: _nowhere, ...asked } = unplaced
+              return start(folder === null ? { ...asked, noProject: true } : { ...asked, folder, newChat: true }, {
+                id: projectId,
+                name,
+              })
+            })
+      pending = making.catch((error: unknown) => ({
+        ok: false as const,
+        code: 'conversation_start_failed',
+        message: errorMessage(error),
+      }))
       creating.set(launchCommandId, pending)
       const settled = pending
       void settled.then((answer) => {
@@ -868,6 +890,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     }
     const created = await pending
     if (created.ok) noteSender(created.conversation, asking)
+    // Said as the projects say it: there is no such project, or it has its chat already.
+    if (!created.ok && asked.projectId !== undefined && (created.code === 'not_found' || created.code === 'conflict'))
+      return refuse(created.code, created.message)
     return created.ok
       ? { ok: true, result: { conversation: created.conversation } }
       : voice.failedFrom(created.code, created.message, 'conversation.create')
@@ -994,6 +1019,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   const lifecycle = familyOf(() => options.modules?.lifecycle(), keep)
   const surfaces = familyOf(() => options.modules?.surfaces(), keep)
   const secrets = familyOf(() => options.agentSecrets, keep)
+  const artifacts = familyOf(() => options.artifacts, keep)
 
   /** A read of the chat surface, as the asker is shown it. */
   const chatRead = <R>(
@@ -2194,6 +2220,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         ),
       ),
 
+    'artifacts.read': ({ key: wire, artifactId, version }, asking) =>
+      artifacts.ask('artifacts.read', (kept) =>
+        withKey(wire, asking, async (key) => {
+          const done = await kept.read(key, artifactId, version)
+          return done.ok ? ok(done.read) : refuse('not_found', done.message)
+        }),
+      ),
+
     // ── What the Studio keeps beside its chats ───────────────────────────────
 
     ...createStudioChatStoresHandlers(options.chatStores, keep),
@@ -2360,6 +2394,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       sentLatest,
       kept: keep,
     }),
+
+    // ── The projects that this server keeps ────────────────────────────────
+
+    ...createStudioProjectsHandlers(options.projects, keep, mayName),
 
     // ── The person's long-lived agents, and the computer they share ────────
 

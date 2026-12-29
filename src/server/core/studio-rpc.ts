@@ -398,6 +398,9 @@ export function createStudioRpc(
     agentSurfaces: core.agentSurfaces,
     // The secrets that chats' agents ask for, answered from every client that drives the chat.
     agentSecrets: core.agentSecrets,
+    artifacts: core.artifacts,
+    // The person's projects, each kept by the server that its chat runs on.
+    ...(core.projects ? { projects: core.projects } : {}),
     chatTransfers: core.chatTransfers,
     chatLifecycle: createStudioChatLifecycleDomain({
       lifecycle: core.conversationLifecycle,
@@ -416,7 +419,7 @@ export function createStudioRpc(
         }),
       // The row menu's Regenerate title, written by the engine this server titles its chats with.
       writeTitle: (workspaceId) => core.chatTitler.regenerate(workspaceId),
-      // The row menu's Move to project: the move a chat's agent asks for with
+      // The row menu's Move to folder: the move a chat's agent asks for with
       // `conversation.change_project`, and a paired device kept to this
       // machine's own projects, as that tool keeps it.
       move: {

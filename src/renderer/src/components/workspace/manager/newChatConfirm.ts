@@ -100,7 +100,7 @@ export async function confirmNewChatWith(
     host.refuseElsewhere(scopedFolder)
     return null
   }
-  // No project — picked, or none chosen at all — is still somewhere: a folder
+  // No folder — picked, or none chosen at all — is still somewhere: a folder
   // of the chat's own, made now, so an agent never starts in whatever
   // directory the app itself happens to run from. There is no repository
   // there, so no worktree either; the door does not offer one.

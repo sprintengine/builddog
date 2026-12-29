@@ -23,7 +23,10 @@ import { copy } from '../../../shared/copy'
 export const ENVIRONMENT_CHATS_CACHE_VERSION = 2
 
 /** What of an environment's rows is kept across a restart: what was read of it, not what is happening now. */
-export type CachedEnvironmentRows = Pick<EnvironmentRows, 'browse' | 'conversations' | 'access' | 'chatRecord'> & {
+export type CachedEnvironmentRows = Pick<
+  EnvironmentRows,
+  'browse' | 'conversations' | 'access' | 'chatRecord' | 'projects'
+> & {
   /** When its chats were last read whole; the rows say how old they are by it. */
   listedAt?: number
   /** When that read was asked for: one asked after the machine was removed says it is back. */
@@ -50,6 +53,7 @@ export function cachedRowsOf(rows: EnvironmentRows): CachedEnvironmentRows | nul
     ...(rows.conversations ? { conversations: rows.conversations } : {}),
     ...(rows.access !== undefined ? { access: rows.access } : {}),
     ...(rows.chatRecord ? { chatRecord: rows.chatRecord } : {}),
+    ...(rows.projects ? { projects: rows.projects } : {}),
     ...(rows.listedAt !== undefined ? { listedAt: rows.listedAt } : {}),
     ...(rows.listAskedAt !== undefined ? { listAskedAt: rows.listAskedAt } : {}),
   }
@@ -63,6 +67,7 @@ function readStored(environmentId: string, value: unknown): CachedEnvironmentRow
   const rows = stored.rows as Partial<CachedEnvironmentRows> | undefined
   if (!rows || typeof rows !== 'object') return null
   if (rows.conversations !== undefined && !Array.isArray(rows.conversations)) return null
+  if (rows.projects !== undefined && !Array.isArray(rows.projects)) return null
   const browse = rows.browse ?? null
   if (browse !== null && (typeof browse !== 'object' || !Array.isArray(browse.workspaces))) return null
   return { ...rows, browse } as CachedEnvironmentRows

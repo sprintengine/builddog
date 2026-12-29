@@ -1,7 +1,8 @@
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import type { TerminalSessionSnapshot } from '../../../../../shared/ipc/terminal'
 import type { Activity } from './rowStyle'
-import { combinedAgentActivity, workspaceIsWorking } from './conversationLines'
+import { combinedAgentActivity } from '../../../../../shared/conversation/activity'
+import { workspaceIsWorking } from './conversationLines'
 
 // The Working section (a Settings ▸ Sidebar switch, off by default): chats
 // whose agent is at work fold out of their project, or out of the All chats

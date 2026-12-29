@@ -79,7 +79,7 @@ const press = (name: string) =>
   )
 
 test('with no project it offers to add a folder, which becomes one', async () => {
-  expect(host.textContent).toContain('Choose a project first')
+  expect(host.textContent).toContain('Choose a folder first')
   openDir.mockResolvedValue('/Users/dev/harbour')
   await press('Add a folder')
   expect(added.projects).toHaveBeenCalledWith(['/Users/dev/harbour'], null)

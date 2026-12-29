@@ -22,6 +22,7 @@ import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import type { DeviceNotesStore } from "../storage/sessionStore";
 import { fakeWorkspacesApi } from "./fakeWorkspaces";
 import { fakeDoorSource } from "./fakeDoors";
+import { fakeProjectsApi } from "./fakeProjects";
 import { DoorSourceContext } from "../features/doors/DoorSourceContext";
 import { ConversationScreen } from "../features/conversations/ConversationScreen";
 import { ConversationAgentsScreen } from "../features/conversations/ConversationAgentsScreen";
@@ -116,6 +117,8 @@ const linking: LinkingOptions<VerifyRootParamList> = {
           // desktop answers over the wire, which need one that does (scripts/screens/).
           ChooseFolder: "folder/:deviceId/:desktopName/:purpose/:path",
           NewProject: "new-project/:deviceId/:desktopName",
+          ProjectMaker: "project-maker/:deviceId?/:projectId?",
+          ProjectStart: "project/:deviceId/:projectId",
           GitImport: "git-import/:deviceId/:desktopName",
           StartingChat: "starting/:deviceId/:commandId/:desktopName/:text",
           PullRequest: "pull-request/:deviceId/:url",
@@ -408,6 +411,7 @@ function VerifyShell() {
               lifecycleApiOverride={fakeLifecycleApi}
               offersOverride={ALL_CHAT_OFFERS}
               notesStore={verifyNotesStore}
+              projectsApiOverride={fakeProjectsApi}
               sessions={verifySessions}
               workspacesApiOverride={fakeWorkspacesApi}
             >

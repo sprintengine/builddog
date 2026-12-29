@@ -69,6 +69,7 @@ import { isExtensionEventName } from '../../../packages/extension-sdk/src/events
 import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-terminals'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
+import type { StudioProjectsDomain } from './studio-projects'
 import type { StudioResidents } from './studio-residents'
 import type { StudioResidentComputer } from './studio-resident-computer'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
@@ -81,6 +82,7 @@ import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import { agentSurfaceInvokerOfGrant, extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
 import type { AgentSecrets } from '../agent-secrets/agent-secrets'
+import type { Artifacts } from '../artifacts/artifacts'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type {
   StudioAuditEntry,
@@ -182,6 +184,10 @@ export type StudioRpcStreamSources = {
   agentSurfaces?: Pick<AgentSurfaces, 'open'>
   /** The secrets that chats' agents ask for: the `agentSecrets.asks` stream. */
   agentSecrets?: Pick<AgentSecrets, 'follow'>
+  /** The projects that this server keeps, for `projects.changed`. */
+  projects?: Pick<StudioProjectsDomain, 'list' | 'onChanged'>
+  /** What chats' agents saved under a name: the `artifacts.list` stream. */
+  artifacts?: Pick<Artifacts, 'follow'>
   /** Studio's events, as extensions' surfaces hear them: the `extension.studioEvents` stream. */
   extensionEvents?: ExtensionEvents
   /** The terminals on this machine: the `terminal.*` streams. */
@@ -310,6 +316,7 @@ type StreamTopic =
   | 'surfaces.panel'
   | 'agentSurfaces.surface'
   | 'agentSecrets.asks'
+  | 'artifacts.list'
 type FeedTopic = Exclude<StudioPushTopic, StreamTopic>
 type PushTable<Entry> = Readonly<Record<StudioPushTopic, Entry>>
 
@@ -1394,6 +1401,16 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         )
       )
     },
+    'projects.changed': () => {
+      const { projects } = options
+      return (
+        projects &&
+        fromNow(
+          () => projects.list(),
+          (listener) => projects.onChanged(listener),
+        )
+      )
+    },
     'residents.changed': () => {
       const { residents } = options
       return (
@@ -1522,6 +1539,15 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       if (chat)
         subscribeFeed(id, 'agentSecrets.asks', (deliver) =>
           agentSecrets.follow(chatOf(chat), (asks) => deliver({ asks })),
+        )
+    },
+    'artifacts.list': (id, { key }) => {
+      const kept = options.artifacts
+      if (!kept) return refuseUnserved(id, 'artifacts.list')
+      const chat = resolved(id, key)
+      if (chat)
+        subscribeFeed(id, 'artifacts.list', (deliver) =>
+          kept.follow(chatOf(chat), (artifacts) => deliver({ artifacts })),
         )
     },
   }

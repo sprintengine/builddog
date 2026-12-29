@@ -54,6 +54,8 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, hitTargetMin, radius, raisedControl, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { projectHueColor } from "../../theme/projectHue";
 import { AppUpdateButton } from "../updates/AppUpdateButton";
+import { matchesProjectSearch, type PhoneProject } from "../projects/phoneProjects";
+import { ProjectsSection } from "../projects/ProjectsSection";
 import { AgentsButton } from "../residents/AgentsButton";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useChats } from "./ChatsContext";
@@ -78,6 +80,7 @@ import {
   groupChatsByConnection,
   groupChatsByProject,
   chatSections,
+  chatsOutsideProjects,
   matchesChatSearch,
   moveTargets,
   CHAT_LIST_SLOW_POLL_MS,
@@ -107,7 +110,7 @@ type Section = {
   key: string;
   title: string | null;
   hue?: number | null;
-  /** The "No project" group, which wears that mark. */
+  /** The "No folder" group, which wears that mark. */
   projectless?: boolean;
   /** The desktop that the group is on, said where chats come from more than one. */
   on?: string | null;
@@ -147,7 +150,7 @@ const LIST_POLL_MS = 120_000;
  * Rows are in the order the person last wrote in each, as on the desktop: a
  * state tints a row and never moves it. Where the desktop takes them, a long
  * press offers what the desktop's own row menu offers for a paired machine's
- * chat: Mark unread, Rename, Move to project, Star, Settle, Snooze,
+ * chat: Mark unread, Rename, Move to folder, Star, Settle, Snooze,
  * Auto-settle, Auto compact and a highlight colour. What is about the
  * desktop's own windows and disk (Reveal folder, Move to new window) stays
  * there.
@@ -162,6 +165,9 @@ export function ConversationsScreen({
   noticeCount,
   onOpenPullRequest,
   onPairAgain,
+  onOpenProject,
+  onEditProject,
+  onNewProject,
 }: {
   onOpen: (target: ConversationTarget) => void;
   /** Step one of New; the button is drawn only where some desktop may start a chat. */
@@ -180,11 +186,18 @@ export function ConversationsScreen({
    * browser, as before). Asked per desktop.
    */
   onOpenPullRequest?: (deviceId: string) => ((url: string) => void) | null;
+  /** A project's one chat, or the page that starts it. */
+  onOpenProject: (project: PhoneProject) => void;
+  /** Change its name, look or repository. */
+  onEditProject: (project: PhoneProject) => void;
+  onNewProject: () => void;
   /** Pairing again, offered where a desktop no longer accepts this phone; absent, the words alone. */
   onPairAgain?: () => void;
 }) {
   const {
-    chats: rows,
+    chats,
+    projects,
+    projectPlaces,
     failures,
     stale,
     pollAfterChange,
@@ -209,6 +222,8 @@ export function ConversationsScreen({
     chatRowStyle,
     chatLineDetail,
   } = useChats();
+  // A project's chat is behind its project's row above the list.
+  const rows = useMemo(() => chatsOutsideProjects(chats), [chats]);
   const { sessions } = useSessionData();
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
@@ -224,13 +239,13 @@ export function ConversationsScreen({
   // The chat a long press asked about: its sheet offers what the desktop's
   // row menu does for a paired machine's chat, as far as the desktop takes it.
   const [menuRow, setMenuRow] = useState<ChatListRow | null>(null);
-  // Snooze and Move to project open a sheet of their own from that one: on
+  // Snooze and Move to folder open a sheet of their own from that one: on
   // iOS it opens once the first has gone, or it never appears.
   const sheetHandoff = useSheetHandoff();
   // The chat whose Snooze is choosing a wake time, from its swipe, its sheet or its screen-reader action.
   const [snoozeRow, setSnoozeRow] = useState<ChatListRow | null>(null);
   const [snoozeCustom, setSnoozeCustom] = useState(false);
-  // The chat whose Move to project is choosing a project, and that desktop's
+  // The chat whose Move to folder is choosing a project, and that desktop's
   // projects once read: null while they are read, an error's words if they
   // could not be.
   const [moveRow, setMoveRow] = useState<ChatListRow | null>(null);
@@ -472,7 +487,7 @@ export function ConversationsScreen({
     },
     [snoozeChat],
   );
-  // Move to project asks where: the desktop's projects, read as New reads
+  // Move to folder asks where: the desktop's projects, read as New reads
   // them. Choosing another moves the chat there; its own closes the sheet.
   const readMoveTo = useCallback(
     (row: ChatListRow) => {
@@ -566,6 +581,8 @@ export function ConversationsScreen({
     markUnreadOffered(row, { now, openedAt: openedAt[chatOpenedKey(row.deviceId, row.thread.agentId)] ?? null });
 
   const trimmed = deferredQuery.trim();
+  const shownProjects = trimmed ? projects.filter((project) => matchesProjectSearch(project, trimmed)) : projects;
+  const projectsShown = shownProjects.length > 0 || (!trimmed && projectPlaces.length > 0);
   const newButton = useStepsAside();
   return (
     <ScreenFrame
@@ -631,7 +648,7 @@ export function ConversationsScreen({
         ListEmptyComponent={
           streamingDesktops && !loaded ? (
             <ChatListSkeleton line={chatRowStyle === "line"} />
-          ) : said.searching && streamingDesktops ? null : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
+          ) : (said.searching && streamingDesktops) || (trimmed && shownProjects.length) ? null : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
             // Nothing to list because no desktop answered: said here, in the
             // empty list, never above chats.
             <CantReach names={failures} onRetry={pull} retrying={pulled} />
@@ -657,22 +674,39 @@ export function ConversationsScreen({
           // Only a desktop that no longer accepts this phone is named, beside
           // the way back in: its chats stay below as they were last listed.
           // One that is only offline is left out of the list without a word.
-          stale.length ? (
-            <View style={styles.staleBlock}>
-              {stale.map((entry) => (
-                <Text accessibilityRole="alert" key={entry.deviceId} style={styles.stale}>
-                  {chatListStaleWords(entry, now)}
-                </Text>
-              ))}
-              {onPairAgain ? (
-                <PrimaryButton
-                  label={appCopy.phone.conversations.chatListStale.pairAgain}
-                  onPress={onPairAgain}
-                  variant="secondary"
-                />
-              ) : null}
-            </View>
-          ) : null
+          <>
+            {stale.length ? (
+              <View style={styles.staleBlock}>
+                {stale.map((entry) => (
+                  <Text accessibilityRole="alert" key={entry.deviceId} style={styles.stale}>
+                    {chatListStaleWords(entry, now)}
+                  </Text>
+                ))}
+                {onPairAgain ? (
+                  <PrimaryButton
+                    label={appCopy.phone.conversations.chatListStale.pairAgain}
+                    onPress={onPairAgain}
+                    variant="secondary"
+                  />
+                ) : null}
+              </View>
+            ) : null}
+            {projectsShown ? (
+              <ProjectsSection
+                nameMachines={streamingDesktops > 1 || projectPlaces.length > 1}
+                onEdit={onEditProject}
+                onNew={!trimmed && projectPlaces.length ? onNewProject : undefined}
+                onOpen={onOpenProject}
+                projects={shownProjects}
+              />
+            ) : null}
+            {/* Names the list where nothing else would tell it from the projects. */}
+            {projectsShown && sections[0] && sections[0].title === null ? (
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                {appCopy.projects.chats}
+              </Text>
+            ) : null}
+          </>
         }
         // Below what is found already, so nothing moves while the rest is looked for.
         ListFooterComponent={

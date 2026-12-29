@@ -15,6 +15,8 @@ import type {
   EnvironmentId,
   StudioAgentSurfacePush,
   StudioEditorShown,
+  StudioArtifact,
+  StudioArtifactContent,
   StudioSecretAsk,
   StudioSurfaceUp,
   StudioWelcomeFrame,
@@ -422,6 +424,10 @@ export type ConversationTransport = {
   saveSecret?(input: { key: ConversationKey; name: string; values: Record<string, string> }): Promise<SecretAnswered>
   /** Decline an ask that waits, or forget what was saved for one (`agentSecrets.dismiss`). */
   dismissSecret?(input: { key: ConversationKey; name: string }): Promise<SecretAnswered>
+  /** Follow what the chat's agent saved under a name (`artifacts.list`), on the Studio the chat lives on. */
+  followArtifacts?(input: { key: ConversationKey }, follower: ArtifactsFollower): () => void
+  /** One version of an artifact (`artifacts.read`). A version never changes once it is saved. */
+  readArtifact?(input: { key: ConversationKey; artifactId: string; version: number }): Promise<ArtifactRead>
   /**
    * The Studio this window belongs to: providers, files, plans and command
    * lists. The same for every chat in the window, whichever machine it runs on.
@@ -437,6 +443,14 @@ export type SecretAsksFollower = {
   /** There is nothing more to hear: the subscription ended, or that Studio keeps no asks. */
   onEnd(): void
 }
+/** Who hears what a chat's agent saved under a name. */
+export type ArtifactsFollower = {
+  onArtifacts(artifacts: readonly StudioArtifact[]): void
+  /** There is nothing more to hear: that Studio refused, or keeps none. `away` where it could not be asked. */
+  onEnd(away: boolean): void
+}
+export type ArtifactRead = { ok: true; read: StudioArtifactContent } | { ok: false; message: string }
+
 export type SecretAnswered = { ok: true } | { ok: false; message: string }
 
 /** Who hears a surface that a chat's agent drew. */
@@ -624,6 +638,8 @@ function studioCalls(
     followAgentSurface: (input, follower) => parts().followAgentSurface(input, follower),
     actOnAgentSurface: (input) => parts().actOnAgentSurface(input),
     followSecretAsks: (input, follower) => parts().followSecretAsks(input, follower),
+    followArtifacts: (input, follower) => parts().followArtifacts(input, follower),
+    readArtifact: (input) => parts().readArtifact(input),
     saveSecret: (input) => parts().saveSecret(input),
     dismissSecret: (input) => parts().dismissSecret(input),
     services: implementation.services,
@@ -704,6 +720,8 @@ const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTran
   'readEditorState',
   'followAgentSurface',
   'followSecretAsks',
+  'followArtifacts',
+  'readArtifact',
   'searchMentions',
   'listCommands',
 ])

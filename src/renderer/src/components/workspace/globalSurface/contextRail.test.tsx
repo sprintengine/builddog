@@ -324,7 +324,7 @@ test('contextRail', async () => {
       act(() => {
         root.render(<WorkspaceSidebar {...baseProps} />)
       })
-      const tree = container.querySelector('nav[role="tree"]') as HTMLElement | null
+      const tree = container.querySelector('[data-workspace-tree]') as HTMLElement | null
       assert.ok(tree, 'the workspaces rail is there to begin with')
       assert.equal(tree!.className.includes('hidden'), false, 'and visible')
 
@@ -339,14 +339,14 @@ test('contextRail', async () => {
       })
       assert.ok(container.querySelector('[data-testid="surface-rail"]'), 'the surface’s rail took the column')
       assert.ok(container.querySelector('[data-testid="chrome"]'), 'the chrome strip above does NOT swap')
-      const hiddenTree = container.querySelector('nav[role="tree"]') as HTMLElement | null
+      const hiddenTree = container.querySelector('[data-workspace-tree]') as HTMLElement | null
       assert.ok(hiddenTree, 'the workspaces rail stays MOUNTED — the door’s trigger has to survive')
       assert.ok(hiddenTree!.className.includes('hidden'), 'and hidden, so it is neither seen nor tabbable')
 
       act(() => {
         root.render(<WorkspaceSidebar {...baseProps} />)
       })
-      const restored = container.querySelector('nav[role="tree"]') as HTMLElement | null
+      const restored = container.querySelector('[data-workspace-tree]') as HTMLElement | null
       assert.equal(restored!.className.includes('hidden'), false, 'leaving the door restores the rail it replaced')
       act(() => root.unmount())
       container.remove()

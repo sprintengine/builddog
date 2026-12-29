@@ -34,12 +34,15 @@ export type HomeStackParamList = {
    * One folder on a desktop and the folders in it, walked from New's project
    * screen: to start a chat in one (`start`), or to choose where a new
    * project goes (`parent`). `repository` says whether the folder is one.
+   * From the project maker it is to work in one (`work`), and `projectId` is
+   * the project that is being changed.
    */
   ChooseFolder: {
     deviceId: string;
     desktopName: string;
     path: string;
-    purpose: "start" | "parent";
+    purpose: "start" | "parent" | "work";
+    projectId?: string;
     repository?: boolean;
     scheduled?: boolean;
   };
@@ -68,6 +71,13 @@ export type HomeStackParamList = {
     /** Opens as a scheduled agent: New from the Scheduled list. */
     scheduled?: boolean;
   };
+  /**
+   * Makes a project, or changes the one that is named. `folder` is one that the
+   * walk of a machine's folders came back with, on that machine.
+   */
+  ProjectMaker: { projectId?: string; deviceId?: string; folder?: string } | undefined;
+  /** A project before its first message, which starts its one chat. */
+  ProjectStart: { deviceId: string; projectId: string };
   /**
    * A chat New has sent to a desktop that has not answered yet, by the
    * create's command id. The chat's own screen takes its place on the answer.
@@ -125,6 +135,12 @@ export type HomeStackParamList = {
     /** The file that a reply linked to, read by its path rather than as one that the chat showed. */
     linked?: boolean;
   };
+  /**
+   * Something that a chat's agent made and named, full screen: from its card,
+   * its chat's page, or a link to it in any chat. The ids are those of the chat
+   * that owns it, which may be on another machine than the chat beneath.
+   */
+  Artifact: import("../features/conversations/chatArtifacts").ArtifactTarget;
   /** A chat's pull request, read through the desktop that lists it. */
   PullRequest: { deviceId: string; url: string };
   /** One of its changed files as a diff, read a page at a time. */

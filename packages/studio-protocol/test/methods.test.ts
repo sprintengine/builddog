@@ -203,7 +203,7 @@ test('reads and the session stream take a key and their own bounds', () => {
   assert.equal(parseStudioMethodParams('conversation.list', 'nope').ok, false)
 })
 
-test('a create takes New chat’s options, held to its rules, and "No project" in place of a workspace', () => {
+test('a create takes New chat’s options, held to its rules, and "No folder" in place of a workspace', () => {
   const create = (params: Record<string, unknown>) =>
     parseStudioMethodParams('conversation.create', { commandId: 'c-1', ...params })
   assert.deepEqual(

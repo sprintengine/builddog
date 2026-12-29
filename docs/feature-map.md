@@ -19,6 +19,48 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 
 ## Chats and conversations
 
+**Projects** (a name, a glyph, a color and the folders its agents work in, with one chat behind it; made by a person):
+kept by one machine's server, a `project.json` each in a folder of its own under `projects` in its data folder
+(`src/server/projects/projects-store.ts`). `src/server/projects/projects.ts` holds the rules: the one chat, what the
+project says it is doing, and `ofChat({ workspaceId, agentId })`, the look-up that a chat's runtime asks when it is
+made ("is this a project's chat, and which project?"). The chat is an ordinary one, made by `conversation.create` with
+`projectId` when the first message is sent. Its record names the project (`Workspace.projectId`), and the project's
+file names the chat, which is what counts. The agents that it starts are the project's threads. Wire: `projects.*`
+(`packages/studio-protocol/src/projects.ts`, `src/server/rpc/studio-projects.ts`, capability `projects`). What a
+project says comes from the rule that draws a chat's row (`src/shared/conversation/activity.ts`), and its words are in
+`src/shared/project-state.ts`. The look (glyphs, the twelve hues, the one suggested by a name) is in
+`packages/conversation-timeline/src/projectLook.ts`, for the window and the phone.
+In the window: every machine's projects joined (`src/renderer/src/studio/projects.ts`,
+`src/renderer/src/components/projects/projectsModel.ts`), the sidebar's section and a row's menu
+(`src/renderer/src/components/projects/ProjectsSection.tsx`), the page that makes or changes one
+(`src/renderer/src/components/projects/ProjectMaker.tsx`, `src/renderer/src/components/projects/ProjectRepository.tsx`),
+and an empty project (`src/renderer/src/components/projects/ProjectStart.tsx`,
+`src/renderer/src/components/projects/projectFirstMessage.ts`), both on the global surface
+`src/renderer/src/components/projects/ProjectsPage.tsx`. Which project that page is on is
+`src/renderer/src/components/projects/projectsPlace.ts`; Back and Forward keep each one as a place of its own
+(`src/renderer/src/components/workspace/windowNavigationHistory.ts`) and pass over one that was deleted. The page saves
+only what was changed on it (`changedProjectChoices` in `src/shared/project-state.ts`), so it undoes nothing that
+another device saved meanwhile. A project's chat keeps the project's name, is not settled, starred or snoozed, and does
+not move to another machine (`ofProject` in `src/server/chat-transfer/chat-transfer-domain.ts`). The palette finds
+projects by name
+(`src/renderer/src/components/ui/CommandPalette.tsx`). The setting `sidebarShows` (projects, chats or both) is in the
+sidebar's list menu (`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx`) and in Settings ▸
+Sidebar. On the phone: `mobile/src/api/projects.ts`, read with the chats in
+`mobile/src/features/conversations/ChatsContext.tsx`, and `mobile/src/features/projects/` (`ProjectsSection.tsx`,
+`ProjectMakerScreen.tsx`, `ProjectStartScreen.tsx`).
+A folder of code that a chat works in is called a folder where a person picks, opens, groups or names one, and a
+repository where its worktrees are meant. The code still calls that one a project in places (`project-icon.ts`, `project-hue.ts`, `folderGroups.ts`, `NewProjectStep.tsx`), and it has
+nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/server/studio-server.projects.test.ts`,
+`src/server/rpc/studio-projects.test.ts`, `packages/studio-protocol/test/projects.test.ts`,
+`src/renderer/src/components/projects/projectsModel.test.ts`,
+`src/renderer/src/components/projects/projectFirstMessage.test.ts`,
+`src/renderer/src/components/projects/ProjectsSection.test.tsx`,
+`src/renderer/src/components/projects/ProjectMaker.test.tsx`,
+`src/renderer/src/components/projects/ProjectsPage.test.tsx`,
+`src/renderer/src/components/projects/projectsPlace.test.ts`, `src/shared/project-state.test.ts`, `mobile/src/api/projects.regression.test.js`,
+`mobile/src/features/projects/phoneProjects.regression.test.js`,
+`mobile/src/features/conversations/chatsContext.regression.test.js`.
+
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
 the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
 folds by `src/shared/user-message-fold.ts`, on the phone in `mobile/src/features/conversations/SentWordsFold.tsx`), the height the list guesses for a row
@@ -371,13 +413,13 @@ opens on that machine and project (`newChatInheritedRemoteProject`, and `newChat
 which a folder on a Windows drive does not name). Tests:
 `src/renderer/src/components/workspace/workspaceManagerHelpers.test.ts`.
 Its project and machine chips are sliding menus: the project chip in
-`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
+`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New folder slide
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
 A clone goes on when its menu closes: a toast then says how far it is, with Cancel, and Try again when it fails
 (`src/renderer/src/components/workspace/agentComposer/cloneToast.ts`, whose test is `cloneToast.test.ts` beside it).
-Another machine's folders offer Import from Git and New project too, in both menus, run by that machine's own server
+Another machine's folders offer Import from Git and New folder too, in both menus, run by that machine's own server
 with `github.clone`, `github.cloneProgress` and `github.newProject`
 (`src/renderer/src/studio/projectSources.ts`,
 `src/renderer/src/components/workspace/agentComposer/machineProjectSources.tsx`). Where the project goes is typed,
@@ -408,7 +450,7 @@ A browser tab is given no path for a file: for a chat already on another machine
 `src/renderer/src/utils/heldTabFiles.test.ts`,
 `src/renderer/src/components/panels/agentChat/AgentChatView.paired.test.tsx`.
 The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
-Git, New project and No project, in the project pill's pop-out, whose top row leads to the other desktops
+Git, New folder and No folder, in the project pill's pop-out, whose top row leads to the other desktops
 (`mobile/src/features/conversations/ProjectPopout.tsx`), or on a screen where there is no New chat to open on
 (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no
 field to type a path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the
@@ -418,10 +460,10 @@ URL, or lists the repositories that the desktop's `gh` reaches (`versionControl.
 `providers.signIn*`, opening the page in the phone's browser. It clones with `github.clone` into the folder the desktop
 puts new projects in, shows `github.cloneProgress`, and opens New on the clone
 (`mobile/src/features/conversations/GitImportScreen.tsx`, `mobile/src/features/conversations/gitImportLogic.ts`, the
-calls in `mobile/src/api/tailnetWorkspaces.ts`). New project makes the folder with `github.newProject`, never
+calls in `mobile/src/api/tailnetWorkspaces.ts`). New folder makes the folder with `github.newProject`, never
 published, in the folder the desktop puts new projects in or one walked to
 (`mobile/src/features/conversations/NewProjectScreen.tsx`). A folder goes to `conversation.create` as `folder`, and to
-`schedules.create` as `workspaceRoot`. Open a folder, Import from Git and New project are offered only to a pairing
+`schedules.create` as `workspaceRoot`. Open a folder, Import from Git and New folder are offered only to a pairing
 that holds the owner's grant there (`folderChats`, `gitClones`, `repositoryLists`, `githubSignIn` and `newProjects` in
 `mobile/src/api/chatOffers.ts`). Tests: `mobile/src/features/conversations/folderPickLogic.regression.test.js`,
 `mobile/src/features/conversations/gitImport.regression.test.js`, `mobile/src/api/gitImport.regression.test.js`,
@@ -524,7 +566,7 @@ open chat in its row, on any machine (`src/renderer/src/components/workspace/Wor
 `src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
-**How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All
+**How the chat list is grouped and what its rows draw** (By folder, By status, By date, By connection, All
 chats; the row builder, with its presets Condensed, Medium and Verbose): the settings in
 `src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatRowLayout`), set from
 `src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Sidebar
@@ -1833,6 +1875,32 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`.
 
+**Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
+with its versions, Before and Comment, and the chat that owns it beside it): the tools and what is kept, in
+`src/server/artifacts/artifact-tools.ts`, `src/server/artifacts/artifacts.ts` and, for forks and moved chats,
+`src/server/artifacts/artifact-links.ts`; the wire, in
+`packages/studio-protocol/src/artifacts.ts` and `packages/studio-protocol/src/chat-link.ts`; the window, in
+`src/renderer/src/components/panels/agentChat/artifacts/` and
+`src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.tsx`; what the agent is told, in
+`src/main/providers/visuals-guidance.ts`. Doc: `docs/conversations.md` ("Artifacts"). Tests:
+`src/server/artifacts/artifacts.test.ts`, `packages/studio-protocol/test/artifacts.test.ts`,
+`src/renderer/src/components/panels/agentChat/artifacts/artifacts.test.tsx`,
+`src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.test.tsx`.
+
+**Artifacts on the phone** (what an agent made and named, as a card, a link, a row on the chat's page and a full view
+with its versions and Comment): the list and the reads, through the chat's own server, in `mobile/src/api/artifacts.ts`;
+what is held of them, which version is drawn, a comment's name and the chat that owns one in
+`mobile/src/features/conversations/chatArtifacts.ts`; the card, the link, the drawing and the full view in
+`ArtifactCard.tsx`, `ArtifactLinkText.tsx`, `ArtifactBody.tsx` and `ArtifactScreen.tsx` beside it; the parts of a document
+that a tap picks in `mobile/src/components/document/markdownParts.ts`; the comment's way to the owning chat in
+`mobile/src/features/conversations/chatRequests.ts` and `useChatRequest.ts`. Doc: `mobile/docs/conversations.md` ("What an
+agent made and named"). Tests: `mobile/src/features/conversations/chatArtifacts.regression.test.js`,
+`mobile/src/features/conversations/shownSteps.regression.test.js`,
+`mobile/src/features/conversations/chatPlaceLogic.regression.test.js`,
+`mobile/src/components/document/markdownParts.regression.test.js`,
+`mobile/src/components/document/markdownRuns.regression.test.js`; its screens are the `artifact` ones in
+`mobile/scripts/screens/screens/chat.mjs`.
+
 **A place in a chat, and a quote, from an extension** (a surface's `openChat` with an `item` and `quoteInChat`; a
 frame's `tabs.focus` with an `item` and `chat.quote`): the functions in `packages/surface-reader/src/functions.ts`; what a
 press does once the chat is in front in `src/renderer/src/components/panels/agentChat/chatDelivery.ts`; where an id is in
@@ -2212,7 +2280,7 @@ match and the layer that lights the rows are in `src/renderer/src/components/set
 row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
 settings: how it groups the chats, the row presets and builder (`ChatRowBuilder.tsx`), the Working section, showing
-the sidebar at the edge and quiet project icons. The pages come in five groups that space alone separates: General,
+the sidebar at the edge and gray folder icons. The pages come in five groups that space alone separates: General,
 Appearance, Sidebar, Chats and Shortcuts; Agents, Dog bots, Browser and Worktrees; Git and issues, Knowledge and
 Extensions; Machines and Remote access; and Advanced. Chats ends with the settled chats
 (`src/renderer/src/components/settings/SettledChatsSettingsTab.tsx`), Git and issues holds the commit message style

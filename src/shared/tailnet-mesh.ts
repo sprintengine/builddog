@@ -74,6 +74,8 @@ export type MeshWorkspace = {
   row?: MeshWorkspaceRow
   /** The chat is a long-lived agent's own (shared/residents.ts), which is in no list of chats or projects either. */
   resident?: true
+  /** The project that the chat is the one chat of (`projects.*`): it is shown by its project, and not among the chats. */
+  projectId?: string
 }
 
 /** A workspace's row facts on the machine that holds it (`StudioWorkspace`'s chat-row members); each absent when it has none. */

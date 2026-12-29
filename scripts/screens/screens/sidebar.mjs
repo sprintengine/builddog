@@ -4,7 +4,7 @@
 /** Chats under their projects, and the menu of the demo project. */
 async function openProjectMenu(ui) {
   await ui.openChat('reply')
-  await groupChats(ui, 'By project')
+  await groupChats(ui, 'By folder')
   await ui.page
     .getByRole('complementary', { name: 'Workspaces' })
     .getByText('parser-kit', { exact: true })
@@ -87,7 +87,7 @@ export default [
     group: 'Sidebar',
     run: async (ui) => {
       await openProjectMenu(ui)
-      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Project icon…' }))
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Folder icon…' }))
     },
     after: groupAllChats,
   },
@@ -97,7 +97,7 @@ export default [
     covers: ['component:ProjectIconDialog'],
     run: async (ui) => {
       await openProjectMenu(ui)
-      await ui.page.getByRole('menuitem', { name: 'Project icon…' }).click()
+      await ui.page.getByRole('menuitem', { name: 'Folder icon…' }).click()
       await ui.waitFor(ui.page.getByRole('dialog').getByText('Monogram'))
       await ui.moveMouseAway()
     },
@@ -109,7 +109,7 @@ export default [
     covers: ['component:WorkspaceSidebar'],
     run: async (ui) => {
       await openProjectMenu(ui)
-      await ui.page.getByRole('menuitem', { name: 'Remove project…' }).click()
+      await ui.page.getByRole('menuitem', { name: 'Remove folder…' }).click()
       await ui.waitFor(ui.page.getByRole('dialog', { name: /^Remove / }))
       await ui.moveMouseAway()
     },

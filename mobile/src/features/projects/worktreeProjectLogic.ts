@@ -33,7 +33,7 @@ export function projectFolderOf(folderPath: string | null, recordedRoot?: string
  * name, and the worktree's own name when the folder is one of the project's
  * worktrees rather than the project itself ("pool-02" under "multicode").
  *
- * A chat started without a project is filed under "No project", as the
+ * A chat started without a project is filed under "No folder", as the
  * desktop's sidebar files it, not under its own folder's name
  * (`2026-10-10-hello-ab12cd34`), which made every such chat a project of its
  * own in a colour of its own.

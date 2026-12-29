@@ -65,7 +65,7 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
     getGitRepositoryIdentity: async () => null,
   }
 
-  // Every folder "New chat in project" was fired into.
+  // Every folder "New chat in folder" was fired into.
   const newChatCalls: string[] = []
 
   let failures = 0
@@ -274,7 +274,7 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         assert.ok(detected.includes(PARENT), 'the header asks the disk about the project')
         assert.ok(!detected.includes(WORKTREE), 'never about the worktree it was cut into')
         const items = view.folderMenuItems(headers[0]!)
-        assert.ok(items.includes('New chat in project'), 'a project with no plain row open is still a live project')
+        assert.ok(items.includes('New chat in folder'), 'a project with no plain row open is still a live project')
         assert.ok(items.includes('Reveal in Finder'), 'and it can still be revealed')
       })
       view.unmount()
@@ -299,7 +299,7 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
           'the project is right where it was',
         )
         const items = view.folderMenuItems(header)
-        assert.ok(items.includes('New chat in project'), 'so the header keeps its New chat')
+        assert.ok(items.includes('New chat in folder'), 'so the header keeps its New chat')
         assert.ok(items.includes('Reveal in Finder'))
         const section = header.closest('section')!
         const worktreeRow = [...section.querySelectorAll('[role="treeitem"]')].find((row) =>
@@ -313,9 +313,9 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         // the worktree, not the project the item would create into.
         newChatCalls.length = 0
         const rowMenu = view.openRowMenu(worktreeRow)
-        assert.ok(rowMenu.labels.includes('New chat in project'), 'a pruned worktree still has a project to chat in')
+        assert.ok(rowMenu.labels.includes('New chat in folder'), 'a pruned worktree still has a project to chat in')
         assert.ok(!rowMenu.labels.includes('Reveal in Finder'), 'but nothing of its own left to reveal')
-        rowMenu.click('New chat in project')
+        rowMenu.click('New chat in folder')
         assert.deepEqual(newChatCalls, [PARENT], 'and it fires into the project, not the worktree that is gone')
       })
       view.unmount()

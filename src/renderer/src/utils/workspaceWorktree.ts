@@ -31,7 +31,7 @@ export {
  * `folderPath` alone would give it a project header of its own named after the
  * slug instead of filing it under the project it belongs to.
  *
- * Single source for grouping, "New chat in project", ordering and forgetting a
+ * Single source for grouping, "New chat in folder", ordering and forgetting a
  * project. Everything not worktree-backed is its own folder unchanged.
  *
  * The rule itself lives in the shared module because main's registry ordering

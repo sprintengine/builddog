@@ -17,6 +17,13 @@ import { copy } from "../../../../src/shared/copy";
 
 const words = copy.phone.conversations.chooseFolderScreen;
 
+/** What an empty folder says, and what the button does, for each reason to be here. */
+const PURPOSE = {
+  start: { empty: words.noFoldersStart, take: words.startAChatHere },
+  parent: { empty: words.noFoldersParent, take: words.makeTheProjectHere },
+  work: { empty: copy.phone.projects.noFoldersInside, take: copy.phone.projects.useThisFolder },
+};
+
 /**
  * One folder on a desktop, and the folders inside it: the phone's way of
  * walking the desktop's disk, where the desktop's own New chat walks it from
@@ -29,8 +36,8 @@ const words = copy.phone.conversations.chooseFolderScreen;
  * a dot are left out, because on a phone they are a long list of tool caches
  * to scroll past.
  *
- * The button at the foot takes the folder in view: to start a chat in it, or
- * as the folder that a new project goes in.
+ * The button at the foot takes the folder in view: to start a chat in it, as
+ * the folder that a new project goes in, or as the one that a project works in.
  */
 export function ChooseFolderScreen({
   deviceId,
@@ -44,7 +51,7 @@ export function ChooseFolderScreen({
   /** The folder to show, by its full path on the desktop, or `~` for its home folder. */
   path: string;
   /** What the button at the foot does with the folder in view. */
-  purpose: "start" | "parent";
+  purpose: "start" | "parent" | "work";
   onBack: () => void;
   /** Show a folder inside this one. */
   onOpen: (folder: { path: string; repository: boolean }) => void;
@@ -108,7 +115,7 @@ export function ChooseFolderScreen({
           />
         ) : folders.length === 0 ? (
           <StateBlock
-            body={purpose === "start" ? words.noFoldersStart : words.noFoldersParent}
+            body={PURPOSE[purpose].empty}
             icon={<FolderGlyph size={iconSize.md} tone="textMuted" />}
             title={words.noFoldersInHere}
           />
@@ -131,7 +138,7 @@ export function ChooseFolderScreen({
       {fullPath ? (
         <View style={[styles.foot, { paddingBottom: bottomInset + space.md }]}>
           <PrimaryButton
-            label={purpose === "start" ? words.startAChatHere : words.makeTheProjectHere}
+            label={PURPOSE[purpose].take}
             onPress={() => onChoose(fullPath)}
           />
         </View>
