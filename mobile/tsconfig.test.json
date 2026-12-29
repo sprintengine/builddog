@@ -41,6 +41,8 @@
     "src/features/conversations/threadPlaces.ts",
     "src/features/conversations/quoteLogic.ts",
     "src/features/conversations/commentLogic.ts",
+    "src/features/conversations/commentBox.ts",
+    "src/components/document/Commenting.tsx",
     "src/features/conversations/projectOutputs.ts",
     "src/features/conversations/chatPlaceLogic.ts",
     "src/features/conversations/chatRequests.ts",

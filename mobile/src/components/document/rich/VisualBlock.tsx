@@ -130,7 +130,9 @@ function VisualViewer({
   return (
     <Modal
       animationType={reducedMotion ? "none" : "fade"}
-      onRequestClose={close}
+      onRequestClose={() => {
+        if (!commenting.back()) close();
+      }}
       // iOS keeps a modal upright unless it says otherwise. The app's own
       // orientations still apply: an iPad turns this to landscape, while a
       // phone, which the app holds upright, does not.

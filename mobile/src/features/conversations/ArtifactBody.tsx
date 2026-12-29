@@ -225,10 +225,12 @@ function DiagramStage({ content, commenting, onPlace, pins, onPin, title, foot }
   if (!unpaged) return <PageStage commenting={commenting} onFail={() => setUnpaged(true)} onPin={onPin} onPlace={onPlace} pins={pins} source={page} />;
   return (
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: foot }]}>
-      <Touchable commenting={commenting} label={title} onTap={(at, size) => onPlace({ spot: visualSpot(at, size), pick: null })}>
-        <DiagramDrawing source={content.text} />
+      <View>
+        <Touchable commenting={commenting} label={title} onTap={(at, size) => onPlace({ spot: visualSpot(at, size), pick: null })}>
+          <DiagramDrawing source={content.text} />
+        </Touchable>
         <CommentPins onOpen={onPin} pins={pins} />
-      </Touchable>
+      </View>
     </ScrollView>
   );
 }

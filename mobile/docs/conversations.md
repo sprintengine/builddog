@@ -603,7 +603,9 @@ own builders, imported from `src/shared/` and checked by
   is sent into the chat at once. Off, it waits in the chat's draft as a quote
   and goes with the next message; its pin stays, a tap on the pin opens it
   again, and the line at the foot sends all that wait. Another tap moves the
-  pin and keeps the words. The picture viewer has the same, and its comment
+  pin and keeps the words. So does another version coming on screen: the box
+  stays, about the version that the pin was put on. Android's Back closes the
+  box before it closes what is under it. The picture viewer has the same, and its comment
   gives the place in percent (`visualComments.ts`, `ConversationImage.tsx`).
 
 Each visual is a WebView of its own (`VisualBlock.tsx`), separate from the

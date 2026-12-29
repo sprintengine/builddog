@@ -273,7 +273,14 @@ export function PictureViewer({
   };
   const words = appCopy.phone.conversations.conversationImage;
   return (
-    <Modal animationType={reducedMotion ? "none" : "fade"} onRequestClose={close} transparent visible={visible}>
+    <Modal
+      animationType={reducedMotion ? "none" : "fade"}
+      onRequestClose={() => {
+        if (!commenting.back()) close();
+      }}
+      transparent
+      visible={visible}
+    >
       <KeyboardRoom ownWindow style={styles.viewerRoom}>
       <View
         accessibilityViewIsModal

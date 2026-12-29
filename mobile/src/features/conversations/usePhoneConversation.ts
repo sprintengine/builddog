@@ -154,6 +154,8 @@ export async function sendToClosedChat(
   await updateConversationCache(deviceId, key, (current) => {
     if (current.pending.filter((item) => item.failed === undefined).length >= MAX_PENDING_SENDS)
       throw new Error(appCopy.phone.conversations.usePhoneConversation.tooManyPendingMessagesReconnect);
+    if (current.pending.filter((item) => item.failed !== undefined).length >= MAX_FAILED_SENDS)
+      throw new Error(appCopy.phone.conversations.usePhoneConversation.tooManyRefusedMessages);
     return { ...current, pending: [...current.pending, { commandId, command, queuedAt }] };
   });
   queuedSends.carry({ deviceId, key, api });

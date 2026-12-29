@@ -26,6 +26,8 @@ export type VisualComments = {
   desktop: DictationDesktop | null;
   /** The chat's draft as it stands, which holds the comments that wait. */
   draft: { subscribe(listener: () => void): () => void; read(): string };
+  /** The number that a new comment takes, which its pin shows as it is written. */
+  nextNumber(): number;
   keep(written: WrittenComment): Promise<CommentOutcome>;
   send(written: WrittenComment): Promise<CommentOutcome>;
   /** Sends comments that wait in the draft, and leaves the rest of it there. */

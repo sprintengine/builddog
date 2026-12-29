@@ -1939,7 +1939,8 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `src/renderer/src/components/panels/agentChat/visualComments.test.tsx`, `src/shared/visual-pick.test.ts`,
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`,
-`mobile/src/features/conversations/comments.regression.test.js`.
+`mobile/src/features/conversations/comments.regression.test.js`,
+`mobile/src/features/conversations/commentBox.regression.test.js`.
 
 **Links to a chat, a sub-agent or an artifact** (the mark before the words, the preview while the pointer rests on one,
 and what a press opens): the grammar, in `packages/studio-protocol/src/chat-link.ts`; the links that the tools answer

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { BackHandler, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { collectQuotes, mayHoldQuotes, nextQuoteNumber, type QuoteSpot } from "../../../../src/shared/chat-quotes";
+import { collectQuotes, mayHoldQuotes, type QuoteSpot } from "../../../../src/shared/chat-quotes";
 import type { VisualPick } from "../../../../src/shared/visual-pick";
 import { copy } from "../../../../src/shared/copy";
 import { DictationButton } from "../../features/dictation/DictationButton";
@@ -31,7 +31,18 @@ export type CommentPlace = { spot: QuoteSpot; pick: VisualPick | null };
 /** A comment's mark on what it is on. `now` is the one being written. */
 export type CommentPin = { n: number; spot: QuoteSpot; now: boolean };
 
-type Writing = { n: number; citation: VisualCitation; /** The one in the draft that this rewrites. */ token?: string };
+type Writing = {
+  /** Tells one opening of the box from the next, for a send that ends after the person has gone on to another. */
+  id: number;
+  n: number;
+  citation: VisualCitation;
+  /** What it stands on: its pin is drawn on that alone. */
+  contentKey: string;
+  /** Its words as the box opened. */
+  was: string;
+  /** The one in the draft that this rewrites. */
+  token?: string;
+};
 
 const NONE: VisualComments["draft"] = { subscribe: () => () => undefined, read: () => "" };
 /** How long "On its way" stays at the foot. */
@@ -54,7 +65,11 @@ export function useCommenting({
   cite: (place: CommentPlace) => VisualCitation;
 }) {
   const source = chat?.draft ?? NONE;
-  const draft = useSyncExternalStore(source.subscribe, source.read);
+  // A draft with no quotes in it reads the same however it is typed in, so typing draws nothing here again.
+  const draft = useSyncExternalStore(source.subscribe, () => {
+    const text = source.read();
+    return mayHoldQuotes(text) ? text : "";
+  });
   const kept = useMemo(
     () => (mayHoldQuotes(draft) ? collectQuotes(draft).filter((quote) => quote.visual?.key === contentKey) : []),
     [draft, contentKey],
@@ -68,55 +83,51 @@ export function useCommenting({
     const timer = setTimeout(() => setSaid(null), SENT_MS);
     return () => clearTimeout(timer);
   }, [said]);
-  // Another version, or another picture: what was being written was about this one.
-  useEffect(() => {
-    setWriting(null);
-    setText("");
-  }, [contentKey]);
+  const opened = useRef(0);
+  // What is written stays when another version comes on screen, which the agent
+  // can bring by saving one: it is still about the version that it was put on.
+  const writingNow = useRef(writing);
+  writingNow.current = writing;
 
   const close = () => {
     setWriting(null);
     setText("");
+    setSaid(null);
   };
-  const closing = useRef(close);
-  closing.current = close;
-  const open = writing !== null;
-  useEffect(() => {
-    if (!open) return;
-    const back = BackHandler.addEventListener("hardwareBackPress", () => {
-      closing.current();
-      return true;
-    });
-    return () => back.remove();
-  }, [open]);
 
   const place = (at: CommentPlace) => {
     if (!on || !chat) return;
     setSaid(null);
     // A second tap moves the pin, and the words that were typed go with it.
     setWriting((current) => ({
-      n: current?.n ?? nextQuoteNumber([draft]),
+      id: current?.id ?? ++opened.current,
+      n: current?.n ?? chat.nextNumber(),
       citation: cite(at),
+      contentKey,
+      was: current?.was ?? "",
       ...(current?.token ? { token: current.token } : {}),
     }));
   };
   const openPin = (n: number) => {
     const quote = kept.find((each) => each.n === n);
     if (!quote?.visual) return;
+    // The box holds one comment, and words that were typed and not yet kept are not dropped for another.
+    if (writing && text !== writing.was) return;
     const { from: _from, to: _to, token, n: number, comment, ...citation } = quote;
     setSaid(null);
     setText(comment);
-    setWriting({ n: number, citation: { ...citation, visual: quote.visual }, token });
+    setWriting({ id: ++opened.current, n: number, citation: { ...citation, visual: quote.visual }, contentKey, was: comment, token });
   };
-  const settle = (outcome: CommentOutcome, now: boolean) => {
+  const settle = (outcome: CommentOutcome, now: boolean, id?: number) => {
     if (!outcome.ok) return setSaid({ text: outcome.message, failed: true });
-    close();
+    // The box may hold another comment by now.
+    if (writingNow.current?.id === id) close();
     setSaid(now && chat ? { text: words.onItsWay(chat.name), failed: false } : null);
   };
 
   const pins: CommentPin[] = [
     ...kept.flatMap(({ n, visual, token }) => (visual?.spot && token !== writing?.token ? [{ n, spot: visual.spot, now: false }] : [])),
-    ...(writing?.citation.visual.spot ? [{ n: writing.n, spot: writing.citation.visual.spot, now: true }] : []),
+    ...(writing?.contentKey === contentKey && writing.citation.visual.spot ? [{ n: writing.n, spot: writing.citation.visual.spot, now: true }] : []),
   ];
 
   let foot: ReactNode = null;
@@ -139,7 +150,7 @@ export function useCommenting({
         onText={setText}
         onWritten={async (comment, now) => {
           const written = { citation: writing.citation, comment, ...(writing.token ? { instead: writing.token } : {}) };
-          settle(await (now ? chat.send(written) : chat.keep(written)), now);
+          settle(await (now ? chat.send(written) : chat.keep(written)), now, writing.id);
         }}
         text={text}
         what={writing.citation.quote}
@@ -161,6 +172,14 @@ export function useCommenting({
     place,
     openPin,
     foot,
+    /** A comment's box is open. */
+    writing: writing !== null,
+    /** Back puts the box away before it leaves the screen; false where none is open. */
+    back: () => {
+      if (!writing) return false;
+      close();
+      return true;
+    },
     /** Puts away what is being written and stops picking, as the screen closes. */
     stop: () => {
       setOn(false);

@@ -1,8 +1,9 @@
 import type { CommentOutcome, VisualComments } from "../../components/document/visualComments";
+import { nextQuoteNumber } from "../../../../src/shared/chat-quotes";
 import { errorMessage } from "../../../../src/shared/errors";
 import { copy } from "../../../../src/shared/copy";
 import type { ConversationApi } from "../../api/desktopConversations";
-import { changeComposerDraft, peekComposerDraft, subscribeComposerDrafts } from "../../storage/composerDrafts";
+import { changeComposerDraft, loadComposerDrafts, peekComposerDraft, subscribeComposerDrafts } from "../../storage/composerDrafts";
 import type { DictationDesktop } from "../dictation/useMachineDictation";
 import { commentToken, withComment, withoutComments } from "./commentLogic";
 import { draftKey } from "./composerDrafts";
@@ -27,6 +28,12 @@ export function holdOpenChat(chat: LiveConversationKey, screen: OpenChat): () =>
     if (left.length) openChats.set(key, left);
     else openChats.delete(key);
   };
+}
+
+/** An artifact can be opened before any chat was, and nothing else has read the drafts by then. */
+function followDrafts(listener: () => void): () => void {
+  void loadComposerDrafts();
+  return subscribeComposerDrafts(listener);
 }
 
 export function chatCommentBox(input: {
@@ -58,8 +65,10 @@ export function chatCommentBox(input: {
   return {
     name,
     desktop,
-    draft: { subscribe: subscribeComposerDrafts, read: draft },
+    draft: { subscribe: followDrafts, read: draft },
+    nextNumber: () => nextQuoteNumber([draft(), ...(open()?.said() ?? [])]),
     async keep(written) {
+      await loadComposerDrafts();
       const token = commentToken(written, draft(), open()?.said());
       if (!token) return tooLong;
       if (withComment(draft(), token, written.instead) === null) return { ok: false, message: copy.phone.panels.quoteTooLong };
@@ -67,6 +76,7 @@ export function chatCommentBox(input: {
       return { ok: true };
     },
     async send(written) {
+      await loadComposerDrafts();
       const token = commentToken(written, draft(), open()?.said());
       if (!token) return tooLong;
       const sent = await deliver([token]);

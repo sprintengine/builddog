@@ -1,5 +1,6 @@
+import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { StudioArtifact } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
@@ -160,6 +161,15 @@ export function ArtifactScreen({
     cite: (place) => artifactCitation(artifact!, shown!, place, shown === target.version ? target.turnId : null),
   });
   const foot = useScreenBottomInset();
+  // Android's Back puts the comment's box away first, while this is the screen in front.
+  const holdsBack = useIsFocused() && commenting.writing;
+  const back = useRef(commenting.back);
+  back.current = commenting.back;
+  useEffect(() => {
+    if (!holdsBack) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => back.current());
+    return () => subscription.remove();
+  }, [holdsBack]);
 
   const title = artifact?.title ?? target.title ?? words.artifact;
   return (
