@@ -89,7 +89,13 @@ export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistratio
   const linkOf = (chat: ArtifactChat, artifactId: string): string | null => {
     const environmentId = deps.environmentId()
     return environmentId
-      ? artifactLinkFor({ environmentId, chatId: chat.workspaceId, agentId: chat.agentId, artifactId, under: deps.agentsOver(chat) })
+      ? artifactLinkFor({
+          environmentId,
+          chatId: chat.workspaceId,
+          agentId: chat.agentId,
+          artifactId,
+          under: deps.agentsOver(chat),
+        })
       : null
   }
 

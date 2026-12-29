@@ -14,7 +14,7 @@
 import { paneSpellingOf } from '../../../../shared/machine-spelling'
 import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'

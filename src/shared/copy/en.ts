@@ -15651,7 +15651,8 @@ export const en = {
       tooLong: (characters: number) =>
         `That is too long. This format holds at most ${Math.round(characters / 1024)} KB of text.`,
       empty: 'There is nothing in it to save.',
-      saved: 'The person sees it as a card in this chat, and can comment on its parts. Link to it by name in your reply.',
+      saved:
+        'The person sees it as a card in this chat, and can comment on its parts. Link to it by name in your reply.',
     },
     // src/server/agent-secrets: the secrets that a chat's agent asks the person for. Its tools answer the agent; the
     // rest is what a person reads: the refusals of an answer, and the message that an answer sends into the chat.

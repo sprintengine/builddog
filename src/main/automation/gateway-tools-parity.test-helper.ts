@@ -69,7 +69,12 @@ export function desktopToolParts(): DesktopToolParts {
       ...createFileViewTools(stub),
       ...createEditorShowTools(stub),
       ...createAgentSurfaceTools({ surfaces: stub }),
-      ...createArtifactTools({ artifacts: stub, folderOf: () => null, environmentId: () => null }),
+      ...createArtifactTools({
+        artifacts: stub,
+        folderOf: () => null,
+        agentsOver: () => [],
+        environmentId: () => null,
+      }),
       ...createAgentSecretTools({ secrets: stub, isChat: () => true }),
       ...createWorktreePoolTools(stub),
       ...createWorkspaceTools(stub),

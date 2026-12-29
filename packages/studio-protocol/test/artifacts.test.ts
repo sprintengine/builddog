@@ -23,11 +23,16 @@ test('artifacts are read as the chat is, behind their own capability, and nothin
 })
 
 test('a link names one artifact, and is not one that the OS may hand over', () => {
-  const at = { environmentId: 'env-1', chatId: 'ws-1', agentId: 'agent-1', artifactId: 'checkout' }
+  const at = { environmentId: 'env-1', chatId: 'ws-1', agentId: 'agent-1', artifactId: 'checkout', under: [] }
   const link = artifactLinkFor(at)!
   assert.equal(link, 'builddog://artifact/env-1/ws-1/agent-1/checkout')
   assert.deepEqual(parseArtifactLink(link), at)
   assert.equal(parseStudioLink(link), null)
+  // A sub-agent's names the agents over it, so that a client can open it from its chat.
+  const under = { ...at, under: ['lead', 'helper'] }
+  assert.equal(artifactLinkFor(under), `${link}?under=lead,helper`)
+  assert.deepEqual(parseArtifactLink(artifactLinkFor(under)), under)
+  assert.deepEqual(parseArtifactLink(`${link}?under=a/b`), at)
   assert.equal(artifactLinkFor({ ...at, artifactId: 'a/b' }), null)
   for (const bad of [`${link}/more`, 'builddog://artifact/a/b/c', 'builddog://chat/a/b', 'https://artifact/a/b/c/d', 7])
     assert.equal(parseArtifactLink(bad), null)

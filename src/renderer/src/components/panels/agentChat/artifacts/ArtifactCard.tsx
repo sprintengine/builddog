@@ -62,7 +62,7 @@ export const ArtifactCard = memo(function ArtifactCard({
       </div>
       {artifact && newest ? (
         <div
-          className="overflow-hidden border-t border-[color:var(--border-subtle)] p-3"
+          className="overflow-hidden p-3"
           style={{ maxHeight: PREVIEW_HEIGHT + 24 }}
           // The button over it is the one way in: nothing in the preview is pressed or tabbed to.
           inert

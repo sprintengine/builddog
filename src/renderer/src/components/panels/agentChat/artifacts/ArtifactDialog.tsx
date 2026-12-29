@@ -3,7 +3,15 @@ import { Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
 import type { StudioArtifact } from '../../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../../shared/copy'
 import { ChatGlyph } from '../../../AppIcons'
-import { CloseIconButton, GhostButton, IconButton, OverflowMenu, SegmentedControl, Tooltip, TruncatedText } from '../../../ui'
+import {
+  CloseIconButton,
+  GhostButton,
+  IconButton,
+  OverflowMenu,
+  SegmentedControl,
+  Tooltip,
+  TruncatedText,
+} from '../../../ui'
 import { ChevronDownGlyph } from '../../../ui/CommonGlyphs'
 import { Modal } from '../../../ui/Modal'
 import { OVERLAY_SHELL_CLASS } from '../../../ui/tokens'
@@ -73,13 +81,17 @@ export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
         className={`${PANE} w-[min(38%,480px)] max-[900px]:w-full ${side === 'chat' ? '' : 'max-[900px]:hidden'}`}
       >
         <header
-          className={`flex min-h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] px-3 ${
+          className={`flex min-h-control-lg shrink-0 items-center gap-2 px-3 ${
             // A sub-agent's view has a header of its own.
             agentId === owner.rootAgentId ? '' : 'min-[901px]:hidden'
           }`}
         >
           <ChatGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
-          <TruncatedText as="h3" text={chatName} className="min-w-0 flex-1 text-body font-medium text-[color:var(--text-strong)]" />
+          <TruncatedText
+            as="h3"
+            text={chatName}
+            className="min-w-0 flex-1 text-body font-medium text-[color:var(--text-strong)]"
+          />
           <GhostButton size="sm" className="shrink-0 min-[901px]:hidden" onClick={() => setSide('artifact')}>
             {words.back}
           </GhostButton>
@@ -113,7 +125,8 @@ function ArtifactPane({
 }) {
   const artifacts = useChatArtifacts(view.transport, view.key)
   const artifact = artifacts?.find((each) => each.id === opened.artifactId)
-  if (artifact) return <Shown artifact={artifact} opened={opened} view={view} titleId={titleId} onShowChat={onShowChat} />
+  if (artifact)
+    return <Shown artifact={artifact} opened={opened} view={view} titleId={titleId} onShowChat={onShowChat} />
   return (
     <>
       <header className="flex items-center justify-between py-2 pl-4 pr-2">
@@ -168,7 +181,7 @@ function Shown({
   const comments = useVisualComments(visual, stay, pick)
   return (
     <>
-      <header className="flex min-h-control-lg flex-wrap items-center gap-2 border-b border-[color:var(--border-subtle)] py-2 pl-4 pr-2">
+      <header className="flex min-h-control-lg flex-wrap items-center gap-2 py-2 pl-4 pr-2">
         <ArtifactGlyph format={format} className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
         <TruncatedText
           as="h2"
@@ -251,7 +264,7 @@ function Shown({
           </ConversationTransportProvider>
         )}
       </div>
-      <footer className="border-t border-[color:var(--border-subtle)] px-4 py-2 text-meta text-[color:var(--text-muted)]">
+      <footer className="px-4 py-2 text-meta text-[color:var(--text-muted)]">
         {view.comments ? words.commentsGoTo(view.name) : words.madeIn(view.name)}
       </footer>
     </>

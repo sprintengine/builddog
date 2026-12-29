@@ -1,6 +1,9 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 
-import type { StudioArtifactContent, StudioArtifactFormat } from '../../../../../../../packages/studio-protocol/src/public'
+import type {
+  StudioArtifactContent,
+  StudioArtifactFormat,
+} from '../../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../../shared/copy'
 import { describeVisualElement, type VisualPicker } from '../../../../lib/visual/visualPicker'
 import { InlineNotice } from '../../../ui/InlineNotice'
@@ -112,9 +115,7 @@ function usePickIn(pickRef: BodyProps['pickRef']) {
   const boxRef = useRef<HTMLDivElement | null>(null)
   usePick(pickRef, async (_share, screen) => {
     const root = boxRef.current
-    const element = document
-      .elementsFromPoint(screen.x, screen.y)
-      .find((each) => each !== root && root?.contains(each))
+    const element = document.elementsFromPoint(screen.x, screen.y).find((each) => each !== root && root?.contains(each))
     if (!root || !element) return null
     const box = root.getBoundingClientRect()
     return {
@@ -135,7 +136,9 @@ function DiagramBody({ read, preview, pickRef, layer }: BodyProps) {
     <div className="relative mx-auto w-fit max-w-full">
       <div
         ref={boxRef}
-        className={preview ? '[&_svg]:!h-auto [&_svg]:max-h-60 [&_svg]:!max-w-full' : '[&_svg]:!h-auto [&_svg]:!max-w-full'}
+        className={
+          preview ? '[&_svg]:!h-auto [&_svg]:max-h-60 [&_svg]:!max-w-full' : '[&_svg]:!h-auto [&_svg]:!max-w-full'
+        }
       >
         <DiagramSvg svg={drawn.svg} />
       </div>

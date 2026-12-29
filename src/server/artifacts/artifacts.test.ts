@@ -25,10 +25,12 @@ function fixture() {
   let clock = 1000
   const artifacts = createArtifacts({ database: testDatabaseAt(dir), now: () => (clock += 1) })
   const tools = new Map(
-    createArtifactTools({ artifacts, folderOf: () => dir, agentsOver: () => ['lead'], environmentId: () => 'env-1' }).map((tool) => [
-      tool.name,
-      tool,
-    ]),
+    createArtifactTools({
+      artifacts,
+      folderOf: () => dir,
+      agentsOver: () => ['lead'],
+      environmentId: () => 'env-1',
+    }).map((tool) => [tool.name, tool]),
   )
   const call = async (name: string, args: Record<string, unknown>, context = AGENT) => {
     const result = await tools.get(name)!.handler(args, context)
@@ -43,7 +45,7 @@ test('an agent saves an artifact, and saves it again as the next version', async
   const { artifacts, call } = fixture()
   const first = await call('artifact.save', page)
   assert.equal(first.version, 1)
-  assert.equal(first.link, 'builddog://artifact/env-1/ws-1/agent-1/checkout')
+  assert.equal(first.link, 'builddog://artifact/env-1/ws-1/agent-1/checkout?under=lead')
   const second = await call('artifact.save', {
     artifactId: 'checkout',
     edits: [{ find: 'Pay', replace: 'Pay now' }],

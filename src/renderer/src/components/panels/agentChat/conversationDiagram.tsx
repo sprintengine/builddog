@@ -26,7 +26,10 @@ function diagramNote(error: string): string {
 }
 
 export type DrawnDiagram =
-  { state: 'none' } | { state: 'pending' } | { state: 'failed'; error: string; retry?: () => void } | { state: 'drawn'; svg: string }
+  | { state: 'none' }
+  | { state: 'pending' }
+  | { state: 'failed'; error: string; retry?: () => void }
+  | { state: 'drawn'; svg: string }
 
 /**
  * A diagram's source as the SVG that draws it for the window's current
