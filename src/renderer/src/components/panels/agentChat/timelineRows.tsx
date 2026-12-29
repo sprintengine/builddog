@@ -63,10 +63,11 @@ import { showCodexFollowupLabels } from '../../../utils/markdownCodexFollowups'
 import { markdownClipboardHtml } from '../../../utils/markdownClipboardHtml'
 import { useMessageCopyMenu } from './messageCopyMenu'
 import { ReasoningBlock, ReasoningBox } from './reasoningBlock'
+import { SubagentAnswerRow } from './subagentAnswerRow'
 import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
 import { CompactionDivider, HandoffDivider, MESSAGE_ACTION_REVEAL, TurnMeta } from './turnMeta'
 import { CommandOutputRow } from './commandOutputRow'
-import { CheckGlyph, ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { CheckGlyph, ChevronRightGlyph, CrossGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
@@ -193,6 +194,11 @@ export const TimelineRow = React.memo(function TimelineRow({
       {row.kind === 'compaction' ? <CompactionDivider entry={row.entry} /> : null}
       {row.kind === 'handoff' ? <HandoffTimelineRow entry={row.entry} /> : null}
       {row.kind === 'sideQuestion' ? <SideQuestionMarker entry={row.entry} onOpen={chrome.onOpenSideQuestion} /> : null}
+      {row.kind === 'subagentAnswer' ? (
+        <div className="pb-6">
+          <SubagentAnswerRow entry={row.entry} />
+        </div>
+      ) : null}
       {row.kind === 'commandOutput' ? <CommandOutputRow entry={row.entry} /> : null}
       {row.kind === 'approval' ? <ResolvedDecisions rows={row.decisions} className="pb-6" /> : null}
       {row.kind === 'working' ? <WorkingTimelineRow row={row} /> : null}
@@ -1696,16 +1702,6 @@ function OpenInPaneGlyph() {
     <svg className="icon-xs" viewBox="0 0 12 12" fill="none" aria-hidden="true">
       <rect x="1.5" y="2" width="9" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
       <path d="M7 2v8" stroke="currentColor" strokeWidth="1.2" />
-    </svg>
-  )
-}
-
-// The denied twin of CheckGlyph: an answer that was no, in the error ink.
-export function CrossGlyph({ className, label }: { className?: string; label?: string }) {
-  const a11y = label ? ({ role: 'img', 'aria-label': label } as const) : ({ 'aria-hidden': true } as const)
-  return (
-    <svg className={className} viewBox="0 0 12 12" fill="none" {...a11y}>
-      <path d="M3.5 3.5l5 5M8.5 3.5l-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }

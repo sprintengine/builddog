@@ -1,0 +1,69 @@
+import { expect, test } from 'vitest'
+
+import type { ConversationSubagentAnsweredPayload } from '../../packages/conversation-protocol/src/events'
+import type { AgentState } from '../shared/agent-state'
+import type { ConversationEvent } from '../shared/conversation-runtime'
+import { createSubagentAnswers } from './subagent-answers'
+
+const QUESTIONS = [
+  { question: 'Which provider?', multiSelect: false, allowFreeText: true, options: [{ label: 'Stripe' }] },
+]
+
+function setUp() {
+  let tell: (event: ConversationEvent) => void = () => undefined
+  const kept: { parent: { workspaceId: string; agentId: string }; answered: ConversationSubagentAnsweredPayload }[] = []
+  const agents: Record<string, Partial<AgentState>> = {
+    main: { name: 'Storefront' },
+    pay: { name: 'Choose a provider', subagentOf: { agentId: 'main', startedAt: 1, task: '' } },
+  }
+  createSubagentAnswers({
+    onEvent: (listener) => {
+      tell = listener
+      return () => undefined
+    },
+    agentOf: ({ agentId }) => agents[agentId] as AgentState | undefined,
+    keep: (parent, answered) => void kept.push({ parent, answered }),
+  })
+  const say = (agentId: string, type: ConversationEvent['type'], payload: Record<string, unknown>) =>
+    tell({ workspaceId: 'w', agentId, providerId: 'codex', type, payload } as ConversationEvent)
+  return { kept, say }
+}
+
+test('a thread’s question is kept with its answer in the chat that started the thread', () => {
+  const { kept, say } = setUp()
+  say('pay', 'approval_requested', { requestId: 'r1', kind: 'question', questions: QUESTIONS })
+  expect(kept).toEqual([])
+  say('pay', 'approval_resolved', { requestId: 'r1', approved: true, answers: { 'Which provider?': 'Stripe' } })
+  expect(kept).toEqual([
+    {
+      parent: { workspaceId: 'w', agentId: 'main' },
+      answered: {
+        subagentId: 'pay',
+        name: 'Choose a provider',
+        providerId: 'codex',
+        requestId: 'r1',
+        approved: true,
+        questions: QUESTIONS,
+        answers: { 'Which provider?': 'Stripe' },
+      },
+    },
+  ])
+})
+
+test('an approval is kept as what it was for', () => {
+  const { kept, say } = setUp()
+  say('pay', 'approval_requested', { requestId: 'r2', kind: 'tool', summary: 'Run npm publish' })
+  say('pay', 'approval_resolved', { requestId: 'r2', approved: false })
+  expect(kept[0]?.answered).toMatchObject({ summary: 'Run npm publish', approved: false })
+})
+
+test('nothing is kept of a request nobody answered, or of one in a chat that is no sub-agent', () => {
+  const { kept, say } = setUp()
+  say('pay', 'approval_requested', { requestId: 'r3', kind: 'question', questions: QUESTIONS })
+  say('pay', 'approval_resolved', { requestId: 'r3', approved: false, cancelled: true })
+  say('pay', 'approval_requested', { requestId: 'r4', kind: 'tool', summary: 'Read a file' })
+  say('pay', 'approval_resolved', { requestId: 'r4', approved: true, autoApproved: true })
+  say('main', 'approval_requested', { requestId: 'r5', kind: 'question', questions: QUESTIONS })
+  say('main', 'approval_resolved', { requestId: 'r5', approved: true })
+  expect(kept).toEqual([])
+})

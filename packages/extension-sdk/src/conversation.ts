@@ -45,6 +45,10 @@ export type ModuleConversationEventType =
   // once it was answered (payload: `question`, `answer`, `requestId`,
   // `truncated`). Never part of the agent's conversation; it sits between turns.
   | 'side_question'
+  // The person answered what a sub-agent of the chat asked (payload:
+  // `subagentId`, `name`, `requestId`, `approved`, and `questions` with
+  // `answers`, or `summary`). Never part of the agent's conversation.
+  | 'subagent_answered'
   // Where a workflow the chat's agent ran stands: its phases and its agents,
   // as the runtime reported them (payload: the protocol's
   // `ConversationWorkflow`). Each event carries the whole workflow.

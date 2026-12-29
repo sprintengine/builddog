@@ -71,6 +71,8 @@ function entryKey(entry: TranscriptEntry): string {
       return `handoff:${entry.id}`
     case 'sideQuestion':
       return `sideQuestion:${entry.id}`
+    case 'subagentAnswer':
+      return `subagentAnswer:${entry.id}`
     case 'commandOutput':
       return `commandOutput:${entry.id}`
   }

@@ -113,6 +113,55 @@ test('a project’s agent hands work out, hears back, and is told of it again in
     assert.equal(readFileSync(notes, 'utf8'), '## Decisions\n- Checkout uses Stripe\n')
     assert.ok(existsSync(join(repository, 'README.md')))
 
+    // A thread's row says what it asks, how far it is and the branch cut for it.
+    await say(owner, key, '!thread Pick a provider :: !question payment ;; Slow job :: !work 8')
+    const row = (title: string) => threads().find((each) => each.title === title)
+    const asking = await until('the thread asks', async () => {
+      const now = row('Pick a provider')
+      return now?.status === 'needs_input' && now.waitingFor ? now : null
+    })
+    assert.equal(asking.waitingFor, 'Which payment provider should checkout use?')
+    assert.match(asking.branch ?? '', /pick-a-provider/u)
+    const busy = await until('the thread is part way', async () => {
+      const now = row('Slow job')
+      return now?.tasks && now.tasks.done > 0 && now
+    })
+    assert.equal(busy.tasks?.total, 4)
+    assert.ok(busy.tasks?.current)
+    await until('the slow job ends', async () => row('Slow job')?.status === 'completed')
+    assert.deepEqual(row('Slow job')?.tasks, { done: 4, total: 4 })
+    await owner.request('conversation.interrupt', { key: asking, commandId: 'skip' } as never)
+    await until('the question goes with its turn', async () => row('Pick a provider')?.waitingFor === undefined)
+    const eventsOf = async (chat: Key) =>
+      (await owner.request('conversation.loadEarlier', { key: chat, beforeCursor: 1_000_000 } as never)).page
+        .events as { type: string; payload: Record<string, unknown> }[]
+    const kept = async () => (await eventsOf(key)).filter((each) => each.type === 'subagent_answered')
+    assert.deepEqual(await kept(), [], 'a question that nobody answered leaves nothing behind')
+
+    // Asked again and answered, the question stays in the project's own chat with its answer.
+    // The send is answered as its turn ends, which waits on the question.
+    const sent = say(owner, asking, '!question payment')
+    const requestId = await until('it asks again', async () => {
+      const asks = (await eventsOf(asking)).filter((each) => each.type === 'approval_requested')
+      return asks.length === 2 && String(asks[1]!.payload.requestId)
+    })
+    await owner.request('conversation.answerQuestion', {
+      key: asking,
+      commandId: 'answer',
+      requestId,
+      answers: { 'Which payment provider should checkout use?': 'Stripe (Recommended)' },
+    } as never)
+    const [answered] = await until('the answer is kept', async () => {
+      const now = await kept()
+      return now.length > 0 && now
+    })
+    await sent
+    assert.equal(answered!.payload.name, 'Pick a provider')
+    assert.equal(answered!.payload.subagentId, asking.agentId)
+    assert.deepEqual(answered!.payload.answers, {
+      'Which payment provider should checkout use?': 'Stripe (Recommended)',
+    })
+
     // One more than run at once: the ninth waits, and starts as one of them ends.
     const many = Array.from({ length: 9 }, (_, n) => `Part ${n + 1} :: !work ${n === 0 ? 6 : 12}`)
     await say(owner, key, `!thread ${many.join(' ;; ')}`)
@@ -121,12 +170,13 @@ test('a project’s agent hands work out, hears back, and is told of it again in
     await until('the ninth starts', async () => /working|completed/u.test(standing(threads()).at(-1) ?? ''))
     // The person stops the project's chat itself: its threads work on.
     await owner.request('conversation.interrupt', { key, commandId: 'stop' } as never).catch(() => undefined)
-    assert.ok(!standing(threads()).some((each) => each.endsWith('stopped')), standing(threads()).join(', '))
+    const parts = standing(threads()).filter((each) => each.startsWith('Part '))
+    assert.ok(!parts.some((each) => each.endsWith('stopped')), parts.join(', '))
     assert.ok(launch)
   })
   await withServer('one', variables, async (owner) => {
     const threads = threadsOf(owner, key)
-    await until('the threads are listed again', async () => threads().length === 11)
+    await until('the threads are listed again', async () => threads().length === 13)
     await say(owner, key, '!told')
     const told = await until('it is told where everything stands', async () =>
       (await said(owner, key)).find((text) => text.includes('<project-memory>')),

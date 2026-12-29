@@ -93,6 +93,11 @@ export const CONVERSATION_EVENT_TYPES = [
   // answered, so the person can find it again; it is never part of the
   // agent's conversation, and it sits between turns, not inside one.
   'side_question',
+  // The person answered what a sub-agent of this chat asked (payload:
+  // `ConversationSubagentAnsweredPayload`). The question was in the sub-agent's
+  // own chat and was shown here while it waited, so here is where the person
+  // looks for it afterwards. Never part of the agent's conversation.
+  'subagent_answered',
   // Where a workflow the session's agent started stands (payload:
   // `ConversationWorkflow`): its phases and its agents, as the runtime last
   // reported them, keyed by the workflow's task. Each event carries the whole
@@ -372,6 +377,23 @@ export type ConversationSideQuestionPayload = {
   answer: string
   requestId?: string
   truncated?: true
+}
+
+/**
+ * Payload carried on `subagent_answered`: which sub-agent asked, what it asked
+ * and what the person said. A question carries its `questions` and, by their
+ * words, the `answers`; an approval carries what it was for as `summary`.
+ * `approved` is false where the person dismissed the question or said no.
+ */
+export type ConversationSubagentAnsweredPayload = {
+  subagentId: string
+  name: string
+  providerId: string
+  requestId: string
+  approved: boolean
+  questions?: ConversationQuestion[]
+  answers?: Record<string, string>
+  summary?: string
 }
 
 /** The longest side-question answer a `side_question` event keeps, in characters. */

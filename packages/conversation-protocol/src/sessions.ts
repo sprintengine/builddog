@@ -51,6 +51,9 @@ export type ConversationFileActivity = {
   endedAt?: number
 }
 
+/** How far an agent is down its own task list, and the step it is on. */
+export type ConversationTaskCount = { done: number; total: number; current?: string }
+
 export type ConversationSessionSummary = {
   sessionId: string
   workspaceId: string
@@ -101,6 +104,11 @@ export type ConversationSessionSummary = {
   // Absent while nothing is asked. `updatedAt` cannot stand in: it also moves
   // on a model or permission change.
   waitingSince?: number
+  // What it asks the person, in a line: the question's words, or what an
+  // approval is for. Absent while nothing is asked.
+  waitingFor?: string
+  // Its agent's own task list, as it last wrote it. Absent for one with none.
+  tasks?: ConversationTaskCount
   // When the person last sent the chat a message (the event's own time, so it
   // survives a resume). `updatedAt` also moves on a model or permission
   // change, which is not the person saying anything. Absent until one is sent.

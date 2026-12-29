@@ -730,7 +730,7 @@ export type ConversationListWorkspace = {
     Record<
       string,
       | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound'> &
-          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode'>>)
+          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode' | 'execution'>>)
       | undefined
     >
   >
@@ -823,6 +823,8 @@ export type ConversationRegistryLink = {
    * ended (`conversation-subagents`). Absent, nothing is watched.
    */
   subagentChanges?: (listener: () => void) => () => void
+  /** The pull requests that a sub-agent's own agent opened, as the record holds them now. */
+  subagentPullRequests?: (chat: { workspaceId: string; agentId: string }) => ConversationWirePullRequest[]
   /**
    * Reads a chat's changes in its checkout on this computer, as the Diff tab
    * here reads them (`conversation-changes`). Absent, nothing is read and the
@@ -1378,6 +1380,8 @@ export function createConversationGatewayHost(
       const error = agent.subagentEnd?.error
       const failure = subagentFailureOf(agent, latest)
       const round = agent.subagentRound
+      const branch = agent.execution?.branch
+      const pullRequests = registry.subagentPullRequests?.(key) ?? []
       rows.push({
         ...key,
         title: agent.name || copy.server.core.conversationHost.subAgent,
@@ -1390,6 +1394,10 @@ export function createConversationGatewayHost(
         status: subagentLiveStatusOf(agent, latest),
         task: parent.task ?? '',
         startedAt: wholeNumber(parent.startedAt) ?? 0,
+        ...(latest?.tasks ? { tasks: latest.tasks } : {}),
+        ...(latest?.waitingFor ? { waitingFor: latest.waitingFor } : {}),
+        ...(branch ? { branch } : {}),
+        ...(pullRequests.length > 0 ? { pullRequests } : {}),
         ...(epoch(agent.subagentEnd?.at) ? { endedAt: Math.trunc(agent.subagentEnd.at) } : {}),
         ...(error ? { error } : {}),
         ...(failure ? { failure } : {}),

@@ -15,6 +15,7 @@ import type { AgentFailureKind } from './protocol.js'
 import { isStudioCompactionReason } from './protocol.js'
 import type {
   ConversationProjection,
+  SubagentAnswerEntry,
   TranscriptAgentMessage,
   TranscriptAgentState,
   TranscriptEntry,
@@ -180,6 +181,8 @@ export type ConversationRow =
   | { kind: 'handoff'; id: string; preTokens?: number; sessionLost?: true; movedTo?: string; fromMachine?: string }
   /** A side question the person asked about the chat, with the answer it got. */
   | { kind: 'sideQuestion'; id: string; question: string; answer: string; truncated?: true }
+  /** What a sub-agent of the chat asked, with what the person answered. */
+  | ({ kind: 'subagentAnswer' } & Omit<SubagentAnswerEntry, 'kind' | 'createdAt'>)
   /** What a command the CLI ran by itself printed (`/context`, `/usage`); a `note` is the desktop's own remark. */
   | { kind: 'command'; id: string; command?: string; output: string; note?: boolean }
   /**
@@ -499,6 +502,12 @@ export function deriveConversationRows(
         answer: entry.answer,
         ...(entry.truncated ? { truncated: true as const } : {}),
       })
+      continue
+    }
+    if (entry.kind === 'subagentAnswer') {
+      toolGroup = undefined
+      const { createdAt: _at, ...asked } = entry
+      rows.push(asked)
       continue
     }
     if (entry.kind === 'commandOutput') {

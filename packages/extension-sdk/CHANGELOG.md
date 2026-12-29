@@ -148,6 +148,12 @@ so an extension that is built with this SDK and draws a surface asks for
 - The fake main host (`createFakeMainHost`) checks `setDoorNav` as BuildDog
   does, and keeps each door's last list in `doorNavs`.
 
+### What a sub-agent asked
+
+- A chat's events may hold `subagent_answered`: what a sub-agent of the chat
+  asked, with what the person answered. A reader that does not know it can skip
+  it.
+
 ## 0.14.0
 
 ### One door across machines

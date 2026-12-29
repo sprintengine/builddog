@@ -156,6 +156,9 @@ import { worktreeLeases, type WorktreeBusy, type WorktreeHold, type WorktreeLeas
 import { ConversationCheckpoints } from './conversation-checkpoints'
 import type { ConversationTransferPayload } from '../../packages/conversation-protocol/src/events'
 import { parseStoredAttachments } from '../../packages/conversation-timeline/src/conversationProjection'
+import { readTodoSteps } from '../../packages/conversation-timeline/src/todoProgress'
+import type { ConversationTaskCount } from '../../packages/conversation-protocol/src/sessions'
+import type { ConversationSubagentAnsweredPayload } from '../../packages/conversation-protocol/src/events'
 import { isInterruptedTurnEnd } from './conversation-attention'
 import {
   ConversationIndex,
@@ -409,6 +412,10 @@ type RuntimeSession = ConversationSessionSummary & {
   approvalRequests: Map<string, PermissionModeRequest & { turnId?: string }>
   // Never among the pending requests, which a turn waits on.
   openQuestions: Map<string, OpenQuestion>
+  // What each request still open asks, in a line, by its id.
+  asked: Map<string, string>
+  // The agent's own task list, as it last wrote it.
+  tasks?: ConversationTaskCount
   // The mode and the effort that the last turn ran in.
   lastTurnRan?: Pick<OpenQuestion, 'mode' | 'reasoningEffort'>
   automaticApprovals: Map<string, string>
@@ -1445,6 +1452,7 @@ export class ConversationRuntime {
       automaticApprovals: new Map(),
       answeredApprovals: new Set(),
       openQuestions: new Map(),
+      asked: new Map(),
       unpublishedApprovals: new Set(),
       cliRuntimes: input.cliRuntimes,
       permissionPreset: input.permissionPreset,
@@ -4265,6 +4273,13 @@ export class ConversationRuntime {
     // not-copy: The note is sent to the agent as a system message before its next turn, so it is a prompt.
     if (event.type === 'session_updated' && typeof event.payload?.revertedAfterSeq === 'number')
       session.revertedNote = `Files were ${event.payload.undo ? 'restored from the undo checkpoint' : `reverted to before conversation turn ${event.payload.revertedAfterSeq}`}. Inspect the current files before continuing; later transcript messages describe the previous file state.`
+    // Its own task list, as a project's list of threads says how far one is.
+    const tasks = taskCountOf(event)
+    if (tasks) session.tasks = tasks.total > 0 ? tasks : undefined
+    if (event.type === 'approval_requested' && typeof event.payload?.requestId === 'string')
+      session.asked.set(event.payload.requestId, requestWords(event.payload))
+    else if (event.type === 'approval_resolved') session.asked.delete(String(event.payload?.requestId))
+    else if (event.type === 'turn_failed' || typeof event.payload?.rewoundFromSeq === 'number') session.asked.clear()
     // The files its tool calls touch, a background agent's included: the Files
     // tree marks where the work is, whoever in the conversation is doing it.
     const fileActivity = applyFileActivityEvent(session.fileActivity ?? [], event, session.workspaceRoot)
@@ -6497,15 +6512,32 @@ export class ConversationRuntime {
 
   /** Say in a chat's transcript where the chat stands between two machines. */
   async markTransfer(key: ConversationKey, transfer: ConversationTransferPayload): Promise<void> {
+    await this.markAtRest(key, 'chat_transferred', transfer, 'transferred')
+  }
+
+  /** Keep in a chat what the person answered to a sub-agent of it (`subagent-answers.ts`). */
+  async markSubagentAnswer(key: ConversationKey, answered: ConversationSubagentAnsweredPayload): Promise<void> {
+    const live = this.sessionsOn(transcriptPath(key)).find((session) => session.status !== 'stopped')
+    if (live) await this.emit(live, this.eventForSession(live, 'subagent_answered', answered))
+    else await this.markAtRest(key, 'subagent_answered', answered, 'at-rest')
+  }
+
+  /** Write a mark into a chat that may have no session, as whoever spoke there last. */
+  private async markAtRest(
+    key: ConversationKey,
+    type: ConversationEvent['type'],
+    payload: ConversationTransferPayload | ConversationSubagentAnsweredPayload,
+    unknownSession: string,
+  ): Promise<void> {
     await this.initializeSequence(key)
     const path = transcriptPath(key)
     const last = (await this.transcripts.tail(key.workspaceRoot, path, { events: 1 })).at(-1)
     await this.commitMark(key, {
-      sessionId: last?.sessionId ?? 'transferred',
+      sessionId: last?.sessionId ?? unknownSession,
       providerId: last?.providerId ?? '',
       modelId: last?.modelId ?? '',
-      type: 'chat_transferred',
-      payload: transfer,
+      type,
+      payload,
     })
   }
 
@@ -6806,6 +6838,7 @@ export class ConversationRuntime {
   }
 
   private toSummary(session: RuntimeSession): ConversationSessionSummary {
+    const asked = [...session.asked.values()].at(-1)
     const { sessionId, workspaceId, agentId, providerId, modelId, status, createdAt, updatedAt, permissionPreset } =
       session
     return {
@@ -6834,6 +6867,8 @@ export class ConversationRuntime {
       ...(isWaitingPhase(session.phase) && session.waitingSince !== undefined
         ? { waitingSince: session.waitingSince }
         : {}),
+      ...(isWaitingPhase(session.phase) && asked ? { waitingFor: this.masked(asked) } : {}),
+      ...(session.tasks ? { tasks: this.masked(session.tasks) } : {}),
       ...(session.resting && status !== 'stopped' ? { resting: true as const } : {}),
       // Only while a turn is open: every way a turn closes clears `activeTurnId`.
       ...(session.activeTurnId !== null && session.turnStartedAt !== undefined
@@ -6848,6 +6883,31 @@ export class ConversationRuntime {
       ...(permissionPreset && session.permissionMode ? { permissionMode: session.permissionMode } : {}),
       ...(session.allowedTools?.length ? { allowsUnaskedTools: true as const } : {}),
     }
+  }
+}
+
+/** The longest line a summary carries of a request or a task. */
+const SUMMARY_LINE_MAX_CHARS = 200
+
+const summaryLine = (words: string): string => words.replace(/\s+/gu, ' ').trim().slice(0, SUMMARY_LINE_MAX_CHARS)
+
+/** What a request asks, in a line: a question's own words, or what an approval is for. */
+function requestWords(payload: Record<string, unknown>): string {
+  const questions = Array.isArray(payload.questions) ? (payload.questions as { question?: unknown }[]) : []
+  const asked = questions.find((each) => typeof each?.question === 'string')?.question
+  return summaryLine(String(asked ?? payload.summary ?? payload.action ?? ''))
+}
+
+/** The agent's own task list, where the event writes it. An empty list is one of no steps. */
+function taskCountOf(event: ConversationEvent): ConversationTaskCount | null {
+  if (event.type !== 'tool_started' || event.payload?.parentToolUseId || event.payload?.drafting === true) return null
+  if (event.payload?.kind !== 'todo' && event.payload?.name !== 'TodoWrite') return null
+  const steps = readTodoSteps(event.payload.input)
+  const current = steps.find((step) => step.status === 'in_progress') ?? steps.find((step) => step.status === 'pending')
+  return {
+    done: steps.filter((step) => step.status === 'completed').length,
+    total: steps.length,
+    ...(current ? { current: summaryLine(current.label) } : {}),
   }
 }
 

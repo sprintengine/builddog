@@ -210,6 +210,7 @@ export type ConversationTimelineRow =
   | { kind: 'compaction'; id: string; entry: Extract<TranscriptEntry, { kind: 'compaction' }> }
   | { kind: 'handoff'; id: string; entry: Extract<TranscriptEntry, { kind: 'handoff' }> }
   | { kind: 'sideQuestion'; id: string; entry: Extract<TranscriptEntry, { kind: 'sideQuestion' }> }
+  | { kind: 'subagentAnswer'; id: string; entry: Extract<TranscriptEntry, { kind: 'subagentAnswer' }> }
   | { kind: 'commandOutput'; id: string; entry: Extract<TranscriptEntry, { kind: 'commandOutput' }> }
   | {
       kind: 'working'
@@ -427,6 +428,10 @@ export function deriveConversationTimelineRows(
     }
     if (entry.kind === 'sideQuestion') {
       rows.push({ kind: 'sideQuestion', id: `sideQuestion:${entry.id}`, entry })
+      continue
+    }
+    if (entry.kind === 'subagentAnswer') {
+      rows.push({ kind: 'subagentAnswer', id: `subagentAnswer:${entry.id}`, entry })
       continue
     }
     if (entry.kind === 'commandOutput') {

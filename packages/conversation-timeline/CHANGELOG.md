@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (what a sub-agent asked)
+
+- A `subagentAnswer` entry and row: what a sub-agent of the chat asked, with
+  what the person answered, from the `subagent_answered` event. It stands after
+  the turn it was answered in, as a side question does.
+
 ### Added (how a project looks)
 
 - `projectLookOf` gives a project's glyph and colour from its name,

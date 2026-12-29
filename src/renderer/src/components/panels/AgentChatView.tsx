@@ -353,8 +353,15 @@ import {
   TranscriptQuestions,
   type ApprovalModeSwitch,
 } from './agentChat/pendingDock'
-import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
+import {
+  studioSubagentsOf,
+  SubagentStatusWords,
+  useStudioSubagents,
+  type StudioSubagent,
+} from './agentChat/chatSubagents'
 import { SubagentRequests } from './agentChat/subagentRequests'
+import { useFollowProjectThreads } from './agentChat/projectThreads'
+import { ProjectCounts, useProjectCounts } from './agentChat/projectCounts'
 import {
   SubagentBlockedBar,
   SubagentChatHost,
@@ -545,6 +552,8 @@ function sameComposerTrigger(a: ComposerTrigger | null, b: ComposerTrigger | nul
 function composerErrorMessage(error: ComposerActionError | null): string | null {
   return typeof error === 'string' ? error : (error?.message ?? null)
 }
+
+const NO_SUBAGENTS: readonly StudioSubagent[] = []
 
 // No mode of the CLI's own: what a chat whose runtime names none offers.
 const NO_MODES: readonly string[] = []
@@ -5017,6 +5026,34 @@ function ConversationChatBodyAt({
       ) : null,
     [workspaceId, agentId, questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
   )
+  const ofSubagent = Boolean(binding.subagent)
+  // What the chat's sub-agents ask stands beside its own questions. Drawn
+  // whether or not one asks: it finds that out by reading their chats.
+  const [askingSubagents, setAskingSubagents] = useState<ReadonlySet<string>>(() => new Set())
+  const subagentAsked = askingSubagents.size > 0
+  const onSubagentAsking = useCallback((id: string, asking: boolean) => {
+    setAskingSubagents((current) => {
+      if (current.has(id) === asking) return current
+      const next = new Set(current)
+      if (asking) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  const endInSight = useCallback(() => atBottomRef.current, [atBottomRef])
+  const subagentQuestions = useMemo(
+    () =>
+      ofSubagent ? null : (
+        <SubagentRequests
+          placement="transcript"
+          workspaceId={workspaceId}
+          agentId={agentId}
+          inSight={endInSight}
+          onAsking={onSubagentAsking}
+        />
+      ),
+    [ofSubagent, workspaceId, agentId, endInSight, onSubagentAsking],
+  )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (a long-lived
   // agent's chat says it in its own words). An element kept while nothing in it changes, so
@@ -5026,6 +5063,7 @@ function ConversationChatBodyAt({
       dogShown ? (
         <TranscriptFoot>
           {questionCard}
+          {subagentQuestions}
           <TranscriptDogRow dog={chatDog}>
             {statusBesideDog === null ? null : residentThread ? (
               <ResidentThreadRow row={statusBesideDog} chrome={chrome} />
@@ -5035,12 +5073,15 @@ function ConversationChatBodyAt({
           </TranscriptDogRow>
           {resident?.foot}
         </TranscriptFoot>
-      ) : questionCard ? (
-        <TranscriptFoot>{questionCard}</TranscriptFoot>
+      ) : questionCard || subagentQuestions ? (
+        <TranscriptFoot>
+          {questionCard}
+          {subagentQuestions}
+        </TranscriptFoot>
       ) : (
         TRANSCRIPT_FOOT
       ),
-    [dogShown, chatDog, statusBesideDog, residentThread, chrome, resident?.foot, questionCard],
+    [dogShown, chatDog, statusBesideDog, residentThread, chrome, resident?.foot, questionCard, subagentQuestions],
   )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
@@ -5704,6 +5745,18 @@ function ConversationChatBodyAt({
   // draws nothing more than it did.
   usePublishChatWorkflows(conversationKey, chatWorkflows)
   const isSubagentChat = binding.subagent !== undefined
+  // The chat of a project itself, whose threads and artifacts stand beside it.
+  const ofProject = projectAround !== null && !isSubagentChat
+  useFollowProjectThreads({
+    on: ofProject,
+    workspaceId,
+    agentId,
+    chatId,
+    workspaceRoot: workspaceRoot ?? '',
+    transport,
+    personAt: shape.lastPersonAt,
+  })
+  const projectCounts = useProjectCounts(workspaceId, agentId)
   const pillInput = useMemo(
     () => ({
       workspaceId,
@@ -5713,7 +5766,8 @@ function ConversationChatBodyAt({
       backgroundTasks: pillBackgroundTasks,
       ...(operate ? { onStopBackground: stopBackground } : {}),
       stoppingBackground: pending === 'stopping',
-      subagents: pillSubagents,
+      // A project's threads are counted at the row's head (projectCounts.tsx).
+      subagents: ofProject ? NO_SUBAGENTS : pillSubagents,
       laneCli: chatCli,
       pullRequests: conversationPullRequests,
       ...(unwatch ? { onStopWatchingPullRequest: stopWatchingPullRequest } : {}),
@@ -5745,6 +5799,7 @@ function ConversationChatBodyAt({
       serversElsewhere,
       pillScheduled,
       isSubagentChat,
+      ofProject,
     ],
   )
   const pillFacts = useChatPillFacts(pillInput)
@@ -6173,7 +6228,7 @@ function ConversationChatBodyAt({
             >
               {/* A long-lived agent's thread can leave no rows from a page of turns in which it only
                   worked. The list stays then, so that its Load earlier stays. */}
-              {rowsWithStatus.length === 0 && !(residentThread && hasMore) && !questionAsked ? (
+              {rowsWithStatus.length === 0 && !(residentThread && hasMore) && !questionAsked && !subagentAsked ? (
                 startupHolding ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
@@ -6325,11 +6380,11 @@ function ConversationChatBodyAt({
               transcript scrolls on beneath the pills and shows between them,
               down to the composer (transcriptEnds.tsx). */}
               <div ref={floatOverFootRef} data-float-over-foot="" className={FLOAT_OVER_FOOT_CLASS}>
-                {!atBottom && (rowsWithStatus.length > 0 || questionAsked) ? (
+                {!atBottom && (rowsWithStatus.length > 0 || questionAsked || subagentAsked) ? (
                   <TranscriptJumpToLatest
                     transcriptRef={transcriptRef}
                     dogShown={dogShown}
-                    questionWaiting={questionAsked}
+                    questionWaiting={questionAsked || subagentAsked}
                     newReplies={newReplies}
                     onSeen={markLatestSeen}
                     onJump={jumpToLatest}
@@ -6403,6 +6458,11 @@ function ConversationChatBodyAt({
                     knowledge={knowledgeLocation}
                     otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen || mcpCardOpen}
                     onCardOpen={closeOtherCards}
+                    lead={
+                      projectCounts.length > 0 ? (
+                        <ProjectCounts workspaceId={workspaceId} counts={projectCounts} />
+                      ) : null
+                    }
                   />
                 ) : null}
               </div>
@@ -6672,7 +6732,9 @@ function ConversationChatBodyAt({
                * rather than unmounted, so its draft is still there when the
                * answer is in.
                */}
-              {binding.subagent ? null : <SubagentRequests workspaceId={workspaceId} agentId={agentId} />}
+              {binding.subagent ? null : (
+                <SubagentRequests placement="tray" workspaceId={workspaceId} agentId={agentId} />
+              )}
               {binding.subagent?.blocked ? (
                 <SubagentBlockedBar
                   why={binding.subagent.blocked}
@@ -7183,6 +7245,7 @@ function transcriptShape(entries: readonly TranscriptEntry[]) {
   const promptHistory: string[] = []
   const checkpointSeqs = new Set<number>()
   let lastFailedTurnId: string | undefined
+  let lastPersonAt: number | null = null
   let latestCompletedTurnId: string | undefined
   let hasUserMessage = false
   let hasConversation = false
@@ -7193,6 +7256,7 @@ function transcriptShape(entries: readonly TranscriptEntry[]) {
       hasConversation = true
       // Up recalls what the person typed, not what Studio sent the chat.
       if (entry.text && entry.origin?.kind !== 'studio') promptHistory.push(entry.text)
+      if (entry.origin?.kind !== 'studio') lastPersonAt = entry.createdAt ?? lastPersonAt
     }
     if (entry.kind !== 'assistant') continue
     hasConversation = true
@@ -7208,6 +7272,7 @@ function transcriptShape(entries: readonly TranscriptEntry[]) {
     latestCompletedTurnId,
     hasUserMessage,
     hasConversation,
+    lastPersonAt,
     latestTurnId: latestReplyTurnId(entries),
   }
 }

@@ -77,6 +77,7 @@ import {
   recoverFirstMessages,
   recoveryHookAs,
 } from '../../main/conversation-first-messages'
+import { createSubagentAnswers } from '../../main/subagent-answers'
 import { createSubagentLifecycle, subagentChangesOf } from '../../main/subagent-lifecycle'
 import { createConversationCheckoutChanges } from '../../main/conversation-checkout-changes'
 import { isStillAhead } from '../../shared/scheduled-messages'
@@ -1017,6 +1018,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     log: (message) => console.warn(`[subagents] ${message}`),
   })
   conversations.onEvent((event) => subagents.onConversationEvent(event))
+  // What the person answers to a sub-agent stays in the chat that showed the question.
+  createSubagentAnswers({
+    onEvent: (listener) => conversations.onEvent(listener),
+    agentOf: (chat) => workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
+    keep: async (parent, answered) => {
+      const key = subagentKey(parent)
+      if (!key) return
+      await conversationRuntime.markSubagentAnswer(key, answered).catch((error: unknown) => {
+        console.warn(`[subagents] An answer was not kept in the chat that showed its question: ${String(error)}`)
+      })
+    },
+  })
   conversationRuntime.onSessionIdle((summary) => subagents.onSessionIdle(summary))
   workspaceSyncService.subscribeEvents((event) => {
     if (event.type === 'workspace.agents_updated') subagents.onAgentsChanged(event.payload.workspaceId)
@@ -1904,8 +1917,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         // What moves a paired machine's panel for a chat here.
         subagentChanges: subagentChangesOf({
           onEvent: (listener) => conversations.onEvent(listener),
-          onRecords: (listener) => workspaceRegistry.subscribe(listener),
+          // Its pull requests are kept in a record of their own.
+          onRecords: (listener) => {
+            const stops = [workspaceRegistry.subscribe(listener), pullRequests.onChanged(listener)]
+            return () => stops.forEach((stop) => stop())
+          },
         }),
+        subagentPullRequests: (chat) => conversationPullRequestsOf(pullRequests.record.forConversation(chat)),
         // A paired machine's Diff tab for a chat here: read in the chat's own
         // folder, as its counts are.
         checkoutChanges: createConversationCheckoutChanges({

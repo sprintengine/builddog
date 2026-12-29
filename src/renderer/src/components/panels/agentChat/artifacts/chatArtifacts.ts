@@ -85,6 +85,37 @@ export function useChatArtifacts(
   return useSyncExternalStore(source?.subscribe ?? NOTHING, source?.read ?? none, source?.read ?? none)
 }
 
+/** A chat whose artifacts are followed, and the way to its server. */
+export type FollowedChat = { transport: ConversationTransport; key: ConversationKey }
+
+type Saved = readonly (readonly StudioArtifact[] | null)[]
+
+/** `useChatArtifacts` for several chats at once, in their order. Pass the same list until it changes. */
+export function useArtifactsOfChats(chats: readonly FollowedChat[]): Saved {
+  const source = useMemo(() => {
+    const read = chats.map(
+      ({ transport, key }) =>
+        () =>
+          transport.followArtifacts ? followedOf(transport, key).artifacts : null,
+    )
+    let last: Saved = []
+    return {
+      subscribe: (listener: () => void) => {
+        const stops = chats.map(({ transport, key }) =>
+          transport.followArtifacts ? follow(transport, key, listener) : () => undefined,
+        )
+        return () => stops.forEach((stop) => stop())
+      },
+      read: () => {
+        const next = read.map((each) => each())
+        if (next.length !== last.length || next.some((each, index) => each !== last[index])) last = next
+        return last
+      },
+    }
+  }, [chats])
+  return useSyncExternalStore(source.subscribe, source.read, source.read)
+}
+
 function readVersion(
   transport: ConversationTransport,
   key: ConversationKey,

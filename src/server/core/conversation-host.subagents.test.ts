@@ -65,6 +65,10 @@ async function fixture() {
         listeners.add(listener)
         return () => listeners.delete(listener)
       },
+      subagentPullRequests: (chat) =>
+        chat.agentId === 'child-late'
+          ? [{ number: 12, state: 'open', url: 'https://example.com/pull/12', title: 'Fix the sidebar' }]
+          : [],
     },
   )
   const start = (agentId: string) =>
@@ -116,6 +120,29 @@ test('a chat’s own sub-agents are said, oldest first, and no other chat’s', 
     assert.equal(done.sessionId, undefined, 'it has no session to name')
     stop()
     assert.equal(f.watching(), 0)
+  } finally {
+    await f.close()
+  }
+})
+
+test('a row names the branch cut for it and the pull requests its agent opened', async () => {
+  const f = await fixture()
+  try {
+    const agents = f.record.agents!
+    f.record.agents = {
+      ...agents,
+      'child-late': {
+        ...agents['child-late']!,
+        execution: { mode: 'current_workspace', worktreeId: null, cwd: '/Users/dev/wt', branch: 'thread/sidebar' },
+      },
+    }
+    const told: ConversationSubagent[][] = []
+    f.host.watchSubagents!(PARENT, (subagents) => told.push(subagents))
+    const [done, late] = told[0]
+    assert.equal(late.branch, 'thread/sidebar')
+    assert.equal(late.pullRequests?.[0]?.number, 12)
+    assert.equal(done.branch, undefined)
+    assert.equal(done.pullRequests, undefined)
   } finally {
     await f.close()
   }

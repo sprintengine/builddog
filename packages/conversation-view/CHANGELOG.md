@@ -12,6 +12,7 @@
 
 ### Added
 
+- What a sub-agent of the chat asked, with the person's answer, as one line.
 - The line where a chat moved to another agent names that agent.
 - `ConversationView`: one Studio conversation, read-only, drawn in a shadow
   root of its own (or in the page with `isolation="none"`), themed through

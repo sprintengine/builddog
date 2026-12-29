@@ -819,6 +819,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   knowledge = null,
   otherCardOpen = false,
   onCardOpen,
+  lead,
 }: {
   facts: ChatPillFacts
   onHide: () => void
@@ -836,6 +837,8 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   otherCardOpen?: boolean
   /** A pill's card is opening: the other card closes. */
   onCardOpen?: (focusBack: boolean) => void
+  /** Pills at the row's head that are not about this chat's own turn: a project's counts. */
+  lead?: React.ReactNode
 }): JSX.Element | null {
   const [openId, setOpenId] = useState<OpenPillId | null>(null)
   useEffect(() => {
@@ -882,7 +885,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   // over its own pill (owner, 2026-12-04).
   useCardOverPill(rootRef, cardRef, open, () => (open ? pillRefs.current.get(open) : null))
 
-  if (shownIds.length === 0 && !knowledge) return null
+  if (shownIds.length === 0 && !knowledge && !lead) return null
   const statusOpen = open !== null && open !== 'knowledge' ? open : null
   const head = statusOpen ? cardHead(statusOpen, facts) : null
   return (
@@ -951,6 +954,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
         </ChatPillCard>
       ) : null}
       <ChatPillRow ariaLabel={words.rowLabel}>
+        {lead}
         {shownIds.map((id) => {
           const face = pillFace(id, facts)
           return (

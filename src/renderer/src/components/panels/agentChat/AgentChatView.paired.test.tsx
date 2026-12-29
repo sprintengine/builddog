@@ -4010,6 +4010,42 @@ test('what a sub-agent over there asks is answered above its parent’s box, thr
   }
 })
 
+test('a question of a sub-agent over there is asked in the conversation, and stays there with its answer', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  const questions = [
+    {
+      question: 'Which provider?',
+      multiSelect: false,
+      options: [
+        { label: 'Stripe (Recommended)', description: 'Cards and wallets' },
+        { label: 'Adyen', description: 'More countries' },
+      ],
+    },
+  ]
+  try {
+    await chat.act(async () =>
+      chat.emit({ type: 'subagents', subagents: [{ ...farChild, status: 'needs_input', sessionId: 'child-session' }] }),
+    )
+    await chat.act(async () => {
+      const events = [
+        childEvent('turn_started', { turnId: 'c1' }),
+        childEvent('approval_requested', { turnId: 'c1', requestId: 'child-ask', kind: 'question', questions }),
+      ]
+      chat.emit({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } })
+      chat.emit({ type: 'synchronized', seq: events.at(-1)!.seq! })
+    })
+    const asks = chat.host.querySelectorAll<HTMLElement>('[data-subagent-request="remote-child"]')
+    // Once, in the conversation: not above the box as well.
+    expect(asks).toHaveLength(1)
+    expect(asks[0]!.closest('[data-transcript-foot]')).not.toBeNull()
+    expect(asks[0]!.textContent).toContain('Question from')
+    expect(asks[0]!.textContent).toContain('Reviewer')
+    expect(asks[0]!.textContent).toContain('Cards and wallets')
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a pairing that may only read has no box in a sub-agent over there, only the bar', async () => {
   const { resetSubagentViews } = await import('./subagentViewStack')
   const chat = await mountRemote({ access: 'read' })
