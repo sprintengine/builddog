@@ -3,6 +3,7 @@ import React from 'react'
 import type { WorkspacePaneTab } from '../../../../../shared/workspace'
 import { MenuDivider, MenuItem } from '../../ui'
 import { bringBackPaneTab, canPopOutPane, popOutPaneTabs, showPanePopOut } from './popout/panePopOutHost'
+import { paneKindPopsOut } from './paneKinds'
 import { copy } from '../../../../../shared/copy'
 
 /**
@@ -20,7 +21,7 @@ export function PaneTabWindowMenuItems({
 }) {
   // A window of its own is a desktop thing: the web client has no second
   // window to give a tab.
-  if (!canPopOutPane()) return null
+  if (!canPopOutPane() || !paneKindPopsOut(tab.kind)) return null
   return (
     <>
       <MenuDivider />

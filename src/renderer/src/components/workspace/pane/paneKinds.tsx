@@ -170,6 +170,29 @@ export const STATIC_PANE_KINDS: readonly PaneKindDefinition[] = [
   { kind: 'library', label: copy.workspace.pane.paneKinds.library, letter: 'I', Glyph: LibraryGlyph },
 ]
 
+// Two pieces of work and what each came to: the lines of the Work tab's list.
+function WorkGlyph({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path
+        d="m2.5 4.75 1.25 1.25L6 3.5M2.5 10.75 3.75 12 6 9.5M8.5 4.75h5M8.5 10.75h5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/** A project's threads, and what they made. Only a project's chat has any, so only it offers the tab. */
+const WORK_PANE_KIND: PaneKindDefinition = {
+  kind: 'work',
+  label: copy.workspace.pane.paneKinds.work,
+  letter: 'W',
+  Glyph: WorkGlyph,
+}
+
 // Kinds that are tabs but never offered by the "+" menu or the launcher: a
 // Document tab is always opened ON a file someone handed it (a plan an agent
 // proposed), and an empty one would have nothing to pick from.
@@ -177,6 +200,7 @@ const TAB_ONLY_PANE_KINDS: readonly PaneKindDefinition[] = [
   { kind: 'document', label: copy.workspace.pane.paneKinds.document, letter: '', Glyph: DocumentGlyph },
   // An extension's panel: its tab carries the panel's own title.
   { kind: 'extension', label: copy.workspace.pane.paneKinds.extension, letter: '', Glyph: ExtensionsGlyph },
+  WORK_PANE_KIND,
 ]
 
 // The list one pane offers: the shell's own kinds, then the rows modules
@@ -192,9 +216,11 @@ export function composePaneKinds(
   launchers: readonly RegisteredModalSurfaceLauncher[],
   moduleEnabled: (moduleId: string) => boolean,
   extensionPanels: readonly ExtensionPanelRow[] = [],
+  /** The chat is a project's. */
+  ofProject = false,
 ): PaneKindDefinition[] {
   // The browser is left out where the managed policy turns it off.
-  const kinds = STATIC_PANE_KINDS.filter(
+  const kinds = [...(ofProject ? [WORK_PANE_KIND] : []), ...STATIC_PANE_KINDS].filter(
     (definition) =>
       (!definition.moduleId || moduleEnabled(definition.moduleId)) &&
       (definition.kind !== 'browser' || windowPolicyAllows('browser')),
@@ -252,7 +278,13 @@ export function paneKindDefinition(kind: PaneLaunchKind): PaneKindDefinition {
 }
 
 // Kinds that keep their panel mounted while another tab is showing: a
-// terminal's buffer (and, later, a browser's page) must survive a tab switch.
+// terminal's buffer, a browser's page and the message being written in a
+// project's thread must survive a tab switch.
 export function paneKindRetainsPanel(kind: WorkspacePaneTabKind): boolean {
-  return kind === 'terminal' || kind === 'browser'
+  return kind === 'terminal' || kind === 'browser' || kind === 'work'
+}
+
+/** Kinds that can go into a window of their own. A project's threads are drawn by its chat, which stays here. */
+export function paneKindPopsOut(kind: WorkspacePaneTabKind): boolean {
+  return kind !== 'work'
 }

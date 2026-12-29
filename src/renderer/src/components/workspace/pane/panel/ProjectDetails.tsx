@@ -30,15 +30,14 @@ import { CardButton, GhostButton, LinkButton, PullRequestGlyph, RowButton, Trunc
 import { Chevron, Disclosure } from '../../../ui/Disclosure'
 import { openPullRequestExternally } from '../../PullRequestMark'
 import { ChatPanelSubagents } from './ChatPanelSubagents'
-import { dismissChatCard } from './chatCardStore'
 import { PanelMachine } from './PanelMachine'
 import { PanelGroup } from './PanelRow'
 import { ProjectRoutines } from './ProjectRoutines'
 
-// A project's own card: what it is, its threads by what the person has to do
-// about them, what it does at set times, and what they made. It is read from the project's chat view
-// (projectThreads.ts), so it is the same for a project on any machine. The
-// rows under it, which every chat's card has, are ChatPanel's.
+// What a project is, its threads by what the person has to do about them, what
+// they made, and what it does at set times: the most of its Work tab's home
+// page (WorkHome.tsx). It is read from the project's chat view
+// (projectThreads.ts), so it is the same for a project on any machine.
 
 const words = copy.projects.threads
 
@@ -54,31 +53,22 @@ type Opens = {
 export function ProjectDetails({
   workspaceId,
   rootAgentId,
-  name,
   machine,
   family,
-  threadsRef,
 }: {
   workspaceId: string
   rootAgentId: string
-  name: string
   machine: ChatPanelFacts['machine']
   family: SubagentFamily
-  /** Where the card goes when it is asked for at its threads. */
-  threadsRef: React.Ref<HTMLDivElement>
 }) {
   const now = useProjectThreads(workspaceId, rootAgentId)
   const chat = usePaneChat(workspaceId)
   const project = useChatProject({ environment: chat.environment, chatId: chat.chatId })
-  if (!now) return null
   const opens: Opens = {
     thread: ({ agentId, title }) => {
-      // As a popover the card would stand over what it opened.
-      dismissChatCard(workspaceId)
       openSubagentView(workspaceId, rootAgentId, { kind: 'chat', agentId, label: title }, 0)
     },
     artifact: ({ artifact, agentId }) => {
-      dismissChatCard(workspaceId)
       openArtifact(
         {
           owner: { workspaceId, rootAgentId, chat },
@@ -103,7 +93,7 @@ export function ProjectDetails({
         ) : null}
         <TruncatedText
           as="h2"
-          text={project?.name ?? name}
+          text={project?.name ?? ''}
           className="max-w-full text-heading font-semibold text-[color:var(--text-strong)]"
         />
         {project?.repositories.length ? (
@@ -120,16 +110,16 @@ export function ProjectDetails({
           </p>
         ) : null}
       </header>
-      <div ref={threadsRef} className="flex flex-col gap-3" data-project-threads="">
-        {now.threads.length === 0 ? (
+      <div className="flex flex-col gap-3" data-project-threads="">
+        {!now ? null : now.threads.length === 0 ? (
           <p className="px-2 text-center text-meta text-[color:var(--text-muted)]">{words.none}</p>
         ) : (
           PROJECT_THREAD_GROUPS.map((group) => <ThreadGroup key={group} group={group} now={now} opens={opens} />)
         )}
         {inside.length > 0 ? <ChatPanelSubagents family={{ ...family, children: inside, hasMore: false }} /> : null}
       </div>
+      {now ? <ProjectArtifacts artifacts={now.artifacts} open={opens.artifact} /> : null}
       {project ? <ProjectRoutines project={project} /> : null}
-      <ProjectArtifacts artifacts={now.artifacts} open={opens.artifact} />
     </>
   )
 }

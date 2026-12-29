@@ -8115,6 +8115,8 @@ export const en = {
         openParent: (parent: unknown) => `Open ${parent}`,
         messageWhoStartedIt: 'Message the chat that started it instead.',
         goBack: 'Go back',
+        back: 'Back',
+        actionsFor: (name: string) => `Actions for ${name}`,
         close: (name: unknown) => `Close ${name}`,
         goTo: (parentName: unknown) => `Go to ${parentName}`,
         subagent: 'Subagent',
@@ -20979,6 +20981,7 @@ export const en = {
         diff: 'Diff',
         git: 'Git',
         library: 'Library',
+        work: 'Work',
         document: 'Document',
         extension: 'Extension',
       },
@@ -21899,6 +21902,9 @@ export const en = {
     bandPanelToggle: {
       hideCard: 'Hide agent details',
       showCard: 'Show agent details',
+      // In a project's chat the button is for the whole right side.
+      hideSide: 'Hide the right side',
+      showSide: 'Show the right side',
     },
     // src/renderer/src/components/workspace/WorkspaceFolderReveal.tsx
     workspaceFolderReveal: {

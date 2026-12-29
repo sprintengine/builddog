@@ -11,9 +11,11 @@ import {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import {
   CloseIconButton,
   GhostButton,
+  IconButton,
   InlineNotice,
   LinkButton,
   OutlineButton,
@@ -29,21 +31,30 @@ import { usePublishSubagentFamily, useSubagentFamilyShown } from './subagentFami
 import { harnessName } from './subagentIcon'
 import {
   placeSubagentViews,
-  popSubagentView,
+  readSubagentViews,
   popSubagentViewsTo,
   SubagentDepthProvider,
   SubagentStackProvider,
   subagentViewOwner,
+  takeOpened,
+  useOpenedOnStack,
   useSubagentViews,
   type SubagentView,
 } from './subagentViewStack'
 import { useProjectAround } from '../../projects/projectsModel'
+import { showWork } from '../../workspace/pane/projectSide'
+import { ChevronLeftIcon } from '../../AppIcons'
+import { useChatPanelFacts } from './chatPanelStore'
+import { useOpenChanges } from './openChanges'
+import { focusOpenedView, focusThreadRow, goToProjectChat, lendWorkViews } from './workTabViews'
 import { copy } from '../../../../../shared/copy'
 import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import type { AgentFailure } from '../../../../../../packages/conversation-protocol/src/failure'
 import { presentAgentFailure } from '../../../../../../packages/conversation-timeline/src/agentFailure'
 
-// A chat's tab, with the subagent the person went into. Where the tab is wide
+// A chat's tab, with the subagent the person went into. A project's chat has
+// its threads in the Work tab at its right side (WorkTab.tsx), one at a time.
+// In any other chat's tab, where the tab is wide
 // enough for two chats, the subagent stands at the chat's right and the chat
 // stays in the middle (a thread never takes the middle: the chat there is always
 // the one the tab is for). In a narrower tab it covers the chat until it is
@@ -65,6 +76,8 @@ export type SubagentChatLayer = {
   active: boolean
   onCrumb: (depth: number) => void
   onBack: () => void
+  /** To the chat that runs it: the view under it, or a project's own chat, which stands beside its threads. */
+  onGoToParent: () => void
 }
 
 /** What a subagent runs on, in words: its harness and its model. */
@@ -119,15 +132,46 @@ const BESIDE_MIN_WIDTH = 860
 const SubagentCloseContext = createContext<(() => void) | null>(null)
 export const useCloseSubagentBeside = (): (() => void) | null => useContext(SubagentCloseContext)
 
-/** The band over a subagent's chat: the way back up, its name, and how it is doing. */
-export function SubagentViewHeader({
-  crumbs,
-  name,
-  facts,
-  status,
-  action,
-  onCrumb,
-}: {
+/** True in a project's Work tab, where a header is the way back and a name. */
+const InWorkTabContext = createContext(false)
+export const useInWorkTab = (): boolean => useContext(InWorkTabContext)
+
+/** The way back in the Work tab: to the view under this one, or to the home page. */
+export function WorkBackButton({ crumbs, onCrumb }: Pick<SubagentChatLayer, 'crumbs' | 'onCrumb'>): JSX.Element {
+  return (
+    <IconButton
+      data-work-back=""
+      aria-label={copy.panels.agentChat.subagentChatHost.back}
+      onClick={() => onCrumb(crumbs.at(-1)?.depth ?? 0)}
+    >
+      <ChevronLeftIcon className="icon-sm" />
+    </IconButton>
+  )
+}
+
+/** Its changes, for a person who wants them. Nothing where it changed nothing. */
+function ThreadMenu({ workspaceId, agentId, name }: { workspaceId: string; agentId: string; name: string }) {
+  const changes = useChatPanelFacts(workspaceId, agentId)?.changes ?? null
+  const { open } = useOpenChanges(workspaceId, agentId)
+  if (!open || !changes || changes.added + changes.removed === 0) return null
+  return (
+    <OverflowMenu
+      ariaLabel={copy.panels.agentChat.subagentChatHost.actionsFor(name)}
+      items={[
+        {
+          id: 'changes',
+          label: copy.workspace.pane.panel.chatPanel.changes,
+          hint: `+${changes.added} −${changes.removed}`,
+          onSelect: open,
+        },
+      ]}
+    />
+  )
+}
+
+type SubagentViewHeaderProps = {
+  /** The conversation it is over, for what its menu opens. A lane has none of its own. */
+  chat?: { workspaceId: string; agentId: string }
   crumbs: readonly SubagentChatCrumb[]
   name: string
   /** What it runs on, in words. */
@@ -136,7 +180,34 @@ export function SubagentViewHeader({
   /** The control beside its status: a lane's Stop. */
   action?: ReactNode
   onCrumb: (depth: number) => void
-}): JSX.Element {
+}
+
+/** What stands over a subagent's chat. */
+export function SubagentViewHeader(props: SubagentViewHeaderProps): JSX.Element {
+  return useContext(InWorkTabContext) ? <WorkViewHeader {...props} /> : <SubagentBand {...props} />
+}
+
+/** In the Work tab: back, whose thread it is, and what can be done with it. */
+function WorkViewHeader({ chat, crumbs, name, action, onCrumb }: SubagentViewHeaderProps): JSX.Element {
+  return (
+    <div
+      data-subagent-header=""
+      className="flex h-control-lg shrink-0 items-center gap-1 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-2"
+    >
+      <WorkBackButton crumbs={crumbs} onCrumb={onCrumb} />
+      <TruncatedText
+        as="h2"
+        text={name}
+        className="min-w-0 flex-1 text-body font-medium text-[color:var(--text-strong)]"
+      />
+      {action}
+      {chat ? <ThreadMenu {...chat} name={name} /> : null}
+    </div>
+  )
+}
+
+/** The band over a subagent's chat: the way back up, its name, and how it is doing. */
+function SubagentBand({ crumbs, name, facts, status, action, onCrumb }: SubagentViewHeaderProps): JSX.Element {
   // The chat it stands beside is in view, so its path starts below that chat.
   const close = useCloseSubagentBeside()
   // Beside an open artifact, the dialog's own close stands over this header's end (ArtifactDialog.tsx).
@@ -379,31 +450,60 @@ export function SubagentChatHost({
   const project = useProjectAround()
   const scope = useMemo(() => ({ workspaceId, rootAgentId }), [workspaceId, rootAgentId])
   const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : undefined)
-  const onCrumb = useCallback(
-    (depth: number) => popSubagentViewsTo(workspaceId, rootAgentId, depth),
-    [workspaceId, rootAgentId],
-  )
-  const onBack = useCallback(() => popSubagentView(workspaceId, rootAgentId), [workspaceId, rootAgentId])
   const placeRef = useRef<HTMLDivElement | null>(null)
   const seen = useChatViewActive(placeRef)
   const active = useSubagentFamilyShown(workspaceId, rootAgentId) && seen
   const room = useRoomBeside(placeRef)
-  // A project's chat never leaves the middle, so a workflow's board opens at its
-  // right too. Any other chat gives a board the whole tab, for its columns
-  // (owner ruling 2026-12-03).
-  const ofProject = useProjectAround() !== null
   // Beside an open artifact it always covers the chat: the dialog has one close, and it closes the dialog.
   const inArtifact = useContext(InArtifactContext)
-  const beside = room && !inArtifact && (ofProject || !views.some((view) => view.kind === 'workflow'))
+  // A project's own chat never leaves the middle. What is opened from it, a
+  // workflow's board too, stands in the Work tab at its right side.
+  const inWork = project !== null && !inArtifact && (project.agentId ?? rootAgentId) === rootAgentId
+  // Any other chat gives a board the whole tab, for its columns (owner ruling 2026-12-03).
+  const beside = room && !inArtifact && !inWork && !views.some((view) => view.kind === 'workflow')
+  const place = inWork ? 'work' : beside ? 'beside' : 'over'
   // Said to the stack's other readers before the paint that moves it.
-  useLayoutEffect(() => placeSubagentViews(workspaceId, rootAgentId, beside), [workspaceId, rootAgentId, beside])
-  useEffect(() => () => placeSubagentViews(workspaceId, rootAgentId, false), [workspaceId, rootAgentId])
+  useLayoutEffect(() => placeSubagentViews(workspaceId, rootAgentId, place), [workspaceId, rootAgentId, place])
+  useEffect(() => () => placeSubagentViews(workspaceId, rootAgentId, 'over'), [workspaceId, rootAgentId])
+  const [workElement] = useState(() => {
+    const element = document.createElement('div')
+    element.className = 'h-full min-h-0'
+    return element
+  })
+  useLayoutEffect(
+    () => (inWork ? lendWorkViews(workspaceId, { rootAgentId, element: workElement }) : undefined),
+    [inWork, workspaceId, rootAgentId, workElement],
+  )
+  const opened = useOpenedOnStack(workspaceId, rootAgentId)
+  useEffect(() => {
+    if (!opened || !takeOpened(workspaceId, rootAgentId) || !inWork) return
+    showWork(workspaceId)
+    focusOpenedView(workspaceId)
+  }, [opened, inWork, workspaceId, rootAgentId])
+
+  const onCrumb = useCallback(
+    (depth: number) => {
+      const left = readSubagentViews(workspaceId, rootAgentId)
+      popSubagentViewsTo(workspaceId, rootAgentId, depth)
+      if (!inWork) return
+      const first = left[0]
+      if (depth > 0) focusOpenedView(workspaceId)
+      else focusThreadRow(workspaceId, first?.kind === 'chat' ? first.agentId : null)
+    },
+    [workspaceId, rootAgentId, inWork],
+  )
+  const onBack = useCallback(
+    () => onCrumb(Math.max(0, readSubagentViews(workspaceId, rootAgentId).length - 1)),
+    [onCrumb, workspaceId, rootAgentId],
+  )
+  const onProjectChat = useCallback(() => goToProjectChat(workspaceId, rootAgentId), [workspaceId, rootAgentId])
   const close = useCallback(() => popSubagentViewsTo(workspaceId, rootAgentId, 0), [workspaceId, rootAgentId])
   const drawView = (view: SubagentView, depth: number, top: boolean): ReactNode => {
     const under = views[depth - 1]
     // A project's chat goes by the project's name, as everywhere else.
     const crumbs = subagentCrumbs(project?.name ?? rootName, views, depth, nameOf)
     const parentName = crumbs.at(-1)!.name
+    const onGoToParent = inWork && depth === 0 ? onProjectChat : onBack
     if (view.kind === 'workflow')
       return top ? (
         <WorkflowBoardView workspaceId={workspaceId} view={view} crumbs={crumbs} onCrumb={onCrumb} onBack={onBack} />
@@ -417,37 +517,49 @@ export function SubagentChatHost({
           crumbs={crumbs}
           onCrumb={onCrumb}
           onBack={onBack}
+          onGoToParent={onGoToParent}
         />
       ) : null
     const parentAgentId = under ? subagentViewOwner(under) : rootAgentId
-    return renderChat({ agentId: view.agentId, parentAgentId, parentName, crumbs, active: top, onCrumb, onBack })
+    const layer = { agentId: view.agentId, parentAgentId, parentName, crumbs, active: top }
+    return renderChat({ ...layer, onCrumb, onBack, onGoToParent })
   }
+  const drawnViews = views.map((view, depth) => {
+    const top = depth === views.length - 1
+    const drawn = drawView(view, depth, top)
+    return drawn ? (
+      <SubagentDepthProvider key={viewKeyOf(view)} value={depth + 1}>
+        <div
+          className={top ? 'flex h-full min-h-0 flex-col' : 'hidden'}
+          {...(inWork ? { 'data-work-view': top ? 'top' : 'under' } : {})}
+        >
+          {drawn}
+        </div>
+      </SubagentDepthProvider>
+    ) : null
+  })
   return (
     <SubagentStackProvider value={scope}>
       <SubagentFamilyScope workspaceId={workspaceId} rootAgentId={rootAgentId} active={active}>
         {(family) => <FamilyPublisher workspaceId={workspaceId} rootAgentId={rootAgentId} family={family} />}
       </SubagentFamilyScope>
       <div ref={placeRef} className="flex h-full min-h-0">
-        <div className={views.length > 0 && !beside ? 'hidden' : 'h-full min-h-0 min-w-0 flex-1'}>
+        <div className={views.length > 0 && place === 'over' ? 'hidden' : 'h-full min-h-0 min-w-0 flex-1'}>
           <SubagentDepthProvider value={0}>{children}</SubagentDepthProvider>
         </div>
-        {/* One element in both places, so a tab made wider or narrower moves what is open and draws nothing again. */}
-        <SubagentCloseContext.Provider value={beside ? close : null}>
-          <div
-            className={views.length === 0 ? 'hidden' : beside ? BESIDE_CLASS : 'h-full min-h-0 min-w-0 flex-1'}
-            {...(beside && views.length > 0 ? { 'data-subagent-beside': '' } : {})}
-          >
-            {views.map((view, depth) => {
-              const top = depth === views.length - 1
-              const drawn = drawView(view, depth, top)
-              return drawn ? (
-                <SubagentDepthProvider key={viewKeyOf(view)} value={depth + 1}>
-                  <div className={top ? 'flex h-full min-h-0 flex-col' : 'hidden'}>{drawn}</div>
-                </SubagentDepthProvider>
-              ) : null
-            })}
-          </div>
-        </SubagentCloseContext.Provider>
+        {inWork ? (
+          createPortal(<InWorkTabContext.Provider value={true}>{drawnViews}</InWorkTabContext.Provider>, workElement)
+        ) : (
+          // One element in both places, so a tab made wider or narrower moves what is open and draws nothing again.
+          <SubagentCloseContext.Provider value={beside ? close : null}>
+            <div
+              className={views.length === 0 ? 'hidden' : beside ? BESIDE_CLASS : 'h-full min-h-0 min-w-0 flex-1'}
+              {...(beside && views.length > 0 ? { 'data-subagent-beside': '' } : {})}
+            >
+              {drawnViews}
+            </div>
+          </SubagentCloseContext.Provider>
+        )}
       </div>
     </SubagentStackProvider>
   )

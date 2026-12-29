@@ -133,7 +133,10 @@ import { PANE_TAB_COMPONENT, isConversationTab, layoutWithoutAgentCard, paneTabI
 import { ChatCardHost } from './pane/panel/ChatCardHost'
 import { toggleChatCard } from './pane/panel/chatCardStore'
 import { PaneStripAddMenu, PaneTabSlot } from './pane/PaneLayoutTabs'
+import { paneKindPopsOut } from './pane/paneKinds'
+import { isSideStrip } from './pane/projectSide'
 import { usePaneTabDocking } from './pane/usePaneTabDocking'
+import { useProjectSideLayout } from './pane/useProjectSideLayout'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { FileTreeFileIcon } from '../ui/FileTree'
 import { paneTabItem } from './pane/paneTabItem'
@@ -1299,6 +1302,10 @@ function WorkspaceLayoutBody({
     [cleanupNode, closeTab, setActiveFile, workspaceId],
   )
 
+  // A project's chat has a right side, which its tools dock in, so it is placed before they are.
+  const layoutRef = useRef<HTMLDivElement | null>(null)
+  const projectSide = useProjectSideLayout(workspaceId, modelRef.current, layoutRef)
+  const marksSide = projectSide.ofProject
   const onPaneLayoutChange = usePaneTabDocking(workspaceId, modelRef.current)
   const paneTabs = useWorkspaceStore((s) => selectChatViewOfWorkspace(s, workspaceId)?.paneState?.tabs)
   const paneDiffCount = usePaneDiffCount(workspaceId)
@@ -1489,7 +1496,7 @@ function WorkspaceLayoutBody({
               : { kind: 'file' }
             : null
           : paneTab
-            ? canPopOutPane()
+            ? canPopOutPane() && paneKindPopsOut(paneTab.kind)
               ? { kind: 'tool', paneTabId: paneTab.id, poppedOut: Boolean(paneTab.poppedOut) }
               : null
             : (component === 'agent' || component === MESH_CONVERSATION_COMPONENT) && onMoveToWindow && canPopOutPane()
@@ -2286,8 +2293,14 @@ function WorkspaceLayoutBody({
       const rect = tabSetNode.getRect()
       const marks = bandStripMarks(rect, tabSetNode.getModel().getRootRow()?.getRect() ?? rect)
       const toolStrip = isToolStrip(tabSetNode)
-      if (marks || toolStrip)
-        values.leading = <span hidden {...marks} {...(toolStrip ? { 'data-tool-strip': '' } : {})} />
+      // A project's strips say which side of its chat they are on, for hiding the right one.
+      const sideMark = !marksSide
+        ? null
+        : isSideStrip(tabSetNode.getModel(), tabSetNode)
+          ? { 'data-side-strip': '' }
+          : { 'data-main-strip': '' }
+      if (marks || toolStrip || sideMark)
+        values.leading = <span hidden {...marks} {...sideMark} {...(toolStrip ? { 'data-tool-strip': '' } : {})} />
       if (!offersTools || workspaceMode !== 'standard') return
       if (tabSetNode.getChildren().length === 0) return
       const hostsAgents = tabSetNode.getChildren().some((child) => {
@@ -2307,7 +2320,7 @@ function WorkspaceLayoutBody({
         />,
       )
     },
-    [offersTools, onNewAgentTab, workspaceId, workspaceMode],
+    [marksSide, offersTools, onNewAgentTab, workspaceId, workspaceMode],
   )
 
   const isEmpty = countOpenTabs(modelRef.current) === 0
@@ -2393,7 +2406,9 @@ function WorkspaceLayoutBody({
 
   return (
     <div
+      ref={layoutRef}
       className="relative flex h-full flex-col"
+      {...(projectSide.state ? { 'data-project-side': projectSide.state } : {})}
       onDragStartCapture={handleTabDragStartCapture}
       onDragEndCapture={handleTabDragEndCapture}
       onMouseDownCapture={cancelMiddlePress}
@@ -2431,6 +2446,7 @@ function WorkspaceLayoutBody({
           onModelChange={(model, action) => {
             updateLayout(workspaceId, model.toJson())
             followSelectedAgentTab(model)
+            projectSide.follow()
             onPaneLayoutChange(model, action)
             dropClosedTabLaunches(workspaceId)
           }}

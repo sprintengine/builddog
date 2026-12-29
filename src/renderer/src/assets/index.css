@@ -157,7 +157,7 @@
  * In the base dark block and the light block, a literal now means the bundle
  * has no counterpart for that variable; everything it does name is aliased. */
 :root,
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   /* Anti-dither baseline: every solid hex channel value is a multiple of 4
      in 8-bit (lower two bits = 0). This lands every surface on the native
      LUT of 6-bit-FRC panels, eliminating temporal dithering as a source of
@@ -677,7 +677,7 @@
    reads `--focus-ring`; FlexLayout's own outlines read `--fl-color-focus` and
    are switched off beside it, further down. The selected row's edge in the
    rail (`--selection-edge`) is a selection mark, not a focus ring, and stays. */
-:root[data-focus-source="pointer"] {
+:root[data-focus-source='pointer'] {
   --focus-ring: none;
 }
 
@@ -686,7 +686,7 @@
    changes. Surface, text, border, accent-soft, tone-soft and scrollbar tokens
    override the dark base; semantic tone hexes, tool identity dots, the accent
    hue and the structural scales stay constant. */
-:root[data-mode="light"] {
+:root[data-mode='light'] {
   /* Anti-dither baseline (multiples of 4); pure white #ffffff and pure
      black are kept as-is — every panel renders the extremes natively. */
   /* App is a touch greyer than the white card surfaces so panels/cards read as
@@ -763,7 +763,7 @@
    clears it (5.24:1) where the base mix-toward-ink formula reads muddier. The
    fill stays --tone-warn, so only the label darkens. The other light themes
    keep the mix, which their own tones were tuned against. */
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   --tone-error-on-tint: var(--tone-error);
   --tone-warn-on-tint: #8a5600;
 }
@@ -777,7 +777,6 @@
    ink ramp of each file is held to the floors that
    scripts/lint-design-system-conformance.mjs checks (rule
    `theme-ramp-contrast`). */
-
 
 * {
   box-sizing: border-box;
@@ -840,7 +839,7 @@ samp,
 /* Light-surface themes already render a legible dark glyph — inverting it there
  * would wash it out. (sage/fernery/greenhouse are dark mid-greens, so they keep
  * the inverted glyph above.) */
-:root[data-mode="light"] .time-control::-webkit-calendar-picker-indicator{
+:root[data-mode='light'] .time-control::-webkit-calendar-picker-indicator {
   filter: none;
   opacity: 0.7;
 }
@@ -1048,15 +1047,15 @@ samp,
   min-height: 0;
   overflow-y: auto;
 }
-.project-choices[data-choice="repository"] {
+.project-choices[data-choice='repository'] {
   display: block;
 }
 /* Their scroll bar stands in the card's own padding, so the grid is as wide as the tabs over it. */
-.project-choices[data-choice="glyph"] {
+.project-choices[data-choice='glyph'] {
   margin-inline-end: calc(-1 * var(--sem-space-md));
   padding-inline-end: calc(var(--sem-space-md) - 10px);
 }
-.project-choices [aria-pressed="true"] {
+.project-choices [aria-pressed='true'] {
   border-color: var(--accent-primary);
   box-shadow: inset 0 0 0 1px var(--accent-primary);
 }
@@ -1177,7 +1176,7 @@ samp,
  * light here for long reading. The conversation is the darkest ground in the
  * window but the terminal, and the sidebar's grey frames it. A rule here, since
  * a theme's file of colours has no name for the conversation's ground. */
-:root[data-theme="slate"] {
+:root[data-theme='slate'] {
   --agent-surface: #1c1c1c;
 }
 
@@ -1189,7 +1188,7 @@ samp,
  * shared :root block, because every other dark theme inherits from that block
  * and keeps its raised paper. */
 :root:not([data-theme]),
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   --agent-surface: var(--bg-app);
   /* Dark is near-black and neutral throughout (2026-11-27): every grey has
      equal channels, so nothing reads warm or blue beside the black window.
@@ -1206,7 +1205,7 @@ samp,
 /* Light-theme legibility: deepen lane strokes and pull pill labels to
  * majority-ink, same fix as the highlight palette. Shared by every light-
  * surface theme (Light, Vellum). */
-:root[data-mode="light"]{
+:root[data-mode='light'] {
   /* The composer's one step above the conversation's raised paper (see
      --composer-surface in :root). Pure white, which the anti-dither rule
      exempts. Light's raised paper is already white, so there the composer is
@@ -1231,28 +1230,28 @@ samp,
   --git-lane-7: color-mix(in oklab, var(--text-strong) 35%, #ff5a5f);
 }
 
-:root[data-mode="light"] .git-ref-pill-0{
+:root[data-mode='light'] .git-ref-pill-0 {
   color: color-mix(in oklab, var(--text-strong) 52%, #5c7cff);
 }
-:root[data-mode="light"] .git-ref-pill-1{
+:root[data-mode='light'] .git-ref-pill-1 {
   color: color-mix(in oklab, var(--text-strong) 52%, #a78bfa);
 }
-:root[data-mode="light"] .git-ref-pill-2{
+:root[data-mode='light'] .git-ref-pill-2 {
   color: color-mix(in oklab, var(--text-strong) 55%, #30d158);
 }
-:root[data-mode="light"] .git-ref-pill-3{
+:root[data-mode='light'] .git-ref-pill-3 {
   color: color-mix(in oklab, var(--text-strong) 55%, #ff8c42);
 }
-:root[data-mode="light"] .git-ref-pill-4{
+:root[data-mode='light'] .git-ref-pill-4 {
   color: color-mix(in oklab, var(--text-strong) 55%, #ff7eb3);
 }
-:root[data-mode="light"] .git-ref-pill-5{
+:root[data-mode='light'] .git-ref-pill-5 {
   color: color-mix(in oklab, var(--text-strong) 55%, #2dd4bf);
 }
-:root[data-mode="light"] .git-ref-pill-6{
+:root[data-mode='light'] .git-ref-pill-6 {
   color: color-mix(in oklab, var(--text-strong) 58%, #ffbf2f);
 }
-:root[data-mode="light"] .git-ref-pill-7{
+:root[data-mode='light'] .git-ref-pill-7 {
   color: color-mix(in oklab, var(--text-strong) 55%, #ff5a5f);
 }
 /* design-tokens-allow-end */
@@ -1266,83 +1265,83 @@ samp,
  * label, and the tab fills/borders are deepened so the coloured tab registers
  * against white. Higher specificity wins regardless of source order.
  * design-tokens-allow-block: user-chosen highlight palette, hue literals */
-:root[data-mode="light"] .highlight-text-red,
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-red{
+:root[data-mode='light'] .highlight-text-red,
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-red {
   color: color-mix(in oklab, var(--text-strong) 55%, #ff5a5f);
 }
-:root[data-mode="light"] .highlight-text-orange,
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-orange{
+:root[data-mode='light'] .highlight-text-orange,
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-orange {
   color: color-mix(in oklab, var(--text-strong) 55%, #ff8c42);
 }
-:root[data-mode="light"] .highlight-text-amber,
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-amber{
+:root[data-mode='light'] .highlight-text-amber,
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-amber {
   color: color-mix(in oklab, var(--text-strong) 55%, #ffbf2f);
 }
-:root[data-mode="light"] .highlight-text-green,
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-green{
+:root[data-mode='light'] .highlight-text-green,
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-green {
   color: color-mix(in oklab, var(--text-strong) 55%, #30d158);
 }
-:root[data-mode="light"] .highlight-text-blue,
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-blue{
+:root[data-mode='light'] .highlight-text-blue,
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-blue {
   color: color-mix(in oklab, var(--text-strong) 52%, #5c7cff);
 }
-:root[data-mode="light"] .highlight-text-purple,
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-purple{
+:root[data-mode='light'] .highlight-text-purple,
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-purple {
   color: color-mix(in oklab, var(--text-strong) 52%, #a78bfa);
 }
-:root[data-mode="light"] .highlight-text-pink,
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-pink{
+:root[data-mode='light'] .highlight-text-pink,
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-pink {
   color: color-mix(in oklab, var(--text-strong) 55%, #ff7eb3);
 }
 
 /* Deepen the tab fill/border so the coloured tab itself reads on white. */
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-red{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-red {
   background: rgba(255, 90, 95, 0.16);
   border-color: rgba(255, 90, 95, 0.52);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-red.flexlayout__tab_button--selected {
   background: rgba(255, 90, 95, 0.28);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-orange{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-orange {
   background: rgba(255, 140, 66, 0.16);
   border-color: rgba(255, 140, 66, 0.52);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-orange.flexlayout__tab_button--selected {
   background: rgba(255, 140, 66, 0.28);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-amber{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-amber {
   background: rgba(255, 191, 47, 0.18);
   border-color: rgba(255, 191, 47, 0.52);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-amber.flexlayout__tab_button--selected {
   background: rgba(255, 191, 47, 0.3);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-green{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-green {
   background: rgba(48, 209, 88, 0.16);
   border-color: rgba(48, 209, 88, 0.52);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-green.flexlayout__tab_button--selected {
   background: rgba(48, 209, 88, 0.28);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-blue{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-blue {
   background: rgba(92, 124, 255, 0.16);
   border-color: rgba(92, 124, 255, 0.55);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-blue.flexlayout__tab_button--selected {
   background: rgba(92, 124, 255, 0.28);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-purple{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-purple {
   background: rgba(167, 139, 250, 0.16);
   border-color: rgba(167, 139, 250, 0.55);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-purple.flexlayout__tab_button--selected {
   background: rgba(167, 139, 250, 0.28);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-pink{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-pink {
   background: rgba(255, 126, 179, 0.16);
   border-color: rgba(255, 126, 179, 0.55);
 }
-:root[data-mode="light"] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected{
+:root[data-mode='light'] .flexlayout__tab_button.tab-highlight-pink.flexlayout__tab_button--selected {
   background: rgba(255, 126, 179, 0.28);
 }
 /* design-tokens-allow-end */
@@ -1706,7 +1705,7 @@ samp,
  * not shrink — a full-width row, a grid tile, half of a split button —
  * leaves `.interactive` off rather than cancelling it: this rule is three
  * classes deep and would outrank any utility trying to. */
-.interactive:active:not(:disabled):not([aria-disabled="true"]) {
+.interactive:active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(0.97);
 }
 
@@ -1720,9 +1719,9 @@ samp,
 }
 
 .control-raised:disabled,
-.control-raised[aria-disabled="true"],
+.control-raised[aria-disabled='true'],
 .control-lift:disabled,
-.control-lift[aria-disabled="true"] {
+.control-lift[aria-disabled='true'] {
   box-shadow: none;
 }
 
@@ -1758,12 +1757,12 @@ samp,
   transition-timing-function: var(--motion-ease);
 }
 
-.switch-track[aria-checked="true"] .switch-thumb {
+.switch-track[aria-checked='true'] .switch-thumb {
   translate: 18px 0;
 }
 
 /* `SwitchGlyph`: the same picture inside a menu row that carries the state. */
-.switch-track[data-checked="true"] .switch-thumb {
+.switch-track[data-checked='true'] .switch-thumb {
   translate: 18px 0;
 }
 
@@ -1773,8 +1772,8 @@ samp,
   .switch-track:active:not(:disabled) .switch-thumb {
     width: 15px;
   }
-  .switch-track[aria-checked="true"]:active:not(:disabled) .switch-thumb,
-  .switch-track[data-checked="true"]:active .switch-thumb {
+  .switch-track[aria-checked='true']:active:not(:disabled) .switch-thumb,
+  .switch-track[data-checked='true']:active .switch-thumb {
     translate: 15px 0;
   }
 }
@@ -2229,7 +2228,7 @@ samp,
   transform: translate3d(100%, 0, 0);
   will-change: transform;
 }
-.settings-overlay-panel[data-state="open"] {
+.settings-overlay-panel[data-state='open'] {
   transform: translate3d(0, 0, 0);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -2257,7 +2256,7 @@ samp,
   will-change: transform;
   box-shadow: var(--shadow-drawer);
 }
-.drawer-panel[data-state="open"] {
+.drawer-panel[data-state='open'] {
   transform: translate3d(0, 0, 0);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -2286,7 +2285,7 @@ samp,
   transform: translate3d(calc(-100% - var(--shell-card-gap)), 0, 0);
   will-change: transform;
 }
-.sidebar-reveal[data-reveal="open"] {
+.sidebar-reveal[data-reveal='open'] {
   transform: translate3d(0, 0, 0);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -3040,7 +3039,7 @@ samp,
   .slider-thumb {
     transition: none;
   }
-  .interactive:active:not(:disabled):not([aria-disabled="true"]) {
+  .interactive:active:not(:disabled):not([aria-disabled='true']) {
     transform: none;
   }
 }
@@ -3076,11 +3075,11 @@ samp,
  * An unmarked list is a single-pane surface: it never rests. Marking a pane
  * whose fill is painted on a wrapper around the row rather than on the row that
  * carries the ARIA state does nothing — the rebinding lands on the row. */
-[data-selection-pane="auto"]:not(:focus-within)
-  :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]),
+[data-selection-pane='auto']:not(:focus-within)
+  :is([aria-current='true'], [aria-current='page'], [aria-selected='true']),
 body[data-selection-pane-focused]
-  [data-selection-pane="primary"]:not(:focus-within)
-  :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]) {
+  [data-selection-pane='primary']:not(:focus-within)
+  :is([aria-current='true'], [aria-current='page'], [aria-selected='true']) {
   --bg-selected: var(--bg-selected-resting);
   --text-strong: var(--text-default);
   --selection-edge: transparent;
@@ -3096,7 +3095,7 @@ body[data-selection-pane-focused]
  *
  * Marked on the group, never guessed from position: a rail has at most one
  * outer-context group, and which one it is belongs to the surface. */
-[data-rail-group="outer-context"] :is([aria-current="true"], [aria-current="page"], [aria-selected="true"]) {
+[data-rail-group='outer-context'] :is([aria-current='true'], [aria-current='page'], [aria-selected='true']) {
   --bg-selected: var(--bg-selected-resting);
   --text-strong: var(--text-default);
   --selection-edge: transparent;
@@ -3228,7 +3227,7 @@ body[data-selection-pane-focused]
    this colour rather than from --focus-ring, so the pointer switch at the top
    of this file has to reach it by name. Transparent, not `none`: it is a colour
    inside the library's `outline: 2px solid …` shorthand. */
-:root[data-focus-source="pointer"] .flexlayout__layout {
+:root[data-focus-source='pointer'] .flexlayout__layout {
   --fl-color-focus: transparent;
 }
 
@@ -3614,7 +3613,9 @@ body[data-selection-pane-focused]
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button,
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button_textbox,
 .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar,
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar_sticky_buttons_container {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip])
+  .flexlayout__tab_toolbar_sticky_buttons_container {
   -webkit-app-region: no-drag;
 }
 
@@ -3631,10 +3632,39 @@ body[data-selection-pane-focused]
    goes for the workspaces retained behind this one: their strips stand on the
    band's bare ground now, with no card over them to hide them. */
 [data-band-covered] .flexlayout__tabset_tabbar_outer,
-[data-band-covered] .flexlayout__tabset_tabbar_outer * ,
-[data-layer-state="warm"] .flexlayout__tabset_tabbar_outer *,
-[data-layer-state="cold"] .flexlayout__tabset_tabbar_outer * {
+[data-band-covered] .flexlayout__tabset_tabbar_outer *,
+[data-layer-state='warm'] .flexlayout__tabset_tabbar_outer *,
+[data-layer-state='cold'] .flexlayout__tabset_tabbar_outer * {
   visibility: hidden !important;
+}
+
+/* The right side of a project's chat (projectSide.ts). Hidden, its strips give
+   their room to the rest of the layout. In a layout too narrow for both, the
+   side takes the chat's place instead, and then it is the other strips that go.
+   A row goes with the last strip in it, and a splitter with what it moved.
+   Everything stays in the layout, so it all comes back as it was. */
+[data-project-side='hidden'] .flexlayout__tabset_container:has([data-side-strip]),
+[data-project-side='hidden'] .flexlayout__row:has([data-side-strip]):not(:has([data-main-strip])),
+[data-project-side='over'] .flexlayout__tabset_container:has([data-main-strip]),
+[data-project-side='over'] .flexlayout__row:has([data-main-strip]):not(:has([data-side-strip])) {
+  display: none !important;
+}
+
+[data-project-side='hidden']
+  :is(.flexlayout__tabset_container, .flexlayout__row):has([data-side-strip]):not(:has([data-main-strip]))
+  + .flexlayout__splitter,
+[data-project-side='hidden']
+  .flexlayout__splitter:has(
+    + :is(.flexlayout__tabset_container, .flexlayout__row):has([data-side-strip]):not(:has([data-main-strip]))
+  ),
+[data-project-side='over']
+  :is(.flexlayout__tabset_container, .flexlayout__row):has([data-main-strip]):not(:has([data-side-strip]))
+  + .flexlayout__splitter,
+[data-project-side='over']
+  .flexlayout__splitter:has(
+    + :is(.flexlayout__tabset_container, .flexlayout__row):has([data-main-strip]):not(:has([data-side-strip]))
+  ) {
+  display: none !important;
 }
 
 /* The pill: the selected tab of a top-row strip, its name centred over the
@@ -3694,7 +3724,10 @@ body[data-selection-pane-focused]
     opacity var(--motion-fast) var(--motion-ease);
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]) .flexlayout__tab_button_trailing {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill])
+  .flexlayout__tab_button_trailing {
   min-width: 0;
   max-width: 0;
   margin: 0;
@@ -3749,7 +3782,9 @@ body[data-selection-pane-focused]
     translate var(--motion-normal) var(--motion-ease);
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button--unselected {
   max-width: 220px;
   margin-left: 4px;
   padding: 0 10px 0 8px;
@@ -3760,29 +3795,41 @@ body[data-selection-pane-focused]
 
 /* The pill stands over the tabs, so that a folded tab waits under its nearer
    end and slides out from under it. */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button:has([data-tab-pill]) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip])
+  .flexlayout__tab_button:has([data-tab-pill]) {
   z-index: 2;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal='after']) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button--unselected:has([data-tab-deal='after']) {
   translate: -16px 0;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal='before']) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button--unselected:has([data-tab-deal='before']) {
   translate: 16px 0;
 }
 
 /* The tabs are dealt out nearest first: each step further from the pill starts
    its slide a little later. Folding back has no delay. */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal-step='2']) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button--unselected:has([data-tab-deal-step='2']) {
   transition-delay: 0s, 0s, 0s, 0s, 40ms, 40ms;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal-step='3']) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button--unselected:has([data-tab-deal-step='3']) {
   transition-delay: 0s, 0s, 0s, 0s, 80ms, 80ms;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button--unselected:has([data-tab-deal-step='4']) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button--unselected:has([data-tab-deal-step='4']) {
   transition-delay: 0s, 0s, 0s, 0s, 120ms, 120ms;
 }
 
@@ -3795,20 +3842,30 @@ body[data-selection-pane-focused]
   content: none;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack]) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack]) {
   margin-right: 6px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2']) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2']) {
   margin-right: 10px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3']) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3']) {
   margin-right: 15px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack])::after,
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack])::after,
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
   content: '';
   position: absolute;
   top: 3px;
@@ -3824,14 +3881,18 @@ body[data-selection-pane-focused]
   pointer-events: none;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
   top: 5px;
   bottom: 5px;
   right: -10px;
   width: 10px;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3'])::before {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3'])::before {
   box-shadow:
     5px 0 0 -2px var(--composer-surface),
     6px 0 0 -2px var(--border-default);
@@ -3841,7 +3902,8 @@ body[data-selection-pane-focused]
    pills, or the way to the "+", does not fold them back up under it. An open "+"
    menu holds them out as well (`aria-expanded`), because the pointer and the
    focus are both in the menu then. */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) {
   pointer-events: auto;
 }
 
@@ -3853,7 +3915,9 @@ body[data-selection-pane-focused]
    to see and easy to miss with the pointer. The container is FlexLayout's
    sticky-button bar, which stops a press from starting a tab drag, and it opts
    out of the window's drag region with the rest of the strip (above). */
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar_sticky_buttons_container {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip])
+  .flexlayout__tab_toolbar_sticky_buttons_container {
   --band-plus-tuck: calc(var(--control-xs) / 2);
   position: relative;
   /* Below the tabs. At 0 it painted over the last tab's rounded end, which
@@ -3885,7 +3949,9 @@ body[data-selection-pane-focused]
   isolation: isolate;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_toolbar_sticky_buttons_container {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_toolbar_sticky_buttons_container {
   max-width: calc(var(--band-plus-tuck) + var(--control-xs) + var(--sem-space-2xs));
   opacity: 1;
   visibility: visible;
@@ -3896,7 +3962,9 @@ body[data-selection-pane-focused]
     visibility 0s;
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar_sticky_buttons_container:hover {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip])
+  .flexlayout__tab_toolbar_sticky_buttons_container:hover {
   background: var(--composer-surface-hover);
 }
 
@@ -3907,7 +3975,9 @@ body[data-selection-pane-focused]
   transition: opacity var(--motion-fast) var(--motion-ease);
 }
 
-.flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_toolbar {
+.flexlayout__layout
+  .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true']))
+  .flexlayout__tab_toolbar {
   opacity: 1;
   pointer-events: auto;
 }
@@ -3981,8 +4051,12 @@ body[data-selection-pane-focused]
 @media (prefers-reduced-motion: reduce) {
   .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button--unselected,
   .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar,
-  .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar_sticky_buttons_container,
-  .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true'])) .flexlayout__tab_toolbar_sticky_buttons_container {
+  .flexlayout__layout
+    .flexlayout__tabset_tabbar_outer:has([data-band-strip])
+    .flexlayout__tab_toolbar_sticky_buttons_container,
+  .flexlayout__layout
+    .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible, [aria-expanded='true']))
+    .flexlayout__tab_toolbar_sticky_buttons_container {
     transition: none;
   }
 }
@@ -4036,12 +4110,12 @@ body[data-selection-pane-focused]
    floating on a cool field); the interior grid reads as calm parchment seams
    divided by each panel's own border, not a loud green lattice. Hover still lifts
    to a neutral tone so the divider stays discoverable. */
-:root[data-theme="herbarium"] .flexlayout__splitter {
+:root[data-theme='herbarium'] .flexlayout__splitter {
   background: transparent;
 }
 
-:root[data-theme="herbarium"] .flexlayout__splitter:hover,
-:root[data-theme="herbarium"] .flexlayout__splitter_drag {
+:root[data-theme='herbarium'] .flexlayout__splitter:hover,
+:root[data-theme='herbarium'] .flexlayout__splitter_drag {
   background: var(--border-default);
 }
 
@@ -4463,7 +4537,7 @@ body[data-selection-pane-focused]
   --text-subtle: var(--chat-text-subtle);
 }
 
-.markdown-rendered[data-tone="muted"] {
+.markdown-rendered[data-tone='muted'] {
   --markdown-ink: var(--text-muted);
   --markdown-ink-strong: var(--text-default);
 }
@@ -4757,8 +4831,8 @@ body[data-selection-pane-focused]
  * is one ground painted once on body with the canvas layers see-through above
  * it — an opaque gradient rather than the OS frost — so every chrome fill here
  * has the same job there, tinting the ground instead of covering it. */
-:root[data-window-material="glass"],
-:root[data-window-material="tinted"] {
+:root[data-window-material='glass'],
+:root[data-window-material='tinted'] {
   --bg-canvas: transparent;
   /* The top band is a canvas layer, not a stacking one: nothing scrolls under
      it, so it paints nothing and inherits the OS frost, and the frost runs
@@ -4806,8 +4880,8 @@ body[data-selection-pane-focused]
  * a scope and not a second block of :root overrides. Nothing stacks: a row
  * wears one of these at a time, so it is one alpha step over the body tint,
  * the same budget the field spends. */
-:root[data-window-material="glass"] .window-chrome,
-:root[data-window-material="tinted"] .window-chrome {
+:root[data-window-material='glass'] .window-chrome,
+:root[data-window-material='tinted'] .window-chrome {
   --bg-field: var(--bg-chrome-field);
   --bg-surface-raised: var(--bg-chrome-raised);
   --bg-hover: var(--bg-chrome-hover);
@@ -4815,7 +4889,7 @@ body[data-selection-pane-focused]
   --bg-selected: var(--bg-chrome-selected);
   --bg-selected-resting: var(--bg-chrome-selected-resting);
 }
-:root[data-window-material="glass"] body {
+:root[data-window-material='glass'] body {
   background-color: color-mix(in srgb, var(--bg-app) 52%, transparent);
 }
 /* Under glass the frost is the left of the window and only the left (owner
@@ -4829,8 +4903,8 @@ body[data-selection-pane-focused]
  * 2026-12-21). The pop-out that Home or a door's glyph brings out while the
  * chat list is hidden keeps its card (.sidebar-reveal paints it), so the rule
  * stops at the pop-out. */
-:root[data-window-material="glass"] .sidebar-card,
-:root[data-window-material="tinted"] .sidebar-card:not(.sidebar-reveal *) {
+:root[data-window-material='glass'] .sidebar-card,
+:root[data-window-material='tinted'] .sidebar-card:not(.sidebar-reveal *) {
   background-color: transparent;
   /* The column under it already draws the side's lines, which show through. */
   background-image: none;
@@ -4841,7 +4915,7 @@ body[data-selection-pane-focused]
   --bg-selected: var(--bg-chrome-selected);
   --bg-selected-resting: var(--bg-chrome-selected-resting);
 }
-:root[data-window-material="glass"] .window-content-ground {
+:root[data-window-material='glass'] .window-content-ground {
   background-color: var(--bg-app);
 }
 /* With the chat list hidden, the rail stands on the chat's ground (AppRail,
@@ -4851,7 +4925,7 @@ body[data-selection-pane-focused]
  * rail, which on a theme whose ground is far from its chat colour read as a
  * lip (owner ruling 2026-12-21). Under every material, glass included. */
 .window-content-ground[data-rail-joined],
-:root[data-window-material="glass"] .window-content-ground[data-rail-joined] {
+:root[data-window-material='glass'] .window-content-ground[data-rail-joined] {
   --bg-chrome-bar: var(--agent-surface);
   background-color: var(--agent-surface);
 }
@@ -4865,8 +4939,8 @@ body[data-selection-pane-focused]
  * --bg-chrome-bar, so whatever that token is set to above, the band is one
  * continuous thing rather than four tiles — and at `transparent` it is exactly
  * one layer (body's tint) over the OS frost, with nothing stacked on it. */
-:root[data-window-material="glass"] .chrome-bar,
-:root[data-window-material="tinted"] .chrome-bar {
+:root[data-window-material='glass'] .chrome-bar,
+:root[data-window-material='tinted'] .chrome-bar {
   background-color: var(--bg-chrome-bar);
 }
 
@@ -4895,7 +4969,7 @@ body[data-selection-pane-focused]
  * rim came from. The cosine leaves the heart flat and meets zero flat, so
  * there is no edge to find at any stop or at the end. It is written as
  * --tinted-feather against two inputs, the ink and its peak share. */
-:root[data-window-material="tinted"] body {
+:root[data-window-material='tinted'] body {
   --tinted-feather:
     color-mix(in srgb, var(--tinted-feather-ink) calc(var(--tinted-feather-peak) * 100%), transparent) 0%,
     color-mix(in srgb, var(--tinted-feather-ink) calc(var(--tinted-feather-peak) * 97.6%), transparent) 10%,
@@ -4921,7 +4995,7 @@ body[data-selection-pane-focused]
  *    small moves the ground by one 8-bit step per tens of pixels, which keeps
  *    the chrome's text at its contrast and is also why the wash does not
  *    band. */
-:root[data-window-material="tinted"] body {
+:root[data-window-material='tinted'] body {
   --tinted-feather-ink: var(--text-strong);
   --tinted-feather-peak: var(--sem-tinted-wash);
   background-color: var(--bg-app);
@@ -4933,7 +5007,7 @@ body[data-selection-pane-focused]
  *    Said here rather than left to how the engine treats a gradient under
  *    forced colours. */
 @media (forced-colors: active) {
-  :root[data-window-material="tinted"] body {
+  :root[data-window-material='tinted'] body {
     background-image: none;
   }
 }
@@ -4943,10 +5017,10 @@ body[data-selection-pane-focused]
 .build-dog-on-light {
   display: none;
 }
-:root[data-mode="light"] .build-dog-on-dark {
+:root[data-mode='light'] .build-dog-on-dark {
   display: none;
 }
-:root[data-mode="light"] .build-dog-on-light {
+:root[data-mode='light'] .build-dog-on-light {
   display: block;
 }
 
@@ -4974,30 +5048,30 @@ body[data-selection-pane-focused]
  * same places. Its tones are squeezed into the range that keeps every ink of
  * the theme at 4.5:1 on it, the subtle one included. A flat wash that did the
  * same would have to hide almost all of the painting. */
-:root[data-theme="builddog-dark"] {
-  --painting: url("./paintings/dusk.webp");
-  --painting-quiet: url("./paintings/dusk-quiet.webp");
+:root[data-theme='builddog-dark'] {
+  --painting: url('./paintings/dusk.webp');
+  --painting-quiet: url('./paintings/dusk-quiet.webp');
   --painting-shade: linear-gradient(rgba(10, 8, 7, 0.2), rgba(10, 8, 7, 0.42));
 }
-:root[data-theme="builddog-light"] {
-  --painting: url("./paintings/day.webp");
-  --painting-quiet: url("./paintings/day-quiet.webp");
+:root[data-theme='builddog-light'] {
+  --painting: url('./paintings/day.webp');
+  --painting-quiet: url('./paintings/day-quiet.webp');
   --painting-shade: linear-gradient(rgba(249, 241, 223, 0.12), rgba(249, 241, 223, 0.3));
 }
-:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) .side-lines {
+:root:is([data-theme='builddog-dark'], [data-theme='builddog-light']) .side-lines {
   background-image: var(--painting-quiet);
   background-attachment: fixed;
   background-position: center;
   background-size: cover;
 }
 /* The column under the card draws the picture already, under every material. */
-:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) .side-lines .sidebar-card {
+:root:is([data-theme='builddog-dark'], [data-theme='builddog-light']) .side-lines .sidebar-card {
   background-color: transparent;
   background-image: none;
 }
 /* New chat's cover (CardCover) starts its panel below the window's top band, so
  * the cover paints the same picture in the band. */
-:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"])
+:root:is([data-theme='builddog-dark'], [data-theme='builddog-light'])
   :is(.new-chat-ground, :is([data-new-chat-door], [data-door-cover]):has(.new-chat-ground)) {
   background-image: var(--painting-shade), var(--painting);
   background-attachment: fixed;
@@ -5005,14 +5079,14 @@ body[data-selection-pane-focused]
   background-size: cover;
 }
 /* The greeting is set larger there, so that it carries over the picture. */
-:root:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) .new-chat-ground .new-chat-greeting-line {
+:root:is([data-theme='builddog-dark'], [data-theme='builddog-light']) .new-chat-ground .new-chat-greeting-line {
   font-size: var(--text-size-display);
   line-height: 1.15;
   letter-spacing: -0.03em;
 }
 @media (forced-colors: active) {
   .side-lines,
-  :root:is([data-theme="builddog-dark"], [data-theme="builddog-light"])
+  :root:is([data-theme='builddog-dark'], [data-theme='builddog-light'])
     :is(.side-lines, .new-chat-ground, :is([data-new-chat-door], [data-door-cover]):has(.new-chat-ground)) {
     background-image: none;
   }

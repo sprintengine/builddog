@@ -31,11 +31,12 @@ const WORKSPACE_PANE_TAB_KINDS: readonly WorkspacePaneTabKind[] = [
   'document',
   'library',
   'extension',
+  'work',
 ]
 
 // Kinds a workspace opens at most once: opening them again focuses the tab
 // that exists. Browser and terminal tabs may open many.
-const SINGLETON_PANE_TAB_KINDS: ReadonlySet<WorkspacePaneTabKind> = new Set(['files', 'diff', 'git', 'library'])
+const SINGLETON_PANE_TAB_KINDS: ReadonlySet<WorkspacePaneTabKind> = new Set(['files', 'diff', 'git', 'library', 'work'])
 
 /** What makes one extension tab the same tab as another: the extension and its panel. */
 function extensionTabKey(tab: Pick<WorkspacePaneTab, 'extension'>): string {
@@ -322,6 +323,7 @@ export function normalizeWorkspacePaneState(input: unknown): WorkspacePaneState 
   const recentUrls = normalizeRecentUrls(raw.recentUrls)
   return {
     open: raw.open === true,
+    ...(raw.workSeeded === true ? { workSeeded: true as const } : {}),
     activeTabId,
     tabs,
     ...(recentUrls.length > 0 ? { recentUrls } : {}),
@@ -411,8 +413,13 @@ export interface WorkspacePaneSliceActions {
    */
   setActivePaneTab: (id: WorkspaceId, tabId: string, options?: { reveal?: boolean }) => void
   updatePaneTab: (id: WorkspaceId, tabId: string, patch: Partial<Omit<WorkspacePaneTab, 'id' | 'kind'>>) => void
-  /** Whether the person keeps the agent's card open over the chat (chatCardStore.ts). */
+  /**
+   * Whether the person keeps the agent's card open over the chat
+   * (chatCardStore.ts), or the right side of a project's chat (projectSide.ts).
+   */
   setPaneOpen: (id: WorkspaceId, open: boolean) => void
+  /** Give a project's chat its Work tab and show its right side, the first time that the chat is drawn. */
+  seedWorkTab: (id: WorkspaceId) => void
   /**
    * The shortcut semantics of the old rail switches, for the singleton kinds.
    * When the kind's tab is on screen in the layout, its tab closes. When the
@@ -684,6 +691,20 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
         if (!ws) return
         const pane = paneOf(ws)
         if (pane.open !== open) pane.open = open
+      }),
+
+    seedWorkTab: (id) =>
+      set((state) => {
+        const ws = chatViewOfWorkspace(state, id)
+        if (!ws) return
+        const pane = paneOf(ws)
+        if (pane.workSeeded) return
+        pane.workSeeded = true
+        pane.open = true
+        if (!pane.tabs.some((tab) => tab.kind === 'work') && pane.tabs.length < MAX_PANE_TABS)
+          pane.tabs.push({ id: nanoid(8), kind: 'work' })
+        pane.activeTabId ??= pane.tabs.at(-1)?.id ?? null
+        ws.paneState = normalizeWorkspacePaneState(pane)
       }),
 
     notePaneRecentUrl: (id, url) =>

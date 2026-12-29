@@ -276,7 +276,7 @@ import { createNewChatStay, NEW_CHAT_STAY_WATCH_MS, type NewChatStay } from './n
 import { WorkspaceBand, WorkspaceBandGround } from './WorkspaceBand'
 import { CardCover } from './CardCover'
 import { isPaneTabOnScreen } from './pane/paneSlots'
-import { showChatCard, toggleChatCard } from './pane/panel/chatCardStore'
+import { toggleChatCard } from './pane/panel/chatCardStore'
 import {
   activateFocusedPaneTabset,
   closeActiveToolTab,
@@ -350,7 +350,7 @@ import {
   useWindowNavigationHistory,
   windowNavLocation,
 } from './windowNavigationHistory'
-import { openLinkedSubagent, useBoardLocation } from '../panels/agentChat/subagentViewStack'
+import { openLinkedSubagent, openSubagentList, useBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -4148,7 +4148,7 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'panel.subagents.show' && windowActiveWorkspaceId) {
         if (newChatPanelOpen || activeGlobalSurface) return false
-        showChatCard(windowActiveWorkspaceId, 'subagents')
+        openSubagentList(windowActiveWorkspaceId)
         return true
       }
       if (commandId === 'git.worktrees.open' && windowActiveWorkspaceId) {

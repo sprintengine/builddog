@@ -3,7 +3,6 @@ import React from 'react'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import CliIcon from '../../../CliIcon'
 import { useChatPanelFacts, type ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
-import { useProjectThreads } from '../../../panels/agentChat/projectThreads'
 import { useShowSubagentFamily, useSubagentFamily } from '../../../panels/agentChat/subagentFamilyStore'
 import { subagentViewOwner, useCoveringSubagentViews } from '../../../panels/agentChat/subagentViewStack'
 import { TruncatedText } from '../../../ui'
@@ -16,7 +15,6 @@ import { subagentsShown, useSubagentsAsked } from './chatCardStore'
 import { ChatWorkRows } from './ChatWorkRows'
 import { PanelMachine } from './PanelMachine'
 import { PanelGroup } from './PanelRow'
-import { ProjectDetails } from './ProjectDetails'
 
 // What the agent's card says (ChatCardHost.tsx floats it over the chat, and
 // BandPanelToggle.tsx opens it as a popover where the chat is too narrow). A
@@ -105,10 +103,6 @@ export function ChatPanel({ workspaceId, agentId: tabAgentId }: { workspaceId: s
   const words = facts ? [...new Set([facts.harnessLabel, facts.modelLabel])].filter(Boolean).join(' · ') : null
   const project = facts?.project ?? null
 
-  // The project's own chat, which says its threads and what they made. A thread that covers it is a chat like any other.
-  const projectThreads = useProjectThreads(workspaceId, tabAgentId)
-  const ofProject = projectThreads !== null && !top
-
   // Asked for at its subagents, the card scrolls to them.
   const subagentsRef = React.useRef<HTMLDivElement>(null)
   const subagentsAsked = useSubagentsAsked(workspaceId)
@@ -130,29 +124,16 @@ export function ChatPanel({ workspaceId, agentId: tabAgentId }: { workspaceId: s
       style={{ width: CHAT_CARD_WIDTH, maxWidth: '100%' }}
       data-chat-panel=""
     >
-      {ofProject && tabAgentId ? (
-        <ProjectDetails
-          workspaceId={workspaceId}
-          rootAgentId={tabAgentId}
-          name={name}
-          machine={facts?.machine ?? null}
-          family={family}
-          threadsRef={subagentsRef}
-        />
-      ) : (
-        <>
-          <PanelHead name={name} cli={cli} words={words} machine={facts?.machine ?? null} project={project} />
-          {family.parent ? <ChatPanelParentLink parent={family.parent} /> : null}
-          {family.children.length > 0 || family.hasMore ? (
-            <div ref={subagentsRef}>
-              <ChatPanelSubagents family={family} />
-            </div>
-          ) : null}
-          {tabAgentId && agentId && !onLane ? (
-            <ChatPanelArtifacts workspaceId={workspaceId} rootAgentId={tabAgentId} agentId={agentId} />
-          ) : null}
-        </>
-      )}
+      <PanelHead name={name} cli={cli} words={words} machine={facts?.machine ?? null} project={project} />
+      {family.parent ? <ChatPanelParentLink parent={family.parent} /> : null}
+      {family.children.length > 0 || family.hasMore ? (
+        <div ref={subagentsRef}>
+          <ChatPanelSubagents family={family} />
+        </div>
+      ) : null}
+      {tabAgentId && agentId && !onLane ? (
+        <ChatPanelArtifacts workspaceId={workspaceId} rootAgentId={tabAgentId} agentId={agentId} />
+      ) : null}
       <ChatWorkRows workspaceId={workspaceId} agentId={agentId} facts={facts} onLane={onLane} />
       {facts && (facts.permissions || facts.permissionLabel || facts.tokens) ? (
         <PanelGroup>

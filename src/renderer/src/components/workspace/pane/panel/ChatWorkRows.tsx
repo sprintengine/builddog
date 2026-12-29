@@ -1,12 +1,10 @@
-import { conversationWorkingRoot } from '../../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { selectModuleEnabled } from '../../../../modules'
 import { GitBranchGlyph } from '../../../AppIcons'
-import { useChatChanges, type ChatChangesActivity } from '../../../panels/agentChat/chatActivityStore'
-import { openPairedChanges, usePairedChanges } from '../../../panels/agentChat/pairedChanges'
+import type { ChatChangesActivity } from '../../../panels/agentChat/chatActivityStore'
+import { useOpenChanges } from '../../../panels/agentChat/openChanges'
 import { usePaneReach } from '../../../panels/agentChat/paneChat'
 import type { ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
-import { openDiffTab } from '../popout/panePopOutHost'
 import { DiffStatPill, FrontTruncatedText, WorktreeGlyph } from '../../../ui'
 import { DiffGlyph } from '../paneKinds'
 import { PullRequestRow, ServerRow } from './ChatPanelFactRows'
@@ -38,51 +36,19 @@ export function ChatWorkRows({
   /** It is about an agent that the chat's own CLI spawned, which is a part of that chat. */
   onLane?: boolean
 }) {
-  // What a chat touched is its own, and no part of it is known to be a lane's.
-  const activity = useChatChanges(workspaceId, onLane ? null : agentId)
   const workspace = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === workspaceId) ?? null)
   const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
   const openPaneTab = useWorkspaceStore((state) => state.openPaneTab)
   const checkout = useWorkspaceCheckoutFacts(workspace)
-
   const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
-
-  // What opens beside the chat is read off its address (`paneReachOf`). An SSH
-  // machine's, a WSL distribution's or a paired desktop's chat has its Files
-  // and Git asked of that machine; a WSL chat's terminals are this computer's
-  // `wsl.exe`, and a paired desktop's open on it, through its own server.
-  // Another machine's chat's
-  // changes come from that machine, where it reads them for this window
-  // (`conversation-changes`), over the chat's route; an older one keeps the
-  // row as its count.
   const reach = usePaneReach(workspaceId, agentId)
-  const pairedChanges = usePairedChanges(workspaceId, agentId)
-  const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)
-
-  // A sub-agent may work in a worktree of its own, or in another repository of
-  // its project. What the pane opens is of the chat's folder, so the folder is
-  // named wherever it is another one.
-  const folder = workspace?.folderPath ?? null
-  const root = conversationWorkingRoot(agentId ? workspace?.agents?.[agentId] : null, folder)
-  const ownRoot = root !== folder ? root : null
-
-  const openChanges = () => {
-    activity?.markSeen()
-    if (gitEnabled && agentId && openPairedChanges(workspaceId, agentId)) return
-    // Said for the chat's own folder too: there is one Diff tab, and it may be on a sub-agent's.
-    if (gitEnabled)
-      openDiffTab(
-        workspaceId,
-        workspace ? { diff: { ...(ownRoot ? { repoRoot: ownRoot } : {}), focusPath: null, focusKind: null } } : {},
-      )
-    else openPaneTab(workspaceId, { kind: 'files' })
-  }
+  const { open: openChanges, activity, ownRoot } = useOpenChanges(workspaceId, agentId, onLane)
 
   const changes = facts ? facts.changes : checkout.changes
   const shownChanges = changes && (changes.added > 0 || changes.removed > 0) ? changes : null
   const branchName = facts ? (facts.branch?.name ?? null) : checkout.branch
   const worktree = facts?.branch?.worktree ?? false
-  const showsChanges = shownChanges !== null || changesOpen
+  const showsChanges = shownChanges !== null || openChanges !== null
 
   if (!showsChanges && !branchName && !facts) return null
   return (
@@ -96,7 +62,7 @@ export function ChatWorkRows({
               <DiffStatPill added={shownChanges.added} removed={shownChanges.removed} ariaLabel={shownChanges.phrase} />
             ) : null
           }
-          onClick={changesOpen ? openChanges : null}
+          onClick={openChanges}
           ariaLabel={
             shownChanges
               ? copy.workspace.pane.panel.chatPanel.changes2(shownChanges.phrase)

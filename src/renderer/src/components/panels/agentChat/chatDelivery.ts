@@ -2,6 +2,7 @@ import { extensionQuoteToken } from '../../../../../shared/chat-quotes'
 import { requestConversationItem } from '../../../utils/conversationHistoryNavigation'
 import { mountedChatViewFor, whenChatViewMounted } from './mountedChatViews'
 import { uncoverChat } from './subagentViewStack'
+import { uncoverProjectChat } from '../../workspace/pane/projectSide'
 import type { SurfaceChatQuoted, SurfaceChatShown } from '../../../../../../packages/surface-reader/src/session'
 
 // What an extension's press does in a chat beyond bringing it to the front: it
@@ -27,6 +28,7 @@ export async function quoteInChat(reach: Reach, agentId: string, text: string): 
   if (layerId === null) return false
   // The box is the chat's own, so a sub-agent drawn over the chat gives way to it.
   uncoverChat(layerId, agentId)
+  uncoverProjectChat(layerId)
   await whenChatViewMounted(layerId, agentId)
   // A view that had to be drawn takes its draft and its composer in the render after it registers.
   await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))

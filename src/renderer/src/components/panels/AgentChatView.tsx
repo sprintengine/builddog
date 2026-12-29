@@ -160,6 +160,7 @@ import {
   rememberConversationScroll,
   setConversationDisclosures,
 } from './agentChat/conversationViewState'
+import { uncoverProjectChat } from '../workspace/pane/projectSide'
 import { openSubagentView, uncoverChat, useSubagentDepth, useSubagentStackScope } from './agentChat/subagentViewStack'
 import { chatResumesInTerminal, resumeChatInTerminal } from './agentChat/resumeInTerminal'
 import { isClippedEvent, useConversationSession } from './agentChat/useConversationSession'
@@ -690,7 +691,7 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
         rootAgentId={agentId}
         rootName={listed.displayTitle}
         chatName={(id) => subagents.find((row) => row.agentId === id)?.title}
-        renderChat={({ agentId: childId, parentAgentId, parentName, crumbs, onCrumb, onBack }) => {
+        renderChat={({ agentId: childId, parentAgentId, parentName, crumbs, onCrumb, onBack, onGoToParent }) => {
           const row = subagents.find((candidate) => candidate.agentId === childId)
           if (!row)
             return (
@@ -703,6 +704,7 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
           return (
             <>
               <SubagentViewHeader
+                chat={{ workspaceId, agentId: childId }}
                 crumbs={crumbs}
                 name={row.title}
                 facts={subagentFacts(cliForConversationProvider(row.providerId), row.modelId)}
@@ -714,14 +716,14 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
                 failure={row.failure}
                 name={row.title}
                 parentName={parentName}
-                onOpenParent={onBack}
+                onOpenParent={onGoToParent}
               />
               <div className="min-h-0 flex-1">
                 <ListedChatView
                   workspaceId={workspaceId}
                   agentId={childId}
                   chat={{ ...chat, listed: { ...chat.listed, title: row.title } }}
-                  subagent={{ row, parentAgentId, parentName, onGoToParent: onBack }}
+                  subagent={{ row, parentAgentId, parentName, onGoToParent }}
                 />
               </div>
             </>
@@ -749,6 +751,7 @@ function LocalSubagentChat({
   crumbs,
   onCrumb,
   onBack,
+  onGoToParent,
 }: { workspaceId: string } & SubagentChatLayer) {
   const local = useLocalChatBinding(workspaceId, agentId)
   const subagents = useStudioSubagents(workspaceId, parentAgentId)
@@ -757,15 +760,15 @@ function LocalSubagentChat({
   // A thread that waits for its turn has not been given its task, so a message now would start it without one.
   const blocked = row?.status === 'queued' ? appCopy.panels.agentChat.subagentChatHost.waitsForItsTurn : undefined
   const binding = useMemo(
-    () =>
-      local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack, signedOut, blocked } } : null,
-    [local, parentAgentId, parentName, onBack, signedOut, blocked],
+    () => (local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent, signedOut, blocked } } : null),
+    [local, parentAgentId, parentName, onGoToParent, signedOut, blocked],
   )
   if (!binding) return <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
   const cli = cliForConversationProvider(binding.agent.conversation.providerId)
   return (
     <>
       <SubagentViewHeader
+        chat={{ workspaceId, agentId }}
         crumbs={crumbs}
         name={binding.agent.name}
         facts={subagentFacts(cli, binding.agent.conversation.modelId)}
@@ -777,7 +780,7 @@ function LocalSubagentChat({
         failure={row?.failure}
         name={binding.agent.name}
         parentName={parentName}
-        onOpenParent={onBack}
+        onOpenParent={onGoToParent}
       />
       <div className="min-h-0 flex-1">
         <ConversationChatBody
@@ -1707,7 +1710,10 @@ function ConversationChatBodyAt({
       following: () => atBottomRef.current,
       resumeFollowing: () => goToEnd(false),
       uncover: () => {
-        if (stackScope) uncoverChat(stackScope.workspaceId, stackScope.rootAgentId)
+        if (!stackScope) return
+        uncoverChat(stackScope.workspaceId, stackScope.rootAgentId)
+        // A project's own chat, and not a thread in the side that covers it.
+        if (!stackDepth) uncoverProjectChat(stackScope.workspaceId)
       },
       openFolds: (ids) => setConversationDisclosures(conversationKey, ids, true),
       openLane: stackScope
@@ -5773,6 +5779,9 @@ function ConversationChatBodyAt({
   const isSubagentChat = binding.subagent !== undefined
   // The chat of a project itself, whose threads and artifacts stand beside it.
   const ofProject = projectAround !== null && !isSubagentChat
+  // Any other chat's subagent has its work in a block above its transcript (subagentWork.tsx).
+  // A project's thread says it above its message box, as a chat does.
+  const workAbove = isSubagentChat && projectAround === null
   const personAt = useMemo(
     () => (ofProject ? lastPersonAt(shapeEntries, hasMore) : null),
     [ofProject, shapeEntries, hasMore],
@@ -5806,7 +5815,7 @@ function ConversationChatBodyAt({
       scheduled: pillScheduled,
       workflows: projection.workflows,
       ...(openWorkflow ? { onOpenWorkflow: openWorkflow } : {}),
-      workShown: isSubagentChat,
+      workShown: workAbove,
     }),
     [
       projection.workflows,
@@ -5828,7 +5837,7 @@ function ConversationChatBodyAt({
       conversationLocalServers,
       serversElsewhere,
       pillScheduled,
-      isSubagentChat,
+      workAbove,
       ofProject,
     ],
   )
@@ -6202,9 +6211,7 @@ function ConversationChatBodyAt({
                 />
               </div>
             ) : null}
-            {isSubagentChat ? (
-              <SubagentWork workspaceId={workspaceId} agentId={agentId} tasks={pillFacts.tasks} />
-            ) : null}
+            {workAbove ? <SubagentWork workspaceId={workspaceId} agentId={agentId} tasks={pillFacts.tasks} /> : null}
             {/* No title row above the transcript: the tab names the agent, as it
             does a terminal agent, and a thread title here repeated the first
             message over its own bubble. */}

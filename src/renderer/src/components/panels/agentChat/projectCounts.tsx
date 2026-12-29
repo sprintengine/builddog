@@ -1,4 +1,4 @@
-import { useMemo, type JSX } from 'react'
+import { useContext, useMemo, type JSX } from 'react'
 
 import { projectCountsOf, type ProjectCount } from '../../../../../shared/conversation/projectThreads'
 import { copy } from '../../../../../shared/copy'
@@ -6,18 +6,19 @@ import { ScheduleGlyph } from '../../AppIcons'
 import { useProjectAround } from '../../projects/projectsModel'
 import { ChatPill, PullRequestGlyph } from '../../ui'
 import type { ChatPillHue } from '../../ui/ChatPill'
-import { useChatCard } from '../../workspace/pane/panel/chatCardStore'
 import { ArtifactGlyph } from './artifacts/ArtifactGlyph'
+import { InArtifactContext } from './artifacts/openArtifact'
 import { SubagentIcon } from './subagentIcon'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../../shared/workspace'
 import { useProjectThreads } from './projectThreads'
 import { openSubagentList } from './subagentViewStack'
+import { useWorkHomeShown } from './workTabViews'
 
 // How much a project has going on, as a few counts at the head of the pills
-// above the message box, for as long as the project's card is not there to say
-// it: the tab is too narrow for it, a thread stands in its place, or the
-// person put it away. Each opens the card.
+// above the message box, for as long as the home page of its Work tab is not
+// there to say it: a thread stands in its place, another tab is in front of it,
+// or the person hid the right side. Each opens that page.
 
 const words = copy.projects.threads.counts
 
@@ -29,13 +30,13 @@ const HUE: Record<ProjectCount['id'], ChatPillHue> = {
   routines: 'scheduled',
 }
 
-/** The counts to draw; none while the card floats, or in a chat that is no project's. */
+/** The counts to draw; none beside the project's home page, or in a chat that is no project's. */
 export function useProjectCounts(workspaceId: string, agentId: string): readonly ProjectCount[] {
   const now = useProjectThreads(workspaceId, agentId)
-  const card = useChatCard(workspaceId)
-  const floats = card.agentId === agentId && card.fits && card.shown
+  // An open artifact covers the home page, and this chat is then drawn over it, in the dialog.
+  const beside = useWorkHomeShown(workspaceId) && !useContext(InArtifactContext)
   const routines = useProjectAround()?.routines?.length ?? 0
-  return useMemo(() => (now && !floats ? projectCountsOf(now, routines) : NONE), [now, floats, routines])
+  return useMemo(() => (now && !beside ? projectCountsOf(now, routines) : NONE), [now, beside, routines])
 }
 
 const NONE: readonly ProjectCount[] = []

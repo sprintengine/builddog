@@ -4,6 +4,7 @@ import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import type { WorkspaceId } from '../../../../../../shared/workspace'
 import { bringChatForward } from '../paneDockActions'
+import { readProjectSide, showProjectSide, toggleProjectSide } from '../projectSide'
 
 // Where the agent's card stands, and whether it is up.
 //
@@ -18,6 +19,9 @@ import { bringChatForward } from '../paneDockActions'
 // and is never kept (`asked`). A chat that gains room turns the popover into
 // the floating card. A chat that loses room puts the floating card away until
 // the room is back, rather than dropping a popover on the text.
+//
+// A project's chat has no card. What opens or closes the card elsewhere shows
+// or hides the right side of a project's chat (projectSide.ts).
 
 type PlacedChat = { agentId: string; fits: boolean }
 
@@ -97,6 +101,7 @@ export function placeChat(workspaceId: WorkspaceId, agentId: string, fits: boole
 
 /** Opens the card, bringing a chat forward when none is on screen. */
 export function showChatCard(workspaceId: WorkspaceId, at?: 'subagents'): void {
+  if (readProjectSide(workspaceId)) return showProjectSide(workspaceId)
   if (readChatCard(workspaceId).agentId === null && !bringChatForward(workspaceId)) return
   asked.add(workspaceId)
   if (at) subagentsAsked.add(workspaceId)
@@ -112,6 +117,7 @@ export function dismissChatCard(workspaceId: WorkspaceId): void {
 
 /** What the band's button, its shortcut and a press on the chat's pill do. */
 export function toggleChatCard(workspaceId: WorkspaceId): void {
+  if (readProjectSide(workspaceId)) return toggleProjectSide(workspaceId)
   const card = readChatCard(workspaceId)
   if (!card.shown) {
     showChatCard(workspaceId)

@@ -57,7 +57,13 @@ import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
 import { LiveElapsed } from './liveElapsed'
-import { SubagentGone, useCloseSubagentBeside, type SubagentChatCrumb } from './SubagentChatHost'
+import {
+  SubagentGone,
+  useCloseSubagentBeside,
+  useInWorkTab,
+  WorkBackButton,
+  type SubagentChatCrumb,
+} from './SubagentChatHost'
 import { harnessName, SubagentIcon } from './subagentIcon'
 import { formatTokens, laneName, LaneStatus } from './subagentStatus'
 import { openSubagentView, useSubagentDepth, useSubagentStackScope, type SubagentView } from './subagentViewStack'
@@ -216,6 +222,7 @@ function BoardBody({ workspaceId, view, crumbs, onCrumb, onBack, source }: Board
   const workflow = projection.workflows.find((candidate) => candidate.taskId === view.taskId)
   const back = crumbs.at(-1)
   const close = useCloseSubagentBeside()
+  const inWork = useInWorkTab()
   const scope = useSubagentStackScope()
   const openAgent = (laneId: string, label: string) => {
     if (!scope) return
@@ -229,7 +236,9 @@ function BoardBody({ workspaceId, view, crumbs, onCrumb, onBack, source }: Board
       className="relative flex h-full min-h-0 flex-col bg-[color:var(--agent-surface)] text-meta text-[color:var(--text-muted)]"
     >
       <div className="flex items-center px-6 pt-3">
-        {back && (back.depth > 0 || !close) ? (
+        {inWork ? (
+          <WorkBackButton crumbs={crumbs} onCrumb={onCrumb} />
+        ) : back && (back.depth > 0 || !close) ? (
           <LinkButton
             ink="quiet"
             data-workflow-back=""

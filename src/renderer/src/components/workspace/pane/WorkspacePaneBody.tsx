@@ -30,6 +30,7 @@ import { defaultDiffSource } from './defaultDiffSource'
 import { useLayoutTabDragging, usePaneSlotRects } from './usePaneSlotRects'
 import { PANE_TAB_LAYER_ATTRIBUTE } from './paneDockActions'
 import { paneTabLabel } from './paneTabItem'
+import { WorkTab } from './WorkTab'
 import { PaneTerminal } from './PaneTerminal'
 import { useManagedPolicy } from '../../../studio/managedPolicy'
 import { policyAllows } from '../../../../../shared/policy/policy-limits'
@@ -439,6 +440,8 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
           )}
         </BrowserIfAllowed>
       )
+    case 'work':
+      return <WorkTab workspaceId={workspaceId} active={active} />
     case 'document':
       return <DocumentTab tab={tab} active={active} />
     case 'library':
