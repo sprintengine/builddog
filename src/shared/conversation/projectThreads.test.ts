@@ -115,4 +115,7 @@ test('the person last wrote at their own last message, not at one that BuildDog 
   ] as TranscriptEntry[]
   expect(lastPersonAt(entries)).toBe(3)
   expect(lastPersonAt([])).toBeNull()
+  // Not among the messages that are read: it was before the first of them.
+  expect(lastPersonAt(entries.slice(1))).toBeNull()
+  expect(lastPersonAt(entries.slice(1), true)).toBe(8)
 })

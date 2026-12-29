@@ -1373,7 +1373,7 @@ export function ConversationScreen({
     workspaceId: thread.workspaceId,
     agentId: thread.agentId,
     threads: chat.subagents,
-    personAt: useMemo(() => lastPersonAt(chat.pills.entries), [chat.pills.entries]),
+    personAt: useMemo(() => lastPersonAt(chat.pills.entries, chat.page.hasMore), [chat.pills.entries, chat.page.hasMore]),
   });
   const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing), onOpen: openProject } : null;
   // "See subagents", and the page's row for them, lead to a project's own list.
