@@ -166,6 +166,7 @@ from `container.places` (`container`) in `subagent.start`, and everything else i
 person asks in their own words ("try it on Windows too"), and the agent does the naming.
 
 **What it is.** On its machine such a thread is an ordinary chat, made with `conversation.create` as a window makes one.
+It appears in that machine's list under the thread's name, and no window there opens it by itself.
 That machine's server knows nothing of the project. No chat record may name another machine (AGENTS.md), so the
 project's own record does: `project.json` lists each such thread by its address, with the last that was heard of it
 (`elsewhere-record.ts`). It is kept in the shape of a sub-agent's record. So the queue, the tools, the notices, the
