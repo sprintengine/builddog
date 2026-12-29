@@ -7,8 +7,8 @@ import type { TranscriptEntry } from '../../../packages/conversation-timeline/sr
 import { isAgentsMessage } from '../agent-message-heading'
 import { copy } from '../copy'
 
-// How a project's threads are listed, wherever they are: the project's card on
-// a computer and its page on the phone. A thread is in one of four groups, by
+// How a project's threads are listed, wherever they are: the project's Work tab
+// on a computer and its sheet on the phone. A thread is in one of four groups, by
 // what the person has to do about it, and says where it is in one line of its
 // own agent's words: what it asks, the step it is on, or its pull request.
 // Nothing here asks a model.

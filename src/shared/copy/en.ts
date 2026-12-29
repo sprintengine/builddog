@@ -782,7 +782,7 @@ export const en = {
       signInThere: (thread: string, machine: string) =>
         `${thread} needs you to sign in on ${machine}, which this device isn't connected to. Sign in there to let it go on.`,
     },
-    // The threads as the project's card, and its page on the phone, list them.
+    // The threads as the project's Work tab, and its sheet on the phone, list them.
     threads: {
       groups: { waiting: 'Waiting on you', working: 'Working', review: 'Ready to review', done: 'Done' },
       doneCount: (count: number) => `Done · ${count}`,
@@ -815,7 +815,7 @@ export const en = {
       // One that runs on another machine than its project.
       onMachine: (machine: string, line: string) => `${machine} · ${line}`,
       machineAway: (machine: string, line: string) => `Can't reach ${machine} right now. Last seen: ${line}`,
-      // The small counts above the message box, which open the card.
+      // The small counts above the message box, which open the Work tab.
       counts: {
         questions: (count: number) => (count === 1 ? '1 question' : `${count} questions`),
         needYou: (count: number) => (count === 1 ? '1 needs you' : `${count} need you`),
@@ -828,7 +828,7 @@ export const en = {
       openThread: (name: string) => `Open ${name}`,
       madeBy: (thread: string) => `From ${thread}`,
     },
-    // What a project does at set times: its card, and the row in its chat when one starts.
+    // What a project does at set times: the Work tab, and the row in its chat when one starts.
     // The rest of its words are the dog bots' (`residents`).
     routines: {
       title: 'Routines',

@@ -31,7 +31,7 @@ async function handOutWork(ui) {
   )
   await ui.press('Enter')
   await ui.waitFor(question(ui))
-  // The card says it, or the counts above the composer where the card has no room.
+  // The Work tab says it, or the counts above the composer while that is not on the screen.
   await ui.waitFor(ui.page.locator('[data-project-group=review], [data-project-count=review]').first())
 }
 
@@ -87,7 +87,20 @@ export default [
     // Its threads by what the person has to do about them, and what one of them asks.
     name: 'project-chat',
     group: 'Projects',
+    covers: ['pane:work'],
     run: handOutWork,
+    after: deleteProject,
+  },
+  {
+    // With its right side put away, the counts above the composer say how much goes on.
+    name: 'project-side-hidden',
+    group: 'Projects',
+    run: async (ui) => {
+      await handOutWork(ui)
+      const hide = ui.page.getByRole('button', { name: 'Hide the right side' })
+      if (await hide.isVisible()) await hide.click()
+      await ui.waitFor(ui.page.locator('[data-project-count=waiting]'))
+    },
     after: deleteProject,
   },
   {
@@ -105,7 +118,7 @@ export default [
     after: deleteProject,
   },
   {
-    // The answer stays in the project's conversation, and the thread that asked is beside it.
+    // The answer stays in the project's conversation, and the thread that asked is in the Work tab.
     name: 'project-thread',
     group: 'Projects',
     run: async (ui) => {

@@ -255,6 +255,7 @@ function SubagentBand({ crumbs, name, facts, status, action, onCrumb }: Subagent
       ref={sized}
       data-subagent-header=""
       className={`group/band flex h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-3 text-meta text-[color:var(--text-muted)] contain-inline-size ${
+        // design-tokens-allow: the room that the dialog's close button takes over the header
         underDialogClose ? 'min-[900px]:pr-12' : ''
       }`}
     >

@@ -99,6 +99,7 @@ export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
         className={`${PANE} ${FOCUS_RING_INSET_CLASS} relative w-[min(38%,480px)] max-[900px]:w-full ${side === 'chat' ? '' : 'max-[900px]:hidden'}`}
       >
         <header
+          // design-tokens-allow: the room that the dialog's close button takes over the header
           className={`flex min-h-control-lg shrink-0 items-center gap-2 pl-3 pr-12 ${
             // A sub-agent's view has a header of its own.
             agentId === owner.rootAgentId ? '' : ONLY_WHEN_NARROW

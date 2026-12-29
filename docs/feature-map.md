@@ -77,13 +77,14 @@ in `src/main/subagent-answers.ts`. A thread that is a chat on another machine: t
 `src/server/projects/elsewhere-machine-named.ts`, the clone that they work in there in
 `src/server/projects/elsewhere-repository.ts`, and the one view of all of a chat's sub-agents, here and there, in
 `src/server/projects/every-subagent.ts`. The groups and the one line of a thread, for the window and the phone, are in
-`src/shared/conversation/projectThreads.ts`. In the window: the details card is
-`src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx` with
+`src/shared/conversation/projectThreads.ts`. In the window: the project's right side and
+its Work tab, which has an entry of its own under this one, with its home page
+`src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx` and
 `src/renderer/src/components/workspace/pane/panel/ProjectRoutines.tsx`, a routine that came due
 `src/renderer/src/components/panels/agentChat/projectRoutineRow.tsx`, the counts above the composer
 `src/renderer/src/components/panels/agentChat/projectCounts.tsx`, a thread's task as the project gave it
-`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.tsx`, its state, tasks, changes and branch
-`src/renderer/src/components/panels/agentChat/subagentWork.tsx` (on a paired machine, read by
+`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.tsx`, its changes
+`src/renderer/src/components/panels/agentChat/openChanges.ts` (on a paired machine, read by
 `src/renderer/src/components/panels/agentChat/farSubagentCheckout.ts`), its question
 `src/renderer/src/components/panels/agentChat/subagentRequests.tsx` and the answer that stays
 `src/renderer/src/components/panels/agentChat/subagentAnswerRow.tsx`. On the phone, in
@@ -116,6 +117,20 @@ to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/pro
 `src/server/core/studio-project-routines.test.ts`,
 `src/renderer/src/components/panels/agentChat/projectRoutineRow.test.tsx`,
 `mobile/src/features/projects/phoneProjects.regression.test.js`.
+
+**A project's right side and its Work tab** (the tabs beside a project's chat, one of which holds the project's threads):
+the side is `src/renderer/src/components/workspace/pane/projectSide.ts` (shown, hidden, or in the chat's place in a
+narrow window) with `src/renderer/src/components/workspace/pane/useProjectSideLayout.ts`, which follows the layout and
+gives a project its Work tab once (`seedWorkTab` in `src/renderer/src/store/slices/workspacePaneSlice.ts`). The tab is
+`src/renderer/src/components/workspace/pane/WorkTab.tsx`, a pane kind (`work` in
+`src/renderer/src/components/workspace/pane/paneKinds.tsx`), and its home page is
+`src/renderer/src/components/workspace/pane/panel/WorkHome.tsx`. An open thread is drawn by the chat that owns it
+(`src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`) into the place that the tab lends it
+(`src/renderer/src/components/panels/agentChat/workTabViews.ts`, which also moves the keyboard). The button that hides
+the side is `src/renderer/src/components/workspace/BandPanelToggle.tsx`. Doc: `docs/design/project-agents.md`, sections 7
+and 8. Tests: `src/renderer/src/components/workspace/pane/projectSide.test.tsx`,
+`src/renderer/src/components/panels/agentChat/subagentBeside.test.tsx`,
+`src/renderer/src/components/panels/agentChat/threadElsewhere.test.tsx`.
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
 the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a message's own words are drawn by
@@ -693,7 +708,7 @@ Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
 and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. One opens beside its chat, or over it where the tab is
-narrow, always through `openSubagentView` in
+narrow, and a project's in its Work tab, always through `openSubagentView` in
 `src/renderer/src/components/panels/agentChat/subagentViewStack.ts` (tests: `subagentBeside.test.tsx` there). With `worktree: true` it works in a worktree of
 its own, cut by `src/main/conversation-launch-service.ts` and brought back by
 `src/main/worktree-pool/chat-folder-guard.ts`. A finished one is given another
@@ -1422,8 +1437,8 @@ contents are `src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx`. W
 wide, `src/renderer/src/components/workspace/pane/panel/ChatCardHost.tsx` floats it over the chat's top right corner,
 and the text column shifts left only as far as it has to (`--chat-card-reserve` and `.chat-column-gutter` in
 `src/renderer/src/assets/index.css`). It stays open until the person closes it, and `paneState.open` keeps that with the
-chat's view for as long as the window has it. A project's chat opens with it the first time, and shows the project's
-details there. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
+chat's view for as long as the window has it. A project's chat has no card: it has a right side
+with the Work tab, and the same button hides and shows that. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
 from the button as a popover (`src/renderer/src/components/workspace/BandPanelToggle.tsx`), which a press elsewhere or
 Escape closes and nothing remembers. `src/renderer/src/components/workspace/pane/panel/chatCardStore.ts` decides which
 chat the card is about and which of the two it is. The card used to be a tab of the layout: a layout that was saved then

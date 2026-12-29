@@ -2096,7 +2096,7 @@ Clicking a subagent opens it as a full chat at the right of the chat that
 started it, which stays where it is. In a tab narrower than 860 pixels there is
 no room for two, so it covers its chat, with the way back up in a band over it,
 until it is closed. A workflow's board takes the whole tab at any width. A
-project's chat has more on top: `docs/design/project-agents.md`. What a tab is showing is a
+project's threads open in its Work tab instead: `docs/design/project-agents.md`. What a tab is showing is a
 session-only stack keyed by the workspace and the chat the tab holds
 (`subagentViewStack.ts`), never a layout tab, which would be a sidebar line. The
 chat beneath stays mounted and hidden, since a queued message lives in its view.
