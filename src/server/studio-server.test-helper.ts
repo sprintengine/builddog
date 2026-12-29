@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { promisify } from 'node:util'
 import { afterAll, beforeAll } from 'vitest'
 
 import {
@@ -34,12 +35,11 @@ export function ownedServers(file: string) {
   let scratch = ''
   let bundle = ''
 
-  beforeAll(() => {
+  beforeAll(async () => {
     scratch = realpathSync(mkdtempSync(join(tmpdir(), `studio-server-${file}-`)))
     bundle = join(ROOT, 'node_modules', '.cache', 'builddog', `studio-server-${file}-${process.pid}`, 'server.cjs')
-    execFileSync(process.execPath, [join(ROOT, 'scripts', 'build-server.mjs'), '--outfile', bundle], {
+    await promisify(execFile)(process.execPath, [join(ROOT, 'scripts', 'build-server.mjs'), '--outfile', bundle], {
       cwd: ROOT,
-      stdio: 'pipe',
     })
   }, 120_000)
 

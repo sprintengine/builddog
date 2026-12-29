@@ -1002,7 +1002,7 @@ test('premiumFeelSeam', async () => {
       /** Every navigation column on screen: the projects tree and any rail. */
       const navigationColumns = (): string[] => {
         const columns: string[] = []
-        const tree = container.querySelector('nav[role="tree"]')
+        const tree = container.querySelector('[data-workspace-tree]')
         if (tree && tree.closest('.hidden') === null) columns.push('projects')
         const rail = container.querySelector('[data-context-rail][data-context-rail-active="true"]')
         if (rail) columns.push('door-rail')

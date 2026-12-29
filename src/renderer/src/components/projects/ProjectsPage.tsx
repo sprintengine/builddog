@@ -10,7 +10,7 @@ import { openSpecOfProject, targetOfProject, useWindowProjects, type WindowProje
 import { goToProjectsPlace, ProjectsOpenersContext, useProjectsPlace, type ProjectsOpeners } from './projectsPlace'
 import { ProjectMaker } from './ProjectMaker'
 import { ProjectStart } from './ProjectStart'
-import { startProjectChat, useProjectStarting } from './projectStart'
+import { startProjectChat, useProjectStarting } from './projectFirstMessage'
 
 /** How long the page waits for a project that is not on any machine's list. */
 const NEVER_CAME_MS = 5_000

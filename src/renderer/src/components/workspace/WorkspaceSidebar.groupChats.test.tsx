@@ -133,7 +133,7 @@ async function makeHarness() {
     [...(scope?.querySelectorAll<HTMLElement>('[role="treeitem"][data-workspace-id]') ?? [])].map(
       (row) => row.dataset.workspaceId,
     )
-  const tree = () => container.querySelector('[role="tree"]')
+  const tree = () => container.querySelector('[data-workspace-tree]')
   const byStatus = () => container.querySelector<HTMLElement>('section[aria-label="Chats by status"]')
   const workingShelf = () =>
     byStatus()?.querySelector<HTMLElement>('[role="group"][aria-label="Chats working"]') ?? null

@@ -7,7 +7,7 @@ import type { RemoteNewChatLaunch } from '../workspace/agentComposer/NewAgentPan
 import type { NewChatDraft } from '../workspace/agentComposer/newChatDraft'
 import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 import { windowProjectOf } from './projects.double'
-import { keepProjectDraft, projectDraft, resetProjectStartsForTests, startProjectChat } from './projectStart'
+import { keepProjectDraft, projectDraft, resetProjectStartsForTests, startProjectChat } from './projectFirstMessage'
 
 // The first message of a project. The answer of the machine that keeps it is simulated.
 

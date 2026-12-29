@@ -124,8 +124,8 @@ test('WorkspaceSidebar.a11y', async () => {
       for (let i = 0; i < 6; i += 1) await new Promise((resolve) => dom.window.setTimeout(resolve, 0))
     })
 
-    const tree = container.querySelector('nav[role="tree"]')
-    assert.ok(tree, 'the sidebar renders a role=tree container')
+    const tree = container.querySelector('[data-workspace-tree]')
+    assert.ok(tree, 'the sidebar renders its list of rows')
 
     // Selection tiers (assets/index.css): the aside is the shell's LEADING list,
     // so `primary`, not `auto`. The difference is the whole of "which chat am I

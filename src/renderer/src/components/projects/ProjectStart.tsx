@@ -10,7 +10,7 @@ import NewAgentPanel, {
 } from '../workspace/agentComposer/NewAgentPanel'
 import { REMOTE_NO_PROJECT, REMOTE_TYPED_FOLDER } from '../workspace/agentComposer/remoteProjects'
 import { targetOfProject, type WindowProject } from './projectsModel'
-import { keepProjectDraft, projectDraft } from './projectStart'
+import { keepProjectDraft, projectDraft } from './projectFirstMessage'
 import { ProjectTile } from './ProjectTile'
 
 const words = copy.projects

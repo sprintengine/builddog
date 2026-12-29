@@ -99,7 +99,7 @@ test('a folder-only install lands in the folder, and needs one', async () => {
   const noFolder = await service.install({ sourceId: SOURCE_ID, skillId: SKILL_ID, scope: 'workspace' })
   assert.equal(noFolder.ok, false)
   if (noFolder.ok) return
-  assert.match(noFolder.message, /project folder/)
+  assert.match(noFolder.message, /Open a folder/)
 })
 
 test('a caller that names no scope but gives a folder keeps installing into it', async () => {
