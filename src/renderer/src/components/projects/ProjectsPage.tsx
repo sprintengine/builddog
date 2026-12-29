@@ -12,6 +12,9 @@ import { ProjectMaker } from './ProjectMaker'
 import { ProjectStart } from './ProjectStart'
 import { startProjectChat, useProjectStarting } from './projectStart'
 
+/** How long the page waits for a project that is not on any machine's list. */
+const NEVER_CAME_MS = 5_000
+
 // Making a project, changing one, and one that nothing was said in yet, all on
 // New chat's ground: the theme's painting. The list of projects is the
 // sidebar's, which stays beside this page.
@@ -34,13 +37,20 @@ export default function ProjectsPage(): JSX.Element {
   useEffect(() => {
     if (gone) openers?.leave()
   }, [gone, openers])
+  // One that never comes would leave an empty page with no way on.
+  const waiting = placed !== null && project === null && !gone
+  useEffect(() => {
+    if (!waiting || !openers) return
+    const timer = setTimeout(openers.leave, NEVER_CAME_MS)
+    return () => clearTimeout(timer)
+  }, [waiting, placed, openers])
 
   return (
     <GlobalSurfaceShell ariaLabel={copy.projects.projects} ground="clear">
       {!openers || gone ? null : place?.kind === 'new' ? (
         <Ground>
           <ProjectMaker
-            onDone={(made, { route }) => goToProjectsPlace({ kind: 'project', route, id: made.id })}
+            onDone={(made, { route }) => goToProjectsPlace({ kind: 'project', route, id: made.id }, { inPlace: true })}
             onCancel={openers.leave}
           />
         </Ground>
@@ -65,7 +75,7 @@ export default function ProjectsPage(): JSX.Element {
 /** Back to the project where it was: its empty page, or, for one with a chat, whatever is behind this page. */
 function leaveEdit(project: WindowProject, openers: ProjectsOpeners): void {
   if (project.chatId) openers.leave()
-  else goToProjectsPlace({ kind: 'project', route: project.route, id: project.id })
+  else goToProjectsPlace({ kind: 'project', route: project.route, id: project.id }, { inPlace: true })
 }
 
 function Ground({ children }: { children?: ReactNode }): JSX.Element {

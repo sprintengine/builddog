@@ -257,6 +257,7 @@ const REFERENCES_ALONE = 50
 function ReferenceMark({ mark }: { mark: ReferenceRow['mark'] }) {
   if (mark.kind === 'model') return <CliIcon cli={mark.cli} className="size-icon-sm shrink-0" />
   if (mark.kind === 'pull-request') return <PullRequestGlyph state={mark.state} className="icon-sm shrink-0" />
+  if (mark.cli) return <CliIcon cli={mark.cli} className="size-icon-sm shrink-0" />
   return <ChatGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
 }
 

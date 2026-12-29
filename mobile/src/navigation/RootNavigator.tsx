@@ -59,6 +59,7 @@ export function RootNavigator() {
           workspaceId: appLink.link.chatId,
           ...(appLink.link.environmentId ? { environment: appLink.link.environmentId } : {}),
           ...(appLink.link.agentId ? { agent: appLink.link.agentId } : {}),
+          ...(appLink.link.under ? { under: appLink.link.under.join(",") } : {}),
         },
       });
     setAppLink(null);

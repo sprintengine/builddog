@@ -12,6 +12,8 @@ import type { ArtifactRead, ConversationTransport } from '../conversationTranspo
 
 /** How long a chat is followed after its last reader: a row that scrolls away and back asks nothing again. */
 const LINGER_MS = 15_000
+/** How long after a machine could not be asked it is asked again. */
+const ASK_AGAIN_MS = 5_000
 /** The most versions kept read of one chat. */
 const MAX_READ = 12
 
@@ -21,6 +23,8 @@ type Followed = {
   reads: Map<string, Promise<ArtifactRead>>
   stop: (() => void) | null
   linger: ReturnType<typeof setTimeout> | null
+  /** Asks a machine that was away once more. */
+  again: ReturnType<typeof setTimeout> | null
 }
 
 const byTransport = new WeakMap<ConversationTransport, Map<string, Followed>>()
@@ -31,7 +35,10 @@ function followedOf(transport: ConversationTransport, key: ConversationKey): Fol
   const id = JSON.stringify([key.workspaceId, key.agentId])
   let followed = chats.get(id)
   if (!followed)
-    chats.set(id, (followed = { artifacts: null, listeners: new Set(), reads: new Map(), stop: null, linger: null }))
+    chats.set(
+      id,
+      (followed = { artifacts: null, listeners: new Set(), reads: new Map(), stop: null, linger: null, again: null }),
+    )
   return followed
 }
 
@@ -44,22 +51,30 @@ function follow(transport: ConversationTransport, key: ConversationKey, listener
     followed.artifacts = artifacts
     for (const each of [...followed.listeners]) each()
   }
-  followed.stop ??= transport.followArtifacts!(
-    { key },
-    {
-      onArtifacts: say,
-      onEnd: () => {
-        // The next reader asks again. What was last said stays drawn.
-        followed.stop = null
-        if (!followed.artifacts) say([])
+  const start = () => {
+    if (followed.again) clearTimeout(followed.again)
+    followed.again = null
+    followed.stop = transport.followArtifacts!(
+      { key },
+      {
+        onArtifacts: say,
+        onEnd: (away) => {
+          // The next reader asks again. What was last said stays drawn.
+          followed.stop = null
+          // A machine that is away has not said that it keeps none, so it is asked again while anyone reads.
+          if (away) followed.again = setTimeout(() => followed.listeners.size && start(), ASK_AGAIN_MS)
+          else if (!followed.artifacts) say([])
+        },
       },
-    },
-  )
+    )
+  }
+  if (!followed.stop) start()
   return () => {
     followed.listeners.delete(listener)
     if (followed.listeners.size) return
     followed.linger = setTimeout(() => {
       followed.stop?.()
+      if (followed.again) clearTimeout(followed.again)
       byTransport.get(transport)?.delete(JSON.stringify([key.workspaceId, key.agentId]))
     }, LINGER_MS)
   }

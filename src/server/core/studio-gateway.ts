@@ -1,4 +1,4 @@
-import { conversationWorkingRoot } from '../../shared/agent-state'
+import { conversationWorkingRoot, isSubagentRecord } from '../../shared/agent-state'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
@@ -234,6 +234,7 @@ function containerChatLister(containers: GatewayChatContainers) {
       return [
         {
           chat: formatChatAddress(address),
+          link: chatLinkFor(address),
           name: row.workspace?.name || null,
           place: row.place,
           stopped: row.stopped,
@@ -303,6 +304,19 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     })
     return starter?.kind === 'client' || starter?.kind === 'nobody'
   }
+  // This Studio's own id, which the links that its tools answer with name.
+  const ownId = () => (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir()))
+  /** The agents that a sub-agent runs under, its chat's own first; none for a chat's own agent. */
+  const agentsOver = ({ workspaceId, agentId }: { workspaceId: string; agentId: string }): string[] => {
+    const agents = core.workspaceRegistry.getRecord(workspaceId)?.agents
+    const over: string[] = []
+    let parent = agents?.[agentId]?.subagentOf?.agentId
+    while (parent && !over.includes(parent)) {
+      over.unshift(parent)
+      parent = agents?.[parent]?.subagentOf?.agentId
+    }
+    return over
+  }
   const environments = chatEnvironments({
     startedByAnother,
     containers: {
@@ -310,7 +324,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       isChatContainer: (route) => chatContainerOfRoute(options.chatContainers, route) !== null,
     },
     clients: reachedClients,
-    ownEnvironmentId: () => (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir())),
+    ownEnvironmentId: ownId,
     routesOf: options.environmentRoutes ?? null,
   })
   const chats = studioChatControl(core, reachedClients, environments, options.chatContainers)
@@ -335,6 +349,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   startWaitingSubagents(core, subagentStarter)
   const coreTools: McpToolRegistration[] = [
     ...createConversationTools({
+      ownEnvironmentId: ownId,
       launch: (request) => core.conversationLaunchService.launch(request),
       // A chat on an SSH machine or in a WSL distribution starts and is tidied there.
       environments,
@@ -421,6 +436,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       // message, through the send that resumes a resting chat.
       sendTask: subagentTaskSender(core),
       signInOffered: core.subagentSignInOffered,
+      linkOf: (chat) =>
+        chatLinkFor({ environmentId: ownId(), chatId: chat.workspaceId }, chat.agentId, agentsOver(chat)),
       providerResumes: (providerId) => core.conversations.getProviderCapabilities(providerId)?.resume === true,
       chats: {
         ...chats,
@@ -431,12 +448,6 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       starter: subagentStarter,
       projectOf,
       personAsked: (parent) => personAskedOf(core, parent),
-      linkTo: (chat) => {
-        const environmentId = core.projects?.idOfChat(chat.workspaceId)
-          ? readStudioEnvironmentId(platform.paths.dataDir())
-          : null
-        return environmentId ? chatLinkFor({ environmentId, chatId: chat.workspaceId }, chat.agentId) : null
-      },
     }),
     // What a project's agent keeps outside its chat, and how it finds what was said.
     ...(core.projects && core.projectsAgent
@@ -486,17 +497,8 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         const record = core.workspaceRegistry.getRecord(workspaceId)
         return conversationWorkingRoot(record?.agents[agentId], record?.folderPath) ?? null
       },
-      agentsOver: ({ workspaceId, agentId }) => {
-        const agents = core.workspaceRegistry.getRecord(workspaceId)?.agents
-        const over: string[] = []
-        let parent = agents?.[agentId]?.subagentOf?.agentId
-        while (parent && !over.includes(parent)) {
-          over.unshift(parent)
-          parent = agents?.[parent]?.subagentOf?.agentId
-        }
-        return over
-      },
-      environmentId: () => readStudioEnvironmentId(platform.paths.dataDir()),
+      agentsOver,
+      environmentId: ownId,
     }),
     // A password or a key that the agent asks the person for on a private card, and web requests made with one.
     ...createAgentSecretTools({
@@ -515,6 +517,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     // Every Studio serves them, so an agent on a WSL distribution or an SSH
     // machine hears about the machine it runs on.
     ...createWorkspaceTools({
+      ownEnvironmentId: ownId,
       getWorkspaceSyncSnapshot: () => workspaceSyncService.getSnapshot(),
       listWorkspaces: (listOptions) => core.workspaceList.list(listOptions),
       listTerminalSessions: () => core.agentTerminals?.runtime.sessions.listTerminals() ?? [],
@@ -787,8 +790,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       const named = chatRefOf(args)
       const found = named.ok ? await chats.find(named.ref) : null
       if (!named.ok || !found?.ok) return null
-      const own = (ownEnvironmentId ??= readStudioEnvironmentId(core.platform.paths.dataDir()))
-      const environmentId = found.chat.route === null ? own : named.ref.environmentId
+      const environmentId = found.chat.route === null ? ownId() : named.ref.environmentId
       const address = { environmentId, chatId: found.chat.workspaceId }
       if (!isChatAddress(address)) return null
       const machines = found.chat.route === null ? [] : ((await options.environmentList?.().catch(() => [])) ?? [])
@@ -926,12 +928,12 @@ function studioChatControl(
   const here = (workspaceId: string) => {
     const record = core.workspaceRegistry.getRecord(workspaceId)
     if (!record) return unknownChat(workspaceId, copy.server.core.studioGateway.thisMachine)
+    const conversing = Object.entries(record.agents).filter(([, agent]) => agent?.runtimeKind === 'conversation')
     const chat: FoundChat = {
       route: null,
       workspaceId,
-      agents: Object.entries(record.agents)
-        .filter(([, agent]) => agent?.runtimeKind === 'conversation')
-        .map(([agentId]) => agentId),
+      agents: conversing.map(([agentId]) => agentId),
+      ownAgents: conversing.filter(([, agent]) => !isSubagentRecord(agent)).map(([agentId]) => agentId),
       title: record.name ?? null,
       keyOf: (agentId) => hostOf().resolveKey(workspaceId, agentId),
     }
@@ -954,13 +956,24 @@ function studioChatControl(
     }
     const row = rows.find((workspace) => workspace.id === chatId)
     if (!row) return unknownChat(chatId, reached.name)
+    // Its row names every agent, the sub-agents too, which its list of conversations leaves out.
+    const agents = [...(row.agentIds ?? [])]
+    const own =
+      agents.length > 1
+        ? await reached.client.request('conversation.list', {}).then(
+            ({ conversations }) =>
+              conversations.filter((each) => each.workspaceId === chatId).map((each) => each.agentId),
+            () => [],
+          )
+        : []
     // A paired desktop finds a chat's folder itself, and is never told one
     // (`keyThere`), so its chat has a key whether or not its folder is listed.
     const workspaceRoot = row.folderPath ?? (parseEnvironmentRoute(route)?.kind === 'tailnet' ? '' : null)
     const chat: FoundChat = {
       route,
       workspaceId: row.id,
-      agents: [...(row.agentIds ?? [])],
+      agents,
+      ...(own.length > 0 ? { ownAgents: own } : {}),
       title: row.name || null,
       keyOf: (agentId) => (workspaceRoot === null ? null : { workspaceId: row.id, agentId, workspaceRoot }),
     }
@@ -1007,7 +1020,7 @@ function studioChatControl(
       )
     },
     find: async (ref, options) => {
-      const place = await environments.place(ref)
+      const place = await environments.place(ref, options?.caller)
       if (!place.ok) return place
       const chatId = place.workspaceId ?? ref.chatId
       if (!place.route) return here(chatId)

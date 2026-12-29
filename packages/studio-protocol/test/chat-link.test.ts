@@ -184,3 +184,14 @@ test('the link alphabet is the environment id and chat address alphabet', () => 
     if (written) assert.deepEqual(parseStudioLink(written), chat(id, id))
   }
 })
+
+test('a sub-agent’s link names the agents that it runs under, and reads back the same', () => {
+  const link = chatLinkFor({ environmentId: ENV, chatId: 'ws-1' }, 'agent-child', ['agent-top'])
+  assert.equal(link, `builddog://chat/${ENV}/ws-1?agent=agent-child&under=agent-top`)
+  assert.deepEqual(parseStudioLink(link), { ...chat(ENV, 'ws-1', 'agent-child'), under: ['agent-top'] })
+  // An id that a link cannot carry is no link, and one read back is left out with the chat still open.
+  assert.equal(chatLinkFor({ environmentId: ENV, chatId: 'ws-1' }, 'agent-child', ['../up']), null)
+  assert.deepEqual(parseStudioLink(`builddog://chat/${ENV}/ws-1?agent=a1&under=../up`), chat(ENV, 'ws-1', 'a1'))
+  // With no agent there is nothing for it to run under.
+  assert.deepEqual(parseStudioLink(`builddog://chat/${ENV}/ws-1?under=a1`), chat(ENV, 'ws-1'))
+})

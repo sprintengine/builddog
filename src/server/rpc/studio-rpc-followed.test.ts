@@ -64,6 +64,12 @@ function fakeFollowed(calls: Calls): Required<StudioFollowedBackend> & { tell(ki
     watchUsageLimits: watch('usageLimits', { notice: null, autoResume: false, limits: [] }),
     watchSubagents: watch('subagents', []),
     watchChanges: watch('changes', { changes: null, revision: 'r1' }),
+    async glance(chat) {
+      calls.push(['glance', chat])
+      if (chat.workspaceId === 'ws-gone') return null
+      const agentId = chat.agentId ?? 'agent-1'
+      return { agentId, title: 'Router work', providerId: 'claude-agent', state: 'working', activityAt: 5 }
+    },
     async changesDiff(chat, selection) {
       calls.push(['changesDiff', chat, selection])
       return { ok: true, files: [], additions: 0, deletions: 0 }
@@ -177,6 +183,7 @@ const CALLS: Record<keyof typeof STUDIO_FOLLOWED_METHODS, Record<string, unknown
   'conversation.listCommands': { key: KEY },
   'conversation.settle': { workspaceId: KEY.workspaceId, commandId: 'c-settle' },
   'conversation.visit': { workspaceId: KEY.workspaceId },
+  'conversation.glance': { workspaceId: KEY.workspaceId, agentId: KEY.agentId },
   'conversation.changesDiff': { key: KEY, selection: { kind: 'span' } },
   'conversation.changedFile': { key: KEY, selection: { kind: 'uncommitted' }, path: 'src/app.ts' },
   'conversation.picture': { key: KEY, toolUseId: 'tool-1' },
@@ -731,4 +738,19 @@ test('a keyed send resent after a restart, its uploads gone, is answered from wh
   })
   assert.equal(!fresh.ok && fresh.error.code, 'not_found')
   phone.close()
+})
+
+test('a link’s chat is glanced at by the ids the link carries, on a read grant, and one not here is said so', async () => {
+  const started = await serve()
+  const reader = await client(started.path, pairFakeClient(started.auth, 'phone', ['conversation:read']))
+  const glance = await ask(reader, 'conversation.glance', { workspaceId: 'ws-1' })
+  assert.deepEqual(resultOf(glance), {
+    agentId: 'agent-1',
+    title: 'Router work',
+    providerId: 'claude-agent',
+    state: 'working',
+    activityAt: 5,
+  })
+  assert.equal(errorOf(await ask(reader, 'conversation.glance', { workspaceId: 'ws-gone' })), 'not_found')
+  assert.equal(errorOf(await ask(reader, 'conversation.glance', { workspaceId: 'ws-1', agentId: 7 })), 'invalid_params')
 })

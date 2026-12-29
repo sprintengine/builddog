@@ -90,6 +90,11 @@ export type FoundChat = {
   workspaceId: string
   /** Its chat agents. */
   agents: string[]
+  /**
+   * Those of them that are not sub-agents, where the two differ: a chat that
+   * is named with no agent is its own agent's, however many it has sent off.
+   */
+  ownAgents?: string[]
   /** Its name, as its row shows it. */
   title: string | null
   /** One agent's folder-qualified key there, or null when the chat has no folder. */
@@ -115,6 +120,8 @@ export type ConversationChatControl = {
        * its last-known row, and its session reads as at rest.
        */
       wake?: boolean
+      /** Who asks: an agent whose chat another device started is not carried to a paired desktop. */
+      caller?: McpConnectionContext
     },
   ): Promise<{ ok: true; chat: FoundChat } | { ok: false; code: string; message: string }>
   /** The name of a chat this Studio holds, as its sidebar row shows it: the caller's own. */
@@ -244,7 +251,7 @@ export function chatRefOf(
 async function resolveTarget(
   chats: ConversationChatControl,
   args: Record<string, unknown>,
-  options: { wake?: boolean } = {},
+  options: { wake?: boolean; caller?: McpConnectionContext | undefined } = {},
 ): Promise<{ ok: true; target: Target } | { ok: false; code: string; message: string }> {
   const named = chatRefOf(args)
   if (!named.ok) return named
@@ -253,22 +260,26 @@ async function resolveTarget(
   const found = await chats.find(named.ref, options)
   if (!found.ok) return found
   const { chat } = found
-  const { workspaceId, agents } = chat
+  const { workspaceId, agents, ownAgents = agents } = chat
   let agentId = typeof args.agentId === 'string' ? args.agentId.trim() : (named.agentId ?? undefined)
   if (agentId === undefined) {
-    if (agents.length === 0)
+    if (ownAgents.length === 0)
       return {
         ok: false,
         code: 'unknown_agent',
         message: copy.server.conversationChatTools.chatHasNoChatAgent(workspaceId),
       }
-    if (agents.length > 1)
+    if (ownAgents.length > 1)
       return {
         ok: false,
         code: 'ambiguous',
-        message: copy.server.conversationChatTools.chatHasChatAgentsName(workspaceId, agents.length, agents.join(', ')),
+        message: copy.server.conversationChatTools.chatHasChatAgentsName(
+          workspaceId,
+          ownAgents.length,
+          ownAgents.join(', '),
+        ),
       }
-    agentId = agents[0]!
+    agentId = ownAgents[0]!
   } else if (!agents.includes(agentId)) {
     return {
       ok: false,
@@ -389,7 +400,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         if (read && !read.ok) return toolError('invalid_arguments', read.message)
         const images = read?.ok ? read.images : []
         if (images.length && !chats.stageImages) return unavailable()
-        const resolved = await resolveTarget(chats, args, { wake: true })
+        const resolved = await resolveTarget(chats, args, { wake: true, caller: context })
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         if (isCallersOwnChat(context, target))
@@ -501,7 +512,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         },
         additionalProperties: false,
       },
-      handler: async (args) => {
+      handler: async (args, context) => {
         const chats = deps.chats
         if (!chats) return unavailable()
         const turns = boundedInteger(args.turns, CHAT_READ_DEFAULT_TURNS, 1, CHAT_READ_MAX_TURNS)
@@ -516,7 +527,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
           )
         if (before === null)
           return toolError('invalid_arguments', copy.server.conversationChatTools.beforeMustBeACursor)
-        const resolved = await resolveTarget(chats, args, { wake: true })
+        const resolved = await resolveTarget(chats, args, { wake: true, caller: context })
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         const page = await chats.readPage(target, { turns, ...(before >= 0 ? { before } : {}) })
@@ -589,7 +600,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         const since = boundedInteger(args.since, started, 0, Number.MAX_SAFE_INTEGER)
         if (since === null)
           return toolError('invalid_arguments', copy.server.conversationChatTools.sinceMustBeEpochMilliseconds)
-        const resolved = await resolveTarget(chats, args)
+        const resolved = await resolveTarget(chats, args, { caller: context })
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         if (isCallersOwnChat(context, target))
@@ -627,7 +638,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
       handler: async (args, context) => {
         const chats = deps.chats
         if (!chats) return unavailable()
-        const resolved = await resolveTarget(chats, args)
+        const resolved = await resolveTarget(chats, args, { caller: context })
         if (!resolved.ok) return toolError(resolved.code, resolved.message)
         const { target } = resolved
         if (isCallersOwnChat(context, target))

@@ -28,6 +28,7 @@ import type {
   StudioListChange,
   StudioChatAttention,
   StudioWindowTicketGrant,
+  StudioChatGlance,
   StudioChatSeen,
   StudioContainerChat,
   StudioScope,
@@ -212,6 +213,8 @@ export type StudioFollowedBackend = {
     listener: (state: Omit<ConversationUsageLimitsFrame, 'type' | 'key'>) => void,
   ): () => void
   watchSubagents?(chat: StudioChatRef, listener: (subagents: ConversationSubagent[]) => void): () => void
+  /** What a link to a chat shows before it is opened; null for a chat or an agent that is not here. */
+  glance?(chat: { workspaceId: string; agentId?: string }): Promise<StudioChatGlance | null>
   watchChanges?(
     chat: StudioChatRef,
     listener: (said: Omit<ConversationChangesFrame, 'type' | 'key'>) => void,

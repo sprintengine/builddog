@@ -65,6 +65,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.listCommands': CHAT_READ,
   'conversation.commands': CHAT_READ,
   'conversation.changesDiff': CHAT_READ,
+  // What a link to a chat shows before it is opened: less than following the chat says.
+  'conversation.glance': CHAT_READ,
   'conversation.changedFile': CHAT_READ,
   'conversation.attachment': CHAT_READ,
   // A file the chat's agent showed, read and saved through that chat: the

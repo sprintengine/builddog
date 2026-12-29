@@ -134,7 +134,7 @@ export async function createNewChatWorktree(
 //
 // The attempt is this window's. One that is not running here — the app went
 // away mid-attempt, or the window was reloaded — is never coming back, so the
-// chat reads as failed, with Retry and Start in the project, rather than
+// chat reads as failed, with Retry and Start in the folder, rather than
 // waiting on nothing.
 
 export type PendingNewChatWorktree = NonNullable<AgentState['chatPendingWorktree']>

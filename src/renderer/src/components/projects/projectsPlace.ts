@@ -11,12 +11,46 @@ import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSes
 export type ProjectsPlace = { kind: 'new' } | { kind: 'project' | 'edit'; route: string; id: string }
 
 let place: ProjectsPlace | null = null
+let inPlace = false
 const listeners = new Set<() => void>()
 
-/** The caller then shows the page. */
-export function goToProjectsPlace(next: ProjectsPlace | null): void {
+/**
+ * The caller then shows the page. `inPlace` for a step that finished the page
+ * before it, as a project that was just made: Back then passes over the form
+ * that made it.
+ */
+export function goToProjectsPlace(next: ProjectsPlace | null, step: { inPlace?: true } = {}): void {
   place = next
+  inPlace = step.inPlace === true
   for (const listener of [...listeners]) listener()
+}
+
+/** Whether the last step takes the place of the one before it in the window's history. */
+export const projectsPlaceMovedInPlace = (): boolean => inPlace
+
+/** A place as an entry of the window's history names it, so that Back returns to that one. */
+export function projectsPlaceView(at: ProjectsPlace | null): string | null {
+  return at && JSON.stringify(at.kind === 'new' ? [at.kind] : [at.kind, at.route, at.id])
+}
+
+export function projectsPlaceOfView(view: string | undefined): ProjectsPlace | null {
+  if (!view) return null
+  const [kind, route, id] = JSON.parse(view) as [ProjectsPlace['kind'], string, string]
+  return kind === 'new' ? { kind } : { kind, route, id }
+}
+
+/**
+ * Whether Back or Forward has something to show there: a project that was
+ * deleted has no page, and one whose chat has started is its chat.
+ */
+export function projectsPlaceStands(
+  at: ProjectsPlace | null,
+  projects: readonly { route: string; id: string; chatId?: string }[],
+): boolean {
+  if (!at) return false
+  if (at.kind === 'new') return true
+  const project = projects.find((each) => each.route === at.route && each.id === at.id)
+  return project !== undefined && (at.kind === 'edit' || project.chatId === undefined)
 }
 
 /** Where the page is, or null before anything was picked, as in a window that was just opened. */

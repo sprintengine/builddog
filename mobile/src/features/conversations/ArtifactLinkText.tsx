@@ -12,7 +12,10 @@ import { SessionDataContext } from "../../navigation/SessionDataProvider";
 import { useTheme } from "../../theme/ThemeProvider";
 import { ChatsContext } from "./ChatsContext";
 import { artifactLinkTarget, knownArtifacts, noteArtifacts, onKnownArtifacts, type ArtifactTarget } from "./chatArtifacts";
+import { artifactGlanceLine } from "./chatGlance";
 import { chatSessionOf } from "./containerChats";
+import { chatRowTitle } from "./conversationListLogic";
+import { showLinkPreview } from "./linkedChats";
 
 const words = copy.panels.agentChat.artifacts;
 /** How long a chat that only a link names has to say what its artifacts are called. */
@@ -22,6 +25,7 @@ const NAME_WAIT_MS = 20_000;
  * A link to an artifact, in a reply, as the desktop draws it: the mark of what
  * it is, then its words, or its title now for a link that has none. A press
  * opens it full screen over the chat, whichever chat and machine it is from.
+ * Held, it says which version it is at, when that was saved and whose it is.
  */
 export function ArtifactLinkText({
   link,
@@ -57,8 +61,14 @@ export function ArtifactLinkText({
       ...(artifact ? { title: artifact.title, format: artifact.format } : {}),
     });
   };
+  // Whose chat it is, as the phone lists it.
+  const rows = chats?.chats.filter((row) => row.deviceId === target?.deviceId && row.thread.workspaceId === link.chatId) ?? [];
+  const chat = rows[0] ? rows[0].workspaceTitle?.trim() || chatRowTitle(rows[0]).title : null;
+  const title = artifact?.title ?? words.artifact;
+  // Nothing is known yet of one whose chat has not answered.
+  const line = list ? artifactGlanceLine(artifact, chat) : copy.panels.agentChat.linkPreview.chatAway;
   return (
-    <Text accessibilityRole="link" onPress={open}>
+    <Text accessibilityRole="link" onLongPress={() => showLinkPreview(title, line, open)} onPress={open}>
       <ArtifactGlyph format={artifact?.format ?? null} ink={String(StyleSheet.flatten(style)?.color ?? colors.textPrimary)} size={iconSize.xs} />
       {"\u00a0"}
       <Text style={style}>{label || artifact?.title || words.artifact}</Text>

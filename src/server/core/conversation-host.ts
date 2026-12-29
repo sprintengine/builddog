@@ -61,7 +61,9 @@ import type {
   ConversationSideQuestionResult,
   ConversationSubscribeInput,
 } from '../../shared/conversation-runtime'
+import { readChatGlance } from './chat-glance'
 import { newestSession, type ConversationBackend } from './conversation-backend'
+import type { StudioChatGlance } from '../../../packages/studio-protocol/src/followed'
 import type { ConversationModelCatalog } from '../../main/conversation-model-catalog'
 import { ConversationSessionApi } from '../../main/conversation-session-api'
 import { latestTurnEnd } from '../../main/automation/conversation-lifecycle'
@@ -376,6 +378,12 @@ export type ConversationGatewayHost = {
     key: Pick<ConversationKey, 'workspaceId' | 'agentId'>,
     listener: (subagents: ConversationSubagent[]) => void,
   ): () => void
+  /**
+   * What a link to a chat, or to a sub-agent's chat, shows before it is
+   * opened; null for a chat or an agent that is not here. Absent on a host
+   * that keeps no records.
+   */
+  glance?(chat: { workspaceId: string; agentId?: string }): Promise<StudioChatGlance | null>
   /**
    * Follow how a chat's checkout stands, as this desktop's own Diff tab reads
    * it (`conversation-changes`): told now, and again whenever it reads
@@ -2270,6 +2278,23 @@ export function createConversationGatewayHost(
       ? {
           watchSubagents: (key, listener) =>
             watchHeld({ list: subagentsOf, onChanged: registry.subagentChanges! }, key, listener),
+        }
+      : {}),
+    ...(registry.workspaceOf
+      ? {
+          glance: (chat) =>
+            readChatGlance(
+              {
+                chatOf: recordsFor(),
+                sessionsOf,
+                keyOf: (workspaceId, agentId) => {
+                  const workspaceRoot = resolveWorkspaceRoot(workspaceId)
+                  return workspaceRoot ? { workspaceRoot, workspaceId, agentId } : null
+                },
+                runtime,
+              },
+              chat,
+            ),
         }
       : {}),
     ...(registry.checkoutChanges

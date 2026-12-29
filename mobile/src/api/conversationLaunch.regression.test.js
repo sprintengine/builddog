@@ -131,8 +131,8 @@ test("the desktop's refusals become plain sentences a person can act on", async 
     title: "This phone isn’t allowed to start chats on mac-mini.",
     message: "Pair again with chat control to start one here.",
   });
-  assert.equal((await read("unknown_workspace")).title, "That project is no longer open on mac-mini.");
-  assert.equal((await read("workspace_folder_missing")).title, "That project has no folder on mac-mini, so there is nowhere to start the chat.");
+  assert.equal((await read("unknown_workspace")).title, "That folder is no longer open on mac-mini.");
+  assert.equal((await read("workspace_folder_missing")).title, "That folder isn’t on mac-mini, so there is nowhere to start the chat.");
   assert.equal((await read("no_cli_selected")).message, "Pick one under Agent and model.");
   assert.equal((await read("cli_not_conversational")).title, "That agent can’t run as a chat on mac-mini.");
   // Nothing was started; New reads the code to offer starting without a worktree.

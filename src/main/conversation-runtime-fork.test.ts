@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
-import { ConversationRuntime } from './conversation-runtime'
+import { ConversationRuntime, type ConversationRuntimeOptions } from './conversation-runtime'
 import { ToolDetailStore } from './conversation-tool-details'
 import { workspaceStorePath } from './workspace-store'
 import type {
@@ -133,7 +133,12 @@ function forkingProvider(
   return adapter
 }
 
-async function setup(options: Parameters<typeof forkingProvider>[1] & { transcript?: object[] } = {}) {
+async function setup(
+  options: Parameters<typeof forkingProvider>[1] & {
+    transcript?: object[]
+    chatForked?: ConversationRuntimeOptions['chatForked']
+  } = {},
+) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-fork-'))
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], forks: [], messages: [] }
@@ -149,6 +154,7 @@ async function setup(options: Parameters<typeof forkingProvider>[1] & { transcri
       database: testChatDatabase(),
       adapters: [forkingProvider(record, options)],
       getProviderById: () => undefined,
+      ...(options.chatForked ? { chatForked: options.chatForked } : {}),
       secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
     })
     runtimes.add(runtime)
@@ -182,6 +188,23 @@ async function setup(options: Parameters<typeof forkingProvider>[1] & { transcri
   }
   return { chat, key, forkKey, record, start, send, events, userMessage, texts, restart }
 }
+
+test('a fork is given what its chat had by its last kept event, and its links name it', async () => {
+  const forked: unknown[] = []
+  const t = await setup({ chatForked: async (...args) => void forked.push(args) })
+  t.chat.sessionId = await t.start()
+  const { workspaceId, agentId } = t.key
+  const link = (agent: string) => `builddog://artifact/env/${workspaceId}/${agent}/plan`
+  await t.send(link(agentId))
+  await t.send('two')
+  const one = await t.userMessage(link(agentId))
+  assert.ok(
+    (await t.chat.runtime.forkAtTurn({ key: t.key, newAgentId: 'fork', side: 'assistant', turnId: one.turnId })).ok,
+  )
+  const until = (await t.events(t.key)).filter((event) => event.payload?.turnId === one.turnId).at(-1)!.createdAt
+  assert.deepEqual(forked, [[{ workspaceId, agentId }, { workspaceId, agentId: 'fork' }, until]])
+  assert.deepEqual(await t.texts(), [link('fork')])
+})
 
 test('a fork at a reply holds that turn and its first start branches the session at the turn’s end', async () => {
   const t = await setup()

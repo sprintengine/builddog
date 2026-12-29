@@ -558,6 +558,7 @@ export function AppNavigator() {
         {({ navigation, route }) => (
           <ChatLinkScreen
             key={JSON.stringify([route.params.environment ?? null, route.params.workspaceId, route.params.agent ?? null])}
+            under={route.params.under}
             link={{
               kind: "chat",
               environmentId: route.params.environment ?? null,

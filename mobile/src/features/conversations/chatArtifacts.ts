@@ -136,6 +136,25 @@ export function shownVersion(
 }
 
 /**
+ * The version that the full view starts on. The newest is not picked by its
+ * number: whoever opened it wants the next one too, as the agent saves it.
+ */
+export const pickedAtOpen = (
+  artifact: Pick<StudioArtifact, "versions"> | undefined,
+  version: number | null | undefined,
+): number | null => (version == null || version === artifact?.versions[0]?.version ? null : version);
+
+/** How long a press that goes to the owning chat waits for its server to say which chat that is. */
+const OWNER_WAIT_MS = 4_000;
+
+/** The owner that is being looked for, or null when it is not found, or not soon. */
+export const ownerInTime = (
+  looking: Promise<ArtifactOwner | null> | null,
+  ms = OWNER_WAIT_MS,
+): Promise<ArtifactOwner | null> =>
+  Promise.race([looking?.catch(() => null) ?? null, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+
+/**
  * A comment on a place in one version, as the desktop's comment on it is
  * written: named "<title>, version N", and told from another version's by the
  * artifact and the version, never by its content (the desktop's

@@ -9,6 +9,8 @@ const {
   findArtifactOwner,
   knownArtifacts,
   onKnownArtifacts,
+  ownerInTime,
+  pickedAtOpen,
   shownVersion,
 } = require(`${build}/features/conversations/chatArtifacts.js`);
 const { createArtifactsApi } = require(`${build}/api/artifacts.js`);
@@ -175,6 +177,22 @@ test("the newest version is on screen until another is picked, and Before is the
   assert.deepEqual(shownVersion(PAGE, 1), { version: 1, before: null });
   // One that was let go of since the card was drawn.
   assert.deepEqual(shownVersion(PAGE, 9), { version: 3, before: 2 });
+});
+
+test("the newest version's card goes on to the next one as it is saved, and an older one's stays", () => {
+  assert.equal(pickedAtOpen(PAGE, 3), null);
+  assert.equal(pickedAtOpen(PAGE, 2), 2);
+  assert.equal(pickedAtOpen(PAGE, undefined), null);
+  // Its server has not said what is newest.
+  assert.equal(pickedAtOpen(undefined, 2), 2);
+});
+
+test("a press that goes to the owning chat waits for it to be found, and not for ever", async () => {
+  const owner = { thread: { agentId: "agent" } };
+  assert.equal(await ownerInTime(new Promise((resolve) => setTimeout(() => resolve(owner), 5)), 1_000), owner);
+  assert.equal(await ownerInTime(new Promise(() => undefined), 5), null);
+  assert.equal(await ownerInTime(Promise.reject(new Error("away")), 1_000), null);
+  assert.equal(await ownerInTime(null), null);
 });
 
 test("a comment is named by the artifact and its version, as the desktop's is, and two versions are two drawings", () => {

@@ -446,8 +446,8 @@ export type SecretAsksFollower = {
 /** Who hears what a chat's agent saved under a name. */
 export type ArtifactsFollower = {
   onArtifacts(artifacts: readonly StudioArtifact[]): void
-  /** There is nothing more to hear: the subscription ended, or that Studio keeps none. */
-  onEnd(): void
+  /** There is nothing more to hear: that Studio refused, or keeps none. `away` where it could not be asked. */
+  onEnd(away: boolean): void
 }
 export type ArtifactRead = { ok: true; read: StudioArtifactContent } | { ok: false; message: string }
 

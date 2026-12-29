@@ -135,6 +135,11 @@ test('a project is kept in a folder of its own, which a second one of its name d
     ids,
   )
   assert.deepEqual(open().list(), projects.list())
+  // On a server that kept none yet too: a client lists several servers' projects together.
+  const elsewhere = await setUp().projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.ok(elsewhere.ok)
+  const { createdAt, sortOrder } = elsewhere.result.project
+  assert.equal(sortOrder, -createdAt)
 })
 
 test('a change leaves the folder and what a newer build wrote there, and names the chat with the project', async () => {

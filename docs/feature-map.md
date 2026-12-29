@@ -36,20 +36,28 @@ In the window: every machine's projects joined (`src/renderer/src/studio/project
 (`src/renderer/src/components/projects/ProjectMaker.tsx`, `src/renderer/src/components/projects/ProjectRepository.tsx`),
 and an empty project (`src/renderer/src/components/projects/ProjectStart.tsx`,
 `src/renderer/src/components/projects/projectStart.ts`), both on the global surface
-`src/renderer/src/components/projects/ProjectsPage.tsx`. The palette finds them by name
+`src/renderer/src/components/projects/ProjectsPage.tsx`. Which project that page is on is
+`src/renderer/src/components/projects/projectsPlace.ts`; Back and Forward keep each one as a place of its own
+(`src/renderer/src/components/workspace/windowNavigationHistory.ts`) and pass over one that was deleted. The page saves
+only what was changed on it (`changedProjectChoices` in `src/shared/project-state.ts`), so it undoes nothing that
+another device saved meanwhile. A project's chat keeps the project's name, is not settled, starred or snoozed, and does
+not move to another machine (`ofProject` in `src/server/chat-transfer/chat-transfer-domain.ts`). The palette finds
+projects by name
 (`src/renderer/src/components/ui/CommandPalette.tsx`). The setting `sidebarShows` (projects, chats or both) is in the
 sidebar's list menu (`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx`) and in Settings ▸
 Sidebar. On the phone: `mobile/src/api/projects.ts`, read with the chats in
 `mobile/src/features/conversations/ChatsContext.tsx`, and `mobile/src/features/projects/` (`ProjectsSection.tsx`,
 `ProjectMakerScreen.tsx`, `ProjectStartScreen.tsx`).
-A folder of code that a chat works in is called a folder in every word that a person reads. The code still calls that
-one a project in places (`project-icon.ts`, `project-hue.ts`, `folderGroups.ts`, `NewProjectStep.tsx`), and it has
+A folder of code that a chat works in is called a folder where a person picks, opens, groups or names one, and a
+repository where its worktrees are meant. The code still calls that one a project in places (`project-icon.ts`, `project-hue.ts`, `folderGroups.ts`, `NewProjectStep.tsx`), and it has
 nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/server/studio-server.projects.test.ts`,
 `src/server/rpc/studio-projects.test.ts`, `packages/studio-protocol/test/projects.test.ts`,
 `src/renderer/src/components/projects/projectsModel.test.ts`,
 `src/renderer/src/components/projects/projectStart.test.ts`,
 `src/renderer/src/components/projects/ProjectsSection.test.tsx`,
-`src/renderer/src/components/projects/ProjectMaker.test.tsx`, `mobile/src/api/projects.regression.test.js`,
+`src/renderer/src/components/projects/ProjectMaker.test.tsx`,
+`src/renderer/src/components/projects/ProjectsPage.test.tsx`,
+`src/renderer/src/components/projects/projectsPlace.test.ts`, `src/shared/project-state.test.ts`, `mobile/src/api/projects.regression.test.js`,
 `mobile/src/features/projects/phoneProjects.regression.test.js`,
 `mobile/src/features/conversations/chatsContext.regression.test.js`.
 
@@ -129,9 +137,8 @@ Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx` (what `@` and `#` find beside files: `composerReferences.ts` there,
-`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`; a link to a chat is drawn by
-`src/renderer/src/components/panels/agentChat/ChatLinkText.tsx` and
-`mobile/src/features/conversations/ChatLinkText.tsx`); the slash commands in `src/main/conversation-commands/`.
+`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`; a quote and a
+reference to a chat are chips in the draft, `composerChips.ts`); the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
@@ -1893,9 +1900,27 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`.
 
+**Links to a chat, a sub-agent or an artifact** (the mark before the words, the preview while the pointer rests on one,
+and what a press opens): the grammar, in `packages/studio-protocol/src/chat-link.ts`; the links that the tools answer
+with, in `src/main/automation/subagent-tools.ts`, `src/main/automation/conversation-tools.ts`,
+`src/main/automation/conversation-chat-tools.ts`, `src/server/core/machine-tools.ts` and
+`src/server/workspaces/workspace-tools.ts`; what the agent is told, in `src/main/providers/visuals-guidance.ts`; what a
+preview says of a chat, in `src/server/core/chat-glance.ts`; the window, in
+`src/renderer/src/components/panels/agentChat/ChatLinkText.tsx`,
+`src/renderer/src/components/panels/agentChat/LinkPreview.tsx` and
+`src/renderer/src/components/panels/agentChat/chatGlances.ts`, with where a sub-agent opens in `openLinkedSubagent`
+(`src/renderer/src/components/panels/agentChat/subagentViewStack.ts`); the phone, in
+`mobile/src/features/conversations/ChatLinkText.tsx`, `mobile/src/features/conversations/linkedChats.ts`,
+`mobile/src/features/conversations/chatGlance.ts` and `mobile/src/features/conversations/ChatLinkScreen.tsx`. Wire:
+`conversation.glance`. Doc: `docs/conversations.md` ("Links to a chat, a sub-agent or an artifact"). Tests:
+`packages/studio-protocol/test/chat-link.test.ts`, `src/server/core/chat-glance.test.ts`,
+`src/renderer/src/components/panels/agentChat/LinkPreview.test.tsx`,
+`mobile/src/features/conversations/chatGlance.regression.test.js`.
+
 **Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
 with its versions, Before and Comment, and the chat that owns it beside it): the tools and what is kept, in
-`src/server/artifacts/artifact-tools.ts` and `src/server/artifacts/artifacts.ts`; the wire, in
+`src/server/artifacts/artifact-tools.ts`, `src/server/artifacts/artifacts.ts` and, for forks and moved chats,
+`src/server/artifacts/artifact-links.ts`; the wire, in
 `packages/studio-protocol/src/artifacts.ts` and `packages/studio-protocol/src/chat-link.ts`; the window, in
 `src/renderer/src/components/panels/agentChat/artifacts/` and
 `src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.tsx`; what the agent is told, in
@@ -2297,7 +2322,7 @@ match and the layer that lights the rows are in `src/renderer/src/components/set
 row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
 settings: how it groups the chats, the row presets and builder (`ChatRowBuilder.tsx`), the Working section, showing
-the sidebar at the edge and quiet project icons. The pages come in five groups that space alone separates: General,
+the sidebar at the edge and gray folder icons. The pages come in five groups that space alone separates: General,
 Appearance, Sidebar, Chats and Shortcuts; Agents, Dog bots, Browser and Worktrees; Git and issues, Knowledge and
 Extensions; Machines and Remote access; and Advanced. Chats ends with the settled chats
 (`src/renderer/src/components/settings/SettledChatsSettingsTab.tsx`), Git and issues holds the commit message style

@@ -13,7 +13,7 @@ import type { ConversationQuestion } from "../../../packages/conversation-timeli
 import { writeProjectThreadTask } from "../../../src/shared/project-thread";
 import { quoteToken } from "../../../src/shared/chat-quotes";
 import { holdsEveryWord } from "../../../src/shared/text-search";
-import { ARTIFACTS_CHAT, fakeArtifactsApi, VERIFY_ENVIRONMENT } from "./fakeArtifacts";
+import { ARTIFACTS_CHAT, ARTIFACTS_SUBAGENT, fakeArtifactsApi, VERIFY_ENVIRONMENT } from "./fakeArtifacts";
 import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 
 // The conversation the screenshot harness opens. EXPO_PUBLIC_VERIFY_CONVERSATION
@@ -1159,6 +1159,8 @@ function artifactsTurns(): ConversationEvent[] {
   ];
 }
 
+const CHECKOUT_CHAT = `builddog://chat/${VERIFY_ENVIRONMENT}/${ARTIFACTS_CHAT.workspaceId}`;
+
 function artifactLinkTurns(): ConversationEvent[] {
   const said = (type: string, payload: Record<string, unknown>, agoMs: number) =>
     event(type, { turnId: "artifact-link", ...payload }, agoMs, verifyArtifactLinkConversation);
@@ -1166,7 +1168,7 @@ function artifactLinkTurns(): ConversationEvent[] {
   return [
     said("user_message", { text: "Make the settings page match the new checkout." }, 6 * day + 5 * minutes),
     said("turn_started", {}, 6 * day + 5 * minutes),
-    said("content_delta", { text: `I took the fields from [the checkout](${artifactHref("checkout")}).` }, 6 * day + 4 * minutes),
+    said("content_delta", { text: `I took the fields from [the checkout](${artifactHref("checkout")}). The rest is in [its chat](${CHECKOUT_CHAT}), and [Check the tax](${CHECKOUT_CHAT}?agent=${ARTIFACTS_SUBAGENT.agentId}&under=${ARTIFACTS_CHAT.agentId}) is on the tax.` }, 6 * day + 4 * minutes),
     said("turn_completed", { durationMs: 60_000 }, 6 * day),
   ];
 }
@@ -1790,6 +1792,21 @@ export const fakeConversationsApi: ConversationApi = {
     },
   },
   artifacts: fakeArtifactsApi(fixturePicture),
+  async glance({ workspaceId, agentId }) {
+    const thread = (await this.list()).find((each) => each.workspaceId === workspaceId);
+    if (!thread) return { ok: false, gone: true };
+    return {
+      ok: true,
+      glance: {
+        agentId: agentId ?? thread.agentId,
+        title: agentId && agentId !== thread.agentId ? ARTIFACTS_SUBAGENT.title : thread.title,
+        providerId: agentId && agentId !== thread.agentId ? "codex-agent" : thread.providerId,
+        state: "working",
+        tasks: { completed: 2, total: 4 },
+        activityAt: Date.now(),
+      },
+    };
+  },
   async skills() {
     return {
       ok: true,

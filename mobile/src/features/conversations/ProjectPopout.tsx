@@ -38,7 +38,7 @@ export function ProjectPopout({
   onClose: () => void;
   /** Where New is now. */
   current: { deviceId: string; start: NewChatStart };
-  /** A schedule runs in a project or a folder, so No project is not offered. */
+  /** A schedule runs in a project or a folder, so No folder is not offered. */
   scheduled: boolean;
   onChoose: (choice: ProjectChoice) => void;
 } & ProjectPlaceRoutes) {

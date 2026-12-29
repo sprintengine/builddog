@@ -196,6 +196,7 @@ import {
   environmentChatsNow,
   environmentIdOfRoute,
   heldChatOpenSpec,
+  layerOfAddress,
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
@@ -349,7 +350,7 @@ import {
   useWindowNavigationHistory,
   windowNavLocation,
 } from './windowNavigationHistory'
-import { useBoardLocation } from '../panels/agentChat/subagentViewStack'
+import { openLinkedSubagent, useBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -419,6 +420,9 @@ import {
 import {
   goToProjectsPlace,
   ProjectsOpenersContext,
+  projectsPlaceMovedInPlace,
+  projectsPlaceOfView,
+  projectsPlaceStands,
   useProjectsPlace,
   type ProjectsOpeners,
   type ProjectsPlace,
@@ -1268,6 +1272,7 @@ export default function WorkspaceManager() {
   // sidebar follows the page, so Back restores both.
   // A workflow's board shown in place of the window's chat is a stop of its own.
   const boardView = useBoardLocation(windowActiveWorkspaceId)
+  const projectsPlace = useProjectsPlace()
   const currentNavLocation = useMemo(
     () =>
       windowNavLocation({
@@ -1277,6 +1282,7 @@ export default function WorkspaceManager() {
           publishedView: activeSurfaceView,
           settingsSection,
           extensionsFilter,
+          projectsPlace,
         }),
         newChatOpen: newChatPanelOpen,
         workspaceId: windowActiveWorkspaceId,
@@ -1289,6 +1295,7 @@ export default function WorkspaceManager() {
       activeSurfaceView,
       settingsSection,
       extensionsFilter,
+      projectsPlace,
       newChatPanelOpen,
       windowActiveWorkspaceId,
     ],
@@ -1296,7 +1303,9 @@ export default function WorkspaceManager() {
   // A Settings section reached with the arrow keys moves the Settings entry
   // rather than adding one (settingsSlice.ts, `sectionMovedInPlace`).
   const settingsSectionInPlace = useWorkspaceStore(navMovesInPlace)
-  const stepNavigation = useWindowNavigationHistory(currentNavLocation, { inPlace: settingsSectionInPlace })
+  const stepNavigation = useWindowNavigationHistory(currentNavLocation, {
+    inPlace: settingsSectionInPlace || (activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlaceMovedInPlace()),
+  })
 
   // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
   // registered entry, gated on the owning module's live enablement. An id
@@ -1455,8 +1464,9 @@ export default function WorkspaceManager() {
         openExtensionsPage()
         return
       }
-      // Home goes to the chat from any page, the catalogue included.
-      if (activeGlobalSurface) surfaceTrigger.leave(closeGlobalSurface)
+      // Home goes to the chat from any page, the catalogue included. A project's
+      // page is already Home, so a half-made project stays where it is.
+      if (activeGlobalSurface && activeGlobalSurface !== PROJECTS_SURFACE_ID) surfaceTrigger.leave(closeGlobalSurface)
       if (sidebarHiddenByPerson) setSidebarCollapsed(false)
     },
     [
@@ -1470,12 +1480,15 @@ export default function WorkspaceManager() {
   )
   // Which of the rail's two top glyphs is current. Extensions while the page
   // or the catalogue it browses is up; Home while the chat (or New chat) has
-  // the main area; neither while another page does (Settings, Usage, an
-  // extension that the page opened).
+  // the main area, or a project's own page, which is opened from the sidebar as
+  // a chat is; neither while another page does (Settings, Usage, an extension
+  // that the page opened).
   const railSection: RailSection | null = activeGlobalSurfaceEntry
     ? isExtensionsPageSurface(activeGlobalSurface)
       ? 'extensions'
-      : null
+      : activeGlobalSurface === PROJECTS_SURFACE_ID
+        ? 'home'
+        : null
     : 'home'
 
   // The module surfaces that stand on the app rail (Automations, and only
@@ -3953,6 +3966,8 @@ export default function WorkspaceManager() {
         // window, or a door whose module was disabled.
         const entry = stepNavigation(commandId === 'workspace.history.back' ? -1 : 1, (candidate) => {
           if (candidate.kind === 'surface') {
+            if (candidate.id === PROJECTS_SURFACE_ID)
+              return projectsPlaceStands(projectsPlaceOfView(candidate.view), windowProjects)
             // The door's module must still be enabled and the surface
             // registered — "mirrors the mount" meaning the mount's OWN
             // resolution, not the registry alone: the Extensions page is core
@@ -4246,6 +4261,7 @@ export default function WorkspaceManager() {
       activityByWorkspaceId,
       conversationSessions,
       dialog,
+      windowProjects,
     ],
   )
 
@@ -4791,7 +4807,6 @@ export default function WorkspaceManager() {
     () => ({ openChat: openProjectChat, leave: closeGlobalSurface }),
     [openProjectChat, closeGlobalSurface],
   )
-  const projectsPlace = useProjectsPlace()
   const openProjectKey =
     activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlace && projectsPlace.kind !== 'new'
       ? (windowProjects.find((each) => each.route === projectsPlace.route && each.id === projectsPlace.id)?.key ?? null)
@@ -4866,7 +4881,10 @@ export default function WorkspaceManager() {
       // computer's included, and the ones each has settled: a link opens a
       // settled chat as Settings ▸ Settled chats' Open does.
       const rows = [...environmentChatsNow(state), ...environmentChatsNow(state, true)]
-      void openChatLink(link, {
+      // A sub-agent has no tab: its chat opens on the agent that it works for, and the sub-agent in that chat.
+      const { under, agentId: linkedAgentId } = link
+      const inChat = under?.[0] ? { ...link, agentId: under[0] } : link
+      const opened = openChatLink(inChat, {
         localEnvironmentId: ids?.local ?? null,
         getChat: (chatId) =>
           chatHereOfRows(rows, chatId, {
@@ -4908,6 +4926,11 @@ export default function WorkspaceManager() {
             title: appCopy.workspace.workspaceManager.thatChatIsnTOn,
             description: appCopy.workspace.workspaceManager.itWasClosedHereOr,
           }),
+      })
+      void opened.then((shown) => {
+        if (!shown || !under || !linkedAgentId) return
+        const layerId = layerOfAddress(useWorkspaceStore.getState(), link)
+        if (layerId) openLinkedSubagent(layerId, under, linkedAgentId)
       })
     }
     return () => {

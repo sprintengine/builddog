@@ -347,6 +347,17 @@ test("a tool given a link to an SSH machine's chat drives it there, and a paired
   }
 })
 
+test('reading by a link follows the rule of every chat tool: a chat that another device started is not carried to a paired desktop', async () => {
+  const { desktop, call } = tidy()
+  const device: McpConnectionContext = { metadata: { kind: 'remote-tailnet', deviceId: 'dev-1' } } as never
+  const before = desktop.asked.length
+  for (const name of ['conversation.read', 'conversation.wait', 'conversation.interrupt']) {
+    const refused = await call(name, { chat: 'builddog://chat/env-paired/ws-p' }, device)
+    assert.equal(body(refused).error.code, 'tailnet_local_only', name)
+  }
+  assert.equal(desktop.asked.length, before)
+})
+
 test("an agent's message to a machine's chat carries its ceiling, which that machine holds the chat to", async () => {
   const dataDir = join(scratch, 'data-ceiling')
   const machine = sshMachine()
@@ -565,6 +576,7 @@ test('conversation.create starts a chat on an SSH machine by its environment', a
   })
   assert.equal(started.isError, undefined, JSON.stringify(body(started)))
   assert.equal(body(started).conversation.workspaceId, 'ws-new')
+  assert.equal(body(started).link, 'builddog://chat/env-ssh/ws-new', 'a link to the chat, for the caller to write')
   const create = machine.asked.find((entry) => entry.method === 'conversation.create')
   assert.ok(create)
   assert.equal(create.params.workspaceId, 'ws-deploy')
@@ -673,7 +685,14 @@ test("a chat's own container: found and looked at while it rests, started for a 
     // An agent finds it where it looks for chats, by the address the tools take.
     const listed = await call('workspace.list', {})
     assert.deepEqual(body(listed).containerChats, [
-      { chat, name: 'Deploy fix', place: null, stopped: true, agentIds: ['agent-1'] },
+      {
+        chat,
+        link: 'builddog://chat/env-ssh/ws-deploy',
+        name: 'Deploy fix',
+        place: null,
+        stopped: true,
+        agentIds: ['agent-1'],
+      },
     ])
 
     // Looking at it while it rests starts nothing: it is at rest, and nothing is asked of it.

@@ -22,6 +22,12 @@ import { EXTENSIONS_PAGE_SURFACE_ID } from './extensionsPage'
 import { SCHEDULED_AGENTS_SURFACE_ID } from './scheduled/scheduledAgentsPlace'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { settingsPageView } from '../settings/settingsSections'
+import {
+  goToProjectsPlace,
+  projectsPlaceOfView,
+  projectsPlaceView,
+  type ProjectsPlace,
+} from '../projects/projectsPlace'
 import { restoreBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   EMPTY_WORKSPACE_NAVIGATION_HISTORY,
@@ -71,17 +77,19 @@ export function windowNavLocation(input: WindowNavLocationInput): NavHistoryEntr
  * The view of the open door, as history names it. Settings' view is its
  * section, and the Extensions page's view is its filter. The store holds both
  * (each page writes it back as the person moves), so the location and the page
- * change in one render. Every other door publishes its own view
- * (`surfaceView.ts`).
+ * change in one render. The Projects page's view is the project it is on.
+ * Every other door publishes its own view (`surfaceView.ts`).
  */
 export function navSurfaceView(input: {
   readonly surfaceId: string | null
   readonly publishedView: string | null
   readonly settingsSection: string | null
   readonly extensionsFilter?: string | null
+  readonly projectsPlace?: ProjectsPlace | null
 }): string | null {
   if (input.surfaceId === SETTINGS_SURFACE_ID) return settingsPageView(input.settingsSection)
   if (input.surfaceId === EXTENSIONS_PAGE_SURFACE_ID) return input.extensionsFilter ?? 'all'
+  if (input.surfaceId === PROJECTS_SURFACE_ID) return projectsPlaceView(input.projectsPlace ?? null)
   return input.publishedView
 }
 
@@ -215,6 +223,7 @@ export function showNavLocation(entry: NavHistoryEntry, deps: ShowNavLocationDep
     store.openGlobalSurface(entry.id)
     return
   }
+  if (entry.id === PROJECTS_SURFACE_ID) goToProjectsPlace(projectsPlaceOfView(entry.view))
   const surface = getRendererHost().getGlobalSurface(entry.id)
   const view = entry.view ? surface?.views?.find((candidate) => candidate.id === entry.view) : undefined
   if (view) {

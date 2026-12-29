@@ -10,6 +10,7 @@ import {
 } from "../../../../packages/conversation-timeline/src/projectLook";
 import { STUDIO_PROJECT_NAME_MAX_CHARS } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
+import { changedProjectChoices } from "../../../../src/shared/project-state";
 import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
@@ -77,6 +78,8 @@ export function ProjectMakerScreen({
   const { height } = useWindowDimensions();
   const { projectPlaces, recentWorkspaces, createProject, updateProject } = useChats();
 
+  // What the page opened on, which is what a change is told from.
+  const [opened] = useState(editing);
   const [name, setName] = useState(editing?.name ?? "");
   const [glyph, setGlyph] = useState<string | null>(editing?.glyph ?? null);
   const [hue, setHue] = useState<number | null>(editing?.hue ?? null);
@@ -141,14 +144,14 @@ export function ProjectMakerScreen({
 
   const save = async () => {
     if (saving || !deviceId || !name.trim()) return;
+    const chosen = { name: name.trim(), ...look };
+    const changes = editing && opened ? changedProjectChoices(opened, editing, { ...chosen, repository }) : null;
+    if (editing && changes && Object.keys(changes).length === 0) return setSaved(editing);
     setSaving(true);
-    const choices = {
-      name: name.trim(),
-      ...look,
-      // One repository is shown. Any others that the project has stay.
-      repositories: [...(repository ? [repository] : []), ...(editing?.repositories.slice(1) ?? [])],
-    };
-    const answer = editing ? await updateProject(editing, choices) : await createProject(deviceId, choices);
+    const answer =
+      editing && changes
+        ? await updateProject(editing, changes)
+        : await createProject(deviceId, { ...chosen, repositories: repository ? [repository] : [] });
     setSaving(false);
     if (answer.ok && answer.data) setSaved(answer.data);
     else toast.show({ title: words.couldNotSave, message: answer.message, tone: "error" });
@@ -161,10 +164,10 @@ export function ProjectMakerScreen({
   }, [saved]);
   const dirty =
     !saved &&
-    (name.trim() !== (editing?.name ?? "") ||
-      glyph !== (editing?.glyph ?? null) ||
-      hue !== (editing?.hue ?? null) ||
-      (picked?.folder ?? null) !== (editing?.repositories[0] ?? null));
+    (name.trim() !== (opened?.name ?? "") ||
+      glyph !== (opened?.glyph ?? null) ||
+      hue !== (opened?.hue ?? null) ||
+      (picked?.folder ?? null) !== (opened?.repositories[0] ?? null));
 
   const tile = typing ? 72 : Math.max(88, Math.min(148, height * 0.17));
   return (

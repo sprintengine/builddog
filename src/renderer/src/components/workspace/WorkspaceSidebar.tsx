@@ -2279,6 +2279,17 @@ function WorkspaceSidebar({
     const onPanelCommand = (event: Event) => {
       const detail = (event as CustomEvent<{ id?: string; workspaceId?: string }>).detail
       if (!detail?.workspaceId) return
+      // These put a chat's row away or mark it. A project's chat has none: it
+      // is its project, which stays where it is under its own name.
+      const project = projects.find((each) => each.key === currentProjectKey)
+      if (project && detail.workspaceId === activeWorkspaceId) {
+        showToast({
+          tone: 'neutral',
+          title: appCopy.projects.isAProject(project.name),
+          description: appCopy.projects.projectsStay,
+        })
+        return
+      }
       if (detail.id === 'chat.settle') settleFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.star') starFromCommand(detail.workspaceId)
       else if (detail.id === 'chat.regenerateTitle') regenerateTitleFromCommand(detail.workspaceId)
@@ -2288,7 +2299,16 @@ function WorkspaceSidebar({
     }
     window.addEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onPanelCommand)
-  }, [settleFromCommand, starFromCommand, regenerateTitleFromCommand, markUnreadFromCommand, snoozeFromCommand])
+  }, [
+    settleFromCommand,
+    starFromCommand,
+    regenerateTitleFromCommand,
+    markUnreadFromCommand,
+    snoozeFromCommand,
+    projects,
+    currentProjectKey,
+    activeWorkspaceId,
+  ])
 
   // False where the chat takes no name from here.
   const startRename = (key: string): boolean => {
@@ -2313,7 +2333,8 @@ function WorkspaceSidebar({
     if (event.key !== 'F2') return
     const target = event.target as HTMLElement | null
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
-    if (renaming || !activeWorkspaceId) return
+    // A project is renamed on its own row (`ProjectsSection`), and its chat with it.
+    if (renaming || !activeWorkspaceId || currentProjectKey) return
     const key = workspaceById.has(activeWorkspaceId)
       ? activeWorkspaceId
       : drawnRemote.find((each) => each.layerId === activeWorkspaceId)?.key

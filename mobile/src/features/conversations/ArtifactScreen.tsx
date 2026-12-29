@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { StudioArtifact } from "../../../../packages/studio-protocol/src/public";
@@ -22,6 +22,8 @@ import {
   chatThreadTitle,
   findArtifactOwner,
   knownArtifacts,
+  ownerInTime,
+  pickedAtOpen,
   shownVersion,
   type ArtifactOwner,
   type ArtifactTarget,
@@ -96,11 +98,13 @@ export function ArtifactScreen({
   );
   const [found, setFound] = useState<ArtifactOwner | null>(null);
   const looks = !target.owner && !row;
+  const looking = useRef<Promise<ArtifactOwner | null> | null>(null);
   const under = target.under?.join(",");
   useEffect(() => {
     if (!looks || !api) return;
     let current = true;
-    void findArtifactOwner(api, { workspaceId, agentId, ...(under ? { under: under.split(",") } : {}) })
+    looking.current = findArtifactOwner(api, { workspaceId, agentId, ...(under ? { under: under.split(",") } : {}) });
+    void looking.current
       .then((owner) => {
         if (current) setFound(owner);
       })
@@ -113,9 +117,25 @@ export function ArtifactScreen({
   const thread = row?.thread ?? found?.thread;
   const ownerName = target.owner?.name || row?.workspaceTitle?.trim() || (thread ? chatThreadTitle(thread) : words.chat);
   const ownerCli = target.owner ? target.owner.cli : chatThreadCli(thread);
-  const openOwner = () => onOpenOwner(row ? { thread: row.thread } : found);
+  // A sub-agent's chat opens by what was found of it and by nothing less, so a press before that waits.
+  const opening = useRef(false);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
+  const openOwner = () => {
+    if (row || found || !looks) return onOpenOwner(row ? { thread: row.thread } : found);
+    if (opening.current) return;
+    opening.current = true;
+    void ownerInTime(looking.current).then((owner) => {
+      opening.current = false;
+      if (!gone.current) onOpenOwner(owner);
+    });
+  };
 
-  const [picked, setPicked] = useState<number | null>(target.version ?? null);
+  // Read once: it is what was newest when this was opened that counts.
+  const [picked, setPicked] = useState(() => pickedAtOpen(artifact ?? undefined, target.version));
   const [before, setBefore] = useState(false);
   const [picking, setPicking] = useState(false);
   const [commenting, setCommenting] = useState(false);
