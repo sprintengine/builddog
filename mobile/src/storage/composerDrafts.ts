@@ -19,6 +19,8 @@ const WRITE_AFTER_MS = 300;
 
 let drafts: ComposerDrafts | null = null;
 let loading: Promise<ComposerDrafts> | null = null;
+/** What was saved before the file was read. It is newer than the file, and the file's other chats are kept beside it. */
+const early = new Map<string, string>();
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let backgroundWatch: { remove(): void } | null = null;
 const listeners = new Set<() => void>();
@@ -75,8 +77,10 @@ export function loadComposerDrafts(): Promise<ComposerDrafts> {
     } catch {
       read = {};
     }
-    // A draft typed while the file was being read is newer than the file's.
-    drafts = { ...read, ...(drafts ?? {}) };
+    drafts = read;
+    const typed = [...early];
+    early.clear();
+    for (const [key, text] of typed) saveComposerDraft(key, text);
     tell();
     return drafts;
   })();
@@ -85,14 +89,18 @@ export function loadComposerDrafts(): Promise<ComposerDrafts> {
 
 /** The chat's draft if the drafts have been read; undefined while they have not. */
 export function peekComposerDraft(key: string): string | undefined {
-  return drafts ? (drafts[key]?.text ?? "") : undefined;
+  return drafts ? (drafts[key]?.text ?? "") : early.get(key);
 }
 
 /** Keeps `text` as the chat's draft; an empty box forgets it. */
 export function saveComposerDraft(key: string, text: string) {
-  const current = drafts ?? {};
-  const next = withDraft(current, key, text, Date.now());
-  if (next === current && drafts) return;
+  if (!drafts) {
+    early.set(key, text);
+    void loadComposerDrafts();
+    return;
+  }
+  const next = withDraft(drafts, key, text, Date.now());
+  if (next === drafts) return;
   drafts = next;
   tell();
   backgroundWatch ??= AppState.addEventListener("change", (state) => {

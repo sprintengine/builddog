@@ -179,3 +179,14 @@ test("a pin shows the number that its comment is kept under", async () => {
   screen.tap(10);
   assert.equal(screen.draw().pins[0].n, 2);
 });
+
+test("a draft saved before the drafts are read keeps those of the other chats", async () => {
+  const other = draftKey({ ...chat, agentId: "other" });
+  const { drafts, draft } = app({ [other]: "Half a message" });
+  drafts.saveComposerDraft(draftKey(chat), "Hello");
+  assert.equal(draft(), "Hello");
+  assert.equal(drafts.peekComposerDraft(other), undefined);
+  await drafts.loadComposerDrafts();
+  assert.equal(draft(), "Hello");
+  assert.equal(drafts.peekComposerDraft(other), "Half a message");
+});
