@@ -10,6 +10,8 @@ import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import type { LaunchedAgentLink } from '../agent-launch-notices'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../conversation-launch-service'
 import { runGatewayCall } from '../../server/tools/client-tool-gateway'
+import { createSubagentStarter, type NewSubagent } from '../subagent-start'
+import { readProjectThreadTask } from '../../shared/project-thread'
 import { createSubagentTools, distinctSubagentTitle, type SubagentToolsDeps } from './subagent-tools'
 import { localOnlyGatewayToolReason } from './tailnet/tailnet-scopes'
 
@@ -50,6 +52,9 @@ function harness(
     resumes?: (providerId: string) => boolean
     /** Whether the person is offered a sub-agent's sign-in. */
     signInOffered?: boolean
+    /** The project whose agent the caller is, and what waited for a turn. */
+    project?: { name: string; repositories: string[] }
+    waited?: NewSubagent[]
   } = {},
 ) {
   const agents: Record<string, AgentState> = { [PARENT]: chatRecord() }
@@ -126,6 +131,13 @@ function harness(
       return options.sent ? options.sent(agentId, message) : { ok: true }
     },
     signInOffered: () => options.signInOffered ?? false,
+    ...(options.project
+      ? {
+          projectOf: () => options.project!,
+          personAsked: async () => ['Gift cards are taxed twice, fix that'],
+          linkTo: ({ agentId }) => `builddog://chat/env/${WORKSPACE}?agent=${agentId}`,
+        }
+      : {}),
     providerResumes: (providerId) => options.resumes?.(providerId) ?? true,
     chats: {
       agentsOf: (workspaceId) => (workspaceId === WORKSPACE ? agents : null),
@@ -142,6 +154,23 @@ function harness(
         clock += ms
       },
     },
+  }
+  if (options.waited) {
+    const starter = createSubagentStarter({
+      launch: deps.launch,
+      agentsOf: () => agents,
+      session: (workspaceId, agentId) => deps.chats!.session(workspaceId, agentId),
+      maxRunning: () => 8,
+      subagents: deps.subagents,
+      sendTask: deps.sendTask,
+      linkLaunchedAgent: deps.linkLaunchedAgent,
+      writeAgent: ({ agentId }, change) => {
+        agents[agentId] = { ...agents[agentId], ...change } as AgentState
+        return { ok: true }
+      },
+      now: () => clock,
+    })
+    deps.starter = { ...starter, wait: (one) => (options.waited!.push(one), starter.wait(one)) }
   }
   const tools = createSubagentTools(deps)
   const call = (name: string, args: Record<string, unknown>, context: McpConnectionContext | undefined = caller) =>
@@ -715,4 +744,67 @@ test("worktree: true wins over the parent's own worktree, which a sub-agent shar
   assert.equal(h.requests[0]?.worktreePath, '/wt/parent')
   assert.equal(h.requests[1]?.worktreePath, undefined)
   assert.equal(h.requests[1]?.newWorktree, true)
+})
+
+const storefront = { name: 'Storefront', repositories: ['/w/shop', '/w/api'] }
+
+test("a project's thread is given the person's words, its repository, what it builds on and a worktree", async () => {
+  const h = harness({ project: storefront })
+  const plain = await h.call('subagent.start', { task: 'Fix tax on gift cards\n\nIt is in the cart.' })
+  assert.deepEqual(
+    [body(plain).title, body(plain).link],
+    ['Fix tax on gift cards', `builddog://chat/env/${WORKSPACE}?agent=${body(plain).subagentId}`],
+  )
+  assert.deepEqual(readProjectThreadTask(h.requests[0]!.prompt!), {
+    project: 'Storefront',
+    asked: ['Gift cards are taxed twice, fix that'],
+    repository: '/w/shop',
+    buildsOn: [],
+    task: 'Fix tax on gift cards\n\nIt is in the cart.',
+  })
+  assert.deepEqual([h.requests[0]!.newWorktree, h.requests[0]!.worktreeOf], [true, undefined])
+
+  await h.call('subagent.start', { task: 'x', repository: '/w/api', buildsOn: ['[Plan](builddog://artifact/a)'] })
+  assert.equal(h.requests[1]!.worktreeOf, '/w/api')
+  const second = readProjectThreadTask(h.requests[1]!.prompt!)
+  assert.deepEqual([second?.repository, second?.buildsOn], ['/w/api', ['[Plan](builddog://artifact/a)']])
+
+  await h.call('subagent.start', { task: 'x', readOnly: true, cli: 'codex' })
+  await h.call('subagent.start', { task: 'x', worktree: false })
+  assert.deepEqual(
+    h.requests.slice(2).map((request) => request.newWorktree),
+    [undefined, undefined],
+  )
+  const elsewhere = await h.call('subagent.start', { task: 'x', repository: '/w/other' })
+  assert.equal(code(elsewhere), 'invalid_arguments')
+  assert.equal(code(await harness().call('subagent.start', { task: 'x', repository: '/w/shop' })), 'invalid_arguments')
+})
+
+test("a project's ninth thread waits for its turn, and so does the next task of one that ended", async () => {
+  const waited: NewSubagent[] = []
+  const h = harness({
+    project: storefront,
+    waited,
+    sessions: (agentId) => (h.agents[agentId]?.subagentEnd ? finished(agentId) : undefined),
+  })
+  for (let n = 1; n <= 8; n += 1) await h.call('subagent.start', { task: `Task ${n}` })
+  const ninth = await h.call('subagent.start', { task: 'Task 9' })
+  assert.equal(h.requests.length, 8)
+  assert.equal(body(ninth).status, 'queued')
+  assert.match(String(body(ninth).next), /turn/u)
+  assert.equal(waited[0]?.name, 'Task 9')
+
+  h.agents['agent-child-1'] = { ...h.agents['agent-child-1']!, subagentEnd: { at: 1, status: 'completed' } }
+  await h.call('subagent.start', { task: 'Task 10' })
+  const again = await h.call('subagent.resume', { subagentId: 'agent-child-1', task: 'And refunds' })
+  assert.equal(body(again).status, 'queued', JSON.stringify(again.structuredContent))
+  assert.deepEqual(h.tasks, [])
+  // One that waits already takes no other task.
+  assert.equal(code(await h.call('subagent.resume', { subagentId: 'agent-child-1', task: 'More' })), 'subagent_busy')
+})
+
+test("a project's list of waiting threads has an end", async () => {
+  const h = harness({ project: storefront, waited: [] })
+  for (let n = 1; n <= 58; n += 1) await h.call('subagent.start', { task: `Task ${n}` })
+  assert.equal(code(await h.call('subagent.start', { task: 'One more' })), 'too_many_subagents')
 })

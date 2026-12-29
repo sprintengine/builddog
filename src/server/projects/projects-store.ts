@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
@@ -22,6 +22,7 @@ import { writeFileAtomic } from '../platform/atomic-file'
 
 export const PROJECTS_DIRNAME = 'projects'
 const RECORD_FILE = 'project.json'
+const NOTES_FILE = 'notes.md'
 const MAX_SLUG_CHARS = 48
 export const FIRST_GLYPH = 'folder'
 
@@ -77,6 +78,9 @@ export type ProjectsStore = {
   claim(name: string): Promise<string>
   /** Write a project as it is now. Rejects when it could not be written, and the file stays as it was. */
   write(project: StudioProjectRecord): Promise<void>
+  /** The notes that the project's agent keeps; empty when it has written none. Rejects when they could not be read. */
+  notes(slug: string): Promise<string>
+  writeNotes(slug: string, notes: string): Promise<void>
   /** Delete a project's own folder, and nothing outside it. */
   remove(slug: string): Promise<void>
   settled(): Promise<void>
@@ -159,6 +163,16 @@ export function openProjectsStore(root: string, log: (message: string) => void):
         })
         whole.set(project.slug, stored)
       }),
+    async notes(slug) {
+      try {
+        return await readFile(join(folderOf(slug), NOTES_FILE), 'utf8')
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
+        throw error
+      }
+    },
+    writeNotes: (slug, notes) =>
+      inTurn(() => writeFileAtomic(join(folderOf(slug), NOTES_FILE), notes, { mode: 0o600 })),
     remove: (slug) =>
       inTurn(async () => {
         await rm(folderOf(slug), { recursive: true, force: true })

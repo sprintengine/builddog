@@ -359,6 +359,14 @@ type RuntimeSession = ConversationSessionSummary & {
   // take that message out of what the agent remembers: it is owed again then.
   // Absent when the standing instructions hold it.
   knowledgeTold?: string
+  // Standing instructions that are not the knowledge base's (a project's
+  // agent's), kept for an agent whose session loses them in a compaction.
+  standing?: string
+  // The agent is owed what is kept for it outside the chat (`chatMemoryFor`),
+  // read as its next message goes out: at the session's start, and once a
+  // compaction or a handoff has taken what it knew. `standing` with it, where
+  // the session does not keep its instructions through that.
+  memoryOwed?: { standing?: string }
   workspaceRoot: string
   fileScope: string
   activeTurnId: string | null
@@ -594,6 +602,11 @@ export type ConversationRuntimeOptions = {
   // reads the setting and nothing else. Left out, a chat keeps the one it
   // started with.
   knowledgeBaseKeyFor?: (chat: { workspaceId: string; agentId: string; workspaceRoot: string }) => string | null
+  // What a chat's agent is to be told again when its session starts and after
+  // its conversation was shortened, or null for a chat that keeps nothing: a
+  // project's notes and threads (server/projects/project-agent.ts). It goes
+  // ahead of the next message, and the transcript does not hold it.
+  chatMemoryFor?: (chat: { workspaceId: string; agentId: string }) => Promise<string | null>
   // The sections that installed extensions add to the standing instructions
   // of a chat in a folder (`contributes.agentContext`). They go out on the
   // knowledge base's channel, after its line. This machine's projection unless
@@ -618,6 +631,8 @@ type ChatKnowledge = {
   mcpServer?: ConversationMcpServer
   /** The knowledge base's own line, without what extensions add after it. */
   line?: string
+  /** The standing instructions that are the chat's own (`ChatKnowledgeBase.standing`). */
+  standing?: string
   match?: KnowledgeStepMatch
   notice?: string
 }
@@ -1227,8 +1242,10 @@ export class ConversationRuntime {
   private async chatKnowledge(session: RuntimeSession, adapter: ConversationProviderAdapter): Promise<ChatKnowledge> {
     const knowledge = await this.projectKnowledge(session, adapter)
     const sections = await this.agentContextFor(session.workspaceRoot).catch(() => [] as readonly string[])
-    if (sections.length === 0) return knowledge
-    const instruction = [knowledge.input?.instruction ?? '', ...sections].filter(Boolean).join('\n\n')
+    if (sections.length === 0 && !knowledge.standing) return knowledge
+    const instruction = [knowledge.standing ?? '', knowledge.input?.instruction ?? '', ...sections]
+      .filter(Boolean)
+      .join('\n\n')
     return { ...knowledge, input: { ...knowledge.input, instruction } }
   }
 
@@ -1245,9 +1262,11 @@ export class ConversationRuntime {
         workspaceRoot: session.workspaceRoot,
       })
       .catch(() => null)
-    if (!knowledge?.instruction) return knowledge?.notice ? { notice: knowledge.notice } : {}
+    const standing = knowledge?.standing ? { standing: knowledge.standing } : {}
+    if (!knowledge?.instruction) return { ...standing, ...(knowledge?.notice ? { notice: knowledge.notice } : {}) }
     if (knowledge.mcpServer && !adapter.acceptsMcpServers)
       return {
+        ...standing,
         notice: copy.server.knowledgeBases.serverNotTaken(
           knowledge.mcpServer.name || knowledge.mcpServer.id,
           adapter.displayName ?? session.providerId,
@@ -1260,6 +1279,7 @@ export class ConversationRuntime {
         : undefined
     const server = knowledge.mcpServer
     return {
+      ...standing,
       ...(knowledge.folder || server ? { line: knowledge.instruction } : {}),
       input: { instruction: knowledge.instruction, ...(knowledge.folder ? { folder: knowledge.folder } : {}) },
       ...(mcpServer ? { mcpServer } : {}),
@@ -1300,6 +1320,11 @@ export class ConversationRuntime {
     else delete session.knowledge
     session.knowledgeTold = knowledge.line
     session.knowledgeOwed = knowledge.line ?? (told ? KNOWLEDGE_BASE_REMOVED_INSTRUCTION : undefined)
+    // A project that was renamed or given another repository: the running
+    // child still has the old instructions, so the new ones go with a message.
+    if (knowledge.standing && knowledge.standing !== session.standing)
+      session.memoryOwed = { standing: knowledge.standing }
+    session.standing = knowledge.standing
     await this.sayKnowledgeNotice(session, knowledge.notice)
   }
 
@@ -1463,6 +1488,8 @@ export class ConversationRuntime {
     // set since is taken up at the next message (`followKnowledgeBase`).
     if (knowledge.match) session.knowledge = knowledge.match
     else delete session.knowledge
+    session.standing = knowledge.standing
+    if (this.options.chatMemoryFor) session.memoryOwed = {}
     this.sessions.set(sessionId, session)
 
     // Stateful providers resume their own durable session; the latest cursor
@@ -1911,6 +1938,10 @@ export class ConversationRuntime {
     const turnSkills = opensWithCommand ? [] : [...(session.pendingSkills ?? []), ...(input.skills ?? [])]
     let skills: ResolvedConversationSkills
     let mentions: Awaited<ReturnType<typeof resolveConversationMentions>>
+    // Only a message that opens a turn carries it: a command is read whole by
+    // the CLI, and a running turn has it already.
+    const memoryOwed = opensWithCommand || isSessionBusy(session) ? undefined : session.memoryOwed
+    let memory: string | undefined
     try {
       skills = await this.resolveSkills({
         workspaceRoot: session.workspaceRoot,
@@ -1925,6 +1956,10 @@ export class ConversationRuntime {
         atMentions: session.capabilities?.atMentions === true,
         tools: session.capabilities?.tools === true,
       })
+      if (memoryOwed)
+        memory = [memoryOwed.standing, await this.options.chatMemoryFor?.(session).catch(() => null)]
+          .filter(Boolean)
+          .join('\n\n')
     } catch (error) {
       return {
         ok: false,
@@ -1990,6 +2025,7 @@ export class ConversationRuntime {
       session.stateful && !opensWithCommand ? skills.invocation : undefined,
       session.stateful && !opensWithCommand ? skills.context : undefined,
       knowledgeLine,
+      memory,
       opensWithCommand ? undefined : session.revertedNote,
       agentMessage,
       typed ? referencesForAgent(message) : undefined,
@@ -2137,6 +2173,7 @@ export class ConversationRuntime {
         // for the bubbles, not the bytes.
         // Taken off before the turn, so a compaction within it owes the line again.
         if (knowledgeLine) session.knowledgeOwed = undefined
+        if (memoryOwed) session.memoryOwed = undefined
         const emitted = await this.emitAll(
           session,
           this.turnWithoutFlagOnFailure(
@@ -2162,6 +2199,7 @@ export class ConversationRuntime {
         // Owed until a turn that carried it ends well: one that failed may
         // never have reached the agent.
         if (knowledgeLine && (!emitted.completed || emitted.failed)) session.knowledgeOwed ??= knowledgeLine
+        if (memoryOwed && (!emitted.completed || emitted.failed)) session.memoryOwed ??= memoryOwed
         // The agent reached its service over the way out there is now, however
         // it began the turn.
         if (session.stateful && emitted.completed && !emitted.failed) void this.noteNetworkRoute(session)
@@ -2215,6 +2253,7 @@ export class ConversationRuntime {
         return held?.refused ?? { ok: true, session: this.toSummary(currentSession ?? session) }
       } catch (error) {
         if (knowledgeLine) session.knowledgeOwed ??= knowledgeLine
+        if (memoryOwed) session.memoryOwed ??= memoryOwed
         return this.failTurn(session, error)
       }
     })()
@@ -4036,6 +4075,12 @@ export class ConversationRuntime {
     }
     this.sequences.set(path, stamped.seq!)
     if (stamped.type === 'context_compacted' && session.knowledgeTold) session.knowledgeOwed = session.knowledgeTold
+    if ((stamped.type === 'context_compacted' || stamped.type === 'context_handed_off') && this.options.chatMemoryFor)
+      session.memoryOwed = {
+        ...(session.standing && !this.getAdapterForProviderId(session.providerId)?.resumeTakesInstructions
+          ? { standing: session.standing }
+          : {}),
+      }
     // A call the agent is still writing is only shown: what a call does is
     // read, and what it may change is saved, once it is whole.
     const calls = stamped.type === 'tool_started' && stamped.payload?.drafting !== true

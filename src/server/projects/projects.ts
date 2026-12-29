@@ -16,6 +16,7 @@ import { projectWorkOf } from '../../shared/conversation/activity'
 import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
 import { errorMessage } from '../../shared/errors'
 import type { Workspace } from '../../shared/workspace'
+import { changeProjectNotes, type ProjectNoteChange } from './project-notes'
 import { openProjectsStore } from './projects-store'
 
 // The person's projects, on the server that keeps them: a name, a look and
@@ -69,6 +70,7 @@ export function createProjects(deps: ProjectsDeps) {
   const starting = new Set<string>()
   const deleting = new Set<string>()
   const listeners = new Set<(all: StudioProjects) => void>()
+  let noting: Promise<unknown> = Promise.resolve()
 
   const gone = (): ProjectRefusal<'not_found'> => ({ ok: false, code: 'not_found', message: words.noSuchProject })
 
@@ -262,6 +264,30 @@ export function createProjects(deps: ProjectsDeps) {
       const id = byChat.get(chat.workspaceId)
       if (!id || leadOf(deps.chats.record(chat.workspaceId)) !== chat.agentId) return null
       return projects.get(id) ?? null
+    },
+    /** The project that a thread works for: an agent that the project's own agent started. Null for any other. */
+    ofThread(chat: { workspaceId: string; agentId: string }): StudioProjectRecord | null {
+      const id = byChat.get(chat.workspaceId)
+      const record = id ? deps.chats.record(chat.workspaceId) : null
+      const under = record?.agents[chat.agentId]?.subagentOf?.agentId
+      return under && under === leadOf(record) ? (projects.get(id!) ?? null) : null
+    },
+    /** The notes that a project's agent keeps for itself. */
+    notesOf: async (id: string): Promise<string> => {
+      const project = projects.get(id)
+      return project ? store.notes(project.slug) : ''
+    },
+    /** Change one of the notes. Changes take turns, so that two at once are both kept. */
+    note(id: string, change: ProjectNoteChange): Promise<{ ok: true; notes: string } | { ok: false; message: string }> {
+      const done = noting.then(async () => {
+        const project = projects.get(id)
+        if (!project || deleting.has(id)) return gone()
+        const changed = changeProjectNotes(await store.notes(project.slug), change)
+        if (changed.ok) await store.writeNotes(project.slug, changed.notes)
+        return changed
+      })
+      noting = done.catch(() => undefined)
+      return done
     },
     /** The project that a listed chat is the chat of. */
     idOfChat: (workspaceId: string): string | null => byChat.get(workspaceId) ?? null,

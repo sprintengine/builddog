@@ -37,6 +37,12 @@ import { errorMessage } from '../../shared/errors'
 
 /** What a chat starting now is given: the line its agent is told, where it may read, and the server it runs with. */
 export type ChatKnowledgeBase = {
+  /**
+   * What the chat's agent is told of its own part, ahead of the knowledge
+   * base's line: a project's agent and its threads (projects/project-agent.ts).
+   * No knowledge base has it.
+   */
+  standing?: string
   /** The one line, for the agent's standing instructions; absent when there is nothing to point it at. */
   instruction?: string
   /** A folder the agent may read outside its own: the knowledge folder, or a repository's local copy. */

@@ -751,6 +751,7 @@ export function parseConversationWireHighlight(value: unknown): ConversationWire
 
 /** Where a sub-agent stands, as the desktop's panel says it. */
 export const CONVERSATION_SUBAGENT_STATUSES = [
+  'queued',
   'starting',
   'working',
   'needs_input',

@@ -230,7 +230,7 @@ test('a chat with no knowledge base marks no step', async () => {
 
 // A knowledge base set from inside a chat reaches that chat at its next
 // message: until 2026-12-23 only a session that started afterwards was told.
-async function openChat(options: { resumeTakesInstructions?: boolean } = {}) {
+async function openChat(options: { resumeTakesInstructions?: boolean; memory?: () => string | null } = {}) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-knowledge-'))
   roots.add(workspaceRoot)
   let base: ChatKnowledgeBase | null = null
@@ -278,6 +278,7 @@ async function openChat(options: { resumeTakesInstructions?: boolean } = {}) {
     secretStore: { getStatus: async () => ({ ok: false, message: 'unused' }) },
     knowledgeBaseFor: async () => (resolved.push('asked'), base),
     knowledgeBaseKeyFor: () => (base ? JSON.stringify(base) : null),
+    ...(options.memory ? { chatMemoryFor: async () => options.memory!() } : {}),
     agentContextFor: async () => [],
   })
   runtimes.add(runtime)
@@ -391,4 +392,56 @@ test("a dog bot's own instructions are no knowledge base: one set for its folder
   await chat.send('two')
   await chat.send('three')
   expect(chat.sent).toEqual(['one', 'two', 'three'])
+})
+
+test('what is kept for a chat goes with its first message, and again once the chat was shortened', async () => {
+  let kept: string | null = null
+  const chat = await openChat({ memory: () => kept })
+  // Nothing is kept yet, so nothing is said.
+  await chat.send('one')
+  kept = 'Notes: use Stripe'
+  await chat.send('two')
+  await chat.send('/clear')
+  await chat.send('three')
+  await chat.send('four')
+  await chat.reopen()
+  kept = 'Notes: use Adyen'
+  chat.failNext()
+  await chat.send('five')
+  await chat.send('six')
+  expect(chat.sent).toEqual([
+    'one',
+    'two',
+    '/clear',
+    'Notes: use Stripe\n\nthree',
+    'four',
+    'Notes: use Adyen\n\nfive',
+    'Notes: use Adyen\n\nsix',
+  ])
+  const said = chat.events.filter((next) => next.type === 'user_message').map((next) => next.payload?.text)
+  expect(said).toEqual(['one', 'two', '/clear', 'three', 'four', 'five', 'six'])
+})
+
+test('a chat’s own standing instructions go ahead of the knowledge base, and are said again where a session loses them', async () => {
+  const told = await start({ standing: 'You are the agent of Storefront.', ...NOTES })
+  expect(told.starts[0]?.knowledgeBase).toEqual({
+    instruction: `You are the agent of Storefront.\n\n${NOTES.instruction}`,
+    folder: NOTES.folder,
+  })
+  const alone = await start({ standing: 'You are the agent of Storefront.' })
+  expect(alone.starts[0]?.knowledgeBase).toEqual({ instruction: 'You are the agent of Storefront.' })
+
+  for (const resumeTakesInstructions of [false, true]) {
+    const chat = await openChat({ resumeTakesInstructions, memory: () => null })
+    chat.set({ standing: 'You are the agent of Storefront.' })
+    await chat.send('one')
+    await chat.send('/clear')
+    await chat.send('two')
+    // Told as they changed under a running agent, and after a compaction only where the session lost them.
+    expect(chat.sent).toEqual([
+      'You are the agent of Storefront.\n\none',
+      '/clear',
+      resumeTakesInstructions ? 'two' : 'You are the agent of Storefront.\n\ntwo',
+    ])
+  }
 })

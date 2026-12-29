@@ -75,6 +75,25 @@ export type AgentStarter =
   | { kind: 'agent'; ceiling: CliPermissionPreset | null }
   | { kind: 'nobody' }
 
+/** All that a sub-agent that waits for its turn is started with. */
+export type QueuedSubagentStart = {
+  cli: string
+  prompt: string
+  cliModel?: string
+  effort?: string
+  /** A worktree of its own, named after its title. */
+  worktree?: boolean
+  /** Without a repository to cut a worktree of, it works in the folder itself. */
+  worktreeOptional?: boolean
+  /** The folder that it works in, when that is not its chat's. */
+  folder?: string
+  permissionPreset?: CliPermissionPreset
+  limit?: CliPermissionPreset
+  mode?: 'ask'
+  readOnly?: boolean
+  startedBy: AgentStarter
+}
+
 export type AgentState = {
   id: AgentId
   name: string
@@ -143,6 +162,14 @@ export type AgentState = {
    * ever given its first task.
    */
   subagentRound?: { n: number; startedAt: number; task?: string }
+  /**
+   * A sub-agent of a project's chat that waits for its turn, because as many
+   * as may run at once are running (`main/subagent-queue.ts`). `start` is what
+   * it is started with then, and `resume` the next task of one that has
+   * already run. Kept here so that it is listed while it waits, and still
+   * waits after a restart.
+   */
+  subagentQueued?: { at: number } & ({ start: QueuedSubagentStart } | { resume: string })
   /** Selected context skills apply to every turn until explicitly removed. */
   conversationSkills?: string[]
   cliSessionId?: string

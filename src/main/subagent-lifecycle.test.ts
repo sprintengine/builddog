@@ -40,7 +40,8 @@ function harness(
     agentsOf: (workspaceId) => (workspaceId === WORKSPACE ? agents : null),
     workspaceIds: () => [WORKSPACE],
     writeEnd: ({ agentId }, end) => {
-      agents[agentId] = { ...agents[agentId]!, subagentEnd: end }
+      const { subagentQueued: _waited, ...rest } = agents[agentId]!
+      agents[agentId] = { ...rest, subagentEnd: end } as AgentState
     },
     writeRound: ({ agentId }, round) => {
       const { subagentEnd: _ended, ...rest } = agents[agentId]!
@@ -137,6 +138,48 @@ test('interrupting the parent stops its running sub-agents, and leaves finished 
   assert.equal(h.agents['agent-done']?.subagentEnd?.status, 'completed')
   assert.equal(h.agents['agent-other']?.subagentEnd, undefined)
   assert.deepEqual(h.calls, ['interrupt conv-agent-child', 'rest conv-agent-child'])
+})
+
+test("a project's threads outlast a stop of its agent, and go with it when it is deleted", async () => {
+  const h = harness(undefined, { outlastsParent: ({ agentId }) => agentId === parent.agentId })
+  h.lifecycle.onConversationEvent(event('turn_failed', parent, { reason: 'interrupted' }))
+  h.lifecycle.onConversationEvent(event('session_closed', parent, { reason: 'user' }))
+  await tick()
+  assert.equal(h.agents[child.agentId]?.subagentEnd, undefined)
+  assert.equal(h.calls.length, 0)
+  delete h.agents[parent.agentId]
+  h.lifecycle.onAgentsChanged(WORKSPACE)
+  await tick()
+  assert.ok(h.calls.includes('delete agent-child'))
+})
+
+test('one that waits for its turn is not ended by a restart, and a stop takes it out of the line', async () => {
+  const start = { cli: 'codex', prompt: 'x', startedBy: { kind: 'nobody' as const } }
+  const h = harness(
+    {
+      [parent.agentId]: chat(),
+      [child.agentId]: chat({
+        subagentOf: { agentId: parent.agentId, startedAt: 1 },
+        subagentQueued: { at: 1, start },
+      }),
+      'agent-again': chat({
+        subagentOf: { agentId: parent.agentId, startedAt: 1 },
+        subagentEnd: { at: 2, status: 'completed' },
+        subagentQueued: { at: 3, resume: 'More' },
+      }),
+    },
+    { session: () => undefined },
+  )
+  h.lifecycle.reconcile()
+  assert.equal(h.agents[child.agentId]?.subagentEnd, undefined)
+  await h.lifecycle.stop(child)
+  await h.lifecycle.stop({ ...child, agentId: 'agent-again' })
+  assert.equal(h.agents[child.agentId]?.subagentEnd?.status, 'stopped')
+  assert.deepEqual(h.agents['agent-again']?.subagentEnd, { at: 2, status: 'completed' })
+  assert.deepEqual(
+    Object.values(h.agents).map((agent) => agent.subagentQueued),
+    [undefined, undefined, undefined],
+  )
 })
 
 test('a parent that goes on in a new session leaves the background work of an ended sub-agent running', async () => {
@@ -351,7 +394,8 @@ test("with the runtime: a mock sub-agent's turn ends it, leaves it at rest, and 
     agentsOf: () => agents,
     workspaceIds: () => [WORKSPACE],
     writeEnd: ({ agentId }, end) => {
-      agents[agentId] = { ...agents[agentId]!, subagentEnd: end }
+      const { subagentQueued: _waited, ...rest } = agents[agentId]!
+      agents[agentId] = { ...rest, subagentEnd: end } as AgentState
     },
     writeRound: () => undefined,
     removeAgent: () => undefined,

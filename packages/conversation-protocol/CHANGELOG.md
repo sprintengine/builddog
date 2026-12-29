@@ -12,6 +12,10 @@
 
 ### Added
 
+- **A sub-agent that is `queued`.** One more value of a sub-agent's `status`: its
+  chat is a project's, as many as may run at once are running, and it starts by
+  itself when its turn comes. Its chat has no session yet, or takes its next task
+  only then.
 - **`trimMessageText`.** A message without the blank lines around it, and with the
   indentation of its first line where more lines follow, so that pasted code keeps
   its shape. The desktop and the phone trim every message with it.

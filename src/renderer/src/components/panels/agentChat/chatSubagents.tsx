@@ -138,6 +138,13 @@ export function SubagentStatusWords({ subagent }: { subagent: StudioSubagent }):
         {copy.panels.agentChat.chatSubagents.waitingOnYou}
       </span>
     )
+  if (status === 'queued')
+    return (
+      <span>
+        {lead}
+        {copy.panels.agentChat.chatSubagents.waitsForItsTurn}
+      </span>
+    )
   if (!subagentEnded(status)) {
     // A task that ended and is working again has no clock of its task's to
     // count; its follow-up has one where its session here says so.

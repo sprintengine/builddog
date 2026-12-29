@@ -116,6 +116,8 @@ function harness(
     }) => Promise<{ text: string; truncated: boolean } | null>
     readChild?: AgentLaunchNoticesDeps['readChild']
     awaitsPerson?: AgentLaunchNoticesDeps['awaitsPerson']
+    /** What happens in the turn that a chat's notice starts: its send settles after it. */
+    duringTurn?: () => Promise<void>
   } = {},
 ) {
   let clock = 10_000
@@ -144,6 +146,7 @@ function harness(
         if (target?.status !== 'ready' && target?.status !== 'failed')
           return { ok: false, code: 'busy', message: 'Conversation turn is already in progress.' }
         turns.push({ sessionId, message, origin })
+        await options.duringTurn?.()
         return { ok: true }
       },
     },
@@ -465,6 +468,35 @@ test('a chat parent is sent the notice when its turn lets go, however late, what
     'the chat records it as Studio’s, with each agent’s news beside the words',
   )
   assert.equal(h.notices.pendingCount(parent), 0)
+})
+
+test('news that arrives in the turn of the last notice goes as that turn ends', async () => {
+  const lead = chat()
+  const h = harness({
+    terminals: ['one', 'two'].map((id) => terminal({ sessionId: `session-${id}`, agentId: `agent-${id}` })),
+    chats: [lead],
+    duringTurn: async () => {
+      if (h.turns.length > 1) return
+      lead.status = 'active'
+      ended('two')
+      lead.status = 'ready'
+      // The chat lets go before the send that began its turn has settled.
+      h.notices.onChatIdle(lead)
+    },
+  })
+  const ended = (id: string) =>
+    h.notices.onAgentPhase(
+      phaseEvent({ agentId: `agent-${id}`, executionId: `session-${id}`, phase: 'idle', turnEnd: true }),
+    )
+  for (const id of ['one', 'two'])
+    h.notices.link({
+      parent: { workspaceId: 'ws-1', agentId: 'chat-agent' },
+      child: { ...SCOUT, agentId: `agent-${id}`, sessionId: `session-${id}`, name: id },
+    })
+  ended('one')
+  await settle()
+  assert.equal(h.turns.length, 2)
+  assert.match(h.turns[1]!.message, /two/u)
 })
 
 test('a chat parent that moves to another agent is told once that one has a session', async () => {

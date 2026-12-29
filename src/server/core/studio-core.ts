@@ -220,6 +220,9 @@ import { createMcpServerForm } from '../mcp-servers/mcp-server-form'
 import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from '../mcp-servers/mcp-server-values'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createArtifacts } from '../artifacts/artifacts'
+import { artifactLinkFor, chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
+import { subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
+import { createProjectAgent, type ProjectAgent } from '../projects/project-agent'
 import { createProjects } from '../projects/projects'
 import { PROJECTS_DIRNAME } from '../projects/projects-store'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
@@ -811,6 +814,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     const hidden = cli ? agentLaunchSettings.get().cliRuntimes[cli]?.removedModels : undefined
     return discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId, hidden)
   }
+  // What a project's agent is told and remembers (project-agent.ts). The
+  // projects are read below, before any chat starts.
+  let projectAgent: Pick<ProjectAgent, 'instructionFor' | 'memoryFor' | 'leads'> = {
+    instructionFor: () => null,
+    memoryFor: async () => null,
+    leads: () => false,
+  }
   const conversationRuntime = new ConversationRuntime({
     database,
     secretMask,
@@ -886,12 +896,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     knowledgeBaseFor: async (chat) => {
       // A long-lived agent's chat is given its prompt and notes where a
       // project's chat is given its knowledge base, which every chat runtime
-      // takes as standing instructions. (What a project's one chat is to be told
-      // of its project belongs here too: `projects.ofChat(chat)` says whose it is.)
+      // takes as standing instructions. So are the agent of a project and its
+      // threads, beside the knowledge base of the folder that they work in.
       const instruction = await residentsComputer?.instructionFor(chat)
-      return instruction ? { instruction } : knowledgeBases.forChat(chat)
+      if (instruction) return { instruction }
+      const standing = projectAgent.instructionFor(chat)
+      const base = await knowledgeBases.forChat(chat)
+      return standing ? { ...base, standing } : base
     },
-    knowledgeBaseKeyFor: (chat) => knowledgeBases.keyForChat(chat),
+    knowledgeBaseKeyFor: (chat) => {
+      const standing = projectAgent.instructionFor(chat)
+      const base = knowledgeBases.keyForChat(chat)
+      return standing ? `${standing}\0${base ?? ''}` : base
+    },
+    chatMemoryFor: (chat) => projectAgent.memoryFor(chat),
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather
@@ -922,6 +940,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       })
   // What only the runtime's owner does with it: the idle threshold, and the
   // flush and shutdown at the end. Everything else goes through the backend.
+  // Set before any chat is stopped: a session that closes for a stop frees no
+  // place for a sub-agent that waits for one.
+  let shuttingDown = false
   const conversationOwner = {
     setIdleThresholdMs: (value: unknown) => conversationRuntime.setIdleThresholdMs(value),
     flushTranscripts: () => conversationRuntime.flushTranscripts(),
@@ -929,6 +950,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // beside this process's, once it has ended what this desktop's WSL
     // terminals left there (ending `wsl.exe` does not reach Linux processes).
     shutdown: async () => {
+      shuttingDown = true
       await Promise.all([
         (wslTerminalSessions?.endAll(2_000) ?? Promise.resolve())
           .then(() => wslServers?.manager.shutdown({ budgetMs: 8_000 }))
@@ -958,13 +980,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
     workspaceIds: () => workspaceRegistry.getRecords().map((record) => record.id),
     writeEnd: ({ workspaceId, agentId }, subagentEnd) => {
-      workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { subagentEnd }, 'system')
+      workspaceSyncService.updateWorkspaceAgent(
+        workspaceId,
+        agentId,
+        { subagentEnd, subagentQueued: undefined },
+        'system',
+      )
     },
     writeRound: ({ workspaceId, agentId }, subagentRound) => {
       workspaceSyncService.updateWorkspaceAgent(
         workspaceId,
         agentId,
-        { subagentEnd: undefined, subagentRound },
+        { subagentEnd: undefined, subagentQueued: undefined, subagentRound },
         'system',
       )
     },
@@ -973,6 +1000,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     session: (chat) => newestSessionOf(conversations, chat),
     awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
+    outlastsParent: (parent) => projectAgent.leads(parent),
     interrupt: (sessionId) => conversations.interrupt({ sessionId }),
     rest: (sessionId) => conversations.suspendSession({ sessionId }),
     readEvents: async (chat, turns) => {
@@ -2209,6 +2237,33 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         },
         log: log('Projects', { level: 'warning' }),
       })
+  const projectsAgent = projects
+    ? createProjectAgent({
+        projects,
+        agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+        statusOf: (chat) =>
+          subagentLiveStatusOf(
+            workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
+            newestSessionOf(conversations, chat),
+          ),
+        pullRequestsOf: (chat) => pullRequests.record.forConversation(chat),
+        artifactsOf: (chat) => artifacts.list(chat),
+        threadLink: ({ workspaceId, agentId }) => {
+          return chatLinkFor({ environmentId: ownEnvironmentId, chatId: workspaceId }, agentId)
+        },
+        artifactLink: ({ workspaceId, agentId }, artifactId) => {
+          const over = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.subagentOf?.agentId
+          return artifactLinkFor({
+            environmentId: ownEnvironmentId,
+            chatId: workspaceId,
+            agentId,
+            artifactId,
+            under: over ? [over] : [],
+          })
+        },
+      })
+    : null
+  if (projectsAgent) projectAgent = projectsAgent
   const stopFollowingProjectChats = projects
     ? [
         workspaceRegistry.subscribe(() => projects.chatsChanged()),
@@ -2243,8 +2298,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // by the last quit, and a chat that waits on one needs its session for every
   // list to say so. No agent's process starts until the chat's next turn.
   const coreStartedAt = Date.now()
-  void agentSecrets.waitingChats().then(async (chats) => {
-    subagents.reconcile(coreStartedAt)
+  const chatsAwaitingSecrets = agentSecrets.waitingChats()
+  // The sub-agents that the last quit cut off are ended first, so that they
+  // take no place from the ones that wait for their turn (subagent-start.ts).
+  const subagentsReconciled = chatsAwaitingSecrets.then(
+    () => subagents.reconcile(coreStartedAt),
+    () => subagents.reconcile(coreStartedAt),
+  )
+  void chatsAwaitingSecrets.then(async (chats) => {
+    await subagentsReconciled
     await openTurnsClosed
     const host = createConversationHost()
     for (const chat of chats) {
@@ -2532,6 +2594,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
    * abandoned instead.
    */
   async function shutdown(): Promise<void> {
+    shuttingDown = true
     const legs: Array<() => unknown> = [
       // First, while every chat still works: what the stop cuts short is
       // written down, to be sent on once the server is back.
@@ -2725,6 +2788,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     artifacts,
     /** The person's projects (projects.ts); null in the long-lived agents' container. */
     projects,
+    /** Settles once the sub-agents that the last quit cut off are written down as ended. */
+    subagentsReconciled,
+    isShuttingDown: () => shuttingDown,
+    /** What a project's agent is told and remembers (project-agent.ts); null where there are no projects. */
+    projectsAgent,
     /** The secrets that chats' agents ask the person for (agent-secrets.ts). */
     agentSecrets,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */

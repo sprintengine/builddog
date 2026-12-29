@@ -207,6 +207,17 @@ export type ConversationLaunchRequest = {
    * Read only without `newChat`.
    */
   subagentOf?: { agentId: string; startedAt: number; task?: string }
+  /**
+   * The id that a sub-agent which waited for its turn is already listed under
+   * (`AgentState.subagentQueued`). Its record is written over with the chat's,
+   * and stays when the chat could not start. Read only beside `subagentOf`.
+   */
+  agentId?: string
+  /**
+   * With `newWorktree`, the repository that a sub-agent's worktree is cut of,
+   * when that is another than its workspace's: a project can hold several.
+   */
+  worktreeOf?: string
   /** A sub-agent started read-only, kept on its record. */
   subagentReadOnly?: boolean
   /**
@@ -765,7 +776,12 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     let launchedWorktree: { path: string; branch: string | null } | null = null
     let planned: NewChatWorktreePlan | null = null
     if (request.newWorktree === true) {
-      const plan = await planNewChatWorktree(workspace, workspaceRoot, request.worktreeName?.trim() || undefined)
+      const other = subagentOf ? request.worktreeOf?.trim() : undefined
+      const plan = await planNewChatWorktree(
+        other ? { ...workspace, folderPath: other, worktree: null } : workspace,
+        other ?? workspaceRoot,
+        request.worktreeName?.trim() || undefined,
+      )
       if (!plan.ok) return { ok: false, code: 'worktree_unavailable', message: plan.message }
       planned = plan.plan
     } else if (existingWorktreePath) {
@@ -875,7 +891,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // An id of its own either way, unique across workspaces. A new chat's agent
     // fills its workspace's one template tab (`templateAgentIds` below), so the
     // tab names it rather than the template's placeholder every chat shared.
-    const agentId = `agent-${cli}-${newAgentSuffix()}`
+    const listedAs = subagentOf ? request.agentId : undefined
+    const agentId = listedAs ?? `agent-${cli}-${newAgentSuffix()}`
     const name =
       request.name?.trim() ||
       pickRandomAgentName(
@@ -913,6 +930,8 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         : {}),
       ...(skills.length > 0 ? { conversationSkills: skills } : {}),
       ...(subagentOf ? { subagentOf } : {}),
+      // Its wait is over, whatever comes of the start.
+      ...(listedAs ? { subagentQueued: undefined } : {}),
       ...(subagentOf && request.subagentReadOnly ? { subagentReadOnly: true as const } : {}),
       ...(request.ownerModuleId?.trim() ? { ownerModuleId: request.ownerModuleId.trim() } : {}),
       ...(request.launchCommandId ? { launchCommandId: request.launchCommandId } : {}),
@@ -1076,7 +1095,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
           signedOut: { agentId, name, task: prompt, failure: started.failure },
         }
       if (newChat) deps.removeWorkspace(chatWorkspaceId)
-      else deps.writeAgent(workspace.id, agentId, null)
+      else if (!listedAs) deps.writeAgent(workspace.id, agentId, null)
       return { ok: false, code: 'conversation_start_failed', message: started.message }
     }
 

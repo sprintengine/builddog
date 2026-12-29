@@ -11,7 +11,14 @@ import {
   type ConversationChatControl,
   type FoundChat,
 } from '../../main/automation/conversation-chat-tools'
-import { createSubagentTools } from '../../main/automation/subagent-tools'
+import {
+  createSubagentTools,
+  SUBAGENT_MAX_RUNNING,
+  SUBAGENT_MAX_RUNNING_IN_PROJECT,
+} from '../../main/automation/subagent-tools'
+import { createSubagentStarter } from '../../main/subagent-start'
+import { expandQuotesForAgent } from '../../shared/chat-quotes'
+import { createProjectTools } from '../projects/project-tools'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { randomUUID } from 'node:crypto'
@@ -71,6 +78,7 @@ import { createPairedDesktopClients, withPairedDesktops } from './paired-desktop
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { EnvironmentEntry } from '../../shared/environments'
 import type { ChatContainerEntry, ContainerPlaceView } from '../../shared/containers'
+import { chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
 import {
   formatChatAddress,
   isChatAddress,
@@ -306,6 +314,25 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     routesOf: options.environmentRoutes ?? null,
   })
   const chats = studioChatControl(core, reachedClients, environments, options.chatContainers)
+  const projectOf = (chat: ConversationRef) => core.projects?.ofChat(chat) ?? null
+  // What starts a chat's sub-agents, now or when their turn comes. A project's
+  // agent hands out all of the project's work, so more of them run, and past
+  // that they wait on the record rather than being refused.
+  const subagentStarter = createSubagentStarter({
+    launch: (request) => core.conversationLaunchService.launch(request),
+    agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+    workspaceIds: () => core.workspaceRegistry.getRecords().map((record) => record.id),
+    session: localSessionOf(core),
+    writeAgent: ({ workspaceId, agentId }, agent) =>
+      workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, agent, 'system'),
+    maxRunning: (parent) => (projectOf(parent) ? SUBAGENT_MAX_RUNNING_IN_PROJECT : SUBAGENT_MAX_RUNNING),
+    ...(options.linkLaunchedAgent ? { linkLaunchedAgent: options.linkLaunchedAgent } : {}),
+    subagents: core.subagents,
+    reportFailed: (chat, message) => core.agentTerminals?.launchNotices.subagentFailed(chat, message),
+    sendTask: subagentTaskSender(core),
+    log: log('Sub-agents', { level: 'warning' }),
+  })
+  startWaitingSubagents(core, subagentStarter)
   const coreTools: McpToolRegistration[] = [
     ...createConversationTools({
       launch: (request) => core.conversationLaunchService.launch(request),
@@ -401,7 +428,24 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         session: localSessionOf(core),
         agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
       },
+      starter: subagentStarter,
+      projectOf,
+      personAsked: (parent) => personAskedOf(core, parent),
+      linkTo: (chat) => {
+        const environmentId = core.projects?.idOfChat(chat.workspaceId)
+          ? readStudioEnvironmentId(platform.paths.dataDir())
+          : null
+        return environmentId ? chatLinkFor({ environmentId, chatId: chat.workspaceId }, chat.agentId) : null
+      },
     }),
+    // What a project's agent keeps outside its chat, and how it finds what was said.
+    ...(core.projects && core.projectsAgent
+      ? createProjectTools({
+          projects: core.projects,
+          agent: core.projectsAgent,
+          search: (workspaceId, query) => searchProjectChats(core, workspaceId, query),
+        })
+      : []),
     // A paired desktop's Create PR on one of this machine's chats: the
     // checkout, git, the forge's CLI and the drafting CLI are here, and so is
     // the record the pull request is kept in.
@@ -1104,6 +1148,66 @@ function subagentTaskSender(core: StudioCore) {
           message: sent.message ?? copy.server.core.studioGateway.theSubAgentDidNot,
           ...(sent.failure ? { failure: sent.failure } : {}),
         }
+  }
+}
+
+/**
+ * Start the sub-agents that wait for their turn as the ones before them end:
+ * looked at after each change of a chat's agents, once for a burst, and as the
+ * server starts, when what the last run left open has been closed.
+ */
+function startWaitingSubagents(
+  core: StudioCore,
+  starter: Pick<ReturnType<typeof createSubagentStarter>, 'pump' | 'pumpAll'>,
+): void {
+  const due = new Set<string>()
+  core.workspaceSyncService.subscribeEvents((event) => {
+    if (event.type !== 'workspace.agents_updated') return
+    due.add(event.payload.workspaceId)
+    if (due.size > 1) return
+    setTimeout(() => {
+      const ids = [...due]
+      due.clear()
+      if (!core.isShuttingDown()) for (const id of ids) starter.pump(id)
+    }, 0)
+  })
+  void core.subagentsReconciled.then(() => {
+    if (!core.isShuttingDown()) starter.pumpAll()
+  })
+}
+
+/** How far back the person's last words to an agent are looked for: its turns since then may be answers to threads. */
+const PERSON_ASKED_TURNS = 30
+
+/** What the person last wrote to an agent: their last message, and what they added while that turn ran. */
+async function personAskedOf(core: StudioCore, chat: ConversationRef): Promise<string[]> {
+  const record = core.workspaceRegistry.getRecord(chat.workspaceId)
+  const workspaceRoot = conversationWorkingRoot(record?.agents[chat.agentId], record?.folderPath)
+  if (!workspaceRoot) return []
+  const read = await core.conversations.readConversationSync(
+    { ...chat, workspaceRoot },
+    { turnLimit: PERSON_ASKED_TURNS },
+  )
+  if (!read.ok) return []
+  const events = read.kind === 'snapshot' ? read.page.events : read.events
+  const said = events.filter((event) => event.type === 'user_message' && !event.payload?.origin)
+  const turnId = said.at(-1)?.payload?.turnId
+  return said
+    .filter((event, index) => index === said.length - 1 || (turnId !== undefined && event.payload?.turnId === turnId))
+    .flatMap((event) => (typeof event.payload?.text === 'string' ? expandQuotesForAgent(event.payload.text) : []))
+}
+
+/** What was said in a project's chat and in its threads, whichever folders they work in. */
+async function searchProjectChats(core: StudioCore, workspaceId: string, query: string) {
+  const record = core.workspaceRegistry.getRecord(workspaceId)
+  const agents = Object.entries(record?.agents ?? {})
+  const roots = new Set(agents.flatMap(([, agent]) => conversationWorkingRoot(agent, record?.folderPath) ?? []))
+  const found = await Promise.all(
+    [...roots].map((workspaceRoot) => core.conversations.searchThreads({ workspaceRoot, workspaceId, query })),
+  )
+  return {
+    hits: found.flatMap((each) => (each.ok ? each.hits : [])),
+    titles: Object.fromEntries(agents.map(([agentId, agent]) => [agentId, agent.name])),
   }
 }
 

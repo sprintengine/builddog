@@ -4533,6 +4533,15 @@ export const en = {
         subAgentsOfThisChat: (running: unknown, max: unknown) =>
           `${running} sub-agents of this chat are running, and ${max} is the most at once. Wait for one to end, or cancel one.`,
         theSubAgentCouldNot: 'The sub-agent could not start.',
+        waitsForItsTurn:
+          'As many as can run at once are running, so it waits for its turn and starts by itself. Its result reaches you as a notice when it ends, so do not start it again.',
+        subAgentStillWaits: (agentId: unknown) =>
+          `Sub-agent "${agentId}" still waits for its turn with the task that you gave it. Cancel it first to give it another.`,
+        repositoryIsNotOneOf: (repositories: string) =>
+          repositories
+            ? `"repository" must be one of the project's: ${repositories}.`
+            : '"repository" is only for the agent of a project that has repositories.',
+        buildsOnIsLinks: (max: unknown) => `"buildsOn" must be a list of at most ${max} links.`,
         itsResultReachesYouAs:
           'Its result reaches you as a notice when it ends; end your turn or call subagent.status with wait.',
         callSubagentStatusWithWait: 'Call subagent.status with wait for its result: no notice will reach this chat.',
@@ -7265,6 +7274,8 @@ export const en = {
         couldNotRecordTheAnswer: 'Couldn’t save the answer.',
         // A sub-agent that a usage limit stopped, with when Studio resumes it.
         waitsForLimit: (clock: unknown) => `Waits for the usage limit until ${clock}`,
+        // As many as can run at once are running.
+        waitsForItsTurn: 'Waits for its turn',
       },
       // src/renderer/src/components/panels/agentChat/ChatViewErrorBoundary.tsx
       chatViewErrorBoundary: {
@@ -17715,6 +17726,19 @@ export const en = {
       hasAChat: 'This project already has its chat. Open the project to see it.',
       stillStarting: 'This project is busy right now. Try again in a moment.',
       chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",
+      // src/server/projects/project-notes.ts and project-tools.ts: what the project's agent is answered.
+      onlyItsAgent: 'Only the agent of a project can use the project tools, from the project’s own chat.',
+      badKind: (kinds: string) => `"kind" must be one of: ${kinds}.`,
+      badText: '"text" and "replaces" are text when they are given.',
+      badQuery: '"query" is the words to look for.',
+      noted: 'Written down. You are given your notes again whenever this chat is shortened or starts again.',
+      notes: {
+        nothingToWrite: 'Give "text" to add a note, or "replaces" to take one away.',
+        tooLong: (max: number) => `A note is at most ${max} characters. Write down what matters, in one sentence.`,
+        noSuchNote:
+          'No note reads like that. "replaces" is the whole line as project.status shows it, without its dash.',
+        full: 'Your notes are full. Take away or shorten what is no longer needed, with "replaces", and then add this.',
+      },
     },
     // src/server/residents: the desktop's end of the person's long-lived agents.
     // src/server/residents/key-tools.ts: the keys that the person gives a dog bot. The first ones answer the bot.

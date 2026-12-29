@@ -754,6 +754,10 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     if (!failure) {
       clearHold(parent)
       forgetIfDone(parent)
+      // A chat's send settles as the turn that it started ends, and the rest
+      // that follows is heard while this one still counts as going out. What
+      // arrived during that turn would wait for a rest that may never come.
+      void flush(parent)
       return
     }
     if (GONE_REASONS.has(failure.reason)) {
