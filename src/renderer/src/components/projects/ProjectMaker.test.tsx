@@ -103,7 +103,7 @@ test('a refusal is said on the page, which keeps what was chosen', async () => {
   expect(button('Create').disabled).toBe(false)
 })
 
-test('changing a project opens on what it has, and keeps the repositories that the page does not show', async () => {
+test('changing a project opens on what it has, and sends what was changed and no more', async () => {
   const project = windowProjectOf({
     route: 'tailnet:c1',
     machineName: 'mac-mini',
@@ -117,13 +117,10 @@ test('changing a project opens on what it has, and keeps the repositories that t
   expect(tile()).toEqual({ glyph: 'rocket', hue: 205 })
   await press('Color')
   await press('Teal')
+  // Another device renames it meanwhile, which the save leaves alone.
+  await draw({ ...project, name: 'Shop' })
   await press('Save')
-  expect(projectsApi.update).toHaveBeenCalledWith(expect.objectContaining({ route: 'tailnet:c1' }), 'p1', {
-    name: 'Storefront',
-    glyph: 'rocket',
-    hue: 175,
-    repositories: ['/srv/app', '/srv/docs'],
-  })
+  expect(projectsApi.update).toHaveBeenCalledWith(expect.objectContaining({ route: 'tailnet:c1' }), 'p1', { hue: 175 })
 })
 
 test('a machine with no chats yet gives no folder', () => {

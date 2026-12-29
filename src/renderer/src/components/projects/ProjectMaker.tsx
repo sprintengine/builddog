@@ -9,6 +9,7 @@ import {
 } from '../../../../../packages/conversation-timeline/src/projectLook'
 import { STUDIO_PROJECT_NAME_MAX_CHARS, type StudioProject } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { changedProjectChoices } from '../../../../shared/project-state'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { projectsApi } from '../../studio/projects'
 import { isImeKey } from '../../utils/imeKey'
@@ -43,6 +44,8 @@ export function ProjectMaker({
   onDone: (project: StudioProject, target: EnvironmentTarget) => void
   onCancel: () => void
 }): JSX.Element {
+  // What the page opened on, which is what a change is told from.
+  const [opened] = useState(project)
   const [name, setName] = useState(project?.name ?? '')
   const [glyph, setGlyph] = useState<string | null>(project?.glyph ?? null)
   const [hue, setHue] = useState<number | null>(project?.hue ?? null)
@@ -79,16 +82,18 @@ export function ProjectMaker({
     setSaving(true)
     setProblem(null)
     try {
-      const choices = {
-        name: called,
-        ...look,
-        // The page shows one repository. Any others that the project has stay.
-        repositories: [...(repository ? [repository] : []), ...(project?.repositories.slice(1) ?? [])],
-      }
-      onDone(
-        project ? await projectsApi.update(target, project.id, choices) : await projectsApi.create(target, choices),
-        target,
-      )
+      const chosen = { name: called, ...look }
+      if (project && opened) {
+        const changes = changedProjectChoices(opened, project, { ...chosen, repository })
+        onDone(
+          Object.keys(changes).length > 0 ? await projectsApi.update(target, project.id, changes) : project,
+          target,
+        )
+      } else
+        onDone(
+          await projectsApi.create(target, { ...chosen, repositories: repository ? [repository] : [] }),
+          target,
+        )
     } catch (error) {
       setProblem(plainReason(words.couldNotSave, error))
       setSaving(false)
