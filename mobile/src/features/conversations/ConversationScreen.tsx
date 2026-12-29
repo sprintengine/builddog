@@ -31,6 +31,7 @@ import { haptics } from "../../components/haptics";
 import { CircleButton } from "../../components/CircleButton";
 import { ChevronIcon, ScheduleIcon, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
+import { VisualCommentsContext, VisualTurnContext, type VisualCitation, type VisualComments } from "../../components/document/visualComments";
 import type { QuoteMark } from "../../components/document/MarkdownDocument";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
@@ -162,7 +163,8 @@ import {
   splitQuoteDraft,
 } from "./quoteLogic";
 import {
-  quoteIsFromReply,
+  QUOTE_TOKEN_MAX_CHARS,
+  quoteHasSource,
   nextQuoteNumber,
   quoteAnchorKey,
   quoteToken,
@@ -1819,6 +1821,24 @@ export function ConversationScreen({
     // Picked from as it reads, its Markdown taken off.
     if (reply.trim()) setQuoting({ turn, reply: markdownPlain(reply) });
   }, []);
+  // A place tapped in a visual or a picture is a quote as a passage is: into
+  // the draft, then its sheet for the comment.
+  const commentOnVisual = useRef<(citation: VisualCitation) => void>(() => undefined);
+  commentOnVisual.current = (citation) => {
+    const token = quoteToken({ ...citation, n: nextQuoteNumber([text, ...said()]), comment: "" });
+    if (token.length > QUOTE_TOKEN_MAX_CHARS) {
+      chat.setNotice(quoteRefusalText("too_long"));
+      return;
+    }
+    setText((current) => withQuoteToken(current, token));
+    const shown = splitQuoteDraft(token).quotes[0];
+    if (shown) sheetHandoff.after(() => setShownQuote({ quote: shown, draft: true }));
+  };
+  const viewerGone = sheetHandoff.onDismiss;
+  const visualComments = useMemo<VisualComments | null>(
+    () => (canOperate ? { comment: (citation) => commentOnVisual.current(citation), onDismiss: viewerGone } : null),
+    [canOperate, viewerGone],
+  );
   const openSentQuote = useCallback((quote: ChatQuoteToken) => setShownQuote({ quote, draft: false }), []);
   // A subagent this chat started, opened over it with the way back up.
   const openSubagent = useMemo(
@@ -1982,10 +2002,10 @@ export function ConversationScreen({
         onPaper && item.kind === "message" && item.role === "user" ? readResidentRoutineMessage(item.text) : null;
       const shown = routine ? <RoutineMessage {...routine} /> : onPaper && onBubble(item) ? <View style={styles.paper}>{row}</View> : row;
       const placed = (
-        <>
+        <VisualTurnContext.Provider value={("turn" in item && item.turn) || null}>
           <PlaceLight ids={[rowLight(item.id)]} over />
           {shown}
-        </>
+        </VisualTurnContext.Provider>
       );
       // The divider rides the row it stands above, so it scrolls with it and
       // landing on the row lands on the divider.
@@ -2097,6 +2117,7 @@ export function ConversationScreen({
           {resident ? <View style={styles.floatActions}>{resident.actions}</View> : null}
         </View>
         <PlaceLightProvider value={lit}>
+        <VisualCommentsContext.Provider value={visualComments}>
         <FlatList
           ref={list}
           data={chat.rows}
@@ -2353,6 +2374,7 @@ export function ConversationScreen({
             </>
           }
         />
+        </VisualCommentsContext.Provider>
         </PlaceLightProvider>
         {/* While rows that arrived after the chat opened land, the skeleton
             stays where it was, over the hidden list, so nothing blinks
@@ -2932,7 +2954,7 @@ export function ConversationScreen({
             }
           : {})}
         // A quote of a web page in a desktop's browser pane, or one from an extension, has no reply to go to here.
-        {...(shownQuote && !quoteIsFromReply(shownQuote.quote)
+        {...(shownQuote && (shownQuote.quote.page || !quoteHasSource(shownQuote.quote))
           ? {}
           : {
               onGoToSource: () => {

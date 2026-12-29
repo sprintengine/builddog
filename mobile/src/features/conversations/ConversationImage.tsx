@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,11 +11,14 @@ import {
 import type { PhoneChatOffers } from "../../api/chatOffers";
 import { IconButton } from "../../components/IconButton";
 import { SkeletonBlock } from "../../components/Skeleton";
-import { CloseIcon, iconSize } from "../../components/glyphs";
+import { CloseIcon, CommentIcon, iconSize } from "../../components/glyphs";
 import { useReducedMotion } from "../../components/motion";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { fitPicture, type ToolPicture } from "./conversationImageLogic";
+import { visualCitation, visualSpot } from "../../../../src/shared/visual-pick";
+import { useVisualComments } from "../../components/document/visualComments";
+import { drawnSize, type Size } from "./pictureZoom";
 import { ZoomablePicture } from "./ZoomablePicture";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
@@ -254,8 +257,15 @@ export function PictureViewer({
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const { chat, turnId } = useVisualComments();
+  const [commenting, setCommenting] = useState(false);
+  const close = () => {
+    setCommenting(false);
+    onClose();
+  };
+  const words = appCopy.phone.conversations.conversationImage;
   return (
-    <Modal animationType={reducedMotion ? "none" : "fade"} onRequestClose={onClose} transparent visible={visible}>
+    <Modal animationType={reducedMotion ? "none" : "fade"} onDismiss={chat?.onDismiss} onRequestClose={close} transparent visible={visible}>
       <View
         accessibilityViewIsModal
         style={[
@@ -269,10 +279,28 @@ export function PictureViewer({
         ]}
       >
         <View style={styles.viewerBar}>
-          <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={appCopy.phone.conversations.conversationImage.closePicture} onPress={onClose} />
+          {commenting ? <Text style={styles.viewerHint}>{words.tapToComment}</Text> : null}
+          {chat ? (
+            <IconButton
+              icon={<CommentIcon size={iconSize.md} tone={commenting ? "accentPrimary" : "textPrimary"} />}
+              label={words.comment}
+              onPress={() => setCommenting(!commenting)}
+              selected={commenting}
+            />
+          ) : null}
+          <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={words.closePicture} onPress={close} />
         </View>
         {/* A pinch looks closer. An iPhone's scroll view does that itself; Android's does not. */}
-        {Platform.OS === "ios" ? (
+        {commenting ? (
+          <PictureToComment
+            label={label}
+            onSpot={(spot) => {
+              close();
+              chat?.comment(visualCitation({ content: source.uri, name: label, kind: "picture", turnId }, { spot, pick: null }));
+            }}
+            source={source}
+          />
+        ) : Platform.OS === "ios" ? (
           <ScrollView
             centerContent
             contentContainerStyle={styles.viewerPicture}
@@ -305,6 +333,51 @@ export function PictureViewer({
   );
 }
 
+/** The whole picture, waiting for a tap on the place to comment on. A tap beside it is not one. */
+function PictureToComment({
+  source,
+  label,
+  onSpot,
+}: {
+  source: PictureSource;
+  label: string;
+  onSpot: (spot: { x: number; y: number }) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  const frame = useRef<View>(null);
+  const [natural, setNatural] = useState<Size | null>(null);
+  return (
+    <Pressable
+      ref={frame}
+      accessibilityLabel={label}
+      accessibilityHint={appCopy.phone.conversations.conversationImage.tapToComment}
+      accessibilityRole="imagebutton"
+      onPress={(event) => {
+        const { pageX, pageY } = event.nativeEvent;
+        frame.current?.measure((_x, _y, width, height, left, top) => {
+          if (!natural) return;
+          const drawn = drawnSize(natural, { width, height });
+          const at = { x: pageX - left - (width - drawn.width) / 2, y: pageY - top - (height - drawn.height) / 2 };
+          if (at.x >= 0 && at.y >= 0 && at.x <= drawn.width && at.y <= drawn.height) onSpot(visualSpot(at, drawn));
+        });
+      }}
+      style={styles.viewerPicture}
+    >
+      <Image
+        accessibilityIgnoresInvertColors
+        accessibilityLabel={label}
+        onLoad={(event) => {
+          const { width, height } = event.nativeEvent.source;
+          setNatural({ width, height });
+        }}
+        resizeMode="contain"
+        source={source}
+        style={styles.viewerImage}
+      />
+    </Pressable>
+  );
+}
+
 const createStyles = (theme: Theme) => {
   const { colors } = theme;
   return StyleSheet.create({
@@ -320,7 +393,8 @@ const createStyles = (theme: Theme) => {
     caption: { ...typography.meta, color: colors.textSubtle },
     problem: { ...typography.meta, color: colors.textSubtle, paddingVertical: space.xs },
     viewer: { flex: 1, backgroundColor: colors.bgApp },
-    viewerBar: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: space.sm },
+    viewerHint: { ...typography.meta, color: colors.textMuted, flex: 1, paddingLeft: space.md },
+    viewerBar: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", paddingHorizontal: space.sm },
     viewerPicture: { flex: 1 },
     viewerImage: { flex: 1, width: "100%" },
     viewerCaption: { flexGrow: 0, maxHeight: 120, paddingHorizontal: space["2xl"], paddingTop: space.md },

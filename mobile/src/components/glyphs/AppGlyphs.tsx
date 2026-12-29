@@ -196,6 +196,24 @@ export function QuoteIcon({ tone, size = iconSize.sm, label, ink }: AppGlyphProp
 }
 
 /**
+ * A round speech bubble, the desktop's `CommentGlyph` coordinate for
+ * coordinate: put a comment on a place in what is being looked at.
+ */
+export function CommentIcon({ tone, size = iconSize.sm, label, ink }: AppGlyphProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone, ink)} size={size} label={label}>
+      <Path
+        d="M8 2.6c3.3 0 5.8 2.2 5.8 5s-2.5 5-5.8 5c-.8 0-1.6-.1-2.3-.4l-2.9 1.1.8-2.6c-.9-.8-1.4-1.9-1.4-3.1 0-2.8 2.5-5 5.8-5Z"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </GlyphFrame>
+  );
+}
+
+/**
  * An arrow into a tray — an update waiting to be downloaded. The desktop rail's
  * update glyph (lucide "download"), scaled onto the 16 grid at the house stroke.
  */

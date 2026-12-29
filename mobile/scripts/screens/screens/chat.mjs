@@ -97,6 +97,32 @@ export default [
   listed('chat-unread', 'ws-docs', 'New'),
   listed('chat-failed', 'ws-flaky', 'Fix the flaky pairing test'),
   listed('chat-diagrams', 'ws-rich', 'Diagrams and math in a reply', { run: (phone) => phone.scrollTo('top') }),
+  listed('chat-mockup', 'ws-mockup', 'Tap the part you want to comment on', {
+    run: async (phone) => {
+      await phone.tap('Open the visual full screen')
+      await phone.tap('Comment')
+    },
+  }),
+  listed('chat-mockup-comment', 'ws-mockup', 'Comment on quote 1', {
+    run: async (phone) => {
+      await phone.tap('Open the visual full screen')
+      await phone.tap('Comment')
+      await phone.tapMiddle()
+    },
+  }),
+  {
+    name: 'chat-picture-comment',
+    group,
+    path,
+    env: settled,
+    opens: 'View changed files',
+    run: async (phone) => {
+      await phone.tapPicture()
+      await phone.tap('Comment')
+      await phone.tapMiddle()
+    },
+    shows: 'Comment on quote 1',
+  },
   listed('chat-diagrams-end', 'ws-rich', 'Diagrams and math in a reply', { run: (phone) => phone.scrollTo('end') }),
   listed('chat-notices', 'ws-notices', 'Audit the pairing flow'),
   listed('chat-files', 'ws-files', 'Compare the quarter against the plan'),

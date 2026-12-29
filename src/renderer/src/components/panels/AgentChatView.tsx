@@ -6638,15 +6638,17 @@ function ConversationChatBodyAt({
               >
                 {dropActive ? <ComposerDropOverlay ground="surface" /> : null}
                 {contextPicker.picker}
-                <ComposerAttachmentStrip
-                  attachments={attachments}
-                  reading={attachingCount}
-                  adding={addingFiles}
-                  onRemove={removeAttachment}
-                  files={draftMetadata.files}
-                  onRemoveFile={removeDraftFile}
-                  className="px-5 pt-4"
-                />
+                <VisualCommentsProvider value={visualComments}>
+                  <ComposerAttachmentStrip
+                    attachments={attachments}
+                    reading={attachingCount}
+                    adding={addingFiles}
+                    onRemove={removeAttachment}
+                    files={draftMetadata.files}
+                    onRemoveFile={removeDraftFile}
+                    className="px-5 pt-4"
+                  />
+                </VisualCommentsProvider>
                 {/* The files and folders @-mentioned into the draft. The skills
                   attached sit on the row under the field, as tags beside the
                   "+" that attached them. */}

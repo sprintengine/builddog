@@ -31,6 +31,7 @@ export const VISUAL_HOST_NAME = 'visual'
 /** Its address in a desktop window. */
 export const DESKTOP_VISUAL_HOST_URL = `${EXTENSION_FRAME_SCHEME}://frame/${VISUAL_HOST_NAME}`
 
+// not-copy: a content security policy, which the browser reads.
 export const VISUAL_HOST_POLICY = `${SEALED_VISUAL_POLICY}; sandbox allow-scripts`
 
 // A theme that comes while the visual loads is kept until it can hear it. The

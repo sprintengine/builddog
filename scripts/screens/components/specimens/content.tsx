@@ -199,9 +199,7 @@ export const specimens: Specimen[] = [
     covers: ['VisualFrame', 'SealedVisualFrame'],
     cells: {
       drawing: within(320, () => <VisualFrame title="A drawing" srcDoc={drawing} />),
-      'with scripts': within(320, () => (
-        <SealedVisualFrame title="A drawing" html={drawing} appearance="light" />
-      )),
+      'with scripts': within(320, () => <SealedVisualFrame title="A drawing" html={drawing} appearance="light" />),
     },
   },
 ]

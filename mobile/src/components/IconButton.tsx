@@ -11,13 +11,15 @@ interface IconButtonProps {
   /** A glyph from `src/components/glyphs/`. Never a Unicode character. */
   icon: ReactNode;
   onPress: () => void;
+  /** For a button that turns something on: whether it is on. */
+  selected?: boolean;
 }
 
 /**
  * The app's one icon button, with the 44 pt touch target that the hand-drawn
  * copies it replaced did not meet.
  */
-export function IconButton({ label, icon, onPress }: IconButtonProps) {
+export function IconButton({ label, icon, onPress, selected }: IconButtonProps) {
   const styles = useThemedStyles(createStyles);
   const { focused, focusProps } = useFocusRing();
 
@@ -25,6 +27,7 @@ export function IconButton({ label, icon, onPress }: IconButtonProps) {
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
+      {...(selected === undefined ? {} : { accessibilityState: { selected } })}
       onPress={onPress}
       {...focusProps}
       style={({ pressed }) => [

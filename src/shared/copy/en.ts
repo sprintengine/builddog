@@ -9464,6 +9464,8 @@ export const en = {
             drawingTheVisual: 'Drawing the visual',
             openTheVisualFullScreen: 'Open the visual full screen',
             closeTheVisual: 'Close the visual',
+            comment: 'Comment',
+            tapToComment: 'Tap the part you want to comment on',
           },
           // mobile/src/components/document/rich/richRenderer.ts
           richRenderer: {
@@ -9927,6 +9929,8 @@ export const en = {
         opensThePictureFullScreen: 'Opens the picture full screen.',
         loadingImage: 'Loading image…',
         closePicture: 'Close picture',
+        comment: 'Comment',
+        tapToComment: 'Tap the part you want to comment on',
         thisImageIsNoLonger: 'This image is no longer on the desktop.',
         thisImageIsTooLarge: 'This image is too large to show.',
         thisImageCouldNotBe: 'Couldn’t load this image.',

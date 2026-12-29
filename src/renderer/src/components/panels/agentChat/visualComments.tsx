@@ -13,7 +13,9 @@ import {
 import { quoteLabel, visualKey } from '../../../../../shared/chat-quotes'
 import { visualCitation, visualSpot, type CommentedVisual, type VisualPick } from '../../../../../shared/visual-pick'
 import { copy } from '../../../../../shared/copy'
-import { GhostButton, MediaButton, PrimaryButton, Tooltip } from '../../ui'
+import { IconButton, MediaButton, SendButton, Tooltip } from '../../ui'
+import { CommentGlyph } from '../../ui/CommentGlyph'
+import { SendGlyph } from '../../ui/ComposerGlyphs'
 import { QuoteLinkButton } from '../../ui/LinkButton'
 import { QUOTE_NUMBER_CLASS, QUOTE_NUMBER_FILL } from './chatQuotes'
 import { quoteSourceOf, QUOTE_SOURCE_ATTRIBUTE } from './quoteAnchors'
@@ -89,14 +91,35 @@ export function useVisualComments(
     actions: (
       <>
         {here.length ? (
-          <PrimaryButton size="sm" onClick={() => chat.send()}>
-            {words.send(here.length)}
-          </PrimaryButton>
+          <Tooltip content={words.send(here.length)}>
+            <SendButton
+              size="sm"
+              aria-label={words.send(here.length)}
+              className="relative mr-1 w-control-sm shrink-0"
+              onClick={() => chat.send()}
+            >
+              <SendGlyph className="icon-sm" />
+              <span
+                aria-hidden="true"
+                className="absolute -right-1 -top-1 min-w-4 rounded-[var(--sem-radius-pill)] bg-[color:var(--text-strong)] px-1 text-center text-micro leading-4 text-[color:var(--bg-surface)]"
+              >
+                {here.length}
+              </span>
+            </SendButton>
+          </Tooltip>
         ) : null}
         <Tooltip content={commenting ? words.stopHint : words.commentHint}>
-          <GhostButton size="sm" pressed={commenting} onClick={() => setCommenting(!commenting)}>
-            {words.comment}
-          </GhostButton>
+          {/* Its state is its ink and not a filled square, which would put the bubble in a box. */}
+          <IconButton
+            size="sm"
+            tone="subtle"
+            aria-label={words.comment}
+            aria-pressed={commenting}
+            className={commenting ? '!text-[color:var(--accent-primary)]' : ''}
+            onClick={() => setCommenting(!commenting)}
+          >
+            <CommentGlyph className="icon-sm" />
+          </IconButton>
         </Tooltip>
       </>
     ),

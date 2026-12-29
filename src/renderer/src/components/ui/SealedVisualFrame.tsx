@@ -29,9 +29,7 @@ export const SEALED_VISUAL_SANDBOX = 'allow-scripts'
 
 /** Where the page that the visual runs in is: the shell's in a desktop window, else beside the app's own (web/webLocation.ts). */
 function visualHostUrl(): string {
-  return clientSupports('extension-frame-staging')
-    ? DESKTOP_VISUAL_HOST_URL
-    : webAppUrl(`.${VISUAL_HOST_PATH}`)
+  return clientSupports('extension-frame-staging') ? DESKTOP_VISUAL_HOST_URL : webAppUrl(`.${VISUAL_HOST_PATH}`)
 }
 
 /** What the box holds before its frame has reported a height. */
