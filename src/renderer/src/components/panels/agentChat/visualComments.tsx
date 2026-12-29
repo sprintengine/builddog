@@ -13,7 +13,7 @@ import {
 import { quoteLabel, visualKey } from '../../../../../shared/chat-quotes'
 import { visualCitation, visualSpot, type CommentedVisual, type VisualPick } from '../../../../../shared/visual-pick'
 import { copy } from '../../../../../shared/copy'
-import { IconButton, MediaButton, SendButton, Tooltip } from '../../ui'
+import { Badge, IconButton, MediaButton, SendButton, Tooltip } from '../../ui'
 import { CommentGlyph } from '../../ui/CommentGlyph'
 import { SendGlyph } from '../../ui/ComposerGlyphs'
 import { QuoteLinkButton } from '../../ui/LinkButton'
@@ -108,12 +108,7 @@ export function useVisualComments(
               onClick={() => chat.send()}
             >
               <SendGlyph className="icon-sm" />
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 -top-1 min-w-4 rounded-[var(--sem-radius-pill)] bg-[color:var(--text-strong)] px-1 text-center text-micro leading-4 text-[color:var(--bg-surface)]"
-              >
-                {here.length}
-              </span>
+              <Badge count={here.length} corner decorative />
             </SendButton>
           </Tooltip>
         ) : null}
