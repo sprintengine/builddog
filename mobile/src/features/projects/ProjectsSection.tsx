@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { copy } from "../../../../src/shared/copy";
-import { projectDeleteWords } from "../../../../src/shared/project-state";
+import { projectDeleteWords, projectIsWorking } from "../../../../src/shared/project-state";
 import { BottomSheet } from "../../components/BottomSheet";
 import { CircleButton } from "../../components/CircleButton";
 import { ConfirmSheet } from "../../components/ConfirmSheet";
@@ -83,7 +83,7 @@ export function ProjectsSection({
       <View style={styles.rows}>
         {projects.map((project) => {
           const waits = projectNeedsYou(project);
-          const working = !project.lastKnown && project.work.working > 0;
+          const working = projectIsWorking(project.work, project.lastKnown === true);
           // A server that can't be asked can't be told either.
           const more = project.lastKnown ? undefined : () => setPicked(project);
           return (

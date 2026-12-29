@@ -73,6 +73,8 @@ test('the line says what the project’s server said, and claims no work of a ma
   expect(words({ work: { state: 'question', working: 1 } })).toBe('Asked you a question')
   expect(words({ work: { state: 'approval', working: 0 } })).toBe('Needs your approval')
   expect(words({ work: { state: 'working', working: 3 } })).toBe('3 working')
+  // Its own agent alone replies.
+  expect(words({ work: { state: 'working', working: 0 } })).toBe('Working')
   expect(words({ work: { state: 'failed', working: 0 } })).toBe('Stopped by an error')
   expect(words({ work: { state: 'done', working: 0 } })).toBe('All done')
   expect(words({ work: { state: 'idle', working: 0 } })).toBe('Nothing running')

@@ -1,5 +1,5 @@
 import type { ConversationSessionSummary } from '../conversation-runtime'
-import { conversationSummaryPhase, conversationTurnOpen, type ConversationPhase } from './phase'
+import { conversationSummaryPhase, type ConversationPhase } from './phase'
 import type { StudioProjectWork } from '../../../packages/studio-protocol/src/public'
 
 // What a chat's row says it is doing, and what a project says of its chat. The
@@ -46,9 +46,8 @@ export function combinedAgentActivity(
 
 /**
  * What a project says of its chat, from the newest session of each of the
- * chat's agents. An agent whose own turn is over and that only waits for the
- * agents it started is not counted beside them, so "1 working" is one piece of
- * work and not two.
+ * chat's agents. Only its threads are counted, as its card counts them. A
+ * project whose own agent alone replies is `working` with none.
  */
 export function projectWorkOf(
   sessions: readonly ConversationSessionSummary[],
@@ -56,12 +55,7 @@ export function projectWorkOf(
 ): StudioProjectWork {
   const isWorking = (summary: ConversationSessionSummary) =>
     conversationPhaseActivity(conversationSummaryPhase(summary)) === 'working'
-  const threads = sessions.filter((summary) => subagentIds.has(summary.agentId) && isWorking(summary)).length
-  const leads = sessions.filter(
-    (summary) =>
-      !subagentIds.has(summary.agentId) && isWorking(summary) && (threads === 0 || conversationTurnOpen(summary)),
-  ).length
-  const working = threads + leads
+  const working = sessions.filter((summary) => subagentIds.has(summary.agentId) && isWorking(summary)).length
   const activity = combinedAgentActivity('idle', sessions, subagentIds)
   if (activity === 'needs-input') {
     const asks = sessions.some((summary) => conversationSummaryPhase(summary) === 'waiting_for_input')

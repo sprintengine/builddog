@@ -71,6 +71,14 @@ test('each project is a row with its tile, its name and what it is doing in word
   expect(made).toHaveBeenCalledOnce()
 })
 
+test('a project whose own agent alone replies has the working mark, and one that is done has none', () => {
+  const mark = () => row('p1').querySelector('[aria-label="Working"]')
+  draw([windowProjectOf({ id: 'p1', chatId: 'c1', work: { state: 'working', working: 0 } })])
+  expect(mark()).not.toBeNull()
+  draw([windowProjectOf({ id: 'p1', chatId: 'c1', work: { state: 'done', working: 0 } })])
+  expect(mark()).toBeNull()
+})
+
 test('renaming asks the machine that keeps it, once, and Escape asks nothing', async () => {
   const far = windowProjectOf({ route: 'tailnet:c1', environmentId: 'env-mini', machineName: 'mac-mini' })
   draw([far])

@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type JSX, type ReactNode } from 'rea
 
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
-import { projectDeleteWords } from '../../../../shared/project-state'
+import { projectDeleteWords, projectIsWorking } from '../../../../shared/project-state'
 import { projectsApi } from '../../studio/projects'
 import { showToast } from '../../store/toastStore'
 import { useStableCallback } from '../../hooks/useStableCallback'
@@ -42,7 +42,7 @@ export function SidebarHeading({ children, action }: { children: ReactNode; acti
  * The person's projects, above their chats: one row for each, whichever
  * machine keeps it. A project's chat is behind its row and in no list of
  * chats, so the row says what a chat's row would: that it wants an answer,
- * how many agents are at work, or that it is done.
+ * how many threads are at work, or that it is done.
  *
  * Renaming and deleting are asked here, of the machine that keeps the project.
  * The list says what came of it, as it does for a change made anywhere else.
@@ -216,7 +216,7 @@ const ProjectRow = memo(
   }): JSX.Element {
     const field = useRef<HTMLInputElement | null>(null)
     const wantsYou = projectWantsYou(project)
-    const working = !project.lastKnown && project.work.working > 0
+    const working = projectIsWorking(project.work, project.lastKnown !== null)
     return (
       <div
         role="treeitem"

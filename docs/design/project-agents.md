@@ -176,6 +176,10 @@ was made before the first message that is read then counts as seen.
 The card is open the first time that a project's chat is shown, and after that it stays as the person leaves it. Where
 it does not fit, a row of small counts above the composer opens it.
 
+The project's row in the sidebar and on the phone counts the threads that are at work, and not the project's own agent.
+While that agent alone is replying, the row says "Working" without a number (`projectWorkOf` in
+`src/shared/conversation/activity.ts`).
+
 ## 9. Questions
 
 A thread's question stands at the end of the project's conversation, with the thread's name, and is answered there. Its
