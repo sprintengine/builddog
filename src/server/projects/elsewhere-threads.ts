@@ -216,9 +216,14 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       return summary
     }
     if (agent.subagentEnd || (!thread.place.chatId && !beingMade(chat, thread))) return undefined
+    return unread(chat, thread)
+  }
+
+  /** The session of one whose machine has not said yet how it stands. */
+  function unread(chat: ChatRef, { agentId, agent }: ElsewhereThread): ConversationSessionSummary {
     const at = agent.subagentOf?.startedAt ?? now()
     return {
-      sessionId: thread.agentId,
+      sessionId: agentId,
       ...chat,
       providerId: agent.conversation?.providerId ?? '',
       modelId: agent.conversation?.modelId ?? '',
@@ -267,7 +272,11 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     // Its parent is the project's own agent, which only goes with the chat, and then the list goes too.
     removeAgent: () => undefined,
     deleteTranscript: async () => undefined,
-    session,
+    // One that is stopped before its session was read has one to stop there all the same.
+    session: (chat) => {
+      const thread = find(chat)
+      return thread && (thread.place.chatId && !thread.summary ? unread(chat, thread) : sessionOf(chat, thread))
+    },
     awaitsPerson: (chat) => find(chat)?.heard.awaits === true,
     outlastsParent: () => true,
     interrupt: (sessionId) => onSession(sessionId, 'conversation.interrupt'),
@@ -302,7 +311,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
   }
 
   async function onSession(sessionId: string, method: 'conversation.interrupt' | 'conversation.stop'): Promise<void> {
-    const found = everyThread().find(({ thread }) => thread.summary?.sessionId === sessionId)
+    // Named by its own id until its session was read (`unread`).
+    const found = everyThread().find(({ thread }) => (thread.summary?.sessionId ?? thread.agentId) === sessionId)
     const { environmentId, chatId } = found?.thread.place ?? {}
     if (!found || !environmentId || !chatId || !machines) return
     const machine = await machines.connect(environmentId)
@@ -377,6 +387,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     // Once each: a stream that starts again says what it has said before.
     if (seq !== undefined && seq <= follow.seq) return
     if (seq !== undefined) follow.seq = seq
+    // What its chat said before the task that it is on answers something else.
+    if ((thread.sending && !thread.sending.marked) || (seq !== undefined && seq <= thread.heard.from)) return
     if (event.type === 'content_delta' || event.type === 'reasoning_delta') return
     lookSoon(chat, follow)
     if (!MOVES.has(event.type)) return
@@ -431,7 +443,12 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     const thread = find(chat)
     if (!thread) return
     // Another log than the one that was heard: its numbers say nothing about this one's.
-    if (frame.generation && thread.heard.generation && frame.generation !== thread.heard.generation) follow.seq = 0
+    // A log that nothing was written to yet has no name of its own.
+    const generation = frame.generation === 'empty' ? undefined : frame.generation
+    if (generation && thread.heard.generation && generation !== thread.heard.generation) {
+      follow.seq = 0
+      change(chat, (current) => ({ ...current, heard: { seq: 0, from: 0 } }))
+    }
     // One that is over is only looked at from here on.
     const from = mayGoOn(thread, now()) ? follow.seq : Number.MAX_SAFE_INTEGER
     let { hasMore, beforeCursor } = frame.page
@@ -447,8 +464,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     if (follows.get(keyOf(chat)) !== follow) return
     askedBefore(chat, follow, events)
     for (const event of events) take(chat, follow, event)
-    if (frame.generation)
-      change(chat, (current) => ({ ...current, heard: { ...current.heard, generation: frame.generation } }))
+    if (generation) change(chat, (current) => ({ ...current, heard: { ...current.heard, generation } }))
   }
 
   function follow(chat: ChatRef, thread: ElsewhereThread, machine: MachineUp): void {
@@ -735,7 +751,11 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     change(chat, (current) => ({
       ...current,
       place: { ...current.place, ...place },
-      agent: without({ ...current.agent, subagentQueued: undefined, conversation }),
+      agent: without({
+        ...current.agent,
+        subagentQueued: undefined,
+        conversation: conversation ?? current.agent.conversation,
+      }),
       asked: undefined,
       ...(branch ? { branch } : {}),
     }))
@@ -766,6 +786,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       const { code, message } = machine
       return { ok: false, code, message, ...(code === 'unknown_environment' ? {} : { away: true as const }) }
     }
+    // Asked for before, with no answer: it may be there, though its machine knows this one by another pairing since.
+    const there = thread.asked && (await machine.client.request('workspaces.list', {}))
+    const chatId = there && there.workspaces.find((each) => each.agentIds?.includes(thread.agentId))?.id
+    if (chatId) return { ok: true, place: { environmentId, chatId } }
     const found = await folderThere(machine, start.elsewhere!)
     if (!found.ok) return found
     if (!wanted(chat)) return notWanted() as Made

@@ -304,7 +304,7 @@ test('a thread on another machine asks, is answered and reports back, across a r
   await until('the slow job ends', () => row('Slow job')?.status === 'completed', 90_000)
   const reports = await until('its agent hears of it', async () => {
     const heard = (await said(here.owner, key)).filter((text) => /^\[BuildDog\] [\s\S]*Slow job/u.test(text))
-    return heard.length > 0 && heard
+    return heard.length > 0 ? heard : null
   })
   assert.equal(reports.length, 1, 'its agent hears of the end alone, and not of the stop before it')
   assert.match(reports[0]!, /finished/u)

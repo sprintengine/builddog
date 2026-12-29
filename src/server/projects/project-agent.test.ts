@@ -147,3 +147,14 @@ test('only the project’s own agent writes its notes, reads its status and sear
   for (const tool of tools)
     expect(await call(tool.name, {}, 'tax')).toMatchObject({ error: { code: 'not_a_project_agent' } })
 })
+
+test('a thread on another machine says which in its memory, and whether that machine is there', async () => {
+  const { deps } = setUp({ tax: thread('Fix tax', 2), ios: thread('Try iOS', 3) })
+  const agent = createProjectAgent({
+    ...deps,
+    placeOf: ({ agentId }) => (agentId === 'tax' ? { machine: 'build-box' } : { machine: 'mac-mini', away: true }),
+  })
+  const memory = await agent.memoryFor(lead)
+  expect(memory).toMatch(/Fix tax.*on build-box/u)
+  expect(memory).toMatch(/Try iOS.*on mac-mini, which cannot be reached now/u)
+})

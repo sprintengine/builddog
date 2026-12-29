@@ -26,7 +26,7 @@ afterEach(() => {
 
 type Chat = NonNullable<ReturnType<ProjectsDeps['chats']['record']>>
 
-function setUp(root?: string) {
+function setUp(root?: string, elsewhere?: ProjectsDeps['elsewhere']) {
   const base = mkdtempSync(join(tmpdir(), 'projects-'))
   scratch.push(base)
   const repository = join(base, 'acme')
@@ -56,6 +56,7 @@ function setUp(root?: string) {
           return { ok: true }
         },
       },
+      ...(elsewhere ? { elsewhere } : {}),
       log: (message) => void logged.push(message),
       now: () => (at += 1),
       gatherMs: 0,
@@ -278,4 +279,68 @@ test('a deleted project takes its chat and its folder, and never a repository', 
   assert.deepEqual([chats.size, existsSync(join(root, 'billing')), projects.list().projects], [0, false, []])
   assert.equal(readFileSync(join(repository, 'README.md'), 'utf8'), 'Acme')
   assert.equal((await projects.delete(id)).ok, false)
+})
+
+const far = (agentId: string, chatId = `far-${agentId}`) => ({
+  agentId,
+  place: { environmentId: 'env-build', chatId, machine: 'build-box' },
+  agent: { name: agentId, subagentOf: { agentId: 'lead', startedAt: 1, task: 'x' } },
+  launchId: `launch-${agentId}`,
+  heard: { seq: 0, from: 0 },
+})
+
+test('a project lists its threads on other machines, keeps them, and counts them in what it says', async () => {
+  const phases: Record<string, ConversationSessionSummary['phase']> = { one: 'running' }
+  const { projects, open, started } = setUp(undefined, {
+    sessions: () => Object.entries(phases).map(([agentId, phase]) => ({ agentId, phase, status: 'active' }) as never),
+    remove: async () => undefined,
+  })
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.ok(made.ok)
+  const { id } = made.result.project
+  assert.equal(projects.elsewhere.add('ws-1', far('one') as never), false, 'no project has that chat')
+  await projects.startChat(id, started('ws-1', id))
+  assert.ok(projects.elsewhere.add('ws-1', far('one') as never))
+  assert.ok(projects.elsewhere.add('ws-1', far('two', '') as never))
+  // One whose chat is still to be made has no address yet.
+  assert.deepEqual(projects.list().projects[0]!.threadsElsewhere, [
+    { environmentId: 'env-build', chatId: 'far-one', agentId: 'one' },
+  ])
+  assert.deepEqual(projects.list().projects[0]!.work, { state: 'working', working: 1 })
+  phases.one = 'waiting_for_input'
+  assert.equal(projects.list().projects[0]!.work.state, 'question')
+  assert.deepEqual(projects.elsewhere.chats(), ['ws-1'])
+  assert.equal(projects.elsewhere.set('ws-1', 'nobody', null), false)
+  await projects.dispose()
+  assert.deepEqual(
+    open()
+      .elsewhere.of('ws-1')
+      .map((thread) => thread.agentId),
+    ['one'],
+    'one that was never made, with nothing to make it from, is not brought back',
+  )
+})
+
+test('a deleted project asks for its chats on other machines to go, and so does a project whose chat went', async () => {
+  const removed: string[][] = []
+  const { projects, root, started, chats, deleted } = setUp(undefined, {
+    sessions: () => [],
+    remove: async (chatId, threads) => void removed.push([chatId, ...threads.map((thread) => thread.agentId)]),
+  })
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.ok(made.ok)
+  const { id } = made.result.project
+  await projects.startChat(id, started('ws-1', id))
+  projects.elsewhere.add('ws-1', far('one') as never)
+  chats.clear()
+  deleted.add('ws-1')
+  projects.chatsChanged()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(removed, [['ws-1', 'one']])
+  await projects.startChat(id, started('ws-2', id))
+  assert.deepEqual(projects.elsewhere.of('ws-2'), [])
+  projects.elsewhere.add('ws-2', far('two') as never)
+  assert.ok((await projects.delete(id)).ok)
+  assert.deepEqual(removed.slice(1), [['ws-2', 'two']])
+  assert.equal(existsSync(join(root, 'billing')), false)
 })

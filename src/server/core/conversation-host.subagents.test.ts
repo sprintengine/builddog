@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
+import { defaultAgent } from '../../shared/agent-state'
 import type { ConversationSubagent } from '../../../packages/conversation-protocol/src/public'
 import { ConversationRuntime } from '../../main/conversation-runtime'
 import { createMockConversationProvider } from '../../main/providers/mock-conversation-provider'
@@ -17,7 +18,9 @@ import { createConversationGatewayHost, type ConversationListWorkspace } from '.
 const SIGNED_OUT = { kind: 'auth_expired' as const, retryable: false }
 const PARENT = { workspaceId: 'workspace', agentId: 'parent' }
 
-async function fixture() {
+async function fixture(
+  elsewhere?: NonNullable<Parameters<typeof createConversationGatewayHost>[7]>['subagentsElsewhere'],
+) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-subagents-'))
   const adapter = createMockConversationProvider()
   const runtime = new ConversationRuntime({
@@ -61,6 +64,7 @@ async function fixture() {
     undefined,
     {
       workspaceOf: () => record,
+      ...(elsewhere ? { subagentsElsewhere: elsewhere } : {}),
       subagentChanges: (listener) => {
         listeners.add(listener)
         return () => listeners.delete(listener)
@@ -231,5 +235,53 @@ test('a host built without a way to hear them watches nothing', async () => {
   } finally {
     await runtime.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('a project’s thread on another machine is a row like the others, with where it is', async () => {
+  const far = { environmentId: 'env-build', chatId: 'far-1', machine: 'build-box' }
+  let away = false
+  const f = await fixture({
+    agentsOf: () => ({
+      'child-far': {
+        ...defaultAgent('child-far', 'Linux'),
+        subagentOf: { agentId: 'parent', startedAt: 4_000, task: 'Try it on Linux' },
+        execution: { mode: 'worktree', worktreeId: null, cwd: null, branch: 'agent/linux' },
+      },
+    }),
+    session: ({ agentId }) =>
+      agentId === 'child-far'
+        ? ({
+            sessionId: 'conv-far',
+            status: 'active',
+            phase: 'waiting_for_input',
+            waitingFor: 'Which distribution?',
+            permissionPreset: 'auto',
+          } as never)
+        : undefined,
+    placeOf: ({ agentId }) => (agentId === 'child-far' ? { ...far, ...(away ? { away: true } : {}) } : null),
+  })
+  try {
+    const told: ConversationSubagent[][] = []
+    const stop = f.host.watchSubagents!(PARENT, (subagents) => told.push(subagents))
+    const row = () => told.at(-1)!.find((each) => each.agentId === 'child-far')
+    assert.deepEqual(
+      told[0]!.map((each) => each.agentId),
+      ['child-done', 'child-late', 'child-far'],
+    )
+    assert.deepEqual(row()?.elsewhere, far)
+    assert.deepEqual(
+      [row()?.status, row()?.waitingFor, row()?.branch, row()?.permissionPreset, row()?.sessionId],
+      ['needs_input', 'Which distribution?', 'agent/linux', 'auto', undefined],
+      'its session is its own server’s to name',
+    )
+    assert.equal(told[0]!.find((each) => each.agentId === 'child-late')?.elsewhere, undefined)
+    away = true
+    f.moved()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    assert.deepEqual(row()?.elsewhere, { ...far, away: true })
+    stop()
+  } finally {
+    await f.close()
   }
 })
