@@ -6,6 +6,7 @@ import {
   presentStudioFailure,
   webSocketTransport,
   type StudioClient,
+  type StudioClientState,
   type StudioWebSocketConstructor,
 } from '../../../../packages/client-runtime/src/public'
 import { formatTailnetEndpoint, requestTailnetJson, type TailnetEndpoint } from './tailnet-remote-client'
@@ -99,6 +100,8 @@ type Held = {
   opening: Promise<StudioClient>
   idle: ReturnType<typeof setTimeout> | null
   asking: number
+  /** Who follows something on it (`hold`): each is told as it opens, drops and ends. */
+  holds: Set<(state: StudioClientState) => void>
 }
 
 /** The connections to paired machines' Studios, one each, closed after a while with nothing asked. */
@@ -110,6 +113,13 @@ export type PeerStudios = {
    * `unavailable` for one that did not answer in time, or the refusal it gave.
    */
   ask<T>(target: PeerStudioTarget, work: (client: StudioClient) => Promise<T>, timeoutMs?: number): Promise<T>
+  /**
+   * Keep a paired machine's connection open while something is followed on it:
+   * a subscription asks nothing, so the idle wait would close it. `onState`
+   * hears `open` each time that it is up, `reconnecting` while it is down, and
+   * `closed` once it is over, by when it is held no more. Returns the release.
+   */
+  hold(target: PeerStudioTarget, onState: (state: StudioClientState) => void): () => void
   /** Close a machine's connection: it was forgotten, or its token changed. */
   forget(connectionId: string): void
   closeAll(): void
@@ -121,11 +131,17 @@ export function createPeerStudios(
   const held = new Map<string, Held>()
   const idleCloseMs = options.idleCloseMs ?? IDLE_CLOSE_MS
 
+  const tell = (entry: Held, state: StudioClientState) => {
+    for (const onState of [...entry.holds]) onState(state)
+  }
+
   function close(connectionId: string): void {
     const entry = held.get(connectionId)
     if (!entry) return
     held.delete(connectionId)
     if (entry.idle) clearTimeout(entry.idle)
+    tell(entry, 'closed')
+    entry.holds.clear()
     entry.opening.then(
       (client) => client.close(),
       () => undefined,
@@ -143,8 +159,12 @@ export function createPeerStudios(
       client: { name: STUDIO_PRODUCT_NAME },
       transport: webSocketTransport({ ticket: () => peerStudioTicket(target), WebSocket: NodeWebSocket }),
       reconnect: { initialDelayMs: 500, maxDelayMs: 30_000 },
+      // Its end is told as the entry is let go (`close`).
+      onStateChange: (state) => {
+        if (state !== 'closed') tell(entry, state)
+      },
     })
-    const entry: Held = { key, opening, idle: null, asking: 0 }
+    const entry: Held = { key, opening, idle: null, asking: 0, holds: new Set() }
     held.set(target.id, entry)
     const forget = () => {
       if (held.get(target.id) === entry) close(target.id)
@@ -155,10 +175,10 @@ export function createPeerStudios(
 
   /** Close it after the idle wait, once nothing asks of it. */
   function settle(target: PeerStudioTarget, entry: Held): void {
-    if (entry.asking > 0 || held.get(target.id) !== entry) return
+    if (entry.asking > 0 || entry.holds.size > 0 || held.get(target.id) !== entry) return
     if (entry.idle) clearTimeout(entry.idle)
     entry.idle = setTimeout(() => {
-      if (held.get(target.id) === entry && entry.asking === 0) close(target.id)
+      if (held.get(target.id) === entry && entry.asking === 0 && entry.holds.size === 0) close(target.id)
     }, idleCloseMs)
     // An idle connection waiting to close holds no process open.
     entry.idle.unref?.()
@@ -196,6 +216,20 @@ export function createPeerStudios(
         clearTimeout(timer)
         entry.asking -= 1
         settle(target, entry)
+      }
+    },
+    hold(target, onState) {
+      const entry = use(target)
+      entry.holds.add(onState)
+      // One that is open already says so once, as a new one does by its first change.
+      entry.opening.then(
+        (client) => {
+          if (entry.holds.has(onState) && client.state === 'open') onState('open')
+        },
+        () => undefined,
+      )
+      return () => {
+        if (entry.holds.delete(onState)) settle(target, entry)
       }
     },
     forget: close,

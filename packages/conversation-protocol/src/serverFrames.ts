@@ -828,7 +828,7 @@ export type ConversationSubagent = ConversationWireKey &
 
 export type ConversationSubagentPlace = {
   environmentId: string
-  /** The chat's id on that machine. */
+  /** The chat's id on that machine. Empty while the chat is still to be made there. */
   chatId: string
   /** What the project's server calls that machine. */
   machine: string
@@ -914,6 +914,18 @@ function taskCount(value: unknown): ConversationTaskCount | null {
   return { done: value.done, total: value.total, ...(current ? { current } : {}) }
 }
 
+/** Where a thread on another machine is, or null for a place this client cannot read. An empty `chatId` is a chat not made yet. */
+function subagentPlace(value: unknown): ConversationSubagentPlace | null {
+  if (!record(value) || !id(value.environmentId) || !text(value.machine, 200)) return null
+  if (value.chatId !== '' && !id(value.chatId)) return null
+  return {
+    environmentId: value.environmentId,
+    chatId: value.chatId,
+    machine: value.machine,
+    ...(value.away === true ? { away: true as const } : {}),
+  }
+}
+
 /** One sub-agent of a `subagents` frame, or null for one this client cannot read. */
 function subagent(value: unknown): ConversationSubagent | null {
   if (!record(value)) return null
@@ -932,6 +944,9 @@ function subagent(value: unknown): ConversationSubagent | null {
     return null
   const capabilities = threadCapabilities(value.capabilities)
   const failure = readAgentFailure(value.failure)
+  const elsewhere = subagentPlace(value.elsewhere)
+  // Its ids are another machine's, so without its place it would be taken for a chat of this one.
+  if (value.elsewhere !== undefined && !elsewhere) return null
   const tasks = taskCount(value.tasks)
   const branch = branchName(value.branch)
   const pullRequests = value.pullRequests === undefined ? null : parseConversationWirePullRequests(value.pullRequests)
@@ -961,6 +976,7 @@ function subagent(value: unknown): ConversationSubagent | null {
     clock(value.roundStartedAt)
       ? { round: value.round, roundStartedAt: value.roundStartedAt }
       : {}),
+    ...(elsewhere ? { elsewhere } : {}),
   }
 }
 

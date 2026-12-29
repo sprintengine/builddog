@@ -937,6 +937,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         // Before the chats end: a routine that waits for its chat would take the
         // end of the turn for its moment, fail, and count as run. It stays due.
         ['project routines', () => core.projects?.routines.close()],
+        // What a thread elsewhere does from here on is heard when this server is back.
+        ['project threads elsewhere', () => core.threadsElsewhere?.close()],
         // A child's notices are kept for the next run.
         ['launch notices', () => terminals?.launchNotices.freeze()],
         ['terminal pull requests', () => terminalPullRequests?.stop()],

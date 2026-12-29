@@ -117,7 +117,12 @@ export type EnvironmentLaunchRequest = Omit<
   limit?: CliPermissionPreset
   /** The machine must hold the chat to `limit` as `strict-caller-limit` says, for a dog bot. */
   strictLimit?: true
-} & ({ workspaceId: string; noProject?: undefined } | { noProject: true; workspaceId?: undefined })
+} & (
+    | { workspaceId: string; noProject?: undefined; folder?: undefined }
+    | { noProject: true; workspaceId?: undefined; folder?: undefined }
+    /** A new chat in a folder there, as New chat starts one in a folder that was browsed to. */
+    | { folder: string; workspaceId?: undefined; noProject?: undefined }
+  )
 
 /** The other environments this computer reaches, as the conversation tools ask them (environment-chat-calls.ts). */
 export type ConversationEnvironments = {

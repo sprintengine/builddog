@@ -315,6 +315,13 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     ...(deps.chatContainers ? { chatContainers: true } : {}),
     ...(deps.chatContainers?.watchSetup ? { watchContainerSetup: deps.chatContainers.watchSetup } : {}),
     async create(request, launchCommandId, startedBy, limit, project) {
+      // An agent's id is its own in every chat, so one that is taken is refused, whoever names it.
+      if (request.agentId && deps.getWorkspaceAgents().some(({ agents }) => agents[request.agentId!]))
+        return {
+          ok: false,
+          code: 'conversation_start_failed',
+          message: copy.main.studioRpc.studioConversationBackend.thatAgentIsThere,
+        }
       if (request.container) {
         if (!deps.chatContainers)
           return {
@@ -384,6 +391,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
         ...(limit ? { limit } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
+        ...(request.agentId ? { agentId: request.agentId } : {}),
         // Whoever made it opens it: a project started on a phone does not take
         // over the window of the computer that keeps it.
         ...(project ? { projectId: project.id, chatName: project.name, background: true } : {}),

@@ -210,7 +210,9 @@ export type ConversationLaunchRequest = {
   /**
    * The id that a sub-agent which waited for its turn is already listed under
    * (`AgentState.subagentQueued`). Its record is written over with the chat's,
-   * and stays when the chat could not start. Read only beside `subagentOf`.
+   * and stays when the chat could not start. Or the id that a new chat's agent
+   * takes, for a caller that lists the chat before it is there. Read only
+   * beside `subagentOf`, or for a new chat.
    */
   agentId?: string
   /**
@@ -914,7 +916,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // fills its workspace's one template tab (`templateAgentIds` below), so the
     // tab names it rather than the template's placeholder every chat shared.
     const listedAs = subagentOf ? request.agentId : undefined
-    const agentId = listedAs ?? `agent-${cli}-${newAgentSuffix()}`
+    const agentId = listedAs ?? (newChat ? request.agentId : undefined) ?? `agent-${cli}-${newAgentSuffix()}`
     const name =
       request.name?.trim() ||
       pickRandomAgentName(

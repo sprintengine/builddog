@@ -18,6 +18,7 @@ const project: KeptProject = {
   updatedAt: 1,
   sortOrder: 0,
   routines: [],
+  elsewhere: [],
 }
 const lead = { workspaceId: 'ws', agentId: 'lead' }
 

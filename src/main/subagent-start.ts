@@ -52,8 +52,23 @@ export type SubagentStarterDeps = {
   ) => Promise<{ ok: true } | { ok: false; message: string; failure?: AgentFailure }>
   /** End the session of one that was stopped while it was being started. */
   rest?(sessionId: string): Promise<unknown>
+  /** The threads of a project that are chats on other machines. Absent, none can be. */
+  elsewhere?: SubagentsElsewhere
   now?: () => number
   log?: (message: string) => void
+}
+
+/** What starting a thread on another machine needs of it (server/projects/elsewhere-threads.ts). */
+export type SubagentsElsewhere = {
+  has(chat: ChatRef): boolean
+  /** Its machine is not there: it holds no place, and one that waits for its turn is passed over. */
+  away(chat: ChatRef): boolean
+  /** Make the chat of one that is listed. `away`: its machine was not there, and it still waits. */
+  launch(chat: ChatRef): Promise<{ ok: true } | { ok: false; code: string; message: string; away?: true }>
+  /** It failed after its call was answered: write that down, and tell its parent. */
+  fail(chat: ChatRef, message: string): void
+  /** Take one that never started off the list. */
+  drop(chat: ChatRef): void
 }
 
 export type NewSubagent = {
@@ -65,11 +80,17 @@ export type NewSubagent = {
 }
 
 export type SubagentStarted =
-  { ok: true; agentId: string; linked: LaunchLinkResult } | { ok: false; code: string; message: string }
+  { ok: true; agentId: string; linked: LaunchLinkResult } | { ok: false; code: string; message: string; away?: true }
 
 export type SubagentStarter = ReturnType<typeof createSubagentStarter>
 
 const TASK_LINE_MAX_CHARS = 200
+/**
+ * How long a start on another machine is waited for. Past it (a repository is
+ * being cloned there, a container made) the call answers, and the thread's
+ * own row, status and notice say what becomes of it.
+ */
+const ELSEWHERE_ANSWER_MS = 20_000
 
 /** What the panel calls a task: its first line that says anything. */
 export function taskLineOf(task: string): string {
@@ -96,6 +117,7 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
   /** How many of a chat's sub-agents run or are starting. One that waits for its turn does not. */
   function running(parent: ChatRef): number {
     const live = childrenOf(parent).filter(([agentId, agent]) => {
+      if (deps.elsewhere?.away({ workspaceId: parent.workspaceId, agentId })) return false
       const status = subagentStatusOf(agent, deps.session(parent.workspaceId, agentId))
       return status !== 'queued' && !subagentEnded(status)
     })
@@ -116,13 +138,16 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
             transport: 'conversation',
             name,
             subagent: true,
+            ...(deps.elsewhere?.has(child) ? { elsewhere: true as const } : {}),
             ...(cli ? { cli } : {}),
           },
         })
       : { linked: false as const, reason: NOT_TOLD_UNAVAILABLE }
 
   /** Start one now. `listedAs` is the id that one which waited is already listed under. */
-  async function start({ parent, name, taskLine, start }: NewSubagent, listedAs?: string): Promise<SubagentStarted> {
+  async function start(child: NewSubagent, listedAs?: string): Promise<SubagentStarted> {
+    if (child.start.elsewhere) return startElsewhere(child, listedAs)
+    const { parent, name, taskLine, start } = child
     const parentAgent = deps.agentsOf(parent.workspaceId)?.[parent.agentId]
     const parentWorktree = parentAgent?.execution?.mode === 'worktree' ? parentAgent.execution.cwd?.trim() : undefined
     const folder = start.folder ?? parentWorktree
@@ -196,16 +221,55 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
       }
     }
     const started = launched.ok ? launched : { ...signedOut!, sessionId: signedOut!.agentId }
-    const child = { workspaceId: parent.workspaceId, agentId: started.agentId }
+    const chat = { workspaceId: parent.workspaceId, agentId: started.agentId }
     childId = started.agentId
-    if (!launched.ok) deps.subagents?.fail(child, launched.message, signedOut)
+    if (!launched.ok) deps.subagents?.fail(chat, launched.message, signedOut)
     else if (firstSendFailed)
-      deps.subagents?.fail(child, firstSendFailed.message, { ...firstSendFailed, task: start.prompt })
+      deps.subagents?.fail(chat, firstSendFailed.message, { ...firstSendFailed, task: start.prompt })
     return {
       ok: true,
       agentId: started.agentId,
-      linked: link(parent, child, started.name, start.cli, started.sessionId),
+      linked: link(parent, chat, started.name, start.cli, started.sessionId),
     }
+  }
+
+  /**
+   * Start one on another machine. It is listed before anything is asked of that
+   * machine, so that a start that a restart cuts short is found again. One that
+   * is refused at once was never there.
+   */
+  async function startElsewhere(child: NewSubagent, listedAs?: string): Promise<SubagentStarted> {
+    const { elsewhere } = deps
+    const listed = listedAs ? null : list(child)
+    if (!elsewhere || (listed && !listed.ok))
+      return {
+        ok: false,
+        code: 'launch_failed',
+        message: (listed?.ok === false && listed.message) || words.theSubAgentCouldNot,
+      }
+    const chat = { workspaceId: child.parent.workspaceId, agentId: listedAs ?? listed!.agentId }
+    const launching = elsewhere.launch(chat)
+    // Linked when it was listed, while its parent had a session to be told in.
+    if (listedAs) {
+      const made = await launching
+      return made.ok ? { ok: true, agentId: listedAs, linked: { linked: true } } : made
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const made = await Promise.race([
+      launching,
+      new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), ELSEWHERE_ANSWER_MS))),
+    ])
+    clearTimeout(timer)
+    if (made?.ok === false) {
+      elsewhere.drop(chat)
+      queueMicrotask(() => pump(chat.workspaceId))
+      return { ok: false, code: made.code, message: made.message }
+    }
+    if (!made)
+      void launching.then((late) => {
+        if (!late.ok && !late.away && late.code !== LAUNCH_NOT_WANTED) elsewhere.fail(chat, late.message)
+      })
+    return { ok: true, agentId: chat.agentId, linked: link(child.parent, chat, child.name, child.start.cli) }
   }
 
   /**
@@ -250,8 +314,13 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
 
   // ── Waiting for a turn ───────────────────────────────────────────────────
 
-  /** List one that starts when its turn comes, and answer its id. */
-  function wait({ parent, name, taskLine, start }: NewSubagent): SubagentStarted {
+  /** Put one on the record, to be started. */
+  function list({
+    parent,
+    name,
+    taskLine,
+    start,
+  }: NewSubagent): { ok: true; agentId: string } | { ok: false; message: string } {
     const agentId = `agent-${start.cli}-${newAgentIdSuffix()}`
     const child = { workspaceId: parent.workspaceId, agentId }
     const at = now()
@@ -268,10 +337,17 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
       subagentOf: { agentId: parent.agentId, startedAt: at, task: taskLine },
       subagentQueued: { at, start },
     })
-    if (!written?.ok)
-      return { ok: false, code: 'launch_failed', message: written?.message ?? words.theSubAgentCouldNot }
+    return written?.ok ? { ok: true, agentId } : { ok: false, message: written?.message ?? words.theSubAgentCouldNot }
+  }
+
+  /** List one that starts when its turn comes, and answer its id. */
+  function wait(child: NewSubagent): SubagentStarted {
+    const listed = list(child)
+    if (!listed.ok) return { ok: false, code: 'launch_failed', message: listed.message }
+    const { parent, name, start } = child
+    const { agentId } = listed
     // Linked now, while its parent has a session to be told in, so that it hears of one that never started too.
-    return { ok: true, agentId, linked: link(parent, child, name, start.cli) }
+    return { ok: true, agentId, linked: link(parent, { workspaceId: parent.workspaceId, agentId }, name, start.cli) }
   }
 
   /** The same for the next task of one that has ended. */
@@ -281,7 +357,10 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
 
   const waiting = (parent: ChatRef) =>
     childrenOf(parent)
-      .filter(([agentId, agent]) => agent.subagentQueued && !begun.has(keyOf({ ...parent, agentId })))
+      .filter(([agentId, agent]) => {
+        const chat = { workspaceId: parent.workspaceId, agentId }
+        return agent.subagentQueued && !begun.has(keyOf(chat)) && !deps.elsewhere?.away(chat)
+      })
       .sort(([, a], [, b]) => a.subagentQueued!.at - b.subagentQueued!.at)
   const begun = new Set<string>()
 
@@ -298,7 +377,7 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
       { parent, name: agent.name, taskLine: agent.subagentOf?.task ?? '', start: queued.start },
       agentId,
     )
-    if (started.ok || started.code === LAUNCH_NOT_WANTED) return
+    if (started.ok || started.away || started.code === LAUNCH_NOT_WANTED) return
     deps.subagents?.fail(chat, started.message)
     deps.reportFailed?.(chat, started.message)
   }
