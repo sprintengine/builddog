@@ -24,6 +24,7 @@ import {
   type StudioWebSocketConstructor,
 } from '../../packages/client-runtime/src/public'
 import { extensionManifest, noteTool, writeExtensionFolder, writeNotesExtension } from '../../tests/extension-folder'
+import { standInPrograms } from '../../tests/stand-in-programs'
 import { socketTransport } from '../../packages/agent-sdk/src/node'
 import type { ComponentNode } from '../../packages/extension-sdk/src/components/tree'
 import { scaffoldModuleProject } from '../../packages/extension-sdk/src/scaffold'
@@ -83,7 +84,7 @@ afterAll(() => {
 /** A home of its own, so nothing the server does reaches the real one. */
 function isolatedEnv(home: string): NodeJS.ProcessEnv {
   mkdirSync(home, { recursive: true })
-  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home }
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, ...standInPrograms(join(home, '..')) }
   env.XDG_DATA_HOME = join(home, '.local', 'share')
   env.XDG_STATE_HOME = join(home, '.local', 'state')
   for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]

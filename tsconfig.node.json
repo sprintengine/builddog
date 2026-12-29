@@ -1,6 +1,7 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
   "include": [
+    "tests/stand-in-programs.ts",
     "electron.vite.config.*",
     "renderer.vite.config.*",
     "vite.web.config.*",
