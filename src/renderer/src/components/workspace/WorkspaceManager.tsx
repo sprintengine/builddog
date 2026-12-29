@@ -413,6 +413,7 @@ import {
   openSpecOfProject,
   projectChatIds,
   projectThreadToOpen,
+  threadsRunHere,
   useOwnEnvironmentId,
   usePublishWindowProjects,
   useWindowProjects,
@@ -1158,6 +1159,11 @@ export default function WorkspaceManager() {
   const windowProjects = useWindowProjects()
   usePublishWindowProjects(windowProjects)
   const ownEnvironmentId = useOwnEnvironmentId()
+  // Those of them that another machine's project runs here.
+  const threadsHere = useMemo(
+    () => threadsRunHere(workspaces, windowProjects, ownEnvironmentId),
+    [workspaces, windowProjects, ownEnvironmentId],
+  )
   const railChatWorkspaces = useMemo(() => {
     const projectChats = projectChatIds(railWorkspaces, windowProjects, ownEnvironmentId)
     return projectChats.size === 0
@@ -2747,6 +2753,7 @@ export default function WorkspaceManager() {
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
+    threadsHere,
     environmentChatsWanting,
     onScreenWorkspaceId,
     activeGlobalSurface,
@@ -4023,6 +4030,7 @@ export default function WorkspaceManager() {
         const waiting = chatsWaitingOnYou({
           chats: everyChatNow(),
           activityByWorkspaceId,
+          threadsHere,
           terminalSessions,
           conversationSessions,
         })

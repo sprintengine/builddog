@@ -9,6 +9,7 @@ import {
   projectThreadToOpen,
   projectStateWords,
   projectWantsYou,
+  threadsRunHere,
   windowProjects,
 } from './projectsModel'
 
@@ -117,6 +118,17 @@ test('a thread that another machine’s project runs on this computer is in no l
   // Another machine's thread by the same id as a chat here is not that chat.
   expect([...projectChatIds(records, [shop], 'env-here')]).toEqual(['chat-here'])
   expect([...projectChatIds(records, [shop], null)]).toEqual([])
+  // One whose chat was made a moment ago: the project knows its agent, and not the chat's id yet.
+  const making = windowProjectOf({
+    route: 'tailnet:c1',
+    threadsElsewhere: [{ environmentId: 'env-here', chatId: '', agentId: 'agent-new' }],
+  })
+  const made = [
+    { id: 'chat-new', agents: { 'agent-new': {} } },
+    { id: 'chat-other', agents: { 'agent-other': {} } },
+  ]
+  expect([...projectChatIds(made, [making], 'env-here')]).toEqual(['chat-new'])
+  expect([...threadsRunHere(made, [making], 'env-box')]).toEqual([])
 })
 
 test('a thread on another machine opens beside its project’s chat, whatever names it', () => {

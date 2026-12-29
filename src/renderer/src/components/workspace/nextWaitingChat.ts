@@ -74,6 +74,8 @@ function waitingThere(chat: RailChat): { activity: 'needs-input' | 'failed'; sin
 export function chatsWaitingOnYou(input: {
   chats: readonly RailChat[]
   activityByWorkspaceId: Readonly<Record<string, WorkspaceActivity>>
+  /** The chats here that are another machine's project's threads, which wait only while they are blocked. */
+  threadsHere: ReadonlySet<string>
   terminalSessions: readonly TerminalSessionSnapshot[]
   conversationSessions: readonly ConversationSessionSummary[]
 }): RailChat[] {
@@ -81,6 +83,7 @@ export function chatsWaitingOnYou(input: {
   const waitingHere = (workspaceId: string) => {
     const activity = input.activityByWorkspaceId[workspaceId]
     if (activity !== 'needs-input' && activity !== 'failed') return null
+    if (activity === 'failed' && input.threadsHere.has(workspaceId)) return null
     return { activity, since: waitingSince(workspaceId, activity, input.terminalSessions, input.conversationSessions) }
   }
   return input.chats

@@ -58,7 +58,12 @@ const there = (chatId: string, agent: Partial<RemoteSessionRow>, chat: Partial<R
     NOW,
   )
 const visiting = (input: Parameters<typeof chatsWaitingOnYou>[0]) => chatsWaitingOnYou(input).map((each) => each.key)
-const NOTHING_HERE = { activityByWorkspaceId: {}, terminalSessions: [], conversationSessions: [] }
+const NOTHING_HERE = {
+  activityByWorkspaceId: {},
+  threadsHere: new Set<string>(),
+  terminalSessions: [],
+  conversationSessions: [],
+}
 const NOW = 1_000_000
 
 test('blocked chats come first, then failed ones, each longest-waiting first', () => {
@@ -73,6 +78,7 @@ test('blocked chats come first, then failed ones, each longest-waiting first', (
       'asked-early': 'needs-input',
       'failed-late': 'failed',
     },
+    threadsHere: new Set(),
     terminalSessions: [
       terminal('asked-late', { agentState: { phase: 'awaiting_input', since: 500, source: 'hook' } }),
       terminal('failed-early', { activity: { kind: 'failed', at: 100, exitCode: 1 } }),
@@ -85,10 +91,21 @@ test('blocked chats come first, then failed ones, each longest-waiting first', (
   assert.deepEqual(waiting, ['asked-early', 'asked-late', 'failed-early', 'failed-late'])
 })
 
+test("a thread that another machine's project runs here waits only while it is blocked", () => {
+  const waiting = visiting({
+    ...NOTHING_HERE,
+    chats: here('asked', 'failed', 'own-failed'),
+    activityByWorkspaceId: { asked: 'needs-input', failed: 'failed', 'own-failed': 'failed' },
+    threadsHere: new Set(['asked', 'failed']),
+  })
+  assert.deepEqual(waiting, ['asked', 'own-failed'])
+})
+
 test('a wait with no time on it sorts after the timed ones, in sidebar order', () => {
   const waiting = visiting({
     chats: here(...['b', 'a', 'timed']),
     activityByWorkspaceId: { a: 'needs-input', b: 'needs-input', timed: 'needs-input' },
+    threadsHere: new Set(),
     terminalSessions: [terminal('timed', { agentState: { phase: 'awaiting_input', since: 5, source: 'hook' } })],
     conversationSessions: [],
   })
@@ -105,6 +122,7 @@ test("another machine's chats take their turn among this computer's, by how long
       ...there('busy', { activity: 'working', since: 10 }),
     ],
     activityByWorkspaceId: { 'asked-late': 'needs-input' },
+    threadsHere: new Set(),
     terminalSessions: [],
     conversationSessions: [chat('asked-late', { status: 'awaiting_approval', waitingSince: 300 })],
   })
@@ -155,6 +173,7 @@ test('a chat waits from when it was asked, not from a later model or permission 
   const waiting = visiting({
     chats: here(...['changed-later', 'asked-later']),
     activityByWorkspaceId: { 'changed-later': 'needs-input', 'asked-later': 'needs-input' },
+    threadsHere: new Set(),
     terminalSessions: [],
     conversationSessions: [
       // Asked first, then its permission preset was changed: `updatedAt` moved.

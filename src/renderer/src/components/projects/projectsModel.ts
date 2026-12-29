@@ -156,10 +156,10 @@ export function projectThreadToOpen(
  * a moment ago names its project before the list does, and is taken at its
  * word while that project has no chat yet. A chat that outlived its project is
  * an ordinary chat again. A thread that another machine's project runs on this
- * computer is one of them too, by this computer's id.
+ * computer is one of them too (`threadsRunHere`).
  */
 export function projectChatIds(
-  workspaces: readonly Pick<Workspace, 'id' | 'projectId'>[],
+  workspaces: readonly ChatRecord[],
   projects: readonly Pick<WindowProject, 'id' | 'route' | 'chatId' | 'threadsElsewhere'>[],
   ownEnvironmentId: string | null,
 ): ReadonlySet<string> {
@@ -167,11 +167,37 @@ export function projectChatIds(
   const ids = new Set(here.flatMap((project) => project.chatId ?? []))
   const waiting = new Set(here.filter((project) => !project.chatId).map((project) => project.id))
   for (const workspace of workspaces) if (workspace.projectId && waiting.has(workspace.projectId)) ids.add(workspace.id)
-  for (const project of projects)
-    for (const thread of project.threadsElsewhere ?? [])
-      if (thread.chatId && thread.environmentId === ownEnvironmentId) ids.add(thread.chatId)
+  for (const id of threadsRunHere(workspaces, projects, ownEnvironmentId)) ids.add(id)
   return ids
 }
+
+type ChatRecord = Pick<Workspace, 'id' | 'projectId'> & { agents?: Readonly<Record<string, unknown>> }
+
+/**
+ * Which of this window's records are threads that another machine's project
+ * runs on this computer. A project knows a thread's agent before this computer
+ * has made the thread's chat, and hears the chat's id a moment after, so a
+ * record is known by its agent too: it would show in the list for that moment.
+ */
+export function threadsRunHere(
+  workspaces: readonly ChatRecord[],
+  projects: readonly Pick<WindowProject, 'threadsElsewhere'>[],
+  ownEnvironmentId: string | null,
+): ReadonlySet<string> {
+  const here = projects.flatMap(
+    (project) => project.threadsElsewhere?.filter((thread) => thread.environmentId === ownEnvironmentId) ?? [],
+  )
+  if (here.length === 0) return NO_CHATS
+  const agents = new Set(here.map((thread) => thread.agentId))
+  const chats = new Set(here.map((thread) => thread.chatId))
+  return new Set(
+    workspaces
+      .filter(({ id, agents: its }) => chats.has(id) || Object.keys(its ?? {}).some((agentId) => agents.has(agentId)))
+      .map(({ id }) => id),
+  )
+}
+
+const NO_CHATS: ReadonlySet<string> = new Set()
 
 /** This computer's environment id, once the window's list of machines says it. */
 export function useOwnEnvironmentId(): string | null {
