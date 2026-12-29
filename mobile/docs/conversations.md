@@ -643,8 +643,7 @@ chats have:
   version of each.
 
 It opens with the whole screen (`ArtifactScreen.tsx`, the route `Artifact`): its
-title, the version to pick where there are several, After and Before where an
-earlier one is kept, Comment and Close. Opened at the newest version, it goes on
+title, the version to pick where there are several, Comment and Close. Opened at the newest version, it goes on
 to the next one as the agent saves it; an older one stays. A page, and a diagram's drawing, run in
 the sealed page that a visual in a reply has, with no more reach than it. A
 document is drawn as a reply is, and a picture in the picture viewer's own

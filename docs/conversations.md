@@ -451,8 +451,9 @@ queue) goes along each way (`handOver`). The dialog closes when the window goes
 elsewhere: to another chat or page, a fork, or a tab that comes forward in the
 chat. The keyboard then goes back to the chat's message box if nothing else
 has it. In a window too narrow for both, one shows at a time and the header
-names the other. After and Before switch between a version and the one before
-it. The version picker goes to any that is kept.
+names the other. The dialog has one close button, at its top right over the
+chat, or on the side that shows when only one does. The version picker goes to
+any version that is kept.
 
 Comment works as it does on a visual, above, and the comments go to the owning
 chat. The quote names the artifact and its version, such as "Checkout, version

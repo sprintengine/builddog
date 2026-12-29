@@ -176,11 +176,14 @@ test('an open artifact has its chat beside it and says whose it is', async () =>
   act(giveBack)
 })
 
-test('Before shows the version before, and the next version shows as it is saved', async () => {
+test('the version menu shows an older version, and the next version shows as it is saved', async () => {
   const giveBack = await openIt({ version: 2 })
-  await press('Before')
+  expect(document.querySelector('[role=radio]')).toBeNull()
+  await press('Version 2, pick another')
+  await press('Version 1')
   expect(dialogText()).toContain('The words of version 1')
-  await press('After')
+  await press('Version 1, pick another')
+  await press('Version 2: Shorter')
   await act(async () => say([artifact({ versions: [version(3), version(2), version(1)] })]))
   expect(dialogText()).toContain('The words of version 3')
   act(giveBack)
@@ -263,6 +266,45 @@ test('a link to a chat that is gone says so, in a dialog that has a name', async
   expect(dialogText()).toContain('It is no longer kept with its chat.')
   const dialog = document.querySelector('[role=dialog]')!
   expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe('Artifact')
+})
+
+/** The dialog's close buttons that show, in a window wide enough for both sides and in a narrow one. */
+const closesShown = (width: 'wide' | 'narrow') =>
+  [...document.querySelectorAll('[role=dialog] button[aria-label="Close"]')].filter((button) => {
+    for (let at: Element | null = button; at; at = at.parentElement)
+      if (at.classList.contains(width === 'wide' ? 'min-[900px]:hidden' : 'max-[900px]:hidden')) return false
+    return true
+  })
+const inChatSide = (button: Element | undefined) => button?.closest('[data-artifact-chat]') != null
+
+test('the dialog has one close, over the chat, and in a narrow window on the side that shows', async () => {
+  const giveBack = await openIt({ version: null })
+  expect(closesShown('wide').map(inChatSide)).toEqual([true])
+  expect(closesShown('narrow').map(inChatSide)).toEqual([false])
+  await press('Made in Plan the launch')
+  expect(closesShown('wide').map(inChatSide)).toEqual([true])
+  expect(closesShown('narrow').map(inChatSide)).toEqual([true])
+  act(giveBack)
+})
+
+test('the one close is there while the artifact loads, once its chat is gone, and for a sub-agent’s', async () => {
+  for (const agentId of ['agent-1', 'agent-2']) {
+    await show(
+      <ArtifactDialog key={agentId} opened={{ owner, agentId, artifactId: 'plan', version: null, turnId: null }} />,
+    )
+    expect(closesShown('wide').map(inChatSide)).toEqual([true])
+    expect(closesShown('narrow').map(inChatSide)).toEqual([false])
+  }
+  chatBeside = () => <NoChatBeside />
+  await show(
+    <ArtifactDialog
+      key="gone"
+      opened={{ owner, agentId: 'agent-1', artifactId: 'plan', version: null, turnId: null }}
+    />,
+  )
+  expect(dialogText()).toContain('It is no longer kept with its chat.')
+  expect(closesShown('wide')).toHaveLength(1)
+  expect(closesShown('narrow')).toHaveLength(1)
 })
 
 test('a machine that is away has not lost the artifact, and is asked again', async () => {

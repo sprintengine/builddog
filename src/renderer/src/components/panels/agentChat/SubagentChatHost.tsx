@@ -20,7 +20,7 @@ import {
   OverflowMenu,
   TruncatedText,
 } from '../../ui'
-import { NoChatBeside } from './artifacts/openArtifact'
+import { InArtifactContext, NoChatBeside } from './artifacts/openArtifact'
 import { useChatViewActive } from './chatViewActivity'
 import { LaneChatView } from './LaneChatView'
 import { WorkflowBoardView } from './workflowBoard'
@@ -139,6 +139,8 @@ export function SubagentViewHeader({
 }): JSX.Element {
   // The chat it stands beside is in view, so its path starts below that chat.
   const close = useCloseSubagentBeside()
+  // Beside an open artifact, the dialog's own close stands over this header's end (ArtifactDialog.tsx).
+  const underDialogClose = useContext(InArtifactContext)
   const { first, folded, last } = foldSubagentCrumbs(close ? crumbs.filter((crumb) => crumb.depth > 0) : crumbs)
   // In a narrow band (the side panel open beside the chat) the chat it started
   // from folds too, behind the same "…", and the parent just above is the one
@@ -181,7 +183,9 @@ export function SubagentViewHeader({
     <div
       ref={sized}
       data-subagent-header=""
-      className="group/band flex h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-3 text-meta text-[color:var(--text-muted)] contain-inline-size"
+      className={`group/band flex h-control-lg shrink-0 items-center gap-2 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-3 text-meta text-[color:var(--text-muted)] contain-inline-size ${
+        underDialogClose ? 'min-[900px]:pr-12' : ''
+      }`}
     >
       <nav
         aria-label={copy.panels.agentChat.subagentChatHost.backUpToTheChat}
@@ -388,7 +392,9 @@ export function SubagentChatHost({
   // right too. Any other chat gives a board the whole tab, for its columns
   // (owner ruling 2026-12-03).
   const ofProject = useProjectAround() !== null
-  const beside = room && (ofProject || !views.some((view) => view.kind === 'workflow'))
+  // Beside an open artifact it always covers the chat: the dialog has one close, and it closes the dialog.
+  const inArtifact = useContext(InArtifactContext)
+  const beside = room && !inArtifact && (ofProject || !views.some((view) => view.kind === 'workflow'))
   // Said to the stack's other readers before the paint that moves it.
   useLayoutEffect(() => placeSubagentViews(workspaceId, rootAgentId, beside), [workspaceId, rootAgentId, beside])
   useEffect(() => () => placeSubagentViews(workspaceId, rootAgentId, false), [workspaceId, rootAgentId])

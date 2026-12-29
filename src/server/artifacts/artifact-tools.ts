@@ -127,7 +127,7 @@ export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistratio
         'and come back to it: a mock-up, a page, a plan or another document, a diagram, a picture. It shows in this ' +
         'chat as a card, and is kept with the chat. Use it instead of a ```visual block or a long reply for a thing ' +
         'they will want to review or find again. Save again under the same `artifactId` to make the next version; ' +
-        'the person can switch between versions, and see before and after. Formats: `page` is HTML with inline CSS ' +
+        'the person can switch between versions. Formats: `page` is HTML with inline CSS ' +
         'and SVG, and an inline <script> if it needs one, drawn sealed (it loads nothing from anywhere, so inline ' +
         'everything; the same rules as a ```visual block); `document` is Markdown; `diagram` is Mermaid source; ' +
         '`picture` is a PNG, JPEG, WebP or GIF file, given by `path`. For a change to a long one, give `edits` ' +

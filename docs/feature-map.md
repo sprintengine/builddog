@@ -1935,7 +1935,7 @@ preview says of a chat, in `src/server/core/chat-glance.ts`; the window, in
 `mobile/src/features/conversations/chatGlance.regression.test.js`.
 
 **Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
-with its versions, Before and Comment, and the chat that owns it beside it): the tools and what is kept, in
+with its versions and Comment, and the chat that owns it beside it): the tools and what is kept, in
 `src/server/artifacts/artifact-tools.ts`, `src/server/artifacts/artifacts.ts` and, for forks and moved chats,
 `src/server/artifacts/artifact-links.ts`; the wire, in
 `packages/studio-protocol/src/artifacts.ts` and `packages/studio-protocol/src/chat-link.ts`; the window, in

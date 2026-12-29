@@ -142,13 +142,6 @@ export default [
       await phone.tap('Comment')
     },
   }),
-  listed('artifact-before', 'ws-artifacts', 'Version 3, pick another', {
-    run: async (phone) => {
-      await phone.scrollTo('top')
-      await phone.tap('Open Checkout, version 3')
-      await phone.tap('Before')
-    },
-  }),
   // Opened from the chat's page.
   listed('artifact-document', 'ws-artifacts', /If failed payments/, {
     run: async (phone) => {

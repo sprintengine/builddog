@@ -26,9 +26,11 @@ const { SubagentChatHost, SubagentViewHeader } = await import('./SubagentChatHos
 const { openSubagentView, readCoveringSubagentViews, readSubagentViews, resetSubagentViews, useOpenSubagent } =
   await import('./subagentViewStack')
 const { ChatLinkText } = await import('./ChatLinkText')
-const { ArtifactOwnerContext } = await import('./artifacts/openArtifact')
+const { ArtifactOwnerContext, InArtifactContext } = await import('./artifacts/openArtifact')
 
 let width = 1200
+/** What the tab is drawn inside, where a test needs more than the tab. */
+let drawIn = (tab: ReactNode) => tab
 let root: Root
 let place: HTMLElement
 beforeEach(() => {
@@ -44,6 +46,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   width = 1200
+  drawIn = (tab) => tab
 })
 
 function Opener({ to }: { to: string }) {
@@ -72,7 +75,7 @@ function draw(project: WindowProject | null = null, inChat: ReactNode = null): v
       </SubagentChatHost>
     </ProjectAroundProvider>
   )
-  act(() => root.render(tab))
+  act(() => root.render(drawIn(tab)))
 }
 const press = (name: string) =>
   act(() => [...place.querySelectorAll('button')].find((button) => button.textContent === name)!.click())
@@ -104,6 +107,16 @@ test('without room it covers the chat until the way back is pressed', () => {
   expect(place.querySelector('button[aria-label="Close Thread a"]')).toBeNull()
   press('‹ Storefront')
   expect(mainShown()).toBe(true)
+  expect(stack()).toEqual([])
+})
+
+test('beside an open artifact it covers the chat however wide that is, so the dialog’s close is the only one', () => {
+  drawIn = (tab) => <InArtifactContext.Provider value={true}>{tab}</InArtifactContext.Provider>
+  draw()
+  press('open a')
+  expect(mainShown()).toBe(false)
+  expect(place.querySelector('button[aria-label^="Close"]')).toBeNull()
+  press('‹ Storefront')
   expect(stack()).toEqual([])
 })
 
