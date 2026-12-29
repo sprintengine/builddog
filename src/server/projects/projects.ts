@@ -19,6 +19,7 @@ import type { Workspace } from '../../shared/workspace'
 import { changeProjectNotes, type ProjectNoteChange } from './project-notes'
 import { createProjectRoutines, type ProjectRoutineChats } from './project-routines'
 import { openProjectsStore, type KeptProject } from './projects-store'
+import type { ElsewhereThread } from './elsewhere-record'
 import type { RoutineTimerClock } from '../residents/routine-schedule'
 
 // The person's projects, on the server that keeps them: a name, a look and
@@ -45,6 +46,13 @@ export type ProjectsDeps = {
     rename(workspaceId: string, name: string): void
     /** Stop the chat's agents and delete it. */
     delete(workspaceId: string): Promise<{ ok: true } | { ok: false; message: string }>
+  }
+  /** The project's threads that are chats on other machines (`elsewhere-threads.ts`), as far as a project says them. */
+  elsewhere?: {
+    /** Where the ones of a chat stand, each as a session here would say it. */
+    sessions(chatId: string): readonly ConversationSessionSummary[]
+    /** Their project or its chat is gone: stop and delete them where their machine is reached. */
+    remove(chatId: string, threads: readonly ElsewhereThread[]): Promise<void>
   }
   /** How a routine that is due reaches its project's chat. Absent, none runs. */
   routines?: ProjectRoutineChats & { clock?: RoutineTimerClock }
@@ -92,15 +100,28 @@ export function createProjects(deps: ProjectsDeps) {
     return [...newest.values()]
   }
 
-  const shown = ({ routines: _routines, ...record }: KeptProject): StudioProject => {
+  const shown = ({ routines: _routines, elsewhere: _elsewhere, ...record }: KeptProject): StudioProject => {
     const kept = projects.get(record.id)
     const listed = kept ? routines.viewOf(kept) : []
-    const project = { ...record, ...(listed.length > 0 ? { routines: listed } : {}) }
+    const elsewhere = kept?.elsewhere ?? []
+    // A client joins the lists of several machines, and leaves these out of the chats there.
+    const threadsElsewhere = elsewhere.flatMap(({ agentId, place: { environmentId, chatId } }) =>
+      environmentId && chatId ? [{ environmentId, chatId, agentId }] : [],
+    )
+    const project = {
+      ...record,
+      ...(listed.length > 0 ? { routines: listed } : {}),
+      ...(threadsElsewhere.length > 0 ? { threadsElsewhere } : {}),
+    }
     const chat = project.chatId ? deps.chats.record(project.chatId) : null
     const agentId = leadOf(chat)
     if (!project.chatId || !chat || !agentId) return { ...project, work: NOTHING_STARTED }
-    const subagents = new Set(Object.entries(chat.agents).flatMap(([id, agent]) => (isSubagentRecord(agent) ? id : [])))
-    return { ...project, agentId, work: projectWorkOf(sessionsOf(project.chatId), subagents) }
+    const subagents = new Set([
+      ...Object.entries(chat.agents).flatMap(([id, agent]) => (isSubagentRecord(agent) ? id : [])),
+      ...elsewhere.map((thread) => thread.agentId),
+    ])
+    const sessions = [...sessionsOf(project.chatId), ...(deps.elsewhere?.sessions(project.chatId) ?? [])]
+    return { ...project, agentId, work: projectWorkOf(sessions, subagents) }
   }
   const list = (): StudioProjects => ({
     projects: [...projects.values()]
@@ -144,19 +165,54 @@ export function createProjects(deps: ProjectsDeps) {
     tell()
   }
 
+  const removeElsewhere = async (chatId: string, threads: readonly ElsewhereThread[]): Promise<void> => {
+    await deps.elsewhere
+      ?.remove(chatId, threads)
+      .catch((error: unknown) =>
+        deps.log(`A project's threads on other machines were not deleted: ${errorMessage(error)}`),
+      )
+  }
+
   const link = (projectId: string, chatId: string | null) => {
     const project = projects.get(projectId)
     if (!project || (project.chatId ?? null) === chatId) return
     if (project.chatId) byChat.delete(project.chatId)
     if (chatId) byChat.set(chatId, projectId)
-    const { chatId: _before, ...rest } = project
-    const linked = { ...rest, ...(chatId ? { chatId } : {}) }
+    const { chatId: before, ...rest } = project
+    // Its threads were its old chat's, and go with that one as the ones at home
+    // do. A project that is being deleted sees to them itself.
+    const leaving = before && !deleting.has(projectId) ? project.elsewhere : []
+    if (before && leaving.length > 0) void removeElsewhere(before, leaving)
+    const linked = { ...rest, elsewhere: leaving.length > 0 ? [] : project.elsewhere, ...(chatId ? { chatId } : {}) }
     projects.set(projectId, linked)
     // The chat's own record names the project, so a link that could not be
     // written is found again from there when the server next starts.
     void store
       .write(linked)
       .catch((error: unknown) => deps.log(`A project's chat could not be written down: ${errorMessage(error)}`))
+    tellSoon()
+  }
+
+  // What was heard of threads on other machines, waiting to be written.
+  const toWrite = new Set<string>()
+  let writing: ReturnType<typeof setTimeout> | null = null
+  const writeElsewhere = async (): Promise<void> => {
+    if (writing) clearTimeout(writing)
+    writing = null
+    const due = [...toWrite].flatMap((id) => projects.get(id) ?? [])
+    toWrite.clear()
+    const written = await Promise.allSettled(due.map((project) => store.write(project)))
+    const failed = written.find((each) => each.status === 'rejected')
+    if (!failed) return
+    deps.log(`A project's threads on other machines could not be written: ${errorMessage(failed.reason)}`)
+    throw failed.reason
+  }
+
+  const projectOfChat = (chatId: string) => projects.get(byChat.get(chatId) ?? '')
+  const keepElsewhere = (project: KeptProject, elsewhere: ElsewhereThread[]) => {
+    projects.set(project.id, { ...project, elsewhere })
+    toWrite.add(project.id)
+    writing ??= setTimeout(() => void writeElsewhere().catch(() => undefined), deps.gatherMs ?? 50)
     tellSoon()
   }
 
@@ -229,6 +285,7 @@ export function createProjects(deps: ProjectsDeps) {
         // time that it was made, which they all count the same way.
         sortOrder: Math.min(-at, ...[...projects.values()].map((other) => other.sortOrder - 1)),
         routines: [],
+        elsewhere: [],
       }
       try {
         await keep(project)
@@ -263,6 +320,10 @@ export function createProjects(deps: ProjectsDeps) {
           const deleted = await deps.chats.delete(project.chatId)
           if (!deleted.ok) return { ok: false, code: 'conflict', message: deleted.message || words.chatNotDeleted }
         }
+        // Read again: one that was being started when the deletion began is listed by now.
+        const { elsewhere } = projects.get(id) ?? project
+        projects.set(id, { ...project, elsewhere: [] })
+        if (project.chatId && elsewhere.length > 0) await removeElsewhere(project.chatId, elsewhere)
         await store.remove(project.slug)
         projects.delete(id)
         if (project.chatId) byChat.delete(project.chatId)
@@ -329,6 +390,35 @@ export function createProjects(deps: ProjectsDeps) {
       noting = done.catch(() => undefined)
       return done
     },
+    /** The project's threads that are chats on other machines, by the chat that started them. */
+    elsewhere: {
+      chats: (): string[] => [...byChat.keys()],
+      of: (chatId: string): readonly ElsewhereThread[] => projectOfChat(chatId)?.elsewhere ?? [],
+      /** List a new one. False for a chat whose project is gone or being deleted. */
+      add(chatId: string, thread: ElsewhereThread): boolean {
+        const project = projectOfChat(chatId)
+        if (!project || deleting.has(project.id)) return false
+        keepElsewhere(project, [...project.elsewhere, thread])
+        return true
+      },
+      /**
+       * Change one, or take it off the list with null. False for one that is no
+       * longer listed. Everyone reads the change at once; it is written soon
+       * after, many changes in one write.
+       */
+      set(chatId: string, agentId: string, next: ElsewhereThread | null): boolean {
+        const project = projectOfChat(chatId)
+        if (!project?.elsewhere.some((thread) => thread.agentId === agentId)) return false
+        keepElsewhere(
+          project,
+          project.elsewhere.flatMap((thread) => (thread.agentId !== agentId ? thread : (next ?? []))),
+        )
+        return true
+      },
+      /** Everything set so far is on disk. Rejects when it could not be written. */
+      written: (): Promise<void> => writeElsewhere(),
+    },
+    nameOfChat: (workspaceId: string): string => projectOfChat(workspaceId)?.name ?? '',
     /** The project that a listed chat is the chat of. */
     idOfChat: (workspaceId: string): string | null => byChat.get(workspaceId) ?? null,
     routines,
@@ -344,6 +434,7 @@ export function createProjects(deps: ProjectsDeps) {
       routines.close()
       if (gathering) clearTimeout(gathering)
       listeners.clear()
+      await writeElsewhere().catch(() => undefined)
       await store.settled()
     },
   }

@@ -28,8 +28,12 @@ export type ProjectAgentDeps = {
   projects: Pick<Projects, 'ofChat' | 'ofThread' | 'notesOf'>
   agentsOf(workspaceId: string): Readonly<Record<string, AgentState>> | null
   statusOf(chat: Chat): SubagentStatus
-  pullRequestsOf(chat: Chat): readonly BranchPullRequest[]
-  artifactsOf(chat: Chat): Promise<readonly StudioArtifact[]>
+  /** The machine that a thread runs on, when that is not this one. */
+  placeOf?(chat: Chat): { machine: string; away?: true } | null
+  pullRequestsOf(
+    chat: Chat,
+  ): readonly (Pick<BranchPullRequest, 'title' | 'url'> & { state: string; isDraft?: boolean })[]
+  artifactsOf(chat: Chat): Promise<readonly Pick<StudioArtifact, 'id' | 'title'>[]>
   threadLink(chat: Chat): string | null
   artifactLink(chat: Chat, artifactId: string): string | null
 }
@@ -56,6 +60,10 @@ export function projectInstruction(project: Pick<StudioProjectRecord, 'name' | '
       `builds on in \`buildsOn\`. At most ${SUBAGENT_MAX_RUNNING_IN_PROJECT} run at once, and more wait for their ` +
       'turn by themselves. Do not wait for a thread: end your turn, and its report reaches you as a message. For more ' +
       'on the same work, use subagent.resume on the same thread.',
+    'A thread can run on another machine of the person’s, or in a container of its own: give `machine` or `container` ' +
+      'to subagent.start when the work needs one, such as a test on another operating system, or when the person asks ' +
+      'for it. machine.list and container.places list what there is. A thread there has only what was pushed, so push ' +
+      'the branch that it needs first.',
     'Never ask the person to choose a folder, a worktree, a branch, a model or an effort level. Choose yourself. Ask ' +
       'only about what they want, one question at a time, with what each answer means, and end the label of the one that ' +
       'you recommend with "(Recommended)".',
@@ -83,6 +91,17 @@ export function projectThreadInstruction(project: Pick<StudioProjectRecord, 'nam
       'Do not ask them about folders, branches or how you work.',
     'End with a short report in plain words, because it is all that the project’s agent reads: what you did, what is ' +
       'left, and links to the pull request and the artifacts. No logs and no code.',
+  ].join('\n\n')
+}
+
+// not-copy-block: what a thread on another machine reads of its part, with its task; no person reads it.
+/** The same for a thread on another machine, whose own server does not know the project. */
+export function projectThreadElsewhereInstruction(project: Pick<StudioProjectRecord, 'name'>): string {
+  return [
+    projectThreadInstruction(project),
+    'You run on another machine than the project’s agent, which cannot read your files. Only what was pushed to the ' +
+      'repository’s remote is here, and only what you push is there for the others: push your branch before you ' +
+      'report, and name it in the report.',
   ].join('\n\n')
 }
 
@@ -124,12 +143,15 @@ export function createProjectAgent(deps: ProjectAgentDeps) {
       shown: await Promise.all(
         shown.map(async ({ agentId, agent, status }) => {
           const thread = { workspaceId: chat.workspaceId, agentId }
+          const place = deps.placeOf?.(thread)
           return {
             subagentId: agentId,
             title: agent.name,
             link: deps.threadLink(thread),
             status,
             task: line(agent.subagentRound?.task ?? agent.subagentOf?.task ?? ''),
+            // The status of one whose machine cannot be reached is the last that was heard.
+            ...(place ? { machine: place.machine, ...(place.away ? { machineAway: true } : {}) } : {}),
             ...(agent.execution?.branch ? { branch: agent.execution.branch } : {}),
             pullRequests: deps.pullRequestsOf(thread).map(({ title, url, state, isDraft }) => ({
               title,
@@ -194,6 +216,9 @@ export function createProjectAgent(deps: ProjectAgentDeps) {
       const lines = now.threads.map((thread) =>
         [
           `- ${named(thread.title, thread.link)} (subagentId "${thread.subagentId}"): ${thread.status}`,
+          thread.machine
+            ? `on ${line(thread.machine)}${thread.machineAway ? ', which cannot be reached now' : ''}`
+            : '',
           thread.task ? `asked to: ${thread.task}` : '',
           ...thread.pullRequests.map((each) => `pull request ${named(each.title, each.url)} (${each.state})`),
           ...(thread.artifacts.length > 0 ? [`artifacts: ${thread.artifacts.join(', ')}`] : []),

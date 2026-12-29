@@ -20,9 +20,10 @@ import { writeFileAtomic } from '../platform/atomic-file'
 // it ran, kept in a file beside this server's other records so that it
 // outlives a restart. Nothing else of the container is kept.
 //
-// This is the one record on a desktop that names a chat that another server
-// holds (AGENTS.md): it is kept only for the chat containers that this desktop
-// made, and goes with the container.
+// This is one of the two records that name a chat that another server holds
+// (AGENTS.md; the other is a project's, `projects/elsewhere-record.ts`): it is
+// kept only for the chat containers that this desktop made, and goes with the
+// container.
 
 type KeptRow = {
   environmentId: string

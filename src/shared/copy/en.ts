@@ -5386,6 +5386,7 @@ export const en = {
         thatPictureIsNotIn: 'That picture isn’t in this chat.',
         theChatsFolderCouldNot: (message: unknown) => `Couldn't make the chat's folder: ${message}`,
         thereIsNoFolderOn: (folder: unknown) => `There is no folder ${folder} on this machine.`,
+        thatAgentIsThere: 'There’s already an agent with that id on this machine.',
         thisBuildDogTakesPicturesOnly: 'This BuildDog takes pictures only on a send.',
         onlyPNGJPEGWebPAnd: 'Only PNG, JPEG, WebP and GIF images can be attached.',
         aPictureMayBeAt: (megabytes: unknown) => `Pictures can be up to ${megabytes} MB.`,
@@ -17838,6 +17839,31 @@ export const en = {
       hasAChat: 'This project already has its chat. Open the project to see it.',
       stillStarting: 'This project is busy right now. Try again in a moment.',
       chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",
+      // src/server/projects/elsewhere-*.ts: a project's threads that run on another computer.
+      elsewhere: {
+        noRemote: (folder: string) =>
+          `The repository at ${folder} has no remote, so another machine can't get it. Push it somewhere first, or start the thread on this machine.`,
+        cloneItThere: (name: string, machine: string, url: string) =>
+          `${machine} doesn't have ${name} yet, and it can't be cloned there from here. Clone ${url} on ${machine}, open it in BuildDog there, and try again.`,
+        couldNotClone: (name: string, machine: string, why: string) => `Couldn't clone ${name} on ${machine}. ${why}`,
+        neverBegan: 'The thread never started working. Start it again.',
+        notReady: 'BuildDog is still starting. Try again in a moment.',
+        deletedThere: (machine: string) => `This thread's chat was deleted on ${machine}.`,
+        isAway: (machine: string) => `${machine} can't be reached right now. Try again when it is back.`,
+        aContainer: 'New container',
+        containerDidNotSay: "The new container started, but BuildDog can't reach the chat in it.",
+        containerCutShort: 'BuildDog restarted while the container was being made. Start the thread again.',
+        badContainer:
+          '"container" is { place }: { kind: "local" }, or { kind: "ssh", machine }. container.places lists the places.',
+        onlyAProject: '"machine" and "container" are only for the agent of a project.',
+        oneOrTheOther: 'Give "machine" or "container", not both.',
+        noSuchMachine: (name: string, known: string) =>
+          known ? `There is no machine called "${name}". There is: ${known}.` : `There is no machine called "${name}".`,
+        severalMachines: (name: string, ids: string) =>
+          `More than one machine is called "${name}". Give one of these ids instead: ${ids}.`,
+        cannotStartThere: (name: string) =>
+          `${name} is a container of another chat, or is only reached through another computer, so no thread can start there.`,
+      },
       // src/server/projects/project-routines.ts: the first is why a routine's last run failed.
       routines: {
         noChat: 'This project has no chat. Send it a message first.',

@@ -1,6 +1,6 @@
 import { errorMessage } from '../../shared/errors'
-import type { StudioClient } from '../../../packages/client-runtime/src/public'
-import { parseEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
+import type { StudioClient, StudioClientState } from '../../../packages/client-runtime/src/public'
+import { formatEnvironmentRoute, parseEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import type { StudioCapability } from '../../../packages/studio-protocol/src/handshake'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { MeshConnection } from '../../shared/tailnet-mesh'
@@ -20,6 +20,9 @@ import { copy } from '../../shared/copy'
 export type PairedDesktopMesh = {
   listConnections(): MeshConnection[]
   askStudio<T>(connectionId: string, work: (client: StudioClient) => Promise<T>, timeoutMs?: number): Promise<T>
+  holdStudio(connectionId: string, onState: (state: StudioClientState) => void): () => void
+  /** Hear a paired machine that was away answer again. */
+  onMachineReached(listener: (connectionId: string) => void): () => void
 }
 
 export function createPairedDesktopClients(deps: {
@@ -27,8 +30,17 @@ export function createPairedDesktopClients(deps: {
   mesh: () => PairedDesktopMesh | null
 }): EnvironmentClients {
   return {
-    // The mesh keeps each connection open by itself, so nobody here waits for one.
-    onConnected: () => () => undefined,
+    // A machine that was away and answers again, as the mesh's own check finds it.
+    onConnected: (listener) =>
+      deps
+        .mesh()
+        ?.onMachineReached((connection) => listener(formatEnvironmentRoute({ kind: 'tailnet', connection }))) ??
+      (() => undefined),
+    hold(route, onState) {
+      const parsed = parseEnvironmentRoute(route)
+      if (parsed?.kind !== 'tailnet') return () => undefined
+      return deps.mesh()?.holdStudio(parsed.connection, (state) => onState(state === 'open')) ?? (() => undefined)
+    },
     async clientFor(route, capability: StudioCapability | null = null) {
       const parsed = parseEnvironmentRoute(route)
       const mesh = deps.mesh()
@@ -71,7 +83,12 @@ export function withPairedDesktops(
 ): EnvironmentClients | null {
   if (!paired) return own
   return {
-    onConnected: (listener) => own?.onConnected(listener) ?? (() => undefined),
+    onConnected: (listener) => {
+      const stops = [own?.onConnected(listener), paired.onConnected(listener)]
+      return () => stops.forEach((stop) => stop?.())
+    },
+    hold: (route, onState) =>
+      (parseEnvironmentRoute(route)?.kind === 'tailnet' ? paired : own)?.hold?.(route, onState) ?? (() => undefined),
     clientFor(route, capability) {
       if (parseEnvironmentRoute(route)?.kind === 'tailnet') return paired.clientFor(route, capability)
       return own

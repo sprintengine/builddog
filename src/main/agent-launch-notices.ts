@@ -108,6 +108,12 @@ export type LaunchedAgentLink = {
     name?: string
     /** A sub-agent: its whole result, not the end of it, goes to its parent. */
     subagent?: true
+    /**
+     * A project's thread on another machine. It works on while the app here is
+     * closed and while its parent rests, so its end wakes its parent
+     * (`openParent`), and the end of its session is not the last of it.
+     */
+    elsewhere?: true
     /** The harness it runs on (`claude-code`, `codex`, …), for the parent's chat to draw its notice with. */
     cli?: string
   }
@@ -164,6 +170,11 @@ export type AgentLaunchNoticesDeps = {
    * threads). Its notices then wait for its next session.
    */
   outlastsParent?: (parent: { workspaceId: string; agentId: string }) => boolean
+  /**
+   * Open the session of a parent that has none, for news of a child that worked
+   * on without it (`elsewhere`). Absent, that news waits for the person to open it.
+   */
+  openParent?: (parent: { workspaceId: string; agentId: string }) => Promise<unknown>
   /** Whether a chat child asked the person for something that it goes on with, a secret say. */
   awaitsPerson?: (child: { workspaceId: string; agentId: string }) => boolean
   /**
@@ -487,7 +498,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
           // as the next round's task goes out: that round reports its own end.
           if (child.identity.subagent && deps.readChild?.(child.identity)?.starting) break
           report(child, 'stopped')
-          unlinkChild(child.identity.sessionId, { keepParent: true })
+          if (!child.identity.elsewhere) unlinkChild(child.identity.sessionId, { keepParent: true })
           break
       }
     }
@@ -720,6 +731,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       // One brought back from before a restart has no session until the
       // person opens it again; it waits for that rather than being dropped.
       if (!parent.restored) dropParent(parent)
+      else openForNews(parent)
       return
     }
     parent.restored = false
@@ -783,6 +795,23 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     for (const notice of batch)
       if (!parent.pending.has(notice.child.sessionId)) parent.pending.set(notice.child.sessionId, notice)
     save()
+  }
+
+  /** The parents whose session is being opened: once for all the news that comes meanwhile. */
+  const opening = new Set<string>()
+  function openForNews(parent: ParentState): void {
+    if (!deps.openParent || opening.has(parent.key) || deps.isSettled?.(parent.workspaceId)) return
+    refreshPending(parent)
+    if (![...parent.pending.values()].some((notice) => notice.kind !== 'waiting' && notice.child.elsewhere)) return
+    opening.add(parent.key)
+    void deps
+      .openParent(parent)
+      .catch((error: unknown) => deps.log?.(`An agent was not opened for its notices: ${errorMessage(error)}`))
+      .finally(() => {
+        opening.delete(parent.key)
+        // One that would not open waits for the person, as before.
+        if (resolveParentSession(parent)) void flush(parent)
+      })
   }
 
   /**
@@ -908,7 +937,13 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     const oldest = now() - RESTORE_MAX_AGE_MS
     for (const entry of saved.parents) {
       const key = parentKey(entry)
-      if (parents.has(key) || entry.touchedAt < oldest) continue
+      if (parents.has(key)) continue
+      // A thread on another machine may work for longer than this app was closed.
+      const stillWorks = saved.children.some(
+        ({ child, parent }) =>
+          child.elsewhere && parent && parentKey(parent) === key && deps.readChild?.(child)?.goesOn === true,
+      )
+      if (entry.touchedAt < oldest && !stillWorks) continue
       addParent({
         workspaceId: entry.workspaceId,
         agentId: entry.agentId,
@@ -924,16 +959,27 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       if (!parent?.restored) continue
       // A child at work, or waiting on the person, when the app quit had its
       // turn end with the app: that is the parent's news.
-      const ended = entry.reported === null || entry.reported === 'waiting'
+      // One on another machine works on, and its own events say how it ends.
+      const ended = !entry.child.elsewhere && (entry.reported === null || entry.reported === 'waiting')
       children.set(entry.child.sessionId, {
         identity: entry.child,
         parentKey: key,
         reported: ended ? 'stopped' : entry.reported,
       })
       if (ended) parent.pending.set(entry.child.sessionId, { kind: 'stopped', child: entry.child })
+      // Its end is on record, and the app went before it could say so.
+      const end = entry.child.elsewhere && entry.reported === null ? deps.readChild?.(entry.child)?.end : undefined
+      const child = children.get(entry.child.sessionId)!
+      if (end?.status === 'stopped') child.reported = 'stopped'
+      else if (end) reportTurnEnd(child, end.status === 'failed' ? 'failed' : 'finished')
     }
     while (children.size > MAX_LINKS) unlinkChild(children.keys().next().value!)
-    for (const parent of [...parents.values()]) if (parent.restored) forgetIfDone(parent)
+    for (const parent of [...parents.values()]) {
+      if (!parent.restored) continue
+      forgetIfDone(parent)
+      // What a thread elsewhere had to say when the app quit does not wait for the person.
+      if ([...parent.pending.values()].some((notice) => notice.child.elsewhere)) void flush(parent)
+    }
     save()
   }
 
@@ -995,7 +1041,7 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 
 function readSavedChild(value: unknown): LaunchedAgentLink['child'] | null {
   if (!isRecord(value)) return null
-  const { workspaceId, agentId, sessionId, transport, name, subagent, cli } = value
+  const { workspaceId, agentId, sessionId, transport, name, subagent, elsewhere, cli } = value
   if (!isText(workspaceId) || !isText(agentId) || !isText(sessionId)) return null
   if (transport !== 'terminal' && transport !== 'conversation') return null
   return {
@@ -1005,6 +1051,7 @@ function readSavedChild(value: unknown): LaunchedAgentLink['child'] | null {
     transport,
     ...(isText(name) ? { name } : {}),
     ...(subagent === true ? { subagent: true as const } : {}),
+    ...(elsewhere === true ? { elsewhere: true as const } : {}),
     ...(isText(cli) ? { cli } : {}),
   }
 }

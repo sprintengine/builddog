@@ -1,7 +1,7 @@
 import { errorMessage } from '../../shared/errors'
 import { randomUUID } from 'node:crypto'
 
-import { StudioError } from '../../../packages/client-runtime/src/public'
+import { presentStudioFailure, StudioError } from '../../../packages/client-runtime/src/public'
 import {
   formatEnvironmentRoute,
   parseEnvironmentRoute,
@@ -67,13 +67,14 @@ const isPairedRoute = (route: string): boolean => parseEnvironmentRoute(route)?.
 /**
  * A chat's key as the machine a route reaches takes it. A paired desktop is
  * told the chat and the agent alone: its Studio lets only its own owner name
- * a chat by its folder, and finds the folder itself.
+ * a chat by its folder, and finds the folder itself. So does any other, for a
+ * caller that does not know the folder.
  */
 function keyThere(
   route: string,
   key: ConversationKey,
 ): { workspaceId: string; agentId: string; workspaceRoot?: string } {
-  return isPairedRoute(route)
+  return isPairedRoute(route) || !key.workspaceRoot
     ? { workspaceId: key.workspaceId, agentId: key.agentId }
     : { workspaceId: key.workspaceId, agentId: key.agentId, workspaceRoot: key.workspaceRoot }
 }
@@ -94,6 +95,14 @@ export const refusalOf = (error: unknown): { code?: string; message: string } =>
   ...(error instanceof StudioError ? { code: error.code } : {}),
   message: errorMessage(error),
 })
+
+/**
+ * Whether a call failed because the connection went, and not because the
+ * machine refused it. What it asked for may have been done all the same, so a
+ * caller that must not do it twice asks again under the same command id.
+ */
+const lostOf = (error: unknown): { lost?: true } =>
+  presentStudioFailure(error).kind === 'connection' ? { lost: true } : {}
 
 /** This computer's client of the Studio at a route, or why there is none. */
 async function reach(clients: EnvironmentClients | null, route: string, capability: StudioCapability | null = null) {
@@ -132,7 +141,7 @@ export async function environmentCommand(
   command: ConversationCommand,
   limit?: ConversationPermissionPreset,
   strictLimit?: true,
-): Promise<ConversationGatewayCommandResult> {
+): Promise<ConversationGatewayCommandResult & { lost?: true }> {
   const method = COMMAND_METHOD_OF.get(command.kind)
   if (!method)
     return {
@@ -158,6 +167,7 @@ export async function environmentCommand(
       ok: false,
       ...(error instanceof StudioError ? { code: error.code as ConversationGatewayCommandResult['code'] } : {}),
       message: refusalThere(route, reached.name, refusalOf(error)),
+      ...lostOf(error),
     }
   }
 }
@@ -309,7 +319,9 @@ export function chatEnvironments(deps: {
     capability: StudioCapability | null,
     method: M,
     params: StudioMethodParams<M>,
-  ): Promise<{ ok: true; answer: StudioMethodResult<M> } | { ok: false; code: string; message: string }> => {
+  ): Promise<
+    { ok: true; answer: StudioMethodResult<M> } | { ok: false; code: string; message: string; lost?: true }
+  > => {
     const woken = (await deps.containers?.wake(route)) ?? { ok: true }
     if (!woken.ok) return woken
     const reached = await reach(deps.clients, route, capability)
@@ -323,6 +335,7 @@ export function chatEnvironments(deps: {
         // A chat that machine does not hold is named as one this machine does not.
         code: code === 'not_found' ? 'unknown_workspace' : code,
         message: refusalThere(route, reached.name, refusalOf(error)),
+        ...lostOf(error),
       }
     }
   }
@@ -376,7 +389,10 @@ export function chatEnvironments(deps: {
     },
   })
 
-  const launch = async (route: string, request: EnvironmentLaunchRequest): Promise<ConversationLaunchResult> => {
+  const launch = async (
+    route: string,
+    request: EnvironmentLaunchRequest,
+  ): Promise<ConversationLaunchResult & { lost?: true }> => {
     // A chat's container belongs to that chat alone: its rest and its removal follow that chat.
     if (deps.containers?.isChatContainer(route))
       return {
@@ -391,8 +407,13 @@ export function chatEnvironments(deps: {
     }
     const created = await ask(route, STUDIO_CONVERSATION_CREATE_CAPABILITY, 'conversation.create', {
       commandId: request.launchCommandId ?? randomUUID(),
-      ...(request.noProject ? { noProject: true as const } : { workspaceId: request.workspaceId }),
+      ...(request.noProject
+        ? { noProject: true as const }
+        : request.folder !== undefined
+          ? { folder: request.folder }
+          : { workspaceId: request.workspaceId }),
       ...(request.newChat ? { newChat: true } : {}),
+      ...(request.agentId ? { agentId: request.agentId } : {}),
       ...(request.newWorktree ? { worktree: true } : {}),
       ...(request.worktreeName ? { worktreeName: request.worktreeName } : {}),
       ...(request.existingWorktreePath ? { inWorktree: request.existingWorktreePath } : {}),

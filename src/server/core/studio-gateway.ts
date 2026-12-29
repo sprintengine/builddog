@@ -80,12 +80,15 @@ import { createWorkspaceTools, type ContainerChatListing } from '../workspaces/w
 import { createWorkspaceWithHooks } from '../extensions/hooks/workspace-hooks'
 import { createCliRuntimeTools } from './cli-runtime-tools'
 import { createContainerTools } from './container-tools'
-import { createMachineTools } from './machine-tools'
+import { createMachineTools, noOtherMachines } from './machine-tools'
 import { createPairedDesktopClients, withPairedDesktops } from './paired-desktop-clients'
 import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { EnvironmentEntry } from '../../shared/environments'
 import type { ChatContainerEntry, ContainerPlaceView } from '../../shared/containers'
 import { chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
+import { readRepositoryIdentity } from '../../main/repository-identity'
+import { machineNamed, nameOfMachine } from '../projects/elsewhere-machine-named'
+import { projectThreadElsewhereInstruction } from '../projects/project-agent'
 import {
   formatChatAddress,
   isChatAddress,
@@ -336,25 +339,58 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
   })
   const chats = studioChatControl(core, reachedClients, environments, options.chatContainers)
   const projectOf = (chat: ConversationRef) => core.projects?.ofChat(chat) ?? null
+  const threadsElsewhere = core.threadsElsewhere
   // What starts a chat's sub-agents, now or when their turn comes. A project's
   // agent hands out all of the project's work, so more of them run, and past
   // that they wait on the record rather than being refused.
+  const sendTaskHere = subagentTaskSender(core)
+  const sendTask: typeof sendTaskHere = (chat, message, starter) =>
+    threadsElsewhere?.has(chat) ? threadsElsewhere.send(chat, message) : sendTaskHere(chat, message, starter)
   const subagentStarter = createSubagentStarter({
     launch: (request) => core.conversationLaunchService.launch(request),
-    agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+    agentsOf: core.everySubagent.agentsOf,
     workspaceIds: () => core.workspaceRegistry.getRecords().map((record) => record.id),
-    session: localSessionOf(core),
-    writeAgent: ({ workspaceId, agentId }, agent) =>
-      workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, agent, 'system'),
+    session: (workspaceId, agentId) => core.everySubagent.session({ workspaceId, agentId }),
+    writeAgent: ({ workspaceId, agentId }, agent) => {
+      const { subagentQueued: queued } = agent
+      const chat = { workspaceId, agentId }
+      if (threadsElsewhere?.has(chat) || (queued && 'start' in queued && queued.start.elsewhere))
+        return threadsElsewhere?.write(chat, agent) ?? { ok: false }
+      return workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, agent, 'system')
+    },
+    ...(threadsElsewhere ? { elsewhere: threadsElsewhere } : {}),
     maxRunning: (parent) => (projectOf(parent) ? SUBAGENT_MAX_RUNNING_IN_PROJECT : SUBAGENT_MAX_RUNNING),
     ...(options.linkLaunchedAgent ? { linkLaunchedAgent: options.linkLaunchedAgent } : {}),
-    subagents: core.subagents,
+    subagents: core.everySubagent,
     reportFailed: (chat, message) => core.agentTerminals?.launchNotices.subagentFailed(chat, message),
-    sendTask: subagentTaskSender(core),
+    sendTask,
     rest: (sessionId) => core.conversations.suspendSession({ sessionId }),
     log: log('Sub-agents', { level: 'warning' }),
   })
-  startWaitingSubagents(core, subagentStarter)
+  const machineMarks = () => core.agentLaunchSettings.get().machineMarks
+  /** What the person calls a machine, where this computer knows it. */
+  const calledMachine = async (environmentId: string): Promise<{ name?: string }> => {
+    const known = await options.environmentList?.().catch(() => [])
+    const entry = known?.find((each) => each.environmentId === environmentId)
+    return entry ? { name: nameOfMachine(entry, machineMarks()) } : {}
+  }
+  startWaitingSubagents(core, subagentStarter, async () => {
+    if (!threadsElsewhere || !reachedClients) return
+    await threadsElsewhere.begin({
+      clients: reachedClients,
+      place: async (environmentId) => {
+        const placed = await environments.place({ environmentId, chatId: null })
+        if (!placed.ok) return placed
+        return placed.route === null
+          ? { ok: false, code: 'unknown_environment', message: UNREACHABLE }
+          : { ok: true, route: placed.route, ...(await calledMachine(environmentId)) }
+      },
+      wake: wakeRoute(options.chatContainers),
+      launch: environments.launch,
+      repositoryOf: readRepositoryIdentity,
+      ...(options.chatContainers ? { createInContainer: containerThreadStarter(options.chatContainers) } : {}),
+    })
+  })
   // The routines that came due while the server was off run now, once the
   // threads that the last quit cut off are seen to, and with the tools in place.
   void core.subagentsReconciled.then(() => {
@@ -444,21 +480,50 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       },
       ...(options.linkLaunchedAgent ? { linkLaunchedAgent: options.linkLaunchedAgent } : {}),
       ...(options.dismissLaunchNotice ? { dismissNotice: options.dismissLaunchNotice } : {}),
-      subagents: core.subagents,
+      subagents: core.everySubagent,
       // A resumed sub-agent's next task goes as its first did: Studio's
       // message, through the send that resumes a resting chat.
-      sendTask: subagentTaskSender(core),
+      sendTask,
       signInOffered: core.subagentSignInOffered,
-      linkOf: (chat) =>
-        chatLinkFor({ environmentId: ownId(), chatId: chat.workspaceId }, chat.agentId, agentsOver(chat)),
+      linkOf: (chat) => {
+        const place = threadsElsewhere?.placeOf(chat)
+        // One elsewhere is a chat there by its own address, and has none until it is made.
+        if (place) return place.chatId ? chatLinkFor(place, chat.agentId) : null
+        return chatLinkFor({ environmentId: ownId(), chatId: chat.workspaceId }, chat.agentId, agentsOver(chat))
+      },
       providerResumes: (providerId) => core.conversations.getProviderCapabilities(providerId)?.resume === true,
       chats: {
         ...chats,
-        // A sub-agent runs here, beside the chat that started it.
-        session: localSessionOf(core),
-        agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+        // A sub-agent runs here, beside the chat that started it, or is a project's thread elsewhere.
+        session: (workspaceId, agentId) => core.everySubagent.session({ workspaceId, agentId }),
+        agentsOf: core.everySubagent.agentsOf,
       },
       starter: subagentStarter,
+      ...(threadsElsewhere
+        ? {
+            elsewhere: {
+              machine: machineNamed({
+                ownEnvironmentId: ownId,
+                ownName: () => core.selfMachine().name ?? null,
+                marks: machineMarks,
+                ...(options.environmentList ? { machines: options.environmentList } : {}),
+                noOtherMachines: () => noOtherMachines(options.place?.()),
+                place: environments.place,
+              }),
+              containerName: copy.server.projects.elsewhere.aContainer,
+              part: (name) => projectThreadElsewhereInstruction({ name }),
+              refused: async (chat, context, toEnd) => {
+                const environmentId = threadsElsewhere.placeOf(chat)?.environmentId
+                if (!environmentId) return null
+                // Held to who asked the calling agent, as the start of one is.
+                const placed = await environments.place({ environmentId, chatId: null }, context)
+                if (!placed.ok && placed.code === 'tailnet_local_only') return placed.message
+                return threadsElsewhere.unreachable(chat, toEnd)
+              },
+              placeOf: threadsElsewhere.placeOf,
+            },
+          }
+        : {}),
       projectOf: (parent) => {
         const project = projectOf(parent)
         return project && { ...project, chatFolder: core.workspaceRegistry.getRecord(parent.workspaceId)?.folderPath }
@@ -1144,6 +1209,30 @@ function containerChatStarter(
   }
 }
 
+/** A project's thread in a fresh container, asked in the same way: the project's repository is cloned in. */
+function containerThreadStarter(
+  containers: GatewayChatContainers,
+): NonNullable<Parameters<NonNullable<StudioCore['threadsElsewhere']>['begin']>[0]['createInContainer']> {
+  return ({ place, folder, agentId, launchId, name, start }) =>
+    containers.create({
+      place,
+      folder,
+      launchCommandId: launchId,
+      request: {
+        ...(folder ? { folder } : { noProject: true as const }),
+        agentId,
+        name,
+        cli: start.cli,
+        prompt: start.prompt,
+        ...(start.cliModel ? { model: start.cliModel } : {}),
+        ...(start.effort ? { effort: start.effort } : {}),
+        ...(start.permissionPreset ? { permissionPreset: start.permissionPreset } : {}),
+        ...(start.mode ? { mode: start.mode } : {}),
+        container: { place },
+      } as StudioConversationCreate,
+    })
+}
+
 /** Who the first message of an agent's new chat on another machine comes from, as the command's client. */
 const FIRST_MESSAGE_CLIENT_ID = 'studio-agent-first-message'
 
@@ -1188,21 +1277,32 @@ function subagentTaskSender(core: StudioCore) {
 function startWaitingSubagents(
   core: StudioCore,
   starter: Pick<ReturnType<typeof createSubagentStarter>, 'pump' | 'pumpAll'>,
+  /** Find the threads that run on other machines again, so that they count among the ones that run. */
+  followElsewhere: () => Promise<void>,
 ): void {
   const due = new Set<string>()
-  core.workspaceSyncService.subscribeEvents((event) => {
-    if (event.type !== 'workspace.agents_updated') return
-    due.add(event.payload.workspaceId)
+  let begun = false
+  const lookAt = (workspaceId: string) => {
+    due.add(workspaceId)
     if (due.size > 1) return
     setTimeout(() => {
       const ids = [...due]
       due.clear()
-      if (!core.isShuttingDown()) for (const id of ids) starter.pump(id)
+      if (begun && !core.isShuttingDown()) for (const id of ids) starter.pump(id)
     }, 0)
+  }
+  core.workspaceSyncService.subscribeEvents((event) => {
+    if (event.type === 'workspace.agents_updated') lookAt(event.payload.workspaceId)
   })
-  void core.subagentsReconciled.then(() => {
-    if (!core.isShuttingDown()) starter.pumpAll()
-  })
+  // One that ended there, or a machine that is back.
+  core.threadsElsewhere?.onChanged(lookAt)
+  void core.subagentsReconciled
+    .then(() => (core.isShuttingDown() ? undefined : followElsewhere()))
+    .catch((error: unknown) => console.warn(`[subagents] Threads elsewhere were not found again: ${String(error)}`))
+    .then(() => {
+      begun = true
+      if (!core.isShuttingDown()) starter.pumpAll()
+    })
 }
 
 /** How far back the person's last words to an agent are looked for: its turns since then may be answers to threads. */

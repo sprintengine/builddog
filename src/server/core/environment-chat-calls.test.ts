@@ -279,3 +279,31 @@ test('a chat is placed on a paired desktop by its pairing; an owner connection i
   assert.ok((await environments.place({ environmentId: 'env-both', chatId: 'w1' }, guestsAgent)).ok)
   assert.equal(agentRouteOf([]), null)
 })
+
+test('a thread is made in a folder there under the id that it is listed by, and a lost answer says so', async () => {
+  let lost = false
+  const { clients, asked } = machine(() => {
+    if (lost) throw new Error('The connection was lost.')
+    return { conversation: { workspaceId: 'w1', agentId: 'agent-a', name: 'Fix tax' } }
+  })
+  const environments = chatEnvironments({ clients, ownEnvironmentId: () => 'env-here', routesOf: null })
+  const request = { folder: '/home/dev/shop', agentId: 'agent-a', name: 'Fix tax', launchCommandId: 'L1' } as const
+  assert.ok((await environments.launch(ROUTE, request)).ok)
+  assert.deepEqual(asked[0]?.params, {
+    commandId: 'L1',
+    folder: '/home/dev/shop',
+    agentId: 'agent-a',
+    name: 'Fix tax',
+  })
+  lost = true
+  const unanswered = await environments.launch(ROUTE, request)
+  assert.ok(!unanswered.ok && 'lost' in unanswered)
+  const sent = await environmentCommand(clients, ROUTE, KEY, 'c', { kind: 'send', message: 'x' } as never)
+  assert.ok(!sent.ok && sent.lost)
+  // A refusal is an answer.
+  const refusing = machine(() => {
+    throw new StudioError('conflict', 'That chat is settled.')
+  })
+  const refused = await environmentCommand(refusing.clients, ROUTE, KEY, 'c', { kind: 'send', message: 'x' } as never)
+  assert.ok(!refused.ok && refused.lost === undefined)
+})
