@@ -29,6 +29,8 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 //          refused, the next never gets past 62%) and whose phone has no
 //          camera to give
 //   offline  the settled chat, whose desktop has gone
+//   offline-reading  the same, on a phone that has not reached it since it opened
+//          the chat, which it can only read; it tries again every second
 //   plan-refused  the plan's chat, whose desktop lost the chat, so no answer reaches it
 //   queued-failed  the turn at work, with a message the desktop held from an
 //          earlier turn that the chat refused when its turn came
@@ -86,7 +88,7 @@ import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 const REFUSED_WORDS = "Try the pairing tests once more";
 const asked = process.env.EXPO_PUBLIC_VERIFY_CONVERSATION;
 const scenario =
-  asked === "uploads" || asked === "offline" ? "idle" : asked === "plan-refused" ? "plan" : asked;
+  asked === "uploads" || asked === "offline" || asked === "offline-reading" ? "idle" : asked === "plan-refused" ? "plan" : asked;
 const launchedAt = Date.now();
 const at = (agoMs: number) => launchedAt - agoMs;
 const seconds = 1000;
@@ -1554,6 +1556,15 @@ export const fakeConversationsApi: ConversationApi = {
       handlers.onFrame({ type: "synchronized", seq: sequence });
       handlers.onState("live");
       if (asked === "offline") setTimeout(() => handlers.onState("offline"), 50);
+      if (asked === "offline-reading") {
+        const tryAgain = () => {
+          if (!listening.has(handlers)) return;
+          handlers.onState("connecting");
+          setTimeout(() => handlers.onState("offline"), 300);
+          setTimeout(tryAgain, 1_000);
+        };
+        setTimeout(tryAgain, 50);
+      }
       tellHeld();
       // The main chat's subagents and its plan's usage, to a stream that asks.
       if (key.agentId === verifyConversation.agentId)

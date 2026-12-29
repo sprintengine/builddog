@@ -10,6 +10,7 @@ import { useToast } from "../../components/Toast";
 import { useReducedMotion } from "../../components/motion";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
+import { markedLine } from "../../theme/fonts";
 import {
   fontWeight,
   hitTargetMin,
@@ -84,7 +85,7 @@ export function QuotedWords({
   const styles = useThemedStyles(createStyles);
   const parts = messageParts(text);
   return (
-    <Text selectable style={style}>
+    <Text selectable style={[markedLine, style]}>
       {parts.map((part, index) =>
         part.kind === "words" ? (
           <WordsWithReferences key={index} text={part.text} />

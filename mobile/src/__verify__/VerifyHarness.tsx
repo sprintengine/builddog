@@ -42,6 +42,10 @@ import {
 import { verifySession, verifySessions, verifySnapshot } from "./fixture";
 import { subagentThread } from "../features/conversations/subagentLogic";
 
+/** What the fixture desktop lets this phone do: all of it, or only read (`fakeConversations.ts`). */
+const chatOffers =
+  process.env.EXPO_PUBLIC_VERIFY_CONVERSATION === "offline-reading" ? { ...ALL_CHAT_OFFERS, operate: false } : ALL_CHAT_OFFERS;
+
 /**
  * The screenshot harness: the real app navigator fed a fixture desktop, so every
  * screen behind the pairing gate can be photographed on an emulator without a
@@ -409,7 +413,7 @@ function VerifyShell() {
               activeDeviceId={verifySession.deviceId}
               conversationsApiOverride={fakeConversationsApi}
               lifecycleApiOverride={fakeLifecycleApi}
-              offersOverride={ALL_CHAT_OFFERS}
+              offersOverride={chatOffers}
               notesStore={verifyNotesStore}
               projectsApiOverride={fakeProjectsApi}
               sessions={verifySessions}

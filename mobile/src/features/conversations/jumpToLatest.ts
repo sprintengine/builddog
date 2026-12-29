@@ -1,5 +1,6 @@
 import type { ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 import { drawnAsReply, rowStreaming } from "./conversationLogic";
+import type { ConversationConnectionState } from "../../api/desktopConversations";
 import { copy } from "../../../../src/shared/copy";
 
 // "Jump to latest": the way back to the end of a chat the reader has scrolled
@@ -62,6 +63,27 @@ export function newRepliesSince(
     if (mark.reply === null && row.id === mark.firstRow) return counted.size;
   }
   return 0;
+}
+
+/**
+ * Whether the chat still follows its end as a finger, or the glide after it,
+ * moves the list. Coming within reach of the end follows it again. Only a move
+ * up leaves it: a reply that grows during the drag puts the end further off
+ * without the reader having gone anywhere.
+ */
+export function keepsFollowing(input: { following: boolean; atEnd: boolean; movedUp: boolean }): boolean {
+  return input.atEnd || (input.following && !input.movedUp);
+}
+
+/**
+ * The connection as the chat's title says it. A desktop that is away is tried
+ * again and again, and each try is "connecting" for a moment: `down`, which
+ * holds from a little after the link is lost until the chat is live again,
+ * decides instead, so that the word does not blink with every try.
+ */
+export function connectionShown(state: ConversationConnectionState, down: boolean): ConversationConnectionState {
+  if (state === "offline" || state === "connecting" || state === "synchronizing") return down ? "offline" : "connecting";
+  return state;
 }
 
 /** Whether the transcript runs far enough past the screen to be away from its end. */

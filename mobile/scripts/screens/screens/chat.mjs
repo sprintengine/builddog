@@ -64,6 +64,7 @@ export default [
     },
     shows: 'Show full message',
   },
+  { name: 'chat-offline-reading', group, path, env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'offline-reading' }, shows: 'Offline' },
   { name: 'chat-offline', group, path, env: { EXPO_PUBLIC_VERIFY_CONVERSATION: 'offline' }, shows: 'Try now' },
   {
     name: 'chat-asking-refused',
