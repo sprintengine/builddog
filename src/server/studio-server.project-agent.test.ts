@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 import { test } from 'vitest'
 
 import type { StudioClient } from '../../packages/client-runtime/src/public'
@@ -15,7 +15,6 @@ import { ownedServers } from './studio-server.test-helper'
 // is told of it all again when its session starts anew.
 
 const { withServer, scratch } = ownedServers('project-agent')
-const AGENTS = join(__dirname, '..', '..', 'tests', 'docker', 'bin')
 
 async function until<T>(what: string, read: () => Promise<T | null | undefined | false>): Promise<T> {
   for (const start = Date.now(); Date.now() - start < 40_000;) {
@@ -55,10 +54,9 @@ function threadsOf(owner: StudioClient, key: Key): () => ConversationSubagent[] 
 const standing = (threads: ConversationSubagent[]) => threads.map(({ title, status }) => `${title}: ${status}`)
 
 test('a project’s agent hands work out, hears back, and is told of it again in the next run', async () => {
-  const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
   const link = (id: string) => new RegExp(`\\]\\(builddog://chat/[^)]*agent=${id}[&)]`, 'u')
   let key: Key = { workspaceId: '', agentId: '' }
-  await withServer('one', variables, async (owner) => {
+  await withServer('one', {}, async (owner) => {
     const repository = join(scratch(), 'one', 'acme')
     mkdirSync(repository)
     writeFileSync(join(repository, 'README.md'), 'Acme')
@@ -174,7 +172,7 @@ test('a project’s agent hands work out, hears back, and is told of it again in
     assert.ok(!parts.some((each) => each.endsWith('stopped')), parts.join(', '))
     assert.ok(launch)
   })
-  await withServer('one', variables, async (owner) => {
+  await withServer('one', {}, async (owner) => {
     const threads = threadsOf(owner, key)
     await until('the threads are listed again', async () => threads().length === 13)
     await say(owner, key, '!told')
@@ -188,14 +186,13 @@ test('a project’s agent hands work out, hears back, and is told of it again in
 }, 180_000)
 
 test('threads that wait for their turn start in the next run, and go with a project that is deleted', async () => {
-  const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
   const repository = () => join(scratch(), 'queue', 'acme')
   const git = (...args: string[]) => execFileSync('git', ['-C', repository(), ...args], { stdio: 'pipe' }).toString()
   let key: Key = { workspaceId: '', agentId: '' }
   let projectId = ''
   const parts = (name: string, count: number, seconds: number) =>
     Array.from({ length: count }, (_, n) => `${name} ${n + 1} :: !work ${seconds}`).join(' ;; ')
-  await withServer('queue', variables, async (owner) => {
+  await withServer('queue', {}, async (owner) => {
     mkdirSync(repository())
     writeFileSync(join(repository(), 'README.md'), 'Acme')
     git('init', '-b', 'main')
@@ -228,7 +225,7 @@ test('threads that wait for their turn start in the next run, and go with a proj
     assert.match(refused ?? '', /starts by itself/u)
     assert.ok(standing(threads()).includes('Part 9: queued'))
   })
-  await withServer('queue', variables, async (owner) => {
+  await withServer('queue', {}, async (owner) => {
     const threads = threadsOf(owner, key)
     await until('the ninth starts by itself', async () => standing(threads()).includes('Part 9: working'))
     await say(owner, key, '!told')
@@ -252,10 +249,9 @@ test('threads that wait for their turn start in the next run, and go with a proj
 }, 180_000)
 
 test('a routine that came due while the server was off runs once, and its work goes to a thread', async () => {
-  const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
   const file = join(scratch(), 'two', 'data', 'projects', 'storefront', 'project.json')
   let key: Key = { workspaceId: '', agentId: '' }
-  await withServer('two', variables, async (owner) => {
+  await withServer('two', {}, async (owner) => {
     const { project } = await owner.request('projects.create', {
       commandId: 'make',
       name: 'Storefront',
@@ -283,7 +279,7 @@ test('a routine that came due while the server was off runs once, and its work g
   const stored = JSON.parse(readFileSync(file, 'utf8'))
   stored.routines[0].nextAt = Date.now() - 7 * 24 * 60 * 60_000
   writeFileSync(file, JSON.stringify(stored))
-  await withServer('two', variables, async (owner) => {
+  await withServer('two', {}, async (owner) => {
     const threads = threadsOf(owner, key)
     const [thread] = await until('it hands the work to a thread', async () => threads().length > 0 && threads())
     const sent = (await said(owner, key)).filter((text) => text.startsWith('[Routine: Review]'))
