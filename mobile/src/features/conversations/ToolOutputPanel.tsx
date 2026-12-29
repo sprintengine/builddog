@@ -4,7 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View, type TextStyle 
 import { CopyButton } from "../../components/CopyButton";
 import { sayWhereItGoes, SiteMark } from "../../components/document/SiteMark";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { monoFontFamily } from "../../theme/fonts";
+import { markedLine, monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import { displayText } from "../diff/unifiedDiff";
 import {
@@ -195,7 +195,7 @@ function FoundPage({ title, url }: { title: string; url: string }) {
   const { colors } = useTheme();
   const open = () => void Linking.openURL(url).catch(() => undefined);
   return (
-    <Text accessibilityRole="link" numberOfLines={2} onLongPress={sayWhereItGoes(url, open)} onPress={open} style={[styles.prose, styles.page]}>
+    <Text accessibilityRole="link" numberOfLines={2} onLongPress={sayWhereItGoes(url, open)} onPress={open} style={[markedLine, styles.prose, styles.page]}>
       <SiteMark href={url} color={colors.textPrimary} />
       <Text style={styles.pageTitle}>{title}</Text>
     </Text>
