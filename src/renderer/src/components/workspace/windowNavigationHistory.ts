@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { getRendererHost } from '../../modules'
 import {
   isExtensionsFilter,
+  PROJECTS_SURFACE_ID,
   RESIDENTS_SURFACE_ID,
   SETTINGS_SURFACE_ID,
   USAGE_SURFACE_ID,
@@ -115,7 +116,8 @@ export function surfaceEntryReachable(
     surfaceId === SETTINGS_SURFACE_ID ||
     surfaceId === USAGE_SURFACE_ID ||
     surfaceId === SCHEDULED_AGENTS_SURFACE_ID ||
-    surfaceId === RESIDENTS_SURFACE_ID
+    surfaceId === RESIDENTS_SURFACE_ID ||
+    surfaceId === PROJECTS_SURFACE_ID
   ) {
     return true
   }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { create } from 'zustand'
 
 import type { StudioProject } from '../../../../../packages/studio-protocol/src/public'
 import { formatEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
@@ -7,6 +8,7 @@ import type { EnvironmentEntry } from '../../../../shared/environments'
 import type { MachineRef } from '../../../../shared/machine-identity'
 import type { Workspace } from '../../../../shared/workspace'
 import { useEnvironments } from '../../hooks/useEnvironments'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { reachedOverTailnet, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import type { RemoteLastKnown } from '../workspace/otherMachines/remoteListFreshness'
 import {
@@ -85,9 +87,10 @@ export function useWindowProjects(): readonly WindowProject[] {
   }, [sources, environments, link])
 }
 
-/** Where a change to a project is asked. */
+/** Where a change to a project is asked, named as it stands inside a sentence. */
 export function targetOfProject(project: Pick<WindowProject, 'route' | 'machineName'>): EnvironmentTarget {
-  return { route: project.route, name: project.machineName }
+  const { route, machineName } = project
+  return { route, name: route === WINDOW_STUDIO_ROUTE ? copy.projects.thisComputer : machineName }
 }
 
 /**
@@ -153,14 +156,41 @@ export function projectChatIds(
   return ids
 }
 
-const known: { projects: readonly WindowProject[] } = { projects: [] }
+const useKnown = create<{ projects: readonly WindowProject[] }>()(() => ({ projects: [] }))
 
-/** Keep the list for what runs outside a component (`windowProjectsNow`). Called once in a window, by the sidebar's owner. */
+/** Keep the list for a chat's own pane (`useChatProject`). Called once in a window, by the sidebar's owner. */
 export function usePublishWindowProjects(projects: readonly WindowProject[]): void {
-  known.projects = projects
-  useEffect(() => () => void (known.projects = []), [])
+  useEffect(() => useKnown.setState({ projects }), [projects])
+  useEffect(() => () => useKnown.setState({ projects: [] }), [])
 }
 
-export function windowProjectsNow(): readonly WindowProject[] {
-  return known.projects
+/** The project whose chat this is, wherever it runs. Null for an ordinary chat. */
+export function useChatProject(chat: {
+  environment: Pick<EnvironmentTarget, 'route'> | null
+  chatId: string
+}): WindowProject | null {
+  const route = chat.environment?.route ?? WINDOW_STUDIO_ROUTE
+  return useKnown(({ projects }) => {
+    const held = projects.filter((project) => project.chatId === chat.chatId)
+    // One machine can be reached two ways, and is listed by one of them.
+    return held.find((project) => project.route === route) ?? held[0] ?? null
+  })
+}
+
+/** How long this computer's record of a chat that was just made is waited for. */
+const RECORD_WAIT_MS = 10_000
+
+/** This window's record of a chat, which follows its server's answer. False when it does not come. */
+export function workspaceRecordArrives(chatId: string, waitMs = RECORD_WAIT_MS): Promise<boolean> {
+  const here = (): boolean => useWorkspaceStore.getState().workspaces.some((workspace) => workspace.id === chatId)
+  if (here()) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const settle = (arrived: boolean): void => {
+      clearTimeout(timer)
+      stop()
+      resolve(arrived)
+    }
+    const stop = useWorkspaceStore.subscribe(() => here() && settle(true))
+    const timer = setTimeout(() => settle(false), waitMs)
+  })
 }

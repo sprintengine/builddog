@@ -48,6 +48,7 @@ import {
   DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   normalizeSelectedCli,
   SETTINGS_SURFACE_ID,
+  PROJECTS_SURFACE_ID,
   RESIDENTS_SURFACE_ID,
   USAGE_SURFACE_ID,
 } from '../../store/slices/settingsSlice'
@@ -407,7 +408,21 @@ import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cli
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { usePaintingOnScreen } from '../residents/paintingOnScreen'
-import { projectChatIds, usePublishWindowProjects, useWindowProjects } from '../projects/projectsModel'
+import {
+  openSpecOfProject,
+  projectChatIds,
+  usePublishWindowProjects,
+  useWindowProjects,
+  workspaceRecordArrives,
+  type WindowProject,
+} from '../projects/projectsModel'
+import {
+  goToProjectsPlace,
+  ProjectsOpenersContext,
+  useProjectsPlace,
+  type ProjectsOpeners,
+  type ProjectsPlace,
+} from '../projects/projectsPlace'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { useCliVersionChecks } from '../settings/useCliVersionChecks'
 import { useManagedPolicy } from '../../studio/managedPolicy'
@@ -534,6 +549,15 @@ const CORE_RESIDENTS_SURFACE = {
   label: appCopy.residents.dogBots,
   railPlacement: 'sidebar',
   Component: ResidentsSurface,
+} as const
+// Making a project, and one that nothing was said in yet. The projects
+// themselves are listed in the sidebar, which stays beside it.
+const CORE_PROJECTS_SURFACE = {
+  id: PROJECTS_SURFACE_ID,
+  moduleId: 'core',
+  label: appCopy.projects.projects,
+  railPlacement: 'inline',
+  Component: React.lazy(() => import('../projects/ProjectsPage')),
 } as const
 // The Extensions page (owner, 2026-12-03 and 2026-12-04): what the rail's
 // Extensions glyph opens, in the main area, with the chats beside it. It is
@@ -1202,6 +1226,7 @@ export default function WorkspaceManager() {
     if (activeGlobalSurface === USAGE_SURFACE_ID) return CORE_USAGE_SURFACE
     if (activeGlobalSurface === SCHEDULED_AGENTS_SURFACE_ID) return CORE_SCHEDULED_AGENTS_SURFACE
     if (activeGlobalSurface === RESIDENTS_SURFACE_ID) return CORE_RESIDENTS_SURFACE
+    if (activeGlobalSurface === PROJECTS_SURFACE_ID) return CORE_PROJECTS_SURFACE
     return resolveActiveDoorSurface(
       activeGlobalSurface,
       (id) => getRendererHost().getGlobalSurface(id),
@@ -4729,6 +4754,45 @@ export default function WorkspaceManager() {
       sidebarSelectWorkspace,
     ],
   )
+  // A project's chat, whichever machine it is on, over the page that asked for
+  // it. This computer's is a record of this window's, which arrives a moment
+  // after its server made it.
+  const openProjectChat = useStableCallback(async (chat: RemoteSessionOpenSpec): Promise<boolean> => {
+    if (chat.route !== WINDOW_STUDIO_ROUTE) {
+      closeGlobalSurface()
+      setNarrowSidebarShown(false)
+      return openEnvironmentChatAt(chat, undefined, { revealAgent: true }).landed
+    }
+    if (!(await workspaceRecordArrives(chat.chatId))) return false
+    if (!(await openWorkspaceInWindow(workspaceWindowId, chat.chatId as WorkspaceId))) return false
+    closeGlobalSurface()
+    sidebarSelectWorkspace(chat.chatId as WorkspaceId)
+    return true
+  })
+  const showProjectsPage = (place: ProjectsPlace): void => {
+    goToProjectsPlace(place)
+    setNewChatPanelState(null)
+    setNarrowSidebarShown(false)
+    openGlobalSurface(PROJECTS_SURFACE_ID)
+  }
+  const openNewProject = useStableCallback(() => showProjectsPage({ kind: 'new' }))
+  const editProject = useStableCallback(({ route, id }: WindowProject) => showProjectsPage({ kind: 'edit', route, id }))
+  const openProject = useStableCallback((project: WindowProject) => {
+    const chat = openSpecOfProject(project)
+    if (!chat) return showProjectsPage({ kind: 'project', route: project.route, id: project.id })
+    void openProjectChat(chat).then((opened) => {
+      if (!opened) showToast({ tone: 'error', title: appCopy.projects.couldNotOpen(project.name) })
+    })
+  })
+  const projectsOpeners = useMemo<ProjectsOpeners>(
+    () => ({ openChat: openProjectChat, leave: closeGlobalSurface }),
+    [openProjectChat, closeGlobalSurface],
+  )
+  const projectsPlace = useProjectsPlace()
+  const openProjectKey =
+    activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlace && projectsPlace.kind !== 'new'
+      ? (windowProjects.find((each) => each.route === projectsPlace.route && each.id === projectsPlace.id)?.key ?? null)
+      : null
   // An install link (`builddog://extensions/…`) main handed this window:
   // it opens the extension's page in Settings → Extensions, and never installs.
   // Only where the operating system hands links over: a browser tab has none.
@@ -5045,6 +5109,11 @@ export default function WorkspaceManager() {
               onEnvironmentChatsChange={noteEnvironmentChats}
               onEnvironmentChatsWantingChange={setEnvironmentChatsWanting}
               onOpenRemoteSession={sidebarOpenRemoteSession}
+              projects={windowProjects}
+              onOpenProject={openProject}
+              onNewProject={openNewProject}
+              onEditProject={editProject}
+              openProjectKey={openProjectKey}
               onSelectWorkspace={sidebarSelectWorkspace}
               onMoveWorkspaceToNewWindow={sidebarMoveToNewWindow}
               onMoveWorkspaceToMainWindow={sidebarMoveToMainWindow}
@@ -5348,6 +5417,7 @@ export default function WorkspaceManager() {
                   {activeGlobalSurfaceEntry ? (
                     <CardCover
                       ref={setSurfaceRegionEl}
+                      data-door-cover=""
                       // Focusable, ring-less: the door's keyboard home when its rail did not
                       // replace the sidebar (see the focus effect above). `tabindex=-1` also
                       // makes a click on the door's own empty canvas land here instead of on
@@ -5379,7 +5449,9 @@ export default function WorkspaceManager() {
                                 >
                                   <ResidentPickedContext.Provider value={showNarrowPage}>
                                     <ScheduledAgentsOpenersContext.Provider value={scheduledAgentsOpeners}>
-                                      <activeGlobalSurfaceEntry.Component />
+                                      <ProjectsOpenersContext.Provider value={projectsOpeners}>
+                                        <activeGlobalSurfaceEntry.Component />
+                                      </ProjectsOpenersContext.Provider>
                                     </ScheduledAgentsOpenersContext.Provider>
                                   </ResidentPickedContext.Provider>
                                 </React.Suspense>
@@ -5551,6 +5623,9 @@ export default function WorkspaceManager() {
             onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
+            projects={windowProjects}
+            onOpenProject={openProject}
+            onNewProject={openNewProject}
             workspaceWindowId={workspaceWindowId}
             workspaces={visibleWorkspaces}
             activeWorkspaceId={windowActiveWorkspaceId}

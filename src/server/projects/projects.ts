@@ -180,7 +180,7 @@ export function createProjects(deps: ProjectsDeps) {
     async create(choices: StudioProjectChoices): Answer<{ project: StudioProject }> {
       const missing = await missingFolder(choices.repositories)
       if (missing) return missing
-      const slug = store.claim(choices.name)
+      const slug = await store.claim(choices.name)
       const at = now()
       const project: StudioProjectRecord = {
         id: randomUUID(),

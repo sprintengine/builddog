@@ -439,6 +439,12 @@ export type NewAgentPanelProps = {
    */
   inChat?: { target: EnvironmentTarget; project: RemoteProject } | null
   /**
+   * A project's empty chat, before its first message. `inChat` names its
+   * machine and its folder, as facts rather than choices. Its draft is the
+   * project's own and never one of the Drafts, and it starts nothing but a chat.
+   */
+  inProject?: NewAgentPanelInProject | null
+  /**
    * The New agent tab that this panel is in. What it sends to another machine
    * is held under it, and it opens on that again when it was refused
    * (`newAgentTabLaunch.ts`).
@@ -619,6 +625,16 @@ function scheduledSkill(skill: { id: string; name: string }): WorkspaceSkill {
   return { id: skill.id, name: skill.name, source: 'custom', harnesses: [], installState: 'installed' }
 }
 
+/** What a project's empty chat brings to the panel (`components/projects/ProjectStart.tsx`). */
+export type NewAgentPanelInProject = {
+  /** In New chat's greeting's place. */
+  greeting: React.ReactNode
+  placeholder: string
+  readDraft: () => NewChatDraft | null
+  /** Told on every change, so that leaving the page loses nothing. */
+  keepDraft: (draft: NewChatDraft) => void
+}
+
 type ConversationConfirm = Extract<AgentComposerConfirm, { kind: 'conversation' }>
 
 const NO_SCHEDULED_RUNS: readonly ScheduledRunEntry[] = []
@@ -727,6 +743,7 @@ export default function NewAgentPanel({
   onLaunchRemote,
   remoteProject = null,
   inChat = null,
+  inProject = null,
   tabId,
   initialHostId = null,
   startsWithoutWorktree = false,
@@ -743,7 +760,9 @@ export default function NewAgentPanel({
   // The parked draft, read once at mount: what the door held when the person
   // last stepped off it. An explicit connector attachment leads the draft's
   // own picks (a connector "New chat" over a parked draft adds, never doubles).
-  const [draft] = React.useState(() => (draftKey ? readNewChatDraft(draftKey) : tabId ? heldTabDraft(tabId) : null))
+  const [draft] = React.useState(() =>
+    inProject ? inProject.readDraft() : draftKey ? readNewChatDraft(draftKey) : tabId ? heldTabDraft(tabId) : null,
+  )
   // A scheduled agent being edited opens on everything it was made with, and
   // stays a scheduled agent: there is no switching it to a chat.
   const editing = editingScheduledAgent
@@ -863,7 +882,7 @@ export default function NewAgentPanel({
       return {
         target: inChat.target,
         keep: null,
-        typedFolder: '',
+        typedFolder: isRemoteTypedFolder(inChat.project) ? inChat.project.folderPath : '',
         state: {
           ...unansweredTarget(inChat.target, inChat.project),
           checkout: savedCheckout(inChat.target.route, inChat.project.workspaceId),
@@ -2067,6 +2086,7 @@ export default function NewAgentPanel({
   }
   React.useEffect(() => {
     if (tabId && heldTabDraft(tabId)) updateTabDraft(tabId, tabDraft())
+    inProject?.keepDraft(tabDraft())
   })
 
   // ── What a launch would run, for Start's hover ───────────────────────────
@@ -2659,7 +2679,7 @@ export default function NewAgentPanel({
       }
       const launchedOn = remoteTarget.target
       if (tabId) holdTabLaunch(workspaceId, tabId, tabDraft())
-      if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
+      if (folder !== null && !inProject) lastTypedFolders.set(remoteTarget.target.route, folder)
       launchRemotely({
         ...remoteLaunchOf(text, confirm),
         route: remoteTarget.target.route,
@@ -3020,7 +3040,7 @@ export default function NewAgentPanel({
       : selection.kind === 'general'
         ? panelWords.describeTheTaskItRuns
         : selection.kind === 'conversation'
-          ? CHAT_COMPOSER_PLACEHOLDER
+          ? (inProject?.placeholder ?? CHAT_COMPOSER_PLACEHOLDER)
           : panelWords.describeTheTask
   // No agent CLI at all, or (for a chat agent) none with a chat runtime: the
   // same install route either way, because installing a CLI is the answer to
@@ -3111,10 +3131,11 @@ export default function NewAgentPanel({
       // Another machine runs chat agents and shells; a CLI in a terminal here
       // would need a record of that machine's chat on this computer.
       if (!joinsChat) kinds.add('general')
-      kinds.add('terminal')
+      // A project's first message is its chat's: a shell there would have no chat to sit in.
+      if (!inProject) kinds.add('terminal')
     }
     return kinds
-  }, [chatAvailable, editing, extensionMode, joinsChat])
+  }, [chatAvailable, editing, extensionMode, joinsChat, inProject])
   // Everything handed to the "+" is held steady across renders: the menu is
   // memoized, and a fresh callback or object on each keystroke redrew it with
   // every letter typed.
@@ -3577,7 +3598,10 @@ export default function NewAgentPanel({
   // The one machine it can run on: a paired machine's schedule's, or the chat's.
   const fixedMachine = editingRemote
     ? { route: editingRemote.route, name: editingRemote.machineName }
-    : (inChat?.target ?? null)
+    : inProject && environments.length <= 1
+      ? // With one machine there is no other that it could be on.
+        null
+      : (inChat?.target ?? null)
   const stripShown =
     (layoutTemplateOffered && layoutTemplateShown) ||
     machinePickerShown ||
@@ -3657,7 +3681,7 @@ export default function NewAgentPanel({
             }}
           />
         ) : (
-          <NewChatGreeting />
+          (inProject?.greeting ?? <NewChatGreeting />)
         )}
       </div>
       {/* The box sits at the foot of the pane, with the width, margins and

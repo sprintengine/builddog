@@ -3176,6 +3176,70 @@ test('NewAgentPanel', async () => {
     )
 
     await check(
+      'a project’s empty chat greets as the project, keeps its own draft, and starts a chat in the project’s folder on any machine',
+      async () => {
+        seedStore({})
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        const { listNewChatDrafts, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        const { REMOTE_TYPED_FOLDER } = await import('./remoteProjects')
+        resetNewChatDraftsForTests()
+        for (const route of ['local', 'tailnet:m1']) {
+          const remoteLaunches: Array<Record<string, unknown>> = []
+          const kept: string[] = []
+          const view = await render({
+            workspaceId: '',
+            initialSelection: { kind: 'conversation' },
+            inChat: {
+              target: { route, name: 'Air' },
+              project: { ...REMOTE_TYPED_FOLDER, name: 'alpha', folderPath: '/srv/alpha' },
+            },
+            inProject: {
+              greeting: React.createElement('h1', {}, 'Storefront'),
+              placeholder: 'Message Storefront',
+              readDraft: () => ({
+                folderPath: null,
+                prompt: 'Add a dark',
+                images: [],
+                files: [],
+                selection: null,
+                engine: null,
+                skills: [],
+                mcpServers: [],
+              }),
+              keepDraft: (draft: { prompt: string }) => void kept.push(draft.prompt),
+            },
+            onLaunchRemote: async (launch: Record<string, unknown>) => void remoteLaunches.push(launch),
+          })
+          await settle()
+          assert.ok(view.text().includes('Storefront') && view.text().includes('alpha'))
+          assert.ok(!view.text().includes('Worktree'), 'it runs in the project’s folder')
+          const menu = await openOptions(view)
+          assert.equal(menu?.querySelector('[data-start-as="terminal"]') ?? null, null, 'it starts a chat alone')
+          const field = composerField(view.container)
+          await act(async () => {
+            typeIntoComposer(field, 'Add a dark mode')
+          })
+          await act(async () => {
+            field.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+          await settle()
+          assert.deepEqual([kept[0], kept.at(-1)], ['Add a dark', 'Add a dark mode'])
+          assert.equal(view.launches.length, 0)
+          assert.equal(remoteLaunches.length, 1)
+          assert.equal(remoteLaunches[0]?.route, route)
+          assert.equal(remoteLaunches[0]?.folder, '/srv/alpha')
+          assert.equal(remoteLaunches[0]?.worktree, undefined)
+          view.unmount()
+        }
+        assert.deepEqual(listNewChatDrafts(), [], 'its draft is not one of the Drafts')
+        resetRememberedMachineForTests()
+      },
+    )
+
+    await check(
       'a New agent tab whose machine refuses while its chat is behind opens again on the message, and a closed one leaves it in Drafts',
       async () => {
         const entry = (id: string, displayName: string) => ({

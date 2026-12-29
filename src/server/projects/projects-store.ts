@@ -1,5 +1,5 @@
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { readdirSync, readFileSync } from 'node:fs'
+import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
@@ -73,8 +73,8 @@ export function readProject(slug: string, value: unknown): StudioProjectRecord |
 export type ProjectsStore = {
   /** Every project that was readable when the server started. */
   readonly found: StudioProjectRecord[]
-  /** Make the folder of a new project, named after it, and answer its name. Throws when it cannot be made. */
-  claim(name: string): string
+  /** Make the folder of a new project, named after it, and answer its name. Rejects when it cannot be made. */
+  claim(name: string): Promise<string>
   /** Write a project as it is now. Rejects when it could not be written, and the file stays as it was. */
   write(project: StudioProjectRecord): Promise<void>
   /** Delete a project's own folder, and nothing outside it. */
@@ -84,8 +84,9 @@ export type ProjectsStore = {
 
 /**
  * Read at the start, in one go: a client's first list then has every project,
- * and a chat that starts first already knows whose it is. They are a few small
- * files.
+ * and a chat that starts first already knows whose it is. The server's core is
+ * put together in one synchronous step, so this read is synchronous too: they
+ * are a few small files.
  */
 export function openProjectsStore(root: string, log: (message: string) => void): ProjectsStore {
   const found: StudioProjectRecord[] = []
@@ -135,14 +136,14 @@ export function openProjectsStore(root: string, log: (message: string) => void):
   }
   return {
     found,
-    claim(name) {
+    async claim(name) {
       const wanted = projectSlugOf(name)
-      mkdirSync(root, { recursive: true })
+      await mkdir(root, { recursive: true })
       for (let n = 1; ; n += 1) {
         const slug = n === 1 ? wanted : `${wanted}-${n}`
         try {
           // Made here and not looked for first, so two projects of one name never share a folder.
-          mkdirSync(folderOf(slug))
+          await mkdir(folderOf(slug))
           return slug
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error

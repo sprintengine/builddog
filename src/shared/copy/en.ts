@@ -747,6 +747,7 @@ export const en = {
   },
   projects: {
     // src/renderer/src/components/projects (a project a person made, not the folder of a chat)
+    project: 'Project',
     projects: 'Projects',
     chats: 'Chats',
     newProject: 'New project',
@@ -771,6 +772,43 @@ export const en = {
     deleteConfirm: 'Delete',
     couldNotDelete: (name: string) => `Couldn't delete ${name}`,
     couldNotRename: (name: string) => `Couldn't rename ${name}`,
+    // The page where one is made or changed.
+    name: 'Project name',
+    nameIt: 'Name it',
+    choices: 'Look and repository',
+    tabs: { glyph: 'Glyph', colour: 'Color', repository: 'Repository' },
+    glyphName: (id: string) => id.replaceAll('-', ' '),
+    // In the order of the wheel, as PROJECT_LOOK_HUES has them.
+    colours: [
+      'Red',
+      'Orange',
+      'Amber',
+      'Yellow',
+      'Green',
+      'Teal',
+      'Cyan',
+      'Sky blue',
+      'Blue',
+      'Purple',
+      'Magenta',
+      'Pink',
+    ],
+    repositoryHint: 'Where the agents in this project work.',
+    machineOfProject: 'Computer this project is on',
+    // As it stands inside a sentence: 'A folder on this computer'.
+    thisComputer: 'this computer',
+    chatStaysInItsFolder: 'This project’s chat has already started, so it keeps working in the folder it started in.',
+    surpriseMe: 'Surprise me',
+    cancel: 'Cancel',
+    create: 'Create',
+    save: 'Save',
+    couldNotSave: 'Couldn’t save this project',
+    // A project that nothing was said in yet.
+    sayWhat: (name: string) => `Say what you want done in ${name}. Bigger jobs get a thread of their own.`,
+    message: (name: string) => `Message ${name}`,
+    couldNotStart: (name: string) => `Couldn’t start ${name}`,
+    startedWithoutMessage: 'The chat started, but your message wasn’t sent',
+    couldNotOpen: (name: string) => `Couldn’t open ${name}`,
   },
   residents: {
     // src/renderer/src/components/residents (the long-lived agents, which people call Dog bots)

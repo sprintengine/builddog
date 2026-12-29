@@ -384,7 +384,9 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
         ...(limit ? { limit } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
-        ...(project ? { projectId: project.id, chatName: project.name } : {}),
+        // Whoever made it opens it: a project started on a phone does not take
+        // over the window of the computer that keeps it.
+        ...(project ? { projectId: project.id, chatName: project.name, background: true } : {}),
         launchCommandId,
       })
       if (!launched.ok) {

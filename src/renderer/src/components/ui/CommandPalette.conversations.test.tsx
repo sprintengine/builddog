@@ -69,6 +69,8 @@ vi.mock('../palette/ConversationResultRow', async (original) => {
 })
 
 import CommandPalette from './CommandPalette'
+import { windowProjectOf } from '../projects/projects.double'
+import type { WindowProject } from '../projects/projectsModel'
 import { installStudioLoopback } from '../../../../../tests/studio-chat-loopback'
 vi.mock('../../studio/agentSkills', () => import('../../studio/agentSkills.double'))
 
@@ -139,6 +141,8 @@ async function answer(query: string, hits: Record<string, ConversationSearchHit[
 }
 
 const onStartChatWith = vi.fn()
+const onOpenProject = vi.fn()
+const onNewProject = vi.fn()
 let root: Root
 let host: HTMLDivElement
 
@@ -222,6 +226,7 @@ async function render(
     onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null
     /** The chats whose agent has a process. */
     running?: readonly string[]
+    projects?: readonly WindowProject[]
   } = {},
 ) {
   await act(async () =>
@@ -232,6 +237,9 @@ async function render(
         onStartChatWith={onStartChatWith}
         onOpenRemoteConnections={() => {}}
         {...(options.onOpenEnvironmentChat ? { onOpenEnvironmentChat: options.onOpenEnvironmentChat } : {})}
+        projects={options.projects}
+        onOpenProject={onOpenProject}
+        onNewProject={onNewProject}
         workspaceWindowId={'window-1' as WorkspaceWindowId}
         workspaces={options.workspaces ?? workspaces}
         activeWorkspaceId={'ws-1' as WorkspaceId}
@@ -510,4 +518,20 @@ test('every command on the Actions tab is listed, and leads with a mark', async 
   const rows = [...commands.querySelectorAll('[role="option"]')]
   expect(rows.length).toBeGreaterThan(6)
   expect(rows.filter((option) => !option.querySelector('svg')).map((option) => option.textContent)).toEqual([])
+})
+
+test('a project is found by its name, whether or not it has a chat, and opens as its row does', async () => {
+  const started = windowProjectOf({ id: 'p1', name: 'Storefront', chatId: 'ws-3' })
+  const fresh = windowProjectOf({ id: 'p2', name: 'Store locator', route: 'tailnet:c1', machineName: 'mac-mini' })
+  await render('all', { projects: [started, fresh] })
+  await type('store')
+  // The project's chat goes by the project, not by the title it was given.
+  expect(row('Forecast page')).toBeUndefined()
+  await act(async () => row('Storefront')!.click())
+  await act(async () => row('Store locator')!.click())
+  expect(onOpenProject.mock.calls).toEqual([[started], [fresh]])
+  expect(row('Store locator')!.textContent).toContain('Nothing started yet')
+  await type('new project')
+  await act(async () => row('New project')!.click())
+  expect(onNewProject).toHaveBeenCalledOnce()
 })

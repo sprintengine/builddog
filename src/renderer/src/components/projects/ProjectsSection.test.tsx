@@ -99,7 +99,7 @@ test('deleting says what goes and what stays, and a refusal is said', async () =
   expect(dialog.textContent).toContain('Your repositories and the files in them stay as they are.')
   act(() => [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Delete')!.click())
   await settle()
-  expect(projectsApi.remove).toHaveBeenCalledWith({ route: 'local', name: 'This computer' }, 'p1')
+  expect(projectsApi.remove).toHaveBeenCalledWith({ route: 'local', name: 'this computer' }, 'p1')
   expect(useToastStore.getState().toasts[0]).toMatchObject({
     title: "Couldn't delete Storefront",
     description: 'It is busy.',

@@ -236,6 +236,7 @@ import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usag
 import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { agentEffortCommand, composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
+import { useChatProject } from '../projects/projectsModel'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
 import {
   detectComposerTrigger,
@@ -4765,6 +4766,8 @@ function ConversationChatBodyAt({
       ? requestShown.requestId
       : null
   declinesRef.current = declines
+  // A project's chat is written to by the project's name, as its empty page says it.
+  const ownProject = useChatProject({ environment: null, chatId })
   const composerPlaceholder =
     requestShown && declinesWithWords
       ? requestShown.requestKind === 'plan'
@@ -4774,7 +4777,9 @@ function ConversationChatBodyAt({
           : appCopy.panels.agentChatView.respondToTheRequestAbove
       : !ready && !startupHolding
         ? readinessLabel(readiness)
-        : CHAT_COMPOSER_PLACEHOLDER
+        : ownProject && !binding.subagent && ownProject.agentId === (listedAgentId ?? agentId)
+          ? appCopy.projects.message(ownProject.name)
+          : CHAT_COMPOSER_PLACEHOLDER
 
   // Retry lives on the failed turn's error block in the transcript; only the
   // latest failed turn is retryable (retry re-sends the last user message).

@@ -1,5 +1,5 @@
 import { copy as appCopy } from '../../../../../shared/copy'
-import type { createEnvironmentChat } from '../../../studio/environmentDiscovery'
+import type { createEnvironmentChat, EnvironmentChatLaunch } from '../../../studio/environmentDiscovery'
 import { environmentCommandId } from '../../../studio/environmentStudio'
 import type { ShowToastInput } from '../../../store/toastStore'
 import { chatAddressIn } from '../../panels/agentChat/chatMemoryKeys'
@@ -18,6 +18,45 @@ import { errorMessage } from '../../../../../shared/errors'
 // refusal leaves everything that was typed in it, even when the person has
 // turned to another chat. If the tab was closed, the message goes to Drafts.
 
+/** Hand a message to the composer of an agent, which offers it again when it opens. */
+export type GiveBack = (address: string, agentId: string, send: PendingComposerSend) => void
+
+/** What the panel chose for an agent, as the machine that makes it is asked for it. */
+export function launchedWith(launch: RemoteNewChatLaunch): Partial<EnvironmentChatLaunch> {
+  return {
+    ...(launch.cli ? { cli: launch.cli } : {}),
+    ...(launch.prompt ? { prompt: launch.prompt } : {}),
+    ...(launch.cliModel ? { cliModel: launch.cliModel } : {}),
+    permissionPreset: launch.permissionPreset,
+    ...(launch.effort ? { effort: launch.effort } : {}),
+    ...(launch.fast ? { fast: launch.fast } : {}),
+    ...(launch.images?.length ? { images: launch.images } : {}),
+    ...(launch.files?.length ? { files: launch.files } : {}),
+    ...(launch.skills?.length ? { skills: launch.skills } : {}),
+  }
+}
+
+/** The first message of an agent that was made without it, handed to that agent's composer. */
+export function giveBackFirstMessage(
+  made: { environmentId?: string | null; workspaceId: string; agentId: string },
+  launch: RemoteNewChatLaunch,
+  giveBack: GiveBack,
+): void {
+  const address = chatAddressIn(made.environmentId ?? null, made.workspaceId)
+  if (!address) return
+  giveBack(address, made.agentId, {
+    text: launch.prompt,
+    skillIds: launch.skills ?? [],
+    mentions: [],
+    files: launch.files ?? [],
+    ...keptPictures(launch.images ?? []),
+    commandId: environmentCommandId(),
+    localTurnId: environmentCommandId(),
+    fromDraft: true,
+    at: Date.now(),
+  })
+}
+
 /** What a new agent on another machine reaches of the window. */
 export type EnvironmentNewAgentDeps = {
   create: typeof createEnvironmentChat
@@ -25,8 +64,8 @@ export type EnvironmentNewAgentDeps = {
   placeTab: (agentId: string, name: string) => void
   /** Keep what was sent: in its tab, or in Drafts when that tab was closed. */
   refused: () => 'tab' | 'drafts'
-  /** Hand a message that was not sent to the agent's composer, which says so when it opens. */
-  giveBack: (address: string, agentId: string, send: PendingComposerSend) => void
+  /** For a message that was not sent. */
+  giveBack: GiveBack
   toast: (toast: ShowToastInput) => void
 }
 
@@ -39,15 +78,7 @@ export async function startEnvironmentNewAgent(
     {
       workspaceId: launch.remoteWorkspaceId,
       joinsChat: true,
-      ...(launch.cli ? { cli: launch.cli } : {}),
-      ...(launch.prompt ? { prompt: launch.prompt } : {}),
-      ...(launch.cliModel ? { cliModel: launch.cliModel } : {}),
-      permissionPreset: launch.permissionPreset,
-      ...(launch.effort ? { effort: launch.effort } : {}),
-      ...(launch.fast ? { fast: launch.fast } : {}),
-      ...(launch.images?.length ? { images: launch.images } : {}),
-      ...(launch.files?.length ? { files: launch.files } : {}),
-      ...(launch.skills?.length ? { skills: launch.skills } : {}),
+      ...launchedWith(launch),
     },
   )
   // An ask that threw is a refusal too.
@@ -65,19 +96,7 @@ export async function startEnvironmentNewAgent(
     return
   }
   if (created.firstMessageFailed !== undefined) {
-    const address = chatAddressIn(created.environmentId ?? null, created.workspaceId)
-    if (address)
-      deps.giveBack(address, created.agentId, {
-        text: launch.prompt,
-        skillIds: launch.skills ?? [],
-        mentions: [],
-        files: launch.files ?? [],
-        ...keptPictures(launch.images ?? []),
-        commandId: environmentCommandId(),
-        localTurnId: environmentCommandId(),
-        fromDraft: true,
-        at: Date.now(),
-      })
+    giveBackFirstMessage(created, launch, deps.giveBack)
     deps.toast({
       tone: 'error',
       title: words.agentStartedWithoutItsMessage,
