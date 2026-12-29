@@ -24,5 +24,5 @@ test('a suggested option loses its suffix, and a label of many spaces takes no t
   const long = `a${'\t'.repeat(200_000)}b`
   const started = performance.now()
   expect(parseOptionLabel(long)).toEqual({ text: long, recommended: false })
-  expect(performance.now() - started).toBeLessThan(500)
+  expect(performance.now() - started < 500).toBe(true)
 })
