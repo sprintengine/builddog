@@ -36,6 +36,19 @@ vi.mock('../../studio/environmentDiscovery', async (original) => ({
   browseEnvironment: async () => BROWSE,
 }))
 
+// What each picker does with a folder that it cloned or made, in the order they were drawn.
+const landed = vi.hoisted(() => [] as ((path: string) => void)[])
+vi.mock('../workspace/agentComposer/machineProjectSources', async (original) => {
+  const real = await original<typeof import('../workspace/agentComposer/machineProjectSources')>()
+  return {
+    ...real,
+    machineProjectSources: (...args: Parameters<typeof real.machineProjectSources>) => {
+      landed.push(args[1])
+      return real.machineProjectSources(...args)
+    },
+  }
+})
+
 let root: Root
 let host: HTMLElement
 const done = vi.fn()
@@ -161,6 +174,21 @@ test('a repository is taken away from a project, and the others stay', async () 
   await press('Save')
   expect(projectsApi.update).toHaveBeenCalledWith(expect.anything(), 'p1', {
     repositories: ['/srv/app', '/srv/api', '/srv/site'],
+  })
+})
+
+test('a clone that ends after its row was taken away replaces no other repository', async () => {
+  const project = windowProjectOf({ repositories: ['/srv/app', '/srv/docs'] })
+  vi.mocked(projectsApi.update).mockResolvedValue(project)
+  landed.length = 0
+  await draw(project)
+  await press('Repository')
+  const first = landed[0]!
+  await press('Remove app')
+  await act(async () => first('/srv/cloned'))
+  await press('Save')
+  expect(projectsApi.update).toHaveBeenCalledWith(expect.anything(), 'p1', {
+    repositories: ['/srv/docs', '/srv/cloned'],
   })
 })
 

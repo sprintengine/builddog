@@ -92,6 +92,16 @@ export function ProjectRepository({
     onFolders([...new Set(at < 0 ? [...now, path] : now.with(at, path))])
   }
   const rows: readonly (string | null)[] = folders.length === 0 || adding ? [...folders, null] : folders
+  // Each picker keeps its own name while its folder changes. When one goes, the
+  // next must not take its place, or a clone it still waits for would land there.
+  const [removed, setRemoved] = useState<readonly number[]>([])
+  const pickers: number[] = []
+  for (let id = 0; pickers.length < rows.length; id++) if (!removed.includes(id)) pickers.push(id)
+  const remove = (folder: string | null, index: number): void => {
+    setRemoved((ids) => [...ids, pickers[index]!])
+    if (folder) onFolders(folders.filter((each) => each !== folder))
+    else setAddingOn(null)
+  }
   return (
     <div className="flex flex-col items-start gap-3 text-body text-[color:var(--text-default)]">
       <p>{words.repositoryHint}</p>
@@ -111,8 +121,7 @@ export function ProjectRepository({
       )}
       <div className="flex w-full min-w-0 flex-col items-start gap-1.5" data-project-repositories="">
         {rows.map((folder, index) => (
-          // By its place, so that a picker whose folder changes stays the same picker.
-          <div key={`${route} ${index}`} className="flex w-full min-w-0 items-center gap-1">
+          <div key={`${route} ${pickers[index]}`} className="flex w-full min-w-0 items-center gap-1">
             <FolderPicker
               target={target}
               browse={browse}
@@ -124,7 +133,7 @@ export function ProjectRepository({
               <CloseIconButton
                 size="xs"
                 aria-label={folder ? words.removeRepository(folderNameAmong(folders, folder)) : words.cancel}
-                onClick={() => (folder ? onFolders(folders.filter((each) => each !== folder)) : setAddingOn(null))}
+                onClick={() => remove(folder, index)}
               />
             ) : null}
           </div>
