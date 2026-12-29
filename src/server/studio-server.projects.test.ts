@@ -39,7 +39,7 @@ test('a project keeps one chat, over a restart, and is deleted without its repos
       repositories: [repository],
     })
     id = made.project.id
-    const first = { projectId: id, cli: 'opencode', prompt: 'Hello there', commandId: 'first' }
+    const first = { projectId: id, cli: 'opencode', prompt: 'Fix the login page on phones', commandId: 'first' }
     const { conversation } = await owner.request('conversation.create', first)
     chatId = conversation.workspaceId
     assert.deepEqual(
@@ -58,6 +58,8 @@ test('a project keeps one chat, over a restart, and is deleted without its repos
       return now?.work.state === 'done' && now
     })
     assert.deepEqual([project.chatId, project.agentId], [chatId, conversation.agentId])
+    const after = (await owner.request('workspaces.list', {})).workspaces.find((each) => each.id === chatId)
+    assert.equal(after?.name, 'Billing', "a project's chat keeps the project's name, whatever is said in it")
   })
   await withServer('one', variables, async (owner) => {
     const kept = await only(owner)

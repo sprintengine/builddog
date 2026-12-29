@@ -425,8 +425,11 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       // first prompt never auto-titles over it — the same rule the renderer's
       // creation path applies. An app-minted name ("Chat 63" from the New chat
       // button, "Solo 4" from a headless create) is NOT meaningful and stays
-      // open for the first prompt to name.
-      ...(isDefaultWorkspaceName(name, template.name) || input.titleOpen ? {} : { titleLocked: true }),
+      // open for the first prompt to name. A project's chat goes by the
+      // project's name, whatever that is and whatever is said first in it.
+      ...(!input.projectId && (isDefaultWorkspaceName(name, template.name) || input.titleOpen)
+        ? {}
+        : { titleLocked: true }),
       mode: input.mode ?? 'standard',
       folderPath,
       folderMissing: false,
