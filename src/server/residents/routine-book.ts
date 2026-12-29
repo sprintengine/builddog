@@ -12,7 +12,7 @@ import { checkRoutineSchedule, createRoutineTimer, nextRoutineRun, type RoutineT
 /** A routine as its keeper has it. `nextAt` moves on only once a run has ended, so one that a quit cut short is still due. */
 export type KeptRoutine = Omit<ResidentRoutine, 'residentId'>
 
-export type RoutineBookDeps<R extends KeptRoutine> = {
+type RoutineBookDeps<R extends KeptRoutine> = {
   clock: RoutineTimerClock
   /** The routines themselves, which are changed in place. */
   routines(): readonly R[]
@@ -31,8 +31,6 @@ export type RoutineBookDeps<R extends KeptRoutine> = {
   /** Which ones run changed, and nothing to write. */
   changed(): void
 }
-
-export type RoutineBook<R extends KeptRoutine> = ReturnType<typeof createRoutineBook<R>>
 
 export function createRoutineBook<R extends KeptRoutine>(deps: RoutineBookDeps<R>) {
   const { clock } = deps

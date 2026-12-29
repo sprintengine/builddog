@@ -94,11 +94,13 @@ export default [
     // What it does at set times, which its agent sets up when it is asked to.
     name: 'project-routines',
     group: 'Projects',
+    covers: ['menu:ProjectRoutines'],
     run: async (ui) => {
       await makeProject(ui)
       await ui.typeInComposer('!routine Check the open pull requests :: 0 9 * * 1-5 :: Say which of them need work')
       await ui.press('Enter')
-      await ui.waitFor(ui.page.getByRole('button', { name: 'Actions for Check the open pull requests' }))
+      await ui.page.getByRole('button', { name: 'Actions for Check the open pull requests' }).click()
+      await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Pause' }))
     },
     after: deleteProject,
   },

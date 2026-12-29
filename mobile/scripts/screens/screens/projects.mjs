@@ -68,6 +68,16 @@ export default [
     shows: 'Ready to review',
   },
   {
+    // A routine that came due is no message of the person's.
+    name: 'project-routine-message',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.scrollTo('top')
+    },
+    shows: 'Two are open, and both wait for a review.',
+  },
+  {
     name: 'project-routine',
     ...home,
     run: async (phone) => {

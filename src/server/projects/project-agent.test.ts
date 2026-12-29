@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
 
-import type { StudioProjectRecord } from '../../../packages/studio-protocol/src/public'
 import type { AgentState } from '../../shared/agent-state'
 import type { McpConnectionContext, McpToolResult } from '../../shared/modules/mcp-tools'
 import { createProjectAgent, projectInstruction, type ProjectAgentDeps } from './project-agent'
 import { createProjectTools } from './project-tools'
+import type { KeptProject } from './projects-store'
 
-const project: StudioProjectRecord = {
+const project: KeptProject = {
   id: 'p1',
   slug: 'storefront',
   name: 'Storefront',
