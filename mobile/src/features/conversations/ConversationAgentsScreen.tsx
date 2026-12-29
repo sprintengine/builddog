@@ -1,8 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
 
-import {
-  type ConversationListedThread as ConversationThread,
-} from "../../../../packages/conversation-protocol/src/public";
 import { Card } from "../../components/Card";
 import { Screen } from "../../components/Screen";
 import { useNow } from "../../components/useNow";
@@ -17,11 +14,10 @@ import {
   formatTokens,
   subagentEntries,
   subagentsFooter,
-  subagentThread,
-  subagentSignedOut,
-  type SubagentChatParent,
   type SubagentEntry,
 } from "./subagentLogic";
+import { openedSubagent, type SubagentTarget } from "./threadPlaces";
+import { usePhonePlaces } from "./usePhonePlaces";
 import { copy } from "../../../../src/shared/copy";
 
 /**
@@ -42,10 +38,11 @@ export function ConversationAgentsScreen({
   onBack: () => void;
   onOpenAgent: (laneId: string) => void;
   /** A chat this one started, opened as a chat of its own, with the way back up to this one. */
-  onOpenSubagent: (target: { thread: ConversationThread; parent: SubagentChatParent }) => void;
+  onOpenSubagent: (target: SubagentTarget) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const live = useLiveConversation(conversation);
+  const places = usePhonePlaces();
   const lanes = directLanes(live?.lanes ?? []);
   const subagents = live?.subagents ?? [];
   const { working, finished } = subagentEntries({ lanes, subagents });
@@ -64,15 +61,18 @@ export function ConversationAgentsScreen({
         first={index === 0}
         onOpen={() =>
           live &&
-          onOpenSubagent({
-            thread: subagentThread(entry.subagent, live.effectiveThread),
-            parent: {
-              agentId: conversation.agentId,
-              name: live.effectiveThread.title,
-              main: !live.parent,
-              ...(subagentSignedOut(entry.subagent) ? { signedOut: true } : {}),
-            },
-          })
+          onOpenSubagent(
+            openedSubagent(
+              entry.subagent,
+              {
+                deviceId: conversation.deviceId,
+                thread: live.effectiveThread,
+                name: live.effectiveThread.title,
+                main: !live.parent,
+              },
+              places,
+            ),
+          )
         }
       />
     ) : (

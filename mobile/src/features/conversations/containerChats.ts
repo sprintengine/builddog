@@ -41,6 +41,10 @@ export function desktopIdOf(id: string): string {
   return machineOfDeviceId(id)?.deviceId ?? containerOfDeviceId(id)?.deviceId ?? id;
 }
 
+/** The environment that a chat's row is of: what the row says, or what its id names for a container's or a machine's. */
+export const environmentOfRow = (row: { deviceId: string; environmentId?: string }): string | null =>
+  row.environmentId ?? (machineOfDeviceId(row.deviceId) ?? containerOfDeviceId(row.deviceId))?.environmentId ?? null;
+
 /**
  * Whose list a chat's row comes from: a machine's own, for a chat on one of
  * the desktop's machines, and the desktop's otherwise, which lists its chat

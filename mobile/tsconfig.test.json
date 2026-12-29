@@ -38,6 +38,7 @@
     "src/features/conversations/failedTurn.ts",
     "src/features/conversations/addingUploads.ts",
     "src/features/conversations/subagentLogic.ts",
+    "src/features/conversations/threadPlaces.ts",
     "src/features/conversations/quoteLogic.ts",
     "src/features/conversations/chatPlaceLogic.ts",
     "src/features/conversations/chatRequests.ts",

@@ -15,6 +15,7 @@ const {
   projectOfChat,
   projectRoutineLine,
   projectSpoken,
+  withProjectThreads,
 } = require(path.join(build, "features/projects/phoneProjects.js"));
 const { projectsFromSaved, projectsToSave } = require(path.join(build, "features/projects/savedProjectsLogic.js"));
 const { buildChatRows, chatsOutsideProjects, pickableProjects } = require(
@@ -85,6 +86,43 @@ test("a project's chat is off the list of chats, and offers nothing that would t
   assert.equal(shop.canMarkUnread, true);
   const plain = [rows[0]];
   assert.equal(chatsOutsideProjects(plain), plain, "a list with no project in it is the list itself");
+});
+
+test("a project's thread on another machine is off the list there, and leads to its project", () => {
+  const row = (deviceId, workspaceId, more = {}) => ({
+    deviceId,
+    desktopName: deviceId,
+    settleable: true,
+    snoozable: true,
+    movable: true,
+    transferable: true,
+    canMarkUnread: true,
+    ...more,
+    thread: { workspaceId, agentId: workspaceId, title: workspaceId, phase: "idle", updatedAt: 1 },
+  });
+  const rows = [
+    row("two", "far", { environmentId: "env-two" }),
+    row("two", "own", { environmentId: "env-two" }),
+    // The same id on another machine is another chat.
+    row("three", "far", { environmentId: "env-three" }),
+    row("one#env-container", "boxed"),
+    row("old", "far"),
+  ];
+  const threadsElsewhere = [
+    { environmentId: "env-two", chatId: "far", agentId: "tax" },
+    { environmentId: "env-container", chatId: "boxed", agentId: "docs" },
+    { environmentId: "env-two", chatId: "", agentId: "queued" },
+  ];
+  const started = project({ chatId: "w", agentId: "lead", threadsElsewhere });
+  const marked = withProjectThreads(rows, [started]);
+  const listed = (of) => chatsOutsideProjects(of).map((each) => `${each.deviceId}/${each.thread.workspaceId}`);
+  assert.deepEqual(listed(marked), ["two/own", "three/far", "old/far"]);
+  assert.deepEqual(marked[0].threadOf, { agentId: "lead", name: "Shop front", main: true, at: { deviceId: "one", workspaceId: "w" } });
+  const { settleable, snoozable, movable, transferable, canMarkUnread } = marked[0];
+  assert.deepEqual([settleable, snoozable, movable, transferable, canMarkUnread], [false, false, undefined, undefined, true]);
+  // With the project gone, or out of this phone's reach, the chat is an ordinary one again.
+  assert.equal(withProjectThreads(rows, []), rows);
+  assert.equal(listed(withProjectThreads(rows, [project({ threadsElsewhere })])).length, rows.length);
 });
 
 test("a new project starts in the folder worked in last, and its own folder is listed though no chat names it", () => {

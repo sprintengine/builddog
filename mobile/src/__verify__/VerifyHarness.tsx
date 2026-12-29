@@ -259,7 +259,7 @@ function VerifyConversationStack() {
               onOpenAgent={(laneId) => navigation.push("ConversationAgent", { laneId })}
               onOpenPlan={(requestId) => navigation.push("ConversationPlan", { requestId })}
               onOpenChanges={(turnSeq) => navigation.push("ConversationChanges", { turnSeq })}
-              onOpenSubagent={({ thread }) => navigation.push("Subagent", { agentId: thread.agentId })}
+              onOpenSubagent={(target) => navigation.push("Subagent", { agentId: "away" in target ? target.away : target.thread.agentId })}
             />
           )}
         </ConversationStack.Screen>
@@ -284,7 +284,7 @@ function VerifyConversationStack() {
               conversation={verifyChat}
               onBack={() => navigation.goBack()}
               onOpenAgent={(laneId) => navigation.push("ConversationAgent", { laneId })}
-              onOpenSubagent={({ thread }) => navigation.push("Subagent", { agentId: thread.agentId })}
+              onOpenSubagent={(target) => navigation.push("Subagent", { agentId: "away" in target ? target.away : target.thread.agentId })}
             />
           )}
         </ConversationStack.Screen>

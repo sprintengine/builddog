@@ -27,25 +27,40 @@ const askerWords = appCopy.panels.agentChat.subagentRequests;
 type RequestPager = { index: number; count: number; onGo: (index: number) => void };
 
 /** A subagent that asks, on a card in the chat that started it: its name opens it. */
-export type RequestAsker = { name: string; cli: string | null; onOpen?: () => void };
+export type RequestAsker = {
+  name: string;
+  cli: string | null;
+  /** The machine it runs on, when that is not the chat's. */
+  machine?: string;
+  onOpen?: () => void;
+};
 
 /** Who asks, or asked: "Question from", its harness's logo and its name. */
 export function AskerLine({ asker, lead }: { asker: RequestAsker; lead: string }) {
   const styles = useThemedStyles(createStyles);
+  const on = asker.machine ? askerWords.onMachine(asker.machine) : null;
   return (
     <Pressable
-      accessibilityLabel={`${lead} ${asker.name}`}
+      accessibilityLabel={[lead, asker.name, on].filter(Boolean).join(" ")}
       accessibilityRole={asker.onOpen ? "link" : "text"}
       disabled={!asker.onOpen}
       hitSlop={space.sm}
       onPress={asker.onOpen}
-      style={({ pressed }) => [styles.asker, pressed ? styles.askerPressed : null]}
+      style={({ pressed }) => (pressed ? styles.askerPressed : null)}
     >
-      <Text style={styles.meta}>{lead}</Text>
-      <CliLogo cli={asker.cli} size={iconSize.sm} />
-      <Text numberOfLines={1} style={[styles.askerName, asker.onOpen ? styles.askerLink : null]}>
-        {asker.name}
-      </Text>
+      <View style={styles.asker}>
+        <Text style={[styles.meta, styles.askerLead]}>{lead}</Text>
+        <CliLogo cli={asker.cli} size={iconSize.sm} />
+        <Text numberOfLines={1} style={[styles.askerName, asker.onOpen ? styles.askerLink : null]}>
+          {asker.name}
+        </Text>
+      </View>
+      {/* On a line of its own: beside the name, a phone has room for neither. */}
+      {on ? (
+        <Text numberOfLines={1} style={styles.meta}>
+          {on}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -512,6 +527,7 @@ const createStyles = (theme: Theme) => {
       boxShadow: depth.float,
     },
     asker: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 32 },
+    askerLead: { flexShrink: 0 },
     askerPressed: { opacity: 0.6 },
     askerName: { ...typography.meta, flexShrink: 1, color: colors.textPrimary },
     askerLink: { textDecorationLine: "underline" },

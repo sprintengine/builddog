@@ -97,7 +97,8 @@ export function ArtifactScreen({
     (each) => each.deviceId === deviceId && each.thread.workspaceId === workspaceId && each.thread.agentId === agentId,
   );
   const [found, setFound] = useState<ArtifactOwner | null>(null);
-  const looks = !target.owner && !row;
+  // One that names its chat may still be a sub-agent's, which opens only by its thread.
+  const looks = !row && (!target.owner || Boolean(target.under?.length));
   const looking = useRef<Promise<ArtifactOwner | null> | null>(null);
   const under = target.under?.join(",");
   useEffect(() => {
@@ -125,7 +126,7 @@ export function ArtifactScreen({
     return () => void (gone.current = true);
   }, []);
   const openOwner = () => {
-    if (row || found || !looks) return onOpenOwner(row ? { thread: row.thread } : found);
+    if (row || found || !looks) return onOpenOwner(row ? { thread: row.thread, ...(row.threadOf ? { parent: row.threadOf } : {}) } : found);
     if (opening.current) return;
     opening.current = true;
     void ownerInTime(looking.current).then((owner) => {
