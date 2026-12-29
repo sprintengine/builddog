@@ -26,6 +26,7 @@
 //   !full             a reply that leaves little room in the context window
 //   !fail             the turn fails with an error ("!fail later": after a few seconds)
 'use strict'
+const { spawn } = require('node:child_process')
 const { createInterface } = require('node:readline')
 
 const args = process.argv.slice(2)
@@ -150,7 +151,7 @@ const ARTIFACTS = {
 const servers = new Map()
 /** Calls a tool on BuildDog's own MCP server, as the real CLI does, with its step in the chat. */
 async function studioTool(sessionId, name, input) {
-  const server = servers.get(sessionId)?.find((each) => each.url && each.name === 'builddog')
+  const server = servers.get(sessionId)?.find((each) => each.command && each.name === 'builddog')
   if (!server) throw new Error('the session was given no BuildDog server')
   const toolCallId = `tool-${Date.now()}-${++turns}`
   update(sessionId, {
@@ -161,31 +162,27 @@ async function studioTool(sessionId, name, input) {
     status: 'in_progress',
     rawInput: input,
   })
-  const headers = Object.fromEntries((server.headers ?? []).map((each) => [each.name, each.value]))
-  const rpc = async (body) => {
-    const answer = await fetch(server.url, {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', ...body }),
-    })
-    const session = answer.headers.get('mcp-session-id')
-    if (session) headers['mcp-session-id'] = session
-    const text = await answer.text()
-    const line = text.startsWith('{') ? text : text.split('\n').findLast((each) => each.startsWith('data:'))?.slice(5)
-    return line ? JSON.parse(line) : null
+  const child = spawn(server.command, server.args ?? [], {
+    env: { ...process.env, ...Object.fromEntries((server.env ?? []).map((each) => [each.name, each.value])) },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
+  const answers = new Map()
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    const answer = JSON.parse(line)
+    answers.get(answer.id)?.(answer)
+  })
+  const rpc = (body) => {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...body })}\n`)
+    return body.id === undefined ? undefined : new Promise((resolve) => answers.set(body.id, resolve))
   }
   await rpc({
     id: 1,
     method: 'initialize',
     params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stand-in', version: '1' } },
   })
-  await rpc({ method: 'notifications/initialized' })
-  const listed = (await rpc({ id: 2, method: 'tools/list' })).result.tools.map((tool) => tool.name)
-  const called = await rpc({
-    id: 3,
-    method: 'tools/call',
-    params: { name: listed.find((each) => each.replace(/[._]/gu, '.') === name) ?? name, arguments: input },
-  })
+  rpc({ method: 'notifications/initialized' })
+  const called = await rpc({ id: 2, method: 'tools/call', params: { name, arguments: input } })
+  child.kill()
   const text = called.result?.content?.[0]?.text ?? JSON.stringify(called.error)
   update(sessionId, {
     sessionUpdate: 'tool_call_update',
