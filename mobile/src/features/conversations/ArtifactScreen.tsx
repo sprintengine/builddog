@@ -95,8 +95,8 @@ export function ArtifactScreen({
     (each) => each.deviceId === deviceId && each.thread.workspaceId === workspaceId && each.thread.agentId === agentId,
   );
   const [found, setFound] = useState<ArtifactOwner | null>(null);
-  // One that names its chat may still be a sub-agent's, which opens only by its thread.
-  const looks = !row && (!target.owner || Boolean(target.under?.length));
+  // One that names its chat still opens only by its thread: a sub-agent's, or a project's on another machine.
+  const looks = !row;
   const looking = useRef<Promise<ArtifactOwner | null> | null>(null);
   const under = target.under?.join(",");
   useEffect(() => {
