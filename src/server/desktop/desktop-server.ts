@@ -994,7 +994,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         ['data directory', () => core.dataDirLock?.release()],
       ]
       // A lost parent: nothing can be shown, so only what cannot be lost runs.
-      // not-copy: The names of shutdown legs, which code matches against the legs above.
+      // not-copy-block: The names of shutdown legs, which code matches against the legs above.
       const urgent = new Set([
         'stopped work',
         'project routines',
