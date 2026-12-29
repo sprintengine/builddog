@@ -273,6 +273,23 @@ test.each([
   expect(more()[0]!.textContent).toBe('Choose a folder')
 })
 
+test('a suggested folder stays only a suggestion when another row was added and closed', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await press('Add another repository')
+  await act(async () => [...host.querySelectorAll<HTMLElement>('button[aria-label="Cancel"]')].at(-1)!.click())
+  expect(more()).toHaveLength(1)
+  await openMenu()
+  await clone('sky')
+  await press('Create')
+  await started[0]!.end({ ok: false, message: 'There is no repository there.' })
+  expect(more()[0]!.textContent).toBe('Choose a folder')
+  await press('Create')
+  expect(madeWith()).toEqual([[]])
+})
+
 test('Cancel leaves while Create waits, and nothing is made when the clone ends', async () => {
   await draw()
   await type('Weather')

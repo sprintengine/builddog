@@ -82,12 +82,12 @@ export function ProjectMaker({
   const browse = useMachineBrowse(target)
   const suggestedFolder = project ? null : lastUsedFolder(browse)
   const rows: readonly RepositoryRow[] =
-    picked?.route === target.route ? picked.rows : [{ key: 0, path: suggestedFolder, coming: null }]
+    picked?.route === target.route ? picked.rows : [{ key: 0, path: suggestedFolder, coming: null, suggested: true }]
   const coming = rows.find((row) => row.coming)?.coming ?? null
 
   // A clone answers long after it was started, and maybe from another tab of
   // this page, so what it asks is asked of the page as it is by then.
-  const here = { route: target.route, rows, suggested: picked?.route !== target.route, waiting }
+  const here = { route: target.route, rows, waiting }
   const now = useRef(here)
   now.current = here
   const ids = useRef(project?.repositories.length ?? 0)
@@ -111,11 +111,10 @@ export function ProjectMaker({
     const waits = (row: RepositoryRow): boolean => row.coming?.id === id
     if (now.current.route !== route || !now.current.rows.some((row) => row.key === key)) return
     // The folder that was only suggested is not what the person wants, so it does not come back if this fails.
-    const { suggested: onlySuggested } = now.current
     changeRows((all) =>
       all.map((row) =>
         row.key === key
-          ? { ...row, path: onlySuggested ? null : row.path, coming: { id, name: folderName, how } }
+          ? { ...row, path: row.suggested ? null : row.path, coming: { id, name: folderName, how } }
           : row,
       ),
     )
@@ -131,7 +130,7 @@ export function ProjectMaker({
             // One that is there already is not listed twice.
             return current.rows.some((other) => !other.coming && other.path === ended.path)
               ? []
-              : [{ ...row, path: ended.path, coming: null }]
+              : [{ key: row.key, path: ended.path, coming: null }]
           }),
         },
     )

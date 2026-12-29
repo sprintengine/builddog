@@ -32,6 +32,8 @@ export type RepositoryRow = {
   path: string | null
   /** A folder that is being cloned or made for it. */
   coming: { id: number; name: string; how: 'clone' | 'make' } | null
+  /** The person did not pick its folder: the page put forward the one that was worked in last. */
+  suggested?: true
 }
 
 /** How a clone or a new folder ended. */
@@ -107,7 +109,7 @@ export function ProjectRepository({
     onRows((all) =>
       all
         .filter((row) => row.key === key || row.coming || row.path !== path)
-        .map((row) => (row.key === key ? { ...row, path, coming: null } : row)),
+        .map((row) => (row.key === key ? { key, path, coming: null } : row)),
     )
   const add = (): void => {
     const key = nextKey()
