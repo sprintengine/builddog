@@ -31,6 +31,9 @@ function cssEscape(value: string): string {
   return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : value.replace(/[^a-zA-Z0-9_-]/g, '\\$&')
 }
 
+/** A value inside a selector's quotation marks. */
+const quoted = (value: string): string => value.replace(/["\\]/g, '\\$&')
+
 /**
  * A stable selector: an id, a test id, a name, else a short nth-of-type path.
  * The path stops at `root`, for a drawing that sits in a larger document.
@@ -38,9 +41,9 @@ function cssEscape(value: string): string {
 export function selectorFor(element: Element, root: Element = element.ownerDocument.documentElement): string {
   if (element.id) return `#${cssEscape(element.id)}`
   const testId = element.getAttribute('data-testid')
-  if (testId) return `[data-testid="${testId.replace(/"/g, '\\"')}"]`
+  if (testId) return `[data-testid="${quoted(testId)}"]`
   const name = element.getAttribute('name')
-  if (name && element.tagName !== 'META') return `${element.tagName.toLowerCase()}[name="${name.replace(/"/g, '\\"')}"]`
+  if (name && element.tagName !== 'META') return `${element.tagName.toLowerCase()}[name="${quoted(name)}"]`
   const parts: string[] = []
   let node: Element | null = element
   while (node && node !== root && parts.length < 8) {
@@ -77,7 +80,7 @@ export function visibleTextOf(element: Element): string {
   if (shown === null) {
     // A drawing has no `innerText`, and its text holds its own stylesheet's.
     const copy = element.cloneNode(true) as Element
-    for (const unseen of copy.querySelectorAll('style, script')) unseen.remove()
+    copy.querySelectorAll('style, script').forEach((unseen) => unseen.remove())
     shown = copy.textContent
   }
   return (shown ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)

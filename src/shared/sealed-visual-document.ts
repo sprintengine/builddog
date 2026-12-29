@@ -74,7 +74,7 @@ const REPORTER = `(function () {
     if (height !== last) { last = height; send({ type: 'height', height: height }); }
   }
   function selectorOf(element) {
-    var quoted = function (value) { return value.replace(/"/g, '\\\\"'); };
+    var quoted = function (value) { return value.replace(/["\\\\]/g, '\\\\$&'); };
     if (element.id) return '#' + CSS.escape(element.id);
     var testId = element.getAttribute('data-testid'), name = element.getAttribute('name');
     if (testId) return '[data-testid="' + quoted(testId) + '"]';
