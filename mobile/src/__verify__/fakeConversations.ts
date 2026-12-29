@@ -10,6 +10,7 @@ import {
 } from "../../../packages/conversation-protocol/src/public";
 import { quoteToken } from "../../../src/shared/chat-quotes";
 import { holdsEveryWord } from "../../../src/shared/text-search";
+import { ARTIFACTS_CHAT, fakeArtifactsApi, VERIFY_ENVIRONMENT } from "./fakeArtifacts";
 import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 
 // The conversation the screenshot harness opens. EXPO_PUBLIC_VERIFY_CONVERSATION
@@ -266,6 +267,31 @@ const verifyMockupConversation: ConversationThread = {
   lastUserMessageAt: at(4 * 24 * 60 * minutes + 5 * minutes),
   lastTurnEndedAt: at(4 * 24 * 60 * minutes),
   lastVisitedAt: at(4 * 24 * 60 * minutes - minutes),
+};
+/** What an agent made and named, saved in this chat: a page three times over, a document, a diagram and a picture. */
+const verifyArtifactsConversation: ConversationThread = {
+  ...verifyMockupConversation,
+  ...ARTIFACTS_CHAT,
+  sessionId: "session-artifacts",
+  title: "Redesign the checkout",
+  chatTitle: "Redesign the checkout",
+  updatedAt: at(5 * 24 * 60 * minutes),
+  lastUserMessageAt: at(5 * 24 * 60 * minutes + 5 * minutes),
+  lastTurnEndedAt: at(5 * 24 * 60 * minutes),
+  lastVisitedAt: at(5 * 24 * 60 * minutes - minutes),
+};
+/** A chat whose reply links to one of those, so the artifact opens from a chat that does not own it. */
+const verifyArtifactLinkConversation: ConversationThread = {
+  ...verifyArtifactsConversation,
+  workspaceId: "ws-artifact-link",
+  agentId: "agent-artifact-link",
+  sessionId: "session-artifact-link",
+  title: "Tidy the settings page",
+  chatTitle: "Tidy the settings page",
+  updatedAt: at(6 * 24 * 60 * minutes),
+  lastUserMessageAt: at(6 * 24 * 60 * minutes + 5 * minutes),
+  lastTurnEndedAt: at(6 * 24 * 60 * minutes),
+  lastVisitedAt: at(6 * 24 * 60 * minutes - minutes),
 };
 /**
  * The same, streaming: opened for the first time after launch, it replays a
@@ -996,6 +1022,53 @@ function mockupTurns(): ConversationEvent[] {
   ];
 }
 
+const artifactHref = (id: string) =>
+  `builddog://artifact/${VERIFY_ENVIRONMENT}/${ARTIFACTS_CHAT.workspaceId}/${ARTIFACTS_CHAT.agentId}/${id}`;
+
+function artifactsTurns(): ConversationEvent[] {
+  const owner = verifyArtifactsConversation;
+  const day = 24 * 60 * minutes;
+  let ago = 5 * day + 30 * minutes;
+  const said = (turnId: string, type: string, payload: Record<string, unknown>) =>
+    event(type, { turnId, ...payload }, (ago -= minutes), owner);
+  const saved = (turnId: string, artifactId: string, title: string, version: number) => {
+    const toolUseId = `save-${artifactId}-${version}`;
+    return [
+      said(turnId, "tool_started", { toolUseId, name: "mcp__builddog__artifact_save", serverName: "builddog", input: { title } }),
+      said(turnId, "tool_output", { toolUseId, output: JSON.stringify({ artifactId, title, version }), status: "ok" }),
+    ];
+  };
+  return [
+    said("artifacts-first", "user_message", { text: "Show me the new checkout before you build it." }),
+    said("artifacts-first", "turn_started", {}),
+    ...saved("artifacts-first", "checkout", "Checkout", 2),
+    said("artifacts-first", "content_delta", { text: "Delivery comes before payment now." }),
+    said("artifacts-first", "turn_completed", { durationMs: 60_000 }),
+    said("artifacts-second", "user_message", { text: "Better. Put it in one column, and write up how we launch it." }),
+    said("artifacts-second", "turn_started", {}),
+    ...saved("artifacts-second", "checkout", "Checkout", 3),
+    ...saved("artifacts-second", "launch-plan", "Launch plan", 1),
+    ...saved("artifacts-second", "order-flow", "How an order is placed", 1),
+    ...saved("artifacts-second", "basket", "The basket, as it is today", 1),
+    said("artifacts-second", "content_delta", {
+      text: `It is ready to look at: [Checkout](${artifactHref("checkout")}), the [Launch plan](${artifactHref("launch-plan")}) and ${artifactHref("order-flow")}`,
+    }),
+    said("artifacts-second", "turn_completed", { durationMs: 60_000 }),
+  ];
+}
+
+function artifactLinkTurns(): ConversationEvent[] {
+  const said = (type: string, payload: Record<string, unknown>, agoMs: number) =>
+    event(type, { turnId: "artifact-link", ...payload }, agoMs, verifyArtifactLinkConversation);
+  const day = 24 * 60 * minutes;
+  return [
+    said("user_message", { text: "Make the settings page match the new checkout." }, 6 * day + 5 * minutes),
+    said("turn_started", {}, 6 * day + 5 * minutes),
+    said("content_delta", { text: `I took the fields from [the checkout](${artifactHref("checkout")}).` }, 6 * day + 4 * minutes),
+    said("turn_completed", { durationMs: 60_000 }, 6 * day),
+  ];
+}
+
 // Studio's two kinds of message, between the person's: an agent the chat
 // launched reports back, and a turn stopped by a usage limit resumes once the
 // limit resets. Their words open with Studio's name, as the agent reads them;
@@ -1231,6 +1304,10 @@ function fakeChat(workspaceId: string): FakeChat {
   const made = (
     workspaceId === verifyMockupConversation.workspaceId
       ? { owner: verifyMockupConversation, history: mockupTurns(), turnOpen: false, pending: 0 }
+      : workspaceId === verifyArtifactsConversation.workspaceId
+      ? { owner: verifyArtifactsConversation, history: artifactsTurns(), turnOpen: false, pending: 0 }
+      : workspaceId === verifyArtifactLinkConversation.workspaceId
+      ? { owner: verifyArtifactLinkConversation, history: artifactLinkTurns(), turnOpen: false, pending: 0 }
       : workspaceId === verifyRichConversation.workspaceId
       ? { owner: verifyRichConversation, history: richTurns(), turnOpen: false, pending: 0 }
       : workspaceId === verifyRichLiveConversation.workspaceId
@@ -1290,6 +1367,8 @@ function fakeListed(): ConversationThread[] {
     verifySettledConversation,
     verifyRichConversation,
     verifyMockupConversation,
+    verifyArtifactsConversation,
+    verifyArtifactLinkConversation,
     verifyRichLiveConversation,
     verifyNoticesConversation,
     verifyFilesConversation,
@@ -1584,6 +1663,7 @@ export const fakeConversationsApi: ConversationApi = {
       return { ok: true };
     },
   },
+  artifacts: fakeArtifactsApi(fixturePicture),
   async skills() {
     return {
       ok: true,

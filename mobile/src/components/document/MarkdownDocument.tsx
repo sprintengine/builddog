@@ -8,14 +8,16 @@ import { locateQuote } from "../../../../src/shared/chat-quotes";
 import { monoFontFamily } from "../../theme/fonts";
 import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
+import { markdownParts, type MarkdownPart } from "./markdownParts";
 import { ReplyContext, ReplyFence, ReplyMathBlock } from "./rich/ReplyBlocks";
 import { ReplyFold, OpenFoldsContext } from "./rich/ReplyFold";
 import { installReplyTags, type FoldingMarkdownIt } from "./rich/replyFolds";
 import { installReplyMarkup, type ReplyMarkdownIt } from "./rich/replyMarkup";
 import { installMarkdownMarks, type CoreMarkdownIt } from "./markdownMarks";
 import { ReplyFilesContext, type ReplyFiles } from "./replyFiles";
+import { ArtifactLinkText } from "../../features/conversations/ArtifactLinkText";
 import { ChatLinkText } from "../../features/conversations/ChatLinkText";
-import { parseChatLink } from "../../../../packages/studio-protocol/src/chat-link";
+import { parseArtifactLink, parseChatLink } from "../../../../packages/studio-protocol/src/chat-link";
 import { sayWhereItGoes, SiteMark } from "./SiteMark";
 import { SourceBlock } from "./SourceBlock";
 import { AlertGlyph, CheckIcon, iconSize } from "../glyphs";
@@ -74,6 +76,9 @@ const webLinks = replyParser.validateLink;
 replyParser.validateLink = (url: string) => /^file:/iu.test(url.trim()) || webLinks(url);
 
 const openableSchemes = /^(https?|mailto):/i;
+
+/** A reply's Markdown cut into the parts that a comment can be put on, by the parser that draws them. */
+export const replyMarkdownParts = (body: string): MarkdownPart[] => markdownParts(body, replyParser);
 
 // The renderer `Markdown` would build for itself, built here so its styles
 // are merged once per theme. Given only `style` and `rules`, every `Markdown`
@@ -142,7 +147,8 @@ function TableCell({
   const widths = useContext(TableColumnWidthsContext);
   const width = widths?.[columnIndex];
 
-  return <View style={[style, width === undefined ? null : { width }]}>{children}</View>;
+  // The basis too, or a browser, which draws the phone's screenshots, shares the width out by `flex` and ignores it.
+  return <View style={[style, width === undefined ? null : { width, flexBasis: width }]}>{children}</View>;
 }
 
 /** A passage a quote marks in a reply: found again by its words, as the desktop finds it. */
@@ -597,10 +603,14 @@ const createChatMarkdown = (theme: Theme) => {
     link: (node, children, _parent, styles, onLinkPress?: (url: string) => boolean) => {
       const href = readAttribute(node, "href");
       // Its words are its own address where it stands bare.
+      const bare = node.children.length === 1 && node.children[0].content === href;
+      // The words around it each set their own size, so a link that brings its own words sets it too.
+      const named = bare ? [CHAT_BODY, styles.link] : styles.link;
+      const artifact = parseArtifactLink(href);
+      if (artifact) return <ArtifactLinkText key={node.key} link={artifact} label={bare ? null : children} style={named} />;
       const chat = parseChatLink(href);
       if (chat) {
-        const bare = node.children.length === 1 && node.children[0].content === href;
-        return <ChatLinkText key={node.key} link={chat} href={href} label={bare ? null : children} style={styles.link} />;
+        return <ChatLinkText key={node.key} link={chat} href={href} label={bare ? null : children} style={named} />;
       }
       const open = () => {
         if (href && onLinkPress?.(href) === true) void Linking.openURL(href).catch(() => undefined);

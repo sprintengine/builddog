@@ -1,7 +1,8 @@
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import { StudioError } from "../../../packages/client-runtime/src/public";
 import type { StudioSecretAsk } from "../../../packages/studio-protocol/src/public";
-import { onDesktopWelcome, studioFailure, type DesktopTarget } from "./desktopStudio";
+import { studioFailure, type DesktopTarget } from "./desktopStudio";
+import { followTopic } from "./followTopic";
 
 // The passwords, keys and other secrets that a chat's agent asks the person
 // for (`secret.ask`), on the BuildDog that the chat lives on: the asks of one
@@ -42,41 +43,18 @@ export function createSecretAsksApi(
     }
   };
   return {
-    follow(key, onAsks) {
-      let stopped = false;
-      let attached: StudioClient | null = null;
-      let unsubscribe: (() => void) | null = null;
-      const attach = () =>
-        void studio().then(
-          (client) => {
-            if (stopped || attached === client) return;
-            attached = client;
-            const forget = () => {
-              if (attached === client) attached = null;
-            };
-            client.closed.then(forget, forget);
-            unsubscribe = client.subscribe(
-              "agentSecrets.asks",
-              { key: refOf(key) },
-              {
-                onPayload: ({ asks }) => {
-                  if (!stopped && attached === client) onAsks(asks);
-                },
-              },
-            );
+    follow: (key, onAsks) =>
+      followTopic(target, studio, (client, current) =>
+        client.subscribe(
+          "agentSecrets.asks",
+          { key: refOf(key) },
+          {
+            onPayload: ({ asks }) => {
+              if (current()) onAsks(asks);
+            },
           },
-          () => undefined,
-        );
-      attach();
-      const stopWelcome = onDesktopWelcome(target, () => {
-        if (!stopped) attach();
-      });
-      return () => {
-        stopped = true;
-        unsubscribe?.();
-        stopWelcome();
-      };
-    },
+        ),
+      ),
     save: (key, name, values) =>
       answer((client) => client.request("agentSecrets.save", { key: refOf(key), name, values, commandId: commandId() })),
     dismiss: (key, name) =>

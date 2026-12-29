@@ -290,37 +290,15 @@ export function PictureViewer({
           ) : null}
           <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={words.closePicture} onPress={close} />
         </View>
-        {/* A pinch looks closer. An iPhone's scroll view does that itself; Android's does not. */}
-        {commenting ? (
-          <PictureToComment
-            label={label}
-            onSpot={(spot) => {
-              close();
-              chat?.comment(visualCitation({ content: source.uri, name: label, kind: "picture", turnId }, { spot, pick: null }));
-            }}
-            source={source}
-          />
-        ) : Platform.OS === "ios" ? (
-          <ScrollView
-            centerContent
-            contentContainerStyle={styles.viewerPicture}
-            maximumZoomScale={5}
-            showsHorizontalScrollIndicator={false}
-            showsVerticalScrollIndicator={false}
-            style={styles.viewerPicture}
-          >
-            <Image
-              accessibilityIgnoresInvertColors
-              accessibilityLabel={label}
-              accessible
-              resizeMode="contain"
-              source={source}
-              style={styles.viewerImage}
-            />
-          </ScrollView>
-        ) : (
-          <ZoomablePicture label={label} source={source} />
-        )}
+        <PictureStage
+          commenting={commenting}
+          label={label}
+          onSpot={(spot) => {
+            close();
+            chat?.comment(visualCitation({ content: source.uri, name: label, kind: "picture", turnId }, { spot, pick: null }));
+          }}
+          source={source}
+        />
         {caption ? (
           <ScrollView style={styles.viewerCaption}>
             <Text selectable style={styles.viewerCaptionText}>
@@ -330,6 +308,46 @@ export function PictureViewer({
         ) : null}
       </View>
     </Modal>
+  );
+}
+
+/**
+ * A picture with a screen's room to itself. A pinch looks closer: an iPhone's
+ * scroll view does that itself, and Android's does not. While the person is
+ * commenting, a tap on it picks the place instead.
+ */
+export function PictureStage({
+  source,
+  label,
+  commenting,
+  onSpot,
+}: {
+  source: PictureSource;
+  label: string;
+  commenting: boolean;
+  onSpot: (spot: { x: number; y: number }) => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  if (commenting) return <PictureToComment label={label} onSpot={onSpot} source={source} />;
+  if (Platform.OS !== "ios") return <ZoomablePicture label={label} source={source} />;
+  return (
+    <ScrollView
+      centerContent
+      contentContainerStyle={styles.viewerPicture}
+      maximumZoomScale={5}
+      showsHorizontalScrollIndicator={false}
+      showsVerticalScrollIndicator={false}
+      style={styles.viewerPicture}
+    >
+      <Image
+        accessibilityIgnoresInvertColors
+        accessibilityLabel={label}
+        accessible
+        resizeMode="contain"
+        source={source}
+        style={styles.viewerImage}
+      />
+    </ScrollView>
   );
 }
 

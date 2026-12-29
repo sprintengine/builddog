@@ -53,6 +53,8 @@ export type PhoneChatOffers = ChatCapabilities & {
   secretAsks: boolean;
   /** This pairing may answer one. */
   answerSecrets: boolean;
+  /** What a chat's agent made and named (`artifact.save`) is followed and read from the desktop, drawn as a card of each. */
+  artifacts: boolean;
   /** A file that a reply links to, and a picture that it names, are read by path (`files.readText`, `files.readImage`). */
   linkedFiles: boolean;
   /** Settle, Mark unread, Snooze and visit stamps: the Studio keeps its chats' rest (`chat-lifecycle`) and the grant reaches it. */
@@ -135,6 +137,7 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
     fileViews: follow && studioOffers(welcome!, "fileViews.read"),
     secretAsks: !!welcome && welcome.capabilities.includes(STUDIO_AGENT_SECRETS_CAPABILITY) && studioGrantAllowsTopic(welcome.grant, "agentSecrets.asks"),
     answerSecrets: !!welcome && studioOffers(welcome, "agentSecrets.save"),
+    artifacts: !!welcome && studioOffers(welcome, "artifacts.read") && studioGrantAllowsTopic(welcome.grant, "artifacts.list"),
     linkedFiles:
       follow &&
       studioOffers(welcome!, "files.stat") &&

@@ -392,6 +392,17 @@ export function WorkflowGlyph({ tone, size = iconSize.sm, label, ink }: AppGlyph
   );
 }
 
+/** A page laid out: an artifact that is one. Desktop `MockupGlyph`. */
+export function MockupGlyph({ tone, size = iconSize.sm, label, ink }: AppGlyphProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone, ink)} size={size} label={label}>
+      <Rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5" stroke="currentColor" strokeWidth={STROKE} />
+      <Rect x="4.5" y="7.75" width="3" height="3.25" rx="0.5" stroke="currentColor" strokeWidth={1.2} />
+      <Path d="M2.25 5.5h11.5M9.5 8.25h2M9.5 10.5h2" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
+    </GlyphFrame>
+  );
+}
+
 export function KnowledgeGlyph({ tone, size = iconSize.sm, label, ink }: AppGlyphProps) {
   return (
     <GlyphFrame viewBox="0 0 16 16" color={useInk(tone, ink)} size={size} label={label}>

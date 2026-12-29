@@ -64,6 +64,7 @@ import {
   type DesktopTarget,
 } from "./desktopStudio";
 import { newCommandId } from "./commandId";
+import { createArtifactsApi, type ArtifactsApi } from "./artifacts";
 import { createSecretAsksApi, type SecretAsksApi } from "./secretAsks";
 import { copy } from "../../../src/shared/copy";
 
@@ -285,6 +286,8 @@ export interface ConversationApi {
   skills(key: { workspaceId: string; agentId: string }): Promise<ConversationSkillsRead>;
   /** What the chat's agent asks the person for with `secret.ask`, and the answers. */
   secretAsks: SecretAsksApi;
+  /** What the chat's agent made and named with `artifact.save`, each with its versions. */
+  artifacts: ArtifactsApi;
   /**
    * The chat's agent's own sign-in, run with no terminal on the machine that
    * runs the chat (`providers.signInStart` and the calls after it). That
@@ -472,6 +475,11 @@ export function createDesktopConversationsApi(
     },
     skills: (key) => skills(studio, key),
     secretAsks: createSecretAsksApi(target, studio, newCommandId),
+    artifacts: createArtifactsApi(target, studio, (name, picture) => {
+      const base = LegacyFileSystem.cacheDirectory;
+      if (!base) throw new Error(copy.phone.conversations.conversationImage.thisImageCouldNotBe);
+      return keepPicture(`${base}${PICTURE_FOLDER}${pictureName(name)}`, picture);
+    }),
     signIn: chatSignInCalls(target, studio),
   };
 }
