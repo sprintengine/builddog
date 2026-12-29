@@ -51,7 +51,7 @@ A thread is started with `subagent.start`, as any sub-agent is. For a project's 
 
 A thread's report reaches the project's agent as a message, so the agent never waits. A thread may end its turn with a
 command still running, and the command's end wakes it. What it says then is its new report: it takes the place of the one
-before, and the agent is sent it once. The thread reads as done in between, because an agent may also leave a server
+before, and the agent is sent it once. An agent that was too busy to be sent the one before gets both. The thread reads as done in between, because an agent may also leave a server
 running. A report that comes while the
 project's chat has no session is kept for its next one. Deleting a project stops its threads, the waiting ones first, so
 that none of them starts while the others go.
