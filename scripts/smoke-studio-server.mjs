@@ -24,6 +24,7 @@ import { createConnection } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { plainPrograms } from './plain-shell.mjs'
 
 const require = createRequire(import.meta.url)
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -50,6 +51,7 @@ function launch(profileDir) {
   for (const key of ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'DISPLAY', 'XDG_RUNTIME_DIR']) {
     if (process.env[key] !== undefined) env[key] = process.env[key]
   }
+  Object.assign(env, plainPrograms(join(profileDir, 'programs')))
   env.BUILDDOG_USER_DATA_DIR = profileDir
   env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
   const args = process.platform === 'darwin' ? ['--use-mock-keychain', ROOT] : [ROOT]
