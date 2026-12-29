@@ -10,6 +10,7 @@ import { LAUNCH_NOT_WANTED, type ConversationLaunchResult } from '../../main/con
 import { createSubagentAnswers } from '../../main/subagent-answers'
 import {
   createSubagentLifecycle,
+  reportsAgain,
   SUBAGENT_RESULT_MAX_CHARS,
   turnWasInterrupted,
   type SubagentLifecycle,
@@ -312,6 +313,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     agentsOf,
     workspaceIds: () => deps.list.chats(),
     writeEnd: (chat, subagentEnd) => void changeAgent(chat, { subagentEnd, subagentQueued: undefined }),
+    moveEnd: (chat, subagentEnd) => void changeAgent(chat, { subagentEnd }),
     writeRound: (chat, subagentRound) =>
       void change(chat, (thread) => ({
         ...thread,
@@ -399,6 +401,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     const thread = find(chat)
     const round = thread?.agent.subagentRound?.n ?? 1
     if (!thread) return null
+    const endedAt = thread.agent.subagentEnd?.at
     if (thread.report?.round === round && thread.agent.subagentEnd)
       return { text: thread.report.text, truncated: thread.report.truncated }
     const read = await lifecycle.result(chat).catch(() => null)
@@ -406,7 +409,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     const said = read ?? (tail ? { text: tail.slice(-SUBAGENT_RESULT_MAX_CHARS), truncated: true } : null)
     if (read && find(chat)?.agent.subagentEnd)
       change(chat, (current) =>
-        (current.agent.subagentRound?.n ?? 1) === round ? { ...current, report: { round, ...read } } : current,
+        // It may have reported again while this was read.
+        (current.agent.subagentRound?.n ?? 1) === round && current.agent.subagentEnd?.at === endedAt
+          ? { ...current, report: { round, ...read } }
+          : current,
       )
     return said
   }
@@ -457,12 +463,15 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       const text = typeof event.payload?.text === 'string' ? event.payload.text : ''
       if (lifecycle.beginRound(chat, taskLineOf(text))) deps.sentOn(chat)
     }
+    // Its report as it was kept is the one before.
+    const again = !thread.heard.awaits && reportsAgain(thread.agent, event)
     change(chat, (current) => ({
       ...current,
+      ...(again ? { report: undefined } : {}),
       heard: without({
         ...current.heard,
         ...(seq === undefined ? {} : { seq }),
-        ...(turnEnded && !current.agent.subagentEnd && seq !== undefined
+        ...(turnEnded && (again || !current.agent.subagentEnd) && seq !== undefined
           ? { to: seq, cut: cutOff ? (true as const) : undefined }
           : {}),
         ...(event.type === 'session_updated' ? { awaits: event.payload?.awaitingPerson === true || undefined } : {}),

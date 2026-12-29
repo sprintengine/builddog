@@ -349,6 +349,34 @@ test('what a person writes there after its end is no new end of its task', async
   expect(world.sentOn).toEqual([])
 })
 
+test('what its own background work wakes it to say there is its report, also after a restart of this server', async () => {
+  const world = setUp()
+  await world.begin()
+  const chat = await world.started()
+  const ref = world.ref('agent-a')
+  const report = async () => (await world.threads.lifecycle.result(ref))?.text
+  const wake = (text: string) => {
+    world.far.push(chat, 'turn_started', { turnId: 'cont' })
+    world.far.push(chat, 'content_delta', { turnId: 'cont', text })
+    world.far.push(chat, 'turn_completed', { turnId: 'cont', text, ownReport: true })
+  }
+  world.far.push(chat, 'content_delta', { turnId: 't', text: 'The tests are running.' })
+  world.far.end(chat, 'The tests are running.')
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('completed'))
+  expect(await report()).toMatch(/The tests are running\.$/u)
+  wake('17 tests passed.')
+  await vi.waitFor(async () => expect(await report()).toMatch(/17 tests passed\.$/u))
+  // Kept while its machine is away, and what it says meanwhile is heard once this server is back.
+  world.far.down()
+  world.threads.close()
+  await world.restart()
+  expect(await report()).toMatch(/17 tests passed\.$/u)
+  wake('The build passed too.')
+  world.far.back()
+  await vi.waitFor(async () => expect(await report()).toMatch(/The build passed too\.$/u))
+  expect(ends(world.heard)).toBe(1)
+})
+
 test('a turn that its own server cut off and sends on again is the next round, and not an end', async () => {
   const world = setUp()
   await world.begin()

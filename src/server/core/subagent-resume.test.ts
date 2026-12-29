@@ -176,6 +176,9 @@ function boot(
     writeEnd: ({ agentId }, subagentEnd) => {
       agents[agentId] = { ...agents[agentId]!, subagentEnd }
     },
+    moveEnd: ({ agentId }, subagentEnd) => {
+      agents[agentId] = { ...agents[agentId]!, subagentEnd }
+    },
     writeRound: ({ agentId }, subagentRound) => {
       const { subagentEnd: _ended, ...rest } = agents[agentId]!
       agents[agentId] = { ...rest, subagentRound } as AgentState

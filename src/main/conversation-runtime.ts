@@ -456,11 +456,13 @@ type RuntimeSession = ConversationSessionSummary & {
  * steered message lands and opens the next, after which the stream's
  * remaining events are that turn's. `finished` once the stream's own end has
  * been written; `ended` settles, through `settle`, when the stream closes.
+ * `said` once the agent wrote words in it.
  */
 type ProviderTurn = {
   streamTurnId: string
   turnId: string
   finished: boolean
+  said: boolean
   continuation: boolean
   ended: Promise<ConversationSessionActionResult>
   settle: (result: ConversationSessionActionResult) => void
@@ -469,7 +471,7 @@ type ProviderTurn = {
 function openProviderTurn(turnId: string, continuation: boolean): ProviderTurn {
   let settle: (result: ConversationSessionActionResult) => void = () => undefined
   const ended = new Promise<ConversationSessionActionResult>((resolve) => (settle = resolve))
-  return { streamTurnId: turnId, turnId, finished: false, continuation, ended, settle }
+  return { streamTurnId: turnId, turnId, finished: false, said: false, continuation, ended, settle }
 }
 
 export type ConversationRuntimeOptions = {
@@ -4062,6 +4064,8 @@ export class ConversationRuntime {
     const eventTurnId = typeof event.payload?.turnId === 'string' ? event.payload.turnId : options.turnId
     if (ends && session.providerTurn && eventTurnId === session.providerTurn.turnId)
       session.providerTurn.finished = true
+    const carried = session.providerTurn?.turnId === eventTurnId ? session.providerTurn : null
+    if (carried && event.type === 'content_delta' && String(event.payload?.text ?? '').trim()) carried.said = true
     // A preview still waiting when its turn ends is the newest output of a
     // tool that never sent a final one: it goes out ahead of the turn's end.
     if (ends) await this.flushToolPreviews(session)
@@ -4096,6 +4100,9 @@ export class ConversationRuntime {
       createdAt: this.now(),
     }
     this.sequences.set(path, stamped.seq!)
+    // A message steered into it makes it the answer to that message.
+    const ownTurn = carried?.continuation && carried.said && carried.turnId === carried.streamTurnId
+    if (ends && ownTurn && stamped.type === 'turn_completed') stamped.payload = { ...stamped.payload, ownReport: true }
     if (stamped.type === 'context_compacted' && session.knowledgeTold) session.knowledgeOwed = session.knowledgeTold
     if ((stamped.type === 'context_compacted' || stamped.type === 'context_handed_off') && this.options.chatMemoryFor)
       session.memoryOwed = {

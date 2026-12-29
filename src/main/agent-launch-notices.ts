@@ -276,6 +276,10 @@ type ChildLink = {
   reported: LaunchNoticeKind | null
   /** The parent knows how this ended: the report still on its way is not to go. */
   dismissed?: boolean
+  /** How often it went to work, which tells its turns apart. */
+  turns: number
+  /** The last of those turns whose end was told. */
+  toldTurn?: number
 }
 
 type ParentState = {
@@ -428,7 +432,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     if (input.child.transport === 'conversation')
       for (const [sessionId, child] of children)
         if (sessionId !== input.child.sessionId && isChat(child.identity, input.child)) children.delete(sessionId)
-    children.set(input.child.sessionId, { identity: { ...input.child }, parentKey: key, reported: null })
+    children.set(input.child.sessionId, { identity: { ...input.child }, parentKey: key, reported: null, turns: 0 })
     while (children.size > MAX_LINKS) unlinkChild(children.keys().next().value!)
     save()
     return { linked: true }
@@ -542,6 +546,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     let changed = child.reported !== null
     child.reported = null
     child.dismissed = false
+    child.turns += 1
     // A question the child was answered on is no longer news.
     const parent = parents.get(child.parentKey)
     const sessionId = child.identity.sessionId
@@ -556,14 +561,24 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     const tail = deps.readChatReply?.(child.identity.sessionId)
     if (!child.identity.subagent || !deps.readSubagentResult) return report(child, kind, tail)
     const stoppedBefore = child.reported === 'stopped'
+    const turn = child.turns
+    const tell = (reply?: string, truncated?: boolean): void => {
+      // Its next turn ended meanwhile, and was read sooner.
+      if (child.toldTurn !== undefined && child.toldTurn > turn) return
+      child.toldTurn = turn
+      report(child, kind, reply, truncated)
+      // It went on while this was read, as one does that its own background
+      // work wakes: the end of that turn is news of its own.
+      if (child.turns !== turn) child.reported = null
+    }
     void deps.readSubagentResult(child.identity).then(
       (result) => {
         // Gone or told by now, the read has nothing to add.
         if (children.get(child.identity.sessionId) !== child) return
         if (child.reported === 'stopped' && !stoppedBefore) return
-        report(child, kind, result?.text ?? tail, result?.truncated)
+        tell(result?.text ?? tail, result?.truncated)
       },
-      () => report(child, kind, tail),
+      () => tell(tail),
     )
   }
 
@@ -965,6 +980,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
         identity: entry.child,
         parentKey: key,
         reported: ended ? 'stopped' : entry.reported,
+        turns: 0,
       })
       if (ended) parent.pending.set(entry.child.sessionId, { kind: 'stopped', child: entry.child })
       // Its end is on record, and the app went before it could say so.

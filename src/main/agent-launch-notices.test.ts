@@ -1046,6 +1046,26 @@ test('a parent that heard the end from its wait gets no notice saying the same',
   assert.equal(h.notices.pendingCount(CHAT_PARENT), 0)
 })
 
+test('a sub-agent that goes on while its first report is read is told twice, each report once', async () => {
+  const reads: Array<(result: { text: string; truncated: boolean }) => void> = []
+  const h = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readSubagentResult: () => new Promise((resolve) => reads.push(resolve)),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(reviewerTurnEnd())
+  // Its background work ended in the same moment, and woke it.
+  h.notices.onConversationEvent(chatEvent('turn_started', { sessionId: 'chat-reviewer' }))
+  reads[0]!({ text: 'The tests are running.', truncated: false })
+  await settle()
+  h.notices.onConversationEvent(reviewerTurnEnd())
+  reads[1]!({ text: '17 tests passed.', truncated: false })
+  await settle()
+  assert.equal(h.turns.length, 2)
+  assert.match(h.turns[0]!.message, /The tests are running\./u)
+  assert.match(h.turns[1]!.message, /17 tests passed\./u)
+})
+
 test('a resumed sub-agent is linked once, and its round on a new session is dismissed by the chat', async () => {
   const h = harness({
     chats: [chat({ status: 'active' })],

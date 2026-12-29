@@ -143,7 +143,8 @@ export type AgentState = {
   subagentReadOnly?: true
   /**
    * How a sub-agent's task ended, written when it does (subagent-lifecycle.ts).
-   * Absent while it runs. A follow-up a person sends it later changes nothing
+   * Absent while it runs. A turn that its own background work wakes later moves
+   * it, and a follow-up a person sends it later changes nothing
    * here; `subagent.resume` clears it, and the round it starts writes its own.
    */
   subagentEnd?: {

@@ -7,7 +7,9 @@ import { test, vi } from 'vitest'
 
 import type { AgentState } from '../shared/agent-state'
 import type { ConversationEvent, ConversationSessionSummary } from '../shared/conversation-runtime'
+import { createAgentLaunchNotices } from './agent-launch-notices'
 import { ConversationRuntime } from './conversation-runtime'
+import type { ConversationProviderAdapter, MockAdapterSessionInput } from './providers/conversation-provider-adapter'
 import { createMockConversationProvider } from './providers/mock-conversation-provider'
 import {
   createSubagentLifecycle,
@@ -42,6 +44,9 @@ function harness(
     writeEnd: ({ agentId }, end) => {
       const { subagentQueued: _waited, ...rest } = agents[agentId]!
       agents[agentId] = { ...rest, subagentEnd: end } as AgentState
+    },
+    moveEnd: ({ agentId }, end) => {
+      agents[agentId] = { ...agents[agentId]!, subagentEnd: end }
     },
     writeRound: ({ agentId }, round) => {
       const { subagentEnd: _ended, ...rest } = agents[agentId]!
@@ -397,6 +402,7 @@ test("with the runtime: a mock sub-agent's turn ends it, leaves it at rest, and 
       const { subagentQueued: _waited, ...rest } = agents[agentId]!
       agents[agentId] = { ...rest, subagentEnd: end } as AgentState
     },
+    moveEnd: () => undefined,
     writeRound: () => undefined,
     removeAgent: () => undefined,
     session: (key) => {
@@ -445,6 +451,123 @@ test("with the runtime: a mock sub-agent's turn ends it, leaves it at rest, and 
     await runtime.shutdown()
     await rm(workspaceRoot, { recursive: true, force: true })
   }
+})
+
+test('a sub-agent that its own background work wakes reports again, and one that a person writes to does not', async () => {
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'subagent-lifecycle-'))
+  let base: MockAdapterSessionInput | undefined
+  const said = (type: ConversationEvent['type'], payload: Record<string, unknown>) =>
+    ({ ...base!, id: '', type, createdAt: 0, payload }) as unknown as ConversationEvent
+  const turn = (turnId: string, text: string) => [
+    said('turn_started', { turnId }),
+    ...(text ? [said('content_delta', { turnId, text })] : []),
+    said('turn_completed', { turnId }),
+  ]
+  const replies = ['The tests are running.', 'You are welcome.']
+  const adapter: ConversationProviderAdapter = {
+    ...createMockConversationProvider(),
+    sessions: 'stateful',
+    startSession: (input) => {
+      base = input
+      return [said('session_started', {}), said('session_ready', {})]
+    },
+    sendTurn: ({ turnId }) => turn(turnId, replies.shift()!),
+  }
+  const runtime = new ConversationRuntime({
+    database: testChatDatabase(),
+    adapters: [adapter],
+    getProviderById: () => undefined,
+  })
+  const h = harness(undefined, {
+    readEvents: async (key, turns) => {
+      const read = await runtime.readConversationSync({ ...key, workspaceRoot }, { turnLimit: turns })
+      if (!read.ok) return []
+      return read.kind === 'snapshot' ? read.page.events : read.events
+    },
+  })
+  const reports: string[] = []
+  const notices = createAgentLaunchNotices({
+    plane: {
+      listSessions: () => [
+        { sessionId: 'lead', ...parent, transport: 'conversation', alive: true, phase: 'idle' } as never,
+      ],
+      send: async (_to, message) => (reports.push(/<<(.*)>>/su.exec(message)?.[1] ?? ''), { ok: true }) as never,
+    },
+    readSubagentResult: (who) => h.lifecycle.result(who),
+  })
+  let ended = 0
+  runtime.onEvent((heard) => {
+    h.lifecycle.onConversationEvent(heard)
+    notices.onConversationEvent(heard)
+    if (heard.type === 'turn_completed') ended += 1
+  })
+  const toEnd = (count: number) => vi.waitFor(() => assert.equal(ended, count))
+  const wake = (turnId: string, text: string) => {
+    for (const each of turn(turnId, text)) base!.onSessionEvent!(each)
+  }
+  try {
+    const started = await runtime.startSession({
+      workspaceRoot,
+      ...child,
+      providerId: adapter.id,
+      modelId: adapter.listModels()[0]!,
+      permissionPreset: 'bypass',
+    })
+    assert.ok(started.ok)
+    const { sessionId } = started.session
+    notices.link({ parent, child: { ...child, sessionId, transport: 'conversation', subagent: true } })
+    await runtime.sendTurn({ sessionId, message: 'Run the tests' })
+    await vi.waitFor(() => assert.deepEqual(reports, ['The tests are running.']))
+    const first = h.agents[child.agentId]!.subagentEnd!
+
+    // The command ended, and the CLI went on by itself.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    wake('cont_1', '17 tests passed and 0 failed.')
+    await vi.waitFor(() => assert.deepEqual(reports.slice(1), ['17 tests passed and 0 failed.']))
+    const second = h.agents[child.agentId]!.subagentEnd!
+    assert.ok(second.at > first.at)
+
+    await runtime.sendTurn({ sessionId, message: 'Thanks' })
+    await toEnd(3)
+    assert.deepEqual(h.agents[child.agentId]!.subagentEnd, second, 'a follow-up moves nothing')
+    // One that says nothing leaves the report as it was, and not the follow-up's answer in its place.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    wake('cont_2', '')
+    await toEnd(4)
+    assert.deepEqual(h.agents[child.agentId]!.subagentEnd, second)
+
+    // The record is all that a restart keeps.
+    const later = harness(h.agents, {
+      readEvents: async (key, turns) => {
+        const read = await runtime.readConversationSync({ ...key, workspaceRoot }, { turnLimit: turns })
+        return read.ok && read.kind === 'snapshot' ? read.page.events : []
+      },
+    })
+    assert.equal((await later.lifecycle.result(child))?.text, '17 tests passed and 0 failed.')
+  } finally {
+    await runtime.shutdown()
+    await rm(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('a later report changes neither one that was stopped nor a next task that waits', () => {
+  const report = () => event('turn_completed', child, { ownReport: true }, 900)
+  const subagentOf = { agentId: parent.agentId, startedAt: 1 }
+  const stopped = harness({
+    [child.agentId]: chat({ subagentOf, subagentEnd: { at: 50, status: 'stopped' } }),
+  })
+  stopped.lifecycle.onConversationEvent(report())
+  assert.deepEqual(stopped.agents[child.agentId]?.subagentEnd, { at: 50, status: 'stopped' })
+  const waits = harness({
+    [child.agentId]: chat({
+      subagentOf,
+      subagentEnd: { at: 50, status: 'completed' },
+      subagentQueued: { at: 60, resume: 'More' },
+    }),
+  })
+  waits.lifecycle.onConversationEvent(report())
+  assert.deepEqual(waits.agents[child.agentId]?.subagentEnd, { at: 900, status: 'completed' })
+  assert.deepEqual(waits.agents[child.agentId]?.subagentQueued, { at: 60, resume: 'More' })
 })
 
 test('a paired machine hears of a sub-agent once per burst, and not for its streamed words', async () => {

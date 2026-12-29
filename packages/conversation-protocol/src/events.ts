@@ -444,10 +444,14 @@ export type ConversationTurnUsage = {
  * - `cutOff`: the turn's last reply was cut off part way, as when the
  *   connection dropped while it was being written, so its text may end
  *   mid-sentence. A reader that does not know it shows the reply as before.
+ * - `ownReport`: no message started this turn, and the agent said something in
+ *   it. It went on by itself, as when a command that it left running ended. The
+ *   desktop's runtime writes it, for whoever waits for a sub-agent's result.
  */
 export type ConversationTurnCompletedPayload = {
   turnId?: string
   text?: string
+  ownReport?: true
   cutOff?: boolean
   usage?: ConversationTurnUsage
   costUsd?: number

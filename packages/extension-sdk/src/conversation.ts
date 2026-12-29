@@ -99,6 +99,8 @@ export type ModuleConversationTurnUsage = {
  * - `cutOff`: the turn's last reply was cut off part way, as when the
  *   connection dropped while it was being written, so `text` may end
  *   mid-sentence.
+ * - `ownReport`: the agent started the turn by itself, with no message in it,
+ *   and said something, as when a command that it left running ended.
  *
  * `host.supports('conversation-replies')` says the host records `text` and
  * `usage`.
@@ -107,6 +109,7 @@ export type ModuleConversationTurnCompletedPayload = {
   turnId?: string
   text?: string
   cutOff?: boolean
+  ownReport?: true
   usage?: ModuleConversationTurnUsage
   costUsd?: number
   durationMs?: number
