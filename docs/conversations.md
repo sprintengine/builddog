@@ -1425,7 +1425,7 @@ it wakes. Mark unread is `conversation.markUnread` above. Copy link to chat link
 address on that machine (`builddog://chat/<environmentId>/<chatId>`), which
 opens it there and on any device that follows it, and is offered once that
 machine has said its environment id;
-Move to new window opens it in a window of its own. New chat in project, on
+Move to new window opens it in a window of its own. New chat in folder, on
 a chat whether a window there has it open or not and on the project's own
 header, opens that desktop's New chat on this machine and the project the
 chat stands in, where the pairing may start a chat here

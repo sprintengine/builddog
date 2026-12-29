@@ -21,7 +21,7 @@ import {
 import type { RemoteListing } from './newChatMachines'
 import { copy } from '../../../../../shared/copy'
 
-// Import from Git and New project for another machine, as the project menu on
+// Import from Git and New folder for another machine, as the project menu on
 // this computer offers them: the clone and the new folder are made by that
 // machine's own server, on its disk, and the chat is then aimed at the folder
 // made there. A paired machine that could not clone was one more feature that
@@ -87,7 +87,7 @@ export function machineProjectSources(
   }
 }
 
-/** The page ids of a machine's Import from Git and New project, under whichever menu shows its folders. */
+/** The page ids of a machine's Import from Git and New folder, under whichever menu shows its folders. */
 export function machineSourcePageIds(route: string): { git: string; create: string } {
   return { git: `machine-source:git:${route}`, create: `machine-source:new:${route}` }
 }
@@ -109,7 +109,7 @@ export function machineProjectsParent(listing: RemoteListing | null): string | n
   return best
 }
 
-/** The two rows that slide to a machine's Import from Git and New project. */
+/** The two rows that slide to a machine's Import from Git and New folder. */
 export function MachineSourceRows({ route }: { route: string }): React.JSX.Element {
   const ids = machineSourcePageIds(route)
   return (

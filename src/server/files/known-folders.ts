@@ -30,7 +30,7 @@ export function workspaceFolders(registry: Registry): string[] {
     if (!folder || isMachinePath(folder)) continue
     folders.add(folder)
     // The project the chat files under, as this machine's own sidebar and
-    // New chat file it; "No project" is a root of many chats' folders, not one.
+    // New chat file it; "No folder" is a root of many chats' folders, not one.
     const project = workspaceProjectRootOf(record)
     if (project && !isMachinePath(project) && !isProjectlessChatsRoot(project)) folders.add(project)
   }

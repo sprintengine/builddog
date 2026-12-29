@@ -65,7 +65,7 @@ export type PhoneChatOffers = ChatCapabilities & {
   rewind: boolean;
   /** A chat is forked beside it there (`conversation.fork`): Fork from…. */
   fork: boolean;
-  /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
+  /** Move to folder: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
   move: boolean;
   /** Continue on another machine: the Studio hands its chats over and takes others' (`chat-transfer`), to the owner's own phone. */
   transfer: boolean;

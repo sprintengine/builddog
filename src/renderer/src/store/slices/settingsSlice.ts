@@ -586,7 +586,7 @@ export function normalizeCliModelCatalogs(
   return Object.keys(result).length > 0 ? result : undefined
 }
 
-// What "New chat in project" opens on before the person has ever picked:
+// What "New chat in folder" opens on before the person has ever picked:
 // Conversation, the chat agent (owner ruling 2026-12-10). It replaces two
 // earlier rulings: a plain Terminal on a fresh profile (2026-09-26), and
 // Terminal agent after first-run setup (2026-12-09). The chat runs on an
@@ -601,7 +601,7 @@ const FIRST_RUN_NEW_CHAT_AGENT: NewChatAgentChoice = { kind: 'conversation' }
 // thing a person sees after setup is New chat, ready to type to an agent.
 export const AFTER_SETUP_NEW_CHAT_AGENT: NewChatAgentChoice = FIRST_RUN_NEW_CHAT_AGENT
 
-// Persisted "New chat in project" agent choice. Anything that is not one of the
+// Persisted "New chat in folder" agent choice. Anything that is not one of the
 // three spawn kinds — a malformed blob — falls
 // back to the first-run choice. A remembered explicit choice still wins.
 export function normalizeNewChatAgentChoice(input: unknown): NewChatAgentChoice {

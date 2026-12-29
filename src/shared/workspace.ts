@@ -205,7 +205,7 @@ export type AgentCliModelSelection = {
   reasoning?: string
 }
 
-// The agent the sidebar's "New chat in project" item spawns on a plain click,
+// The agent the sidebar's "New chat in folder" item spawns on a plain click,
 // remembered from the last pick in the agent picker. Only the kind is stored —
 // the CLI/model still resolves from `lastSelectedCli` and
 // `lastSelectedAgentModel` at spawn time, so a later CLI switch is honored.
@@ -260,7 +260,7 @@ export type AppSettings = {
    */
   textGeneration: TextGenerationSettings
   /**
-   * Agent the sidebar's "New chat in project" item spawns on a plain click.
+   * Agent the sidebar's "New chat in folder" item spawns on a plain click.
    * Updated whenever the user picks an agent from the new-chat picker, so the
    * next plain click repeats that choice and the menu can show what will spawn.
    */

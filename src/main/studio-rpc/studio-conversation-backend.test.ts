@@ -66,7 +66,7 @@ test('replies are redacted as the tailnet lane redacts them', () => {
   })
 })
 
-test('a create carries New chat’s options to the launch service, and "No project" gets a folder of its own', async () => {
+test('a create carries New chat’s options to the launch service, and "No folder" gets a folder of its own', async () => {
   const launched: unknown[] = []
   const made: Array<string | null> = []
   const create = createStudioConversationBackend({
@@ -80,7 +80,7 @@ test('a create carries New chat’s options to the launch service, and "No proje
     getWorkspaceAgents: () => [],
     makeProjectlessFolder: async (prompt) => {
       made.push(prompt)
-      return '/Users/dev/No project/fix-it-abc123'
+      return '/Users/dev/No folder/fix-it-abc123'
     },
   }).create
   await create(
@@ -110,7 +110,7 @@ test('a create carries New chat’s options to the launch service, and "No proje
       startedBy: { kind: 'person' },
     },
     {
-      newChatIn: { folderPath: '/Users/dev/No project/fix-it-abc123' },
+      newChatIn: { folderPath: '/Users/dev/No folder/fix-it-abc123' },
       prompt: 'fix it',
       launchCommandId: 'launch-3',
       startedBy: { kind: 'person' },
@@ -168,7 +168,7 @@ test('a create in a folder there starts a new chat of its own in it, when the fo
   }
 })
 
-test('a "No project" create the launch refuses leaves no empty folder behind', async () => {
+test('a "No folder" create the launch refuses leaves no empty folder behind', async () => {
   const root = mkdtempSync(join(tmpdir(), 'projectless-'))
   try {
     const folder = join(root, 'fix-it-abc123')

@@ -89,7 +89,7 @@ export function resolveGroups(workspaces: readonly Workspace[]): {
   return { keys, headers, projectlessKey: localProjectlessKey(workspaces) }
 }
 
-/** This window's own "No project" header, which other environments' projectless chats join. */
+/** This window's own "No folder" header, which other environments' projectless chats join. */
 function localProjectlessKey(workspaces: readonly Workspace[]): string | null {
   for (const workspace of workspaces)
     if (isProjectlessChatsRoot(workspaceProjectRoot(workspace))) return groupKeyOf(workspace)
@@ -121,7 +121,7 @@ export function folderDisplayName(value: string | null): string {
 
 /**
  * The header chats started without a project on other machines share when
- * this window has no "No project" header of its own for them to join.
+ * this window has no "No folder" header of its own for them to join.
  */
 export const PROJECTLESS_GROUP_KEY = 'projectless'
 
@@ -157,7 +157,7 @@ export function projectKeyOf(
   local: {
     /** This window's own header of each repository it holds, by canonical key. */
     byRepository: ReadonlyMap<string, string>
-    /** This window's own "No project" header, when it has one. */
+    /** This window's own "No folder" header, when it has one. */
     projectlessKey: string | null
   },
 ): string {
@@ -191,7 +191,7 @@ function ownFolderKeyOf(workspace: Workspace): string {
 }
 
 /**
- * Where "New chat in project" lands from this row, and null when there is
+ * Where "New chat in folder" lands from this row, and null when there is
  * nowhere live to land it. The project is the header the row files under —
  * for a worktree row, the checkout it was cut from — so a worktree pruned
  * from under a chat does not take the action away: what went missing is the

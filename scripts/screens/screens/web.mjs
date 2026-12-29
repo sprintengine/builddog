@@ -38,7 +38,7 @@ export default [
         await tab.page.locator(part).evaluate((line) => line.setAttribute('data-screen-age', ''))
     },
   }),
-  web({ name: 'web-new-chat', open: { empty: true }, show: (tab) => tab.waitFor(tab.button('Choose a project')) }),
+  web({ name: 'web-new-chat', open: { empty: true }, show: (tab) => tab.waitFor(tab.button('Choose a folder')) }),
   web({
     name: 'web-choose-folder',
     covers: ['component:FolderBrowserDialog'],

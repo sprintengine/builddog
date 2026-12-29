@@ -110,13 +110,13 @@ const enter = (input: HTMLInputElement, init: { isComposing?: boolean } = {}) =>
 const rows = (root: HTMLElement) =>
   [...root.querySelectorAll<HTMLElement>('[data-remote-project]')].map((row) => row.dataset.remoteProject)
 
-test('lists the projects there under a field for a folder, then No project, and asks the machine on show', () => {
+test('lists the projects there under a field for a folder, then No folder, and asks the machine on show', () => {
   const view = mount()
   assert.equal(view.shows(), 1, 'the page asks the machine once it is in view')
   assert.equal(field(view.root).getAttribute('aria-label'), 'A folder on build-box')
   assert.equal(field(view.root).hasAttribute('data-sliding-menu-autofocus'), true, 'focus starts in the field')
   assert.deepEqual(rows(view.root), ['/home/dev/app', '/home/dev/site'])
-  assert.match(view.root.textContent ?? '', /No project$/u, 'No project comes after the projects')
+  assert.match(view.root.textContent ?? '', /No folder$/u, 'No folder comes after the projects')
   act(() => {
     view.root.querySelector<HTMLElement>('[data-remote-project="/home/dev/site"]')!.click()
   })
@@ -155,7 +155,7 @@ test('a name narrows the list, Enter takes the one left, and a half path says wh
   enter(field(view.root))
   assert.equal(view.picks.length, 1, 'nothing is picked from two matches')
   type(field(view.root), 'nothing-there')
-  assert.match(view.root.textContent ?? '', /No projects match/u)
+  assert.match(view.root.textContent ?? '', /No folders match/u)
   enter(field(view.root))
   assert.match(
     view.root.querySelector('[role="alert"]')?.textContent ?? '',
@@ -168,7 +168,7 @@ test('the copy of the project in hand leads, and the pick in force is checked', 
   const view = mount({ inHandFolder: '/home/dev/site', pickedKey: REMOTE_NO_PROJECT.key })
   assert.deepEqual(rows(view.root), ['/home/dev/site', '/home/dev/app'])
   const none = [...view.root.querySelectorAll('[role="menuitemradio"]')].find((row) =>
-    (row.textContent ?? '').startsWith('No project'),
+    (row.textContent ?? '').startsWith('No folder'),
   )
   assert.equal(none?.getAttribute('aria-checked'), 'true')
 })
@@ -181,22 +181,22 @@ test('a folder typed before opens in the field when it is the pick, ticked', () 
 
 test('while it is asked, and when it cannot answer, it says so; a machine that takes no folder only searches', () => {
   const loading = mount({ listing: null })
-  assert.match(loading.root.textContent ?? '', /Loading projects…/u)
+  assert.match(loading.root.textContent ?? '', /Loading folders…/u)
   assert.equal(loading.root.querySelector('[data-machine-folder-field="true"]'), null)
 
   const refused = mount({ listing: { projects: [], takesFolder: false, error: 'build-box is offline.' } })
   assert.match(refused.root.textContent ?? '', /build-box is offline\./u)
-  assert.doesNotMatch(refused.root.textContent ?? '', /No project/u, 'nothing to pick from a machine that is away')
+  assert.doesNotMatch(refused.root.textContent ?? '', /No folder/u, 'nothing to pick from a machine that is away')
 
   const searchOnly = mount({
     listing: { projects: remoteProjectsOf([workspace('w1', '/home/dev/app')]), takesFolder: false, error: null },
   })
-  assert.equal(field(searchOnly.root).getAttribute('aria-label'), 'Search projects on build-box')
+  assert.equal(field(searchOnly.root).getAttribute('aria-label'), 'Search folders on build-box')
   type(field(searchOnly.root), '/home/dev/other')
   assert.equal(searchOnly.root.querySelector('[data-typed-folder-option="true"]'), null, 'no folder it cannot take')
 
   const empty = mount({ listing: { projects: [], takesFolder: false, error: null } })
-  assert.match(empty.root.textContent ?? '', /No projects open on that machine\./u)
+  assert.match(empty.root.textContent ?? '', /No folders open on that machine\./u)
 })
 
 test('the folder typed for the machine before is offered as a row, unticked, while the field is empty', () => {
@@ -336,7 +336,7 @@ test('an empty field offers the home folder as the way in, and a path lists the 
   assert.deepEqual(disk.asked(), ['~'])
   await disk.answerAll()
   assert.deepEqual(browsed(view.root), ['my-projects', 'notes', 'Pictures', 'projects'], 'folders, with no hidden ones')
-  assert.match(view.root.textContent ?? '', /No project$/u, 'No project stays where it was')
+  assert.match(view.root.textContent ?? '', /No folder$/u, 'No folder stays where it was')
   // A repository wears the project's folder mark; any other folder wears none.
   const marked = (name: string) => view.root.querySelector(`[data-browsed-folder="${name}"] svg`) !== null
   assert.deepEqual([marked('notes'), marked('projects')], [true, false])
@@ -480,7 +480,7 @@ test('a machine that lists no folders keeps the typed path and offers no walk', 
   assert.equal(older.root.querySelector('[data-home-folder-option="true"]'), null)
   type(field(older.root), '~/')
   assert.deepEqual(browsed(older.root), [])
-  assert.doesNotMatch(older.root.textContent ?? '', /folders/iu)
+  assert.doesNotMatch((older.root.textContent ?? '').replace('No folders match', ''), /folders/iu)
   type(field(older.root), '/home/dev/si')
   assert.deepEqual(rows(older.root), ['/home/dev/site'], 'a path narrows its projects, as it did')
   assert.equal(key(field(older.root), 'Tab'), false)
@@ -503,15 +503,15 @@ test('a machine that lists no folders keeps the typed path and offers no walk', 
   assert.deepEqual(disk.asked(), [])
 })
 
-test('a machine that takes a folder offers Import from Git and New project before No project, and one that does not offers neither', () => {
+test('a machine that takes a folder offers Import from Git and New folder before No folder, and one that does not offers neither', () => {
   const sources = (root: HTMLElement) =>
     [...root.querySelectorAll<HTMLElement>('[data-project-source]')].map((row) => row.dataset.projectSource)
   const offered = mount({ sourcesRoute: 'tailnet:pair-1' })
   assert.deepEqual(sources(offered.root), ['git', 'new'])
   assert.match(
     offered.root.textContent ?? '',
-    /Import from GitNew projectNo project$/u,
-    'the sources sit before No project',
+    /Import from GitNew folderNo folder$/u,
+    'the sources sit before No folder',
   )
   const hidden = mount({ sourcesRoute: null })
   assert.deepEqual(sources(hidden.root), [], 'a host that offers no sources shows none')

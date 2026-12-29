@@ -91,7 +91,7 @@ describe('new project', () => {
   })
 
   test('a name that is not a folder or repository name, or one already taken, makes nothing', async () => {
-    expect(newProjectNameProblem('')).toBe('Name the project.')
+    expect(newProjectNameProblem('')).toBe('Name the folder.')
     expect(newProjectNameProblem('a/b')).not.toBeNull()
     expect(newProjectNameProblem('..')).not.toBeNull()
     expect(newProjectNameProblem('my app')).not.toBeNull()

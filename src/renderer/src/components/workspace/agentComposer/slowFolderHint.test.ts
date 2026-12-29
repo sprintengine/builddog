@@ -7,8 +7,7 @@ import { defaultNewChatHostId, hostRefusesFolder } from './newChatMachines'
 const UNC = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo'
 
 const ON_WINDOWS = {
-  message:
-    'This project is on the Windows file system. Open projects on the WSL file system for faster file operations.',
+  message: 'This folder is on the Windows file system. Open folders on the WSL file system for faster file operations.',
   fasterHost: 'local',
   fasterLabel: 'Run on This PC',
 }
@@ -23,7 +22,7 @@ test('a WSL chat on a Windows drive is warned, and offered This PC', () => {
 
 test('This PC in a folder inside a distribution is warned, and offered that distribution', () => {
   const inUbuntu = {
-    message: 'This project is on the WSL file system. Run it in WSL for faster file operations.',
+    message: 'This folder is on the WSL file system. Run it in WSL for faster file operations.',
     fasterHost: 'wsl:Ubuntu',
     fasterLabel: 'Run in WSL: Ubuntu',
   }

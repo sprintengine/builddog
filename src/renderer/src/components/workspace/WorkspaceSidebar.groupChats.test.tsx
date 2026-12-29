@@ -242,7 +242,7 @@ test('a pick from the menu beside New chat regroups the list and is saved as the
 
   act(() => trigger()!.click())
   await settle()
-  for (const label of ['By project', 'By status', 'By date', 'All chats'])
+  for (const label of ['By folder', 'By status', 'By date', 'All chats'])
     assert.ok(option(label), `${label} is offered`)
   assert.equal(option('All chats')!.getAttribute('aria-checked'), 'true', 'the shape in force is checked')
 
@@ -258,7 +258,7 @@ test('a pick from the menu beside New chat regroups the list and is saved as the
   await settle()
   assert.equal(useWorkspaceStore.getState().chatListView, 'date')
 
-  act(() => option('By project')!.click())
+  act(() => option('By folder')!.click())
   await settle()
   assert.equal(byStatus(), null)
   assert.ok(tree()!.querySelector('section header'), 'folders, one header per project')

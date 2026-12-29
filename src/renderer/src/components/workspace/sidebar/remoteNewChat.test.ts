@@ -17,7 +17,7 @@ const environments = [
 ]
 const operate = () => 'operate'
 
-test('New chat in project on a WSL distribution’s chat opens in its project’s folder, as this computer spells it', () => {
+test('New chat in folder on a WSL distribution’s chat opens in its project’s folder, as this computer spells it', () => {
   // The row as the window's client of the distribution reads it: the folders
   // that its Studio names in Linux spelling, respelled at that client's edge.
   const row = machinePathsOut(machineSpellingOf('wsl:Ubuntu')!, {
@@ -38,7 +38,7 @@ test('New chat in project on a WSL distribution’s chat opens in its project’
   )
 })
 
-test('New chat in project on a WSL distribution’s chat in a Windows folder names the distribution, which the folder does not', () => {
+test('New chat in folder on a WSL distribution’s chat in a Windows folder names the distribution, which the folder does not', () => {
   const chat = {
     route: 'wsl:Ubuntu',
     workspaceId: 'w-1',

@@ -92,7 +92,7 @@ function peelToRepoRoot(pathValue: string): string {
 /**
  * The project a workspace record files under: its own folder, or — for a
  * worktree-backed one — the checkout the worktree was cut from. Grouping,
- * ordering, "New chat in project" and forgetting a project all ask this one
+ * ordering, "New chat in folder" and forgetting a project all ask this one
  * question, and main's own registry ordering has to answer it the same way the
  * renderer does, which is why it lives here rather than in the renderer util.
  *
@@ -114,7 +114,7 @@ export function workspaceProjectRootOf(record: {
   const folderPath = record.folderPath?.trim() || null
   const recorded = record.worktree?.repoRoot?.trim() || null
   if (!folderPath) return recorded ? peelToRepoRoot(recorded) : null
-  // A chat started without a project files under the one "No project" root
+  // A chat started without a project files under the one "No folder" root
   // its folder was made in, not under a header of its own per chat.
   if (!recorded) {
     const projectless = projectlessChatsRootOf(folderPath)

@@ -911,7 +911,7 @@ export default function WorkspaceManager() {
       machineName: string
       agent: ScheduledAgentView
     } | null
-    // Opened on another machine's project ("New chat in project" on its chat
+    // Opened on another machine's project ("New chat in folder" on its chat
     // or header): the panel starts on that machine and project. A chat that
     // machine refused reopens it on the folder or on no project it was sent to.
     remoteProject?: RemoteSeed | null
@@ -3044,7 +3044,7 @@ export default function WorkspaceManager() {
   // A parked draft resumes: with no
   // explicit folder, the door reopens on the project the draft was scoped to,
   // and the panel seeds itself from the draft under `workspaceWindowId`. An
-  // explicit folder (a context-menu "New chat in project") wins for the
+  // explicit folder (a context-menu "New chat in folder") wins for the
   // project, and the draft is rescoped onto it — words and images travel,
   // project-bound picks do not.
   //
@@ -3443,7 +3443,7 @@ export default function WorkspaceManager() {
     if (!openDoorIsChatDraft(newChatPanelState)) return
     rescopeNewChatDraft(workspaceWindowId, path)
   }
-  // "No project": main makes the root the chats without one live under, and
+  // "No folder": main makes the root the chats without one live under, and
   // the door scopes to it. Each chat started there gets its own folder in it
   // when it starts (`makeProjectlessFolder` below), not now — a door left
   // without sending makes nothing.

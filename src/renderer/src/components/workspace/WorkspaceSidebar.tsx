@@ -310,7 +310,7 @@ type WorkspaceSidebarProps = {
   /**
    * Open New chat on a paired machine's project: the project the chat
    * `workspaceId` there stands in. Absent, a paired machine's chats and
-   * projects offer no New chat in project.
+   * projects offer no New chat in folder.
    */
   onNewChatOnMachine?: (target: { route: string; workspaceId: string }) => void
   onRevealFolder: (folderPath: string) => void
@@ -1397,7 +1397,7 @@ function WorkspaceSidebar({
   const changeRemoteChat = useCallback(
     (target: RemoteChatTarget, change: MeshConversationChange, marks?: RemoteChatPending, onTaken?: () => void) => {
       // By the chat's route: this computer's own Studio is reached from a web
-      // tab too, where other environments are not (Move to project asks it).
+      // tab too, where other environments are not (Move to folder asks it).
       if (!environmentRouteAvailable(target.route)) return
       const refused = (message: string) => {
         showToast({ tone: 'error', title: remoteChangeRefusedTitle(change, target.title), description: message })
@@ -1815,7 +1815,7 @@ function WorkspaceSidebar({
           settled: true,
         }
       }
-      // "No project" is not a project either, so it has no hue to key.
+      // "No folder" is not a project either, so it has no hue to key.
       if (!group.fullPath || isProjectlessChatsRoot(group.fullPath)) return { key: null, settled: true }
       const identityKey = folderIdentityKey(group.fullPath)
       return {
@@ -1839,7 +1839,7 @@ function WorkspaceSidebar({
     [projectKeyByGroupKey, projectColors],
   )
 
-  // Move to project's page: the projects of the chat's own machine, in the
+  // Move to folder's page: the projects of the chat's own machine, in the
   // sidebar's order, each by its folder there and in its colour. This
   // computer's are its project headers; another machine's, the projects its
   // listed chats are in. A chat started without a project is not a project.
@@ -3457,7 +3457,7 @@ function WorkspaceSidebar({
             } else if (action === 'copy-link') {
               if (chatLink) void copyToClipboardWithToast(chatLink)
             } else if (action === 'new-chat') {
-              // The item says "New chat in project", and the project is the
+              // The item says "New chat in folder", and the project is the
               // header this row files under — for a worktree row, the checkout
               // it was cut from, not the worktree itself. One rule decides both
               // whether the item is offered and where it goes.
@@ -3955,7 +3955,7 @@ function WorkspaceSidebar({
         />
       ) : null}
 
-      {/* Remove project confirm */}
+      {/* Remove folder confirm */}
       <Modal
         open={confirmForget !== null}
         onClose={() => setConfirmForget(null)}

@@ -158,7 +158,7 @@ export function buildConversationCreateArgs(input: CreateConversationInput): Con
   if (input.newChat && !input.noProject && !folder && !input.projectId) args.newChat = true;
   // A worktree is where a new chat is born; the desktop refuses one asked
   // for a chat joining a workspace, so it is never sent without `newChat`
-  // or a folder. "No project" takes the workspace's place, and no worktree:
+  // or a folder. "No folder" takes the workspace's place, and no worktree:
   // there is no checkout to cut one from.
   if ((input.newChat || folder) && input.worktree && !input.noProject && !input.container && !input.projectId) args.worktree = true;
   // The desktop's own computer is the one place the phone offers.

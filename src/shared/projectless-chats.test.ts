@@ -36,7 +36,7 @@ test("a chat's own folder files under the root, and nothing deeper does", () => 
   assert.equal(projectlessChatsRootOf('/Users/dev/app'), null)
 })
 
-test('New chat from the root or from a chat in it is scoped to No project', () => {
+test('New chat from the root or from a chat in it is scoped to No folder', () => {
   assert.equal(projectlessScopeOf(ROOT), ROOT)
   assert.equal(projectlessScopeOf(`${ROOT}/`), ROOT)
   assert.equal(projectlessScopeOf(CHAT), ROOT)

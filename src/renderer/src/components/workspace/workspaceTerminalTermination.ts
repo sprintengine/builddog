@@ -81,7 +81,7 @@ export function workspaceTerminalSessionIds(passed: Workspace): string[] {
  * session that died first must not hold up the caller.
  *
  * Two callers, and they are the whole list of ways a workspace stops running
- * for good: Remove project (its chats leave the record with it), and Settle
+ * for good: Remove folder (its chats leave the record with it), and Settle
  * (2026-09-07) — a chat that has come to rest holds no ptys, whether a person
  * settled it by hand or the sweep did after three idle days. Settle is also
  * the one way a person puts a single chat away: Close, which removed the chat
@@ -115,7 +115,7 @@ export async function terminateWorkspaceTerminals(workspace: Workspace): Promise
  * printing is not work Settle would be cutting short, and it ends with the
  * rest, so a chat holding only a terminal is put away like any other.
  *
- * Remove project keeps the unconditional kill: a chat leaving the record must
+ * Remove folder keeps the unconditional kill: a chat leaving the record must
  * not leave a writer behind.
  */
 export async function terminateSettledWorkspaceTerminals(
@@ -156,7 +156,7 @@ async function workspaceWorkingNow(workspace: Workspace): Promise<boolean> {
  * one chat and suspended every other chat's agent with it, ending the
  * background agents they were running.
  *
- * Suspended, not stopped, for Settle and Remove project alike: a stopped session refuses
+ * Suspended, not stopped, for Settle and Remove folder alike: a stopped session refuses
  * every later turn, and a settled chat can be un-settled and typed into. The
  * session keeps its resume cursor, so the next message respawns the agent on
  * the same conversation. A running turn is interrupted: the person put the

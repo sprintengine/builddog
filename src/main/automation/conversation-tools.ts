@@ -382,7 +382,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
           noProject: {
             type: 'boolean',
             description:
-              'Start a new chat in a folder of its own, under no project, as New chat\'s "No project" does. Takes ' +
+              'Start a new chat in a folder of its own, under no project, as New chat\'s "No folder" does. Takes ' +
               'the place of workspaceId, and takes no worktree: there is no checkout to cut one from.',
           },
           newChat: {

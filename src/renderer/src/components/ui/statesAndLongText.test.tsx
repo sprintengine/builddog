@@ -45,7 +45,7 @@ test('an empty state is a heading once something hangs under it, and a remark al
   expect(html(<EmptyState title="No chats yet" />)).toContain('font-medium')
   expect(html(<EmptyState density="list" title="This folder is empty" />)).not.toContain('font-medium')
   expect(html(<EmptyState density="list" title="Nothing found" body="Try other words." />)).toContain('font-medium')
-  expect(html(<EmptyState density="menu" title="No projects match" />)).toMatch(/^<p role="status"/)
+  expect(html(<EmptyState density="menu" title="No folders match" />)).toMatch(/^<p role="status"/)
 })
 
 test('each callout tone but neutral has a glyph of its own shape', () => {

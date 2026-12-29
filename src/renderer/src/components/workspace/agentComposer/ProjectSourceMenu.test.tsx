@@ -83,8 +83,8 @@ test('ProjectSourceMenu', async () => {
     )
 
     await check('the selector opens on a search field over the project rows', () => {
-      assert.match(markup, /aria-label="Search projects"/)
-      const search = markup.indexOf('Search projects')
+      assert.match(markup, /aria-label="Search folders"/)
+      const search = markup.indexOf('Search folders')
       const firstRow = markup.indexOf('builddog')
       assert.ok(search !== -1 && firstRow !== -1 && search < firstRow, 'search leads the list')
     })
@@ -111,7 +111,7 @@ test('ProjectSourceMenu', async () => {
 
     await check('the ways to a project not in the list sit under it: Open a folder…, then the two that slide', () => {
       assert.match(markup, /role="separator"/)
-      const search = markup.indexOf('Search projects')
+      const search = markup.indexOf('Search folders')
       const lastProject = markup.indexOf('/w/old-repo')
       const separator = markup.indexOf('role="separator"')
       const open = markup.indexOf('Open a folder…')
@@ -137,7 +137,7 @@ test('ProjectSourceMenu', async () => {
       )
       assert.doesNotMatch(noBrowse, /Open a folder…/)
       assert.match(noBrowse, /Import from Git/)
-      assert.match(noBrowse, /No projects yet\./, 'with nothing typed, nothing failed to match')
+      assert.match(noBrowse, /No folders yet\./, 'with nothing typed, nothing failed to match')
       assert.doesNotMatch(noBrowse, /No matching projects/)
     })
 
@@ -182,7 +182,7 @@ test('ProjectSourceMenu', async () => {
       })
     const buttonWithText = (root: ParentNode, text: string) =>
       [...root.querySelectorAll('button')].find((button) => (button.textContent ?? '').trim().startsWith(text))
-    const surface = () => dom.window.document.querySelector('[role="menu"][aria-label="Project this agent runs in"]')
+    const surface = () => dom.window.document.querySelector('[role="menu"][aria-label="Folder this agent runs in"]')
 
     const mount = async (
       cloneResult: () => Promise<
@@ -201,7 +201,7 @@ test('ProjectSourceMenu', async () => {
           <Popover
             open={open}
             onOpenChange={setOpen}
-            ariaLabel="Project this agent runs in"
+            ariaLabel="Folder this agent runs in"
             popupRole="menu"
             renderTrigger={({ ref, triggerProps, togglePopover }) => (
               <button ref={ref} type="button" onClick={togglePopover} {...triggerProps}>
@@ -245,9 +245,9 @@ test('ProjectSourceMenu', async () => {
     await check('a search that finds nothing says so', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {
-        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')!
+        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search folders"]')!
         await type(search, 'nothing-like-it')
-        assert.match(surface()!.textContent ?? '', /No projects match/)
+        assert.match(surface()!.textContent ?? '', /No folders match/)
       } finally {
         view.unmount()
       }
@@ -256,7 +256,7 @@ test('ProjectSourceMenu', async () => {
     await check('Enter takes the one project the search left, but not while an input method composes', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {
-        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')!
+        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search folders"]')!
         await type(search, 'build')
         const press = (init: Record<string, unknown>) =>
           act(async () => {
@@ -276,7 +276,7 @@ test('ProjectSourceMenu', async () => {
     await check('Import from Git swaps the same surface to the repo step, and back preserves the search', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {
-        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')!
+        const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search folders"]')!
         await type(search, 'multi')
         await click(buttonWithText(surface()!, 'Import from Git'))
         await settle()
@@ -301,7 +301,7 @@ test('ProjectSourceMenu', async () => {
           'true',
           'back returns to the projects',
         )
-        const searchAgain = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')
+        const searchAgain = surface()!.querySelector<HTMLInputElement>('[aria-label="Search folders"]')
         assert.equal(searchAgain!.value, 'multi', 'with the search preserved')
         await click(buttonWithText(surface()!, 'Import from Git'))
         await settle()

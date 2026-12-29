@@ -92,7 +92,7 @@ test('no project and no repository are refused before anything is made', async (
   assert.equal(created, false)
   assert.deepEqual(
     diagnostics.map((entry) => entry.title),
-    ['Worktree needs a project', 'Worktree needs a git repository'],
+    ['Worktree needs a folder', 'Worktree needs a git repository'],
   )
 })
 

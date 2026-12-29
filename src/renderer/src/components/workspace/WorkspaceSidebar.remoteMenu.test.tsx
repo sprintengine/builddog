@@ -10,7 +10,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
   // Highlight color, Snooze, Auto-settle, Mark unread and Settle, on that
   // machine's Studio (`chat-lifecycle`), asked by this window's own client.
   // Only what is about a workspace here, which the row does not have until it
-  // is opened, is left out: New chat in project, Reveal in Finder (the
+  // is opened, is left out: New chat in folder, Reveal in Finder (the
   // folder is on the other machine), and Close workspace.
   //
   // This mounts the real sidebar because the row and its menu are drawn there,
@@ -243,7 +243,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
         )
       assert.ok((surface.textContent ?? '').includes('Highlight color'), 'and the highlight swatches')
       // Rename is the machine's own (its Studio keeps the name); these are a workspace here's.
-      for (const label of ['Close workspace', 'New chat in project'])
+      for (const label of ['Close workspace', 'New chat in folder'])
         assert.ok(!items.some((item) => item.startsWith(label)), `and not ${label}, a workspace here's`)
       // Reveal in Finder is there, off, saying why: the folder is on the Mini.
       const reveal = [...surface.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) =>

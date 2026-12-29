@@ -267,7 +267,7 @@ test('a chat with no project chosen starts in a folder of its own, never with no
   assert.deepEqual(projectlessPrompts, ['hello'])
 })
 
-test('No project starts the chat in a new folder of its own, with no worktree and no project use', async () => {
+test('No folder starts the chat in a new folder of its own, with no worktree and no project use', async () => {
   const { host, started, opened, projectUses, worktreesMade, closed } = harness()
   const created = await confirmNewChatWith(host, {
     confirm: { ...CHAT_CONFIRM, worktree: { name: '' } },

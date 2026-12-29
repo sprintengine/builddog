@@ -493,7 +493,7 @@ test('what of its chats a machine takes from here is read off its Studio’s wel
     regenerateTitle: false,
     move: false,
   })
-  // Move to project is its own capability (`chat-move`), beside the chats' records.
+  // Move to folder is its own capability (`chat-move`), beside the chats' records.
   assert.equal(chatManageOf({ lifecycle: true, unwatchPullRequest: false, move: true }).move, true)
   assert.equal(chatManageOf({ lifecycle: false, unwatchPullRequest: false, move: true }).move, false)
 })

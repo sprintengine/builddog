@@ -110,7 +110,7 @@ type Section = {
   key: string;
   title: string | null;
   hue?: number | null;
-  /** The "No project" group, which wears that mark. */
+  /** The "No folder" group, which wears that mark. */
   projectless?: boolean;
   /** The desktop that the group is on, said where chats come from more than one. */
   on?: string | null;
@@ -150,7 +150,7 @@ const LIST_POLL_MS = 120_000;
  * Rows are in the order the person last wrote in each, as on the desktop: a
  * state tints a row and never moves it. Where the desktop takes them, a long
  * press offers what the desktop's own row menu offers for a paired machine's
- * chat: Mark unread, Rename, Move to project, Star, Settle, Snooze,
+ * chat: Mark unread, Rename, Move to folder, Star, Settle, Snooze,
  * Auto-settle, Auto compact and a highlight colour. What is about the
  * desktop's own windows and disk (Reveal folder, Move to new window) stays
  * there.
@@ -239,13 +239,13 @@ export function ConversationsScreen({
   // The chat a long press asked about: its sheet offers what the desktop's
   // row menu does for a paired machine's chat, as far as the desktop takes it.
   const [menuRow, setMenuRow] = useState<ChatListRow | null>(null);
-  // Snooze and Move to project open a sheet of their own from that one: on
+  // Snooze and Move to folder open a sheet of their own from that one: on
   // iOS it opens once the first has gone, or it never appears.
   const sheetHandoff = useSheetHandoff();
   // The chat whose Snooze is choosing a wake time, from its swipe, its sheet or its screen-reader action.
   const [snoozeRow, setSnoozeRow] = useState<ChatListRow | null>(null);
   const [snoozeCustom, setSnoozeCustom] = useState(false);
-  // The chat whose Move to project is choosing a project, and that desktop's
+  // The chat whose Move to folder is choosing a project, and that desktop's
   // projects once read: null while they are read, an error's words if they
   // could not be.
   const [moveRow, setMoveRow] = useState<ChatListRow | null>(null);
@@ -487,7 +487,7 @@ export function ConversationsScreen({
     },
     [snoozeChat],
   );
-  // Move to project asks where: the desktop's projects, read as New reads
+  // Move to folder asks where: the desktop's projects, read as New reads
   // them. Choosing another moves the chat there; its own closes the sheet.
   const readMoveTo = useCallback(
     (row: ChatListRow) => {

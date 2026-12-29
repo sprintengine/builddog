@@ -203,7 +203,7 @@ export function NewChatScreen({
   desktopName: string;
   /** Where the chat starts: one of the desktop's projects, a folder there, or no project. */
   start: NewChatStart;
-  /** What the strip calls where it starts: the project's name, the folder's, or "No project". */
+  /** What the strip calls where it starts: the project's name, the folder's, or "No folder". */
   projectName: string;
   /** Changes when a place is chosen: New then moves to `start`, even back to the place it opened on. */
   choice: object;

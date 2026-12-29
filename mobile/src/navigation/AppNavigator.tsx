@@ -194,7 +194,7 @@ function openMadeProject(
   );
 }
 
-/** The screens that bring in a place that no list has, for Choose project and for New's project pill. */
+/** The screens that bring in a place that no list has, for Choose folder and for New's project pill. */
 function placeRoutes(navigation: NativeStackNavigationProp<HomeStackParamList>, scheduled: boolean): ProjectPlaceRoutes {
   const kept = scheduled ? { scheduled: true } : {};
   return {

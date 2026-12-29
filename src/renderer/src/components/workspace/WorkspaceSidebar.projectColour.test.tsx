@@ -145,8 +145,8 @@ test('WorkspaceSidebar.projectColour', async () => {
 
   // The menu's own spelling, said once: the swatch row is the kit's
   // (ui/ContextMenu), and this suite should not restate its label per assertion.
-  const PICK_HUE_LABEL = 'Project color Violet'
-  const AUTOMATIC_LABEL = 'Project color Automatic'
+  const PICK_HUE_LABEL = 'Folder color Violet'
+  const AUTOMATIC_LABEL = 'Folder color Automatic'
 
   async function main(): Promise<void> {
     const React = await import('react')

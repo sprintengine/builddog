@@ -97,7 +97,7 @@ test('a chat in a worktree schedules into its project however it was started, an
     'not the slot: each run would start in that chat’s worktree',
   )
   const loose = await client.rpc['schedules.create']({ ...DRAFT, workspaceId: 'ws-loose', commandId: 's-2' })
-  assert.equal(loose.schedule.folderPath, LOOSE_CHAT, 'not the "No project" root every such chat sits in')
+  assert.equal(loose.schedule.folderPath, LOOSE_CHAT, 'not the "No folder" root every such chat sits in')
 })
 
 test('a paired desktop or phone that may operate makes, runs, pauses, resumes and closes a schedule', async () => {

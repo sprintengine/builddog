@@ -446,7 +446,7 @@ export function RowPieces({
             // the row's own ink: the hue identifies the project, and a coloured
             // word would be a second, louder saying of it. The scope, not just
             // the root: a paired machine's chat reports its own folder inside
-            // the root, and that is "No project" too.
+            // the root, and that is "No folder" too.
             return projectlessScopeOf(project.folderPath) ? (
               <NoProjectGlyph key={piece} className="icon-xs shrink-0" />
             ) : (

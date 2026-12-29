@@ -371,13 +371,13 @@ opens on that machine and project (`newChatInheritedRemoteProject`, and `newChat
 which a folder on a Windows drive does not name). Tests:
 `src/renderer/src/components/workspace/workspaceManagerHelpers.test.ts`.
 Its project and machine chips are sliding menus: the project chip in
-`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New project slide
+`src/renderer/src/components/workspace/agentComposer/ProjectSourceMenu.tsx` (Import from Git and New folder slide
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
 A clone goes on when its menu closes: a toast then says how far it is, with Cancel, and Try again when it fails
 (`src/renderer/src/components/workspace/agentComposer/cloneToast.ts`, whose test is `cloneToast.test.ts` beside it).
-Another machine's folders offer Import from Git and New project too, in both menus, run by that machine's own server
+Another machine's folders offer Import from Git and New folder too, in both menus, run by that machine's own server
 with `github.clone`, `github.cloneProgress` and `github.newProject`
 (`src/renderer/src/studio/projectSources.ts`,
 `src/renderer/src/components/workspace/agentComposer/machineProjectSources.tsx`). Where the project goes is typed,
@@ -408,7 +408,7 @@ A browser tab is given no path for a file: for a chat already on another machine
 `src/renderer/src/utils/heldTabFiles.test.ts`,
 `src/renderer/src/components/panels/agentChat/AgentChatView.paired.test.tsx`.
 The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, Import from
-Git, New project and No project, in the project pill's pop-out, whose top row leads to the other desktops
+Git, New folder and No folder, in the project pill's pop-out, whose top row leads to the other desktops
 (`mobile/src/features/conversations/ProjectPopout.tsx`), or on a screen where there is no New chat to open on
 (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no
 field to type a path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the
@@ -418,10 +418,10 @@ URL, or lists the repositories that the desktop's `gh` reaches (`versionControl.
 `providers.signIn*`, opening the page in the phone's browser. It clones with `github.clone` into the folder the desktop
 puts new projects in, shows `github.cloneProgress`, and opens New on the clone
 (`mobile/src/features/conversations/GitImportScreen.tsx`, `mobile/src/features/conversations/gitImportLogic.ts`, the
-calls in `mobile/src/api/tailnetWorkspaces.ts`). New project makes the folder with `github.newProject`, never
+calls in `mobile/src/api/tailnetWorkspaces.ts`). New folder makes the folder with `github.newProject`, never
 published, in the folder the desktop puts new projects in or one walked to
 (`mobile/src/features/conversations/NewProjectScreen.tsx`). A folder goes to `conversation.create` as `folder`, and to
-`schedules.create` as `workspaceRoot`. Open a folder, Import from Git and New project are offered only to a pairing
+`schedules.create` as `workspaceRoot`. Open a folder, Import from Git and New folder are offered only to a pairing
 that holds the owner's grant there (`folderChats`, `gitClones`, `repositoryLists`, `githubSignIn` and `newProjects` in
 `mobile/src/api/chatOffers.ts`). Tests: `mobile/src/features/conversations/folderPickLogic.regression.test.js`,
 `mobile/src/features/conversations/gitImport.regression.test.js`, `mobile/src/api/gitImport.regression.test.js`,
@@ -524,7 +524,7 @@ open chat in its row, on any machine (`src/renderer/src/components/workspace/Wor
 `src/renderer/src/components/workspace/WorkspaceSidebar.otherMachinesParity.test.tsx`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
-**How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All
+**How the chat list is grouped and what its rows draw** (By folder, By status, By date, By connection, All
 chats; the row builder, with its presets Condensed, Medium and Verbose): the settings in
 `src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatRowLayout`), set from
 `src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Sidebar

@@ -62,7 +62,7 @@ async function chatOnce(page, message, { web = false } = {}) {
       .first()
       .click()
   }
-  const chooseProject = page.getByRole('button', { name: 'Choose a project' })
+  const chooseProject = page.getByRole('button', { name: 'Choose a folder' })
   if (await chooseProject.isVisible().catch(() => false)) {
     await chooseProject.click()
     // Open Folder answers /data/projects/demo (BUILDDOG_TEST_OPEN_DIR, set by the harness).

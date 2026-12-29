@@ -175,7 +175,7 @@ export function remoteListingOf(browse: EnvironmentBrowse, machineName: string):
 
 /**
  * A place on another machine that New chat opens on: the project of a chat
- * there ("New chat in project"), or, for a chat that machine refused, the
+ * there ("New chat in folder"), or, for a chat that machine refused, the
  * folder typed for it (`folder`) or no project (`noProject`).
  */
 export type RemoteSeed = { route: string; workspaceId: string; folder?: string; noProject?: true }
@@ -229,7 +229,7 @@ export function remoteTargetAnswered(
   const projects = listing.projects
   const copy = machineCopyOf(browse, asked.keep)
   const kept = copy ? remoteProjectOfWorkspace(projects, browse.workspaces, copy.id) : null
-  // The project another machine's "New chat in project" asked for: one of
+  // The project another machine's "New chat in folder" asked for: one of
   // its projects, or a folder there that none of them is yet.
   const seed = asked.seed?.route === route ? asked.seed : null
   const seeded = !seed

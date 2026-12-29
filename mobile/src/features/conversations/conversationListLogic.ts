@@ -31,7 +31,7 @@ export interface ChatListRow {
   projectName: string | null;
   /** The worktree's name when the chat's folder is one of its project's worktrees ("pool-02"). */
   worktree?: string | null;
-  /** A chat started without a project: `projectName` is "No project", and it wears that mark, not a folder. */
+  /** A chat started without a project: `projectName` is "No folder", and it wears that mark, not a folder. */
   projectless?: boolean;
   /**
    * The workspace's own name: the chat's title summary ("WSL agent access
@@ -151,7 +151,7 @@ export interface ChatProjectGroup {
   key: string;
   projectName: string;
   projectHue: number | null;
-  /** The "No project" group, which wears that mark rather than a folder. */
+  /** The "No folder" group, which wears that mark rather than a folder. */
   projectless?: boolean;
   /** The desktop it is on. */
   desktopName: string;
@@ -475,7 +475,7 @@ export function projectNewChatStart(
 }
 
 /**
- * Where Move to project may take a chat: its desktop's projects, as New lists
+ * Where Move to folder may take a chat: its desktop's projects, as New lists
  * them (`pickableProjects`), and which of them the chat is in now, by its
  * workspace's project folder. A chat started without a project is in none of
  * them, and may move into one.

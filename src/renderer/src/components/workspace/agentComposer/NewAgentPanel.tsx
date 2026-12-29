@@ -372,7 +372,7 @@ export type NewAgentPanelProps = {
   projectOptions?: NewAgentProjectOption[]
   onSelectProject?: (path: string) => void
   /**
-   * Scope the door to "No project": the chat runs in a folder of its own
+   * Scope the door to "No folder": the chat runs in a folder of its own
    * (shared/projectless-chats.ts). Absent, nothing offers it.
    */
   onStartWithoutProject?: () => void
@@ -1246,7 +1246,7 @@ export default function NewAgentPanel({
   const rememberedApplied = React.useRef(opening !== null || initialHostId !== null)
   const seededProjectRef = React.useRef(remoteProject)
   // A folder in hand that is another machine's (an SSH machine's project's
-  // "New chat in project", `ssh://<id>/…`): New chat opens on that machine,
+  // "New chat in folder", `ssh://<id>/…`): New chat opens on that machine,
   // in that folder as it spells it.
   const seededFolderRef = React.useRef(farFolderOf(scopeFolder))
   // Another machine's schedule opens on that machine and its own project.
@@ -1480,7 +1480,7 @@ export default function NewAgentPanel({
   }
   const chooseMachineFolderRef = React.useRef(chooseMachineFolder)
   chooseMachineFolderRef.current = chooseMachineFolder
-  // Each machine's Import from Git and New project, kept for the panel's life
+  // Each machine's Import from Git and New folder, kept for the panel's life
   // so that a menu's pages keep what they asked of it. A clone or a project
   // made there aims the chat at its folder, read at the time it finishes,
   // which may be long after the menu that started it closed.
@@ -1991,7 +1991,7 @@ export default function NewAgentPanel({
   }, [mentionPrefix])
 
   // The folder a chat's worktree would be cut from here: the project.
-  // "No project" is a folder the app made, not a checkout, even where the
+  // "No folder" is a folder the app made, not a checkout, even where the
   // home folder above it happens to be a repository.
   const worktreeSource = remoteTarget || projectless ? null : (workspaceRoot ?? null)
   // Worktree is offered only inside a git repo: absent, not disabled.
