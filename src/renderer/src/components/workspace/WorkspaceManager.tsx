@@ -1463,8 +1463,9 @@ export default function WorkspaceManager() {
         openExtensionsPage()
         return
       }
-      // Home goes to the chat from any page, the catalogue included.
-      if (activeGlobalSurface) surfaceTrigger.leave(closeGlobalSurface)
+      // Home goes to the chat from any page, the catalogue included. A project's
+      // page is already Home, so a half-made project stays where it is.
+      if (activeGlobalSurface && activeGlobalSurface !== PROJECTS_SURFACE_ID) surfaceTrigger.leave(closeGlobalSurface)
       if (sidebarHiddenByPerson) setSidebarCollapsed(false)
     },
     [
@@ -1478,12 +1479,15 @@ export default function WorkspaceManager() {
   )
   // Which of the rail's two top glyphs is current. Extensions while the page
   // or the catalogue it browses is up; Home while the chat (or New chat) has
-  // the main area; neither while another page does (Settings, Usage, an
-  // extension that the page opened).
+  // the main area, or a project's own page, which is opened from the sidebar as
+  // a chat is; neither while another page does (Settings, Usage, an extension
+  // that the page opened).
   const railSection: RailSection | null = activeGlobalSurfaceEntry
     ? isExtensionsPageSurface(activeGlobalSurface)
       ? 'extensions'
-      : null
+      : activeGlobalSurface === PROJECTS_SURFACE_ID
+        ? 'home'
+        : null
     : 'home'
 
   // The module surfaces that stand on the app rail (Automations, and only
@@ -4256,6 +4260,7 @@ export default function WorkspaceManager() {
       activityByWorkspaceId,
       conversationSessions,
       dialog,
+      windowProjects,
     ],
   )
 
