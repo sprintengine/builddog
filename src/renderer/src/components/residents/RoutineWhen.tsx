@@ -23,7 +23,8 @@ export function RoutineNote({
   routine: Pick<ResidentRoutine, 'pausedAt' | 'lastRun' | 'nextAt' | 'schedule'> & { waiting?: true }
 }): JSX.Element | null {
   const { pausedAt, lastRun, nextAt, schedule } = routine
-  if (lastRun && !lastRun.ok)
+  // A pause is said first, or pausing one that failed would seem to do nothing.
+  if (pausedAt === null && lastRun && !lastRun.ok)
     return (
       <span className="block text-meta text-[color:var(--tone-error)]">
         {lastRun.message ? words.lastRunFailed(lastRun.message) : words.lastRunFailedPlain}
