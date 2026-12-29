@@ -10,9 +10,15 @@ import {
 } from './conversationTimeline'
 import { type ReasoningSegment, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
-import { ComposerFileChip } from './ComposerFileChip'
+import { ComposerFileChip, PICTURE_NAME, revealAttachedFile } from './ComposerFileChip'
+import { SENT_PICTURE } from '../../../../../shared/thumbnail-size'
+import { pictureRoom } from './pictureSize'
+import { hostPlatform } from '../../../clientCapabilities'
+import { revealLabel } from '../../../utils/revealLabel'
+import { pictureBytes, PictureMenu, systemViewer, ViewablePicture } from './pictureViewer'
+import { useLocalImage } from './useLocalImage'
 import { attachedFileName } from '../../../utils/attachedFiles'
-import { chatFileToOpen, useShellReach } from './shellReach'
+import { chatFileToOpen, chatMachineKey, useShellReach } from './shellReach'
 import { useConversationTransport } from './conversationTransport'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { firstMessageImage, StoredAttachmentThumbnail } from './storedAttachments'
@@ -28,6 +34,7 @@ import {
   RowButton,
   OutlineButton,
   LinkButton,
+  Skeleton,
   Tooltip,
 } from '../../ui'
 import { ConversationFileLink, ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
@@ -215,14 +222,18 @@ function HandoffTimelineRow({ entry }: { entry: Extract<TranscriptEntry, { kind:
 // Copy and Revert sit on a line under the card rather than inside it — inside,
 // their width and row height set the card's size, so "hi" sat in a tall wide
 // box. The card's right edge is the transcript column's right edge, the same
-// edge the composer and the assistant's text keep. Images sent with the turn sit
-// above the text; an image-only turn renders no empty text line. A bubble
-// replayed from the transcript reads its images back from the attachment store.
+// edge the composer and the assistant's text keep. Pictures sent with the turn
+// stand above the card rather than in it, where its width would hold them small,
+// and big enough to tell what each one shows (owner ruling 2026-12-29). A turn
+// of pictures alone draws no card. A message replayed from the transcript reads
+// its images back from the attachment store.
 // Files attached by path travel beside the words, as the message's `files`,
 // and are drawn from that list alone — never read out of the text, where a path
 // someone typed stays the words they typed. A chat whose files are this
 // computer's draws them as the cards they were sent from, beside the images;
 // one on another machine, whose files this computer cannot open, names them.
+// A picture attached by path (an agent that reads no images is sent it so) is
+// shown as the other pictures are, read from the chat's own machine.
 export function UserTimelineRow({
   entry,
   chrome,
@@ -234,7 +245,8 @@ export function UserTimelineRow({
   const attachments = entry.attachments ?? []
   const stored = attachments.length ? [] : (entry.storedAttachments ?? [])
   const { dragPaths } = useShellReach()
-  const files = entry.files ?? []
+  const picturePaths = (entry.files ?? []).filter((file) => PICTURE_NAME.test(file.path))
+  const files = (entry.files ?? []).filter((file) => !PICTURE_NAME.test(file.path))
   const cards = dragPaths ? files : []
   const named = dragPaths ? [] : files
   const text = entry.text
@@ -242,8 +254,16 @@ export function UserTimelineRow({
   // it. The clipboard holds one picture, so a message with several gives its
   // first; each one's own right-click copies that one.
   const transport = useConversationTransport()
-  const pictured = attachments.length > 0 || stored.length > 0
-  const image = pictured ? () => firstMessageImage(transport, { attachments, storedAttachments: stored }) : undefined
+  const pictured = attachments.length > 0 || stored.length > 0 || picturePaths.length > 0
+  // Whether anything goes in the card. A turn with nothing at all keeps its empty one.
+  const carded = Boolean(text || files.length || entry.mentions?.length || entry.skills?.length) || !pictured
+  const image = pictured
+    ? async () =>
+        (await firstMessageImage(transport, { attachments, storedAttachments: stored })) ??
+        (picturePaths[0]
+          ? await transport.services.files.readImage(picturePaths[0].path).then(pictureBytes, () => null)
+          : null)
+    : undefined
   const copy = useMessageCopyMenu(
     text.trim() || pictured
       ? {
@@ -258,59 +278,73 @@ export function UserTimelineRow({
   return (
     <div className="flex flex-col items-end pb-6">
       <MessageAuthorHeading>{words.youSaid}</MessageAuthorHeading>
-      <div
-        // A quote chip's popover opens clear of the bubble (chatQuotes.tsx).
-        data-quote-chip-holder=""
-        className="max-w-[76%] rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--agent-inset)] px-3 py-1.5"
-        onContextMenu={copy.onContextMenu}
-      >
-        {attachments.length > 0 || stored.length > 0 || cards.length > 0 ? (
-          <div data-copy-exclude="" className={`flex flex-wrap justify-end gap-1.5 ${text ? 'mb-2' : ''}`}>
-            {attachments.map((attachment) => (
-              <AttachmentThumbnail key={attachment.id} attachment={attachment} className="h-16 w-16" />
-            ))}
-            {stored.map((attachment) => (
-              <StoredAttachmentThumbnail key={attachment.ref} attachment={attachment} className="h-16 w-16" />
-            ))}
-            {cards.map((file) => (
-              <ComposerFileChip key={`file:${file.path}`} path={file.path} />
-            ))}
-          </div>
-        ) : null}
-        {entry.mentions?.length || entry.skills?.length || named.length ? (
-          <div
-            data-copy-exclude=""
-            className="mb-2 flex flex-wrap justify-end gap-1.5"
-            aria-label={words.attachedContext}
-          >
-            {entry.skills?.map((skill) => (
-              <Badge key={`skill:${skill}`} ariaLabel={words.skill(skill)}>
-                {skill}
-              </Badge>
-            ))}
-            {named.map((file) => (
-              <Badge key={`file:${file.path}`} ariaLabel={words.attachedFile(file.path)}>
-                {attachedFileName(file.path)}
-              </Badge>
-            ))}
-            {entry.mentions?.map((mention) =>
-              mention.kind === 'folder' ? (
-                <Badge key={`folder:${mention.path}`} ariaLabel={words.folder(mention.path)}>
-                  {mention.path}/
+      {pictured ? (
+        <div
+          data-copy-exclude=""
+          data-sent-pictures=""
+          className={`flex w-full flex-wrap items-end justify-end gap-2 ${carded ? 'mb-2' : ''}`}
+          onContextMenu={copy.onContextMenu}
+        >
+          {attachments.map((attachment) => (
+            <AttachmentThumbnail key={attachment.id} attachment={attachment} box={SENT_PICTURE} />
+          ))}
+          {stored.map((attachment) => (
+            <StoredAttachmentThumbnail key={attachment.ref} attachment={attachment} box={SENT_PICTURE} />
+          ))}
+          {picturePaths.map((file) => (
+            <SentFilePicture key={`file:${file.path}`} path={file.path} />
+          ))}
+        </div>
+      ) : null}
+      {carded ? (
+        <div
+          // A quote chip's popover opens clear of the bubble (chatQuotes.tsx).
+          data-quote-chip-holder=""
+          className="max-w-[76%] rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--agent-inset)] px-3 py-1.5"
+          onContextMenu={copy.onContextMenu}
+        >
+          {cards.length > 0 ? (
+            <div data-copy-exclude="" className={`flex flex-wrap justify-end gap-1.5 ${text ? 'mb-2' : ''}`}>
+              {cards.map((file) => (
+                <ComposerFileChip key={`file:${file.path}`} path={file.path} />
+              ))}
+            </div>
+          ) : null}
+          {entry.mentions?.length || entry.skills?.length || named.length ? (
+            <div
+              data-copy-exclude=""
+              className="mb-2 flex flex-wrap justify-end gap-1.5"
+              aria-label={words.attachedContext}
+            >
+              {entry.skills?.map((skill) => (
+                <Badge key={`skill:${skill}`} ariaLabel={words.skill(skill)}>
+                  {skill}
                 </Badge>
-              ) : (
-                <ConversationFileLink
-                  key={`${mention.path}:${mention.line ?? ''}`}
-                  token={`./${mention.path}${mention.line ? `:${mention.line}` : ''}`}
-                  source="inlineCode"
-                  variant="chip"
-                />
-              ),
-            )}
-          </div>
-        ) : null}
-        {text ? <UserMessageBody id={entry.id} text={text} /> : null}
-      </div>
+              ))}
+              {named.map((file) => (
+                <Badge key={`file:${file.path}`} ariaLabel={words.attachedFile(file.path)}>
+                  {attachedFileName(file.path)}
+                </Badge>
+              ))}
+              {entry.mentions?.map((mention) =>
+                mention.kind === 'folder' ? (
+                  <Badge key={`folder:${mention.path}`} ariaLabel={words.folder(mention.path)}>
+                    {mention.path}/
+                  </Badge>
+                ) : (
+                  <ConversationFileLink
+                    key={`${mention.path}:${mention.line ?? ''}`}
+                    token={`./${mention.path}${mention.line ? `:${mention.line}` : ''}`}
+                    source="inlineCode"
+                    variant="chip"
+                  />
+                ),
+              )}
+            </div>
+          ) : null}
+          {text ? <UserMessageBody id={entry.id} text={text} /> : null}
+        </div>
+      ) : null}
       <div
         data-copy-exclude=""
         className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 whitespace-nowrap"
@@ -362,6 +396,55 @@ export function UserTimelineRow({
       {copy.menu}
     </div>
   )
+}
+
+// A picture sent by its path, read from the machine that the chat runs on.
+// Where it cannot be read, or holds no picture, it is the card or the name that
+// any other file is.
+function SentFilePicture({ path }: { path: string }) {
+  const { resolved, src, failed } = useLocalImage(path)
+  const [broken, setBroken] = useState<string | null>(null)
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
+  const id = `${chatMachineKey(useConversationTransport().environment)}\n${path}`
+  const { dragPaths, revealInFolder } = useShellReach()
+  const name = attachedFileName(path)
+  const bytes = src ? pictureBytes(src) : null
+  if (src && src !== broken)
+    return (
+      <>
+        <ViewablePicture
+          src={src}
+          name={name}
+          label={appCopy.panels.composerAttachmentStrip.open(name)}
+          elsewhere={systemViewer(src, name)}
+          box={SENT_PICTURE}
+          id={id}
+          imageClassName="h-full w-full object-cover"
+          onError={() => setBroken(src)}
+          onContextMenu={(event) => {
+            // The picture's own menu, not the message's around it.
+            event.preventDefault()
+            event.stopPropagation()
+            setMenuAt({ x: event.clientX, y: event.clientY })
+          }}
+        />
+        {menuAt && bytes ? (
+          <PictureMenu
+            at={menuAt}
+            name={name}
+            image={bytes}
+            elsewhere={systemViewer(src, name)}
+            {...(revealInFolder
+              ? { reveal: { label: revealLabel(hostPlatform()), open: () => void revealAttachedFile(path) } }
+              : {})}
+            onClose={() => setMenuAt(null)}
+          />
+        ) : null}
+      </>
+    )
+  if (resolved && !failed && !src)
+    return <Skeleton className="rounded-sm bg-[color:var(--bg-hover)]" style={pictureRoom(id, SENT_PICTURE)} />
+  return dragPaths ? <ComposerFileChip path={path} /> : <Badge ariaLabel={words.attachedFile(path)}>{name}</Badge>
 }
 
 // A message as a rich editor should receive it, drawn as its bubble draws it:

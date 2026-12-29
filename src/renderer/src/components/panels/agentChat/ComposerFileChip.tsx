@@ -18,6 +18,8 @@ import { AttachmentFileCard } from '../../ui/AttachmentChip'
 import { MediaButton } from '../../ui/Buttons'
 import { ContextMenu, MenuItem } from '../../ui/ContextMenu'
 import { FileTypeGlyph, FolderGlyph } from '../../ui/FileTypeGlyph'
+import { STAGED_PICTURE } from '../../../../../shared/thumbnail-size'
+import { usePictureFrame } from './pictureSize'
 import { ComposerRemoveBadge } from './ComposerRemoveBadge'
 import { copy } from '../../../../../shared/copy'
 import { errorMessage } from '../../../../../shared/errors'
@@ -107,7 +109,7 @@ function revealsOnly(path: string, preview: AttachedFilePreview | null): boolean
   return !opensInDefaultApp(path, hostPlatform())
 }
 
-async function revealAttachedFile(path: string): Promise<void> {
+export async function revealAttachedFile(path: string): Promise<void> {
   try {
     await window.api.showItemInFolder(path)
   } catch (error) {
@@ -136,7 +138,7 @@ async function openAttachedFile(path: string): Promise<void> {
 
 const NAME_CHARS = 24
 // The kinds a composer attaches as pictures where the agent reads them.
-const PICTURE_NAME = /\.(?:png|jpe?g|webp|gif)$/iu
+export const PICTURE_NAME = /\.(?:png|jpe?g|webp|gif)$/iu
 
 export const ComposerFileChip = memo(function ComposerFileChip({
   path,
@@ -159,8 +161,9 @@ export const ComposerFileChip = memo(function ComposerFileChip({
   // Only macOS and Windows draw thumbnails: elsewhere the picture is read itself.
   const own = usePicture(path, picture && preview?.kind === 'file' && !preview.thumbnailDataUrl)
   const drawn = preview?.thumbnailDataUrl ?? own
+  const frame = usePictureFrame(drawn ?? '', picture ? STAGED_PICTURE : undefined)
   const face = drawn ? (
-    <img src={drawn} alt="" className="h-full w-full object-cover" />
+    <img src={drawn} alt="" onLoad={frame.onLoad} className="h-full w-full object-cover" />
   ) : folder ? (
     <FolderGlyph className={glyphClass} />
   ) : (
@@ -186,7 +189,7 @@ export const ComposerFileChip = memo(function ComposerFileChip({
             title={name}
             onClick={onOpen}
             onContextMenu={onContextMenu}
-            className="h-12 w-12"
+            style={frame.style}
           >
             <span className="flex h-full w-full items-center justify-center bg-[color:var(--bg-selected)] text-[color:var(--text-muted)]">
               {face}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CloseIcon, FileTypeGlyph, iconSize } from "../../components/glyphs";
@@ -5,12 +6,11 @@ import { StatusShape } from "../../components/glyphs/StatusShape";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { attachedFileType, middleTruncateFileName } from "./attachedFiles";
+import type { ImageDimensions } from "../../../../src/shared/image-dimensions";
+import { STAGED_PICTURE, thumbnailSize } from "../../../../src/shared/thumbnail-size";
 import { copy } from "../../../../src/shared/copy";
 
 const REMOVE_SIZE = 22;
-// A picture waiting to be sent, drawn as itself: the sent bubble's 64-point
-// square, a little smaller in the box so the words keep the room.
-const THUMB_SIZE = 56;
 
 export type ComposerAttachment = {
   key: string;
@@ -62,7 +62,7 @@ export function ComposerAttachments({ attachments, locked }: { attachments: read
         {attachments.map((each) =>
           each.uri ? (
             <View key={each.key} style={styles.thumb}>
-              <Image accessible accessibilityLabel={said(each)} source={{ uri: each.uri }} style={styles.thumbImage} resizeMode="cover" />
+              <StagedPicture label={said(each)} uri={each.uri} />
               {each.failed !== undefined ? (
                 <View pointerEvents="none" style={styles.thumbOver}>
                   <StatusShape size={iconSize.md} tone="danger" />
@@ -117,12 +117,27 @@ export function ComposerAttachments({ attachments, locked }: { attachments: read
   );
 }
 
+/** A picture waiting to be sent, in its own proportions, smaller than it is once sent so that the words keep the room. */
+function StagedPicture({ label, uri }: { label: string; uri: string }) {
+  const [natural, setNatural] = useState<ImageDimensions | null>(null);
+  return (
+    <Image
+      accessible
+      accessibilityLabel={label}
+      onLoad={({ nativeEvent: { source } }) => setNatural({ width: source.width, height: source.height })}
+      resizeMode="cover"
+      source={{ uri }}
+      style={thumbnailSize(natural, STAGED_PICTURE)}
+    />
+  );
+}
+
 const percent = (done: number) => `${Math.round(done * 100)}%`;
 
 const createStyles = (theme: Theme) => {
   const { colors } = theme;
   return StyleSheet.create({
-    tags: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, paddingHorizontal: space.lg },
+    tags: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: space.xs, paddingHorizontal: space.lg },
     tag: {
       flexDirection: "row",
       alignItems: "center",
@@ -137,13 +152,10 @@ const createStyles = (theme: Theme) => {
     tagText: { ...typography.meta, color: colors.textDefault, flexShrink: 1 },
     tagPercent: { ...typography.meta, color: colors.textMuted, fontVariant: ["tabular-nums"] },
     thumb: {
-      width: THUMB_SIZE,
-      height: THUMB_SIZE,
       ...raisedControl(theme),
       borderRadius: radius.control,
       overflow: "hidden",
     },
-    thumbImage: { width: "100%", height: "100%" },
     // The picture stays in sight behind how far it has got, on the box's own
     // ground so that the words read over a light photo and a dark one alike.
     thumbOver: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "flex-end", paddingBottom: space["2xs"] },
