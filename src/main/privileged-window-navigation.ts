@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url'
 import { EXTENSION_FRAME_SCHEME } from '../shared/extension-frames'
 import { isSealedVisualUrl } from '../shared/sealed-visual'
+import { DESKTOP_VISUAL_HOST_URL } from '../shared/sealed-visual-host'
 
 // The app's own windows load the renderer with the preload's bridge to the
 // machine attached — terminals, files, git. That bridge is exposed to whatever
@@ -29,7 +30,16 @@ export type FrameNavigation = {
   preventDefault(): void
   isMainFrame: boolean
   isSameDocument: boolean
-  frame: { url: string } | null
+  frame: { url: string; parent?: { url: string } | null } | null
+}
+
+/**
+ * Whether a frame is a chat's visual inside the page made for it
+ * (`shared/sealed-visual-host.ts`). Its first load, from an empty frame, is
+ * that page putting the visual in.
+ */
+function isHostedVisual(frame: FrameNavigation['frame']): boolean {
+  return frame?.url === 'about:srcdoc' && frame.parent?.url === DESKTOP_VISUAL_HOST_URL
 }
 
 /** Whether a frame shows an extension's surface (`studio-ext://frame/<hash>`). */
@@ -48,6 +58,7 @@ export function refusesFrameNavigation(details: Omit<FrameNavigation, 'preventDe
   if (details.isMainFrame || details.isSameDocument) return false
   let current: string | undefined
   try {
+    if (isHostedVisual(details.frame)) return true
     current = details.frame?.url
   } catch {
     // A frame already gone has nowhere to go.

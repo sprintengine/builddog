@@ -188,8 +188,8 @@ export function QuoteSheet({
       {quote ? (
         <View style={styles.sheet}>
           <ScrollView nestedScrollEnabled style={styles.passage}>
-            {quote.page ? (
-              // A page's words as the page showed them, not read as markdown.
+            {quote.page || quote.visual ? (
+              // A page's or a visual's words as it showed them, not read as markdown.
               <Text selectable style={styles.pageWords}>
                 {quote.quote}
               </Text>

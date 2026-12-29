@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { VISUAL_FRAME_MAX_HEIGHT } from '../../../../shared/visual-document'
+import { pickInDocument, type VisualPickerRef } from '../../lib/visual/visualPicker'
 import { rememberedVisualHeight, rememberVisualHeight } from '../../lib/visual/visualHeights'
 
 // A document drawn in a frame of its own and read as part of what surrounds
@@ -32,6 +33,7 @@ export function VisualFrame({
   title,
   maxHeight = VISUAL_FRAME_MAX_HEIGHT,
   onHeight,
+  pickerRef,
 }: {
   /** A complete, sanitized document carrying its own inert policy. */
   srcDoc: string
@@ -40,6 +42,8 @@ export function VisualFrame({
   maxHeight?: number
   /** Told the document's height each time it is measured, before the cap. */
   onHeight?: (height: number) => void
+  /** Filled with what says which element is at a point of the document. */
+  pickerRef?: VisualPickerRef
 }) {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
@@ -76,6 +80,12 @@ export function VisualFrame({
   }, [measure])
 
   useEffect(() => () => observerRef.current?.disconnect(), [])
+
+  useImperativeHandle(
+    pickerRef,
+    () => async (x, y) => pickInDocument(frameBody(frameRef.current)?.ownerDocument, x, y),
+    [],
+  )
 
   return (
     <iframe

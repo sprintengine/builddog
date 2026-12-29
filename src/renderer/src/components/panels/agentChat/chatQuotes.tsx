@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import {
   parseQuoteHref,
-  quoteIsFromReply,
+  quoteHasSource,
   quoteAsReadableMarkdown,
   quoteLabel,
   type ChatQuote,
@@ -144,12 +144,7 @@ export function SentQuoteChip({ href }: { href: string }): JSX.Element | null {
   const actions = useContext(ChatQuoteActionsContext)
   const quote = parseQuoteHref(href)
   if (!quote) return null
-  return (
-    <QuoteChip
-      quote={quote}
-      {...(actions && (quote.page || quoteIsFromReply(quote)) ? { onGoToSource: actions.goToSource } : {})}
-    />
-  )
+  return <QuoteChip quote={quote} {...(actions && quoteHasSource(quote) ? { onGoToSource: actions.goToSource } : {})} />
 }
 
 /** What a click on a chip shows: the passage, the comment, and the way back to the reply. */
@@ -181,8 +176,8 @@ export function QuotePopover({
     >
       <div data-quote-popover={quote.n} className="flex w-[24rem] max-w-[calc(100vw-2rem)] flex-col gap-2 p-3">
         <blockquote className="max-h-48 overflow-y-auto border-l-2 border-[color:var(--border-default)] pl-2.5">
-          {quote.page ? (
-            // A page's words as the page showed them: `*`, `_`, `#` and a
+          {quote.page || quote.visual ? (
+            // A page's or a visual's words as it showed them: `*`, `_`, `#` and a
             // backslash are its characters, not markdown.
             <p
               data-quote-page-words=""
@@ -198,6 +193,10 @@ export function QuotePopover({
           // The page it came from, by its title, as a tab names it.
           <p data-quote-page="" className="truncate text-meta text-[color:var(--text-subtle)]">
             {quote.page.title || quote.page.url}
+          </p>
+        ) : quote.visual && quote.visual.name !== quote.quote ? (
+          <p data-quote-visual="" className="truncate text-meta text-[color:var(--text-subtle)]">
+            {quote.visual.name}
           </p>
         ) : null}
         {comment ? (

@@ -264,6 +264,7 @@ import {
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
+import { VisualCommentsProvider } from './agentChat/visualCommentStore'
 import {
   forwardPasteToComposer,
   isEditableElement,
@@ -3907,6 +3908,10 @@ function ConversationChatBodyAt({
   // blockquote: an older release would hand its agent the address, and the
   // message would come back as words (docs/compatibility.md).
   const citeIntoComposer = transport.capabilities.quotes ? chatQuotes.cite : undefined
+  // A comment on a mock-up, diagram or picture, made in the viewer it opens in,
+  // travels as a quote does, so a chat offers the two together: not where the
+  // composer is closed, since what is written there could not be sent.
+  const visualComments = transport.capabilities.quotes && !composerInputDisabled ? chatQuotes.visualComments : null
   // A passage of a web page in the browser pane (composerHandoff.ts): a chip
   // with its comment editor where the chat's machine reads a page quote's
   // token, and elsewhere the same words as a blockquote that names the page,
@@ -6173,11 +6178,13 @@ function ConversationChatBodyAt({
                         <SubagentStopProvider value={stopSubagent}>
                           <PluginOfferChatProvider value={pluginOfferChat}>
                             <ChatQuoteActionsProvider value={quoteActions}>
-                              {residentThread ? (
-                                <ResidentThreadRow key={item.id} row={item} chrome={chrome} />
-                              ) : (
-                                <TimelineRow key={item.id} row={item} chrome={chrome} />
-                              )}
+                              <VisualCommentsProvider value={visualComments}>
+                                {residentThread ? (
+                                  <ResidentThreadRow key={item.id} row={item} chrome={chrome} />
+                                ) : (
+                                  <TimelineRow key={item.id} row={item} chrome={chrome} />
+                                )}
+                              </VisualCommentsProvider>
                             </ChatQuoteActionsProvider>
                           </PluginOfferChatProvider>
                         </SubagentStopProvider>
@@ -6632,15 +6639,17 @@ function ConversationChatBodyAt({
               >
                 {dropActive ? <ComposerDropOverlay ground="surface" /> : null}
                 {contextPicker.picker}
-                <ComposerAttachmentStrip
-                  attachments={attachments}
-                  reading={attachingCount}
-                  adding={addingFiles}
-                  onRemove={removeAttachment}
-                  files={draftMetadata.files}
-                  onRemoveFile={removeDraftFile}
-                  className="px-5 pt-4"
-                />
+                <VisualCommentsProvider value={visualComments}>
+                  <ComposerAttachmentStrip
+                    attachments={attachments}
+                    reading={attachingCount}
+                    adding={addingFiles}
+                    onRemove={removeAttachment}
+                    files={draftMetadata.files}
+                    onRemoveFile={removeDraftFile}
+                    className="px-5 pt-4"
+                  />
+                </VisualCommentsProvider>
                 {/* The files and folders @-mentioned into the draft. The skills
                   attached sit on the row under the field, as tags beside the
                   "+" that attached them. */}

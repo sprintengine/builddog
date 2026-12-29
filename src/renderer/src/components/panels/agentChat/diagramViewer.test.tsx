@@ -22,7 +22,7 @@ beforeEach(async () => {
   document.body.appendChild(host)
   root = createRoot(host)
   await act(async () =>
-    root.render(<DiagramViewer svg='<svg viewBox="0 0 100 100"></svg>' onClose={() => undefined} />),
+    root.render(<DiagramViewer source="graph LR" svg='<svg viewBox="0 0 100 100"></svg>' onClose={() => undefined} />),
   )
 })
 

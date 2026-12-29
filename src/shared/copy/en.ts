@@ -7460,6 +7460,15 @@ export const en = {
       visualViewer: {
         openVisual: 'Open visual',
       },
+      // src/renderer/src/components/panels/agentChat/visualComments.tsx
+      visualComments: {
+        comment: 'Comment',
+        commentHint: 'Click any part to comment on it',
+        stopHint: 'Stop commenting (Esc)',
+        commentOnWhole: 'Comment on the whole of this',
+        send: (count: number) => (count === 1 ? 'Send comment' : `Send ${count} comments`),
+        editComment: (n: number, label: string) => `Edit comment ${n}: ${label}`,
+      },
       // src/renderer/src/components/panels/agentChat/editFromHere.tsx
       editFromHere: {
         editFromHere: 'Edit from here?',
@@ -9455,6 +9464,8 @@ export const en = {
             drawingTheVisual: 'Drawing the visual',
             openTheVisualFullScreen: 'Open the visual full screen',
             closeTheVisual: 'Close the visual',
+            comment: 'Comment',
+            tapToComment: 'Tap the part you want to comment on',
           },
           // mobile/src/components/document/rich/richRenderer.ts
           richRenderer: {
@@ -9918,6 +9929,8 @@ export const en = {
         opensThePictureFullScreen: 'Opens the picture full screen.',
         loadingImage: 'Loading image…',
         closePicture: 'Close picture',
+        comment: 'Comment',
+        tapToComment: 'Tap the part you want to comment on',
         thisImageIsNoLonger: 'This image is no longer on the desktop.',
         thisImageIsTooLarge: 'This image is too large to show.',
         thisImageCouldNotBe: 'Couldn’t load this image.',

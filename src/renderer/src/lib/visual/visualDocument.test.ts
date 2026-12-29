@@ -123,13 +123,38 @@ test('scripts, handlers, frames, forms and stylesheet links are taken out', () =
     <form action="https://example.com"><input name="q"><button>Go</button></form>
     <link rel="stylesheet" href="https://example.com/a.css"><meta http-equiv="refresh" content="0;url=https://example.com">
     <p>kept</p>`)
-  expect(doc.querySelectorAll('script, iframe, object, embed, form, input, button, link')).toHaveLength(0)
+  expect(doc.querySelectorAll('script, iframe, object, embed, form, link')).toHaveLength(0)
   expect(html).not.toMatch(/on(load|click|error)=/u)
   expect(html).not.toContain('example.com')
   // The one meta left is the policy.
   expect(doc.querySelectorAll('meta')).toHaveLength(1)
   expect(doc.querySelector('rect')).not.toBeNull()
   expect(doc.body.textContent).toContain('kept')
+})
+
+test('a mock-up keeps its buttons and fields, with nothing they could do', () => {
+  const { doc } = build(`
+    <form action="https://example.com"><button id="buy" formaction="https://example.com" onclick="x()" autofocus>Buy</button>
+    <input type="email" placeholder="Email"><input type="file"><input type="image" src="https://example.com/a.png"></form>
+    <select><option>Monthly</option></select><textarea>Notes</textarea>`)
+  expect(doc.querySelector('form')).toBeNull()
+  expect(doc.querySelector('button')?.outerHTML).toBe('<button id="buy">Buy</button>')
+  // Only fields that open nothing of the system's: a file field is a text one.
+  expect([...doc.querySelectorAll('input')].map((input) => input.type)).toEqual(['email', 'text', 'text'])
+  expect(doc.querySelectorAll('select, textarea')).toHaveLength(2)
+})
+
+test('a button drawn as an input stays one, a password stays covered and a hidden field stays hidden', () => {
+  const { doc } = build(
+    '<input type="hidden" value="pro"><input type="password" value="secret"><input type="submit" value="Pay now"><input type="reset"><input type="button" value="Back">',
+  )
+  expect([...doc.querySelectorAll('input')].map((input) => input.type)).toEqual([
+    'hidden',
+    'password',
+    'submit',
+    'reset',
+    'button',
+  ])
 })
 
 test('links keep their text and lose their address; only inline pictures and own fragments stay', () => {

@@ -6,6 +6,7 @@ import {
   extensionQuoteToken,
   mayHoldQuotes,
   nextQuoteNumber,
+  quoteHasSource,
   quoteIsFromReply,
   quoteAnchorKey,
   quoteToken,
@@ -21,6 +22,8 @@ import type { ConversationTimelineRow } from './conversationTimeline'
 import { quoteSources } from './quoteAnchors'
 import { QuoteHighlights, type QuoteHighlightControl, type ShownQuote } from './quoteHighlights'
 import type { SelectionAnchor, SelectionCitation } from './quoteSelection'
+import { createVisualCommentStore, type VisualComments } from './visualCommentStore'
+import { drawnVisual } from './visualComments'
 import { scrollLandingIntoView } from './useStickToBottom'
 import { copy } from '../../../../../shared/copy'
 
@@ -34,6 +37,11 @@ import { copy } from '../../../../../shared/copy'
 // page (composerHandoff.ts brings it here): its editor opens under the words
 // or the element on the page, it shares the numbers, and its chip's Go to
 // source opens the page in the pane. It marks nothing in the transcript.
+//
+// A comment on a visual (visualComments.tsx) is cited from the viewer that the
+// visual opens larger in. The person stays in the viewer and may comment on
+// several places, so each goes at the end of the draft and the keyboard is
+// left where it was. The viewer marks them; the transcript does not.
 
 // The editor names its quote by the token as the draft holds it: a number can
 // be shared (a token pasted from another chat), a token's text cannot. A quote
@@ -47,6 +55,8 @@ type Editing = {
   anchor: { left: number; bottom: number; above?: number }
   fresh: boolean
   spaces: { before: boolean; after: boolean }
+  /** Made in a visual's viewer, which keeps the keyboard when the editor closes. */
+  away: boolean
 }
 
 type Placed = Omit<Editing, 'initial'>
@@ -77,13 +87,15 @@ export type ChatQuotesInput = {
   openPage?: (url: string) => void
 }
 
+type CiteOptions = { above?: boolean; away?: boolean }
+
 export type ChatQuotes = {
   /**
    * Put a cited passage into the draft at the caret and open its comment
    * editor under `anchor`, or over it when `above` (a page quote handed over
    * with no box on screen opens over the composer).
    */
-  cite: (citation: SelectionCitation, anchor: SelectionAnchor, options?: { above?: boolean }) => void
+  cite: (citation: SelectionCitation, anchor: SelectionAnchor, options?: CiteOptions) => void
   /**
    * Put an extension's text into the draft at the caret as a quote, with the
    * keyboard after it. False when it is too long, or the draft has no room.
@@ -93,6 +105,8 @@ export type ChatQuotes = {
   goToSource: (quote: ChatQuote) => void
   /** The marks over the transcript; mounted inside it. */
   highlights: JSX.Element
+  /** What a visual's viewer comments through; the same object for the chat's life. */
+  visualComments: VisualComments
   /** The comment editor, while one is open. */
   editor: JSX.Element | null
   /** The number that the next quote takes, from the sent, queued and scheduled messages and the draft. */
@@ -115,6 +129,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   const latest = useRef(input)
   latest.current = input
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [visualStore] = useState(createVisualCommentStore)
   const controlRef = useRef<QuoteHighlightControl | null>(null)
 
   // Every quote of the conversation, the draft's first: a quote a recalled or
@@ -166,7 +181,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   // The quote a cite put in, until the draft holding it has rendered and its
   // editor can open.
   const placedRef = useRef<Placed | null>(null)
-  const cite = useCallback((citation: SelectionCitation, anchor: SelectionAnchor, options?: { above?: boolean }) => {
+  const cite = useCallback((citation: SelectionCitation, anchor: SelectionAnchor, options?: CiteOptions) => {
     const { draft, setDraft, composerRef } = latest.current
     // A token is the passage percent-encoded, which can run to several times
     // its length; one that will not fit, or would crowd the draft past its
@@ -183,7 +198,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       })
       return
     }
-    const caret = composerRef.current?.selectionEnd
+    const caret = options?.away ? undefined : composerRef.current?.selectionEnd
     // Worked out from the draft the edit is applied to, which may be newer
     // than the one this render saw.
     setDraft((current) => {
@@ -199,6 +214,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
           : { left: anchor.left, bottom: anchor.bottom },
         fresh: true,
         spaces: { before: lead, after: true },
+        away: options?.away ?? false,
       }
       return text
     })
@@ -232,32 +248,38 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     if (draft.includes(placed.token)) setEditing({ ...placed, initial: '' })
   }, [draft])
 
-  const edit = useCallback((token: string, from: HTMLElement | DOMRect | null) => {
+  const edit = useCallback((token: string, from: HTMLElement | DOMRect | null, away = false, fresh = false) => {
     const quote = collectQuotes(latest.current.draft).find((each) => each.token === token)
     if (!quote) return
     // Under the cited words when the reply is drawn and in view, else under
     // whatever it was opened from.
     const rect =
-      controlRef.current?.rectOf(quote) ?? (from instanceof DOMRect ? from : (from?.getBoundingClientRect() ?? null))
+      (away ? null : controlRef.current?.rectOf(quote)) ??
+      (from instanceof DOMRect ? from : (from?.getBoundingClientRect() ?? null))
     if (!rect) return
     setEditing({
       token,
       n: quote.n,
       initial: quote.comment,
       anchor: { left: rect.left, bottom: rect.bottom },
-      fresh: false,
-      spaces: { before: false, after: true },
+      fresh,
+      spaces: { before: fresh && latest.current.draft[quote.from - 1] === ' ', after: true },
+      away,
     })
   }, [])
 
-  const remove = useCallback((token: string, spaces: Editing['spaces'] = { before: false, after: true }) => {
-    const { draft, setDraft } = latest.current
-    const quote = collectQuotes(draft).find((each) => each.token === token)
-    if (!quote) return
-    setDraft((current) => withoutQuote(current, token, spaces))
-    latest.current.pendingCaretRef.current =
-      spaces.before && draft[quote.from - 1] === ' ' ? quote.from - 1 : quote.from
-  }, [])
+  const remove = useCallback(
+    (token: string, spaces: Editing['spaces'] = { before: false, after: true }, away = false) => {
+      const { draft, setDraft } = latest.current
+      const quote = collectQuotes(draft).find((each) => each.token === token)
+      if (!quote) return
+      setDraft((current) => withoutQuote(current, token, spaces))
+      if (away) return
+      latest.current.pendingCaretRef.current =
+        spaces.before && draft[quote.from - 1] === ' ' ? quote.from - 1 : quote.from
+    },
+    [],
+  )
 
   // The draft's own token for a passage the transcript marks.
   const draftTokenFor = (quote: ShownQuote) => {
@@ -285,8 +307,28 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   useEffect(() => {
     if (!sendAfterSaveRef.current) return
     sendAfterSaveRef.current = false
-    latest.current.submit()
+    sendRef.current()
   }, [draft])
+
+  // Every send that starts from a comment, so an open viewer can close on it.
+  const sendRef = useRef<() => boolean>(() => false)
+  const goesLaterRef = useRef(false)
+  useEffect(() => {
+    if (!goesLaterRef.current || collectQuotes(draft).some((quote) => quote.visual)) return
+    goesLaterRef.current = false
+    visualStore.noteSent()
+  }, [draft, visualStore])
+  // Changed by hand meanwhile, so what leaves the draft next may not be a send.
+  useEffect(() => {
+    if (editing) goesLaterRef.current = false
+  }, [editing])
+  sendRef.current = () => {
+    const sent = latest.current.submit()
+    if (sent) visualStore.noteSent()
+    // A file is still being added, or dictation is ending: it goes by itself, and its comments with it.
+    goesLaterRef.current = !sent
+    return sent
+  }
 
   const save = useCallback((editingNow: Editing, comment: string, send: boolean) => {
     setEditing(null)
@@ -298,12 +340,12 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     const end = found.from + saved.length
     const caret = Math.min(next.length, end + (next[end] === ' ' ? 1 : 0))
     if (next === draft) {
-      if (send) latest.current.submit()
-      else focusComposer(caret)
+      if (send) sendRef.current()
+      else if (!editingNow.away) focusComposer(caret)
       return
     }
     if (send) sendAfterSaveRef.current = true
-    else latest.current.pendingCaretRef.current = caret
+    else if (!editingNow.away) latest.current.pendingCaretRef.current = caret
     setDraft(() => next)
   }, [])
 
@@ -312,8 +354,8 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       setEditing(null)
       // Escape on the editor a quote opened with takes the quote back out,
       // with exactly the spaces it went in with.
-      if (editingNow.fresh) remove(editingNow.token, editingNow.spaces)
-      else focusComposer(null)
+      if (editingNow.fresh) remove(editingNow.token, editingNow.spaces, editingNow.away)
+      else if (!editingNow.away) focusComposer(null)
     },
     [remove],
   )
@@ -322,6 +364,20 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   useEffect(() => {
     if (editing && !draft.includes(editing.token)) setEditing(null)
   }, [draft, editing])
+
+  // ── Comments on visuals ──────────────────────────────────────────────────
+
+  useEffect(() => visualStore.setDraft(draft), [visualStore, draft])
+  const visualComments = useMemo<VisualComments>(
+    () => ({
+      subscribe: visualStore.subscribe,
+      read: visualStore.read,
+      comment: (citation, anchor) => cite(citation, anchor, { away: true }),
+      edit: (token, from, options) => edit(token, from, true, options?.fresh),
+      send: () => sendRef.current(),
+    }),
+    [visualStore, cite, edit],
+  )
 
   // ── Back to the reply ────────────────────────────────────────────────────
 
@@ -340,6 +396,12 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     }
     pauseFollowing()
     const root = transcriptRef.current
+    if (quote.visual) {
+      const drawn = root && drawnVisual(root, quote.visual.key)
+      if (drawn) scrollLandingIntoView(latest.current.listRef.current, drawn)
+      else scrollToRow(index)
+      return
+    }
     if (!root || !quoteSources(root).has(quote.turnId)) scrollToRow(index)
     controlRef.current?.flash(quote)
   }, [])
@@ -383,8 +445,9 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       <QuoteChip
         quote={quote}
         onEdit={(element) => edit(quote.token, element)}
-        // A page quote goes back to its page; an extension's has nowhere to go back to.
-        {...(quote.page || quoteIsFromReply(quote) ? { onGoToSource: goToSource } : {})}
+        // A page quote goes back to its page and a visual's to the reply that
+        // drew it; an extension's has nowhere to go back to.
+        {...(quoteHasSource(quote) ? { onGoToSource: goToSource } : {})}
       />
     ),
     [edit, goToSource],
@@ -404,7 +467,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   // The number that the next quote takes, from everything the chat holds now:
   // what a page quote is numbered from once the chat is no longer drawn.
   const nextNumber = () => numberFor(latest.current.draft)
-  return { cite, insertFromExtension, renderQuoteChip, goToSource, highlights, editor, nextNumber }
+  return { cite, insertFromExtension, renderQuoteChip, goToSource, highlights, visualComments, editor, nextNumber }
 }
 
 /** The draft with a quote's token at the caret, and where the caret goes after it. */

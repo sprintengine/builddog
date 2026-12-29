@@ -6,14 +6,16 @@
 // The window gets the document from its Studio (`extension.frame`) and stages
 // it here (`extension-frames:stage`); the shell keeps it only when its bytes
 // hash to the name it is staged under, and answers it with the frame's policy
-// and sandbox as headers (shared/extension-frames.ts). The scheme serves
-// nothing else: no file, no folder of the extension's, nothing it was not
+// and sandbox as headers (shared/extension-frames.ts). It also serves the one
+// fixed page that a chat's sealed visual runs in (shared/sealed-visual-host.ts),
+// and nothing else: no file, no folder of the extension's, nothing it was not
 // handed by a window of this app. It is handled on the app windows' session
 // only, so no other page this app shows can load it.
 
 import type { IpcMain, IpcMainInvokeEvent, Protocol } from 'electron'
 
 import { EXTENSION_FRAME_SCHEME } from '../../shared/extension-frames'
+import { VISUAL_HOST_DOCUMENT, VISUAL_HOST_NAME, VISUAL_HOST_POLICY } from '../../shared/sealed-visual-host'
 import { assertAppSender } from '../ipc/ipc-sender'
 import { createStagedDocuments, stagedDocumentResponse, type StagedDocuments } from './staged-documents'
 
@@ -38,6 +40,8 @@ export function handleExtensionFrameScheme(protocol: Pick<Protocol, 'handle'>, s
     } catch {
       // Not a URL this scheme names: not found below.
     }
+    if (request.method === 'GET' && hash === VISUAL_HOST_NAME)
+      return stagedDocumentResponse(VISUAL_HOST_DOCUMENT, VISUAL_HOST_POLICY)
     return stagedDocumentResponse(request.method === 'GET' ? staged.get(hash) : undefined)
   })
 }

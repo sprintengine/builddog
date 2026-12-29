@@ -86,6 +86,8 @@ export function baseStylesheet(theme: VisualTheme): string {
     'table { border-collapse: collapse; font-variant-numeric: tabular-nums; }',
     'th, td { padding: 4px 12px 4px 0; text-align: left; border-bottom: 1px solid var(--border-subtle, var(--border)); }',
     'th { font-weight: 600; color: var(--fg-muted); }',
+    // The browser's own fields are light in every mode; a mock-up's are the app's.
+    'button, input, select, textarea { font: inherit; color: inherit; background: var(--bg-subtle, transparent); border: 1px solid var(--border, currentColor); border-radius: 6px; padding: 4px 10px; accent-color: var(--accent); }',
     'a { color: inherit; text-decoration: none; cursor: default; }',
   ].join('\n')
 }

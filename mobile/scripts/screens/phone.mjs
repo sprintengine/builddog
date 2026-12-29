@@ -57,6 +57,21 @@ export function makePhone(page) {
       await page.waitForTimeout(500)
     },
 
+    /** The middle of the screen, for what is inside a frame or a picture and has no name out here. */
+    async tapMiddle() {
+      const { width, height } = page.viewportSize()
+      await page.mouse.click(width / 2, height / 2)
+      await page.waitForTimeout(500)
+    },
+
+    /** The chat's last picture, scrolled to where it can be reached. */
+    async tapPicture() {
+      await page.locator('[aria-label] img[draggable=false]').last().scrollIntoViewIfNeeded()
+      await page.waitForTimeout(500)
+      await page.locator('[aria-label] img[draggable=false]').last().click({ force: true })
+      await page.waitForTimeout(500)
+    },
+
     async hold(name) {
       const { point } = await reachable(control(name), `hold ${quoted(name)}`)
       await page.mouse.click(point.x, point.y, { delay: 900 })

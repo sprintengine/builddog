@@ -1,8 +1,11 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { IconButton, Tooltip } from '../../ui'
 import { EnlargeGlyph } from '../../ui/CodeBlockGlyphs'
 import { rememberedVisualHeight } from '../../../lib/visual/visualHeights'
+import type { VisualPicker, VisualPickerRef } from '../../../lib/visual/visualPicker'
 import { DrawingViewer } from './diagramViewer'
+import { turnOfElement, useVisualComments, type PickOnVisual } from './visualComments'
+import { visualKey } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // A ```visual block is held to the chat's column, and a large one (a flow
@@ -26,31 +29,35 @@ const FALLBACK_WIDTH = 720
 const RESERVED_HEIGHT = 160
 
 /**
- * Draws the visual's frame for the viewer: uncapped and reporting its height.
+ * Draws the visual's frame for the viewer: uncapped, reporting its height, and
+ * saying which element is at a point for a comment on it.
  * A function rather than an element, so the viewer can hand in its own
  * listener, and so a visual redrawn for a new appearance reaches an open viewer.
  */
-export type VisualViewerFrame = (onHeight: (height: number) => void) => ReactNode
+export type VisualViewerFrame = (onHeight: (height: number) => void, pickerRef: VisualPickerRef) => ReactNode
 
 /** The header action that opens a drawn visual larger. */
 export function OpenVisualButton({
   title,
+  source,
   heightKey,
   measureWidth,
   frame,
 }: {
   title: string
+  /** The visual's source, which tells it from the chat's others when it is commented on. */
+  source: string
   /** What the visual's height is remembered under (`visualHeights.ts`): its document or its address. */
   heightKey: string
   /** The width of the visual in the chat, read when the viewer opens. */
   measureWidth: () => number | null
   frame: VisualViewerFrame
 }) {
-  const [width, setWidth] = useState<number | null>(null)
-  const close = useCallback(() => setWidth(null), [])
-  const open = () => {
+  const [opened, setOpened] = useState<{ width: number; turnId: string | null } | null>(null)
+  const close = useCallback(() => setOpened(null), [])
+  const open = (from: Element) => {
     const measured = measureWidth()
-    setWidth(measured && measured > 0 ? measured : FALLBACK_WIDTH)
+    setOpened({ width: measured && measured > 0 ? measured : FALLBACK_WIDTH, turnId: turnOfElement(from) })
   }
   return (
     <>
@@ -59,13 +66,22 @@ export function OpenVisualButton({
           size="xs"
           tone="subtle"
           aria-label={appCopy.panels.agentChat.visualViewer.openVisual}
-          onClick={open}
+          data-visual-source={visualKey(source)}
+          onClick={(event) => open(event.currentTarget)}
         >
           <EnlargeGlyph className="size-icon-xs" />
         </IconButton>
       </Tooltip>
-      {width !== null ? (
-        <VisualViewer title={title} heightKey={heightKey} width={width} frame={frame} onClose={close} />
+      {opened ? (
+        <VisualViewer
+          title={title}
+          source={source}
+          turnId={opened.turnId}
+          heightKey={heightKey}
+          width={opened.width}
+          frame={frame}
+          onClose={close}
+        />
       ) : null}
     </>
   )
@@ -73,12 +89,17 @@ export function OpenVisualButton({
 
 export function VisualViewer({
   title,
+  source,
+  turnId,
   heightKey,
   width,
   frame,
   onClose,
 }: {
   title: string
+  source: string
+  /** The reply that drew it, for a comment to go back to. */
+  turnId: string | null
   heightKey: string
   width: number
   frame: VisualViewerFrame
@@ -92,12 +113,26 @@ export function VisualViewer({
     [],
   )
   const size = height !== null ? { width, height } : null
+  const pickerRef = useRef<VisualPicker | null>(null)
+  const pick: PickOnVisual = async (share) => {
+    const laidOut = { width, height: height ?? RESERVED_HEIGHT }
+    const found = await pickerRef.current?.(share.x * laidOut.width, share.y * laidOut.height)
+    return found ? { pick: found, size: laidOut } : null
+  }
+  const comments = useVisualComments({ content: source, name: title, kind: 'drawing', turnId }, onClose, pick)
   return (
-    <DrawingViewer title={title} size={size} onClose={onClose}>
+    <DrawingViewer title={title} size={size} actions={comments.actions} onClose={onClose}>
       {(scale) => (
-        <div style={{ width: width * scale, height: (height ?? RESERVED_HEIGHT) * scale }} data-visual-viewer="">
+        <div
+          className="relative"
+          style={{ width: width * scale, height: (height ?? RESERVED_HEIGHT) * scale }}
+          data-visual-viewer=""
+        >
           {/* Scaled as a whole: the frame inside keeps the width it was laid out at. */}
-          <div style={{ width, transform: `scale(${scale})`, transformOrigin: '0 0' }}>{frame(onHeight)}</div>
+          <div style={{ width, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
+            {frame(onHeight, pickerRef)}
+          </div>
+          {comments.layer}
         </div>
       )}
     </DrawingViewer>

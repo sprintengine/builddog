@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import { act, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { collectQuotes, quoteToken, visualKey } from '../../../../../shared/chat-quotes'
+import type { VisualPick } from '../../../../../shared/visual-pick'
+import { createVisualCommentStore, VisualCommentsProvider, type VisualComments } from './visualCommentStore'
+import { drawnVisual, useVisualComments, type PickOnVisual } from './visualComments'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const button: VisualPick = {
+  selector: '#pay',
+  tagName: 'button',
+  text: 'Pay now',
+  attributes: { id: 'pay' },
+  outerHtml: '<button id="pay">Pay now</button>',
+  rect: { x: 20, y: 10, width: 40, height: 20 },
+}
+
+let container: HTMLDivElement
+let root: Root
+let draft = ''
+let store: ReturnType<typeof createVisualCommentStore>
+let chat: VisualComments
+const onClose = vi.fn()
+
+beforeEach(() => {
+  draft = ''
+  onClose.mockReset()
+  store = createVisualCommentStore()
+  chat = {
+    subscribe: store.subscribe,
+    read: store.read,
+    // As the composer does: the comment is a quote in the draft.
+    comment: vi.fn((citation) => {
+      draft += `${quoteToken({ ...citation, n: collectQuotes(draft).length + 1, comment: '' })} `
+      store.setDraft(draft)
+    }),
+    edit: vi.fn(),
+    send: vi.fn(() => {
+      store.noteSent()
+      return true
+    }),
+  }
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+  // A visual of 200 by 100, at the corner of the window.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100))
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+  vi.restoreAllMocks()
+})
+
+function Viewer({ content, pick }: { content: string; pick?: PickOnVisual }) {
+  const [visual] = useState({ content, name: 'Checkout', kind: 'drawing' as const, turnId: 'turn-3' })
+  const { actions, layer } = useVisualComments(visual, onClose, pick)
+  return (
+    <>
+      {actions}
+      {layer}
+    </>
+  )
+}
+
+function render(options: { content?: string; pick?: PickOnVisual; inChat?: boolean } = {}) {
+  const viewer = <Viewer content={options.content ?? '<button>'} {...(options.pick ? { pick: options.pick } : {})} />
+  act(() =>
+    root.render(
+      options.inChat === false ? viewer : <VisualCommentsProvider value={chat}>{viewer}</VisualCommentsProvider>,
+    ),
+  )
+}
+
+const named = (name: string) =>
+  [...container.querySelectorAll('button')].find(
+    (each) => each.getAttribute('aria-label') === name || each.textContent === name,
+  )
+const cover = () => named('Comment on the whole of this')
+
+async function clickAt(x: number, y: number, detail = 1) {
+  await act(async () => {
+    cover()!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y, detail }))
+    await Promise.resolve()
+  })
+}
+
+test('outside a chat a viewer offers no comments', () => {
+  render({ inChat: false })
+  expect(container.innerHTML).toBe('')
+})
+
+test('the visual takes its own clicks until Comment is on', () => {
+  render()
+  expect(cover()).toBeUndefined()
+  act(() => named('Comment')!.click())
+  expect(cover()).toBeDefined()
+})
+
+test('a click names the element under it and where it was', async () => {
+  const pick = vi.fn(async () => ({ pick: button, size: { width: 200, height: 100 } }))
+  render({ pick })
+  act(() => named('Comment')!.click())
+  await clickAt(50, 25)
+  expect(pick).toHaveBeenCalledWith({ x: 0.25, y: 0.25 }, { x: 50, y: 25 })
+  expect(collectQuotes(draft)[0]).toMatchObject({
+    turnId: 'turn-3',
+    quote: 'Pay now',
+    visual: { name: 'Checkout', kind: 'drawing', spot: { x: 25, y: 25 }, element: { selector: '#pay', tag: 'button' } },
+  })
+})
+
+test('a comment stays on the visual as its number, which opens it again', async () => {
+  render()
+  act(() => named('Comment')!.click())
+  await clickAt(100, 40)
+  const pin = named('Edit comment 1: Checkout')!
+  expect(pin.style.left).toBe('50%')
+  expect(pin.style.top).toBe('40%')
+  act(() => pin.click())
+  expect(chat.edit).toHaveBeenCalledWith(collectQuotes(draft)[0]!.token, pin)
+})
+
+test('from the keyboard the comment is on the whole, with no pin', async () => {
+  render()
+  act(() => named('Comment')!.click())
+  await clickAt(0, 0, 0)
+  expect(collectQuotes(draft)[0]?.visual?.spot).toBeUndefined()
+  expect(named('Send comment')).toBeDefined()
+})
+
+test('comments on another visual of the chat are not shown here', async () => {
+  render({ content: 'one' })
+  act(() => named('Comment')!.click())
+  await clickAt(10, 10)
+  expect(named('Send comment')).toBeDefined()
+  act(() => root.unmount())
+  root = createRoot(container)
+  render({ content: 'two' })
+  expect(named('Send comment')).toBeUndefined()
+})
+
+test('sending closes the viewer, wherever it was sent from', async () => {
+  render()
+  act(() => named('Comment')!.click())
+  await clickAt(10, 10)
+  await clickAt(90, 90)
+  expect(onClose).not.toHaveBeenCalled()
+  act(() => named('Send 2 comments')!.click())
+  expect(chat.send).toHaveBeenCalledOnce()
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
+test('Escape turns commenting off and leaves the viewer open', () => {
+  render()
+  act(() => named('Comment')!.click())
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  act(() => void document.body.dispatchEvent(escape))
+  expect(escape.defaultPrevented).toBe(true)
+  expect(cover()).toBeUndefined()
+})
+
+test('a double click makes one comment, and so does a second click before the first is answered', async () => {
+  let answer: (found: null) => void = () => undefined
+  render({ pick: () => new Promise<null>((resolve) => (answer = resolve)) })
+  act(() => named('Comment')!.click())
+  await clickAt(10, 10)
+  await clickAt(10, 10, 2)
+  await clickAt(60, 60)
+  await act(async () => answer(null))
+  expect(collectQuotes(draft)).toHaveLength(1)
+  // Answered before the second press, which closed the editor: it opens again.
+  await clickAt(10, 10, 2)
+  expect(chat.edit).toHaveBeenCalledOnce()
+  expect(collectQuotes(draft)).toHaveLength(1)
+  await clickAt(60, 60)
+  await act(async () => answer(null))
+  expect(collectQuotes(draft)).toHaveLength(2)
+})
+
+test('the visual that a comment is on is found where the transcript draws it', () => {
+  const picture = 'data:image/png;base64,AAAA'
+  container.innerHTML = `<button data-visual-source="${visualKey('<b>one</b>')}"></button><img data-chat-picture="a" src="${picture}">`
+  expect(drawnVisual(container, visualKey('<b>one</b>'))).toBe(container.querySelector('button'))
+  expect(drawnVisual(container, visualKey(picture))).toBe(container.querySelector('img'))
+  expect(drawnVisual(container, visualKey('gone'))).toBeNull()
+})

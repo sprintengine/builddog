@@ -5,7 +5,7 @@ import { QuoteGlyph } from '../../ui/QuoteGlyph'
 import { OVERLAY_SURFACE_CLASS } from '../../ui/tokens'
 import { selectionClipboard } from '../../../utils/selectionToMarkdown'
 import { showToast } from '../../../store/toastStore'
-import { quoteAsMarkdown, type QuotePage } from '../../../../../shared/chat-quotes'
+import { quoteAsMarkdown, type QuotePage, type QuoteVisual } from '../../../../../shared/chat-quotes'
 import { ancestorElement, citationForRange, type QuoteCitation } from './quoteAnchors'
 import { copy as appCopy } from '../../../../../shared/copy'
 
@@ -95,7 +95,7 @@ export function readQuotableSelection(root: HTMLElement, selection: Selection | 
  * A passage cited: the markdown the agent reads and what finds the passage
  * again. A passage of a web page in the browser pane carries its page too.
  */
-export type SelectionCitation = QuoteCitation & { quote: string; page?: QuotePage }
+export type SelectionCitation = QuoteCitation & { quote: string; page?: QuotePage; visual?: QuoteVisual }
 
 export type SelectionQuote =
   | { kind: 'quote'; markdown: string }

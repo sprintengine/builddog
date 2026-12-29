@@ -140,7 +140,7 @@ test("a theme handed to a running visual is data too", () => {
   assert.ok(script.startsWith("window.__visualTheme && window.__visualTheme("));
 });
 
-test("only the three messages a visual's page sends are read, whole", () => {
+test("only the four messages a visual's page sends are read, whole", () => {
   assert.deepEqual(visual.readVisualMessage(message({ type: "height", height: 240 })), { type: "height", height: 240 });
   assert.deepEqual(visual.readVisualMessage(message({ type: "open-link", href: "https://example.com" })), {
     type: "open-link",
@@ -154,10 +154,37 @@ test("only the three messages a visual's page sends are read, whole", () => {
   assert.equal(visual.readVisualMessage(`{"channel":"${SEALED_VISUAL_CHANNEL}","type":"height","height":1e999}`), null);
   assert.equal(visual.readVisualMessage(message({ type: "open-link", href: "" })), null);
   assert.equal(visual.readVisualMessage(message({ type: "open-link", href: `https://a.example/${"x".repeat(2100)}` })), null);
-  assert.equal(visual.readVisualMessage(message({ type: "empty", pad: "x".repeat(5000) })), null);
+  assert.equal(visual.readVisualMessage(message({ type: "empty", pad: "x".repeat(17_000) })), null);
   assert.equal(visual.readVisualMessage("not json"), null);
   assert.equal(visual.readVisualMessage("null"), null);
   assert.equal(visual.readVisualMessage({ channel: SEALED_VISUAL_CHANNEL, type: "empty" }), null);
+});
+
+test("a tap to comment is read as its place, with the element only when it is one", () => {
+  const at = { type: "comment-at", x: 50, y: 30, width: 200, height: 100 };
+  const element = {
+    selector: "#pay",
+    tagName: "button",
+    text: "Pay now",
+    attributes: { id: "pay" },
+    outerHtml: "<button>".padEnd(2000, "x"),
+    rect: { x: 1, y: 2, width: 3, height: 4 },
+  };
+  assert.deepEqual(visual.readVisualMessage(message({ ...at, element })), {
+    type: "comment-at",
+    spot: { x: 25, y: 30 },
+    pick: element,
+  });
+  // The visual's own script can answer for the reporter, so an element is checked; the place still counts.
+  for (const bad of [null, { selector: "#pay" }, "button", { ...element, rect: { x: 1 } }]) {
+    assert.deepEqual(visual.readVisualMessage(message({ ...at, element: bad })), {
+      type: "comment-at",
+      spot: { x: 25, y: 30 },
+      pick: null,
+    });
+  }
+  assert.equal(visual.readVisualMessage(message({ ...at, x: "50", element })), null);
+  assert.equal(visual.visualCommentingScript(true).includes("(true)"), true);
 });
 
 test("a reported height is capped at the desktop's 900, and nothing for nothing", () => {

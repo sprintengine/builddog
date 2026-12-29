@@ -24,6 +24,9 @@ import {
   zoomDiagramOut,
   type DiagramSize,
 } from './diagramViewerModel'
+import { turnOfElement, useVisualComments, type PickOnVisual } from './visualComments'
+import { visualKey } from '../../../../../shared/chat-quotes'
+import { describeVisualElement, meantElement } from '../../../lib/visual/visualPicker'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // A diagram drawn in a reply is held to the chat's column, and a large one —
@@ -49,9 +52,9 @@ const FIT_INSET_PX = 48
 const PINCH_STEP = 25
 
 /** The header action that opens a drawn diagram larger. */
-export function OpenDiagramButton({ svg }: { svg: string }) {
-  const [open, setOpen] = useState(false)
-  const close = useCallback(() => setOpen(false), [])
+export function OpenDiagramButton({ svg, source }: { svg: string; source: string }) {
+  const [opened, setOpened] = useState<{ turnId: string | null } | null>(null)
+  const close = useCallback(() => setOpened(null), [])
   return (
     <>
       <Tooltip content={appCopy.panels.agentChat.diagramViewer.openDiagram}>
@@ -59,35 +62,69 @@ export function OpenDiagramButton({ svg }: { svg: string }) {
           size="xs"
           tone="subtle"
           aria-label={appCopy.panels.agentChat.diagramViewer.openDiagram}
-          onClick={() => setOpen(true)}
+          data-visual-source={visualKey(source)}
+          onClick={(event) => setOpened({ turnId: turnOfElement(event.currentTarget) })}
         >
           <EnlargeGlyph className="size-icon-xs" />
         </IconButton>
       </Tooltip>
-      {open ? <DiagramViewer svg={svg} onClose={close} /> : null}
+      {opened ? <DiagramViewer svg={svg} source={source} turnId={opened.turnId} onClose={close} /> : null}
     </>
   )
 }
 
-export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => void }) {
+export function DiagramViewer({
+  svg,
+  source,
+  turnId = null,
+  onClose,
+}: {
+  svg: string
+  /** What it was drawn from, which stays the same when it is drawn again in another theme. */
+  source: string
+  /** The reply that drew it, for a comment to go back to. */
+  turnId?: string | null
+  onClose: () => void
+}) {
   // Ids of its own, as each copy in the transcript has: markers and gradients
   // are found by id, and two copies on one page must not answer for each other.
   const [scope] = useState(() => `diagram-view-${++viewerCopies}`)
   const markup = useMemo(() => scopeDiagramIds(svg, scope), [svg, scope])
   const size = useMemo(() => diagramSize(svg), [svg])
+  const drawingRef = useRef<HTMLDivElement | null>(null)
+  // The drawing is part of this page, under the layer that takes the clicks.
+  const pick: PickOnVisual = async (_share, screen) => {
+    const drawing = drawingRef.current
+    const element = document
+      .elementsFromPoint(screen.x, screen.y)
+      .find((each) => each !== drawing && drawing?.contains(each))
+    // The drawing itself is its bare ground.
+    if (!drawing || !element || element.parentElement === drawing) return null
+    const box = drawing.getBoundingClientRect()
+    return {
+      pick: describeVisualElement(meantElement(element, drawing), { x: box.left, y: box.top }, drawing),
+      size: { width: box.width, height: box.height },
+    }
+  }
+  const title = appCopy.panels.agentChat.diagramViewer.diagram
+  const comments = useVisualComments({ content: source, name: title, kind: 'drawing', turnId }, onClose, pick)
   return (
-    <DrawingViewer title={appCopy.panels.agentChat.diagramViewer.diagram} size={size} onClose={onClose}>
+    <DrawingViewer title={title} size={size} actions={comments.actions} onClose={onClose}>
       {(scale) => (
-        <div
-          className={
-            size
-              ? '[&_svg]:!h-full [&_svg]:!w-full [&_svg]:!max-w-none'
-              : 'w-full [&_svg]:!h-auto [&_svg]:!w-full [&_svg]:!max-w-full'
-          }
-          style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
-          data-zoom={diagramZoomLabel(scale)}
-          dangerouslySetInnerHTML={{ __html: markup }}
-        />
+        <div className={size ? 'relative' : 'relative w-full'}>
+          <div
+            ref={drawingRef}
+            className={
+              size
+                ? '[&_svg]:!h-full [&_svg]:!w-full [&_svg]:!max-w-none'
+                : 'w-full [&_svg]:!h-auto [&_svg]:!w-full [&_svg]:!max-w-full'
+            }
+            style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
+            data-zoom={diagramZoomLabel(scale)}
+            dangerouslySetInnerHTML={{ __html: markup }}
+          />
+          {comments.layer}
+        </div>
       )}
     </DrawingViewer>
   )

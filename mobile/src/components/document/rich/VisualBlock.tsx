@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Linking, Modal, StyleSheet, View } from "react-native";
+import { Alert, Linking, Modal, StyleSheet, Text, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IconButton } from "../../IconButton";
 import { SkeletonBlock } from "../../Skeleton";
-import { CloseIcon, iconSize } from "../../glyphs";
+import { CloseIcon, CommentIcon, iconSize } from "../../glyphs";
 import { useReducedMotion } from "../../motion";
 import { useTheme, useThemedStyles } from "../../../theme/ThemeProvider";
-import { radius, raisedControl, space, type Theme } from "../../../theme/tokens";
+import { radius, raisedControl, space, typography, type Theme } from "../../../theme/tokens";
 import { DRAWING_PLACEHOLDER_HEIGHT, SourceBlock, WellHeader, WellPlaceholder } from "../SourceBlock";
 import { drawnFenceView } from "./diagramSource";
 import {
@@ -21,12 +21,16 @@ import {
   VISUAL_DRAW_TIMEOUT_MS,
   VISUAL_EMPTY,
   VISUAL_FRAME_MAX_HEIGHT,
+  visualCommentingScript,
   visualFrameHeight,
   visualThemeFor,
   visualThemeScript,
   visualTitle,
   waitsForHeight,
 } from "./visualFrame";
+import { visualCitation, type VisualPick } from "../../../../../src/shared/visual-pick";
+import type { QuoteSpot } from "../../../../../src/shared/chat-quotes";
+import { useVisualComments } from "../visualComments";
 import { copy as appCopy } from "../../../../../src/shared/copy";
 
 /**
@@ -107,10 +111,18 @@ function VisualViewer({
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const { chat, turnId } = useVisualComments();
+  const [commenting, setCommenting] = useState(false);
+  const close = () => {
+    setCommenting(false);
+    onClose();
+  };
+  const words = appCopy.phone.components.document.rich.visualBlock;
   return (
     <Modal
       animationType={reducedMotion ? "none" : "fade"}
-      onRequestClose={onClose}
+      onDismiss={chat?.onDismiss}
+      onRequestClose={close}
       // iOS keeps a modal upright unless it says otherwise. The app's own
       // orientations still apply: an iPad turns this to landscape, while a
       // phone, which the app holds upright, does not.
@@ -131,17 +143,49 @@ function VisualViewer({
         ]}
       >
         <View style={styles.viewerBar}>
-          <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={appCopy.phone.components.document.rich.visualBlock.closeTheVisual} onPress={onClose} />
+          {commenting ? <Text style={styles.viewerHint}>{words.tapToComment}</Text> : null}
+          {chat ? (
+            <IconButton
+              icon={<CommentIcon size={iconSize.md} tone={commenting ? "accentPrimary" : "textPrimary"} />}
+              label={words.comment}
+              onPress={() => setCommenting(!commenting)}
+              selected={commenting}
+            />
+          ) : null}
+          <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={words.closeTheVisual} onPress={close} />
         </View>
         <View style={styles.viewerPage}>
-          <VisualPage fullScreen onFail={onFail} source={source} />
+          <VisualPage
+            commenting={commenting}
+            fullScreen
+            onComment={(at) => {
+              if (!commenting) return;
+              close();
+              chat?.comment(visualCitation({ content: source, name: visualTitle(source), kind: "drawing", turnId }, at));
+            }}
+            onFail={onFail}
+            source={source}
+          />
         </View>
       </View>
     </Modal>
   );
 }
 
-function VisualPage({ source, onFail, fullScreen = false }: { source: string; onFail: (note: string) => void; fullScreen?: boolean }) {
+function VisualPage({
+  source,
+  onFail,
+  fullScreen = false,
+  commenting = false,
+  onComment,
+}: {
+  source: string;
+  onFail: (note: string) => void;
+  fullScreen?: boolean;
+  /** A tap says where it was, and presses nothing in the visual. */
+  commenting?: boolean;
+  onComment?: (at: { spot: QuoteSpot; pick: VisualPick | null }) => void;
+}) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const visualTheme = useMemo(() => visualThemeFor(theme), [theme]);
@@ -188,6 +232,14 @@ function VisualPage({ source, onFail, fullScreen = false }: { source: string; on
   }, [visualTheme, openingTheme]);
   useEffect(injectTheme, [injectTheme]);
 
+  const injectCommenting = useCallback(
+    () => webViewRef.current?.injectJavaScript(visualCommentingScript(commenting)),
+    [commenting],
+  );
+  useEffect(() => {
+    if (fullScreen) injectCommenting();
+  }, [fullScreen, injectCommenting]);
+
   if ("error" in page) return null;
   const scripted = page.scripted;
 
@@ -199,6 +251,8 @@ function VisualPage({ source, onFail, fullScreen = false }: { source: string; on
     } else if (message.type === "height") {
       const height = visualFrameHeight(message.height);
       if (height !== null) setReported(message.height);
+    } else if (message.type === "comment-at") {
+      onComment?.({ spot: message.spot, pick: message.pick });
     } else {
       const now = Date.now();
       const href = linkToOffer(message.href, { scripted, now, lastOfferedAt: lastOffered.current });
@@ -258,6 +312,7 @@ function VisualPage({ source, onFail, fullScreen = false }: { source: string; on
         onLoadEnd={() => {
           setLoaded(true);
           injectTheme();
+          if (fullScreen) injectCommenting();
         }}
         onLoadStart={() => {
           if (gate.noteLoadStart() === "unauthorized") webViewRef.current?.stopLoading();
@@ -308,7 +363,8 @@ const createStyles = (theme: Theme) => {
     },
     placeholder: { height: DRAWING_PLACEHOLDER_HEIGHT },
     viewer: { flex: 1, backgroundColor: colors.bgApp },
-    viewerBar: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: space.sm },
+    viewerBar: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", paddingHorizontal: space.sm },
+    viewerHint: { ...typography.meta, color: colors.textMuted, flex: 1, paddingLeft: space.md },
     // The reply's well padding, so the visual does not run into the screen's edge.
     viewerPage: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.lg },
     fullPage: { flex: 1, backgroundColor: "transparent" },

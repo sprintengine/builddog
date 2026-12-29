@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 
 import {
   buildBrowserElementBlock,
-  elementAttributesText,
   guestBoxOnScreen,
   normalizePageSelection,
   normalizePickedElement,
@@ -10,6 +9,7 @@ import {
   pageQuoteOfSelection,
 } from './browserPick'
 import { collectQuotes, expandQuotesForAgent, quoteToken } from '../../../../../../shared/chat-quotes'
+import { elementAttributesText } from '../../../../../../shared/element-quote'
 import type { BrowserPickedElement } from '../../../../../../shared/browser'
 import { AGENT_CURSOR_LINGER_MS, cursorPlacement, cursorVisible } from './agentCursor'
 import { rewriteUnroutableHost } from './openInPane'

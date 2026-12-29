@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const { ConversationMarkdown } = await import('./conversationLinks')
-const { SEALED_VISUAL_URL_PREFIX } = await import('../../../../../shared/sealed-visual')
+const { DESKTOP_VISUAL_HOST_URL } = await import('../../../../../shared/sealed-visual-host')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -12,6 +12,8 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  // A desktop window's shell, which serves the page a scripted visual runs in.
+  vi.stubGlobal('api', {})
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -97,7 +99,7 @@ test('a visual with a script runs it in a sealed frame; one without keeps the st
   const sealed = frame()!
   expect(sealed.getAttribute('sandbox')).toBe('allow-scripts')
   expect(sealed.hasAttribute('srcdoc')).toBe(false)
-  expect(sealed.getAttribute('src')?.startsWith(SEALED_VISUAL_URL_PREFIX)).toBe(true)
+  expect(sealed.getAttribute('src')).toBe(DESKTOP_VISUAL_HOST_URL)
   expect(sealed.getAttribute('title')).toBe('Sortable')
   // Its source is still the block's text, behind Show source.
   expect(container.querySelector('.ds-code-block__body pre')?.textContent).toContain('t.onclick')

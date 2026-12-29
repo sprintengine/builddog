@@ -70,6 +70,7 @@ import {
 import { TourGlyph, PlayGlyph, PauseGlyph, StepListGlyph } from '@renderer/components/ui/TourGlyphs'
 import { KebabGlyph } from '@renderer/components/ui/KebabGlyph'
 import { OpenInWindowGlyph } from '@renderer/components/ui/OpenInWindowGlyph'
+import { CommentGlyph } from '@renderer/components/ui/CommentGlyph'
 import { QuoteGlyph } from '@renderer/components/ui/QuoteGlyph'
 import { StarGlyph } from '@renderer/components/ui/StarGlyph'
 import { FileTypeGlyph, FolderGlyph } from '@renderer/components/ui/FileTypeGlyph'
@@ -135,6 +136,7 @@ export const specimens: Specimen[] = [
       'KebabGlyph',
       'OpenInWindowGlyph',
       'QuoteGlyph',
+      'CommentGlyph',
       'StarGlyph',
     ],
     cells: {
@@ -156,6 +158,7 @@ export const specimens: Specimen[] = [
         KebabGlyph,
         OpenInWindowGlyph,
         QuoteGlyph,
+        CommentGlyph,
         StarGlyph: (props) => <StarGlyph filled {...props} />,
       }),
     },

@@ -367,6 +367,50 @@ the quote as a chip where that machine reads a page quote's token
 (`conversation-browser-quotes`). With an older machine, the page, the element
 and the words go into the composer as a blockquote instead.
 
+#### Commenting on a mock-up, a diagram or a picture
+
+Open a visual that an agent drew (a mock-up, a chart), a diagram or a picture
+at its larger size and press **Comment**, the speech bubble in the viewer's
+header. The part under the pointer is outlined, and a click on it opens the
+same comment editor as a quote's. A numbered pin stays where the comment was
+made, and the next click makes the next one. While Comment is on, a click
+never reaches the visual, so a button in a mock-up is not pressed. The round
+arrow in the header sends the comments, and its badge counts them; they are
+chips in the composer as well, so words can go with them. ⌘Enter (Ctrl+Enter)
+in the editor sends at once, and Escape turns Comment off before it closes the
+viewer.
+
+Each comment is a quote with the visual's name, the place in percent of its
+width and height, and, for a drawing, the element that was clicked, described
+as the browser pane's picker describes one. A picture gives the place only.
+
+```
+[quote 1] on a visual
+Visual: {"name":"Checkout","kind":"drawing","fromLeft":"8.2%","fromTop":"70.9%"}
+> Pay now
+Element: {"tag":"button","selector":"#pay","html":"<button id=\"pay\">Pay now</button>"}
+Comment: Make this green
+```
+
+All of it is the visual's own words, held to the same rules as a web page's
+("Quoting a web page"): a visual can run a script of its own, which could
+answer a click with anything.
+
+A visual with a script runs in a frame the app cannot read, so the app asks
+the small reporter in that frame what is at a point and gets a description
+back (`src/shared/visual-pick.ts`). The frame's page has a policy of its own,
+because a `srcdoc` frame takes on the app's, which refuses every inline script.
+The shell serves that page to a desktop window, and the web listener serves it
+at `/visual-frame` to a browser tab and an embedded chat
+(`src/shared/sealed-visual-host.ts`).
+
+It works the same in a chat on a paired machine and in a browser tab: the
+comments are part of the message, and nothing about them is kept elsewhere. An
+embedded chat is read-only, so it has no Comment button. On the phone, Comment
+is in the visual's full view and the picture viewer: a tap on a part opens the
+quote's sheet (`mobile/docs/conversations.md`). The phone has no larger view of
+a diagram, so a diagram is commented on from a window.
+
 ## Installed CLI providers
 
 Claude and Codex use their native headless interfaces. ACP providers share an

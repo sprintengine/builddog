@@ -6,13 +6,8 @@ import {
   type BrowserPickTheme,
   type BrowserPickedElement,
 } from '../../../../../../shared/browser'
-import {
-  BROWSER_QUOTE_TURN,
-  QUOTE_ELEMENT_ATTRIBUTES_CHARS,
-  QUOTE_ELEMENT_HTML_CHARS,
-  defangQuoteSyntax,
-  normaliseLineBreaks,
-} from '../../../../../../shared/chat-quotes'
+import { BROWSER_QUOTE_TURN, defangQuoteSyntax, normaliseLineBreaks } from '../../../../../../shared/chat-quotes'
+import { elementAttributesText, elementHtmlSnippet, elementWords } from '../../../../../../shared/element-quote'
 import type { SelectionAnchor, SelectionCitation } from '../../../panels/agentChat/quoteSelection'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
@@ -231,52 +226,6 @@ export function pageQuoteOfSelection(selection: BrowserPageSelection): Selection
   }
 }
 
-// The attributes in the order an agent searches by: the ones a person names
-// an element with first, then where it points.
-const ATTRIBUTE_ORDER = [
-  'id',
-  'data-testid',
-  'data-test-id',
-  'data-test',
-  'data-cy',
-  'data-qa',
-  'class',
-  'name',
-  'type',
-  'role',
-  'aria-label',
-  'title',
-  'alt',
-  'placeholder',
-  'for',
-  'href',
-  'src',
-]
-
-/** An element's attributes as HTML writes them, the telling ones first, held to the cap a quote carries. */
-export function elementAttributesText(attributes: Record<string, string>): string {
-  const keys = [
-    ...ATTRIBUTE_ORDER.filter((key) => key in attributes),
-    ...Object.keys(attributes).filter((key) => !ATTRIBUTE_ORDER.includes(key)),
-  ]
-  let text = ''
-  for (const key of keys) {
-    const value = attributes[key]!.replace(/\s+/gu, ' ').trim()
-    if (!value) continue
-    const pair = `${key}="${value.replace(/"/gu, '&quot;')}"`
-    const next = text ? `${text} ${pair}` : pair
-    if (next.length > QUOTE_ELEMENT_ATTRIBUTES_CHARS) break
-    text = next
-  }
-  return text
-}
-
-/** The start of an element's HTML, whitespace folded, cut with an ellipsis past the cap a quote carries. */
-export function elementHtmlSnippet(outerHtml: string): string {
-  const folded = outerHtml.replace(/\s+/gu, ' ').trim()
-  return folded.length <= QUOTE_ELEMENT_HTML_CHARS ? folded : `${folded.slice(0, QUOTE_ELEMENT_HTML_CHARS - 1)}…`
-}
-
 /**
  * A picked element, as a quote: its visible words are the passage (else its
  * accessible name, else its tag), and the page, its selector, tag,
@@ -285,14 +234,7 @@ export function elementHtmlSnippet(outerHtml: string): string {
  * and an agent finds the code by the words and the selector.
  */
 export function pageQuoteOfElement(picked: BrowserPickedElement): SelectionCitation {
-  const named =
-    picked.text.trim() ||
-    picked.attributes['aria-label'] ||
-    picked.attributes.alt ||
-    picked.attributes.title ||
-    picked.attributes.placeholder ||
-    `<${picked.tagName}>`
-  const passage = named.replace(/\s+/gu, ' ').trim()
+  const passage = elementWords(picked)
   const component = picked.components[0]
   return {
     turnId: BROWSER_QUOTE_TURN,

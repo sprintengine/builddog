@@ -254,6 +254,19 @@ const verifyRichConversation: ConversationThread = {
   host: undefined,
   pullRequests: undefined,
 };
+/** A reply with a mock-up in it, to open full screen and comment on. A day older than the diagrams. */
+const verifyMockupConversation: ConversationThread = {
+  ...verifyRichConversation,
+  workspaceId: "ws-mockup",
+  agentId: "agent-mockup",
+  sessionId: "session-mockup",
+  title: "A mock-up of the checkout",
+  chatTitle: "A mock-up of the checkout",
+  updatedAt: at(4 * 24 * 60 * minutes),
+  lastUserMessageAt: at(4 * 24 * 60 * minutes + 5 * minutes),
+  lastTurnEndedAt: at(4 * 24 * 60 * minutes),
+  lastVisitedAt: at(4 * 24 * 60 * minutes - minutes),
+};
 /**
  * The same, streaming: opened for the first time after launch, it replays a
  * reply a few characters at a time, so its diagram and its formula show as
@@ -954,6 +967,35 @@ function richTurns(): ConversationEvent[] {
   ];
 }
 
+function mockupTurns(): ConversationEvent[] {
+  const owner = verifyMockupConversation;
+  const said = (type: string, payload: Record<string, unknown>, agoMs: number) =>
+    event(type, { turnId: "mockup-one", ...payload }, agoMs, owner);
+  const day = 24 * 60 * minutes;
+  return [
+    said("user_message", { text: "Show me the new checkout before you build it." }, 4 * day + 5 * minutes),
+    said("turn_started", {}, 4 * day + 5 * minutes),
+    said(
+      "content_delta",
+      {
+        text: [
+          "Everything is on one page now:",
+          "",
+          "```visual",
+          "<h2>Checkout</h2>",
+          '<div style="border: 1px solid var(--border); border-radius: 8px; padding: 16px">',
+          "  <p>Two seats, billed each month</p>",
+          '  <button id="pay" style="width: 100%; height: 440px">Pay now</button>',
+          "</div>",
+          "```",
+        ].join("\n"),
+      },
+      4 * day + 4 * minutes,
+    ),
+    said("turn_completed", { durationMs: 60_000 }, 4 * day),
+  ];
+}
+
 // Studio's two kinds of message, between the person's: an agent the chat
 // launched reports back, and a turn stopped by a usage limit resumes once the
 // limit resets. Their words open with Studio's name, as the agent reads them;
@@ -1187,7 +1229,9 @@ function fakeChat(workspaceId: string): FakeChat {
   const known = fakeChats.get(workspaceId);
   if (known) return known;
   const made = (
-    workspaceId === verifyRichConversation.workspaceId
+    workspaceId === verifyMockupConversation.workspaceId
+      ? { owner: verifyMockupConversation, history: mockupTurns(), turnOpen: false, pending: 0 }
+      : workspaceId === verifyRichConversation.workspaceId
       ? { owner: verifyRichConversation, history: richTurns(), turnOpen: false, pending: 0 }
       : workspaceId === verifyRichLiveConversation.workspaceId
       ? {
@@ -1245,6 +1289,7 @@ function fakeListed(): ConversationThread[] {
     verifyLocalConversation,
     verifySettledConversation,
     verifyRichConversation,
+    verifyMockupConversation,
     verifyRichLiveConversation,
     verifyNoticesConversation,
     verifyFilesConversation,

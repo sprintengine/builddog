@@ -39,9 +39,14 @@
 //   HTML parser the app does not (the desktop's `readVisualParts`, done the
 //   same way).
 //
+// Full screen, the person can comment on a place in it. The host page then
+// lays a cover of its own over the frame, so a tap picks and presses nothing,
+// asks the frame's reporter what is there, and tells the app the place with it.
+//
 // The host page speaks to the app only through
-// `window.ReactNativeWebView.postMessage`, of three things: the visual's
-// height, a link the person tapped, and that there was nothing to draw. The
+// `window.ReactNativeWebView.postMessage`, of four things: the visual's
+// height, a link the person tapped, a place they tapped to comment on, and
+// that there was nothing to draw. The
 // visual's own script could send the same, so every message is read as
 // untrusted (`readVisualMessage`): its shape is checked, a height is capped,
 // and a link opens only once the person has said yes to it.
@@ -59,6 +64,8 @@ import {
   VISUAL_VARIABLES,
   type VisualTheme,
 } from "../../../../../src/shared/visual-document";
+import type { QuoteSpot } from "../../../../../src/shared/chat-quotes";
+import { readVisualPick, VISUAL_PICK_TIMEOUT_MS, visualSpot, type VisualPick } from "../../../../../src/shared/visual-pick";
 import { typography, type Theme, type ThemeColors } from "../../../theme/tokens";
 import { copy } from "../../../../../src/shared/copy";
 
@@ -129,7 +136,7 @@ export function visualThemeFor(theme: Pick<Theme, "colors" | "isDark">): VisualT
  * synchronous digest; the regression suite recomputes it from the mirrored
  * builder, so a change there fails the build instead of a visual's frame.
  */
-export const VISUAL_REPORTER_HASH = "'sha256-xlOdYQcmhVKChp7JK/aoCsaEN7yJsvARCeEGOSJzwZA='";
+export const VISUAL_REPORTER_HASH = "'sha256-FZdPtmcbCoIyLMqyXPNQqPKbmqtecsOsN2BLODP9dm4='";
 
 // Where the visual's head and body go in the desktop's sealed document. The
 // document is ours up to them (a theme value cannot hold a `<`), so each
@@ -202,7 +209,25 @@ const HOST_SCRIPT = `(function () {
     tell({ type: 'empty' });
     return;
   }
-  var frame = document.createElement('iframe'), listening = false, theme = null;
+  var frame = document.createElement('iframe'), cover = document.createElement('div'), listening = false, theme = null, asked = null, asks = 0;
+  function answer(id, element) {
+    if (!asked || asked.id !== id) return;
+    clearTimeout(asked.timer);
+    var at = asked.at;
+    asked = null;
+    tell({ type: 'comment-at', x: at.x, y: at.y, width: at.width, height: at.height, element: element });
+  }
+  cover.hidden = true;
+  cover.setAttribute('role', 'button');
+  cover.setAttribute('aria-label', data.coverLabel);
+  cover.addEventListener('click', function (event) {
+    if (asked) return;
+    var box = frame.getBoundingClientRect(), id = ++asks;
+    asked = { id: id, at: { x: event.clientX - box.left, y: event.clientY - box.top, width: box.width, height: box.height } };
+    asked.timer = setTimeout(function () { answer(id, null); }, data.pickTimeout);
+    frame.contentWindow.postMessage({ channel: data.channel, type: 'pick-at', id: id, x: asked.at.x, y: asked.at.y }, '*');
+  });
+  window.__visualCommenting = function (on) { cover.hidden = !on; };
   function postTheme() {
     if (theme && listening && frame.contentWindow) frame.contentWindow.postMessage({ channel: data.channel, type: 'theme', variables: theme.variables, colorScheme: theme.colorScheme }, '*');
   }
@@ -218,6 +243,8 @@ const HOST_SCRIPT = `(function () {
       if (!listening) { listening = true; postTheme(); }
     } else if (message.type === 'open-link' && typeof message.href === 'string' && message.href.length <= 2048) {
       tell({ type: 'open-link', href: message.href });
+    } else if (message.type === 'picked') {
+      answer(message.id, message.element);
     }
   });
   window.__visualTheme = function (next) {
@@ -227,6 +254,7 @@ const HOST_SCRIPT = `(function () {
   };
   frame.srcdoc = data.prefix + head + data.middle + body.innerHTML + data.suffix;
   document.body.appendChild(frame);
+  document.body.appendChild(cover);
 })();`;
 
 /** The page a visual's WebView loads, or why its source is shown instead. */
@@ -263,6 +291,8 @@ export function buildVisualPage(
     removed: VISUAL_REMOVED_ELEMENTS,
     channel: SEALED_VISUAL_CHANNEL,
     limit: FRAME_HEIGHT_LIMIT,
+    pickTimeout: VISUAL_PICK_TIMEOUT_MS,
+    coverLabel: copy.phone.components.document.rich.visualBlock.tapToComment,
     ...shell,
   };
   const scheme = theme.colorScheme === "dark" ? "dark" : "light";
@@ -271,7 +301,7 @@ export function buildVisualPage(
     `<meta http-equiv="Content-Security-Policy" content="${SEALED_VISUAL_POLICY}">` +
     `<meta name="viewport" content="${options.zoomable ? VIEWPORT_FULL_SCREEN : VIEWPORT_IN_REPLY}">` +
     // The frame's scheme must match its host's, or the engine paints it opaque.
-    `<style>html, body { margin: 0; padding: 0; background: transparent; } iframe { display: block; width: 100%; height: 0; border: 0; }</style>` +
+    `<style>html, body { margin: 0; padding: 0; background: transparent; } iframe { display: block; width: 100%; height: 0; border: 0; } body { position: relative; } body > div { position: absolute; top: 0; right: 0; bottom: 0; left: 0; } body > div[hidden] { display: none; }</style>` +
     `</head><body><script>${HOST_SCRIPT.replace("__VISUAL_DATA__", () => scriptData(data))}</script></body></html>`;
   return { html, scripted };
 }
@@ -281,15 +311,24 @@ export function visualThemeScript(theme: VisualTheme): string {
   return `window.__visualTheme && window.__visualTheme(${scriptData(theme)});true;`;
 }
 
+/** The statement that turns commenting on or off in a running page, for `injectJavaScript`. */
+export function visualCommentingScript(on: boolean): string {
+  return `window.__visualCommenting && window.__visualCommenting(${on ? "true" : "false"});true;`;
+}
+
 /** What a visual's page may tell the app. */
-export type VisualMessage = { type: "height"; height: number } | { type: "open-link"; href: string } | { type: "empty" };
+export type VisualMessage =
+  | { type: "height"; height: number }
+  | { type: "open-link"; href: string }
+  | { type: "comment-at"; spot: QuoteSpot; pick: VisualPick | null }
+  | { type: "empty" };
 
 /** Past this a message is not one the host page sent. */
-const MAX_MESSAGE_LENGTH = 4096;
+const MAX_MESSAGE_LENGTH = 16_384;
 /** Past this length a link is not one anybody tapped. */
 const MAX_LINK_LENGTH = 2048;
 
-/** The message, when `data` is one of the three a visual's page may send; null for anything else. */
+/** The message, when `data` is one of the four a visual's page may send; null for anything else. */
 export function readVisualMessage(data: unknown): VisualMessage | null {
   if (typeof data !== "string" || data.length > MAX_MESSAGE_LENGTH) return null;
   let parsed: unknown;
@@ -308,6 +347,15 @@ export function readVisualMessage(data: unknown): VisualMessage | null {
   if (message.type === "open-link") {
     const href = message.href;
     return typeof href === "string" && href.length > 0 && href.length <= MAX_LINK_LENGTH ? { type: "open-link", href } : null;
+  }
+  if (message.type === "comment-at") {
+    const { x, y, width, height } = message;
+    if (![x, y, width, height].every((each) => typeof each === "number" && Number.isFinite(each))) return null;
+    return {
+      type: "comment-at",
+      spot: visualSpot({ x: x as number, y: y as number }, { width: width as number, height: height as number }),
+      pick: readVisualPick(message.element),
+    };
   }
   if (message.type === "empty") return { type: "empty" };
   return null;

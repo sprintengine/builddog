@@ -52,6 +52,7 @@ export {
   LibraryGlyph,
   DownloadIcon,
   InstallUpdateIcon,
+  CommentIcon,
   QuoteIcon,
   ShareIcon,
 } from './AppGlyphs'
