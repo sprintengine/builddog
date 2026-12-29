@@ -191,7 +191,7 @@ test('a terminal has no column of text to shift, so the card never floats over i
   expect(readChatCard(WS)).toEqual({ agentId: 'one', fits: false, shown: false })
 })
 
-test('a project’s chat opens with its card, until the person puts it away', () => {
+test('a project’s chat has no card, whatever the person kept open', () => {
   const known = createRoot(document.createElement('div'))
   const listed = [{ chatId: WS, route: WINDOW_STUDIO_ROUTE, id: 'project-shop', name: 'Shop' } as WindowProject]
   function Projects() {
@@ -199,15 +199,10 @@ test('a project’s chat opens with its card, until the person puts it away', ()
     return null
   }
   act(() => known.render(<Projects />))
-  seed(null)
-  render('one')
-  expect(kept()).toBe(true)
-  expect(card()).not.toBeNull()
-  act(() => toggleChatCard(WS))
-  act(() => root!.unmount())
-  host!.remove()
+  seed(true)
   render('one')
   expect(card()).toBeNull()
+  expect(readChatCard(WS).agentId).toBeNull()
   act(() => known.unmount())
 })
 

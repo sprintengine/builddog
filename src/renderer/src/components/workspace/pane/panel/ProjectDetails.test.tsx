@@ -7,7 +7,7 @@ import type { ConversationSubagent } from '../../../../../../../packages/convers
 import type { StudioArtifact } from '../../../../../../../packages/studio-protocol/src/public'
 import type { ConversationTransport } from '../../../panels/agentChat/conversationTransport'
 
-// A project's card, from what its chat follows: the threads by what the person
+// The home page of a project's Work tab, from what its chat follows: the threads by what the person
 // has to do, what they made, and where each of them goes.
 
 vi.mock('../../../panels/agentChat/artifacts/ArtifactBody', () => ({ ArtifactBody: () => null }))
@@ -105,14 +105,7 @@ function Project() {
   return (
     <>
       <ProjectCounts workspaceId="w" counts={useProjectCounts('w', 'main')} />
-      <ProjectDetails
-        workspaceId="w"
-        rootAgentId="main"
-        name="chat"
-        machine={null}
-        family={NO_FAMILY}
-        threadsRef={null}
-      />
+      <ProjectDetails workspaceId="w" rootAgentId="main" machine={null} family={NO_FAMILY} />
     </>
   )
 }
@@ -160,7 +153,7 @@ test('the threads stand by what the person has to do, each with one line of wher
   expect(place.querySelector('[data-project-artifact="plan"]')?.textContent).toBe('Launch planVersion 2')
 })
 
-test('a thread opens beside the chat, another takes its place, and a pull request opens in the browser', () => {
+test('a thread opens, another takes its place, and a pull request opens in the browser', () => {
   press('Fix tax')
   press('Choose a provider')
   expect(readSubagentViews('w', 'main')).toEqual([{ kind: 'chat', agentId: 'ask', label: 'Choose a provider' }])
@@ -168,7 +161,7 @@ test('a thread opens beside the chat, another takes its place, and a pull reques
   expect(opened).toEqual(['https://example.com/7'])
 })
 
-test('while the card is not there, counts above the message box say how much there is', () => {
+test('while the home page is not there, counts above the message box say how much there is', () => {
   const counts = [...place.querySelectorAll('[data-project-count]')]
   expect(counts.map((count) => count.textContent)).toEqual(['1 question', '1 working', '1 to review', '1 artifact'])
   expect(counts[0]!.getAttribute('data-attention')).toBe('warn')

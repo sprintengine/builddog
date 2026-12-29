@@ -8,7 +8,7 @@ import { ProjectAroundProvider, type WindowProject } from '../../projects/projec
 // Where a chat's tab draws a subagent: at the chat's right with room for both,
 // over the chat without it.
 
-vi.mock('./subagentFamily', () => ({ NO_FAMILY: {}, SubagentFamilyScope: () => null }))
+vi.mock('./subagentFamily', () => ({ NO_FAMILY: { children: [] }, SubagentFamilyScope: () => null }))
 vi.mock('./LaneChatView', () => ({ LaneChatView: () => <p>lane</p> }))
 vi.mock('./workflowBoard', () => ({ WorkflowBoardView: () => <p>board</p> }))
 vi.mock('../../../studio/environmentStudio', async (original) => ({
@@ -26,6 +26,7 @@ const { SubagentChatHost, SubagentViewHeader } = await import('./SubagentChatHos
 const { openSubagentView, readCoveringSubagentViews, readSubagentViews, resetSubagentViews, useOpenSubagent } =
   await import('./subagentViewStack')
 const { ChatLinkText } = await import('./ChatLinkText')
+const { WorkTab } = await import('../../workspace/pane/WorkTab')
 const { ArtifactOwnerContext, InArtifactContext } = await import('./artifacts/openArtifact')
 
 let width = 1200
@@ -120,13 +121,76 @@ test('beside an open artifact it covers the chat however wide that is, so the di
   expect(stack()).toEqual([])
 })
 
-test('a workflow’s board takes a chat’s whole tab, and a project’s chat keeps the middle', () => {
+test('a workflow’s board takes a chat’s whole tab', () => {
   draw()
   act(() => openSubagentView('w', 'main', { kind: 'workflow', ownerAgentId: 'main', taskId: 't' }))
   expect(mainShown()).toBe(false)
-  draw({ key: 'p', id: 'p', name: 'Storefront' } as WindowProject)
+})
+
+const PROJECT = { key: 'p', id: 'p', name: 'Storefront', agentId: 'main' } as WindowProject
+const inWorkTab = (tab: ReactNode) => (
+  <>
+    {tab}
+    <WorkTab workspaceId="w" active />
+  </>
+)
+const work = () => place.querySelector<HTMLElement>('[data-work-tab]')!
+const homeShown = () => work().querySelector('[data-work-home]')!.closest('.hidden') === null
+const back = () => act(() => work().querySelector<HTMLElement>('[data-work-view="top"] [data-work-back]')!.click())
+const frames = () => act(async () => void (await new Promise((done) => setTimeout(done, 40))))
+
+test('a project’s threads open in its Work tab, one level at a time, and its chat keeps the middle', async () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  expect(homeShown()).toBe(true)
+  press('open a')
   expect(mainShown()).toBe(true)
-  expect(place.querySelector('[data-subagent-beside]')?.textContent).toBe('board')
+  expect(homeShown()).toBe(false)
+  expect(place.querySelector('[data-subagent-beside]')).toBeNull()
+  expect(readCoveringSubagentViews('w', 'main')).toEqual([])
+  // Back and its name: the dialog’s, the card’s and the chat’s words are elsewhere.
+  const header = work().querySelector('[data-subagent-header]')!
+  expect(header.textContent).toBe('Thread a')
+  await frames()
+  // No message box is drawn here, so the way back has the keyboard.
+  expect((document.activeElement as HTMLElement).dataset.workBack).toBe('')
+  press('open deeper')
+  expect(stack()).toEqual(['a', 'deeper'])
+  back()
+  expect(stack()).toEqual(['a'])
+  back()
+  expect(homeShown()).toBe(true)
+  await frames()
+  expect(document.activeElement).toBe(work().querySelector('[data-work-home]'))
+})
+
+test('a project’s workflow opens its board in the Work tab too', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  act(() => openSubagentView('w', 'main', { kind: 'workflow', ownerAgentId: 'main', taskId: 't' }))
+  expect(mainShown()).toBe(true)
+  expect(work().textContent).toContain('board')
+})
+
+test('a thread keeps what it holds while the Work tab is closed', () => {
+  drawIn = inWorkTab
+  draw(PROJECT)
+  press('open a')
+  const thread = work().querySelector('[data-work-view]')!
+  drawIn = (tab) => <>{tab}</>
+  draw(PROJECT)
+  expect(thread.isConnected).toBe(false)
+  drawIn = inWorkTab
+  draw(PROJECT)
+  expect(work().contains(thread)).toBe(true)
+})
+
+test('a second agent in a project’s chat has its subagents beside it, and not in the project’s tab', () => {
+  drawIn = inWorkTab
+  draw({ ...PROJECT, agentId: 'the-project' })
+  press('open a')
+  expect(place.querySelector('[data-subagent-beside]')?.textContent).toContain('Thread a')
+  expect(homeShown()).toBe(true)
 })
 
 test('a link to a subagent of the chat it stands in, on another machine, opens it beside the chat', () => {
