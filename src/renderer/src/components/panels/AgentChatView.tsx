@@ -235,7 +235,7 @@ import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usag
 import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { agentEffortCommand, composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
-import { ProjectAroundProvider, useChatProject, useProjectAround } from '../projects/projectsModel'
+import { isProjectsAgent, ProjectAroundProvider, useChatProject, useProjectAround } from '../projects/projectsModel'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
 import {
   detectComposerTrigger,
@@ -5893,7 +5893,7 @@ function ConversationChatBodyAt({
   usePublishChatWorkflows(conversationKey, chatWorkflows)
   const isSubagentChat = binding.subagent !== undefined
   // The chat of a project itself, whose threads and artifacts stand beside it.
-  const ofProject = projectAround !== null && !isSubagentChat
+  const ofProject = !isSubagentChat && isProjectsAgent(projectAround, agentId)
   // Any other chat's subagent has its work in a block above its transcript (subagentWork.tsx).
   // A project's thread says it above its message box, as a chat does.
   const workAbove = isSubagentChat && projectAround === null

@@ -41,7 +41,7 @@ import {
   useSubagentViews,
   type SubagentView,
 } from './subagentViewStack'
-import { useProjectAround } from '../../projects/projectsModel'
+import { isProjectsAgent, useProjectAround } from '../../projects/projectsModel'
 import { showWork } from '../../workspace/pane/projectSide'
 import { ChevronLeftIcon } from '../../AppIcons'
 import { useChatPanelFacts } from './chatPanelStore'
@@ -458,7 +458,7 @@ export function SubagentChatHost({
   const inArtifact = useContext(InArtifactContext)
   // A project's own chat never leaves the middle. What is opened from it, a
   // workflow's board too, stands in the Work tab at its right side.
-  const inWork = project !== null && !inArtifact && (project.agentId ?? rootAgentId) === rootAgentId
+  const inWork = !inArtifact && isProjectsAgent(project, rootAgentId)
   // Any other chat gives a board the whole tab, for its columns (owner ruling 2026-12-03).
   const beside = room && !inArtifact && !inWork && !views.some((view) => view.kind === 'workflow')
   const place = inWork ? 'work' : beside ? 'beside' : 'over'
