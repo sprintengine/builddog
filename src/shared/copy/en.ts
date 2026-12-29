@@ -872,6 +872,21 @@ export const en = {
     repositoryHint: 'Where the agents in this project work.',
     addRepository: 'Add another repository',
     removeRepository: (folder: string) => `Remove ${folder}`,
+    // A repository that is still being cloned or made: its row, and what Create waits for.
+    coming: {
+      clone: {
+        row: (name: string) => `Cloning ${name}`,
+        waiting: (name: string) => `Waiting for ${name} to finish cloning…`,
+        failed: (name: string) => `Couldn’t clone ${name}`,
+        cancelled: (name: string) => `You stopped cloning ${name}`,
+      },
+      make: {
+        row: (name: string) => `Making ${name}`,
+        waiting: (name: string) => `Waiting for the new folder ${name}…`,
+        failed: (name: string) => `Couldn’t make ${name}`,
+        cancelled: (name: string) => `You stopped making ${name}`,
+      },
+    },
     machineOfProject: 'Computer this project is on',
     // As it stands inside a sentence: 'A folder on this computer'.
     thisComputer: 'this computer',

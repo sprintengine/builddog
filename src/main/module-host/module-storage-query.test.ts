@@ -75,6 +75,9 @@ test('getMany refuses an invalid key and fails loudly on a corrupt record', asyn
 })
 
 test("a watch hears the module's own writes and deletes at once", async () => {
+  // The folder is re-read when the test says so. A re-read between a write and
+  // its notice reports that write too, and what is told at once is asked here.
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   const changes: ModuleStorageChange[] = []
   const stop = storage.watch('decision-log', { workspaceRoot }, (change) => changes.push(change))
   try {
@@ -85,10 +88,13 @@ test("a watch hears the module's own writes and deletes at once", async () => {
     // Another scope's write is not this watch's business.
     await storage.set('decision-log', { key: 'global', value: 1 })
     await storage.set('other-module', { key: 'decision.001', value: 1, workspaceRoot })
+    // Nor does a re-read say the module's own writes a second time.
+    vi.advanceTimersByTime(20)
     await new Promise((resolve) => setTimeout(resolve, 80))
     assert.equal(changes.length, 2)
   } finally {
     stop()
+    vi.useRealTimers()
   }
 })
 
