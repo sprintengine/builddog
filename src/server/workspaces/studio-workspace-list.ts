@@ -38,6 +38,8 @@ export type StudioWorkspaceListDeps = {
   snapshot(): WorkspaceSyncSnapshot
   /** The repository a folder is a clone of; cached by the reader, never throws. */
   readRepositoryIdentity(folderPath: string): Promise<RepositoryIdentity | null>
+  /** The project that a chat is the chat of (`projects.*`); absent, or null, for an ordinary chat. */
+  projectOfChat?(workspaceId: string): string | null
   /** Where chats were started, by project folder; absent, the rows go without the project's use. */
   projectUsage?(): ProjectUsageMap
   now?(): number
@@ -162,9 +164,11 @@ export function createStudioWorkspaceList(deps: StudioWorkspaceListDeps): Studio
           // recognises its own project on this machine.
           const repository = workspace.folderPath ? await deps.readRepositoryIdentity(workspace.folderPath) : null
           const colorKey = projectColorKey({ folderPath: workspace.folderPath ?? null, repository })
+          const projectId = deps.projectOfChat?.(workspace.id)
           return {
             ...workspaceRecordView(workspace, state),
             ...chatRowOf(workspace, listedAt),
+            ...(projectId ? { projectId } : {}),
             repository,
             // The project's hue, as `terminal.list` sends it: derived here so a
             // phone paints the degree the sidebar does; null for no folder.

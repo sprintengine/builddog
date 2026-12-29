@@ -839,6 +839,11 @@ export type Workspace = {
   // the one before it is still working. Absent on every chat a person or an
   // agent started, which is the unmarked default.
   scheduledAgentId?: string | null
+  // The project that this chat was made as the one chat of (`projects.*`,
+  // server/projects). Set once, when the chat is made. The project's own
+  // `chatId` has the last word: a copy of this record, or a chat that outlived
+  // its project, names one here and is an ordinary chat.
+  projectId?: string | null
   // The layout that the chat was started to open with (a layout template's
   // layout, shared/workspace's `ChatLayoutRow`): a scheduled run's, or a new
   // chat's that another desktop asked this machine for. A window that makes a

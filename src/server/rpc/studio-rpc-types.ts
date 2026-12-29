@@ -150,6 +150,8 @@ export type StudioConversationBackend = {
     startedBy: AgentStarter,
     /** The ceiling that the request was held to, when it is below full access: its start is held to it too. */
     limit?: ConversationWirePermissionPreset,
+    /** The project that this is the chat of, which names it and stays on its record. */
+    project?: { id: string; name: string },
   ): Promise<{ ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }>
   /**
    * What a client is shown of anything read from a conversation — an event, a

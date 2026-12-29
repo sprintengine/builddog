@@ -93,7 +93,8 @@ import { recencyEqual, stableRecord, stableSet, type RowRecency } from './stable
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { newAgentId, newAgentIdSuffix } from '../../../../shared/agent-ids'
 import { nextNewChatName, terminalAgentChatName } from '../../../../shared/workspace-title'
-import { combinedAgentActivity, conversationFinishedAt, conversationLastInputAt } from './sidebar/conversationLines'
+import { combinedAgentActivity } from '../../../../shared/conversation/activity'
+import { conversationFinishedAt, conversationLastInputAt } from './sidebar/conversationLines'
 import type {
   AgentCli,
   AgentExecution,

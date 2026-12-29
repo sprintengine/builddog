@@ -220,6 +220,8 @@ import { createMcpServerForm } from '../mcp-servers/mcp-server-form'
 import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from '../mcp-servers/mcp-server-values'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createArtifacts } from '../artifacts/artifacts'
+import { createProjects } from '../projects/projects'
+import { PROJECTS_DIRNAME } from '../projects/projects-store'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
 import { createPersonSettingsPush, type PersonSettingsPush } from './person-settings-push'
@@ -663,6 +665,19 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       })
     return switched.ok
   }
+  // Delete a chat that no list offers a Settle or a Delete for (a long-lived
+  // agent's, a project's), ending what its agents run first.
+  const deleteChatWithItsAgents = async (
+    workspaceId: string,
+  ): Promise<{ ok: true } | { ok: false; message: string }> => {
+    const listed = conversations.listSessions({ workspaceId })
+    for (const session of listed.ok ? listed.sessions : [])
+      if (session.status !== 'stopped') await conversations.stopSession({ sessionId: session.sessionId })
+    // Only a settled chat is deleted, and this one is in no list to be settled from.
+    conversationLifecycle.settle(workspaceId, true, 'system')
+    const [deleted] = await worktrees.settledChatDeletion('ui').delete([workspaceId])
+    return deleted?.ok ? { ok: true } : { ok: false, message: deleted?.message ?? '' }
+  }
   // The long-lived agents' chats and browser, on the server in their container alone.
   const residentsComputer =
     process.env[RESIDENTS_ENV] === '1'
@@ -682,15 +697,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           unsettle: (workspaceId) => {
             conversationLifecycle.settle(workspaceId, false, 'system')
           },
-          deleteChat: async (workspaceId) => {
-            const listed = conversations.listSessions({ workspaceId })
-            for (const session of listed.ok ? listed.sessions : [])
-              if (session.status !== 'stopped') await conversations.stopSession({ sessionId: session.sessionId })
-            // Only a settled chat is deleted, and this one is in no list to be settled from.
-            conversationLifecycle.settle(workspaceId, true, 'system')
-            const [deleted] = await worktrees.settledChatDeletion('ui').delete([workspaceId])
-            return deleted?.ok ? { ok: true } : { ok: false, message: deleted?.message ?? '' }
-          },
+          deleteChat: (workspaceId) => deleteChatWithItsAgents(workspaceId),
           log: log("The agents' computer", { level: 'warning' }),
         })
       : null
@@ -879,7 +886,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     knowledgeBaseFor: async (chat) => {
       // A long-lived agent's chat is given its prompt and notes where a
       // project's chat is given its knowledge base, which every chat runtime
-      // takes as standing instructions.
+      // takes as standing instructions. (What a project's one chat is to be told
+      // of its project belongs here too: `projects.ofChat(chat)` says whose it is.)
       const instruction = await residentsComputer?.instructionFor(chat)
       return instruction ? { instruction } : knowledgeBases.forChat(chat)
     },
@@ -2182,6 +2190,32 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     sweepArtifacts()
   })
 
+  // The person's projects, and the one chat of each. The long-lived agents'
+  // computer keeps none: its chats are theirs.
+  const projects = residentsComputer
+    ? null
+    : createProjects({
+        root: join(dataDir, PROJECTS_DIRNAME),
+        chats: {
+          record: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
+          records: () => workspaceRegistry.getRecords(),
+          deleted: (workspaceId) => isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId),
+          sessions: (workspaceId) => {
+            const listed = conversations.listSessions({ workspaceId })
+            return listed.ok ? listed.sessions : []
+          },
+          rename: (workspaceId, name) => void conversationLifecycle.rename(workspaceId, name, 'system'),
+          delete: (workspaceId) => deleteChatWithItsAgents(workspaceId),
+        },
+        log: log('Projects', { level: 'warning' }),
+      })
+  const stopFollowingProjectChats = projects
+    ? [
+        workspaceRegistry.subscribe(() => projects.chatsChanged()),
+        conversations.onEvent((event) => projects.chatMoved(event.workspaceId)),
+      ]
+    : []
+
   // The passwords and keys that chats' agents ask the person for
   // (`secret.ask`), kept here with the chats. A settled or deleted chat's
   // values are forgotten with it.
@@ -2554,6 +2588,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         agentSecrets.dispose()
         stopSweepingArtifacts()
       },
+      () => {
+        for (const stop of stopFollowingProjectChats.splice(0)) stop()
+        return projects?.dispose()
+      },
       // The servers the Studio itself started stop with it: nothing would be
       // left to stop them from.
       () => {
@@ -2633,6 +2671,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       snapshot: () => workspaceSyncService.getSnapshot(),
       readRepositoryIdentity: (folderPath) => readRepositoryIdentity(folderPath),
       projectUsage: () => agentLaunchSettings.get().projectUsage,
+      projectOfChat: (workspaceId) => projects?.idOfChat(workspaceId) ?? null,
     }),
     /**
      * A project's checkout and what a chat in it can use, as
@@ -2684,6 +2723,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentSurfaces,
     /** What chats' agents saved under a name (artifacts.ts). */
     artifacts,
+    /** The person's projects (projects.ts); null in the long-lived agents' container. */
+    projects,
     /** The secrets that chats' agents ask the person for (agent-secrets.ts). */
     agentSecrets,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */

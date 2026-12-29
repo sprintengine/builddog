@@ -187,6 +187,12 @@ import {
   type StudioArtifactsTopicMap,
 } from './artifacts.js'
 import {
+  STUDIO_PROJECTS_METHODS,
+  STUDIO_PROJECTS_TOPICS,
+  type StudioProjectsMethodMap,
+  type StudioProjectsTopicMap,
+} from './projects.js'
+import {
   STUDIO_AGENT_SYNC_METHODS,
   STUDIO_AGENT_SYNC_TOPICS,
   type StudioAgentSyncMethodMap,
@@ -412,6 +418,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioAgentSurfacesMethodMap &
   StudioAgentSecretsMethodMap &
   StudioArtifactsMethodMap &
+  StudioProjectsMethodMap &
   StudioAccessMethodMap &
   StudioWebDevicesMethodMap &
   StudioWebTabMethodMap &
@@ -438,7 +445,8 @@ type StudioConversationMethodMap = {
   'conversation.create': {
     params: StudioConversationCreateParams
     result: { conversation: StudioCreatedConversation }
-    errors: StudioRuntimeRefusalCode | 'ceiling_exceeded'
+    /** `conflict` for a project that has its chat already. */
+    errors: StudioRuntimeRefusalCode | 'ceiling_exceeded' | 'conflict'
   }
   'conversation.send': Command<'send'>
   'conversation.interrupt': Command<'interrupt'>
@@ -759,20 +767,30 @@ export type StudioNewChatOptions = {
  * of its own, or (`folder`) as a new chat in a folder on that machine that no
  * workspace there names yet, the way New chat starts one in a folder it
  * browsed or typed (`new-chat-folder`). A client that is not an owner names
- * only a folder that Studio knows.
+ * only a folder that Studio knows. Or (`projectId`) as the one chat of a
+ * project (`projects.ts`): the server picks its folder and its name, and
+ * refuses a second one `conflict`.
  */
 export type StudioConversationCreate = StudioNewChatOptions &
   (
-    | (ConversationCreateRequest & { noProject?: undefined; folder?: undefined })
+    | (ConversationCreateRequest & { noProject?: undefined; folder?: undefined; projectId?: undefined })
     | (Omit<ConversationCreateRequest, 'workspaceId'> & {
         workspaceId?: undefined
         noProject: true
         folder?: undefined
+        projectId?: undefined
       })
     | (Omit<ConversationCreateRequest, 'workspaceId'> & {
         workspaceId?: undefined
         noProject?: undefined
         folder: string
+        projectId?: undefined
+      })
+    | (Omit<ConversationCreateRequest, 'workspaceId'> & {
+        workspaceId?: undefined
+        noProject?: undefined
+        folder?: undefined
+        projectId: string
       })
   )
 
@@ -796,6 +814,7 @@ export function parseStudioConversationCreate(
     commandId: _commandId,
     noProject,
     folder,
+    projectId,
     newChat,
     worktree,
     worktreeName,
@@ -817,6 +836,13 @@ export function parseStudioConversationCreate(
     return { ok: false, message: '"folder" takes the place of "workspaceId" and "noProject".' }
   if (folder !== undefined && inWorktree !== undefined)
     return { ok: false, message: 'A chat in a folder names no project worktree: ask for "worktree" instead.' }
+  if (projectId !== undefined) {
+    if (!id(projectId)) return { ok: false, message: '"projectId" names a project.' }
+    if (noProject || folder !== undefined || request.workspaceId !== undefined)
+      return { ok: false, message: '"projectId" takes the place of "workspaceId", "folder" and "noProject".' }
+    if (worktree || worktreeName !== undefined || inWorktree !== undefined || container !== undefined)
+      return { ok: false, message: "A project's chat runs in the project's own folder: it takes no other place." }
+  }
   for (const [name, flag] of [
     ['newChat', newChat],
     ['worktree', worktree],
@@ -860,7 +886,7 @@ export function parseStudioConversationCreate(
   // The contract's own members, read by its own validator; a chat under no
   // project names no workspace, so it is read with a stand-in and given none.
   const parsed = parseConversationCreateRequest(
-    noProject || folder !== undefined ? { ...request, workspaceId: 'no-project' } : request,
+    noProject || folder !== undefined || projectId !== undefined ? { ...request, workspaceId: 'no-project' } : request,
   )
   if (!parsed.ok) return { ok: false, message: parsed.message }
   const options: StudioNewChatOptions = {
@@ -878,6 +904,10 @@ export function parseStudioConversationCreate(
   if (noProject) {
     const { workspaceId: _standIn, ...rest } = parsed.request
     return { ok: true, create: { ...rest, ...options, noProject: true } }
+  }
+  if (typeof projectId === 'string') {
+    const { workspaceId: _standIn, ...rest } = parsed.request
+    return { ok: true, create: { ...rest, ...options, projectId } }
   }
   if (typeof folder === 'string') {
     const { workspaceId: _standIn, ...rest } = parsed.request
@@ -1032,6 +1062,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_AGENT_SURFACES_METHODS,
   ...STUDIO_AGENT_SECRETS_METHODS,
   ...STUDIO_ARTIFACTS_METHODS,
+  ...STUDIO_PROJECTS_METHODS,
   ...STUDIO_ACCESS_METHODS,
   ...STUDIO_WEB_DEVICES_METHODS,
   ...STUDIO_WEB_TAB_METHODS,
@@ -1106,6 +1137,7 @@ export type StudioTopicMap = {
   StudioAgentSurfacesTopicMap &
   StudioAgentSecretsTopicMap &
   StudioArtifactsTopicMap &
+  StudioProjectsTopicMap &
   StudioAccessTopicMap &
   StudioWebDevicesTopicMap &
   StudioWebTabTopicMap &
@@ -1164,6 +1196,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_AGENT_SURFACES_TOPICS,
   ...STUDIO_AGENT_SECRETS_TOPICS,
   ...STUDIO_ARTIFACTS_TOPICS,
+  ...STUDIO_PROJECTS_TOPICS,
   ...STUDIO_ACCESS_TOPICS,
   ...STUDIO_WEB_DEVICES_TOPICS,
   ...STUDIO_WEB_TAB_TOPICS,

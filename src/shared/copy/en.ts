@@ -17613,6 +17613,14 @@ export const en = {
           `BuildDog's database at ${path} was changed by a newer BuildDog (${detail}). Update this BuildDog, or move the database aside to go back to the records as they were before it.`,
       },
     },
+    // src/server/projects: the projects that a person makes.
+    projects: {
+      noSuchProject: "That project isn't here anymore. It may have been deleted on another device.",
+      noSuchFolder: (path: string) => `There's no folder at ${path} on that machine.`,
+      hasAChat: 'This project already has its chat. Open the project to see it.',
+      stillStarting: 'This project is busy right now. Try again in a moment.',
+      chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",
+    },
     // src/server/residents: the desktop's end of the person's long-lived agents.
     // src/server/residents/key-tools.ts: the keys that the person gives a dog bot. The first ones answer the bot.
     residentKeys: {

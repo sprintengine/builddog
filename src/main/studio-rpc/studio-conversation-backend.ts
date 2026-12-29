@@ -314,7 +314,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     },
     ...(deps.chatContainers ? { chatContainers: true } : {}),
     ...(deps.chatContainers?.watchSetup ? { watchContainerSetup: deps.chatContainers.watchSetup } : {}),
-    async create(request, launchCommandId, startedBy, limit) {
+    async create(request, launchCommandId, startedBy, limit, project) {
       if (request.container) {
         if (!deps.chatContainers)
           return {
@@ -384,6 +384,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ...(request.allowedTools?.length ? { allowedTools: request.allowedTools } : {}),
         ...(limit ? { limit } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
+        ...(project ? { projectId: project.id, chatName: project.name } : {}),
         launchCommandId,
       })
       if (!launched.ok) {

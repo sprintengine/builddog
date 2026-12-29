@@ -146,7 +146,7 @@ async function mountSidebar() {
     await import('../../hooks/conversationSessionsStore')
   const { useTerminalSessions } = await import('../../hooks/useTerminalSessions')
   const { getWorkspaceActivity } = await import('./workspaceManagerHelpers')
-  const { combinedAgentActivity } = await import('./sidebar/conversationLines')
+  const { combinedAgentActivity } = await import('../../../../shared/conversation/activity')
   const { residentAgentWorkspaceIds } = await import('../../utils/workspaceResidency')
   const { stableRecord, stableSet } = await import('./stableRowSlices')
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]

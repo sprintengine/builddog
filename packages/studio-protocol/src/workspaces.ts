@@ -40,6 +40,11 @@ export type StudioWorkspace = {
    * lists it nowhere a person picks a chat or a project.
    */
   resident?: true
+  /**
+   * The project (`projects.ts`) that this chat is the one chat of. A client
+   * shows the chat by its project, and not again among the other chats.
+   */
+  projectId?: string
   repository?: StudioWorkspaceRepository | null
   /** The project's hue, as this Studio's sidebar paints it; null for no folder. */
   projectHue?: number | null

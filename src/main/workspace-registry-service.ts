@@ -124,6 +124,8 @@ export type WorkspaceCreateRequest = {
   titleOpen?: boolean
   /** The scheduled agent whose run this chat is; see `Workspace.scheduledAgentId`. */
   scheduledAgentId?: string
+  /** The project this chat is the one chat of; see `Workspace.projectId`. */
+  projectId?: string
   /** The layout the chat opens with; see `Workspace.openLayout`. */
   openLayout?: ChatLayoutRow
   /**
@@ -433,6 +435,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       ...(hostId ? { hostId } : {}),
       ...(input.worktree ? { worktree: input.worktree } : {}),
       ...(input.scheduledAgentId?.trim() ? { scheduledAgentId: input.scheduledAgentId.trim() } : {}),
+      ...(input.projectId ? { projectId: input.projectId } : {}),
       ...(input.openLayout ? { openLayout: input.openLayout } : {}),
       templateId: template.id,
       agents: rekeyTemplateAgents(input.agents, instantiated.agentIds),

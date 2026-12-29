@@ -4,9 +4,10 @@ import { type Workspace } from '../../../../../shared/workspace'
 import { getHighlightSwatch, hasHighlightOverride } from '../../../utils/highlight'
 import { type Tone } from '../../ui'
 import { FOCUS_RING_CLASS } from '../../ui/tokens'
+import type { ChatActivity } from '../../../../../shared/conversation/activity'
 import { copy } from '../../../../../shared/copy'
 
-export type Activity = 'working' | 'failed' | 'needs-input' | 'idle'
+export type Activity = ChatActivity
 
 // A row's status seat. It is as wide as what it says, so a row with nothing
 // to say gives its width to the title (owner ruling 2026-11-09: titles were

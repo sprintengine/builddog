@@ -34,6 +34,17 @@ artifactId, version? }`) answers one version's content. Both need
   a client opens from a chat. `parseStudioLink` does not read it, so the OS
   hands none over.
 
+### Added (projects)
+
+- `projects.list`, `projects.create`, `projects.update` and `projects.delete`,
+  with the push topic `projects.changed`, offered as `projects`. A project is a
+  name, a glyph, a hue and folders on its server; `StudioProject.work` says how
+  its chat and that chat's agents are doing.
+- `conversation.create` takes `projectId` in place of `workspaceId`, `folder`
+  and `noProject`: the chat is made in the project's first folder, or in one of
+  its own when the project has none. A second one is refused `conflict`.
+- `workspaces.list` names `projectId` on a project's chat.
+
 ### Added (a conflict's answer never overwrites a newer conflict)
 
 - `git.resolveConflict` takes `replaces`, the file's text as the window last
