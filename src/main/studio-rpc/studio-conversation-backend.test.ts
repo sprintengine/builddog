@@ -379,6 +379,7 @@ test('a chat that its caller lists by an id and a name takes both, and an id tha
       newChat: true,
       name: 'Fix tax',
       agentId: 'agent-new',
+      background: true,
       chatName: 'Fix tax',
       launchCommandId: 'launch-1',
       startedBy: { kind: 'person' },

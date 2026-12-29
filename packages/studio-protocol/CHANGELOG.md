@@ -30,7 +30,8 @@ with the `actionId` that a push, fetch or pull may carry, `create` on
 - `conversation.create` takes `agentId` for a new chat: the id that its agent
   gets. A project's server lists a thread under it before the chat is made. An
   id that an agent there already has is refused. A chat made with one also keeps
-  the `name` that it is given, and is not named after its first message.
+  the `name` that it is given, and is not named after its first message, and no
+  window of that machine opens it by itself.
 
 ### Added (what a chat's agent made, by name)
 
