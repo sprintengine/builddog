@@ -34,7 +34,8 @@ const signedOut = (thread: ConversationSubagent): boolean =>
   thread.status === 'failed' && thread.failure?.kind === 'auth_expired'
 
 export function projectThreadGroup(thread: ConversationSubagent, shown: ProjectThreadShown = {}): ProjectThreadGroup {
-  if (thread.status === 'needs_input' || signedOut(thread)) return 'waiting'
+  // One that an error stopped goes no further until the person says what to do.
+  if (thread.status === 'needs_input' || thread.status === 'failed') return 'waiting'
   if (thread.status === 'queued' || thread.status === 'starting' || thread.status === 'working') return 'working'
   if (openPullRequest(thread)) return 'review'
   // What it made is to be looked at until the person has said something since.
@@ -68,9 +69,9 @@ export function projectThreadState(thread: ConversationSubagent, shown: ProjectT
         : words.tasksDone(tasks.done, tasks.total)
     }
   }
+  if (thread.status === 'failed') return words.failed
   const open = openPullRequest(thread)
   if (open) return pullRequestLine(open)
-  if (thread.status === 'failed') return words.failed
   if (thread.status === 'stopped') return words.stopped
   if (thread.pullRequests?.some((each) => each.state === 'merged')) return words.merged
   return projectThreadGroup(thread, shown) === 'review' ? words.lookAtIt : words.done
@@ -180,7 +181,10 @@ export function projectCountsOf(
     return first ? [{ id, label: label(groups[id].length), providerId: first.providerId }] : []
   }
   const counts: ProjectCount[] = [
-    ...of('waiting', words.counts.questions),
+    ...of(
+      'waiting',
+      groups.waiting.some((each) => each.status === 'failed') ? words.counts.needYou : words.counts.questions,
+    ),
     ...of('working', words.counts.working),
     ...of('review', words.counts.review),
     ...(artifacts.length ? [{ id: 'artifacts' as const, label: words.counts.artifacts(artifacts.length) }] : []),

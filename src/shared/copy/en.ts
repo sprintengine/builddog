@@ -818,6 +818,7 @@ export const en = {
       // The small counts above the message box, which open the card.
       counts: {
         questions: (count: number) => (count === 1 ? '1 question' : `${count} questions`),
+        needYou: (count: number) => (count === 1 ? '1 needs you' : `${count} need you`),
         working: (count: number) => `${count} working`,
         review: (count: number) => `${count} to review`,
         artifacts: (count: number) => (count === 1 ? '1 artifact' : `${count} artifacts`),

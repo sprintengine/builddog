@@ -35,6 +35,9 @@ test('a thread stands with what the person has to do about it', () => {
   expect(projectThreadGroup(thread({ status: 'failed', failure: { kind: 'auth_expired', retryable: false } }))).toBe(
     'waiting',
   )
+  const broken = thread({ status: 'failed', pullRequests: [pullRequest] })
+  expect(projectThreadGroup(broken)).toBe('waiting')
+  expect(projectThreadLine(broken)).toBe('Stopped by an error')
   for (const status of ['queued', 'starting', 'working'] as const)
     expect(projectThreadGroup(thread({ status, pullRequests: [pullRequest] }))).toBe('working')
   expect(projectThreadGroup(thread({ status: 'completed', pullRequests: [pullRequest] }))).toBe('review')
