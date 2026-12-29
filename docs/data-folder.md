@@ -35,6 +35,12 @@ not connected (`docs/conversations.md`, "Following from another desktop").
 
 A paired machine's token is kept sealed by the platform's cipher.
 
+A person's projects are files too, a folder each: `projects/<slug>/project.json`
+holds the project's name, glyph, colour, folders and the id of its one chat. The
+chat itself is in the database like any other. The slug comes from the first
+name and does not change when the project is renamed. Deleting a project
+deletes that folder and its chat, and never the folders of code it names.
+
 What people or agent CLIs open by path stays a file: pictures (a first
 message's are in `conversation-first-messages/`), plans, handoff notes, CLI
 configs, skills and plugins. So do settings, secrets, logs, caches that can be

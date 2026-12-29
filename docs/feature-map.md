@@ -19,6 +19,40 @@ See `CONTRIBUTING.md` and `docs/compatibility.md` first.
 
 ## Chats and conversations
 
+**Projects** (a name, a glyph, a color and the folders its agents work in, with one chat behind it; made by a person):
+kept by one machine's server, a `project.json` each in a folder of its own under `projects` in its data folder
+(`src/server/projects/projects-store.ts`). `src/server/projects/projects.ts` holds the rules: the one chat, what the
+project says it is doing, and `ofChat({ workspaceId, agentId })`, the look-up that a chat's runtime asks when it is
+made ("is this a project's chat, and which project?"). The chat is an ordinary one, made by `conversation.create` with
+`projectId` when the first message is sent. Its record names the project (`Workspace.projectId`), and the project's
+file names the chat, which is what counts. The agents that it starts are the project's threads. Wire: `projects.*`
+(`packages/studio-protocol/src/projects.ts`, `src/server/rpc/studio-projects.ts`, capability `projects`). What a
+project says comes from the rule that draws a chat's row (`src/shared/conversation/activity.ts`), and its words are in
+`src/shared/project-state.ts`. The look (glyphs, the twelve hues, the one suggested by a name) is in
+`packages/conversation-timeline/src/projectLook.ts`, for the window and the phone.
+In the window: every machine's projects joined (`src/renderer/src/studio/projects.ts`,
+`src/renderer/src/components/projects/projectsModel.ts`), the sidebar's section and a row's menu
+(`src/renderer/src/components/projects/ProjectsSection.tsx`), the page that makes or changes one
+(`src/renderer/src/components/projects/ProjectMaker.tsx`, `src/renderer/src/components/projects/ProjectRepository.tsx`),
+and an empty project (`src/renderer/src/components/projects/ProjectStart.tsx`,
+`src/renderer/src/components/projects/projectStart.ts`), both on the global surface
+`src/renderer/src/components/projects/ProjectsPage.tsx`. The palette finds them by name
+(`src/renderer/src/components/ui/CommandPalette.tsx`). The setting `sidebarShows` (projects, chats or both) is in the
+sidebar's list menu (`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx`) and in Settings ▸
+Sidebar. On the phone: `mobile/src/api/projects.ts`, read with the chats in
+`mobile/src/features/conversations/ChatsContext.tsx`, and `mobile/src/features/projects/` (`ProjectsSection.tsx`,
+`ProjectMakerScreen.tsx`, `ProjectStartScreen.tsx`).
+A folder of code that a chat works in is called a folder in every word that a person reads. The code still calls that
+one a project in places (`project-icon.ts`, `project-hue.ts`, `folderGroups.ts`, `NewProjectStep.tsx`), and it has
+nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/server/studio-server.projects.test.ts`,
+`src/server/rpc/studio-projects.test.ts`, `packages/studio-protocol/test/projects.test.ts`,
+`src/renderer/src/components/projects/projectsModel.test.ts`,
+`src/renderer/src/components/projects/projectStart.test.ts`,
+`src/renderer/src/components/projects/ProjectsSection.test.tsx`,
+`src/renderer/src/components/projects/ProjectMaker.test.tsx`, `mobile/src/api/projects.regression.test.js`,
+`mobile/src/features/projects/phoneProjects.regression.test.js`,
+`mobile/src/features/conversations/chatsContext.regression.test.js`.
+
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
 the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
 folds by `src/shared/user-message-fold.ts`, on the phone in `mobile/src/features/conversations/SentWordsFold.tsx`), the height the list guesses for a row
