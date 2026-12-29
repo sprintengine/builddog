@@ -101,6 +101,7 @@ import { ConversationRuntime, type ConversationRuntimeOptions } from '../../main
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import { log } from './diagnostic-log'
 import { createGitWorktree, getGitRepoRoot } from '../../main/git'
+import { runGitCommand } from '../../main/git-run'
 import { listGitWorktrees } from '../../main/git-worktree-list'
 import { startedDependencyInstall } from '../../main/worktree-pool/dependency-install'
 import { installGitHostResolver, withGitHost } from '../../main/git-run'
@@ -673,6 +674,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   const deleteChatWithItsAgents = async (
     workspaceId: string,
   ): Promise<{ ok: true } | { ok: false; message: string }> => {
+    // The sub-agents that wait for their turn first: each one stopped below
+    // would hand its place to the next of them.
+    for (const [agentId, agent] of Object.entries(workspaceRegistry.getRecord(workspaceId)?.agents ?? {}))
+      if (agent.subagentQueued) await subagents.stop({ workspaceId, agentId })
     const listed = conversations.listSessions({ workspaceId })
     for (const session of listed.ok ? listed.sessions : [])
       if (session.status !== 'stopped') await conversations.stopSession({ sessionId: session.sessionId })
@@ -1094,6 +1099,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     subagents,
     signInOffered: subagentSignInOffered,
     awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
+    outlastsParent: (parent) => projectAgent.leads(parent),
     extensionHooks,
     chatInvoker,
     agentInvoker: (agent) => hookInvokers.ofAgent(agent),
@@ -1303,7 +1309,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           dependencyInstall: 'start',
         }),
       )
-      if (!created.ok) return { ok: false, message: created.message }
+      if (!created.ok) {
+        const commit = await withGitHost(input.hostId ? hosts.get(input.hostId) : null, () =>
+          runGitCommand(input.repoRoot, ['rev-list', '--max-count=1', '--all']),
+        )
+        const noCommits = commit.ok && !commit.stdout.trim()
+        return { ok: false, message: created.message, ...(noCommits ? { noCommits } : {}) }
+      }
       const installing = startedDependencyInstall(created.data.dependencyInstall)
       return {
         ok: true,

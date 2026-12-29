@@ -67,3 +67,19 @@ test('nothing is kept of a request nobody answered, or of one in a chat that is 
   say('main', 'approval_resolved', { requestId: 'r5', approved: true })
   expect(kept).toEqual([])
 })
+
+test('a question that the thread did not wait for is kept when it is answered after the turn', () => {
+  const { kept, say } = setUp()
+  const ask = (requestId: string, turnId: string) =>
+    say('pay', 'approval_requested', { requestId, turnId, kind: 'question', blocking: false, questions: QUESTIONS })
+  ask('r6', 't1')
+  say('pay', 'turn_completed', { turnId: 't1' })
+  // A turn that failed takes its own questions with it, and leaves the older one.
+  ask('r7', 't2')
+  say('pay', 'turn_failed', { turnId: 't2' })
+  say('pay', 'approval_resolved', { requestId: 'r7', approved: true, answers: { 'Which provider?': 'Adyen' } })
+  say('pay', 'approval_resolved', { requestId: 'r6', approved: true, answers: { 'Which provider?': 'Stripe' } })
+  expect(kept.map(({ answered }) => [answered.requestId, answered.answers])).toEqual([
+    ['r6', { 'Which provider?': 'Stripe' }],
+  ])
+})

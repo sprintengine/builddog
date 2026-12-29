@@ -162,6 +162,7 @@ import type { ConversationSubagentAnsweredPayload } from '../../packages/convers
 import { isInterruptedTurnEnd } from './conversation-attention'
 import {
   ConversationIndex,
+  type ConversationSearchOptions,
   conversationIndexTranscriptPath as transcriptPath,
   conversationStorageSegment,
 } from './conversation-index'
@@ -171,7 +172,6 @@ import type { StudioDatabase } from '../server/db/database'
 import type {
   ConversationWorkspaceKey,
   ConversationSearchInput,
-  ConversationSearchHit,
   ConversationRenameInput,
 } from '../shared/conversation-index'
 import { presentToolItem } from '../shared/conversation/presentation'
@@ -5013,10 +5013,7 @@ export class ConversationRuntime {
     }
   }
 
-  async searchThreads(
-    input: ConversationSearchInput,
-    options: { signal?: AbortSignal; onBatch?: (hits: ConversationSearchHit[]) => void } = {},
-  ) {
+  async searchThreads(input: ConversationSearchInput, options: ConversationSearchOptions = {}) {
     try {
       return { ok: true as const, hits: await this.threadIndex.search(input, options) }
     } catch (error) {

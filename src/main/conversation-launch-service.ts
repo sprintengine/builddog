@@ -214,6 +214,13 @@ export type ConversationLaunchRequest = {
    */
   agentId?: string
   /**
+   * Whether that sub-agent is still to start, asked again after each step that
+   * takes a while: it can be stopped, or deleted with its chat, meanwhile. One
+   * that is not is refused as `LAUNCH_NOT_WANTED`, or is sent nothing where
+   * its session had started.
+   */
+  stillWanted?: () => boolean
+  /**
    * With `newWorktree`, the repository that a sub-agent's worktree is cut of,
    * when that is another than its workspace's: a project can hold several.
    */
@@ -332,6 +339,9 @@ export type ConversationLaunchRequest = {
   onFirstSent?: () => void
 }
 
+/** The code of a launch that was called off while it was under way (`stillWanted`). */
+export const LAUNCH_NOT_WANTED = 'not_wanted'
+
 export type ConversationLaunchResult =
   | {
       ok: true
@@ -359,6 +369,8 @@ export type ConversationLaunchResult =
       ok: false
       code: string
       message: string
+      /** With `worktree_unavailable`: the folder is in no repository, or in one with no commit yet. */
+      nothingToCut?: true
       /**
        * A sub-agent whose CLI is not signed in, and so could not start. Its
        * record stays, for its parent's chat to offer the sign-in beside it,
@@ -461,7 +473,12 @@ export type ConversationLaunchServiceDeps = {
         /** The project's dependency install, started in the worktree and still running. */
         dependencyInstall?: StartedDependencyInstall
       }
-    | { ok: false; message: string }
+    | {
+        ok: false
+        message: string
+        /** The repository has no commit that a worktree could start from. */
+        noCommits?: true
+      }
   >
   /**
    * The worktrees a repository holds, main worktree first, as `git worktree
@@ -517,7 +534,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     workspace: ConversationLaunchWorkspace,
     folderPath: string,
     worktreeName: string | undefined,
-  ): Promise<{ ok: true; plan: NewChatWorktreePlan } | { ok: false; message: string }> {
+  ): Promise<{ ok: true; plan: NewChatWorktreePlan } | { ok: false; message: string; nothingToCut?: true }> {
     if (!deps.getRepoRoot || !deps.createWorktree) {
       return { ok: false, message: copy.main.conversationLaunchService.thisBuildDogCannotMakeWorktrees }
     }
@@ -530,6 +547,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       return {
         ok: false,
         message: copy.main.conversationLaunchService.isNotAGitRepository(projectFolder),
+        nothingToCut: true,
       }
     }
     const suffix = newWorktreeSuffix()
@@ -547,7 +565,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     baseRef: string | null,
   ): Promise<
     | { ok: true; folderPath: string; worktree: WorkspaceWorktree; dependencyInstall?: StartedDependencyInstall }
-    | { ok: false; message: string }
+    | { ok: false; message: string; nothingToCut?: true }
   > {
     const { repoRoot, projectFolder, hostId } = plan
     const made = await deps.createWorktree!({
@@ -562,7 +580,11 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       message: errorMessage(error),
     }))
     if (!made.ok)
-      return { ok: false, message: copy.main.conversationLaunchService.theChatsWorktreeCouldNot(made.message) }
+      return {
+        ok: false,
+        message: copy.main.conversationLaunchService.theChatsWorktreeCouldNot(made.message),
+        ...('noCommits' in made && made.noCommits ? { nothingToCut: true as const } : {}),
+      }
     return {
       ok: true,
       folderPath: made.path,
@@ -782,7 +804,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         other ?? workspaceRoot,
         request.worktreeName?.trim() || undefined,
       )
-      if (!plan.ok) return { ok: false, code: 'worktree_unavailable', message: plan.message }
+      if (!plan.ok) return worktreeUnavailable(plan)
       planned = plan.plan
     } else if (existingWorktreePath) {
       const found = await findExistingWorktree(workspace, workspaceRoot, existingWorktreePath)
@@ -845,7 +867,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     }
     if (planned) {
       const cut = await cutNewChatWorktree(planned, worktreeBranch ?? planned.branchName, worktreeBase)
-      if (!cut.ok) return { ok: false, code: 'worktree_unavailable', message: cut.message }
+      if (!cut.ok) return worktreeUnavailable(cut)
       if (newChat) {
         chatFolder = cut.folderPath
         chatWorktree = cut.worktree
@@ -987,6 +1009,16 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     const unkeep = () => {
       if (kept) void kept.done(firstCommandId).catch(() => undefined)
     }
+    const calledOff = (): boolean => request.stillWanted?.() === false
+    const notWanted = () => ({
+      ok: false as const,
+      code: LAUNCH_NOT_WANTED,
+      message: copy.main.conversationLaunchService.theConversationCouldNotStart,
+    })
+    if (calledOff()) {
+      unkeep()
+      return notWanted()
+    }
     let chatWorkspaceId = workspace.id
     if (newChat) {
       // Named after the message it is about to be sent, so the chat has its
@@ -1052,6 +1084,10 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // finds the chat listed, with its first message kept beside it. A write
     // that fails is reported by the registry, which keeps the chat in memory.
     await deps.persisted?.()
+    if (calledOff()) {
+      unkeep()
+      return notWanted()
+    }
 
     // The chat's CLI on the machine the chat runs on: a WSL workspace's chat
     // runs that distribution's CLI, whichever it is, as a window's chat would.
@@ -1103,7 +1139,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // worktree this chat may have been given.
     if (request.newChat === true) deps.recordProjectUse?.(workspaceRoot)
 
-    if (prompt && request.sendFirst !== false) {
+    if (prompt && request.sendFirst !== false && !calledOff()) {
       const sessionId = started.session.sessionId
       const failed = (message: string, failure?: AgentFailure | null): void => {
         deps.warn?.(message)
@@ -1137,7 +1173,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       }
       void ready
         .then(async (go) => {
-          if (!go) return
+          if (!go || calledOff()) return
           const sent = await deps.send({
             sessionId,
             commandId: firstCommandId,
@@ -1181,6 +1217,15 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
   }
 
   return { launch }
+}
+
+function worktreeUnavailable({ message, nothingToCut }: { message: string; nothingToCut?: true }) {
+  return {
+    ok: false as const,
+    code: 'worktree_unavailable',
+    message,
+    ...(nothingToCut ? { nothingToCut } : {}),
+  }
 }
 
 /** A path as two spellings of the same folder compare: without the separators that end it. */

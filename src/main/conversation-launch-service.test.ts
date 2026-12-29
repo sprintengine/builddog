@@ -815,6 +815,46 @@ test('a sub-agent that waited starts under the id it was listed by, which stays 
   assert.equal(chat.ok && chat.agentId, 'agent-cursor-abc123')
 })
 
+test('a sub-agent stopped while it is being started is written nowhere, or is sent nothing', async () => {
+  const request = {
+    workspaceId: 'ws-1',
+    cli: 'cursor',
+    prompt: 'review this',
+    subagentOf: { agentId: 'agent-1', startedAt: 5 },
+    agentId: 'agent-cursor-waited',
+  }
+  const before = harness()
+  const refused = await before.service.launch({ ...request, stillWanted: () => false })
+  assert.equal(!refused.ok && refused.code, 'not_wanted')
+  assert.deepEqual([before.record.writes.length, before.record.starts.length], [0, 0])
+
+  let wanted = true
+  const during = harness({
+    startSession: async () => {
+      wanted = false
+      return { ok: true, session: { sessionId: 'session-1' } as ConversationSessionSummary }
+    },
+  })
+  const started = await during.service.launch({ ...request, stillWanted: () => wanted })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(started.ok, true)
+  assert.equal(during.record.sends.length, 0)
+})
+
+test('a worktree that cannot be cut says whether there is anything to cut it from', async () => {
+  const request = { workspaceId: 'ws-1', cli: 'cursor', newWorktree: true, subagentOf: { agentId: 'a', startedAt: 5 } }
+  const cut = async (repository: string | null, noCommits = false) => {
+    const launched = await harness({
+      getRepoRoot: async () => repository,
+      createWorktree: async () => ({ ok: false, message: 'No.', ...(noCommits ? { noCommits } : {}) }),
+    }).service.launch(request)
+    return !launched.ok && [launched.code, launched.nothingToCut]
+  }
+  assert.deepEqual(await cut(null), ['worktree_unavailable', true])
+  assert.deepEqual(await cut('/w/acme', true), ['worktree_unavailable', true])
+  assert.deepEqual(await cut('/w/acme'), ['worktree_unavailable', undefined])
+})
+
 test('a sub-agent whose CLI is not signed in keeps its record, for its sign-in; any other chat does not', async () => {
   const failure = { kind: 'auth_expired' as const, retryable: false }
   const startSession = async (): Promise<ConversationStartSessionResult> => ({

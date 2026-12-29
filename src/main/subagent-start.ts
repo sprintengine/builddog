@@ -12,7 +12,11 @@ import { copy } from '../shared/copy'
 import { errorMessage } from '../shared/errors'
 import { slugifyWorktreeName } from '../shared/worktree-paths'
 import { NOT_TOLD_UNAVAILABLE, type LaunchedAgentLink, type LaunchLinkResult } from './agent-launch-notices'
-import type { ConversationLaunchRequest, ConversationLaunchService } from './conversation-launch-service'
+import {
+  LAUNCH_NOT_WANTED,
+  type ConversationLaunchRequest,
+  type ConversationLaunchService,
+} from './conversation-launch-service'
 import type { SubagentLifecycle, SubagentRound } from './subagent-lifecycle'
 
 /**
@@ -46,6 +50,8 @@ export type SubagentStarterDeps = {
     message: string,
     starter: AgentStarter,
   ) => Promise<{ ok: true } | { ok: false; message: string; failure?: AgentFailure }>
+  /** End the session of one that was stopped while it was being started. */
+  rest?(sessionId: string): Promise<unknown>
   now?: () => number
   log?: (message: string) => void
 }
@@ -96,6 +102,10 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
     return live.length + (starting.get(keyOf(parent)) ?? 0)
   }
 
+  /** Whether the next one has to wait: as many run as may, or others wait already and go before it. */
+  const mustWait = (parent: ChatRef): boolean =>
+    running(parent) >= deps.maxRunning(parent) || waiting(parent).length > 0
+
   const link = (parent: ChatRef, child: ChatRef, name: string, cli: string | undefined, sessionId?: string) =>
     deps.linkLaunchedAgent
       ? deps.linkLaunchedAgent({
@@ -119,6 +129,12 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
     // The first send can fail before the launch has answered with the id.
     let childId: string | undefined
     let firstSendFailed: { message: string; failure?: AgentFailure } | undefined
+    // One that waited is on the record already, where it can be stopped, or
+    // deleted with its chat, while its worktree is still being cut.
+    const stillWanted = (): boolean => {
+      const listed = listedAs ? deps.agentsOf(parent.workspaceId)?.[listedAs] : undefined
+      return !listedAs || (listed !== undefined && listed.subagentEnd?.status !== 'stopped')
+    }
     const request = (ownWorktree: boolean): ConversationLaunchRequest => ({
       startedBy: start.startedBy,
       // The parent agent's task, which the extensions' prompt hooks check.
@@ -127,7 +143,7 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
       cli: start.cli,
       prompt: start.prompt,
       name,
-      ...(listedAs ? { agentId: listedAs } : {}),
+      ...(listedAs ? { agentId: listedAs, stillWanted } : {}),
       ...(start.cliModel ? { cliModel: start.cliModel } : {}),
       ...(start.effort ? { reasoningEffort: start.effort } : {}),
       // One of its own, or where the parent works when that is a worktree.
@@ -151,8 +167,9 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
     try {
       launched = await deps.launch(request(start.worktree === true))
       // Nobody asked for the worktree by name, so a project with no repository
-      // to cut one of runs the task in its folder.
-      if (!launched.ok && launched.code === 'worktree_unavailable' && start.worktree && start.worktreeOptional)
+      // to cut one of runs the task in its folder. One that has a repository
+      // does not: threads that thought they were apart would work over each other.
+      if (!launched.ok && launched.nothingToCut && start.worktree && start.worktreeOptional)
         launched = await deps.launch(request(false))
     } catch (error) {
       return { ok: false, code: 'launch_failed', message: errorMessage(error, words.theSubAgentCouldNot) }
@@ -160,6 +177,12 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
       const left = (starting.get(startKey) ?? 1) - 1
       if (left > 0) starting.set(startKey, left)
       else starting.delete(startKey)
+      // A start that failed before it wrote anything frees its place without a word on the record.
+      if (!listedAs) queueMicrotask(() => pump(parent.workspaceId))
+    }
+    if (!stillWanted()) {
+      if (launched.ok) await deps.rest?.(launched.sessionId).catch(() => undefined)
+      return { ok: false, code: LAUNCH_NOT_WANTED, message: words.theSubAgentCouldNot }
     }
     // Its CLI is not signed in, so it never started. It stays a sub-agent of
     // this chat, ended, for the person to sign in beside it.
@@ -275,7 +298,7 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
       { parent, name: agent.name, taskLine: agent.subagentOf?.task ?? '', start: queued.start },
       agentId,
     )
-    if (started.ok) return
+    if (started.ok || started.code === LAUNCH_NOT_WANTED) return
     deps.subagents?.fail(chat, started.message)
     deps.reportFailed?.(chat, started.message)
   }
@@ -306,6 +329,7 @@ export function createSubagentStarter(deps: SubagentStarterDeps) {
 
   return {
     running,
+    mustWait,
     start,
     resume,
     wait,

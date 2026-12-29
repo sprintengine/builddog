@@ -66,7 +66,8 @@ server: what each is told, and the memory that goes back to the agent, in `src/s
 notes in `src/server/projects/project-notes.ts`; `project.note`, `project.status` and `project.search` in
 `src/server/projects/project-tools.ts`; a thread's first message, written and read, in `src/shared/project-thread.ts`;
 the limit of eight and the queue in `src/main/automation/subagent-tools.ts`, `src/main/subagent-start.ts` and
-`src/main/subagent-lifecycle.ts`; what the person answered a thread, kept in the project's chat as `subagent_answered`,
+`src/main/subagent-lifecycle.ts`; the heading that tells an agent's message from the person's in
+`src/shared/agent-message-heading.ts`; what the person answered a thread, kept in the project's chat as `subagent_answered`,
 in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for the window and the phone, are in
 `src/shared/conversation/projectThreads.ts`. In the window: the details card is
 `src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx`, the counts above the composer
@@ -79,6 +80,7 @@ in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for 
 `useProjectNow.ts`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
 to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/projects/project-agent.test.ts`,
 `src/server/projects/project-notes.test.ts`, `src/main/subagent-answers.test.ts`,
+`src/main/subagent-start.test.ts`, `src/shared/agent-message-heading.test.ts`,
 `src/shared/conversation/projectThreads.test.ts`, `packages/conversation-timeline/test/subagentAnswer.test.ts`,
 `src/renderer/src/components/workspace/pane/panel/ProjectDetails.test.tsx`,
 `src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`.

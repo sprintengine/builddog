@@ -154,9 +154,16 @@ export type AgentLaunchNoticesDeps = {
         waiting: boolean
         /** Its next round has begun, and its chat has not taken the task yet. */
         starting?: boolean
+        /** It is at work, or waits for its turn to be: it did not stop, whatever a restart took it for. */
+        goesOn?: boolean
         end?: { status: 'completed' | 'failed' | 'stopped'; error?: string; signIn?: LaunchNotice['signIn'] }
       }
     | undefined
+  /**
+   * Whether a chat's sub-agents work on when its session closes (a project's
+   * threads). Its notices then wait for its next session.
+   */
+  outlastsParent?: (parent: { workspaceId: string; agentId: string }) => boolean
   /** Whether a chat child asked the person for something that it goes on with, a secret say. */
   awaitsPerson?: (child: { workspaceId: string; agentId: string }) => boolean
   /**
@@ -485,10 +492,11 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       }
     }
     // A chat parent's turn end is not its rest (see `onChatIdle`); its close is its end.
-    // A chat that goes on with another agent waits for that one's session.
+    // A chat that goes on with another agent waits for that one's session, and
+    // so does one whose sub-agents work on without it.
     if (event.type === 'session_closed') {
       const parent = parents.get(parentKey(event))
-      if (parent && event.payload?.chatGoesOn === true) parent.restored = true
+      if (parent && (event.payload?.chatGoesOn === true || deps.outlastsParent?.(parent))) parent.restored = true
       else if (parent) dropParent(parent)
     }
   }
@@ -788,7 +796,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
       if (!notice.child.subagent) continue
       const state = deps.readChild?.(notice.child)
       if (!state) continue
-      if (notice.kind === 'waiting' && !state.waiting) {
+      if ((notice.kind === 'waiting' && !state.waiting) || (notice.kind === 'stopped' && state.goesOn)) {
         parent.pending.delete(sessionId)
         changed = true
       } else if ((notice.kind === 'stopped' || notice.kind === 'failed') && state.end?.signIn) {

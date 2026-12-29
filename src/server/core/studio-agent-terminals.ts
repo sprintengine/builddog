@@ -104,6 +104,8 @@ export type StudioAgentTerminalsDeps = {
   subagents: Pick<SubagentLifecycle, 'result' | 'onStopped' | 'awaitsTask'>
   /** Whether a chat waits for the person to answer a secret its agent asked for. */
   awaitsPerson(chat: { workspaceId: string; agentId: string }): boolean
+  /** Whether a chat's sub-agents work on when its session closes: a project's threads. */
+  outlastsParent(parent: { workspaceId: string; agentId: string }): boolean
   /** Whether the person is offered a sub-agent's sign-in that carries its task on (subagent-sign-in.ts). */
   signInOffered: (chat: { workspaceId: string; agentId: string }) => boolean
   onChatIdle: (listener: (summary: { sessionId: string; workspaceId: string; agentId: string }) => void) => void
@@ -287,18 +289,23 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     },
     readSubagentResult: (child) => deps.subagents.result(child),
     awaitsPerson: (child) => deps.awaitsPerson(child),
+    outlastsParent: (parent) => deps.outlastsParent(parent),
     readChild: (child) => {
       const agent = workspaceRegistry.getRecord(child.workspaceId)?.agents[child.agentId]
       if (!agent?.subagentOf) return undefined
       const summary = newestSessionOf(conversations, child)
       const starting = deps.subagents.awaitsTask(child)
       // One that never started has no session, and its record says how it ended.
-      if (!summary && !agent.subagentEnd && !starting) return undefined
+      const queued = agent.subagentQueued !== undefined
+      if (!summary && !agent.subagentEnd && !starting && !queued) return undefined
       const phase = summary ? conversationSummaryPhase(summary) : null
       const cli = child.cli ?? cliForConversationProvider(agent.conversation?.providerId) ?? ''
       return {
         waiting: phase === 'waiting_for_approval' || phase === 'waiting_for_input',
         ...(starting ? { starting } : {}),
+        ...(queued || starting || (!agent.subagentEnd && summary && summary.status !== 'stopped')
+          ? { goesOn: true }
+          : {}),
         ...(agent.subagentEnd
           ? {
               end: {

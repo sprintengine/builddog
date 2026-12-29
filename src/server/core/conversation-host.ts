@@ -737,7 +737,7 @@ export type ConversationListWorkspace = {
   agents?: Readonly<
     Record<
       string,
-      | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound'> &
+      | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound' | 'subagentQueued'> &
           Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode' | 'execution'>>)
       | undefined
     >
@@ -2310,6 +2310,10 @@ export function createConversationGatewayHost(
     },
     command(key, deviceId, commandId, command, fingerprint, options) {
       const carried = options?.carried
+      // One that waits for its turn has not been given its task: a message now
+      // would start it without, in the wrong folder, and its end would drop the task.
+      if (command.kind === 'send' && registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]?.subagentQueued)
+        return Promise.resolve({ ok: false, message: copy.server.core.conversationHost.waitsForItsTurn })
       // Held to the caller's limit only where the command drives the chat.
       const limit = options?.limit !== undefined && drivesChat(command) ? options.limit : undefined
       const bound: CallerLimit = limit ? { limit, ...(options?.strictLimit ? { strictLimit: true } : {}) } : {}

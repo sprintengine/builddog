@@ -4,7 +4,7 @@ import { parseChatAddress } from '../../../packages/studio-protocol/src/environm
 import type { ResidentChatLeave } from '../../../packages/studio-protocol/src/public'
 import { dogBotContext } from '../../main/automation/launch-permission-cap'
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
-import { dogBotMark } from '../../main/automation/conversation-chat-tools'
+import { dogBotMark } from '../../shared/agent-message-heading'
 import { copy } from '../../shared/copy'
 import { residentsDefaultModel } from '../../shared/cli-model-catalog'
 import { conversationPermissionPresetRefusals, conversationProviderForCli } from '../../shared/conversation-harness'

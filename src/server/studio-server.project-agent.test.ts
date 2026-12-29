@@ -56,7 +56,7 @@ const standing = (threads: ConversationSubagent[]) => threads.map(({ title, stat
 
 test('a project’s agent hands work out, hears back, and is told of it again in the next run', async () => {
   const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
-  const link = (id: string) => new RegExp(`\\]\\(builddog://chat/[^)]*agent=${id}\\)`, 'u')
+  const link = (id: string) => new RegExp(`\\]\\(builddog://chat/[^)]*agent=${id}[&)]`, 'u')
   let key: Key = { workspaceId: '', agentId: '' }
   await withServer('one', variables, async (owner) => {
     const repository = join(scratch(), 'one', 'acme')
@@ -184,5 +184,69 @@ test('a project’s agent hands work out, hears back, and is told of it again in
     assert.match(told, /- Checkout uses Stripe/u)
     assert.match(told, /\[Fix tax\]\(builddog:[^\n]*completed/u)
     assert.match(told, /\[Plan the launch\][^\n]*artifacts: \[Launch plan\]\(builddog:\/\/artifact/u)
+  })
+}, 180_000)
+
+test('threads that wait for their turn start in the next run, and go with a project that is deleted', async () => {
+  const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
+  const repository = () => join(scratch(), 'queue', 'acme')
+  const git = (...args: string[]) => execFileSync('git', ['-C', repository(), ...args], { stdio: 'pipe' }).toString()
+  let key: Key = { workspaceId: '', agentId: '' }
+  let projectId = ''
+  const parts = (name: string, count: number, seconds: number) =>
+    Array.from({ length: count }, (_, n) => `${name} ${n + 1} :: !work ${seconds}`).join(' ;; ')
+  await withServer('queue', variables, async (owner) => {
+    mkdirSync(repository())
+    writeFileSync(join(repository(), 'README.md'), 'Acme')
+    git('init', '-b', 'main')
+    git('add', '.')
+    git('-c', 'user.name=Dev', '-c', 'user.email=dev@example.com', 'commit', '-m', 'First')
+    const { project } = await owner.request('projects.create', {
+      commandId: 'make',
+      name: 'Queue',
+      glyph: 'chart',
+      hue: 20,
+      repositories: [repository()],
+    })
+    projectId = project.id
+    const { conversation } = await owner.request('conversation.create', {
+      projectId,
+      cli: 'opencode',
+      prompt: `!thread ${parts('Part', 9, 60)}`,
+      commandId: 'first',
+    })
+    key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }
+    const threads = threadsOf(owner, key)
+    await until('the ninth waits', async () => standing(threads()).includes('Part 9: queued'))
+    await until('the eighth works', async () => standing(threads()).includes('Part 8: working'))
+    // A message would start it without its task.
+    const waiting = threads().find(({ title }) => title === 'Part 9')!
+    const refused = await say(owner, waiting, 'Hurry').then(
+      () => null,
+      (error: Error) => error.message,
+    )
+    assert.match(refused ?? '', /starts by itself/u)
+    assert.ok(standing(threads()).includes('Part 9: queued'))
+  })
+  await withServer('queue', variables, async (owner) => {
+    const threads = threadsOf(owner, key)
+    await until('the ninth starts by itself', async () => standing(threads()).includes('Part 9: working'))
+    await say(owner, key, '!told')
+    const heard = await until('it hears of the ones that the quit stopped', async () =>
+      (await said(owner, key)).find((text) => text.startsWith('[BuildDog]') && text.includes('Part 1')),
+    )
+    assert.doesNotMatch(heard, /Part 9/u)
+
+    await say(owner, key, `!thread ${parts('More', 9, 60)}`)
+    await until('two wait', async () => standing(threads()).filter((each) => each.endsWith('queued')).length === 2)
+    await until(
+      'seven work',
+      async () => standing(threads()).filter((each) => /^More.*working/u.test(each)).length === 7,
+    )
+    await owner.request('projects.delete', { id: projectId, commandId: 'delete' } as never)
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    assert.doesNotMatch(git('branch', '--list'), /more-[89]/u)
+    const { conversations } = await owner.request('conversation.list', {})
+    assert.deepEqual(conversations, [])
   })
 }, 180_000)

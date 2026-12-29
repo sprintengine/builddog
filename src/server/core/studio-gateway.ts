@@ -18,6 +18,8 @@ import {
 } from '../../main/automation/subagent-tools'
 import { createSubagentStarter } from '../../main/subagent-start'
 import { expandQuotesForAgent } from '../../shared/chat-quotes'
+import { isAgentsMessage } from '../../shared/agent-message-heading'
+import { withoutRewound } from '../../main/conversation-history'
 import { createProjectTools } from '../projects/project-tools'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
@@ -344,6 +346,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     subagents: core.subagents,
     reportFailed: (chat, message) => core.agentTerminals?.launchNotices.subagentFailed(chat, message),
     sendTask: subagentTaskSender(core),
+    rest: (sessionId) => core.conversations.suspendSession({ sessionId }),
     log: log('Sub-agents', { level: 'warning' }),
   })
   startWaitingSubagents(core, subagentStarter)
@@ -1202,8 +1205,13 @@ async function personAskedOf(core: StudioCore, chat: ConversationRef): Promise<s
     { turnLimit: PERSON_ASKED_TURNS },
   )
   if (!read.ok) return []
-  const events = read.kind === 'snapshot' ? read.page.events : read.events
-  const said = events.filter((event) => event.type === 'user_message' && !event.payload?.origin)
+  const events = withoutRewound(read.kind === 'snapshot' ? read.page.events : read.events)
+  // Another agent's message that waited for the turn to end is on record with
+  // no origin, and a thread is not to be given its words as the person's.
+  const said = events.filter(
+    (event) =>
+      event.type === 'user_message' && !event.payload?.origin && !isAgentsMessage(String(event.payload?.text ?? '')),
+  )
   const turnId = said.at(-1)?.payload?.turnId
   return said
     .filter((event, index) => index === said.length - 1 || (turnId !== undefined && event.payload?.turnId === turnId))
@@ -1214,12 +1222,18 @@ async function personAskedOf(core: StudioCore, chat: ConversationRef): Promise<s
 async function searchProjectChats(core: StudioCore, workspaceId: string, query: string) {
   const record = core.workspaceRegistry.getRecord(workspaceId)
   const agents = Object.entries(record?.agents ?? {})
+  // The project's own chat is on record first, so its folder is the first asked.
   const roots = new Set(agents.flatMap(([, agent]) => conversationWorkingRoot(agent, record?.folderPath) ?? []))
   const found = await Promise.all(
-    [...roots].map((workspaceRoot) => core.conversations.searchThreads({ workspaceRoot, workspaceId, query })),
+    [...roots].map(async (workspaceRoot) => {
+      const read = await core.conversations.searchThreads({ workspaceRoot, workspaceId, query }, { newestFirst: true })
+      return read.ok ? read.hits : []
+    }),
   )
+  // The newest of each folder in turn, so that a talkative chat does not crowd out what a thread found.
+  const longest = Math.max(0, ...found.map((hits) => hits.length))
   return {
-    hits: found.flatMap((each) => (each.ok ? each.hits : [])),
+    hits: Array.from({ length: longest }, (_, at) => found.flatMap((hits) => hits[at] ?? [])).flat(),
     titles: Object.fromEntries(agents.map(([agentId, agent]) => [agentId, agent.name])),
   }
 }

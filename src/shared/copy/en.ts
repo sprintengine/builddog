@@ -17492,6 +17492,7 @@ export const en = {
         theSessionWasNotRestarted: 'The session didn’t restart.',
         subAgent: 'Sub-agent',
         noEligibleConversationOnThis: 'Couldn’t find that chat on this machine.',
+        waitsForItsTurn: 'It starts by itself when another one is done. You can message it then.',
         conversationIsUnavailable: 'Can’t open this chat right now.',
         thisDesktopCannotAddA: 'This desktop can’t add a forked chat.',
         theNewChatNeedsAn: 'The new chat needs an id of its own.',

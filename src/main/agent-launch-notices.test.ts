@@ -116,6 +116,7 @@ function harness(
     }) => Promise<{ text: string; truncated: boolean } | null>
     readChild?: AgentLaunchNoticesDeps['readChild']
     awaitsPerson?: AgentLaunchNoticesDeps['awaitsPerson']
+    outlastsParent?: AgentLaunchNoticesDeps['outlastsParent']
     /** What happens in the turn that a chat's notice starts: its send settles after it. */
     duringTurn?: () => Promise<void>
   } = {},
@@ -172,6 +173,7 @@ function harness(
     ...(options.storage ? { storage: options.storage } : {}),
     ...(options.readSubagentResult ? { readSubagentResult: options.readSubagentResult } : {}),
     ...(options.awaitsPerson ? { awaitsPerson: options.awaitsPerson } : {}),
+    ...(options.outlastsParent ? { outlastsParent: options.outlastsParent } : {}),
     ...(options.readChild ? { readChild: options.readChild } : {}),
     now: () => clock,
   })
@@ -1312,4 +1314,50 @@ test('a sub-agent that waits for a secret is told as waiting, not as finished, u
   await settle()
   assert.equal(h.turns.length, 1)
   assert.doesNotMatch(h.turns[0].message, /waiting for the person/u)
+})
+
+test('a sub-agent that waited for its turn when the app quit is not told as stopped, and its end still is', async () => {
+  let saved: string | null = null
+  const storage = { read: async () => saved, write: async (body: string) => void (saved = body) }
+  const before = harness({ chats: [chat({ status: 'active', phase: 'running' })], storage })
+  before.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  await before.notices.freeze()
+
+  let goesOn = true
+  const after = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    storage,
+    readChild: () => ({ waiting: false, ...(goesOn ? { goesOn } : {}) }),
+  })
+  await after.notices.restore()
+  after.notices.onChatIdle(chat())
+  await settle()
+  assert.equal(after.turns.length, 0)
+  assert.equal(after.notices.pendingCount(CHAT_PARENT), 0)
+
+  goesOn = false
+  after.notices.onConversationEvent(chatEvent('user_message', STOPPED_REVIEWER))
+  after.notices.onConversationEvent(chatEvent('turn_completed', STOPPED_REVIEWER))
+  await settle()
+  assert.equal(after.turns.length, 1)
+  assert.match(after.turns[0].message, /finished/u)
+})
+
+test('a chat whose sub-agents work on without its session hears of them in its next one', async () => {
+  for (const outlasts of [true, false]) {
+    const chats = [chat({ status: 'ready', phase: 'idle' })]
+    const h = harness({ chats, outlastsParent: () => outlasts })
+    h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+    chats.length = 0
+    h.notices.onConversationEvent(chatEvent('session_closed'))
+    h.notices.onConversationEvent(chatEvent('turn_completed', STOPPED_REVIEWER))
+    await settle()
+    chats.push(chat({ sessionId: 'chat-lead-2', status: 'ready', phase: 'idle' }))
+    h.notices.onChatIdle(chats[0]!)
+    await settle()
+    assert.deepEqual(
+      h.turns.map((turn) => turn.sessionId),
+      outlasts ? ['chat-lead-2'] : [],
+    )
+  }
 })
