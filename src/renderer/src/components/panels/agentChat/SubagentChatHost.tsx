@@ -197,7 +197,7 @@ function WorkViewHeader({ chat, crumbs, name, action, onCrumb }: SubagentViewHea
   return (
     <div
       data-subagent-header=""
-      className="flex h-control-lg shrink-0 items-center gap-1 border-b border-[color:var(--border-subtle)] bg-[color:var(--agent-surface)] px-2"
+      className="flex h-control-lg shrink-0 items-center gap-1 bg-[color:var(--agent-surface)] px-2"
     >
       <WorkBackButton crumbs={crumbs} onCrumb={onCrumb} />
       <TruncatedText
