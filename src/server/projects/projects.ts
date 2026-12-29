@@ -17,7 +17,9 @@ import type { ConversationSessionSummary } from '../../shared/conversation-runti
 import { errorMessage } from '../../shared/errors'
 import type { Workspace } from '../../shared/workspace'
 import { changeProjectNotes, type ProjectNoteChange } from './project-notes'
-import { openProjectsStore } from './projects-store'
+import { createProjectRoutines, type ProjectRoutineChats } from './project-routines'
+import { openProjectsStore, type KeptProject } from './projects-store'
+import type { RoutineTimerClock } from '../residents/routine-schedule'
 
 // The person's projects, on the server that keeps them: a name, a look and
 // folders, each with one ordinary chat that is made with its first message
@@ -44,6 +46,8 @@ export type ProjectsDeps = {
     /** Stop the chat's agents and delete it. */
     delete(workspaceId: string): Promise<{ ok: true } | { ok: false; message: string }>
   }
+  /** How a routine that is due reaches its project's chat. Absent, none runs. */
+  routines?: ProjectRoutineChats & { clock?: RoutineTimerClock }
   log(message: string): void
   now?: () => number
   /** How long changes are gathered before the clients hear of them. */
@@ -63,7 +67,7 @@ export function createProjects(deps: ProjectsDeps) {
   const now = deps.now ?? Date.now
   const words = copy.server.projects
   const store = openProjectsStore(deps.root, deps.log)
-  const projects = new Map<string, StudioProjectRecord>(store.found.map((project) => [project.id, project]))
+  const projects = new Map<string, KeptProject>(store.found.map((project) => [project.id, project]))
   // The project of each chat, so that asking about a chat is one look-up.
   const byChat = new Map<string, string>()
   for (const project of projects.values()) if (project.chatId) byChat.set(project.chatId, project.id)
@@ -88,7 +92,10 @@ export function createProjects(deps: ProjectsDeps) {
     return [...newest.values()]
   }
 
-  const shown = (project: StudioProjectRecord): StudioProject => {
+  const shown = ({ routines: _routines, ...record }: KeptProject): StudioProject => {
+    const kept = projects.get(record.id)
+    const listed = kept ? routines.viewOf(kept) : []
+    const project = { ...record, ...(listed.length > 0 ? { routines: listed } : {}) }
     const chat = project.chatId ? deps.chats.record(project.chatId) : null
     const agentId = leadOf(chat)
     if (!project.chatId || !chat || !agentId) return { ...project, work: NOTHING_STARTED }
@@ -120,7 +127,7 @@ export function createProjects(deps: ProjectsDeps) {
   }
 
   /** Put a changed project in place, and write it. A write that fails puts the old one back. */
-  const keep = async (project: StudioProjectRecord): Promise<void> => {
+  const keep = async (project: KeptProject): Promise<void> => {
     const before = projects.get(project.id)
     projects.set(project.id, project)
     try {
@@ -163,6 +170,31 @@ export function createProjects(deps: ProjectsDeps) {
     }
     tellSoon()
   }
+
+  const routines = createProjectRoutines({
+    // not-copy: nothing starts the routines of a server that gives them no chats.
+    chats: deps.routines ?? { busy: () => true, send: async () => ({ ok: false, message: 'No chats' }) },
+    projects: () => [...projects.values()].filter((project) => !deleting.has(project.id)),
+    chatOf: ({ chatId }) => {
+      if (!chatId || deps.chats.deleted(chatId)) return null
+      const agentId = leadOf(deps.chats.record(chatId))
+      return agentId ? { workspaceId: chatId, agentId } : 'pending'
+    },
+    setRoutines: (id, next) => {
+      const project = projects.get(id)
+      return project ? keep({ ...project, routines: next }) : Promise.resolve()
+    },
+    saved: async (id) => {
+      const project = projects.get(id)
+      if (!project) return
+      tellSoon()
+      await store
+        .write(project)
+        .catch((error: unknown) => deps.log(`A project's routines could not be written: ${errorMessage(error)}`))
+    },
+    changed: tellSoon,
+    ...(deps.routines?.clock ? { clock: deps.routines.clock } : {}),
+  })
   chatsChanged()
 
   /** Why a folder cannot be one of a project's, in words. */
@@ -186,7 +218,7 @@ export function createProjects(deps: ProjectsDeps) {
       if (missing) return missing
       const slug = await store.claim(choices.name)
       const at = now()
-      const project: StudioProjectRecord = {
+      const project: KeptProject = {
         id: randomUUID(),
         slug,
         ...choices,
@@ -196,6 +228,7 @@ export function createProjects(deps: ProjectsDeps) {
         // client joins the lists of several servers, so its place is by the
         // time that it was made, which they all count the same way.
         sortOrder: Math.min(-at, ...[...projects.values()].map((other) => other.sortOrder - 1)),
+        routines: [],
       }
       try {
         await keep(project)
@@ -233,6 +266,7 @@ export function createProjects(deps: ProjectsDeps) {
         await store.remove(project.slug)
         projects.delete(id)
         if (project.chatId) byChat.delete(project.chatId)
+        routines.moved(id)
       } finally {
         deleting.delete(id)
       }
@@ -264,7 +298,7 @@ export function createProjects(deps: ProjectsDeps) {
      * given as it is made: two look-ups, and no reading of files. A sub-agent
      * of the chat is not the project's chat.
      */
-    ofChat(chat: { workspaceId: string; agentId: string }): StudioProjectRecord | null {
+    ofChat(chat: { workspaceId: string; agentId: string }): KeptProject | null {
       const id = byChat.get(chat.workspaceId)
       if (!id || leadOf(deps.chats.record(chat.workspaceId)) !== chat.agentId) return null
       return projects.get(id) ?? null
@@ -295,12 +329,17 @@ export function createProjects(deps: ProjectsDeps) {
     },
     /** The project that a listed chat is the chat of. */
     idOfChat: (workspaceId: string): string | null => byChat.get(workspaceId) ?? null,
+    routines,
     chatsChanged,
     /** Something happened in a chat, which its project may now say. */
     chatMoved(workspaceId: string): void {
-      if (byChat.has(workspaceId)) tellSoon()
+      const id = byChat.get(workspaceId)
+      if (!id) return
+      routines.moved(id)
+      tellSoon()
     },
     async dispose(): Promise<void> {
+      routines.close()
       if (gathering) clearTimeout(gathering)
       listeners.clear()
       await store.settled()

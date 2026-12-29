@@ -56,7 +56,7 @@ const standing = (threads: ConversationSubagent[]) => threads.map(({ title, stat
 
 test('a project’s agent hands work out, hears back, and is told of it again in the next run', async () => {
   const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
-  const link = (id: string) => new RegExp(`\\]\\(builddog://chat/[^)]*agent=${id}\\)`, 'u')
+  const link = (id: string) => new RegExp(`\\]\\(builddog://chat/[^)]*agent=${id}&under=[^)]*\\)`, 'u')
   let key: Key = { workspaceId: '', agentId: '' }
   await withServer('one', variables, async (owner) => {
     const repository = join(scratch(), 'one', 'acme')
@@ -186,3 +186,54 @@ test('a project’s agent hands work out, hears back, and is told of it again in
     assert.match(told, /\[Plan the launch\][^\n]*artifacts: \[Launch plan\]\(builddog:\/\/artifact/u)
   })
 }, 180_000)
+
+test('a routine that came due while the server was off runs once, and its work goes to a thread', async () => {
+  const variables = { PATH: [AGENTS, process.env.PATH].join(delimiter) }
+  const file = join(scratch(), 'two', 'data', 'projects', 'storefront', 'project.json')
+  let key: Key = { workspaceId: '', agentId: '' }
+  await withServer('two', variables, async (owner) => {
+    const { project } = await owner.request('projects.create', {
+      commandId: 'make',
+      name: 'Storefront',
+      glyph: 'chart',
+      hue: 20,
+      repositories: [],
+    })
+    const { conversation } = await owner.request('conversation.create', {
+      projectId: project.id,
+      cli: 'opencode',
+      prompt: '!routine Review :: 0 9 * * 1-5 :: !thread Look at the pull requests :: !told',
+      commandId: 'first',
+    })
+    key = { workspaceId: conversation.workspaceId, agentId: conversation.agentId }
+    await until('the agent makes it', async () =>
+      (await said(owner, key)).some((text) => /I set up Review/u.test(text)),
+    )
+    const [listed] = (await owner.request('projects.list', {})).projects
+    assert.deepEqual(
+      listed!.routines?.map(({ title, schedule, pausedAt, lastRun }) => [title, schedule.cron, pausedAt, lastRun]),
+      [['Review', '0 9 * * 1-5', null, null]],
+    )
+  })
+  // The computer was off at the time that it was due, a week long.
+  const stored = JSON.parse(readFileSync(file, 'utf8'))
+  stored.routines[0].nextAt = Date.now() - 7 * 24 * 60 * 60_000
+  writeFileSync(file, JSON.stringify(stored))
+  await withServer('two', variables, async (owner) => {
+    const threads = threadsOf(owner, key)
+    const [thread] = await until('it hands the work to a thread', async () => threads().length > 0 && threads())
+    const sent = (await said(owner, key)).filter((text) => text.startsWith('[Routine: Review]'))
+    assert.deepEqual(sent, ['[Routine: Review]\n\n!thread Look at the pull requests :: !told'])
+    const task = readProjectThreadTask((await said(owner, thread!))[0]!)
+    assert.deepEqual(task?.asked, [], 'the person did not ask for this thread')
+    const [routine] = (await owner.request('projects.list', {})).projects[0]!.routines!
+    assert.equal(routine!.lastRun?.ok, true)
+    assert.ok(routine!.nextAt! > Date.now())
+    await owner.request('projects.routine.delete', {
+      id: (await owner.request('projects.list', {})).projects[0]!.id,
+      routineId: routine!.id,
+      commandId: 'delete',
+    })
+    assert.equal((await owner.request('projects.list', {})).projects[0]!.routines, undefined)
+  })
+}, 120_000)

@@ -23,6 +23,9 @@
 //                     these; several are parted by ";;" ("!thread Fix it :: !work 5")
 //   !work <seconds>   a task list that is worked through in that time, then a report
 //   !note <text>      writes a decision in the project's notes (project.note)
+//   !routine <title> :: <cron> :: <prompt>
+//                     sets up a routine of the project (routine.save), whose
+//                     prompt may be one of these ("!routine Review :: 0 9 * * 1-5 :: !thread Fix it")
 //   !status           says what the project's agent is told of its project (project.status)
 //   !told             says what BuildDog put ahead of the message
 //   !plugin           offers the plugin that the chat screens add
@@ -412,6 +415,10 @@ async function prompt({ sessionId, prompt: blocks }) {
   } else if (command === '!note') {
     const noted = await studioTool(sessionId, 'project.note', { kind: 'decision', text: text.slice('!note'.length) })
     await say(sessionId, noted.ok ? 'I wrote that down.' : noted.error?.message, 10)
+  } else if (command === '!routine') {
+    const [title, cron, ...rest] = text.slice('!routine'.length).split('::')
+    const saved = await studioTool(sessionId, 'routine.save', { title: title.trim(), cron, prompt: rest.join('::').trim() })
+    await say(sessionId, saved.routine ? `I set up ${saved.routine.title}.` : saved.error?.message, 10)
   } else if (command === '!status') {
     const status = await studioTool(sessionId, 'project.status', {})
     await say(sessionId, `${(status.threads ?? []).map((each) => `${each.title}: ${each.status}`).join(', ')}.`, 10)

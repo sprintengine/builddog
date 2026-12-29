@@ -17,6 +17,7 @@ const project: StudioProjectRecord = {
   createdAt: 1,
   updatedAt: 1,
   sortOrder: 0,
+  routines: [],
 }
 const lead = { workspaceId: 'ws', agentId: 'lead' }
 

@@ -7,6 +7,7 @@ import type {
 import type { SubagentStatus } from '../../shared/conversation/subagentStatus'
 import { SUBAGENT_MAX_RUNNING_IN_PROJECT } from '../../main/automation/subagent-tools'
 import type { Projects } from './projects'
+import type { KeptProject } from './projects-store'
 
 // What a project's one chat has beyond an ordinary one, for its agent: what it
 // is told of its part (its standing instructions, the same for every turn, so
@@ -59,6 +60,10 @@ export function projectInstruction(project: Pick<StudioProjectRecord, 'name' | '
       'you recommend with "(Recommended)".',
     'Write short, plain summaries: what came of it, and what the person has to decide. Link the threads and artifacts ' +
       'that you name, as Markdown links with the `link` that the tools answer with. Do not paste a thread’s report.',
+    'When the person wants something done regularly, such as every weekday at nine, make a routine with routine.save, ' +
+      'and say in one line when it runs. Change, pause or delete it with the other routine tools. At its time it reaches ' +
+      'you as a message that begins with "[Routine: its name]". BuildDog sends that, not the person, so do what it says ' +
+      'without asking, in a thread when it is larger, and say in one line when there is nothing new.',
     'This chat is shortened from time to time, and what is not written down is lost to you. Write decisions, what the ' +
       'person prefers and pitfalls down with project.note as they come up. project.status shows your notes and every ' +
       'thread, and project.search finds what was said before.',
@@ -130,7 +135,7 @@ export function createProjectAgent(deps: ProjectAgentDeps) {
   }
 
   /** What `project.status` answers, and what the memory is written from. */
-  async function status(project: StudioProjectRecord, chat: Chat) {
+  async function status(project: KeptProject, chat: Chat) {
     const [notes, listed, artifacts] = await Promise.all([
       deps.projects.notesOf(project.id).catch(() => ''),
       threads(chat),
@@ -143,6 +148,16 @@ export function createProjectAgent(deps: ProjectAgentDeps) {
       threads: listed.shown,
       ...(listed.left > 0 ? { olderThreads: listed.left } : {}),
       artifacts,
+      ...(project.routines.length > 0
+        ? {
+            routines: project.routines.map(({ id, title, schedule, pausedAt }) => ({
+              id,
+              title,
+              ...schedule,
+              ...(pausedAt === null ? {} : { paused: true }),
+            })),
+          }
+        : {}),
     }
   }
 
@@ -166,7 +181,7 @@ export function createProjectAgent(deps: ProjectAgentDeps) {
       const project = deps.projects.ofChat(chat)
       if (!project) return null
       const now = await status(project, chat)
-      if (!now.notes && now.threads.length === 0 && now.artifacts.length === 0) return null
+      if (!now.notes && now.threads.length === 0 && now.artifacts.length === 0 && !now.routines) return null
       const lines = now.threads.map((thread) =>
         [
           `- ${named(thread.title, thread.link)} (subagentId "${thread.subagentId}"): ${thread.status}`,
@@ -186,6 +201,13 @@ export function createProjectAgent(deps: ProjectAgentDeps) {
         ...(lines.length > 0
           ? [
               `Threads, the newest first:\n${lines.join('\n')}${now.olderThreads ? `\n- and ${now.olderThreads} older ones that have ended` : ''}`,
+            ]
+          : []),
+        ...(now.routines
+          ? [
+              `Your routines: ${now.routines
+                .map((each) => `${line(each.title)} (${each.cron}, ${each.timezone}${each.paused ? ', paused' : ''})`)
+                .join('; ')}`,
             ]
           : []),
         ...(now.artifacts.length > 0 ? [`Your own artifacts: ${now.artifacts.join(', ')}`] : []),

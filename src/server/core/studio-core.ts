@@ -223,6 +223,7 @@ import { createArtifacts } from '../artifacts/artifacts'
 import { artifactLinkFor, chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
 import { subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
 import { createProjectAgent, type ProjectAgent } from '../projects/project-agent'
+import { studioProjectRoutineChats } from './studio-project-routines'
 import { createProjects } from '../projects/projects'
 import { PROJECTS_DIRNAME } from '../projects/projects-store'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
@@ -2259,6 +2260,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           rename: (workspaceId, name) => void conversationLifecycle.rename(workspaceId, name, 'system'),
           delete: (workspaceId) => deleteChatWithItsAgents(workspaceId),
         },
+        routines: studioProjectRoutineChats({
+          conversations,
+          messageWaiting: messageWaitingIn,
+          createHost: (hostOptions) => createConversationHost(hostOptions),
+        }),
         log: log('Projects', { level: 'warning' }),
       })
   const projectsAgent = projects
@@ -2293,6 +2299,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     ? [
         workspaceRegistry.subscribe(() => projects.chatsChanged()),
         conversations.onEvent((event) => projects.chatMoved(event.workspaceId)),
+        // A timer stands still while the computer sleeps; waking reads the clock again.
+        powerActivity.onResume(() => projects.routines.wokeUp()),
       ]
     : []
 
@@ -2643,6 +2651,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         for (const stop of stopFollowingScheduledMessages.splice(0)) stop()
         return scheduledMessages.dispose()
       },
+      () => projects?.routines.close(),
       () => scheduledAgents.stop(),
       () => {
         for (const stop of stopFollowingAutoCompact.splice(0)) stop()

@@ -2,7 +2,11 @@ import { conversationWorkingRoot, isSubagentRecord } from '../../shared/agent-st
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
-import type { ConversationEvent, ConversationEventType } from '../../shared/conversation-runtime'
+import {
+  readConversationMessageOrigin,
+  type ConversationEvent,
+  type ConversationEventType,
+} from '../../shared/conversation-runtime'
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
 import {
@@ -19,6 +23,7 @@ import {
 import { createSubagentStarter } from '../../main/subagent-start'
 import { expandQuotesForAgent } from '../../shared/chat-quotes'
 import { createProjectTools } from '../projects/project-tools'
+import { createProjectRoutineTools } from '../projects/project-routines'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { randomUUID } from 'node:crypto'
@@ -347,6 +352,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     log: log('Sub-agents', { level: 'warning' }),
   })
   startWaitingSubagents(core, subagentStarter)
+  // The routines that came due while the server was off run now, once the
+  // threads that the last quit cut off are seen to, and with the tools in place.
+  void core.subagentsReconciled.then(() => {
+    if (!core.isShuttingDown()) core.projects?.routines.start()
+  })
   const coreTools: McpToolRegistration[] = [
     ...createConversationTools({
       ownEnvironmentId: ownId,
@@ -458,7 +468,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
           projects: core.projects,
           agent: core.projectsAgent,
           search: (workspaceId, query) => searchProjectChats(core, workspaceId, query),
-        })
+        }).concat(createProjectRoutineTools({ routines: core.projects.routines, projectOf }))
       : []),
     // A paired desktop's Create PR on one of this machine's chats: the
     // checkout, git, the forge's CLI and the drafting CLI are here, and so is
@@ -1206,6 +1216,11 @@ async function personAskedOf(core: StudioCore, chat: ConversationRef): Promise<s
   )
   if (!read.ok) return []
   const events = read.kind === 'snapshot' ? read.page.events : read.events
+  // A routine asks for its own work, so the person's last words are not what led to it.
+  const asks = (event: ConversationEvent) =>
+    event.type === 'user_message' &&
+    (!event.payload?.origin || readConversationMessageOrigin(event.payload.origin)?.reason === 'routine')
+  if (events.findLast(asks)?.payload?.origin) return []
   const said = events.filter((event) => event.type === 'user_message' && !event.payload?.origin)
   const turnId = said.at(-1)?.payload?.turnId
   return said

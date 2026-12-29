@@ -144,7 +144,8 @@ export type ConversationEvent = {
  * (`agent-compact`, `/compact` too), or the person
  * wrote to an agent the chat spawned, and the chat is asked to pass it on
  * (`agent-message`, the `user_message` naming it in `subagentMessage`), or the
- * chat has just come from another machine and carries on (`chat-transfer`).
+ * chat has just come from another machine and carries on (`chat-transfer`), or
+ * one of the project's routines is due (`routine`, its name in the words).
  */
 export type ConversationStudioMessageReason =
   | 'agent-notice'
@@ -155,6 +156,7 @@ export type ConversationStudioMessageReason =
   | 'agent-message'
   | 'agent-compact'
   | 'chat-transfer'
+  | 'routine'
 
 /**
  * Whether a Studio message is its own `/compact`: before a cache expired, or
@@ -246,6 +248,7 @@ const STUDIO_MESSAGE_REASONS: readonly string[] = [
   'agent-message',
   'agent-compact',
   'chat-transfer',
+  'routine',
 ] satisfies ConversationStudioMessageReason[]
 
 /**

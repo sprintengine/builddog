@@ -17812,6 +17812,12 @@ export const en = {
       hasAChat: 'This project already has its chat. Open the project to see it.',
       stillStarting: 'This project is busy right now. Try again in a moment.',
       chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",
+      // src/server/projects/project-routines.ts: the first is why a routine's last run failed.
+      routines: {
+        noChat: 'This project has no chat. Send it a message first.',
+        noSuchRoutine: 'That routine no longer exists.',
+        tooMany: (max: number) => `A project can have ${max} routines. Change or delete one first.`,
+      },
       // src/server/projects/project-notes.ts and project-tools.ts: what the project's agent is answered.
       onlyItsAgent: 'Only the agent of a project can use the project tools, from the project’s own chat.',
       badKind: (kinds: string) => `"kind" must be one of: ${kinds}.`,
