@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 
 import { StudioError, type StudioClient } from '../../../packages/client-runtime/src/public'
-import { addressWithoutSignIn, repositoryThere } from './elsewhere-repository'
+import { repositoryThere, type RepositoryWanted } from './elsewhere-repository'
 
 const KEY = 'github.com/acme/storefront'
 const storefront = {
@@ -23,7 +23,8 @@ function machine(answers: Record<string, (params: any) => unknown> = {}) {
     if (!answer) throw new Error(`Not answered: ${method}`)
     return answer(params)
   })
-  const find = () => repositoryThere({ request } as unknown as StudioClient, 'build-box', storefront)
+  const find = (wanted: RepositoryWanted = storefront) =>
+    repositoryThere({ request } as unknown as StudioClient, 'build-box', wanted)
   const asked = (method: string) => request.mock.calls.filter(([name]) => name === method).map(([, params]) => params)
   return { find, asked }
 }
@@ -61,7 +62,6 @@ test('else it is cloned there, without the sign-in that this machine’s remote 
   expect(asked('github.clone')).toMatchObject([
     { input: { url: 'https://github.com/acme/storefront.git', parentDir: '/home/dev/code', folderName: 'storefront' } },
   ])
-  expect(addressWithoutSignIn('git@github.com:acme/storefront.git')).toBe('git@github.com:acme/storefront.git')
   const there = machine({ 'github.clone': () => ({ ok: false, message: 'It exists.', existingPath: '/home/dev/x' }) })
   expect(await there.find()).toEqual({ ok: true, folder: '/home/dev/x' })
 })
@@ -88,4 +88,29 @@ test('a machine that cannot clone it says what to do, and a lost connection is n
     },
   })
   await expect(lost.find()).rejects.toThrow('lost')
+})
+
+test('a folder of its name that holds another repository is left alone, and the clone gets a name of its own', async () => {
+  const taken = machine({
+    'github.clone': ({ input }) =>
+      input.folderName === 'storefront'
+        ? { ok: false, reason: 'exists', message: 'storefront already exists in that folder.' }
+        : { ok: true, path: `/home/dev/code/${input.folderName}` },
+  })
+  expect(await taken.find()).toEqual({ ok: true, folder: '/home/dev/code/acme-storefront' })
+  expect(taken.asked('github.clone')).toHaveLength(2)
+})
+
+test('of a fork, the fork is cloned, because what the agent pushed is there', async () => {
+  const fork = {
+    canonicalKey: 'github.com/dev/storefront',
+    remoteUrl: 'git@github.com:dev/storefront.git',
+    name: 'storefront',
+  }
+  const fresh = machine()
+  expect(await fresh.find({ ...storefront, fork })).toEqual({ ok: true, folder: '/home/dev/code/storefront' })
+  expect(fresh.asked('github.clone')).toMatchObject([{ input: { url: 'git@github.com:dev/storefront.git' } }])
+  // A clone with both remotes is known by the repository that was forked.
+  const both = machine({ 'workspaces.list': () => ({ workspaces: [chat('/home/dev/shop')] }) })
+  expect(await both.find({ ...storefront, fork })).toEqual({ ok: true, folder: '/home/dev/shop' })
 })
