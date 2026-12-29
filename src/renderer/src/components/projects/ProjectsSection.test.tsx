@@ -103,7 +103,8 @@ test('F2 renames the project that the person is in, and not from a field', () =>
 })
 
 test('deleting says what goes and what stays, and a refusal is said', async () => {
-  vi.mocked(projectsApi.remove).mockRejectedValueOnce(new Error('It is busy.'))
+  let refuse = (_: Error): void => undefined
+  vi.mocked(projectsApi.remove).mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)))
   draw([working])
   openMenu('p1')
   act(() => menuItem('Delete project').click())
@@ -113,6 +114,11 @@ test('deleting says what goes and what stays, and a refusal is said', async () =
   act(() => [...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Delete')!.click())
   await settle()
   expect(projectsApi.remove).toHaveBeenCalledWith({ route: 'local', name: 'this computer' }, 'p1')
+  // Its threads on a machine that is away take some seconds, in which the row says that it heard.
+  expect(row('p1').textContent).toContain('Deleting…')
+  refuse(new Error('It is busy.'))
+  await settle()
+  expect(row('p1').textContent).toContain('2 working')
   expect(useToastStore.getState().toasts[0]).toMatchObject({
     title: "Couldn't delete Storefront",
     description: 'It is busy.',

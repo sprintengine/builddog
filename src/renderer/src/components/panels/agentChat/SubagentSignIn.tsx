@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type JSX } from 'react'
+import type { ConversationSubagentPlace } from '../../../../../../packages/conversation-protocol/src/public'
 import type { ConversationCliRuntimeOverrides } from '../../../../../shared/conversation-runtime'
 import type { ExecutionHostId } from '../../../../../shared/execution-host'
 import { copy } from '../../../../../shared/copy'
@@ -10,9 +11,12 @@ import { ChatSignIn } from './ChatSignIn'
 import type { StudioSubagent } from './chatSubagents'
 import { failureSignsIn } from './cliSignIn'
 import type { TranscriptEntry } from './conversationProjection'
+import { ConversationTransportProvider } from './conversationTransport'
+import { chatHostIdOf } from './paneChat'
 import { SignInWords } from './signInWords'
 import { harnessName } from './subagentIcon'
 import { subagentTasked } from './subagentStartRow'
+import { placedTransport, useChatOfPlace } from './threadPlaces'
 import { useChatSignIn, type ChatSignInWays } from './useChatSignIn'
 
 // A sub-agent whose CLI is not signed in has that CLI's sign-in in the chat that
@@ -106,6 +110,37 @@ export function subagentSignInOffer(
   return { ways: failureSignsIn(cli, failure) ? ways : { ...ways, open: undefined }, says: error }
 }
 
+/**
+ * The sign-in of a thread on another machine than its project: that machine's
+ * CLI, over this window's own way there, and in words where there is none.
+ */
+function SignInElsewhere({
+  subagent,
+  elsewhere,
+  chat,
+}: {
+  subagent: StudioSubagent
+  elsewhere: ConversationSubagentPlace
+  chat: ChatSubagents
+}): JSX.Element {
+  const placed = useChatOfPlace(elsewhere)
+  if (!placed)
+    return (
+      <p className="mt-1 text-meta text-[color:var(--text-muted)]">
+        {copy.projects.thread.signInThere(subagent.name, elsewhere.machine)}
+      </p>
+    )
+  const transport = placedTransport(placed, subagent.id)
+  return (
+    <ConversationTransportProvider value={transport}>
+      <SubagentSignIn
+        subagent={subagent}
+        chat={{ ...chat, chatId: placed.chatId, chatHostId: chatHostIdOf(transport.environment.route, null) }}
+      />
+    </ConversationTransportProvider>
+  )
+}
+
 function SubagentSignIn({ subagent, chat }: { subagent: StudioSubagent; chat: ChatSubagents }): JSX.Element {
   const ways = useChatSignIn({ ...chat, agentId: subagent.id, providerId: subagent.providerId })
   return (
@@ -124,9 +159,13 @@ export function SubagentSignInsAt({ places }: { places: readonly string[] }): JS
   if (!chat || waiting.length === 0) return null
   return (
     <div data-copy-exclude="" className="mb-3 flex flex-col gap-1.5">
-      {waiting.map((subagent) => (
-        <SubagentSignIn key={subagent.providerId} subagent={subagent} chat={chat} />
-      ))}
+      {waiting.map((subagent) =>
+        subagent.elsewhere ? (
+          <SignInElsewhere key={subagent.id} subagent={subagent} elsewhere={subagent.elsewhere} chat={chat} />
+        ) : (
+          <SubagentSignIn key={subagent.providerId} subagent={subagent} chat={chat} />
+        ),
+      )}
     </div>
   )
 }

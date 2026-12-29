@@ -181,6 +181,7 @@ import { plainLineBreaks } from '../shared/conversation/lineBreaks'
 import { STUDIO_NOTICE_PREFIX } from '../shared/studio-notice'
 import { referencesForAgent } from '../shared/chat-reference'
 import { defangQuoteSyntax, expandQuotesForAgent, quotesToInlineText } from '../shared/chat-quotes'
+import { withoutProjectThreadTags } from '../shared/project-thread'
 import { applyPromptCacheEvent } from '../shared/prompt-cache'
 import { ConversationApprovalRuleStore } from './conversation-approval-rules'
 import { ConversationAttachmentStore } from './conversation-attachment-store'
@@ -4407,7 +4408,7 @@ export class ConversationRuntime {
       // chat's "first message" to nothing: the first turn with words keeps it.
       // Excerpts are shown as words, so a quote is read as its passage, and
       // cut after that: a cut token would leave its address half-written.
-      const said = quotesToInlineText(event.payload.text)
+      const said = quotesToInlineText(withoutProjectThreadTags(event.payload.text))
       if (!session.firstUserText && said.trim()) session.firstUserText = said.slice(0, 240)
       session.lastUserText = said.slice(0, 240)
       session.lastAssistantText = ''

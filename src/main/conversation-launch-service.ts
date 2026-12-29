@@ -210,7 +210,9 @@ export type ConversationLaunchRequest = {
   /**
    * The id that a sub-agent which waited for its turn is already listed under
    * (`AgentState.subagentQueued`). Its record is written over with the chat's,
-   * and stays when the chat could not start. Read only beside `subagentOf`.
+   * and stays when the chat could not start. Or the id that a new chat's agent
+   * takes, for a caller that lists the chat before it is there. Read only
+   * beside `subagentOf`, or for a new chat.
    */
   agentId?: string
   /**
@@ -914,7 +916,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
     // fills its workspace's one template tab (`templateAgentIds` below), so the
     // tab names it rather than the template's placeholder every chat shared.
     const listedAs = subagentOf ? request.agentId : undefined
-    const agentId = listedAs ?? `agent-${cli}-${newAgentSuffix()}`
+    const agentId = listedAs ?? (newChat ? request.agentId : undefined) ?? `agent-${cli}-${newAgentSuffix()}`
     const name =
       request.name?.trim() ||
       pickRandomAgentName(
@@ -1029,14 +1031,14 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
       // title when one is on. A chat made with no prompt (a phone's New chat
       // with pictures, whose first message follows through its ordinary send)
       // is named by the titler from that message instead.
-      // A name an extension's hook gave is kept, so the titler does not replace it.
+      // A name an extension's hook or the caller gave is kept, so the titler does not replace it.
       const hooked = { name: hookedName }
       const renamed = hooked.name !== null && hooked.name !== derivedName
       // Born with its agent, in one event, so a window never shows the
       // template's tab with no agent behind it.
       const created = deps.createWorkspace({
         name: renamed ? hooked.name! : derivedName,
-        ...(firstTitle && !renamed ? { titleOpen: true } : {}),
+        ...(firstTitle && !renamed && !request.chatName?.trim() ? { titleOpen: true } : {}),
         folderPath: chatFolder,
         templateId: SOLO_CHAT_TEMPLATE_ID,
         ...(workspace.hostId ? { hostId: workspace.hostId } : {}),

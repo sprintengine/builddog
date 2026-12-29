@@ -8,8 +8,8 @@ import { visualCitation, type VisualPick } from "../../../../src/shared/visual-p
 import type { QuoteSpot } from "../../../../src/shared/chat-quotes";
 import { copy } from "../../../../src/shared/copy";
 import { chatMachinesOf } from "../doors/machineDoors";
-import { containerOfDeviceId } from "./containerChats";
-import { machineChatDeviceId, machineOfDeviceId } from "./machineChats";
+import { environmentOfRow } from "./containerChats";
+import { machineChatDeviceId } from "./machineChats";
 import { subagentThread, type SubagentChatParent } from "./subagentLogic";
 
 // What a chat's agent made and named (`artifact.save`), as the phone holds
@@ -199,22 +199,21 @@ export type ArtifactTarget = ArtifactChat & {
   format?: StudioArtifactFormat;
 };
 
+/** What the phone knows of where chats are: the chats it lists, its paired desktops, and the machines they share. */
+export type PhonePlaces = {
+  rows: readonly { deviceId: string; environmentId?: string }[];
+  sessions: readonly MobileSession[];
+  shared: SharedPlaces | null;
+};
+
 /**
  * The id that the phone reaches an environment's chats by, or null when no
  * paired desktop is it or leads to it. Asked of the chats that are listed
  * first, which name where they are, then of the paired desktops, and then of
  * the machines that the desktops share.
  */
-export function deviceIdOfEnvironment(
-  environmentId: string,
-  phone: {
-    rows: readonly { deviceId: string; environmentId?: string }[];
-    sessions: readonly MobileSession[];
-    shared: SharedPlaces | null;
-  },
-): string | null {
-  const carried = (id: string) => (machineOfDeviceId(id) ?? containerOfDeviceId(id))?.environmentId;
-  const listed = phone.rows.find((row) => row.environmentId === environmentId || carried(row.deviceId) === environmentId);
+export function deviceIdOfEnvironment(environmentId: string, phone: PhonePlaces): string | null {
+  const listed = phone.rows.find((row) => environmentOfRow(row) === environmentId);
   if (listed) return listed.deviceId;
   const paired = phone.sessions.filter((session) => session.status !== "revoked");
   const desktop = paired.find((session) => session.environmentId === environmentId);
@@ -230,13 +229,19 @@ export const chatThreadTitle = (thread: Pick<ConversationThread, "agentTitle" | 
   thread.agentTitle?.trim() || thread.chatTitle?.trim() || thread.title.trim() || words.chat;
 
 /** The chat that owns an artifact, as its own screen is opened. */
-export type ArtifactOwner = { thread: ConversationThread; parent?: SubagentChatParent };
+export type ArtifactOwner = {
+  thread: ConversationThread;
+  parent?: SubagentChatParent;
+  /** The machine that it runs on, where that is not the one that was asked: a project's thread elsewhere. */
+  environmentId?: string;
+};
 
 /**
  * The owning chat, found on its own server for an artifact that was opened
  * from another chat. A sub-agent is in no list of chats, so it is reached from
  * the chat at the top, one agent at a time down `under`. Null when any of them
- * is no longer there.
+ * is no longer there. A project's thread on another machine ends the way down:
+ * its own agents are that machine's to list.
  */
 export async function findArtifactOwner(
   api: { list(): Promise<ConversationThread[]>; artifacts: Pick<ArtifactsApi, "subagents"> },
@@ -251,10 +256,15 @@ export async function findArtifactOwner(
   let owner: ArtifactOwner = { thread: root };
   for (const agentId of below) {
     const { thread } = owner;
+    if (owner.environmentId) return null;
     const found = (await api.artifacts.subagents(thread)).find((subagent) => subagent.agentId === agentId);
-    if (!found) return null;
+    if (!found || found.elsewhere?.chatId === "") return null;
     const parent = { agentId: thread.agentId, name: chatThreadTitle(thread), main: thread === root };
-    owner = { thread: subagentThread(found, thread), parent };
+    owner = {
+      thread: subagentThread(found, thread),
+      parent,
+      ...(found.elsewhere ? { environmentId: found.elsewhere.environmentId } : {}),
+    };
   }
   return owner;
 }
@@ -262,7 +272,7 @@ export async function findArtifactOwner(
 /** What a link to an artifact opens, or null when its machine is not one that this phone reaches. */
 export function artifactLinkTarget(
   link: ArtifactLink,
-  phone: Parameters<typeof deviceIdOfEnvironment>[1],
+  phone: PhonePlaces,
 ): ArtifactTarget | null {
   const deviceId = deviceIdOfEnvironment(link.environmentId, phone);
   return deviceId === null

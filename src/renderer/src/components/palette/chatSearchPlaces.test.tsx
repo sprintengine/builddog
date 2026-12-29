@@ -79,6 +79,7 @@ test("a followed environment's chats are searched through its Studio, and a matc
     chats: () => new Map(),
     windows: () => ({ workspaces: [], chatViews: [] }),
     openEnvironmentChat: (spec) => (opened.push(spec), 'w-here'),
+    openThread: () => null,
   })
   // This computer's Studio is asked first; the paired desktop after it.
   expect(places.map((place) => place.badge)).toEqual([null, 'mac-mini'])
@@ -110,5 +111,28 @@ test("a followed environment's chats are searched through its Studio, and a matc
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   await act(async () => root.render(React.createElement(Probe)))
   expect(pending).toBe(7)
+  await act(async () => root.unmount())
+})
+
+test("a match in a thread of another machine's project opens beside that project, at its message", async () => {
+  const asked: string[] = []
+  const [here] = chatSearchPlaces({
+    chats: () => new Map([['w-thread', { id: 'w-thread', mode: 'standard', folderPath: '/Users/dev/app' }]]),
+    windows: () => ({ workspaces: [], chatViews: [] }),
+    openEnvironmentChat: () => null,
+    openThread: (chatId) => (asked.push(chatId), 'w-here'),
+  })
+  here!.rowOf({ workspaceId: 'w-thread', chatTitle: 'Lexer' })!.open({ agentId: 'agent-2', seq: 9 })
+  expect(asked).toEqual(['w-thread'])
+  // The jump is asked of the chat that the thread is drawn in, which is the project's.
+  let pending: ReturnType<typeof usePendingConversationJump> = null
+  function Probe() {
+    pending = usePendingConversationJump('w-here', 'agent-2')
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  await act(async () => root.render(React.createElement(Probe)))
+  expect(pending).toBe(9)
   await act(async () => root.unmount())
 })

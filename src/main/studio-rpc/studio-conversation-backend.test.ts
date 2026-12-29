@@ -360,3 +360,32 @@ for (const rest of ['restarted', 'stopped'] as const)
       rmSync(workspaceRoot, { recursive: true, force: true })
     }
   })
+
+test('a chat that its caller lists by an id and a name takes both, and an id that is taken is refused', async () => {
+  const launched: unknown[] = []
+  const { create } = createStudioConversationBackend({
+    host: {} as never,
+    launch: async (request) => (launched.push(request), { ok: false, code: 'stop_here', message: 'stop here' }),
+    listSessions: () => ({ ok: true, sessions: [] }),
+    stopSession: async () => ({ ok: true, session: session() }),
+    getWorkspaceAgents: () => [{ id: 'ws-1', agents: { 'agent-taken': {} } }] as never,
+  })
+  const ask = (agentId: string) =>
+    create({ workspaceId: 'ws-1', newChat: true, agentId, name: 'Fix tax' }, 'launch-1', { kind: 'person' })
+  await ask('agent-new')
+  assert.deepEqual(launched, [
+    {
+      workspaceId: 'ws-1',
+      newChat: true,
+      name: 'Fix tax',
+      agentId: 'agent-new',
+      background: true,
+      chatName: 'Fix tax',
+      launchCommandId: 'launch-1',
+      startedBy: { kind: 'person' },
+    },
+  ])
+  const refused = await ask('agent-taken')
+  assert.equal(!refused.ok && refused.code, 'conversation_start_failed')
+  assert.equal(launched.length, 1)
+})

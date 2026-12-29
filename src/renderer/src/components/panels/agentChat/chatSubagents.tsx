@@ -8,12 +8,14 @@ import {
   subagentLiveStatusOf,
   type SubagentStatus,
 } from '../../../../../shared/conversation/subagentStatus'
+import type { ConversationSubagentPlace } from '../../../../../../packages/conversation-protocol/src/public'
 import type { MeshSubagent } from '../../../../../shared/tailnet-mesh'
 import { useConversationSessions, type ConversationSessionEntry } from '../../../hooks/conversationSessionsStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { AgentCli } from '../../../../../shared/workspace'
 import { useConversationTransport } from './conversationTransport'
 import { LiveElapsed } from './liveElapsed'
+import { useThreadsElsewhere } from './projectThreads'
 import { formatStepDuration } from './stepDuration'
 import { formatResumeClock } from './usageLimitResume'
 import { copy } from '../../../../../shared/copy'
@@ -51,6 +53,10 @@ export type StudioSubagent = {
   round?: { n: number; startedAt: number }
   /** When Studio resumes it, for one that a usage limit stopped. */
   resumeAt?: number
+  /** Where its chat is, for a project's thread on another machine than the project: no record here is it. */
+  elsewhere?: ConversationSubagentPlace
+  /** What it waits on the person for, in its own words, where its machine said. */
+  waitingFor?: string
 }
 
 /** A sub-agent's current session: a follow-up to a rested one starts a new one, so it may have several. */
@@ -64,12 +70,16 @@ export function latestSessionOf(
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]
 }
 
-/** Every sub-agent of this chat, in the order they were started. */
+/**
+ * Every sub-agent of this chat, in the order they were started: those that this
+ * window keeps a record of, and a project's threads on other machines.
+ */
 export function useStudioSubagents(workspaceId: string, agentId: string): StudioSubagent[] {
   const agents = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === workspaceId)?.agents)
   const sessions = useConversationSessions()
+  const elsewhere = useThreadsElsewhere(workspaceId, agentId)
   return useMemo(() => {
-    const list: StudioSubagent[] = []
+    const list = studioSubagentsOf(elsewhere)
     for (const [id, agent] of Object.entries(agents ?? {})) {
       if (agent.subagentOf?.agentId !== agentId) continue
       const summary = latestSessionOf(sessions, workspaceId, id)
@@ -95,7 +105,7 @@ export function useStudioSubagents(workspaceId: string, agentId: string): Studio
       })
     }
     return list.sort((a, b) => a.startedAt - b.startedAt)
-  }, [agents, agentId, sessions, workspaceId])
+  }, [agents, agentId, sessions, workspaceId, elsewhere])
 }
 
 /**
@@ -122,6 +132,8 @@ export function studioSubagentsOf(named: readonly MeshSubagent[]): StudioSubagen
       ? { round: { n: subagent.round, startedAt: subagent.roundStartedAt } }
       : {}),
     ...(subagent.resumeAt !== undefined ? { resumeAt: subagent.resumeAt } : {}),
+    ...(subagent.elsewhere ? { elsewhere: subagent.elsewhere } : {}),
+    ...(subagent.waitingFor ? { waitingFor: subagent.waitingFor } : {}),
   }))
 }
 

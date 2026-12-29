@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { changedProjectChoices } from './project-state'
+import { changedProjectChoices, projectDeleteWords } from './project-state'
 
 const opened = { name: 'Billing', glyph: 'chart', hue: 210, repositories: ['/srv/app', '/srv/docs'] }
 const same = { name: 'Billing', glyph: 'chart', hue: 210, repositories: ['/srv/app', '/srv/docs'] }
@@ -31,4 +31,13 @@ test('changed repositories keep what another device added or took away meanwhile
     repositories: ['/srv/app', '/srv/api'],
   })
   expect(changedProjectChoices({ ...opened, repositories: [] }, now, { ...same, repositories: [] })).toEqual({})
+})
+
+test('deleting a project with threads on other machines says what stays there', () => {
+  const said = projectDeleteWords({ name: 'Billing' })
+  expect(projectDeleteWords({ name: 'Billing', threadsElsewhere: [] })).toBe(said)
+  const elsewhere = [{ environmentId: 'env-box', chatId: 'far', agentId: 'a' }]
+  expect(projectDeleteWords({ name: 'Billing', threadsElsewhere: elsewhere })).toBe(
+    `${said} Its threads on your other machines are deleted there too. If one of those machines can't be reached now, its threads stay there as ordinary chats.`,
+  )
 })

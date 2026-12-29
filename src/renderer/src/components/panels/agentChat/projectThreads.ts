@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { STUDIO_CONVERSATIONS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
-import type { ConversationSubagent } from '../../../../../../packages/conversation-protocol/src/public'
+import type {
+  ConversationSubagent,
+  ConversationSubagentPlace,
+} from '../../../../../../packages/conversation-protocol/src/public'
 import type { ConversationKey } from '../../../../../shared/conversation-runtime'
 import { projectNow, type MadeInProject, type ProjectNow } from '../../../../../shared/conversation/projectThreads'
 import { useArtifactsOfChats, type FollowedChat } from './artifacts/chatArtifacts'
 import type { ConversationTransport } from './conversationTransport'
 import { useRemoteChat } from './remoteChatRegistry'
+import { chatOfPlace, placedTransport, useReachedThreads } from './threadPlaces'
+import { environmentResting } from '../../../studio/environmentChats'
 
 // What a project's chat has going on beside itself: its threads as its own
 // server says them, and what the agent and its threads made. The chat's view
@@ -17,7 +22,11 @@ import { useRemoteChat } from './remoteChatRegistry'
 /** An artifact of the project, and how the chat that made it is reached. */
 export type ProjectArtifact = MadeInProject & { transport: ConversationTransport; key: ConversationKey }
 
-export type ProjectThreadsNow = Omit<ProjectNow, 'artifacts'> & { artifacts: readonly ProjectArtifact[] }
+export type ProjectThreadsNow = Omit<ProjectNow, 'artifacts'> & {
+  artifacts: readonly ProjectArtifact[]
+  /** Whether the project's server has said its threads yet. */
+  heard: boolean
+}
 
 const published = new Map<string, ProjectThreadsNow>()
 const listeners = new Set<() => void>()
@@ -40,6 +49,19 @@ export function useProjectThreads(workspaceId: string, agentId: string | null): 
 }
 
 const NO_THREADS: readonly ConversationSubagent[] = []
+
+/**
+ * A project's threads that run on another machine than the project, while its
+ * chat is drawn. The window has no record of one, whichever machine keeps the
+ * project, so whatever lists a chat's agents by their records adds these.
+ */
+export function useThreadsElsewhere(workspaceId: string, agentId: string | null): readonly ConversationSubagent[] {
+  const threads = useProjectThreads(workspaceId, agentId)?.threads ?? NO_THREADS
+  return useMemo(() => {
+    const elsewhere = threads.filter((thread) => thread.elsewhere)
+    return elsewhere.length ? elsewhere : NO_THREADS
+  }, [threads])
+}
 
 /** Called once by a project's chat view. `on` is false in every other chat, which then follows nothing. */
 export function useFollowProjectThreads(input: {
@@ -69,24 +91,36 @@ export function useFollowProjectThreads(input: {
 
   const remote = useRemoteChat(on ? workspaceId : '', on ? agentId : null)
   const subagentTransport = remote?.agentId === agentId ? remote.subagentTransport : null
-  const ids = threads.map((thread) => thread.agentId).join('\n')
-  const chats = useMemo<FollowedChat[]>(
-    () =>
-      on
-        ? [agentId, ...ids.split('\n').filter(Boolean)].map((id) => ({
-            transport: id === agentId || !subagentTransport ? transport : subagentTransport(id),
-            key: { workspaceId, agentId: id, workspaceRoot },
-          }))
-        : [],
-    [on, agentId, ids, transport, subagentTransport, workspaceId, workspaceRoot],
-  )
+  // The threads and where each is, which alone decide what is followed: a step that one takes does not.
+  const placed = JSON.stringify(threads.map(({ agentId: id, elsewhere }) => [id, elsewhere] as const))
+  const reached = useReachedThreads(threads)
+  const chats = useMemo<FollowedChat[]>(() => {
+    if (!on) return []
+    const key = (id: string) => ({ workspaceId, agentId: id, workspaceRoot })
+    const threadsAt = JSON.parse(placed) as [string, ConversationSubagentPlace | undefined][]
+    return [
+      { transport, key: key(agentId) },
+      ...threadsAt.flatMap(([id, elsewhere]): FollowedChat[] => {
+        if (!elsewhere) return [{ transport: subagentTransport ? subagentTransport(id) : transport, key: key(id) }]
+        const chat = chatOfPlace(elsewhere)
+        // What it made is no reason to start a machine that rests. Going to the thread starts it.
+        if (!chat || environmentResting(chat.environment.route)) return []
+        return [{ transport: placedTransport(chat, id), key: key(id) }]
+      }),
+    ]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `reached` is what of the machines `chatOfPlace` reads
+  }, [on, agentId, placed, reached, transport, subagentTransport, workspaceId, workspaceRoot])
   const saved = useArtifactsOfChats(chats)
 
   const now = useMemo<ProjectThreadsNow>(() => {
     const at = new Map(chats.map(({ key }, index) => [key.agentId, index]))
     const read = projectNow({ agentId, threads, savedBy: (id) => saved[at.get(id) ?? -1], personAt })
-    return { ...read, artifacts: read.artifacts.map((made) => ({ ...made, ...chats[at.get(made.agentId)!]! })) }
-  }, [agentId, threads, chats, saved, personAt])
+    return {
+      ...read,
+      artifacts: read.artifacts.map((made) => ({ ...made, ...chats[at.get(made.agentId)!]! })),
+      heard: threads !== NO_THREADS || !followPush,
+    }
+  }, [agentId, threads, chats, saved, personAt, followPush])
 
   const key = keyOf(workspaceId, agentId)
   useEffect(() => {

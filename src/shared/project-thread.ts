@@ -12,13 +12,19 @@ export type ProjectThreadTask = {
   repository: string | null
   /** What it builds on: links to threads and artifacts, as Markdown. */
   buildsOn: string[]
+  /**
+   * What the thread is told of its part, for one on another machine, whose
+   * server knows nothing of the project. At home it is among the agent's
+   * standing instructions. For its agent alone: no client draws it.
+   */
+  part?: string
   task: string
 }
 
 /** The most of the person's words that a thread is given, over all of their messages. */
 export const PROJECT_THREAD_ASKED_MAX_CHARS = 8_000
 
-const TAGS = ['person-said', 'message', 'repository', 'builds-on', 'task'] as const
+const TAGS = ['person-said', 'message', 'repository', 'builds-on', 'your-part', 'task'] as const
 type Tag = (typeof TAGS)[number]
 const CLOSES = new RegExp(`</(${TAGS.join('|')})>`, 'gu')
 const CLOSED = new RegExp(`<\\\\/(${TAGS.join('|')})>`, 'gu')
@@ -53,12 +59,13 @@ export function writeProjectThreadTask(task: ProjectThreadTask): string {
     ...(task.buildsOn.length > 0
       ? [part('builds-on', task.buildsOn.map((each) => `- ${inert(each)}`).join('\n'))]
       : []),
+    ...(task.part ? [part('your-part', inert(task.part))] : []),
     part('task', inert(task.task)),
   ].join('\n\n')
 }
 
 const SHAPE =
-  /^\[From the project: ([^\n]+)\]\n\n(?:<person-said>\n([\s\S]*?)\n<\/person-said>\n\n)?(?:<repository>\n([^\n]*)\n<\/repository>\n\n)?(?:<builds-on>\n([\s\S]*?)\n<\/builds-on>\n\n)?<task>\n([\s\S]*)\n<\/task>$/u
+  /^\[From the project: ([^\n]+)\]\n\n(?:<person-said>\n([\s\S]*?)\n<\/person-said>\n\n)?(?:<repository>\n([^\n]*)\n<\/repository>\n\n)?(?:<builds-on>\n([\s\S]*?)\n<\/builds-on>\n\n)?(?:<your-part>\n[\s\S]*?\n<\/your-part>\n\n)?<task>\n([\s\S]*)\n<\/task>$/u
 
 /** The parts of a thread's first message, or null for any other message. */
 export function readProjectThreadTask(text: string): ProjectThreadTask | null {
@@ -72,4 +79,15 @@ export function readProjectThreadTask(text: string): ProjectThreadTask | null {
     buildsOn: (buildsOn ?? '').split('\n').flatMap((line) => (line.startsWith('- ') ? [words(line.slice(2))] : [])),
     task: words(task),
   }
+}
+
+/**
+ * A message as the words that a person sees of it: of a thread's first message,
+ * the person's own words and the task. Any other message is itself. Search and
+ * a chat's opening words use it, so that neither finds or shows what BuildDog
+ * wrote around them for the agent.
+ */
+export function withoutProjectThreadTags(text: string): string {
+  const task = readProjectThreadTask(text)
+  return task ? [...task.asked, task.task].join('\n\n') : text
 }

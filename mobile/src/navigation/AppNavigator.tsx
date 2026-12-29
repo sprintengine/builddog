@@ -39,6 +39,8 @@ import { routesInPlaceOfTop } from "../features/conversations/conversationListLo
 import { askOfChat } from "../features/conversations/chatRequests";
 import type { PressedChat } from "../api/surfacePanels";
 import { stepsBackTo } from "../features/conversations/subagentLogic";
+import { ThreadElsewhereScreen } from "../features/conversations/ThreadElsewhereScreen";
+import type { SubagentTarget } from "../features/conversations/threadPlaces";
 import { ConversationAgentsScreen } from "../features/conversations/ConversationAgentsScreen";
 import { ConversationAgentScreen } from "../features/conversations/ConversationAgentScreen";
 import { ConversationWorkflowScreen } from "../features/conversations/ConversationWorkflowScreen";
@@ -120,6 +122,21 @@ function backToChat(
   else navigation.goBack();
 }
 
+/**
+ * Up from a sub-agent's chat. A project's thread on another machine can be
+ * opened with no project beneath it, from a link or a notice, and its project
+ * then takes its place.
+ */
+function backToParent(
+  navigation: NativeStackNavigationProp<HomeStackParamList>,
+  parent: ChatParams,
+  /** The parent is on another machine than the chat on screen. */
+  elsewhere: boolean,
+) {
+  if (elsewhere && !stepsBackToChat(navigation, parent)) navigation.replace("ConversationLink", parent);
+  else backToChat(navigation, parent);
+}
+
 /** How many screens lie over a chat's own screen, or null when it is not in the stack below. */
 function stepsBackToChat(
   navigation: { getState: () => { routes: readonly { name: string; params?: object }[] } },
@@ -169,7 +186,7 @@ function openArtifactOwner(
   const steps = over ? 1 : stepsBackToChat(navigation, chat);
   if (steps) navigation.pop(steps);
   // not-copy: this is a route name that the navigator matches, and no person reads it.
-  else if (owner) navigation.push("Conversation", { deviceId, ...owner });
+  else if (owner) navigation.push("Conversation", { deviceId, thread: owner.thread, ...(owner.parent ? { parent: owner.parent } : {}) });
   else navigation.push("ConversationLink", chat);
 }
 
@@ -279,14 +296,19 @@ export function AppNavigator() {
     return !!paired && pairingMay(paired, "workspace:operate");
   };
 
+  /** A sub-agent's chat over the chat that started it, or the words on where it can be opened. */
+  const openSubagent = (navigation: NativeStackNavigationProp<HomeStackParamList>, chat: ChatParams) => (target: SubagentTarget) => {
+    if ("away" in target) navigation.push("ThreadElsewhere", { ...chat, threadId: target.away });
+    // not-copy: this is a route name that the navigator matches, and no person reads it.
+    else navigation.push("Conversation", target);
+  };
+
   /** The screens that a chat pushes over itself. It stays mounted beneath them and keeps the one socket they read from. */
   const chatPushes = (navigation: NativeStackNavigationProp<HomeStackParamList>, chat: ChatParams) => ({
     onOpenAgents: () => navigation.push("ConversationAgents", chat),
     onOpenAgent: (laneId: string, item?: string) => navigation.push("ConversationAgent", { ...chat, laneId, item }),
     onOpenWorkflow: (taskId: string) => navigation.push("ConversationWorkflow", { ...chat, taskId }),
-    onOpenSubagent: ({ thread, parent }: Pick<HomeStackParamList["Conversation"], "thread" | "parent">) =>
-      // not-copy: this is a route name that the navigator matches, and no person reads it.
-      navigation.push("Conversation", { deviceId: chat.deviceId, thread, parent }),
+    onOpenSubagent: openSubagent(navigation, chat),
     // A fork made here opens over the chat it came from, by its ids.
     onOpenChat: ({ workspaceId, agentId }: { workspaceId: string; agentId: string }) =>
       navigation.push("ConversationLink", { deviceId: chat.deviceId, workspaceId, agentId }),
@@ -418,7 +440,7 @@ export function AppNavigator() {
               parent={route.params.parent}
               onOpenParent={
                 route.params.parent
-                  ? () => backToChat(navigation, { ...chat, agentId: route.params.parent!.agentId })
+                  ? () => backToParent(navigation, { ...chat, ...route.params.parent!.at, agentId: route.params.parent!.agentId }, route.params.parent!.at !== undefined)
                   : undefined
               }
               {...chatScreenPushes(navigation, chat)}
@@ -433,10 +455,18 @@ export function AppNavigator() {
             onBack={() => navigation.goBack()}
             onOpenAgent={(laneId) => navigation.push("ConversationAgent", { ...route.params, laneId })}
             // A chat of its own, on a socket of its own, stacked over its parent.
-            onOpenSubagent={({ thread, parent }) =>
-              // not-copy: this is a route name that the navigator matches, and no person reads it.
-              navigation.push("Conversation", { deviceId: route.params.deviceId, thread, parent })
-            }
+            onOpenSubagent={openSubagent(navigation, route.params)}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="ThreadElsewhere">
+        {({ navigation, route }) => (
+          <ThreadElsewhereScreen
+            project={route.params}
+            threadId={route.params.threadId}
+            onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onOpen={(target) => navigation.replace("Conversation", target)}
           />
         )}
       </HomeStack.Screen>

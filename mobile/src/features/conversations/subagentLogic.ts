@@ -126,11 +126,13 @@ const PHASES: Record<ConversationSubagentStatus, ConversationThread["phase"]> = 
  * The thread a subagent chat opens as. It is a chat like any other on the
  * wire, followed by its own ids; the list leaves it out, so what the chat
  * screen needs of a listed thread is taken from its row, and where it runs
- * from its parent, which runs it on the same machine.
+ * from its parent, which runs it on the same machine. A project's thread on
+ * another machine is that machine's own chat, under the id it has there
+ * (`openedSubagent` says how the phone reaches it).
  */
 export function subagentThread(subagent: ConversationSubagent, parent: ConversationThread): ConversationThread {
   return {
-    workspaceId: subagent.workspaceId,
+    workspaceId: subagent.elsewhere?.chatId ?? subagent.workspaceId,
     agentId: subagent.agentId,
     title: chatSubagentName(subagent),
     phase: PHASES[subagent.status],
@@ -143,7 +145,7 @@ export function subagentThread(subagent: ConversationSubagent, parent: Conversat
     ...(subagent.sessionId ? { sessionId: subagent.sessionId } : {}),
     ...(subagent.permissionPreset ? { permissionPreset: subagent.permissionPreset } : {}),
     ...(subagent.capabilities ? { capabilities: subagent.capabilities } : {}),
-    ...(parent.host ? { host: parent.host } : {}),
+    ...(parent.host && !subagent.elsewhere ? { host: parent.host } : {}),
   };
 }
 
@@ -155,6 +157,11 @@ export type SubagentChatParent = {
   agentId: string;
   name: string;
   main: boolean;
+  /**
+   * Where that chat is, when that is not where this one runs: a project's
+   * thread on another machine. Absent, it is beside this one.
+   */
+  at?: { deviceId: string; workspaceId: string };
   /** Set where the subagent's CLI was not signed in when it was opened: a chat that never started has no turn to say so. */
   signedOut?: boolean;
 };

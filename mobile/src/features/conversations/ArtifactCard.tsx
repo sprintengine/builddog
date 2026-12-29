@@ -23,8 +23,8 @@ const words = copy.panels.agentChat.artifacts;
 /** Opens an artifact full screen, with what the opener knows of it and of the chat that owns it. */
 export type OpenArtifact = (
   target: Pick<ArtifactTarget, "artifactId" | "version" | "turnId" | "title" | "format" | "owner" | "under"> &
-    // Only for one that a subagent of the open chat made.
-    Partial<Pick<ArtifactTarget, "workspaceId" | "agentId">>,
+    // Only for one that a subagent of the open chat made, with its machine where that is another.
+    Partial<Pick<ArtifactTarget, "deviceId" | "workspaceId" | "agentId">>,
 ) => void;
 
 export const ArtifactCard = memo(function ArtifactCard({

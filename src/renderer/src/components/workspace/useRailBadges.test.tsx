@@ -20,6 +20,7 @@ function homeBadge(input: Partial<Input>): RailBadges['home'] {
       activityByWorkspaceId: {},
       unseenDoneIds: new Set(),
       snoozedWorkspaceIds: new Set(),
+      threadsHere: new Set(),
       environmentChatsWanting: NO_CHATS_WANTING,
       onScreenWorkspaceId: null,
       activeGlobalSurface: null,
@@ -44,4 +45,17 @@ test("the Home badge adds the other machines' chats to this computer's", () => {
   expect(homeBadge({ ...here, environmentChatsWanting: there })?.count).toBe(5)
   expect(homeBadge({ environmentChatsWanting: there })?.count).toBe(3)
   expect(homeBadge({})).toEqual(homeBadge({ environmentChatsWanting: NO_CHATS_WANTING }))
+})
+
+test("a thread that another machine's project runs here counts only while it is blocked", () => {
+  const here = (activity: string) => ({
+    workspaces: [{ id: 'thread' }] as Workspace[],
+    activityByWorkspaceId: { thread: activity } as Input['activityByWorkspaceId'],
+    unseenDoneIds: new Set(['thread']),
+    threadsHere: new Set(['thread']),
+  })
+  expect(homeBadge(here('needs-input'))?.count).toBe(1)
+  // No list here has a row for it, so nothing the person does would clear these.
+  expect(homeBadge(here('failed'))).toBeNull()
+  expect(homeBadge(here('idle'))).toBeNull()
 })

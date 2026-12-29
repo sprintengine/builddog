@@ -21,6 +21,14 @@ export type EnvironmentClients = {
   clientFor(route: string, capability?: StudioCapability | null): Promise<EnvironmentClientAnswer>
   /** Hear each route whose machine has just connected (a new server connection). Returns the unsubscriber. */
   onConnected(listener: (route: string) => void): () => void
+  /**
+   * Keep the connection to a machine open while something is followed on it,
+   * for the machines whose connection closes once nothing is asked. `onState`
+   * hears whether it is up, any number of times over. Absent, or for another
+   * kind of route, the client that `clientFor` answers stays by itself and
+   * `StudioClient.closed` says its end. Returns the release.
+   */
+  hold?(route: string, onState: (up: boolean) => void): () => void
 }
 
 /**

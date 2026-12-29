@@ -193,7 +193,7 @@ import { pasteIntoOpenChat, typeIntoOpenChat } from '../panels/agentChat/mounted
 import { chatRowPassesTyping } from '../panels/agentChat/typeToComposer'
 import { useSidebarResize } from './sidebar/useSidebarResize'
 import { ProjectsSection, SidebarHeading } from '../projects/ProjectsSection'
-import { projectChatIds, type WindowProject } from '../projects/projectsModel'
+import { projectChatIds, useOwnEnvironmentId, type WindowProject } from '../projects/projectsModel'
 import { WorkspaceRow, type RowGitSummaries, type TerminalRecency } from './sidebar/WorkspaceRow'
 
 type WorkspaceDetachPlacement = {
@@ -1203,7 +1203,11 @@ function WorkspaceSidebar({
     .browseAskedAt
   // A project's one chat is behind the project's own row, above, and in no
   // list of chats, whichever machine keeps it.
-  const projectChats = useMemo(() => projectChatIds(workspaces, projects), [workspaces, projects])
+  const ownEnvironmentId = useOwnEnvironmentId()
+  const projectChats = useMemo(
+    () => projectChatIds(workspaces, projects, ownEnvironmentId),
+    [workspaces, projects, ownEnvironmentId],
+  )
   const localRailWorkspaces = useMemo(
     () =>
       localChatRows(

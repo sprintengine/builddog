@@ -122,7 +122,10 @@ export function ProjectDetails({
       </header>
       <div ref={threadsRef} className="flex flex-col gap-3" data-project-threads="">
         {now.threads.length === 0 ? (
-          <p className="px-2 text-center text-meta text-[color:var(--text-muted)]">{words.none}</p>
+          // Not before its server has said them: a project whose machine is away has threads that are not read.
+          now.heard ? (
+            <p className="px-2 text-center text-meta text-[color:var(--text-muted)]">{words.none}</p>
+          ) : null
         ) : (
           PROJECT_THREAD_GROUPS.map((group) => <ThreadGroup key={group} group={group} now={now} opens={opens} />)
         )}

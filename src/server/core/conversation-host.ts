@@ -26,6 +26,7 @@ import {
   type ConversationQueuedMessage,
   type ConversationScheduledMessage,
   type ConversationSubagent,
+  type ConversationSubagentPlace,
   type ConversationThread,
   type ConversationUsageLimitResumeAction,
   type ConversationUsageLimitsFrame,
@@ -833,6 +834,12 @@ export type ConversationRegistryLink = {
   subagentChanges?: (listener: () => void) => () => void
   /** The pull requests that a sub-agent's own agent opened, as the record holds them now. */
   subagentPullRequests?: (chat: { workspaceId: string; agentId: string }) => ConversationWirePullRequest[]
+  /** The sub-agents that are chats on other machines (a project's threads), as the project's record keeps them. */
+  subagentsElsewhere?: {
+    agentsOf(workspaceId: string): Readonly<Record<string, AgentState>>
+    session(chat: { workspaceId: string; agentId: string }): ConversationSessionSummary | undefined
+    placeOf(chat: { workspaceId: string; agentId: string }): ConversationSubagentPlace | null
+  }
   /**
    * Reads a chat's changes in its checkout on this computer, as the Diff tab
    * here reads them (`conversation-changes`). Absent, nothing is read and the
@@ -1376,13 +1383,16 @@ export function createConversationGatewayHost(
   // reads them: from their records, and each one's newest session. Each row
   // names what the list would name of it, so a device can draw it as a chat.
   const subagentsOf = (chat: { workspaceId: string; agentId: string }): ConversationSubagent[] => {
-    const agents = recordsFor()(chat.workspaceId)?.agents ?? {}
+    const elsewhere = registry.subagentsElsewhere
+    const agents = { ...recordsFor()(chat.workspaceId)?.agents, ...elsewhere?.agentsOf(chat.workspaceId) }
     const rows: ConversationSubagent[] = []
     for (const [agentId, agent] of Object.entries(agents)) {
       const parent = agent?.subagentOf
       if (!agent || parent?.agentId !== chat.agentId) continue
       const key = { workspaceId: chat.workspaceId, agentId }
-      const sessions = sessionsOf(key)
+      const place = elsewhere?.placeOf(key)
+      const there = place ? elsewhere?.session(key) : undefined
+      const sessions = place ? (there ? [there] : []) : sessionsOf(key)
       const latest = newestSession(sessions)
       const providerId = agent.conversation?.providerId ?? latest?.providerId ?? ''
       const error = agent.subagentEnd?.error
@@ -1395,7 +1405,10 @@ export function createConversationGatewayHost(
         title: agent.name || copy.server.core.conversationHost.subAgent,
         providerId,
         modelId: agent.conversation?.modelId ?? latest?.modelId ?? '',
-        ...(latest && latest.status !== 'stopped' && latest.status !== 'failed' ? { sessionId: latest.sessionId } : {}),
+        // A session on another machine is that server's to name, by the thread's own address.
+        ...(latest && !place && latest.status !== 'stopped' && latest.status !== 'failed'
+          ? { sessionId: latest.sessionId }
+          : {}),
         ...permissionFor(key, sessions),
         ...capabilitiesOf(latest?.capabilities ?? runtime.getProviderCapabilities(providerId)),
         readOnly: agent.subagentReadOnly === true,
@@ -1416,6 +1429,7 @@ export function createConversationGatewayHost(
         ...(round && round.n > 1 && epoch(round.startedAt)
           ? { round: Math.trunc(round.n), roundStartedAt: Math.trunc(round.startedAt) }
           : {}),
+        ...(place ? { elsewhere: place } : {}),
       })
     }
     return rows.sort((a, b) => a.startedAt - b.startedAt).slice(-CONVERSATION_MAX_SUBAGENTS)

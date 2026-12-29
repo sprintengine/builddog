@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { ConversationIndex, conversationIndexTranscriptPath, firstMessageTitle } from './conversation-index'
 import type { ConversationEvent } from '../shared/conversation-runtime'
+import { writeProjectThreadTask } from '../shared/project-thread'
 import { testChatDatabase } from '../../tests/studio-database'
 import { seedChatLog } from '../../tests/chat-log-seed'
 import { chatLogKey, createChatLogs } from '../server/db/chat-logs'
@@ -451,4 +452,25 @@ test('a reply that grows is found by its new words and its old ones', async () =
     expect(await said('first')).toEqual(['First half'])
     await appendEvents(key, path, [event(3, 'content_delta', { turnId: 'one', text: ' and second' })])
     expect(await said('second first')).toEqual(['First half and second'])
+  }))
+
+test('a project thread is found by what the person said and by its task, never by what BuildDog wrote around them', async () =>
+  fixture(async (key, path) => {
+    const first = writeProjectThreadTask({
+      project: 'Storefront',
+      asked: ['Pick a payment provider'],
+      repository: '/Users/dev/acme/shop',
+      buildsOn: [],
+      part: 'You work in a worktree of your own.',
+      task: 'Compare Stripe and Adyen',
+    })
+    await seedChatLog(path, key.workspaceRoot, lines([event(1, 'user_message', { turnId: 't1', text: first })]))
+    const index = makeIndex()
+    const [found] = await index.search({ ...key, query: 'payment' })
+    expect(found?.snippet.replace(/\s+/gu, ' ')).toBe('Pick a payment provider Compare Stripe and Adyen')
+    expect(await index.search({ ...key, query: 'adyen' })).toHaveLength(1)
+    expect(await index.search({ ...key, query: 'worktree' })).toEqual([])
+    expect(await index.search({ ...key, query: 'person-said' })).toEqual([])
+    const [thread] = await index.list(key)
+    expect(thread?.firstUserText).toBe('Pick a payment provider\n\nCompare Stripe and Adyen')
   }))

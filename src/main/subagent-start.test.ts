@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 import type { AgentState } from '../shared/agent-state'
 import type { ConversationSessionSummary } from '../shared/conversation-runtime'
 import type { ConversationLaunchRequest } from './conversation-launch-service'
-import { createSubagentStarter, taskLineOf, type SubagentStarterDeps } from './subagent-start'
+import { createSubagentStarter, taskLineOf, type SubagentStarterDeps, type SubagentsElsewhere } from './subagent-start'
 
 const parent = { workspaceId: 'ws', agentId: 'lead' }
 const start = (prompt: string) => ({ cli: 'codex', prompt, startedBy: { kind: 'nobody' as const } })
@@ -11,7 +11,11 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** A project's agent that may run two at once, over a record that a restart would find again. */
 function setUp(
-  options: { agents?: Record<string, AgentState>; launch?: (request: ConversationLaunchRequest) => unknown } = {},
+  options: {
+    agents?: Record<string, AgentState>
+    launch?: (request: ConversationLaunchRequest) => unknown
+    elsewhere?: Pick<SubagentsElsewhere, 'launch' | 'away'>
+  } = {},
 ) {
   const agents = options.agents ?? { lead: { name: 'Lead' } as AgentState }
   const launched: ConversationLaunchRequest[] = []
@@ -58,6 +62,21 @@ function setUp(
     reportFailed: ({ agentId }, message) => told.push(`${agentId}: ${message}`),
     sendTask: async (_chat, message) => (sent.push(message), { ok: true }),
     rest: async (sessionId) => rested.push(sessionId),
+    ...(options.elsewhere
+      ? {
+          elsewhere: {
+            ...options.elsewhere,
+            has: ({ agentId }) => agentId in agents,
+            launch: async (chat) => {
+              const made = await options.elsewhere!.launch(chat)
+              if (made.ok) delete agents[chat.agentId]?.subagentQueued
+              return made
+            },
+            fail: ({ agentId }, message) => (end(agentId, 'failed', message), told.push(`${agentId}: ${message}`)),
+            drop: ({ agentId }) => void delete agents[agentId],
+          } satisfies SubagentsElsewhere,
+        }
+      : {}),
     now: () => (clock += 1),
   }
   const starter = createSubagentStarter(deps)
@@ -65,7 +84,13 @@ function setUp(
     const one = { parent, name, taskLine: `Do ${name}`, start: start(`Do ${name}`) }
     return starter.mustWait(parent) ? Promise.resolve(starter.wait(one)) : starter.start(one)
   }
-  return { agents, launched, told, sent, linked, rested, starter, add, end }
+  const there = (name: string) => ({
+    parent,
+    name,
+    taskLine: `Do ${name}`,
+    start: { ...start(`Do ${name}`), elsewhere: { environmentId: 'env-build', machine: 'build-box' } },
+  })
+  return { agents, launched, told, sent, linked, rested, starter, add, end, there }
 }
 
 test('the ones past the limit wait on the record, and start in turn under the id they were listed by', async () => {
@@ -226,4 +251,78 @@ test('one that is stopped while it is being started is not failed, told of or le
   expect(agents[id]?.subagentEnd).toMatchObject({ status: 'stopped' })
   expect(told).toEqual([])
   expect(rested).toEqual(['s3'])
+})
+
+test('one on another machine is listed before its chat is made there, under the id that its call answers', async () => {
+  const made: string[] = []
+  const h = setUp({
+    elsewhere: { away: () => false, launch: async ({ agentId }) => (made.push(agentId), { ok: true }) },
+  })
+  const one = await h.starter.start(h.there('one'))
+  if (!one.ok) throw new Error(one.message)
+  expect(made).toEqual([one.agentId])
+  expect(h.agents[one.agentId]).toMatchObject({ name: 'one', subagentOf: { agentId: 'lead' } })
+  expect(h.linked).toEqual([one.agentId])
+  expect(h.launched).toEqual([])
+})
+
+test('one that its machine refuses was never there, and the next one takes its place', async () => {
+  const refusal = { ok: false as const, code: 'unknown_cli', message: 'build-box: Codex is not there.' }
+  const h = setUp({ elsewhere: { away: () => false, launch: async () => refusal } })
+  expect(await h.starter.start(h.there('one'))).toEqual(refusal)
+  expect(Object.keys(h.agents)).toEqual(['lead'])
+  expect(h.told).toEqual([])
+})
+
+test('a start that takes long there answers, and what it comes to is told later', async () => {
+  vi.useFakeTimers()
+  try {
+    let answer = (_: Awaited<ReturnType<SubagentsElsewhere['launch']>>): void => undefined
+    const h = setUp({ elsewhere: { away: () => false, launch: () => new Promise((resolve) => (answer = resolve)) } })
+    const starting = h.starter.start(h.there('one'))
+    await vi.advanceTimersByTimeAsync(20_000)
+    const one = await starting
+    if (!one.ok) throw new Error(one.message)
+    answer({ ok: false, code: 'repository_missing', message: "Couldn't clone storefront on build-box." })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(h.told).toEqual([`${one.agentId}: Couldn't clone storefront on build-box.`])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('one whose machine is away holds no place, and one that waits for it is passed over', async () => {
+  const away = new Set<string>()
+  const made: string[] = []
+  const h = setUp({
+    elsewhere: {
+      away: ({ agentId }) => away.has(agentId),
+      launch: async ({ agentId }) => {
+        if (away.has(agentId)) return { ok: false, code: 'unavailable', message: 'It is away.', away: true }
+        made.push(agentId)
+        return { ok: true }
+      },
+    },
+  })
+  const one = await h.starter.start(h.there('one'))
+  if (!one.ok) throw new Error(one.message)
+  await h.add('two')
+  const far = h.starter.wait(h.there('three'))
+  const near = await h.add('four')
+  if (!far.ok || !near.ok) throw new Error('A place in the queue was refused.')
+  // The first one's machine goes, and with it the machine that the third waits for.
+  away.add(one.agentId)
+  away.add(far.agentId)
+  h.starter.pump('ws')
+  await settled()
+  expect(h.agents[far.agentId]!.subagentQueued).toBeDefined()
+  expect(h.agents[near.agentId]!.subagentQueued).toBeUndefined()
+  // It is back, and the third goes as soon as there is a place.
+  away.clear()
+  h.end(near.agentId, 'completed')
+  h.end(one.agentId, 'completed')
+  h.starter.pump('ws')
+  await settled()
+  expect(made).toEqual([one.agentId, far.agentId])
+  expect(h.told).toEqual([])
 })

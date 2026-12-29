@@ -8,8 +8,11 @@ import {
   lastPersonAt,
   projectCountsOf,
   projectNow,
+  projectOfThreadElsewhere,
   projectThreadGroup,
   projectThreadLine,
+  threadsElsewhereOf,
+  isThreadElsewhere,
 } from './projectThreads'
 
 const thread = (over: Partial<ConversationSubagent> = {}): ConversationSubagent => ({
@@ -122,4 +125,47 @@ test('the person last wrote at their own last message, not at one that BuildDog 
   // Not among the messages that are read: it was before the first of them.
   expect(lastPersonAt(entries.slice(1))).toBeNull()
   expect(lastPersonAt(entries.slice(1), true)).toBe(8)
+})
+
+test('one on another machine says which, and that it is old news while that machine is away', () => {
+  const elsewhere = { environmentId: 'env-box', chatId: 'far', machine: 'build-box' }
+  const asks = thread({ status: 'needs_input', waitingFor: 'Which provider?', elsewhere })
+  expect(projectThreadLine(asks)).toBe('build-box · Which provider?')
+  expect(projectThreadGroup(asks)).toBe('waiting')
+  expect(projectThreadLine(thread({ elsewhere: { ...elsewhere, away: true } }))).toBe(
+    "Can't reach build-box right now. Last seen: Working",
+  )
+})
+
+test('a chat of another machine is found in the project whose thread it is', () => {
+  const project = {
+    chatId: 'home',
+    agentId: 'lead',
+    threadsElsewhere: [
+      { environmentId: 'env-box', chatId: 'far', agentId: 'builder' },
+      // It waits its turn, or its chat is being made, so its agent is all that is known.
+      { environmentId: 'env-box', chatId: '', agentId: 'next' },
+    ],
+  }
+  const threads = threadsElsewhereOf([project, {}])
+  expect(isThreadElsewhere(threads, 'env-box', 'far', [])).toBe(true)
+  // Its machine lists the chat a moment before the project hears its id.
+  expect(isThreadElsewhere(threads, 'env-box', 'just-made', ['next'])).toBe(true)
+  expect(
+    projectOfThreadElsewhere([project], { environmentId: 'env-box', chatId: 'just-made', agentId: 'next' }),
+  ).toEqual({ project, agentId: 'next' })
+  expect(isThreadElsewhere(threads, 'env-box', 'other', ['someone'])).toBe(false)
+  expect(isThreadElsewhere(threads, 'env-air', 'far', ['next'])).toBe(false)
+  expect(isThreadElsewhere(threads, null, 'far', ['next'])).toBe(false)
+  expect(projectOfThreadElsewhere([project], { environmentId: 'env-box', chatId: 'far' })).toEqual({
+    project,
+    agentId: 'builder',
+  })
+  // Two machines may give two chats one id.
+  expect(projectOfThreadElsewhere([project], { environmentId: 'env-air', chatId: 'far' })).toBeNull()
+  // An old link names no machine.
+  expect(projectOfThreadElsewhere([project], { environmentId: null, chatId: 'far' })?.agentId).toBe('builder')
+  expect(
+    projectOfThreadElsewhere([{ ...project, chatId: undefined }], { environmentId: null, chatId: 'far' }),
+  ).toBeNull()
 })

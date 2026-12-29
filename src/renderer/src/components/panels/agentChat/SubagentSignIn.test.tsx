@@ -121,6 +121,15 @@ test('two sub-agents that wait for one CLI show one button, though their steps a
   expect(asked.of.map((input) => [input.agentId, input.providerId])).toEqual([['a', 'codex-app-server']])
 })
 
+test('a thread on another machine is signed in there, apart from the ones here on the same CLI', () => {
+  asked.ways = { flow }
+  const elsewhere = { environmentId: 'env-box', chatId: 'chat-b', machine: 'build-box' }
+  const html = chat([waiting('a'), waiting('b', { name: 'Fix tax', elsewhere })], [started('a'), started('b')])
+  // This window reaches no build-box, so it says where to sign in; the one here has its button.
+  expect(placed(html)).toEqual(['call-a'])
+  expect(html).toContain('Fix tax needs you to sign in on build-box')
+})
+
 test('the button is under the newest row that says one failed, and not under the turn as well', () => {
   asked.ways = { flow }
   const both = [waiting('a'), waiting('b')]

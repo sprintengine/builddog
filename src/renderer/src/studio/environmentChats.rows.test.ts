@@ -6,6 +6,7 @@ import { StudioError } from '../../../../packages/client-runtime/src/public'
 import type { WindowActivity, WindowActivityState } from '../utils/windowActivity'
 import { createEnvironmentChatSource, followEnvironmentChats, type EnvironmentChatSource } from './environmentChats'
 import { FOCUS_REREAD_GAP_MS, REREAD_MS, UNANSWERED_QUIET_MS } from './environmentChatsFreshness'
+import { CONNECTION_QUIET_MS } from '../hooks/useLasting'
 import { fakePairedStudios } from './environmentStudio.double'
 import { holdEnvironmentStudio, pairedTarget } from './environmentStudio'
 
@@ -320,6 +321,31 @@ test('the rows say when the newest browse that answered was asked, which a list 
     const asked = Date.now()
     await settle()
     assert.ok((mounted.rows().browseAskedAt ?? 0) > asked, 'asked once the push had settled')
+  } finally {
+    mounted.source.close()
+  }
+})
+
+test('an environment is away once its connection was down for a while, until it is back or nobody follows it', async () => {
+  const mounted = mount()
+  try {
+    await settle()
+    mounted.studio.setState('c1', 'reconnecting')
+    await settle(CONNECTION_QUIET_MS - 1_000)
+    mounted.studio.setState('c1', 'open')
+    await settle(CONNECTION_QUIET_MS)
+    assert.equal(mounted.rows().away, undefined, 'a short drop is none')
+    mounted.studio.setState('c1', 'reconnecting')
+    await settle(CONNECTION_QUIET_MS)
+    assert.equal(mounted.rows().away, true)
+    assert.equal(mounted.rows().conversations?.length, 1, 'and keeps the rows it had')
+    mounted.studio.setState('c1', 'open')
+    await settle()
+    assert.equal(mounted.rows().away, undefined)
+    // One that is let rest is not asked, which is not the same as not answering.
+    mounted.source.rest()
+    await settle(CONNECTION_QUIET_MS * 2)
+    assert.equal(mounted.rows().away, undefined)
   } finally {
     mounted.source.close()
   }
