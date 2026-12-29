@@ -130,12 +130,32 @@ Above a project's thread stand its state, its task list, its changes and its bra
 and not the project's folder's. No machine lists a thread among its chats, so the window asks a paired machine for the
 thread's branch and changed files itself (`farSubagentCheckout.ts`).
 
+A thread on another machine than the project's opens the same way. Its row names its place (`elsewhere`: the machine and
+the chat's id there), and the window shows that chat by its address, over the same transport and in the same view as any
+chat of that machine (`threadPlaces.ts`, `ListedSubagentChat` in `AgentChatView.tsx`). So the header, the task list, the
+changes, the branch and the composer are the thread's own machine's. The project may itself be on a third machine, and
+the thread on this one.
+
+A client that does not reach the thread's machine shows the row with its last state all the same. Opened, it says which
+machine the thread is on and where it can be opened. A tab in a browser is always such a client for a thread that is not
+on the machine that served it. A thread whose chat is still to be made there says that too.
+
+A thread on another machine is a chat in that machine's own list, and it would be listed twice. The project says which
+chats those are (`StudioProject.threadsElsewhere`), and every client leaves them out of its lists of chats: the sidebar,
+the phone's list, the palette and the `@` menu (`outsideProjects`, `chatsOutsideProjects`). Whatever names one, be it a
+link, a notice, or a search that found something said in it, opens the project with the thread beside it. A machine that
+does not say hides nothing: the chat is then an ordinary one in the list.
+
 ## 8. The details card and the counts
 
 The agent's card of a project's chat (`ProjectDetails.tsx`) shows the project and its threads, in the groups that a
 person acts on: Waiting on you, Working, Ready to review, and Done, which is folded. A thread's one line is made from
 its question, its task list and its pull request (`src/shared/conversation/projectThreads.ts`). No model writes it, so
 it costs nothing and is never out of date. The desktop and the phone share these rules.
+
+A thread on another machine says which one in its line, and one whose machine is away says that it can't be reached and
+what was last seen of it. Its artifacts are read from the machine that it runs on, and open in the same dialog with the
+thread beside it.
 
 A thread is ready to review while it has an open pull request, or an artifact that is newer than the last thing the
 person wrote in the project's chat. An artifact has no state of its own that could say "seen", and a person who goes on
@@ -155,6 +175,14 @@ be told.
 A question that closes by itself, because its turn was stopped or a rule answered it, leaves nothing behind.
 
 On the desktop an approval stays above the composer, where every approval is, and leaves its row when it is answered.
+
+A thread on another machine asks in the project's chat too, with its machine beside its name. The client reads the
+question from that machine and answers it there. One that does not reach the machine says where to answer instead of
+showing buttons that would do nothing. Such a thread counts for the badge, and rings the phone, only while it waits for
+the person: that it ended is news for the project's agent.
+
+Deleting a project deletes the chats of its threads where their machine is reached. Where it is not, the chat stays there
+as an ordinary chat. The dialog says so before anything is deleted (`projectDeleteWords`).
 
 ## 10. Threads on other machines: decided, not built
 

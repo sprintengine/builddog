@@ -155,5 +155,7 @@ test('a chat of another machine is found in the project whose thread it is', () 
   expect(projectOfThreadElsewhere([project], { environmentId: 'env-air', chatId: 'far' })).toBeNull()
   // An old link names no machine.
   expect(projectOfThreadElsewhere([project], { environmentId: null, chatId: 'far' })?.agentId).toBe('builder')
-  expect(projectOfThreadElsewhere([{ ...project, chatId: undefined }], { environmentId: null, chatId: 'far' })).toBeNull()
+  expect(
+    projectOfThreadElsewhere([{ ...project, chatId: undefined }], { environmentId: null, chatId: 'far' }),
+  ).toBeNull()
 })
