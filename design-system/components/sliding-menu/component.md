@@ -8,7 +8,7 @@ page names one, and a final choice applies and closes it, with no Save.
 It is one component for every menu with choices (owner ruling 2026-12-03). The
 composer's "+" menu is the first to stand on it; the knowledge base, a
 schedule, a chat's fork and rewind, a new chat's project, machine and container, a chat's
-Move to project and Snooze, and the account menu follow.
+Move to folder and Snooze, and the account menu follow.
 
 ## When to use it
 

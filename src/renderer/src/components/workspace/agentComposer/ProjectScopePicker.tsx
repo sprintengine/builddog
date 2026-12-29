@@ -40,7 +40,7 @@ const words = copy.workspace.agentComposer.projectScopePicker
 // complaint was "I keep opening up a new chat and forgetting to pick the
 // project", and the fix is that a chosen project and no project stop looking
 // alike: a chosen one is a solid folder in its own hue, and no project at all
-// is a dashed, colourless folder reading "Choose a project". The colour is on
+// is a dashed, colourless folder reading "Choose a folder". The colour is on
 // the glyph and nowhere else on the line — decision 1 — so there is no tinted
 // pill and no dot, and there is deliberately no hint text under the chip
 // (owner: the person can figure it out from the composer below).
@@ -63,7 +63,7 @@ export function ProjectScopePicker({
   options: ProjectScopeOption[]
   selectedPath: string | null
   onSelect: (path: string) => void
-  /** Absent hides the "No project" source (a host whose question needs a folder). */
+  /** Absent hides the "No folder" source (a host whose question needs a folder). */
   onStartWithoutProject?: () => void
   /** Absent hides the Browse… source (a host with no folder dialog). */
   onBrowse?: () => void

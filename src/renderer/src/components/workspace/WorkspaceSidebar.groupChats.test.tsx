@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom'
 import { beforeAll, beforeEach, test, vi } from 'vitest'
 import { terminalsDouble } from '../../studio/terminals.double'
 import { CHAT_ROW_PRESETS } from './sidebar/chatRowLayout'
+import { windowProjectOf } from '../projects/projects.double'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
@@ -65,6 +66,7 @@ async function makeHarness() {
   const { createRoot } = await import('react-dom/client')
   const { useWorkspaceStore } = await import('../../store/workspaceStore')
   const { default: WorkspaceSidebar } = await import('./WorkspaceSidebar')
+  const { ConfirmDialogProvider } = await import('../ui')
   // This computer's chats are the rows its own Studio lists.
   const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
   type SidebarProps = Parameters<typeof WorkspaceSidebar>[0]
@@ -123,7 +125,7 @@ async function makeHarness() {
   const render = async (props: SidebarProps = base): Promise<void> => {
     act(() => {
       serveWindowChats(window.api, props.workspaces)
-      root.render(React.createElement(WorkspaceSidebar, props))
+      root.render(React.createElement(ConfirmDialogProvider, null, React.createElement(WorkspaceSidebar, props)))
     })
     await settle()
   }
@@ -146,6 +148,7 @@ async function makeHarness() {
   const reset = () =>
     useWorkspaceStore.setState({
       chatListView: 'all',
+      sidebarShows: 'both',
       chatRowLayout: CHAT_ROW_PRESETS.verbose,
       workspaces,
     } as never)
@@ -239,7 +242,7 @@ test('a pick from the menu beside New chat regroups the list and is saved as the
 
   act(() => trigger()!.click())
   await settle()
-  for (const label of ['By project', 'By status', 'By date', 'All chats'])
+  for (const label of ['By folder', 'By status', 'By date', 'All chats'])
     assert.ok(option(label), `${label} is offered`)
   assert.equal(option('All chats')!.getAttribute('aria-checked'), 'true', 'the shape in force is checked')
 
@@ -255,7 +258,7 @@ test('a pick from the menu beside New chat regroups the list and is saved as the
   await settle()
   assert.equal(useWorkspaceStore.getState().chatListView, 'date')
 
-  act(() => option('By project')!.click())
+  act(() => option('By folder')!.click())
   await settle()
   assert.equal(byStatus(), null)
   assert.ok(tree()!.querySelector('section header'), 'folders, one header per project')
@@ -298,4 +301,29 @@ test('title first: the project line moves under the title', async () => {
   const titleAt = lines.findIndex((line) => /Alpha/u.test(line.textContent ?? ''))
   const projectAt = lines.findIndex((line) => line.classList.contains('h-5') && /projA/u.test(line.textContent ?? ''))
   assert.ok(titleAt >= 0 && projectAt > titleAt, 'the title, then the project line under it')
+})
+
+test('projects are listed above the chats, a project’s chat is not among them, and either list can be left out', async () => {
+  const { act, base, container, useWorkspaceStore, render, settle, tree, idsIn, trigger, option } = harness
+  const project = windowProjectOf({ chatId: 'w1', work: { state: 'done', working: 0 } })
+  await render({ ...base, projects: [project], onOpenProject: () => {} })
+  const row = () => container.querySelector<HTMLElement>('[data-project-row="p1"]')
+  assert.deepEqual(idsIn(tree()), ['w2', 'w3', 'w4'])
+  assert.equal(row()?.getAttribute('aria-current'), 'true', 'its chat is on screen')
+  assert.ok(row()!.compareDocumentPosition(tree()!.querySelector('[data-workspace-id="w2"]')!) & 4)
+
+  // A pick leaves the menu open, so an earlier test may have.
+  if (!option('Only projects')) act(() => trigger()!.click())
+  await settle()
+  assert.equal(option('Projects and chats')!.getAttribute('aria-checked'), 'true')
+  act(() => option('Only projects')!.click())
+  await settle()
+  assert.equal(useWorkspaceStore.getState().sidebarShows, 'projects')
+  assert.ok(row())
+  assert.deepEqual(idsIn(tree()), [])
+
+  act(() => option('Only chats')!.click())
+  await settle()
+  assert.equal(row(), null)
+  assert.deepEqual(idsIn(tree()), ['w2', 'w3', 'w4'])
 })

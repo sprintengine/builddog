@@ -24,5 +24,5 @@ function emptyStateTitled(host: HTMLElement, title: string): Element | null {
 }
 
 test('Knowledge with no workspace open is the kit empty state', () => {
-  expect(emptyStateTitled(render(<ProjectKnowledgeList activeProjectRoot={null} />), 'No projects open')).not.toBe(null)
+  expect(emptyStateTitled(render(<ProjectKnowledgeList activeProjectRoot={null} />), 'No folders open')).not.toBe(null)
 })

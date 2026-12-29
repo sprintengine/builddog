@@ -1,0 +1,281 @@
+import assert from 'node:assert/strict'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, test } from 'vitest'
+
+import { defaultAgent } from '../../shared/agent-state'
+import type { ConversationSessionSummary } from '../../shared/conversation-runtime'
+import type { StudioProjects } from '../../../packages/studio-protocol/src/public'
+import { createProjects, type ProjectsDeps } from './projects'
+import { isProjectSlug, projectSlugOf } from './projects-store'
+
+const scratch: string[] = []
+afterEach(() => {
+  for (const path of scratch.splice(0)) rmSync(path, { recursive: true, force: true })
+})
+
+type Chat = NonNullable<ReturnType<ProjectsDeps['chats']['record']>>
+
+function setUp(root?: string) {
+  const base = mkdtempSync(join(tmpdir(), 'projects-'))
+  scratch.push(base)
+  const repository = join(base, 'acme')
+  mkdirSync(repository)
+  writeFileSync(join(repository, 'README.md'), 'Acme')
+  const chats = new Map<string, Chat>()
+  const deleted = new Set<string>()
+  const sessions: ConversationSessionSummary[] = []
+  const renamed: string[] = []
+  const logged: string[] = []
+  let refuses = ''
+  let at = 1_000
+  const projectsRoot = root ?? join(base, 'data', 'projects')
+  const open = () =>
+    createProjects({
+      root: projectsRoot,
+      chats: {
+        record: (id) => chats.get(id) ?? null,
+        records: () => [...chats.values()],
+        deleted: (id) => deleted.has(id),
+        sessions: (id) => sessions.filter((session) => session.workspaceId === id),
+        rename: (id, name) => void renamed.push(`${id} ${name}`),
+        delete: async (id) => {
+          if (refuses) return { ok: false, message: refuses }
+          chats.delete(id)
+          deleted.add(id)
+          return { ok: true }
+        },
+      },
+      log: (message) => void logged.push(message),
+      now: () => (at += 1),
+      gatherMs: 0,
+    })
+  const projects = open()
+  const makeChat = (id: string, projectId: string) =>
+    chats.set(id, { id, createdAt: at, projectId, agents: { lead: defaultAgent('lead') } })
+  const session = (agentId: string, phase: ConversationSessionSummary['phase'], workspaceId = 'ws-1') => {
+    sessions.push({
+      sessionId: `s-${sessions.length}`,
+      workspaceId,
+      agentId,
+      providerId: 'opencode',
+      modelId: '',
+      status: 'ready',
+      phase,
+      createdAt: 1,
+      updatedAt: (at += 1),
+      capabilities: {},
+    } as unknown as ConversationSessionSummary)
+  }
+  const started = (id: string, project: string) => async () => {
+    makeChat(id, project)
+    return {
+      ok: true as const,
+      conversation: {
+        workspaceId: id,
+        agentId: 'lead',
+        sessionId: null,
+        name: 'Atlas',
+        cli: 'opencode',
+        providerId: 'opencode',
+        modelId: '',
+      },
+    }
+  }
+  return {
+    base,
+    root: projectsRoot,
+    repository,
+    projects,
+    open,
+    chats,
+    deleted,
+    renamed,
+    logged,
+    session,
+    makeChat,
+    started,
+    refuse: (why: string) => (refuses = why),
+  }
+}
+const looks = { glyph: 'chart', hue: 210 }
+
+test('a slug is letters, digits and dashes, whatever a project is called', () => {
+  assert.equal(projectSlugOf("Acme's API"), 'acme-s-api')
+  assert.equal(projectSlugOf('  Crème Brûlée  '), 'creme-brulee')
+  assert.equal(projectSlugOf('../../etc/passwd'), 'etc-passwd')
+  assert.equal(projectSlugOf('请求'), 'project')
+  assert.equal(projectSlugOf('CON'), 'project-con')
+  for (const name of ['x'.repeat(200), `${'a'.repeat(47)} b`, '...', 'nul'])
+    assert.ok(isProjectSlug(projectSlugOf(name)))
+  for (const bad of ['', '..', 'a/b', 'a\\b', 'A', '-a', 'a--b', 'com1']) assert.equal(isProjectSlug(bad), false)
+})
+
+test('a project is kept in a folder of its own, which a second one of its name does not share', async () => {
+  const { projects, root, repository, open } = setUp()
+  const first = await projects.create({ name: 'Billing', ...looks, repositories: [repository] })
+  const second = await projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.ok(first.ok && second.ok)
+  assert.deepEqual(readdirSync(root).sort(), ['billing', 'billing-2'])
+  assert.deepEqual(first.result.project.work, { state: 'new', working: 0 })
+  // The newest is first, here and once the server has started again.
+  const ids = [second.result.project.id, first.result.project.id]
+  assert.deepEqual(
+    projects.list().projects.map((project) => project.id),
+    ids,
+  )
+  assert.deepEqual(open().list(), projects.list())
+  // On a server that kept none yet too: a client lists several servers' projects together.
+  const elsewhere = await setUp().projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.ok(elsewhere.ok)
+  const { createdAt, sortOrder } = elsewhere.result.project
+  assert.equal(sortOrder, -createdAt)
+})
+
+test('a change leaves the folder and what a newer build wrote there, and names the chat with the project', async () => {
+  const { projects, root, open, repository, started, renamed } = setUp()
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [repository] })
+  assert.ok(made.ok)
+  const { id } = made.result.project
+  const file = join(root, 'billing', 'project.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), notes: 'kept' }))
+  const again = open()
+  await again.startChat(id, started('ws-1', id))
+  const changed = await again.update({ id, name: 'Invoices', hue: 10 })
+  assert.ok(changed.ok)
+  assert.deepEqual([changed.result.project.slug, changed.result.project.chatId], ['billing', 'ws-1'])
+  assert.deepEqual(renamed, ['ws-1 Invoices'])
+  await again.dispose()
+  const kept = JSON.parse(readFileSync(file, 'utf8'))
+  assert.deepEqual([kept.name, kept.hue, kept.glyph, kept.notes], ['Invoices', 10, 'chart', 'kept'])
+  assert.deepEqual(await again.update({ id: 'nobody', name: 'x' }).then((done) => done.ok), false)
+})
+
+test('a repository is a folder that is there', async () => {
+  const { projects, repository, root } = setUp()
+  for (const path of [join(repository, 'gone'), join(repository, 'README.md'), 'acme']) {
+    const refused = await projects.create({ name: 'Billing', ...looks, repositories: [path] })
+    assert.equal(refused.ok ? '' : refused.code, 'not_found')
+  }
+  assert.equal(existsSync(root), false)
+})
+
+test('a folder that holds no project is left as it is, and never given to a new one', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'projects-kept-'))
+  scratch.push(base)
+  mkdirSync(join(base, 'billing'))
+  writeFileSync(join(base, 'billing', 'project.json'), '{ "id": "p-1", ')
+  mkdirSync(join(base, 'Not A Slug'))
+  symlinkSync(tmpdir(), join(base, 'elsewhere'))
+  const { projects, logged } = setUp(base)
+  assert.deepEqual(projects.list(), { projects: [] })
+  assert.equal(logged.length, 1)
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.equal(made.ok && made.result.project.slug, 'billing-2')
+  assert.equal(readFileSync(join(base, 'billing', 'project.json'), 'utf8'), '{ "id": "p-1", ')
+})
+
+test('a project has one chat, whoever asks first, and knows it again after a crash', async () => {
+  const { projects, repository, open, started, makeChat, chats, deleted } = setUp()
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [repository] })
+  assert.ok(made.ok)
+  const { id } = made.result.project
+  const [one, two] = await Promise.all([
+    projects.startChat(id, (place) => {
+      assert.deepEqual(place, { projectId: id, name: 'Billing', folder: repository })
+      return started('ws-1', id)()
+    }),
+    projects.startChat(id, started('ws-2', id)),
+  ])
+  assert.deepEqual([one.ok, two.ok ? '' : two.code], [true, 'conflict'])
+  assert.equal(projects.idOfChat('ws-1'), id)
+  assert.equal(projects.ofChat({ workspaceId: 'ws-1', agentId: 'lead' })?.name, 'Billing')
+  // A copy of the chat's record names the project too, and is an ordinary chat.
+  makeChat('ws-copy', id)
+  projects.chatsChanged()
+  assert.equal(projects.idOfChat('ws-copy'), null)
+  // Its chat was deleted elsewhere: the project is there, with nothing started.
+  chats.clear()
+  deleted.add('ws-1')
+  projects.chatsChanged()
+  assert.equal(projects.list().projects[0]?.chatId, undefined)
+  await projects.dispose()
+  // A server that stopped between making the chat and writing that down.
+  makeChat('ws-3', id)
+  assert.equal(open().idOfChat('ws-3'), id)
+})
+
+test('what a project says is what its chat says, its sub-agents counted', async () => {
+  const { projects, started, chats, session } = setUp()
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [] })
+  assert.ok(made.ok)
+  const { id } = made.result.project
+  await projects.startChat(id, started('ws-1', id))
+  const work = () => projects.list().projects[0]!.work
+  assert.deepEqual(work(), { state: 'idle', working: 0 })
+  chats.get('ws-1')!.agents.helper = { ...defaultAgent('helper'), subagentOf: { agentId: 'lead' } as never }
+  assert.equal(projects.ofChat({ workspaceId: 'ws-1', agentId: 'helper' }), null)
+  const heard: StudioProjects[] = []
+  projects.onChanged((all) => heard.push(all))
+  session('lead', 'running')
+  projects.chatMoved('ws-1')
+  projects.chatMoved('ws-other')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(
+    heard.map((all) => all.projects[0]!.work),
+    [{ state: 'working', working: 1 }],
+  )
+  session('helper', 'running')
+  assert.deepEqual(work(), { state: 'working', working: 2 })
+  // The chat's own turn is over, and only the agent that it started works.
+  session('lead', 'completed')
+  assert.deepEqual(work(), { state: 'working', working: 1 })
+  session('helper', 'waiting_for_input')
+  assert.deepEqual(work(), { state: 'question', working: 0 })
+  session('helper', 'waiting_for_approval')
+  assert.deepEqual(work(), { state: 'approval', working: 0 })
+  // A sub-agent's failure is its parent's to handle; the chat's own is the project's.
+  session('helper', 'failed')
+  assert.deepEqual(work(), { state: 'done', working: 0 })
+  session('lead', 'failed')
+  assert.deepEqual(work(), { state: 'failed', working: 0 })
+  // A turn that ended well is done; one from before a restart is not said to be.
+  session('lead', 'completed')
+  assert.deepEqual(work(), { state: 'done', working: 0 })
+  session('lead', 'idle')
+  assert.deepEqual(work(), { state: 'idle', working: 0 })
+  session('lead', 'failed')
+  // An event that changes nothing that is said is told to nobody.
+  projects.chatMoved('ws-1')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const before = heard.length
+  projects.chatMoved('ws-1')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(heard.length, before)
+})
+
+test('a deleted project takes its chat and its folder, and never a repository', async () => {
+  const { projects, repository, root, started, chats, refuse } = setUp()
+  const made = await projects.create({ name: 'Billing', ...looks, repositories: [repository] })
+  assert.ok(made.ok)
+  const { id } = made.result.project
+  await projects.startChat(id, started('ws-1', id))
+  refuse('An agent is still at work.')
+  assert.deepEqual(await projects.delete(id), { ok: false, code: 'conflict', message: 'An agent is still at work.' })
+  assert.ok(existsSync(join(root, 'billing')) && projects.list().projects.length === 1)
+  refuse('')
+  assert.deepEqual(await projects.delete(id), { ok: true, result: {} })
+  assert.deepEqual([chats.size, existsSync(join(root, 'billing')), projects.list().projects], [0, false, []])
+  assert.equal(readFileSync(join(repository, 'README.md'), 'utf8'), 'Acme')
+  assert.equal((await projects.delete(id)).ok, false)
+})

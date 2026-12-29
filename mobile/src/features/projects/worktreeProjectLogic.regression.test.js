@@ -106,9 +106,9 @@ test('a folder outside the container keeps its own name, slot-like or not', () =
   assert.equal(workspaceProject({ folderPath: '/Users/dev/demo-app' }).projectName, 'demo-app')
 })
 
-test('a chat started without a project files under No project, not under its own folder', () => {
+test('a chat started without a project files under No folder, not under its own folder', () => {
   const chat = '/Users/dev/.builddog/chats/2026-10-10-hello-ab12cd34'
-  assert.equal(PROJECTLESS_CHATS_LABEL, 'No project')
+  assert.equal(PROJECTLESS_CHATS_LABEL, 'No folder')
   assert.equal(projectlessScopeOf(chat), '/Users/dev/.builddog/chats')
   assert.equal(projectlessScopeOf('/Users/dev/.builddog/chats/'), '/Users/dev/.builddog/chats')
   assert.equal(
@@ -126,7 +126,7 @@ test('a chat started without a project files under No project, not under its own
   assert.equal(projectlessScopeOf('/Users/dev/code/chats/x'), null)
   assert.deepEqual(workspaceProject({ folderPath: chat }), {
     projectFolder: '/Users/dev/.builddog/chats',
-    projectName: 'No project',
+    projectName: 'No folder',
     worktree: null,
     projectless: true,
   })

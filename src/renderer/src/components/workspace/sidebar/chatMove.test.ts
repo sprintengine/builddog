@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import type { Workspace } from '../../../../../shared/workspace'
 import { localChatMoveUnavailable } from './contextMenus'
 
-// Which chats of this computer's Move to project is off for, as the move
+// Which chats of this computer's Move to folder is off for, as the move
 // itself refuses them (conversation-move.ts): a chat in a worktree, or one
 // that runs on an SSH machine or in a WSL distribution.
 

@@ -20,6 +20,8 @@ export const CARD_COVER_CLASS = 'absolute inset-0 pt-[36px]'
 type CardCoverProps = React.HTMLAttributes<HTMLDivElement> & {
   ref?: React.Ref<HTMLDivElement>
   'data-new-chat-door'?: string
+  /** A door whose page may stand on the theme's painting: the band over it then shows the same picture. */
+  'data-door-cover'?: string
 }
 
 export function CardCover({ className = '', children, ref, ...rest }: CardCoverProps) {

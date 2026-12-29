@@ -8,9 +8,9 @@ import {
 } from '../../../../../shared/conversation/phase'
 import { layoutHasAgentTab } from '../../../utils/launchedAgentProjection'
 import { labelForCliRuntime } from '../newWorkspace/cliRuntimeOptions'
-import type { Activity } from './rowStyle'
 import type { TerminalSessionSnapshot } from '../../../../../shared/ipc/terminal'
 import { isSessionWorking } from '../../../hooks/useTerminalSessions'
+import { conversationPhaseActivity, type ChatActivity } from '../../../../../shared/conversation/activity'
 import { copy } from '../../../../../shared/copy'
 
 /**
@@ -117,13 +117,6 @@ export function conversationLastInputAt(summary: ConversationSessionSummary): nu
   return summary.lastUserMessageAt ?? summary.createdAt
 }
 
-function conversationPhaseActivity(phase: ConversationPhase): Activity {
-  if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') return 'needs-input'
-  if (phase === 'failed') return 'failed'
-  if (phase === 'running' || phase === 'starting') return 'working'
-  return 'idle'
-}
-
 /**
  * Whether anything in the chat is still working, which Settle and Snooze
  * refuse and the rest sweep waits for: both end the chat's agent processes,
@@ -144,7 +137,7 @@ function conversationPhaseActivity(phase: ConversationPhase): Activity {
  * believed only while no shell is the one printing.
  */
 export function workspaceIsWorking(
-  activity: Activity,
+  activity: ChatActivity,
   conversations: readonly ConversationSessionSummary[],
   terminals: readonly TerminalSessionSnapshot[] = [],
 ): boolean {
@@ -155,33 +148,4 @@ export function workspaceIsWorking(
     (summary) =>
       (summary.backgroundAgents ?? 0) > 0 || conversationPhaseActivity(conversationSummaryPhase(summary)) === 'working',
   )
-}
-
-const NO_SUBAGENT_IDS: ReadonlySet<string> = new Set()
-
-/**
- * The row's existing status vocabulary, including when a terminal shares it.
- *
- * Working outranks failed. While anything in the chat is still running, the
- * chat has not failed, and a red mark over a running chat read as the app
- * being broken. The failure shows once the work stops.
- *
- * A sub-agent's failure is left out. It is reported to the agent that started
- * it, which handles it, and it shows on the sub-agent's own line. Without this,
- * one failed reviewer marked its whole chat failed for good, while the chat's
- * own agent was working or had already moved on.
- */
-export function combinedAgentActivity(
-  terminal: Activity,
-  conversations: readonly ConversationSessionSummary[],
-  subagentIds: ReadonlySet<string> = NO_SUBAGENT_IDS,
-): Activity {
-  const rank: Record<Activity, number> = { idle: 0, failed: 1, working: 2, 'needs-input': 3 }
-  let result = terminal
-  for (const summary of conversations) {
-    const next = conversationPhaseActivity(conversationSummaryPhase(summary))
-    if (next === 'failed' && subagentIds.has(summary.agentId)) continue
-    if (rank[next] > rank[result]) result = next
-  }
-  return result
 }

@@ -506,7 +506,7 @@ test('the most worktrees per project folded into the disk limit row, keeping its
     getWorktreePoolSettings: async () => ({ enabled: true, keepIdle: 3, maxSlots: 8, diskLimitGb: 30 }),
   })
   await render()
-  const perProject = host.querySelector<HTMLElement>('[role="combobox"][aria-label="Most worktrees per project"]')!
+  const perProject = host.querySelector<HTMLElement>('[role="combobox"][aria-label="Most worktrees per repository"]')!
   const disk = host.querySelector<HTMLElement>('[role="combobox"][aria-label="Disk limit"]')!
   expect(perProject.textContent).toContain('8')
   // One row, read as one sentence: "Disk limit 30 GB, and at most 8 per project".
@@ -786,10 +786,10 @@ test('a lower limit that removes ready worktrees says how many and asks; one tha
     },
   })
   await render()
-  await choose('Ready worktrees to keep per project', '2')
+  await choose('Ready worktrees to keep per repository', '2')
   expect(saved).toEqual([{ keepIdle: 2 }])
 
-  await choose('Ready worktrees to keep per project', '1')
+  await choose('Ready worktrees to keep per repository', '1')
   const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
   expect(dialog?.textContent).toContain('Removes 1 spare worktree now, freeing up to 1.0 GB')
   expect(saved).toHaveLength(1)
@@ -804,9 +804,9 @@ test('a limit that could not be saved goes back to what it was, and says why', a
     },
   })
   await render()
-  await choose('Ready worktrees to keep per project', '2')
+  await choose('Ready worktrees to keep per repository', '2')
   expect(
-    host.querySelector('[role="combobox"][aria-label="Ready worktrees to keep per project"]')?.textContent,
+    host.querySelector('[role="combobox"][aria-label="Ready worktrees to keep per repository"]')?.textContent,
   ).toContain('3')
   expect(toasted()).toContain('Couldn’t save the worktree settings')
 })

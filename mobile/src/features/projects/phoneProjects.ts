@@ -1,0 +1,76 @@
+import type { StudioProject } from "../../../../packages/studio-protocol/src/public";
+import { projectWorkWords } from "../../../../src/shared/project-state";
+import { copy } from "../../../../src/shared/copy";
+import type { MachineMarkView } from "../conversations/chatMarks";
+import type { PickableProject } from "../conversations/conversationListLogic";
+import { folderName } from "../conversations/folderPickLogic";
+
+// The person's projects as the chat list draws them, joined from every server
+// that this phone lists chats from. No React Native here, so the regression
+// suite reads the same rules.
+
+/** A project, and the machine that keeps it. */
+export type PhoneProject = StudioProject & {
+  /** What reaches its server: a paired desktop's id, or the id that a chat on one of its machines goes under. */
+  deviceId: string;
+  /** The machine's name, for a phone that lists more than one. */
+  machineName: string;
+  /** The machine's mark, or null for a desktop that says none. */
+  machineMark: MachineMarkView | null;
+  /** An old reading, from a server that can't be asked now. */
+  lastKnown?: true;
+};
+
+/** One machine's projects among everything a person has: a server may use any id, so it goes with its machine's. */
+export const projectKey = (project: Pick<PhoneProject, "deviceId" | "id">): string =>
+  JSON.stringify([project.deviceId, project.id]);
+
+/** Every server's projects in the person's order: newest first until one is moved. */
+export function orderedProjects(projects: readonly PhoneProject[]): PhoneProject[] {
+  return [...projects].sort(
+    (a, b) => a.sortOrder - b.sortOrder || b.createdAt - a.createdAt || projectKey(a).localeCompare(projectKey(b)),
+  );
+}
+
+export const matchesProjectSearch = (project: Pick<PhoneProject, "name">, query: string): boolean =>
+  project.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+
+/** What a project's row says under its name. */
+export const projectLine = (project: Pick<PhoneProject, "work" | "lastKnown">): string =>
+  projectWorkWords(project.work, project.lastKnown === true);
+
+/** Whether it waits on the person, which its row says loudest. */
+export const projectNeedsYou = (project: Pick<PhoneProject, "work" | "lastKnown">): boolean =>
+  !project.lastKnown && (project.work.state === "question" || project.work.state === "approval");
+
+/** The row, spoken: its name, its machine where the row names one, and what it is doing. */
+export const projectSpoken = (project: PhoneProject, machine: string | null): string =>
+  [copy.phone.projects.spokenName(project.name), machine, projectLine(project)].filter(Boolean).join(", ");
+
+/** The project that a chat is the one chat of. A sub-agent of that chat is not it. */
+export function projectOfChat(
+  projects: readonly PhoneProject[],
+  chat: { deviceId: string; workspaceId: string; agentId: string },
+): PhoneProject | null {
+  return (
+    projects.find(
+      (project) =>
+        project.deviceId === chat.deviceId && project.chatId === chat.workspaceId && project.agentId === chat.agentId,
+    ) ?? null
+  );
+}
+
+/** The folder that a new project starts in until the person picks another: the one that was worked in last. */
+export function firstFolder(folders: readonly PickableProject[]): string | null {
+  const [first] = [...folders].sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0));
+  return first?.folderPath ?? null;
+}
+
+/** The folders that a project may be given, with the one it has first when no chat there names it. */
+export function projectFolders(
+  known: readonly PickableProject[],
+  has: string | null,
+): { path: string; name: string }[] {
+  const listed = known.map((folder) => ({ path: folder.folderPath, name: folder.projectName }));
+  return has && !listed.some((folder) => folder.path === has) ? [{ path: has, name: folderName(has) }, ...listed] : listed;
+}

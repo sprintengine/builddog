@@ -7,7 +7,7 @@ import { afterEach, beforeEach, test } from 'vitest'
 import type { NewProjectResult } from '../../../../../shared/electron-api'
 import { NewProjectStep, type NewProjectRequest } from './NewProjectStep'
 
-// The New project step. What it must never do is reach GitHub on its own:
+// The New folder step. What it must never do is reach GitHub on its own:
 // publishing is off until ticked, private unless public is picked, and the
 // request that goes to main carries `confirmed` only after the person said yes
 // to a second screen that names the repository. `onCreate` is a fake here, so
@@ -68,7 +68,7 @@ async function render(): Promise<void> {
 }
 
 async function typeName(value: string): Promise<void> {
-  const field = container.querySelector<HTMLInputElement>('input[aria-label="Project name"]')
+  const field = container.querySelector<HTMLInputElement>('input[aria-label="Folder name"]')
   assert.ok(field)
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
@@ -95,7 +95,7 @@ async function click(element: HTMLElement): Promise<void> {
 test('a project without GitHub is created at once, and asks nobody about owners', async () => {
   await render()
   await typeName('notes')
-  await click(button('Create project'))
+  await click(button('Create folder'))
   assert.deepEqual(requests, [{ parentDir: '/Users/dev/code', name: 'notes', publish: null }])
   assert.equal(done, 1)
   assert.equal(ownerCalls, 0)
@@ -104,7 +104,7 @@ test('a project without GitHub is created at once, and asks nobody about owners'
 test('a name that cannot be a repository disables Create', async () => {
   await render()
   await typeName('my app')
-  assert.equal(button('Create project').disabled, true)
+  assert.equal(button('Create folder').disabled, true)
   assert.match(container.textContent ?? '', /letters, numbers, dots, dashes and underscores/u)
 })
 

@@ -124,6 +124,8 @@ export type WorkspaceCreateRequest = {
   titleOpen?: boolean
   /** The scheduled agent whose run this chat is; see `Workspace.scheduledAgentId`. */
   scheduledAgentId?: string
+  /** The project this chat is the one chat of; see `Workspace.projectId`. */
+  projectId?: string
   /** The layout the chat opens with; see `Workspace.openLayout`. */
   openLayout?: ChatLayoutRow
   /**
@@ -423,8 +425,11 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       // first prompt never auto-titles over it — the same rule the renderer's
       // creation path applies. An app-minted name ("Chat 63" from the New chat
       // button, "Solo 4" from a headless create) is NOT meaningful and stays
-      // open for the first prompt to name.
-      ...(isDefaultWorkspaceName(name, template.name) || input.titleOpen ? {} : { titleLocked: true }),
+      // open for the first prompt to name. A project's chat goes by the
+      // project's name, whatever that is and whatever is said first in it.
+      ...(!input.projectId && (isDefaultWorkspaceName(name, template.name) || input.titleOpen)
+        ? {}
+        : { titleLocked: true }),
       mode: input.mode ?? 'standard',
       folderPath,
       folderMissing: false,
@@ -433,6 +438,7 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
       ...(hostId ? { hostId } : {}),
       ...(input.worktree ? { worktree: input.worktree } : {}),
       ...(input.scheduledAgentId?.trim() ? { scheduledAgentId: input.scheduledAgentId.trim() } : {}),
+      ...(input.projectId ? { projectId: input.projectId } : {}),
       ...(input.openLayout ? { openLayout: input.openLayout } : {}),
       templateId: template.id,
       agents: rekeyTemplateAgents(input.agents, instantiated.agentIds),

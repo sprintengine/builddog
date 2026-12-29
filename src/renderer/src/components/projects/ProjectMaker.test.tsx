@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { projectLookOf } from '../../../../../packages/conversation-timeline/src/projectLook'
+import type { EnvironmentBrowse } from '../../studio/environmentDiscovery'
+import { projectsApi } from '../../studio/projects'
+import { ProjectMaker } from './ProjectMaker'
+import { lastUsedFolder } from './ProjectRepository'
+import { windowProjectOf } from './projects.double'
+import type { WindowProject } from './projectsModel'
+
+const chat = (id: string, folderPath: string, recencyAt: number) => ({
+  id,
+  name: id,
+  mode: 'standard',
+  folderPath,
+  repository: null,
+  row: { recencyAt },
+})
+const BROWSE = {
+  route: 'local',
+  reachable: true,
+  unreachableReason: null,
+  unauthorized: false,
+  gaps: [],
+  takesFolder: true,
+  grantScopes: [],
+  workspaces: [chat('c1', '/Users/dev/app', 5), chat('c2', '/Users/dev/storefront', 9)],
+} as unknown as EnvironmentBrowse
+
+vi.mock('../../studio/projects', () => ({ projectsApi: { create: vi.fn(), update: vi.fn(), remove: vi.fn() } }))
+vi.mock('../../studio/environmentDiscovery', async (original) => ({
+  ...(await original<object>()),
+  browseEnvironment: async () => BROWSE,
+}))
+
+let root: Root
+let host: HTMLElement
+const done = vi.fn()
+const cancelled = vi.fn()
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+const draw = (project?: WindowProject) =>
+  act(async () => root.render(<ProjectMaker project={project} onDone={done} onCancel={cancelled} />))
+const button = (name: string) =>
+  [...host.querySelectorAll('button')].find((each) => (each.getAttribute('aria-label') ?? each.textContent) === name)!
+const press = (name: string) => act(async () => button(name).click())
+const type = (value: string) =>
+  act(async () => {
+    const field = host.querySelector<HTMLInputElement>('input[aria-label="Project name"]')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+const tile = () => {
+  const { projectGlyph: glyph, projectHue: hue } = host.querySelector<HTMLElement>('[data-project-glyph]')!.dataset
+  return { glyph, hue: Number(hue) }
+}
+
+test('the tile takes its look from the name until one is picked, and nothing is made without a name', async () => {
+  await draw()
+  expect(button('Create').disabled).toBe(true)
+  await type('Release tools')
+  expect(tile()).toEqual(projectLookOf('Release tools'))
+  expect(button('Create').disabled).toBe(false)
+  await press('database')
+  await type('Mobile app')
+  expect(tile()).toEqual({ glyph: 'database', hue: projectLookOf('Mobile app').hue })
+})
+
+test('it is made on this computer, in the folder that was worked in last', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('  Storefront ')
+  await press('Create')
+  expect(projectsApi.create).toHaveBeenCalledWith(expect.objectContaining({ route: 'local' }), {
+    name: 'Storefront',
+    ...projectLookOf('Storefront'),
+    repositories: ['/Users/dev/storefront'],
+  })
+  expect(done).toHaveBeenCalledOnce()
+})
+
+test('a refusal is said on the page, which keeps what was chosen', async () => {
+  vi.mocked(projectsApi.create).mockRejectedValue(new Error('There is no folder there.'))
+  await draw()
+  await type('Storefront')
+  await press('Create')
+  expect(host.textContent).toContain('There is no folder there.')
+  expect(done).not.toHaveBeenCalled()
+  expect(button('Create').disabled).toBe(false)
+})
+
+test('changing a project opens on what it has, and sends what was changed and no more', async () => {
+  const project = windowProjectOf({
+    route: 'tailnet:c1',
+    machineName: 'mac-mini',
+    chatId: 'c9',
+    glyph: 'rocket',
+    hue: 205,
+    repositories: ['/srv/app', '/srv/docs'],
+  })
+  vi.mocked(projectsApi.update).mockResolvedValue(project)
+  await draw(project)
+  expect(tile()).toEqual({ glyph: 'rocket', hue: 205 })
+  await press('Color')
+  await press('Teal')
+  // Another device renames it meanwhile, which the save leaves alone.
+  await draw({ ...project, name: 'Shop' })
+  await press('Save')
+  expect(projectsApi.update).toHaveBeenCalledWith(expect.objectContaining({ route: 'tailnet:c1' }), 'p1', { hue: 175 })
+})
+
+test('a machine with no chats yet gives no folder', () => {
+  expect(lastUsedFolder({ ...BROWSE, workspaces: [] })).toBeNull()
+  expect(lastUsedFolder(null)).toBeNull()
+})

@@ -12,7 +12,13 @@ import {
 import { renamePendingAgentReveals, requestAgentReveal } from '../utils/pendingAgentReveals'
 import type { Workspace, WorkspaceId, WorkspaceWindowState, AppSettings } from '../../../shared/workspace'
 import { noteLaunchedAgentArrived } from '../utils/launchedAgentProjection'
-import { createSettingsSlice, isChatListView, normalizeAppSettings, type SettingsSlice } from './slices/settingsSlice'
+import {
+  createSettingsSlice,
+  isChatListView,
+  isSidebarShows,
+  normalizeAppSettings,
+  type SettingsSlice,
+} from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
 import { normalizeChatRowLayout } from '../components/workspace/sidebar/chatRowLayout'
 import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
@@ -196,6 +202,7 @@ function mergeStoredSettings(stored: unknown, current: WorkspaceStore): Workspac
     // shape) falls back to the default rather than leaving the rail in a shape
     // nothing renders.
     chatListView: isChatListView(settings.chatListView) ? settings.chatListView : current.chatListView,
+    sidebarShows: isSidebarShows(settings.sidebarShows) ? settings.sidebarShows : current.sidebarShows,
     // A stored layout is repaired rather than dropped, so one piece a later
     // build added does not cost the person the rest of their rows.
     chatRowLayout: normalizeChatRowLayout(settings.chatRowLayout) ?? current.chatRowLayout,
@@ -264,6 +271,7 @@ export const SETTINGS_ENVELOPE_FIELDS = [
   'appSettings',
   'sidebarCollapsed',
   'chatListView',
+  'sidebarShows',
   'chatRowLayout',
   'sidebarWidth',
   'openFilesInExternalWindow',
@@ -297,6 +305,7 @@ function partializeWorkspaceStoreState(s: WorkspaceStore): SettingsEnvelopeState
     appSettings: s.appSettings,
     sidebarCollapsed: s.sidebarCollapsed,
     chatListView: s.chatListView,
+    sidebarShows: s.sidebarShows,
     chatRowLayout: s.chatRowLayout,
     sidebarWidth: s.sidebarWidth,
     openFilesInExternalWindow: s.openFilesInExternalWindow,

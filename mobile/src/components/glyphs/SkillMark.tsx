@@ -40,6 +40,26 @@ function Shape({ shape }: { shape: SkillGlyphShape }) {
   }
 }
 
+/** A glyph's drawing alone, in one ink. A project's tile draws the same glyphs. */
+export function SkillGlyphDrawing({ shapes, ink, size }: { shapes: readonly SkillGlyphShape[]; ink: string; size: number }) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox={SKILL_GLYPH_VIEWBOX}
+      fill="none"
+      stroke={ink}
+      strokeWidth={SKILL_GLYPH_STROKE}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {shapes.map((shape, index) => (
+        <Shape key={index} shape={shape} />
+      ))}
+    </Svg>
+  );
+}
+
 /** One of the skills' drawings on its own, with no tile: what an artifact that is a document or a picture wears. */
 export function SkillWordDrawing({ id, size, ink }: { id: string; size: number; ink: ColorValue }) {
   const glyph = SKILL_WORD_GLYPHS.find((each) => each.id === id);
@@ -132,20 +152,7 @@ function SkillGlyphMark({ name, size }: { name: string; size: number }) {
         justifyContent: "center",
       }}
     >
-      <Svg
-        width={drawn}
-        height={drawn}
-        viewBox={SKILL_GLYPH_VIEWBOX}
-        fill="none"
-        stroke={ink}
-        strokeWidth={SKILL_GLYPH_STROKE}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {pick.glyph.shapes.map((shape, index) => (
-          <Shape key={index} shape={shape} />
-        ))}
-      </Svg>
+      <SkillGlyphDrawing ink={ink} shapes={pick.glyph.shapes} size={drawn} />
     </View>
   );
 }

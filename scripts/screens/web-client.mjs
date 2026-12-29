@@ -90,7 +90,7 @@ const CHAT = 'What should the parser do with an empty line?'
 
 /** Opens the dialog that chooses a folder of the server, at the project. */
 export async function openFolderDialog(tab) {
-  await tab.click('Choose a project')
+  await tab.click('Choose a folder')
   await tab.page.getByRole('menuitem', { name: 'Open a folder…' }).click()
   const dialog = tab.page.getByRole('dialog', { name: 'Choose a folder' })
   await dialog.getByRole('textbox', { name: 'Folder path' }).fill(tab.world.project)

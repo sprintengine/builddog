@@ -48,6 +48,7 @@ import {
   DEFAULT_AGENT_SPAWN_PERMISSION_PRESET,
   normalizeSelectedCli,
   SETTINGS_SURFACE_ID,
+  PROJECTS_SURFACE_ID,
   RESIDENTS_SURFACE_ID,
   USAGE_SURFACE_ID,
 } from '../../store/slices/settingsSlice'
@@ -93,7 +94,8 @@ import { recencyEqual, stableRecord, stableSet, type RowRecency } from './stable
 import { conversationSummaryPhase } from '../../../../shared/conversation/phase'
 import { newAgentId, newAgentIdSuffix } from '../../../../shared/agent-ids'
 import { nextNewChatName, terminalAgentChatName } from '../../../../shared/workspace-title'
-import { combinedAgentActivity, conversationFinishedAt, conversationLastInputAt } from './sidebar/conversationLines'
+import { combinedAgentActivity } from '../../../../shared/conversation/activity'
+import { conversationFinishedAt, conversationLastInputAt } from './sidebar/conversationLines'
 import type {
   AgentCli,
   AgentExecution,
@@ -232,6 +234,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import {
   openSpecOfConversation,
+  outsideProjects,
   type RemoteConversation,
   type RemoteSessionOpenSpec,
   type RemoteWindowPlace,
@@ -406,6 +409,24 @@ import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cli
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { usePaintingOnScreen } from '../residents/paintingOnScreen'
+import {
+  openSpecOfProject,
+  projectChatIds,
+  usePublishWindowProjects,
+  useWindowProjects,
+  workspaceRecordArrives,
+  type WindowProject,
+} from '../projects/projectsModel'
+import {
+  goToProjectsPlace,
+  ProjectsOpenersContext,
+  projectsPlaceMovedInPlace,
+  projectsPlaceOfView,
+  projectsPlaceStands,
+  useProjectsPlace,
+  type ProjectsOpeners,
+  type ProjectsPlace,
+} from '../projects/projectsPlace'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { useCliVersionChecks } from '../settings/useCliVersionChecks'
 import { useManagedPolicy } from '../../studio/managedPolicy'
@@ -532,6 +553,15 @@ const CORE_RESIDENTS_SURFACE = {
   label: appCopy.residents.dogBots,
   railPlacement: 'sidebar',
   Component: ResidentsSurface,
+} as const
+// Making a project, and one that nothing was said in yet. The projects
+// themselves are listed in the sidebar, which stays beside it.
+const CORE_PROJECTS_SURFACE = {
+  id: PROJECTS_SURFACE_ID,
+  moduleId: 'core',
+  label: appCopy.projects.projects,
+  railPlacement: 'inline',
+  Component: React.lazy(() => import('../projects/ProjectsPage')),
 } as const
 // The Extensions page (owner, 2026-12-03 and 2026-12-04): what the rail's
 // Extensions glyph opens, in the main area, with the chats beside it. It is
@@ -885,7 +915,7 @@ export default function WorkspaceManager() {
       machineName: string
       agent: ScheduledAgentView
     } | null
-    // Opened on another machine's project ("New chat in project" on its chat
+    // Opened on another machine's project ("New chat in folder" on its chat
     // or header): the panel starts on that machine and project. A chat that
     // machine refused reopens it on the folder or on no project it was sent to.
     remoteProject?: RemoteSeed | null
@@ -1120,7 +1150,18 @@ export default function WorkspaceManager() {
     terminalSessions,
     conversationSessions,
   ).filter((item) => item.group.kind === 'detached' || visibleWorkspaceIdSet.has(item.group.id))
-  const sidebarWorkspaceOrder = useMemo(() => buildSidebarWorkspaceOrder(railWorkspaces), [railWorkspaces])
+  // The projects of every machine this window reaches, for the sidebar and the
+  // pages. A project's one chat is behind its row there, so going from chat to
+  // chat passes it over.
+  const windowProjects = useWindowProjects()
+  usePublishWindowProjects(windowProjects)
+  const railChatWorkspaces = useMemo(() => {
+    const projectChats = projectChatIds(railWorkspaces, windowProjects)
+    return projectChats.size === 0
+      ? railWorkspaces
+      : railWorkspaces.filter((workspace) => !projectChats.has(workspace.id))
+  }, [railWorkspaces, windowProjects])
+  const sidebarWorkspaceOrder = useMemo(() => buildSidebarWorkspaceOrder(railChatWorkspaces), [railChatWorkspaces])
   const accountSurfaces = useAccountSurfaces({
     sessions,
     sessionsOffered: visibleWorkspaces.length > 0,
@@ -1189,6 +1230,7 @@ export default function WorkspaceManager() {
     if (activeGlobalSurface === USAGE_SURFACE_ID) return CORE_USAGE_SURFACE
     if (activeGlobalSurface === SCHEDULED_AGENTS_SURFACE_ID) return CORE_SCHEDULED_AGENTS_SURFACE
     if (activeGlobalSurface === RESIDENTS_SURFACE_ID) return CORE_RESIDENTS_SURFACE
+    if (activeGlobalSurface === PROJECTS_SURFACE_ID) return CORE_PROJECTS_SURFACE
     return resolveActiveDoorSurface(
       activeGlobalSurface,
       (id) => getRendererHost().getGlobalSurface(id),
@@ -1230,6 +1272,7 @@ export default function WorkspaceManager() {
   // sidebar follows the page, so Back restores both.
   // A workflow's board shown in place of the window's chat is a stop of its own.
   const boardView = useBoardLocation(windowActiveWorkspaceId)
+  const projectsPlace = useProjectsPlace()
   const currentNavLocation = useMemo(
     () =>
       windowNavLocation({
@@ -1239,6 +1282,7 @@ export default function WorkspaceManager() {
           publishedView: activeSurfaceView,
           settingsSection,
           extensionsFilter,
+          projectsPlace,
         }),
         newChatOpen: newChatPanelOpen,
         workspaceId: windowActiveWorkspaceId,
@@ -1251,6 +1295,7 @@ export default function WorkspaceManager() {
       activeSurfaceView,
       settingsSection,
       extensionsFilter,
+      projectsPlace,
       newChatPanelOpen,
       windowActiveWorkspaceId,
     ],
@@ -1258,7 +1303,9 @@ export default function WorkspaceManager() {
   // A Settings section reached with the arrow keys moves the Settings entry
   // rather than adding one (settingsSlice.ts, `sectionMovedInPlace`).
   const settingsSectionInPlace = useWorkspaceStore(navMovesInPlace)
-  const stepNavigation = useWindowNavigationHistory(currentNavLocation, { inPlace: settingsSectionInPlace })
+  const stepNavigation = useWindowNavigationHistory(currentNavLocation, {
+    inPlace: settingsSectionInPlace || (activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlaceMovedInPlace()),
+  })
 
   // Resolve the active MODAL surface (doors→modals, 2026-09-01) to its
   // registered entry, gated on the owning module's live enablement. An id
@@ -1417,8 +1464,9 @@ export default function WorkspaceManager() {
         openExtensionsPage()
         return
       }
-      // Home goes to the chat from any page, the catalogue included.
-      if (activeGlobalSurface) surfaceTrigger.leave(closeGlobalSurface)
+      // Home goes to the chat from any page, the catalogue included. A project's
+      // page is already Home, so a half-made project stays where it is.
+      if (activeGlobalSurface && activeGlobalSurface !== PROJECTS_SURFACE_ID) surfaceTrigger.leave(closeGlobalSurface)
       if (sidebarHiddenByPerson) setSidebarCollapsed(false)
     },
     [
@@ -1432,12 +1480,15 @@ export default function WorkspaceManager() {
   )
   // Which of the rail's two top glyphs is current. Extensions while the page
   // or the catalogue it browses is up; Home while the chat (or New chat) has
-  // the main area; neither while another page does (Settings, Usage, an
-  // extension that the page opened).
+  // the main area, or a project's own page, which is opened from the sidebar as
+  // a chat is; neither while another page does (Settings, Usage, an extension
+  // that the page opened).
   const railSection: RailSection | null = activeGlobalSurfaceEntry
     ? isExtensionsPageSurface(activeGlobalSurface)
       ? 'extensions'
-      : null
+      : activeGlobalSurface === PROJECTS_SURFACE_ID
+        ? 'home'
+        : null
     : 'home'
 
   // The module surfaces that stand on the app rail (Automations, and only
@@ -3006,7 +3057,7 @@ export default function WorkspaceManager() {
   // A parked draft resumes: with no
   // explicit folder, the door reopens on the project the draft was scoped to,
   // and the panel seeds itself from the draft under `workspaceWindowId`. An
-  // explicit folder (a context-menu "New chat in project") wins for the
+  // explicit folder (a context-menu "New chat in folder") wins for the
   // project, and the draft is rescoped onto it — words and images travel,
   // project-bound picks do not.
   //
@@ -3405,7 +3456,7 @@ export default function WorkspaceManager() {
     if (!openDoorIsChatDraft(newChatPanelState)) return
     rescopeNewChatDraft(workspaceWindowId, path)
   }
-  // "No project": main makes the root the chats without one live under, and
+  // "No folder": main makes the root the chats without one live under, and
   // the door scopes to it. Each chat started there gets its own folder in it
   // when it starts (`makeProjectlessFolder` below), not now — a door left
   // without sending makes nothing.
@@ -3742,7 +3793,12 @@ export default function WorkspaceManager() {
       stopResidents()
     }
   }, [])
-  const railChatsNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
+  const railChatsNow = useStableCallback(() =>
+    railChats(railChatWorkspaces, outsideProjects(environmentChatsRef.current), Date.now()),
+  )
+  // The same with the projects' chats, for what goes to a chat because it wants
+  // the person: a project's chat counts on the Home badge like any other.
+  const everyChatNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
@@ -3752,7 +3808,7 @@ export default function WorkspaceManager() {
   // Open the log, unless the chat on screen already shows it (utils/logEntries.ts).
   const openLog = useStableCallback(() => openSettings(false, 'log'))
   const openChatById = useStableCallback((workspaceId: string) => {
-    const chat = railChatsNow().find(
+    const chat = everyChatNow().find(
       (each) => !each.passedOver && (each.conversation?.workspaceId ?? each.key) === workspaceId,
     )
     return chat ? () => openRailChat(chat) : null
@@ -3910,6 +3966,8 @@ export default function WorkspaceManager() {
         // window, or a door whose module was disabled.
         const entry = stepNavigation(commandId === 'workspace.history.back' ? -1 : 1, (candidate) => {
           if (candidate.kind === 'surface') {
+            if (candidate.id === PROJECTS_SURFACE_ID)
+              return projectsPlaceStands(projectsPlaceOfView(candidate.view), windowProjects)
             // The door's module must still be enabled and the surface
             // registered — "mirrors the mount" meaning the mount's OWN
             // resolution, not the registry alone: the Extensions page is core
@@ -3946,7 +4004,7 @@ export default function WorkspaceManager() {
         // The chat on screen, or none while New chat or a door covers it.
         const onScreen = newChatPanelOpen || activeGlobalSurface ? null : windowActiveWorkspaceId
         const waiting = chatsWaitingOnYou({
-          chats: railChatsNow(),
+          chats: everyChatNow(),
           activityByWorkspaceId,
           terminalSessions,
           conversationSessions,
@@ -4203,6 +4261,7 @@ export default function WorkspaceManager() {
       activityByWorkspaceId,
       conversationSessions,
       dialog,
+      windowProjects,
     ],
   )
 
@@ -4714,6 +4773,44 @@ export default function WorkspaceManager() {
       sidebarSelectWorkspace,
     ],
   )
+  // A project's chat, whichever machine it is on, over the page that asked for
+  // it. This computer's is a record of this window's, which arrives a moment
+  // after its server made it.
+  const openProjectChat = useStableCallback(async (chat: RemoteSessionOpenSpec): Promise<boolean> => {
+    if (chat.route !== WINDOW_STUDIO_ROUTE) {
+      closeGlobalSurface()
+      setNarrowSidebarShown(false)
+      return openEnvironmentChatAt(chat, undefined, { revealAgent: true }).landed
+    }
+    if (!(await workspaceRecordArrives(chat.chatId))) return false
+    if (!(await openWorkspaceInWindow(workspaceWindowId, chat.chatId as WorkspaceId))) return false
+    closeGlobalSurface()
+    sidebarSelectWorkspace(chat.chatId as WorkspaceId)
+    return true
+  })
+  const showProjectsPage = (place: ProjectsPlace): void => {
+    goToProjectsPlace(place)
+    setNewChatPanelState(null)
+    setNarrowSidebarShown(false)
+    openGlobalSurface(PROJECTS_SURFACE_ID)
+  }
+  const openNewProject = useStableCallback(() => showProjectsPage({ kind: 'new' }))
+  const editProject = useStableCallback(({ route, id }: WindowProject) => showProjectsPage({ kind: 'edit', route, id }))
+  const openProject = useStableCallback((project: WindowProject) => {
+    const chat = openSpecOfProject(project)
+    if (!chat) return showProjectsPage({ kind: 'project', route: project.route, id: project.id })
+    void openProjectChat(chat).then((opened) => {
+      if (!opened) showToast({ tone: 'error', title: appCopy.projects.couldNotOpen(project.name) })
+    })
+  })
+  const projectsOpeners = useMemo<ProjectsOpeners>(
+    () => ({ openChat: openProjectChat, leave: closeGlobalSurface }),
+    [openProjectChat, closeGlobalSurface],
+  )
+  const openProjectKey =
+    activeGlobalSurface === PROJECTS_SURFACE_ID && projectsPlace && projectsPlace.kind !== 'new'
+      ? (windowProjects.find((each) => each.route === projectsPlace.route && each.id === projectsPlace.id)?.key ?? null)
+      : null
   // An install link (`builddog://extensions/…`) main handed this window:
   // it opens the extension's page in Settings → Extensions, and never installs.
   // Only where the operating system hands links over: a browser tab has none.
@@ -5038,6 +5135,11 @@ export default function WorkspaceManager() {
               onEnvironmentChatsChange={noteEnvironmentChats}
               onEnvironmentChatsWantingChange={setEnvironmentChatsWanting}
               onOpenRemoteSession={sidebarOpenRemoteSession}
+              projects={windowProjects}
+              onOpenProject={openProject}
+              onNewProject={openNewProject}
+              onEditProject={editProject}
+              openProjectKey={openProjectKey}
               onSelectWorkspace={sidebarSelectWorkspace}
               onMoveWorkspaceToNewWindow={sidebarMoveToNewWindow}
               onMoveWorkspaceToMainWindow={sidebarMoveToMainWindow}
@@ -5341,6 +5443,7 @@ export default function WorkspaceManager() {
                   {activeGlobalSurfaceEntry ? (
                     <CardCover
                       ref={setSurfaceRegionEl}
+                      data-door-cover=""
                       // Focusable, ring-less: the door's keyboard home when its rail did not
                       // replace the sidebar (see the focus effect above). `tabindex=-1` also
                       // makes a click on the door's own empty canvas land here instead of on
@@ -5372,7 +5475,9 @@ export default function WorkspaceManager() {
                                 >
                                   <ResidentPickedContext.Provider value={showNarrowPage}>
                                     <ScheduledAgentsOpenersContext.Provider value={scheduledAgentsOpeners}>
-                                      <activeGlobalSurfaceEntry.Component />
+                                      <ProjectsOpenersContext.Provider value={projectsOpeners}>
+                                        <activeGlobalSurfaceEntry.Component />
+                                      </ProjectsOpenersContext.Provider>
                                     </ScheduledAgentsOpenersContext.Provider>
                                   </ResidentPickedContext.Provider>
                                 </React.Suspense>
@@ -5544,6 +5649,9 @@ export default function WorkspaceManager() {
             onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
+            projects={windowProjects}
+            onOpenProject={openProject}
+            onNewProject={openNewProject}
             workspaceWindowId={workspaceWindowId}
             workspaces={visibleWorkspaces}
             activeWorkspaceId={windowActiveWorkspaceId}

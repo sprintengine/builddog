@@ -19,7 +19,7 @@ import { ProjectMonogram } from '../ProjectMonogram'
 import { filesApi } from '../../../studio/files'
 import { copy } from '../../../../../shared/copy'
 
-// Choose a project's icon: the one detected in its repo (the default), an image
+// Choose a folder's icon: the one detected in its repo (the default), an image
 // file of the person's, or a monogram generated from its name on one of the
 // picker's named hues. Opened from the project header's menu.
 //

@@ -489,7 +489,7 @@ export function showsNoWorkspaceState(input: {
  * from, never its worktree folder (owner, 2026-10-08): the folder is where the
  * chat runs, and offering it listed every pool slot as a project of its own.
  * The chats started without a project are not a project either: the picker
- * offers them as its own "No project" row.
+ * offers them as its own "No folder" row.
  *
  * A chat in a WSL distribution has no record here, so its project is read from
  * its listed row (`listed`), which spells the folder as this computer opens it.
@@ -526,7 +526,7 @@ export function newChatProjectOptionsOf(
  * not a place the person chose, so New chat goes back to the project the
  * worktree was cut from; its own Worktree switch decides whether it gets one.
  * A parked draft that holds a worktree path maps the same way. A chat started
- * without a project hands on "No project", never its own folder. A folder
+ * without a project hands on "No folder", never its own folder. A folder
  * handed in on purpose is kept as given.
  */
 export function newChatInheritedScope(

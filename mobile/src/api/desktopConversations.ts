@@ -412,6 +412,7 @@ export function watchDesktopChatList(target: DesktopTarget, onChanged: () => voi
   // The client that this watch is subscribed on, while it lasts.
   let attached: StudioClient | null = null;
   let unsubscribe: (() => void) | null = null;
+  let stopProjects: (() => void) | null = null;
   let stopBack: (() => void) | null = null;
   const attach = () =>
     void desktopStudio(target, options).then(
@@ -432,6 +433,17 @@ export function watchDesktopChatList(target: DesktopTarget, onChanged: () => voi
             },
           },
         );
+        // A project that was made, renamed or deleted elsewhere is a change to
+        // the same list. What it says first is what the list has just read.
+        if (studioOffers(client.welcome, "projects.list") && studioGrantAllowsTopic(client.welcome.grant, "projects.changed")) {
+          let heard = false;
+          stopProjects = client.subscribe("projects.changed", {}, {
+            onPayload: () => {
+              if (heard && !stopped) onChanged();
+              heard = true;
+            },
+          });
+        }
         stopBack ??= onDesktopStudioBack(target, () => {
           if (!stopped) onChanged();
         });
@@ -445,6 +457,7 @@ export function watchDesktopChatList(target: DesktopTarget, onChanged: () => voi
   return () => {
     stopped = true;
     unsubscribe?.();
+    stopProjects?.();
     stopBack?.();
     stopWelcome();
   };

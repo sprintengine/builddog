@@ -22,7 +22,7 @@ import { WINDOW_STUDIO_ROUTE } from './environmentStudio'
 // (`environmentChats.ts`, the `local` route), for tests of what draws this
 // computer's chats (the sidebar). It lists the records it is given as its
 // chats, with their row facts, and takes their changes (Settle, Snooze, Star,
-// rename, Auto-settle, Move to project) as the Studio would: the next list says them.
+// rename, Auto-settle, Move to folder) as the Studio would: the next list says them.
 //
 //   const windowStudio = serveWindowChats(window.api, props.workspaces)
 //   root.render(React.createElement(WorkspaceSidebar, props))

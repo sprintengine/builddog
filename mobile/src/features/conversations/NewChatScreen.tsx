@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Keyboard, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, Keyboard, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   createConversation,
@@ -55,7 +55,7 @@ import { projectHueColor } from "../../theme/projectHue";
 import { radius, raisedCard, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
 import { DesktopGlyph } from "./ChatMarkViews";
 import { MachineGlyph } from "../../components/glyphs/MachineGlyph";
-import { containerChatDeviceId } from "./containerChats";
+import { chatSessionOf, containerChatDeviceId } from "./containerChats";
 import { ChatComposer } from "./ChatComposer";
 import { NeedsSettings } from "./needsSettings";
 import { usePhoneKnowledgeBase } from "./KnowledgeBaseSheet";
@@ -83,7 +83,7 @@ import {
   type CliRuntime,
   type PermissionPreset,
 } from "./launchLogic";
-import { NewChatGreeting } from "./NewChatGreeting";
+import { NewChatGreeting, type GreetingProject } from "./NewChatGreeting";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import { ProjectPopout } from "./ProjectPopout";
 import type { PlaceDesktop, ProjectPlaceRoutes } from "./ProjectPlaceButtons";
@@ -116,7 +116,7 @@ import {
 } from "../../storage/newChatPlaces";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { useComposerDictation } from "../dictation/useComposerDictation";
-import { studioTargetOf } from "../../api/desktopStudio";
+import { holdCarriedWhileInFront, studioTargetOf } from "../../api/desktopStudio";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { errorMessage } from "../../../../src/shared/errors";
 import { trimMessageText } from "../../../../src/shared/conversation/messageText";
@@ -191,12 +191,19 @@ export function NewChatScreen({
   onStarting,
   onStartRefused,
   onScheduled,
+  project,
 }: {
+  /**
+   * The project that the chat is to be the one chat of, before its first
+   * message (features/projects). It says where the chat runs, so nothing here
+   * moves it: no other place, no worktree, no container and no schedule.
+   */
+  project?: GreetingProject & { id: string };
   deviceId: string;
   desktopName: string;
   /** Where the chat starts: one of the desktop's projects, a folder there, or no project. */
   start: NewChatStart;
-  /** What the strip calls where it starts: the project's name, the folder's, or "No project". */
+  /** What the strip calls where it starts: the project's name, the folder's, or "No folder". */
   projectName: string;
   /** Changes when a place is chosen: New then moves to `start`, even back to the place it opened on. */
   choice: object;
@@ -243,13 +250,16 @@ export function NewChatScreen({
   const launchFolder = startIn.kind === "none" ? undefined : startIn.folder;
   const projectFolder = startIn.kind === "project" ? startIn.folder : undefined;
   const api = apiFor(target.deviceId);
-  const session = sessions.find((candidate) => candidate.deviceId === target.deviceId) ?? null;
+  // A project may be on one of a desktop's machines, whose server the desktop carries the phone to.
+  const session = useMemo(() => chatSessionOf(sessions, target.deviceId) ?? null, [sessions, target.deviceId]);
+  const carried = project && session?.machine ? session : null;
+  useEffect(() => (carried ? holdCarriedWhileInFront(AppState, studioTargetOf(carried)) : undefined), [carried]);
   // What the desktop's Studio lets this pairing do there, from its welcome.
   const offers = useChatOffers(session);
   const availability = chatLaunchAvailability(offers, { machineName: target.desktopName });
   // A schedule runs in a project or a folder: under no project there is none to name.
   const scheduleOffered =
-    !!onScheduled && !!session && canOperateSchedules(session) && target.start.kind !== "none";
+    !!onScheduled && !project && !!session && canOperateSchedules(session) && target.start.kind !== "none";
 
   const [prompt, setPrompt] = useState("");
   // The prompt is a draft until Start, so dictation can fill it; the words are
@@ -305,6 +315,8 @@ export function NewChatScreen({
   const worktreeTurned = useRef(new Map<string, boolean>());
   // A turn made before the place's folder was read, written once it is.
   const pendingWorktreeTurn = useRef<{ place: string; on: boolean } | null>(null);
+  // A project's chat is not any other chat in the same folder.
+  const placeName = project ? `made:${project.id}` : newChatStartKey(startIn);
   const placeKey = `${target.deviceId}\n${newChatStartKey(startIn)}`;
   const [preset, setPreset] = useState<PermissionPreset | null>(null);
   const [sheet, setSheet] = useState<"model" | "access" | "schedule" | null>(initialSheet ?? null);
@@ -485,7 +497,7 @@ export function NewChatScreen({
   // The levels that the picked model runs, and the picked one as it can run it.
   const levels = modelLevels(provider, selection.model);
   const pickedEffort = keptEffort(levels, effort);
-  const worktreeOffered = newChatWorktreeOffered({
+  const worktreeOffered = !project && newChatWorktreeOffered({
     advertised: !!session,
     folderPath: place.folderPath,
     git: place.git,
@@ -662,7 +674,7 @@ export function NewChatScreen({
     const text = trimMessageText(draft);
     // The chat list's + opens New here next, however New came to this place.
     const startedKey = startedProjectKey(startIn);
-    if (startedKey) void rememberProjectPick(target.deviceId, startedKey);
+    if (startedKey && !project) void rememberProjectPick(target.deviceId, startedKey);
     if (inContainer) {
       await startInContainer(paired, text);
       return;
@@ -673,6 +685,7 @@ export function NewChatScreen({
       workspaceId,
       ...(launchFolder ? { folder: launchFolder } : {}),
       ...(startIn.kind === "none" ? { noProject: true } : {}),
+      ...(project ? { projectId: project.id } : {}),
       newChat: true,
       ...pickedSetup,
       worktree: options.worktree,
@@ -685,7 +698,7 @@ export function NewChatScreen({
     const resuming =
       photoLaunch.current?.conversation &&
       photoLaunch.current.target.deviceId === target.deviceId &&
-      photoLaunch.current.target.workspaceId === newChatStartKey(startIn);
+      photoLaunch.current.target.workspaceId === placeName;
     if (carrying.length || resuming) {
       // With pictures the chat starts bare, the pictures are uploaded for it
       // from here, and the chat sends them with these words as its first message.
@@ -694,7 +707,7 @@ export function NewChatScreen({
       const launched = await launchWithPhotos(
         {
           // The place's key, not a workspace: only a try at this same place is resumed.
-          target: { deviceId: target.deviceId, workspaceId: newChatStartKey(startIn), machineName: target.desktopName },
+          target: { deviceId: target.deviceId, workspaceId: placeName, machineName: target.desktopName },
           images: carrying,
           progress: photoLaunch.current,
         },
@@ -877,6 +890,9 @@ export function NewChatScreen({
     if (state.status === "error") setState({ status: "editing" });
   };
 
+  const boxWords = project
+    ? appCopy.projects.message(project.name)
+    : appCopy.phone.conversations.newChatScreen.describeATaskIn(target.projectName);
   const branch = place.checkout?.branch ?? null;
   const worktree = place.checkout?.worktree ?? null;
   // With Worktree on, the branch is the one the new worktree is cut from:
@@ -934,7 +950,27 @@ export function NewChatScreen({
   const projectReadAs = machineName
     ? appCopy.phone.conversations.newChatScreen.projectOn(target.projectName, machineName)
     : appCopy.phone.conversations.newChatScreen.project(target.projectName);
-  const stripEntries: ComposerStripEntry[] = [
+  const stripEntries: ComposerStripEntry[] = project
+    ? startIn.kind === "folder"
+      ? [
+          {
+            id: "project",
+            drop: STRIP_DROP_ORDER.project,
+            overflowLabel: projectReadAs,
+            overflow: () => <StripNote icon={<FolderGlyph ink={projectInk} size={iconSize.sm} />} label={target.projectName} />,
+            render: () => (
+              <View accessible accessibilityLabel={projectReadAs} style={styles.stripItem}>
+                {machineGlyph}
+                <FolderGlyph ink={projectInk} size={iconSize.xs} />
+                <Text numberOfLines={1} style={styles.stripText}>
+                  {target.projectName}
+                </Text>
+              </View>
+            ),
+          },
+        ]
+      : []
+    : [
     {
       id: "project",
       drop: STRIP_DROP_ORDER.project,
@@ -1109,7 +1145,7 @@ export function NewChatScreen({
     <PopoutHost style={styles.root}>
       <Painting kind="scene" />
       <KeyboardRoom style={styles.body}>
-        <NewChatGreeting />
+        <NewChatGreeting project={project} />
         {/* The box stands where an open chat has its own, so it does not move
             once the chat has started. */}
         <View style={[styles.foot, { paddingBottom: Math.max(footInset, space.md) }]}>
@@ -1214,13 +1250,13 @@ export function NewChatScreen({
               // there is no second copy of the words above it; the box holds
               // still while it does. Recording for a desktop types nothing
               // until the text comes back, so the box stays the person's.
-              accessibilityLabel: appCopy.phone.conversations.newChatScreen.describeATaskIn(target.projectName),
+              accessibilityLabel: boxWords,
               editable: state.status !== "pending" && dictation.typing,
               onChangeText: (value) => {
                 setPrompt(value);
                 if (state.status === "error") setState({ status: "editing" });
               },
-              placeholder: dictation.placeholder ?? appCopy.phone.conversations.newChatScreen.describeATaskIn(target.projectName),
+              placeholder: dictation.placeholder ?? boxWords,
               value: dictatedDraft(prompt, dictation.interim),
             }}
             options={{

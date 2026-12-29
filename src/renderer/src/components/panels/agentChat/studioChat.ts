@@ -1072,16 +1072,19 @@ export function createStudioConversationParts(
         client,
         (studio) => {
           if (!studio.supports(STUDIO_ARTIFACTS_CAPABILITY)) {
-            follower.onEnd()
+            follower.onEnd(false)
             return null
           }
           return studio.subscribe(
             'artifacts.list',
             { key: refOf(input.key) },
-            { onPayload: ({ artifacts }) => follower.onArtifacts(artifacts), onEnd: () => follower.onEnd() },
+            {
+              onPayload: ({ artifacts }) => follower.onArtifacts(artifacts),
+              onEnd: (error) => follower.onEnd(lostConnection(error)),
+            },
           )
         },
-        () => follower.onEnd(),
+        () => follower.onEnd(true),
       ),
     readArtifact: ({ key, artifactId, version }) =>
       outcome(async () => ({

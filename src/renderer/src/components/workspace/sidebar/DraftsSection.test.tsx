@@ -58,7 +58,7 @@ test('each kept draft is a row with its project and first line, newest begun fir
   writeNewChatDraft('window-1', { prompt: 'Ask about the release' })
   render()
   expect(rows().map((row) => row.getAttribute('aria-label'))).toEqual([
-    'Draft: Ask about the release, in No project',
+    'Draft: Ask about the release, in No folder',
     'Draft: Fix the login redirect, in acme',
   ])
   expect(host.textContent).toContain('Drafts')

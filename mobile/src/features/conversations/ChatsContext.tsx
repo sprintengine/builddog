@@ -6,9 +6,10 @@ import { createChatLifecycleApi, type ChatChange, type ChatLifecycleApi } from "
 import { chatOffersNow, useChatOffersOf, type PhoneChatOffers } from "../../api/chatOffers";
 import { createDesktopConversationsApi, watchDesktopChatList, type ConversationApi } from "../../api/desktopConversations";
 import { createTailnetWorkspacesApi, type DesktopWorkspace, type WorkspacesApi } from "../../api/tailnetWorkspaces";
+import { createProjectsApi, type ProjectsApi } from "../../api/projects";
 import type { ApiResult, MobileSession } from "../../api/types";
 import { useToast } from "../../components/Toast";
-import type { SavedChatList } from "../../storage/savedChatList";
+import type { SavedChatList, SavedProjects } from "../../storage/savedChatList";
 import type { DeviceNotesStore } from "../../storage/sessionStore";
 import {
   beginSettle,
@@ -62,7 +63,9 @@ import { heldForEachCall, studioTargetOf } from "../../api/desktopStudio";
 import { SessionDataContext } from "../../navigation/SessionDataProvider";
 import { chatMachinesOf, type ChatMachine } from "../doors/machineDoors";
 import { chatListIdOf, containerChatRows, desktopIdOf } from "./containerChats";
-import { machineChatSessionsOf, machineChatThreads } from "./machineChats";
+import { chatHostMark, desktopMachineMark } from "./chatMarks";
+import { machineChatSessionsOf, machineChatThreads, machineHost } from "./machineChats";
+import { orderedProjects, projectKey, type PhoneProject } from "../projects/phoneProjects";
 import {
   keepChatHere,
   moveChatToMachine,
@@ -73,7 +76,7 @@ import {
 } from "./chatTransfer";
 import type { ChatTransferResult } from "../../../../packages/client-runtime/src/public";
 import type { ConversationTransfer } from "../../../../packages/conversation-protocol/src/public";
-import { chatLinkFor } from "../../../../packages/studio-protocol/src/public";
+import { chatLinkFor, type StudioProject, type StudioProjectChoices } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 /** One paired desktop whose projects this phone may read. */
@@ -132,6 +135,15 @@ export interface ChatsValue {
    * list screen orders and groups them.
    */
   chats: ChatListRow[];
+  /** The person's projects on every server whose chats are listed, in the person's order. */
+  projects: PhoneProject[];
+  /** The servers on which this phone may make a project: the desktops first, then their machines. */
+  projectPlaces: ProjectPlace[];
+  /** Makes a project on one of them. */
+  createProject: (deviceId: string, choices: StudioProjectChoices) => Promise<ApiResult<PhoneProject>>;
+  updateProject: (project: PhoneProject, choices: Partial<StudioProjectChoices>) => Promise<ApiResult<PhoneProject>>;
+  /** Deletes a project with its chat and that chat's agents. Its repositories stay. */
+  deleteProject: (project: PhoneProject) => Promise<ApiResult<unknown>>;
   /** The desktops whose list did not answer on the last read. */
   failures: string[];
   /**
@@ -258,6 +270,12 @@ export interface ChatsValue {
   setFollowUpBehavior: (behavior: FollowUpBehavior) => void;
 }
 
+/** A server that can keep a project. */
+export type ProjectPlace = Pick<PhoneProject, "deviceId" | "machineName" | "machineMark"> & {
+  /** Its folders may be walked here for one that no chat names. */
+  folders: boolean;
+};
+
 // Exported for the screenshot harness (src/__verify__), which lays a fixture
 // row over the list for one screen. Nothing in the app reads it directly.
 export const ChatsContext = createContext<ChatsValue | null>(null);
@@ -295,6 +313,15 @@ function useKeptChoice<T>(
   return [choice, choose];
 }
 
+/** A server as a project's row and the project maker name it. */
+const projectPlaceOf = (session: MobileSession, machine: ChatMachine | null): Omit<ProjectPlace, "folders"> => ({
+  deviceId: session.deviceId,
+  machineName: machine?.name ?? session.desktopName,
+  machineMark: machine
+    ? chatHostMark(machineHost(machine))
+    : desktopMachineMark({ deviceId: session.deviceId, name: session.desktopName, machineMark: session.machineMark }),
+});
+
 const chatKey = (row: ChatListRow) => JSON.stringify([row.deviceId, row.thread.workspaceId, row.thread.agentId]);
 
 export function ChatsProvider({
@@ -302,11 +329,13 @@ export function ChatsProvider({
   activeDeviceId,
   notesStore,
   savedChats,
+  savedProjects,
   children,
   workspacesApiOverride,
   conversationsApiOverride,
   lifecycleApiOverride,
   offersOverride,
+  projectsApiOverride,
 }: {
   sessions: MobileSession[];
   /** Which desktop the rest of the app is pointed at; it leads the desktop list. */
@@ -314,12 +343,15 @@ export function ChatsProvider({
   notesStore?: DeviceNotesStore | null;
   /** Where the list is kept between launches; none for the screenshot harness. */
   savedChats?: SavedChatList | null;
+  /** The same for the projects above the list. */
+  savedProjects?: SavedProjects | null;
   children: ReactNode;
   /** The screenshot harness supplies fake gateways; the app never passes these. */
   workspacesApiOverride?: WorkspacesApi | null;
   conversationsApiOverride?: ConversationApi | null;
   lifecycleApiOverride?: ChatLifecycleApi | null;
   offersOverride?: PhoneChatOffers | null;
+  projectsApiOverride?: ((deviceId: string) => ProjectsApi) | null;
 }) {
   const toast = useToast();
   // What each desktop's chats offer here, from its Studio's latest welcome.
@@ -399,6 +431,7 @@ export function ChatsProvider({
         // Settle, visit, Mark unread, Snooze and Wake now, on the desktop's
         // Studio, where the desktop keeps its chats' rest.
         lifecycle: lifecycleApiOverride ?? createChatLifecycleApi(studioTargetOf(session)),
+        projects: projectsApiOverride?.(session.deviceId) ?? createProjectsApi(studioTargetOf(session)),
         workspaces: null,
       })),
       // The desktop carries a machine's connection only while something
@@ -412,12 +445,14 @@ export function ChatsProvider({
             api: heldForEachCall(target, createDesktopConversationsApi(target)),
             // A machine's server keeps its own chats' rest.
             lifecycle: heldForEachCall(target, createChatLifecycleApi(target)),
+            // And its own projects.
+            projects: heldForEachCall(target, createProjectsApi(target)),
             workspaces: canReadWorkspaces(session) ? heldForEachCall(target, createTailnetWorkspacesApi(target)) : null,
           };
         }),
       ),
     ];
-  }, [conversationsApiOverride, lifecycleApiOverride, machinesKey, sessions]);
+  }, [conversationsApiOverride, lifecycleApiOverride, machinesKey, projectsApiOverride, sessions]);
   // The clients of the paired desktops themselves, not of their machines: what
   // the empty list, its failures and its pushed changes are about.
   const desktopChatClients = useMemo(() => chatClients.filter((client) => !client.machine), [chatClients]);
@@ -429,6 +464,16 @@ export function ChatsProvider({
     [chatClients, offersOf],
   );
 
+  const projectPlaces = useMemo<ProjectPlace[]>(
+    () =>
+      chatClients
+        .filter((client) => offersOf(client.session).makeProjects)
+        .map(({ session, machine }) => ({
+          ...projectPlaceOf(session, machine),
+          folders: offersOf(session).folderChats,
+        })),
+    [chatClients, offersOf],
+  );
   const saidPlaces = useMemo<SaidPlace[]>(
     () =>
       chatClients
@@ -468,6 +513,9 @@ export function ChatsProvider({
   );
 
   const [chats, setChats] = useState<ChatListRow[]>([]);
+  const [projects, setProjects] = useState<PhoneProject[]>([]);
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
   const [failures, setFailures] = useState<string[]>([]);
   const [stale, setStale] = useState<ChatListStale[]>([]);
   // When each desktop's chats were last listed here, for how old a kept list is.
@@ -528,7 +576,7 @@ export function ChatsProvider({
     // chats to show meanwhile.
     const first = listedAt.current.size === 0;
     const answers = await Promise.all(
-      asked.map(async ({ session, api, machine }) => {
+      asked.map(async ({ session, api, machine, projects }) => {
         // The project pill comes from the desktop's workspace list. A pairing
         // that may not read it omits the pill rather than showing a workspace
         // id nobody chose.
@@ -563,6 +611,15 @@ export function ChatsProvider({
         // What the desktop offers, from the welcome the list was read on.
         const offers = offersOverride ?? chatOffersNow(session);
         if (threads && !offers.follow) threads = [];
+        // Asked once the welcome has said that it keeps projects. A read that
+        // fails keeps those last listed, while its chats are.
+        const place = projectPlaceOf(session, machine);
+        const kept: PhoneProject[] | null =
+          threads && offers.projects
+            ? await chatListWithin(projects.list(), CHAT_LIST_READ_TIMEOUT_MS)
+                .then((listed) => listed.map((project) => ({ ...project, ...place })))
+                .catch(() => null)
+            : [];
         const answer = {
           session,
           rows: [
@@ -586,6 +643,7 @@ export function ChatsProvider({
               : []),
           ],
           machine,
+          projects: kept,
           containersFailed: offers.follow && containers === null,
           markUnread: offers.manage,
           failed: threads === null,
@@ -714,6 +772,33 @@ export function ChatsProvider({
         chatKey,
       ),
     );
+    // A server's projects stand and fall with its chats, by the same rules.
+    setProjects((previous) => {
+      const ofServer = (id: string) => previous.filter((project) => project.deviceId === id);
+      const old = (listed: PhoneProject[]) => listed.map((project) => ({ ...project, lastKnown: true as const }));
+      return keepUnchanged(
+        previous,
+        orderedProjects([
+          ...chatClients.flatMap(({ session, machine }) => {
+            if (!askedIds.has(session.deviceId) || quietly.has(session.deviceId)) return ofServer(session.deviceId);
+            const answer = answers.find((candidate) => candidate.session.deviceId === session.deviceId)!;
+            if (answer.failed) return answer.failure === "signed-out" && !machine ? old(ofServer(session.deviceId)) : [];
+            return answer.projects ?? ofServer(session.deviceId);
+          }),
+          ...(placesKnown.current
+            ? []
+            : previous.filter(
+                ({ deviceId }) =>
+                  !chatClients.some(({ session }) => session.deviceId === deviceId) &&
+                  chatClients.some(({ session }) => session.deviceId === desktopIdOf(deviceId)),
+              )),
+          ...revoked.flatMap((session) =>
+            old(previous.filter((project) => desktopIdOf(project.deviceId) === session.deviceId)),
+          ),
+        ]),
+        projectKey,
+      );
+    });
     setSettles((current) => settlesAfterRead(current, startedAt, unread));
     setSnoozes((current) => snoozesAfterRead(current, startedAt, unread));
     // How old a kept list is; null when nothing was kept, so the line says only why.
@@ -751,8 +836,11 @@ export function ChatsProvider({
     // Only a list that some desktop answered for is worth keeping: a phone
     // with no connection would otherwise save an empty one over the chats that
     // the next launch could show.
-    if (answers.some((answer) => !answer.failed)) savedChats?.save(() => chatsRef.current);
-  }, [workspaceReads, chatClients, desktopChatClients, noteRewind, offersOverride, savedChats, sessions]);
+    if (answers.some((answer) => !answer.failed)) {
+      savedChats?.save(() => chatsRef.current);
+      savedProjects?.save(() => projectsRef.current);
+    }
+  }, [workspaceReads, chatClients, desktopChatClients, noteRewind, offersOverride, savedChats, savedProjects, sessions]);
 
   // A launch draws the list as the last one left it, until each desktop
   // answers with its own (owner ruling 2026-12-25). Only for desktops still
@@ -775,10 +863,37 @@ export function ChatsProvider({
       live = false;
     };
   }, [paired, savedChats, sessions]);
+  // The projects above the list are drawn the same way, so that it does not
+  // move down under a finger when the first desktop answers.
+  const projectsDrawn = useRef(false);
+  useEffect(() => {
+    if (!savedProjects || !paired || projectsDrawn.current) return;
+    let live = true;
+    void savedProjects.load().then((saved) => {
+      if (!live || projectsDrawn.current) return;
+      projectsDrawn.current = true;
+      const desktops = new Set(sessions.map((session) => session.deviceId));
+      setProjects((previous) =>
+        orderedProjects([
+          ...previous,
+          ...saved.filter(
+            ({ deviceId }) =>
+              desktops.has(desktopIdOf(deviceId)) &&
+              !listedAt.current.has(deviceId) &&
+              !previous.some((project) => project.deviceId === deviceId),
+          ),
+        ]),
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [paired, savedProjects, sessions]);
   // The last desktop was unpaired: its chats do not stay on the phone.
   useEffect(() => {
     if (!paired && savedLists.current) savedChats?.save(() => []);
-  }, [paired, savedChats]);
+    if (!paired && projectsDrawn.current) savedProjects?.save(() => []);
+  }, [paired, savedChats, savedProjects]);
 
   // The read under way, and the pairings it is for. A refresh asked for while
   // one for the same pairings is in flight joins it: a cold start asked twice
@@ -833,6 +948,63 @@ export function ChatsProvider({
     if (out) await out.reading.catch(() => undefined);
     return poll();
   }, [poll]);
+  /**
+   * Asks a project's server for a change, and shows what came of it at once. A
+   * read that set out before the change would undo it on the list, so it is
+   * dropped and the lists are read again.
+   */
+  const changeProjects = useCallback(
+    async <T,>(
+      deviceId: string,
+      ask: (api: ProjectsApi) => Promise<ApiResult<T>>,
+      after: (projects: PhoneProject[], answer: T | undefined) => PhoneProject[],
+    ): Promise<ApiResult<T>> => {
+      const api = chatClients.find((client) => client.session.deviceId === deviceId)?.projects;
+      if (!api) return { ok: false, message: copy.phone.conversations.chatsContext.theDesktopDidNotAnswer };
+      const answer = await ask(api);
+      if (!answer.ok) return answer;
+      generation.current += 1;
+      setProjects((current) => orderedProjects(after(current, answer.data)));
+      void start("recent", false);
+      return answer;
+    },
+    [chatClients, start],
+  );
+  const putProject = useCallback(
+    async (place: Omit<ProjectPlace, "folders">, ask: (api: ProjectsApi) => Promise<ApiResult<StudioProject>>) => {
+      const { deviceId, machineName, machineMark } = place;
+      const placed = (project: StudioProject): PhoneProject => ({ ...project, deviceId, machineName, machineMark });
+      const answer = await changeProjects(deviceId, ask, (current, project) =>
+        project
+          ? [...current.filter((other) => projectKey(other) !== projectKey({ deviceId, id: project.id })), placed(project)]
+          : current,
+      );
+      return answer.ok && answer.data ? { ...answer, data: placed(answer.data) } : { ...answer, data: undefined };
+    },
+    [changeProjects],
+  );
+  const createProject = useCallback(
+    (deviceId: string, choices: StudioProjectChoices) =>
+      putProject(
+        projectPlaces.find((place) => place.deviceId === deviceId) ?? { deviceId, machineName: "", machineMark: null },
+        (api) => api.create(choices),
+      ),
+    [projectPlaces, putProject],
+  );
+  const updateProject = useCallback(
+    (project: PhoneProject, choices: Partial<StudioProjectChoices>) =>
+      putProject(project, (api) => api.update(project.id, choices)),
+    [putProject],
+  );
+  const deleteProject = useCallback(
+    (project: PhoneProject) =>
+      changeProjects(
+        project.deviceId,
+        (api) => api.delete(project.id),
+        (current) => current.filter((other) => projectKey(other) !== projectKey(project)),
+      ),
+    [changeProjects],
+  );
   // The screenshot harness's fake desktop says nothing, so it is not listened
   // to. Nor is a desktop's machine: its connection is held only for a read, so
   // its chats are read again on the polls, and whenever its desktop says that
@@ -1280,6 +1452,11 @@ export function ChatsProvider({
       offersOverride: offersOverride ?? null,
       recentWorkspaces,
       chats: listedChats,
+      projects,
+      projectPlaces,
+      createProject,
+      updateProject,
+      deleteProject,
       failures,
       stale,
       poll,
@@ -1323,6 +1500,11 @@ export function ChatsProvider({
       pollAfterChange,
       followChanges,
       listedChats,
+      projects,
+      projectPlaces,
+      createProject,
+      updateProject,
+      deleteProject,
       loaded,
       markChatOpened,
       openedAt,

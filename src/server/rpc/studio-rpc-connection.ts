@@ -69,6 +69,7 @@ import { isExtensionEventName } from '../../../packages/extension-sdk/src/events
 import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-terminals'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
+import type { StudioProjectsDomain } from './studio-projects'
 import type { StudioResidents } from './studio-residents'
 import type { StudioResidentComputer } from './studio-resident-computer'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
@@ -183,6 +184,8 @@ export type StudioRpcStreamSources = {
   agentSurfaces?: Pick<AgentSurfaces, 'open'>
   /** The secrets that chats' agents ask for: the `agentSecrets.asks` stream. */
   agentSecrets?: Pick<AgentSecrets, 'follow'>
+  /** The projects that this server keeps, for `projects.changed`. */
+  projects?: Pick<StudioProjectsDomain, 'list' | 'onChanged'>
   /** What chats' agents saved under a name: the `artifacts.list` stream. */
   artifacts?: Pick<Artifacts, 'follow'>
   /** Studio's events, as extensions' surfaces hear them: the `extension.studioEvents` stream. */
@@ -1395,6 +1398,16 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         fromNow(
           () => currentMesh(tailnet),
           (listener) => tailnet.mesh.onChanged(listener),
+        )
+      )
+    },
+    'projects.changed': () => {
+      const { projects } = options
+      return (
+        projects &&
+        fromNow(
+          () => projects.list(),
+          (listener) => projects.onChanged(listener),
         )
       )
     },

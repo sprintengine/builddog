@@ -81,6 +81,7 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'appearance', label: words.fontAppearanceRows.codeFont, terms: 'monospace typeface text size' },
 
   // Sidebar
+  { tab: 'sidebar', label: words.settingsPanel.sidebarShows, terms: 'projects chats hide list' },
   { tab: 'sidebar', label: words.settingsPanel.chatList, terms: 'group sort project status date connection' },
   {
     tab: 'sidebar',

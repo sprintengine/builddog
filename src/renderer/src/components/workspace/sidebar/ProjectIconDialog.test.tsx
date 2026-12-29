@@ -90,7 +90,7 @@ test('a file the guards refuse is said, and Save stays off', async () => {
   await click(byText('Choose file…'))
   assert.match(
     document.body.textContent ?? '',
-    /That file can’t be a project icon\. It’s over 1 MB, isn’t an image, or/u,
+    /That file can’t be a folder icon\. It’s over 1 MB, isn’t an image, or/u,
   )
   assert.equal((byText('Save') as HTMLButtonElement).disabled, true)
 

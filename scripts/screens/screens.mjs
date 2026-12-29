@@ -32,6 +32,7 @@ import newChat from './screens/new-chat.mjs'
 import pages from './screens/pages.mjs'
 import palette from './screens/palette.mjs'
 import pane from './screens/pane.mjs'
+import projects from './screens/projects.mjs'
 import settings from './screens/settings.mjs'
 import sidebar from './screens/sidebar.mjs'
 import web from './screens/web.mjs'
@@ -43,6 +44,7 @@ export const SCREENS = [
   ...chatStates,
   ...menus,
   ...sidebar,
+  ...projects,
   ...palette,
   ...pane,
   ...git,

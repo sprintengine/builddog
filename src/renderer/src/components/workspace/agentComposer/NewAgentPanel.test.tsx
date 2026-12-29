@@ -1795,7 +1795,7 @@ test('NewAgentPanel', async () => {
         onSelectProject: () => {},
         onBrowseProject: () => {},
       })
-      const trigger = empty.find((el) => /choose a project/i.test(el.textContent ?? ''))
+      const trigger = empty.find((el) => /choose a folder/i.test(el.textContent ?? ''))
       assert.ok(trigger, 'with no project set the surface still offers to pick one')
       assert.equal(trigger?.tagName, 'BUTTON', 'and it is actionable, not a label')
       empty.unmount()
@@ -1817,7 +1817,7 @@ test('NewAgentPanel', async () => {
       const fixed = await render({ folderPath: '/tmp/proj' })
       assert.ok(fixed.text().includes('proj'), 'it still says where the agent will run')
       assert.equal(
-        fixed.find((el) => el.tagName === 'BUTTON' && /choose a project/i.test(el.textContent ?? '')),
+        fixed.find((el) => el.tagName === 'BUTTON' && /choose a folder/i.test(el.textContent ?? '')),
         undefined,
         'but offers no choice it cannot honour',
       )
@@ -1986,7 +1986,7 @@ test('NewAgentPanel', async () => {
         assert.ok(buttonWithText(view.container, 'beta'), 'the project picked on its page is the one shown')
         // The project chip lists the same folders, and changes only where on the machine.
         await click(buttonWithText(view.container, 'beta'))
-        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')
+        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Folder on Air"]')
         assert.ok(projects, 'the remote project list opens')
         assert.equal(projects!.querySelectorAll('[role="menu"]').length, 0, 'no nested menu role')
         await click(buttonWithText(projects!, 'alpha'))
@@ -1998,7 +1998,7 @@ test('NewAgentPanel', async () => {
         const again = await remoteRender()
         await settle()
         assert.ok(machineTrigger(again)?.textContent?.includes('Air'), 'reopening keeps the session’s last machine')
-        assert.ok(again.text().includes('Choose a project'), 'two projects → nobody picks for you')
+        assert.ok(again.text().includes('Choose a folder'), 'two projects → nobody picks for you')
         useToastStore.setState({ toasts: [] })
         const field = composerField(again.container)
         await act(async () => typeIntoComposer(field, 'Fix it'))
@@ -2007,7 +2007,7 @@ test('NewAgentPanel', async () => {
             new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
           )
         })
-        assert.equal(useToastStore.getState().toasts[0]?.title, 'Choose a project', 'and Enter says why nothing starts')
+        assert.equal(useToastStore.getState().toasts[0]?.title, 'Choose a folder', 'and Enter says why nothing starts')
         useToastStore.setState({ toasts: [] })
         await pickMachine(again, 'Mini')
         assert.ok(buttonWithText(again.container, 'solo'), 'the Mini’s one project, picked on its page')
@@ -2025,7 +2025,7 @@ test('NewAgentPanel', async () => {
     )
 
     await check(
-      "a paired machine's New chat in project opens on that machine and the project its chat stands in",
+      "a paired machine's New chat in folder opens on that machine and the project its chat stands in",
       async () => {
         seedStore()
         resetRememberedMachineForTests()
@@ -2187,7 +2187,7 @@ test('NewAgentPanel', async () => {
           localIdentityAnswer = () => new Promise(() => {}) as never
           const { frame, view } = await firstFrameOf({})
           assert.ok(frame?.machine.includes('Air'), `the first frame is on the machine picked last: ${frame?.machine}`)
-          assert.ok(!frame?.text.includes('Choose a project'), 'and not waiting for its projects')
+          assert.ok(!frame?.text.includes('Choose a folder'), 'and not waiting for its projects')
           await settle()
           assert.ok(machineTrigger(view as never)?.textContent?.includes('Air'), 'it stays there while Air is asked')
           await sendFrom(view.container, 'fix the build')
@@ -2276,7 +2276,7 @@ test('NewAgentPanel', async () => {
         assert.ok(frame?.text.includes('alpha'), 'the first frame shows the lone project of last time')
         await settle()
         await settle()
-        assert.ok(view.container.textContent?.includes('Choose a project'), 'the fresh answer asks for a choice')
+        assert.ok(view.container.textContent?.includes('Choose a folder'), 'the fresh answer asks for a choice')
         view.unmount()
 
         // Gone offline: the machine is still the one aimed at, and says so.
@@ -2573,7 +2573,7 @@ test('NewAgentPanel', async () => {
 
         // Another project there moves it, by one of that project's chats.
         await click(buttonWithText(view.container, 'beta'))
-        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Project on Mini"]')
+        const projects = dom.window.document.querySelector('[role="menu"][aria-label="Folder on Mini"]')
         await click(buttonWithText(projects!, 'alpha'))
         await act(async () => {
           composerField(view.container).dispatchEvent(
@@ -2633,7 +2633,7 @@ test('NewAgentPanel', async () => {
           // A chat under no project, which every machine on the protocol takes.
           [],
         ])
-        assert.match(page!.textContent ?? '', /No project/)
+        assert.match(page!.textContent ?? '', /No folder/)
         view.unmount()
       },
     )
@@ -2730,7 +2730,7 @@ test('NewAgentPanel', async () => {
           const warning = inDistro.container.querySelector('[data-tray-tone="warn"]')
           assert.equal(
             warning?.textContent?.includes(
-              'This project is on the WSL file system. Run it in WSL for faster file operations.',
+              'This folder is on the WSL file system. Run it in WSL for faster file operations.',
             ),
             true,
             'the warning sits in the tray, not on a line under the box',
@@ -3172,6 +3172,70 @@ test('NewAgentPanel', async () => {
           useWorkspaceStore.setState({ cliAvailability: {} as never })
           resetRememberedMachineForTests()
         }
+      },
+    )
+
+    await check(
+      'a project’s empty chat greets as the project, keeps its own draft, and starts a chat in the project’s folder on any machine',
+      async () => {
+        seedStore({})
+        resetRememberedMachineForTests()
+        meshConnections = [machine('m1', 'Air')]
+        const { listNewChatDrafts, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        const { REMOTE_TYPED_FOLDER } = await import('./remoteProjects')
+        resetNewChatDraftsForTests()
+        for (const route of ['local', 'tailnet:m1']) {
+          const remoteLaunches: Array<Record<string, unknown>> = []
+          const kept: string[] = []
+          const view = await render({
+            workspaceId: '',
+            initialSelection: { kind: 'conversation' },
+            inChat: {
+              target: { route, name: 'Air' },
+              project: { ...REMOTE_TYPED_FOLDER, name: 'alpha', folderPath: '/srv/alpha' },
+            },
+            inProject: {
+              greeting: React.createElement('h1', {}, 'Storefront'),
+              placeholder: 'Message Storefront',
+              readDraft: () => ({
+                folderPath: null,
+                prompt: 'Add a dark',
+                images: [],
+                files: [],
+                selection: null,
+                engine: null,
+                skills: [],
+                mcpServers: [],
+              }),
+              keepDraft: (draft: { prompt: string }) => void kept.push(draft.prompt),
+            },
+            onLaunchRemote: async (launch: Record<string, unknown>) => void remoteLaunches.push(launch),
+          })
+          await settle()
+          assert.ok(view.text().includes('Storefront') && view.text().includes('alpha'))
+          assert.ok(!view.text().includes('Worktree'), 'it runs in the project’s folder')
+          const menu = await openOptions(view)
+          assert.equal(menu?.querySelector('[data-start-as="terminal"]') ?? null, null, 'it starts a chat alone')
+          const field = composerField(view.container)
+          await act(async () => {
+            typeIntoComposer(field, 'Add a dark mode')
+          })
+          await act(async () => {
+            field.dispatchEvent(
+              new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+            )
+          })
+          await settle()
+          assert.deepEqual([kept[0], kept.at(-1)], ['Add a dark', 'Add a dark mode'])
+          assert.equal(view.launches.length, 0)
+          assert.equal(remoteLaunches.length, 1)
+          assert.equal(remoteLaunches[0]?.route, route)
+          assert.equal(remoteLaunches[0]?.folder, '/srv/alpha')
+          assert.equal(remoteLaunches[0]?.worktree, undefined)
+          view.unmount()
+        }
+        assert.deepEqual(listNewChatDrafts(), [], 'its draft is not one of the Drafts')
+        resetRememberedMachineForTests()
       },
     )
 
@@ -3736,7 +3800,7 @@ test('NewAgentPanel', async () => {
       resetNewChatDraftsForTests()
     })
 
-    await check('a paired machine offers No project, even with no project open', async () => {
+    await check('a paired machine offers No folder, even with no project open', async () => {
       {
         seedStore()
         resetRememberedMachineForTests()
@@ -3765,7 +3829,7 @@ test('NewAgentPanel', async () => {
         const page = menu.querySelector('[data-sliding-menu-page][data-active="true"]')
         assert.ok(page?.querySelector('input[aria-label="A folder on Air"]'), 'with a field for a folder there')
         const row = [...page!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find((option) =>
-          (option.textContent ?? '').startsWith('No project'),
+          (option.textContent ?? '').startsWith('No folder'),
         )
         assert.ok(row, 'it is offered')
         {
@@ -4427,7 +4491,7 @@ test('NewAgentPanel', async () => {
       assert.ok(trigger, 'the scope line still carries the project chip')
       await click(trigger)
       await settle()
-      const menu = dom.window.document.querySelector('[role="menu"][aria-label="Project this agent runs in"]')
+      const menu = dom.window.document.querySelector('[role="menu"][aria-label="Folder this agent runs in"]')
       assert.ok(menu, 'the chip opens the shared project menu')
       assert.ok(buttonWithText(menu!, 'Open a folder…'), 'Open a folder… is still offered')
       assert.ok(buttonWithText(menu!, 'Import from Git'), 'and so is the Git import')
@@ -4480,7 +4544,7 @@ test('NewAgentPanel', async () => {
       const trigger = view.container.querySelector<HTMLButtonElement>('[data-project-trigger="true"]')
       await click(trigger!)
       await settle()
-      const menu = dom.window.document.querySelector('[role="menu"][aria-label="Project this agent runs in"]')!
+      const menu = dom.window.document.querySelector('[role="menu"][aria-label="Folder this agent runs in"]')!
       const paths = ['/third', '/second', '/first', '/old-b', '/w/old-a']
       const rows = [...menu.querySelectorAll('[role="menuitemradio"]')].map((row) =>
         paths.find((path) => (row.textContent ?? '').endsWith(path)),
@@ -4521,7 +4585,7 @@ test('NewAgentPanel', async () => {
     // `one-colour-per-project-on-the-folder-glyph`, decision 7: "I keep opening
     // up a new chat and forgetting to pick the project." The fix is that a chosen
     // project and no project stop LOOKING alike — a solid folder in the project's
-    // own hue against a dashed, colourless one reading "Choose a project".
+    // own hue against a dashed, colourless one reading "Choose a folder".
 
     // The glyph is the first svg inside the control; the chevron follows it. Its
     // hue is the angle it carries, or null when it wears none.
@@ -4587,7 +4651,7 @@ test('NewAgentPanel', async () => {
         // their own colours rather than only the chip that opened them.
         await click(trigger)
         await settle()
-        const menu = dom.window.document.querySelector('[role="menu"][aria-label="Project this agent runs in"]')
+        const menu = dom.window.document.querySelector('[role="menu"][aria-label="Folder this agent runs in"]')
         assert.ok(menu, 'the chip opens the project menu')
         const chosenRow = [...menu!.querySelectorAll('[role="menuitemradio"]')].find((row) =>
           (row.textContent ?? '').includes('/proj'),
@@ -4606,7 +4670,7 @@ test('NewAgentPanel', async () => {
         })
         await settle()
         const emptyTrigger = empty.container.querySelector<HTMLButtonElement>('[data-project-trigger="true"]')
-        assert.ok(emptyTrigger?.textContent?.includes('Choose a project'), 'it says there is a project to choose')
+        assert.ok(emptyTrigger?.textContent?.includes('Choose a folder'), 'it says there is a project to choose')
         assert.equal(glyphMark(emptyTrigger), null, 'no folder is not a project, so it has no hue')
         assert.equal(
           glyphIsUnfiled(emptyTrigger),
@@ -4677,7 +4741,7 @@ test('NewAgentPanel', async () => {
       // open here is the colour it is here.
       await click(remoteTrigger)
       await settle()
-      const remoteMenu = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')!
+      const remoteMenu = dom.window.document.querySelector('[role="menu"][aria-label="Folder on Air"]')!
       const rows = [...remoteMenu.querySelectorAll('[role="menuitemradio"]')]
       // The rows are FOLDERS: /srv/builddog and /srv/other, not the chats
       // standing in them.
@@ -4772,7 +4836,7 @@ test('NewAgentPanel', async () => {
         await click(trigger)
         await settle()
         await settle()
-        const menu = dom.window.document.querySelector('[role="menu"][aria-label="Project this agent runs in"]')!
+        const menu = dom.window.document.querySelector('[role="menu"][aria-label="Folder this agent runs in"]')!
         const recentRow = [...menu.querySelectorAll('[role="menuitemradio"]')].find((row) =>
           (row.textContent ?? '').includes('/clone'),
         )

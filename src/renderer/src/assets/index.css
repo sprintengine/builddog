@@ -981,6 +981,102 @@ samp,
   background-color: var(--project-mark);
 }
 
+/* A project's tile: its hue in two tones, cut corner to corner, with the glyph
+ * in one dark ink. Unlike the mark above it is a ground and not an ink, so it
+ * keeps one lightness on every theme: the dark ink reads at 5:1 or better on
+ * the deeper tone of any hue, and a project is the same tile in light and in
+ * dark. The dots of the colour picker wear the same two tones. */
+.project-tile {
+  color: oklch(0.19 0.025 45);
+  background-image: linear-gradient(
+    135deg,
+    oklch(0.81 0.105 var(--project-hue)) 50%,
+    oklch(0.68 0.145 var(--project-hue)) 50%
+  );
+}
+@media (forced-colors: active) {
+  .project-tile {
+    color: CanvasText;
+    background-image: none;
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Where a project is made (components/projects/ProjectMaker): its tile over its
+ * name, and one card of choices beside them. The name and the card have grounds
+ * of their own, so they read on the painting. */
+.project-maker {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 352px);
+  align-items: center;
+  gap: var(--sem-space-xl);
+  min-height: 0;
+  padding: var(--sem-space-xl);
+}
+.project-maker .project-name {
+  width: 332px;
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--sem-space-sm);
+  text-align: center;
+  font-size: var(--text-size-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  background-color: var(--bg-surface-raised);
+}
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sem-space-lg);
+  min-height: 0;
+  max-height: 100%;
+  padding: var(--sem-space-lg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sem-radius-shell-lg);
+  background-color: var(--bg-surface-raised);
+}
+/* As tall under every tab, so that the card holds still. The glyphs are more
+ * than it shows, and scroll. */
+.project-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 58px;
+  align-content: start;
+  gap: var(--sem-space-sm);
+  height: calc(58px * 4 + 3 * var(--sem-space-sm));
+  min-height: 0;
+  overflow-y: auto;
+}
+.project-choices[data-choice="repository"] {
+  display: block;
+}
+/* Their scroll bar stands in the card's own padding, so the grid is as wide as the tabs over it. */
+.project-choices[data-choice="glyph"] {
+  margin-inline-end: calc(-1 * var(--sem-space-md));
+  padding-inline-end: calc(var(--sem-space-md) - 10px);
+}
+.project-choices [aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+@media (max-width: 1000px) {
+  .project-maker {
+    grid-template-columns: minmax(0, 1fr);
+    /* As tall as they are: the page scrolls, and the card never covers the name. */
+    grid-auto-rows: max-content;
+    align-content: start;
+    justify-items: center;
+    overflow-y: auto;
+  }
+  .project-card {
+    width: 100%;
+    max-width: 352px;
+    max-height: none;
+    min-height: max-content;
+  }
+}
+
 /* File-tree row washes - "what IS this file?", answered by the row's own
  * background (ruled 2026-09-07, principles.md ->
  * "Identity colour"). Two washes only: `test` for test material, `generated`
@@ -4896,7 +4992,7 @@ body[data-selection-pane-focused]
 /* New chat's cover (CardCover) starts its panel below the window's top band, so
  * the cover paints the same picture in the band. */
 :root:is([data-theme="builddog-dark"], [data-theme="builddog-light"])
-  :is(.new-chat-ground, [data-new-chat-door]:has(.new-chat-ground)) {
+  :is(.new-chat-ground, :is([data-new-chat-door], [data-door-cover]):has(.new-chat-ground)) {
   background-image: var(--painting-shade), var(--painting);
   background-attachment: fixed;
   background-position: center;
@@ -4911,7 +5007,7 @@ body[data-selection-pane-focused]
 @media (forced-colors: active) {
   .side-lines,
   :root:is([data-theme="builddog-dark"], [data-theme="builddog-light"])
-    :is(.side-lines, .new-chat-ground, [data-new-chat-door]:has(.new-chat-ground)) {
+    :is(.side-lines, .new-chat-ground, :is([data-new-chat-door], [data-door-cover]):has(.new-chat-ground)) {
     background-image: none;
   }
 }

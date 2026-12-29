@@ -57,11 +57,14 @@ export function machineChatSessionsOf(
  * every chat local, which would leave the row with no mark at all.
  */
 export function machineChatThreads(machine: ChatMachine, threads: readonly ConversationThread[]): ConversationThread[] {
+  const host = machineHost(machine);
+  return threads.map((thread) => ({ ...thread, host }));
+}
+
+/** The machine as the place that something of its own is on. */
+export function machineHost(machine: ChatMachine): NonNullable<ConversationThread["host"]> {
   // not-copy: the machine kind is a name that the phone's glyph table matches, and no person reads it.
   const kind = machine.kind === "ssh" ? "server" : machine.kind;
-  return threads.map((thread) => ({
-    ...thread,
-    // not-copy: the colour is a name that the phone's glyph table matches, and no person reads it.
-    host: { id: machine.environmentId, kind, label: machine.name, color: "neutral" },
-  }));
+  // not-copy: the colour is a name that the phone's glyph table matches, and no person reads it.
+  return { id: machine.environmentId, kind, label: machine.name, color: "neutral" };
 }

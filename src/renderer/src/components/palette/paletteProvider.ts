@@ -41,7 +41,10 @@ export type PaletteRowMark =
   | { kind: 'search' }
   | { kind: 'settings' }
   | { kind: 'remote' }
-  | { kind: 'chat'; workspaceId: string; mode: Workspace['mode'] }
+  /** A chat; `project` is the look of the project whose chat it is. */
+  | { kind: 'chat'; workspaceId: string; mode: Workspace['mode']; project?: { glyph: string; hue: number } }
+  | { kind: 'project'; glyph: string; hue: number }
+  | { kind: 'new-project' }
 
 export type PaletteCommandMark =
   | 'files'

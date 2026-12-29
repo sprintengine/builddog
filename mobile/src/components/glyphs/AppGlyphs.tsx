@@ -57,7 +57,7 @@ export function FolderGlyph({ tone, size = iconSize.xs, label, ink }: AppGlyphPr
 
 /**
  * A speech bubble drawn in dashes: a chat with no project, where a project's
- * folder would be. In the disabled ink, since "No project" is not a project
+ * folder would be. In the disabled ink, since "No folder" is not a project
  * and has no colour of its own. Desktop `NoProjectGlyph`.
  */
 export function NoProjectGlyph({ tone = "textDisabled", size = iconSize.xs, label }: AppGlyphProps) {

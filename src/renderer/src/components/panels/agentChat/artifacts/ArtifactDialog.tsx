@@ -1,8 +1,10 @@
-import { Suspense, useCallback, useId, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { StudioArtifact } from '../../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../../shared/copy'
 import { ChatGlyph } from '../../../AppIcons'
+import { ResidentChatContext } from '../../../residents/residentChat'
 import {
   CloseIconButton,
   GhostButton,
@@ -14,7 +16,7 @@ import {
 } from '../../../ui'
 import { ChevronDownGlyph } from '../../../ui/CommonGlyphs'
 import { Modal } from '../../../ui/Modal'
-import { OVERLAY_SHELL_CLASS } from '../../../ui/tokens'
+import { FOCUS_RING_INSET_CLASS, OVERLAY_SHELL_CLASS } from '../../../ui/tokens'
 import { AgentChatView } from '../../agentPanelChunks'
 import { ChatViewErrorBoundary } from '../ChatViewErrorBoundary'
 import { ConversationLinkProvider } from '../conversationLinks'
@@ -29,7 +31,9 @@ import {
   ArtifactOwnerContext,
   closeArtifact,
   InArtifactContext,
+  NoChatBesideContext,
   useArtifactChatView,
+  useLentResident,
   type ArtifactChatView,
   type OpenedArtifact,
 } from './openArtifact'
@@ -54,36 +58,50 @@ export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
   if (chatView) lastRef.current = chatView
   const view = chatView ?? (lastRef.current ? { ...lastRef.current, comments: null } : null)
   const [side, setSide] = useState<'artifact' | 'chat'>('artifact')
+  const artifactRef = useRef<HTMLElement>(null)
+  const chatRef = useRef<HTMLElement>(null)
+  // The button that was pressed goes with its side, and would take the keyboard's place with it.
+  const goTo = (to: typeof side) => {
+    flushSync(() => setSide(to))
+    ;(to === 'chat' ? chatRef : artifactRef).current?.focus()
+  }
+  // The chat's own place goes first (`useHeldByArtifact`), and saves the last words typed there as it does.
+  const [chatComes, setChatComes] = useState(false)
+  useEffect(() => setChatComes(true), [])
+  const [noChat, setNoChat] = useState(false)
+  const resident = useLentResident()
   const chatName = view?.name ?? words.chat
   return (
     <Modal open onClose={closeArtifact} labelledBy={titleId} layout="window">
       <section
-        className={`${PANE} flex-1 ${side === 'chat' ? 'max-[900px]:hidden' : ''}`}
+        ref={artifactRef}
+        tabIndex={-1}
+        className={`${PANE} flex-1 ${FOCUS_RING_INSET_CLASS} ${side === 'chat' ? 'max-[900px]:hidden' : ''}`}
         aria-labelledby={titleId}
         data-artifact-open={opened.artifactId}
       >
         {view ? (
           <VisualCommentsProvider value={view.comments}>
-            <ArtifactPane opened={opened} view={view} titleId={titleId} onShowChat={() => setSide('chat')} />
+            <ArtifactPane opened={opened} view={view} titleId={titleId} onShowChat={() => goTo('chat')} />
           </VisualCommentsProvider>
         ) : (
           <>
-            <header className="flex items-center justify-end p-2">
-              <CloseIconButton size="md" aria-label={copy.ui.modal.close} onClick={closeArtifact} />
-            </header>
-            <ArtifactWait />
+            <UnnamedHeader titleId={titleId} />
+            {noChat ? <ArtifactFailed message={words.gone} /> : <ArtifactWait />}
           </>
         )}
       </section>
       <aside
+        ref={chatRef}
+        tabIndex={-1}
         aria-label={words.itsChat(chatName)}
         data-artifact-chat=""
-        className={`${PANE} w-[min(38%,480px)] max-[900px]:w-full ${side === 'chat' ? '' : 'max-[900px]:hidden'}`}
+        className={`${PANE} ${FOCUS_RING_INSET_CLASS} w-[min(38%,480px)] max-[900px]:w-full ${side === 'chat' ? '' : 'max-[900px]:hidden'}`}
       >
         <header
           className={`flex min-h-control-lg shrink-0 items-center gap-2 px-3 ${
             // A sub-agent's view has a header of its own.
-            agentId === owner.rootAgentId ? '' : 'min-[901px]:hidden'
+            agentId === owner.rootAgentId ? '' : 'min-[900px]:hidden'
           }`}
         >
           <ChatGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
@@ -92,7 +110,7 @@ export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
             text={chatName}
             className="min-w-0 flex-1 text-body font-medium text-[color:var(--text-strong)]"
           />
-          <GhostButton size="sm" className="shrink-0 min-[901px]:hidden" onClick={() => setSide('artifact')}>
+          <GhostButton size="sm" className="shrink-0 min-[900px]:hidden" onClick={() => goTo('artifact')}>
             {words.back}
           </GhostButton>
         </header>
@@ -101,14 +119,32 @@ export default function ArtifactDialog({ opened }: { opened: OpenedArtifact }) {
             <ChatViewErrorBoundary
               chatKey={`${owner.chat.environment?.route ?? ''}:${owner.chat.chatId}:${owner.rootAgentId}`}
             >
-              <Suspense fallback={null}>
-                <AgentChatView workspaceId={owner.workspaceId} agentId={owner.rootAgentId} chat={owner.chat} />
-              </Suspense>
+              <NoChatBesideContext.Provider value={setNoChat}>
+                <ResidentChatContext.Provider value={resident}>
+                  <Suspense fallback={null}>
+                    {chatComes ? (
+                      <AgentChatView workspaceId={owner.workspaceId} agentId={owner.rootAgentId} chat={owner.chat} />
+                    ) : null}
+                  </Suspense>
+                </ResidentChatContext.Provider>
+              </NoChatBesideContext.Provider>
             </ChatViewErrorBoundary>
           </InArtifactContext.Provider>
         </div>
       </aside>
     </Modal>
+  )
+}
+
+/** The header while the artifact's own name is not known: the dialog has a name from the start. */
+function UnnamedHeader({ titleId }: { titleId: string }) {
+  return (
+    <header className="flex items-center justify-between py-2 pl-4 pr-2">
+      <h2 id={titleId} className="text-title font-semibold text-[color:var(--text-strong)]">
+        {words.artifact}
+      </h2>
+      <CloseIconButton size="md" aria-label={copy.ui.modal.close} onClick={closeArtifact} />
+    </header>
   )
 }
 
@@ -129,12 +165,7 @@ function ArtifactPane({
     return <Shown artifact={artifact} opened={opened} view={view} titleId={titleId} onShowChat={onShowChat} />
   return (
     <>
-      <header className="flex items-center justify-between py-2 pl-4 pr-2">
-        <h2 id={titleId} className="text-title font-semibold text-[color:var(--text-strong)]">
-          {words.artifact}
-        </h2>
-        <CloseIconButton size="md" aria-label={copy.ui.modal.close} onClick={closeArtifact} />
-      </header>
+      <UnnamedHeader titleId={titleId} />
       {artifacts ? <ArtifactFailed message={words.gone} /> : <ArtifactWait />}
     </>
   )
@@ -224,7 +255,7 @@ function Shown({
             <IconButton
               size="sm"
               tone="subtle"
-              className="min-[901px]:hidden"
+              className="min-[900px]:hidden"
               aria-label={words.itsChat(view.name)}
               onClick={onShowChat}
             >

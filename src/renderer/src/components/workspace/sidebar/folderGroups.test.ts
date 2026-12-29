@@ -18,7 +18,7 @@ function chat(id: string, folderPath: string | null): Workspace {
   return { id, name: id, folderPath, createdAt: 1 } as unknown as Workspace
 }
 
-test('the chats started without a project share one "No project" header', () => {
+test('the chats started without a project share one "No folder" header', () => {
   const rows = [
     chat('a', `${ROOT}/2026-10-10-hello-ab12cd34`),
     chat('b', '/Users/dev/app'),
@@ -30,15 +30,15 @@ test('the chats started without a project share one "No project" header', () => 
   assert.deepEqual(
     groups.map((group) => [group.displayName, group.fullPath, group.workspaces.map((workspace) => workspace.id)]),
     [
-      ['No project', ROOT, ['a', 'c']],
+      ['No folder', ROOT, ['a', 'c']],
       ['app', '/Users/dev/app', ['b']],
     ],
   )
-  assert.equal(folderDisplayName(ROOT), 'No project')
+  assert.equal(folderDisplayName(ROOT), 'No folder')
   assert.equal(folderDisplayName(null), 'No folder', 'the folderless bucket keeps its name')
 })
 
-test("a chat started before the app's folder took its new name files under the same No project header", () => {
+test("a chat started before the app's folder took its new name files under the same No folder header", () => {
   const rows = [
     chat('old', `${ROOT}/2026-10-10-hello-ab12cd34`),
     chat('new', '/Users/dev/.builddog/chats/2026-12-06-hi-1a2b3c4d'),
@@ -47,7 +47,7 @@ test("a chat started before the app's folder took its new name files under the s
   const groups = buildFolderGroups(rows, (workspace) => resolved.keys.get(workspace.id) ?? '', resolved.headers)
   assert.deepEqual(
     groups.map((group) => [group.displayName, group.workspaces.map((workspace) => workspace.id)]),
-    [['No project', ['old', 'new']]],
+    [['No folder', ['old', 'new']]],
   )
 })
 
@@ -88,7 +88,7 @@ test('a folder with no repository is a header per environment: the same path on 
   assert.equal(key('env-box', '/Users/dev/app'), key('env-box', '/Users/dev/app/'))
 })
 
-test('chats started without a project on every machine share one "No project" header', () => {
+test('chats started without a project on every machine share one "No folder" header', () => {
   assert.equal(key('env-box', `${MINI_ROOT}/x`, { projectless: true }), key('env-mini', null, { projectless: true }))
   const rows = [chat('b', `${ROOT}/2026-10-10-hello-ab12cd34`), chat('d', '/Users/me/app')]
   const resolved = resolveGroups(rows)
@@ -96,7 +96,7 @@ test('chats started without a project on every machine share one "No project" he
   assert.equal(
     key('env-box', `${MINI_ROOT}/x`, { projectless: true }, { projectlessKey: resolved.projectlessKey }),
     resolved.keys.get('b'),
-    "they join this window's own No project header, so its New chat starts here",
+    "they join this window's own No folder header, so its New chat starts here",
   )
 })
 
@@ -122,7 +122,7 @@ test('a folder on a paired machine that is not an app-made worktree keeps its ow
   assert.equal(remoteProjectName('/Users/dev/demo-app', 'mac-mini'), 'demo-app')
   assert.equal(remoteProjectName('/Users/dev/worktrees/demo-app-04', 'mac-mini'), 'demo-app-04')
   assert.equal(remoteProjectName(null, 'mac-mini.tail1234.ts.net'), 'mac-mini', 'no folder still names the machine')
-  assert.equal(remoteProjectName(`${MINI_ROOT}/2026-10-10-hello-ab12cd34`, 'mac-mini'), 'No project')
+  assert.equal(remoteProjectName(`${MINI_ROOT}/2026-10-10-hello-ab12cd34`, 'mac-mini'), 'No folder')
 })
 
 test('the slots of a project with no repository share one header with its checkout', () => {

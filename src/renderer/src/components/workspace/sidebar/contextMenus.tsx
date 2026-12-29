@@ -129,7 +129,7 @@ const ChatMenuItem = DescribedMenuItem
 const MOVE_PAGE = 'move'
 const MACHINE_PAGE = 'machine'
 
-/** From this many projects up, the Move to project page has a field to find one. */
+/** From this many projects up, the Move to folder page has a field to find one. */
 const MOVE_PROJECT_SEARCH_FROM = 6
 
 /** A project a chat may move to, on the machine that keeps the chat. */
@@ -140,7 +140,7 @@ export type ChatMoveProject = {
   color: ProjectColor | null
 }
 
-/** Move to project, as a chat's menu offers it. */
+/** Move to folder, as a chat's menu offers it. */
 export type ChatMoveOffer = {
   /** The projects of the chat's machine, its own among them. */
   projects: readonly ChatMoveProject[]
@@ -171,7 +171,7 @@ export function localChatMoveUnavailable(workspace: Workspace): { hint: string; 
 }
 
 /**
- * The Move to project page: the projects of the chat's machine, the one it is
+ * The Move to folder page: the projects of the chat's machine, the one it is
  * in checked, and a field to find one where there are many. Choosing another
  * moves the chat and closes the menu; choosing its own closes it.
  */
@@ -425,7 +425,7 @@ type LocalChatMenuExtras = {
 // older machine's chat offers what it can, as a local menu hides what does
 // not apply. Reveal folder is shown off, saying why: the folder is on the
 // other machine's disk. Rename is offered where the machine keeps the name
-// (`chat-lifecycle`), and New chat in project where this pairing may start a
+// (`chat-lifecycle`), and New chat in folder where this pairing may start a
 // chat there, opening New chat on that machine and project. Left out because
 // they are about a workspace here, which this row does not have until it is
 // opened: the workspace type's own actions, and Close workspace.
@@ -480,7 +480,7 @@ export function EnvironmentChatContextMenu({
   autoCompact?: AutoCompactSwitch | null
   /** The pull request its machine watches for it, by number, where the machine takes Stop watching from here. */
   watchedPullRequestNumber?: number | null
-  /** This pairing may start a chat on the machine: New chat in project opens there, in this chat's project. */
+  /** This pairing may start a chat on the machine: New chat in folder opens there, in this chat's project. */
   canNewChat?: boolean
   /** Its agent finished something nobody has been marked as missing, and the machine takes Mark unread. */
   canMarkUnread: boolean
@@ -495,9 +495,9 @@ export function EnvironmentChatContextMenu({
   now: number
   /** Its agent is working, so Settle and Snooze wait, as they do on a local row. */
   working: boolean
-  /** Move to project, where the chat's machine takes it from here; null leaves it off the menu. */
+  /** Move to folder, where the chat's machine takes it from here; null leaves it off the menu. */
   move?: ChatMoveOffer | null
-  /** A project picked on the Move to project page, by its folder there. */
+  /** A project picked on the Move to folder page, by its folder there. */
   onMove?: (folder: string) => void
   /** The machines that the chat can continue on (`chatTransferMachines`); null leaves the row off the menu. */
   transfer?: readonly ChatTransferMachine[] | null
@@ -535,7 +535,7 @@ export function EnvironmentChatContextMenu({
   const moveOffered = Boolean(
     move && (move.unavailable || move.projects.some((project) => project.folder !== move.current)),
   )
-  // Why Move to project is off, in a word beside it; null when it is on.
+  // Why Move to folder is off, in a word beside it; null when it is on.
   const moveOff = !move
     ? null
     : (move.unavailable?.hint ?? (working ? appCopy.workspace.sidebar.contextMenus.working : null))
@@ -804,7 +804,7 @@ export function FolderContextMenu({
   group: FolderGroup | null
   /**
    * A header of a paired machine's project, on a machine this pairing may
-   * start a chat on: New chat in project opens New chat there.
+   * start a chat on: New chat in folder opens New chat there.
    */
   remoteNewChat?: boolean
   /** The project this header names, or null when it is not a project. */
@@ -847,7 +847,7 @@ export function FolderContextMenu({
     >
       {canCreateWorkspace ? (
         <MenuItem onClick={() => onSelect('new-chat')}>
-          {/* The "No project" header starts another chat of its kind, in a
+          {/* The "No folder" header starts another chat of its kind, in a
               folder of its own, never one inside the root itself. */}
           {isProjectlessChatsRoot(group.fullPath)
             ? appCopy.workspace.sidebar.contextMenus.newChatWithoutAProject

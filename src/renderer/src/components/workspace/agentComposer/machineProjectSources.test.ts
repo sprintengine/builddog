@@ -6,7 +6,7 @@ import type { ProjectSources } from '../../../studio/projectSources'
 import { machineProjectSources, machineProjectsParent, machineSourcePageIds } from './machineProjectSources'
 import { remoteProjectsOf } from './remoteProjects'
 
-// Import from Git and New project on another machine: the clone is made by that
+// Import from Git and New folder on another machine: the clone is made by that
 // machine's server, and what it made is handed on so the chat is aimed there.
 
 const workspace = (id: string, folderPath: string) =>

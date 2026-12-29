@@ -148,7 +148,7 @@ export async function visitEnvironmentChat(
 
 /**
  * A row menu or management change to a chat there: Star, Highlight color,
- * Snooze, Auto-settle, Mark unread, Rename, Regenerate title, Auto compact, Delete, Move to project, each its own
+ * Snooze, Auto-settle, Mark unread, Rename, Regenerate title, Auto compact, Delete, Move to folder, each its own
  * method under a command id; Stop watching is the pull request's
  * (`pullRequests.unwatch`).
  */

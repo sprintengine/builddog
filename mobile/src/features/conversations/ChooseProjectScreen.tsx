@@ -18,7 +18,7 @@ const words = copy.phone.conversations.chooseProjectScreen;
  * The first step of a new chat when there is no New to open on: this phone has
  * remembered no project yet, or the chat is a schedule from the Scheduled list.
  * One desktop has the ways to bring in another place (`ProjectPlaceButtons`)
- * and, under them, its open projects and No project. With several, each has its
+ * and, under them, its open projects and No folder. With several, each has its
  * projects first and those ways behind one last row (`AddProjectRow`).
  * New's own project pill shows the same list in a pop-out (`ProjectPopout`).
  *

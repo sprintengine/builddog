@@ -37,10 +37,10 @@ export function FolderIdentityIcon({
   color?: ProjectColor | null
   /** No folder is not a project: the dashed grey outline, never a hue. */
   unfiled?: boolean
-  /** The "No project" header of chats on other machines, which has no folder here. */
+  /** The "No folder" header of chats on other machines, which has no folder here. */
   projectless?: boolean
 }) {
-  // The "No project" root is not a project: no logo to look for, no hue, its
+  // The "No folder" root is not a project: no logo to look for, no hue, its
   // own mark wherever a project's folder would be.
   const projectless = projectlessHeader || isProjectlessChatsRoot(folderPath)
   // A chosen icon wins over the detected logo, which wins over the glyph

@@ -101,7 +101,7 @@ export type StudioWorkspaceSyncMethodMap = {
     params: Commanded<{ payload: StudioWorkspaceBackupPayload }>
     result: StudioWorkspaceBackupWriteResult
   }
-  /** The folder New chat's "No project" is scoped to while it is open. */
+  /** The folder New chat's "No folder" is scoped to while it is open. */
   'projectlessChats.root': { params: Record<string, never>; result: { path: string } }
   /** A folder of its own for one chat started without a project, named after its first words. */
   'projectlessChats.createFolder': { params: Commanded<{ prompt?: string }>; result: { path: string } }

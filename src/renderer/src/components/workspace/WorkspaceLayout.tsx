@@ -122,6 +122,8 @@ import { remoteConversationFactsKey, useRemoteConversationFacts } from './otherM
 import { isImeKey } from '../../utils/imeKey'
 import { agentPanelChunk, AgentChatView } from '../panels/agentPanelChunks'
 import { ChatViewErrorBoundary } from '../panels/agentChat/ChatViewErrorBoundary'
+import { ProjectTile } from '../projects/ProjectTile'
+import { useChatProject } from '../projects/projectsModel'
 import { paneChatOfPairedTab, usePaneChat, type PairedChatTabConfig } from '../panels/agentChat/paneChat'
 import { filesApi } from '../../studio/files'
 import { chatAgentTitle, isFirstChatAgent, terminalAgentTabName } from '../../../../shared/agent-state'
@@ -384,6 +386,8 @@ type TabMenuState = {
  */
 const TAB_CHIP_CLASS = 'flex h-4 w-4 shrink-0 items-center justify-center rounded-xs'
 const TAB_CHIP_GLYPH_CLASS = 'h-3.5 w-3.5'
+/** A project's tile fills the chip. */
+const PROJECT_TAB_TILE = 16
 
 /** The chip before an agent's or a chat's name, that says what runs it. */
 function TabRuntimeChip({
@@ -646,6 +650,9 @@ function WorkspaceLayoutBody({
   )
   const ownChatTitle = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.name ?? null)
   const chatTitle = listedChatTitle ?? ownChatTitle
+  // A project's chat is its project: its tab wears the project's tile and name,
+  // and is renamed where the project is, on its row.
+  const chatProject = useChatProject(paneChat)
   // What tells a chat's agents apart: its conversations here, or for another
   // machine's chat the agents as that machine lists them.
   const listedAgentTitles = useListedAgentTitles(paneChat.environment?.route ?? null, paneChat.chatId)
@@ -656,12 +663,13 @@ function WorkspaceLayoutBody({
   const agentTabTitle = useCallback(
     (node: TabNode) => {
       const agentId = agentIdOfNode(node)
+      if (chatProject?.agentId === agentId) return chatProject.name
       return (
         terminalAgentTabName(workspaceAgents, agentId, namedConversations) ??
         chatAgentTitle(workspaceAgents[agentId], agentId, chatTitle, namedConversations)
       )
     },
-    [chatTitle, namedConversations, workspaceAgents],
+    [chatTitle, chatProject, namedConversations, workspaceAgents],
   )
   // A terminal agent that is not its chat's first goes by its own name, which
   // its tab renames (`terminalAgentTabName`).
@@ -675,9 +683,10 @@ function WorkspaceLayoutBody({
   const renameable = useCallback(
     (node: TabNode) =>
       node.getComponent() === 'agent'
-        ? terminalTabName(node) !== null || isFirstChatAgent(agentIdOfNode(node), namedConversations)
+        ? chatProject?.agentId !== agentIdOfNode(node) &&
+          (terminalTabName(node) !== null || isFirstChatAgent(agentIdOfNode(node), namedConversations))
         : node.getComponent() !== 'file-editor' && node.getComponent() !== PANE_TAB_COMPONENT,
-    [namedConversations, terminalTabName],
+    [chatProject, namedConversations, terminalTabName],
   )
   const editorOpenFiles = useWorkspaceStore(
     (s) => selectChatViewOfWorkspace(s, workspaceId)?.editorState?.openFiles ?? EMPTY_OPEN_FILES,
@@ -2021,7 +2030,11 @@ function WorkspaceLayoutBody({
         renderValues.leading = conversationCli ? (
           <TabRuntimeChip title={copy.workspace.workspaceLayout.cliChat(labelForCliRuntime(conversationCli))}>
             <ViewedAgentTabLogo workspaceId={workspaceId} rootAgentId={agentId} className={TAB_CHIP_GLYPH_CLASS}>
-              <CliIcon cli={conversationCli} className={TAB_CHIP_GLYPH_CLASS} />
+              {chatProject?.agentId === agentId ? (
+                <ProjectTile glyph={chatProject.glyph} hue={chatProject.hue} size={PROJECT_TAB_TILE} />
+              ) : (
+                <CliIcon cli={conversationCli} className={TAB_CHIP_GLYPH_CLASS} />
+              )}
             </ViewedAgentTabLogo>
           </TabRuntimeChip>
         ) : (
@@ -2240,6 +2253,7 @@ function WorkspaceLayoutBody({
       machineMarks,
       remoteFacts,
       agentTabTitle,
+      chatProject,
       renameable,
       paneTabs,
       paneDiffCount,

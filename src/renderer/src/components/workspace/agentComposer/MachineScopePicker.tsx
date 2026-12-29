@@ -119,7 +119,7 @@ export function MachineScopePicker({
    * menu, for the pick that ends it.
    */
   folders?: (environment: EnvironmentEntry, close: () => void) => React.ReactNode
-  /** A page that a machine's folders slide on to (its Import from Git and New project), or null for an id that is not one. */
+  /** A page that a machine's folders slide on to (its Import from Git and New folder), or null for an id that is not one. */
   folderPage?: (environment: EnvironmentEntry, id: string, close: () => void) => SlidingMenuPage | null
   /** What the menu is for, in words: the machine a chat runs on, unless said. */
   ariaLabel?: string

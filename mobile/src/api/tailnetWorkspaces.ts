@@ -55,7 +55,7 @@ export interface DesktopWorkspace {
   worktree?: string | null;
   /**
    * A chat started without a project, in a folder of its own under the
-   * desktop's "No project" root: it lists as "No project", in no colour, as
+   * desktop's "No folder" root: it lists as "No folder", in no colour, as
    * the desktop's sidebar files it. Absent or false otherwise.
    */
   projectless?: boolean;
@@ -92,6 +92,12 @@ export interface DesktopWorkspace {
    * projects both leave the row out. Absent from every other chat.
    */
   resident?: true;
+  /**
+   * The chat is the one chat of a project that the person made, by the
+   * project's id. The project's own row opens it, so the chat list leaves it
+   * out; everything else about it is an ordinary chat.
+   */
+  projectId?: string;
 }
 
 /**
@@ -278,7 +284,7 @@ export function readDesktopWorkspaces(rows: readonly unknown[]): DesktopWorkspac
     const recorded =
       isRecord(entry.worktree) && typeof entry.worktree.projectFolder === "string" ? entry.worktree.projectFolder : null;
     const project = workspaceProject({ folderPath, recordedRoot: recorded });
-    // "No project" is one group per desktop, and not a project: no hue.
+    // "No folder" is one group per desktop, and not a project: no hue.
     const projectKey = project.projectless
       ? PROJECTLESS_PROJECT_KEY
       : canonicalKey
@@ -304,6 +310,7 @@ export function readDesktopWorkspaces(rows: readonly unknown[]): DesktopWorkspac
         : {}),
       ...(settledAt !== null ? { settledAt } : {}),
       ...(entry.resident === true ? { resident: true as const } : {}),
+      ...(typeof entry.projectId === "string" && entry.projectId ? { projectId: entry.projectId } : {}),
     });
   }
   return oneHuePerProject(workspaces);
@@ -467,7 +474,7 @@ function knowledgeBaseClient(client: StudioClient): StudioClient {
   return client;
 }
 
-/** The project key every "No project" chat of a desktop shares. */
+/** The project key every "No folder" chat of a desktop shares. */
 export const PROJECTLESS_PROJECT_KEY = "noproject:";
 
 /**

@@ -19,6 +19,7 @@ import type { ConversationProviderAdapter } from '../../main/providers/conversat
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { openTestDatabase } from '../../../tests/studio-database'
+import { createArtifacts } from '../artifacts/artifacts'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { uploadOwnerDir } from '../web/web-uploads'
 import { createChatTransferDomain, type ChatTransferChatRecord } from './chat-transfer-domain'
@@ -94,7 +95,7 @@ async function machine(dir: string, name: string, origin: string) {
   const sent: Sent[] = []
   const hold: { until?: Promise<void> } = {}
   const told: string[] = []
-  const flags = { installed: true, failCreate: false, scheduled: false }
+  const flags = { installed: true, failCreate: false, scheduled: false, project: false }
   const dataDir = join(dir, `${name}-data`)
   await mkdir(dataDir)
   const database = openTestDatabase(await mkdtemp(join(dir, `${name}-db-`)))
@@ -109,14 +110,19 @@ async function machine(dir: string, name: string, origin: string) {
   })
   runtimes.push(runtime)
   let made = 0
+  const artifacts = createArtifacts({ database })
   const transfers = createChatTransferDomain({
     database,
     dataDir: () => dataDir,
     record: (id) => records.get(id) ?? null,
     runtime,
     readPictures: (events) => readChatPictures(runtime, events),
+    environmentId: () => `env-${name}`,
+    packArtifacts: (chat) => artifacts.pack(chat),
+    keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
     messageWaiting: () => false,
     messageScheduled: () => flags.scheduled,
+    ofProject: () => flags.project,
     createWorkspace: (request) => {
       if (flags.failCreate) return { ok: false, message: 'The disk is full.' }
       const id = `${name}-${++made}`
@@ -186,6 +192,7 @@ async function machine(dir: string, name: string, origin: string) {
     flags,
     runtime,
     transfers,
+    artifacts,
     say,
     place: { environmentId: `env-${name}`, name } as StudioChatTransferPlace,
     newChat: (folderPath = root) => {
@@ -252,6 +259,21 @@ const settledTurns = (on: Machine, count: number) =>
       await new Promise((done) => setTimeout(done, 10))
     }
   })
+
+test('a chat’s artifacts go with it, and the links to them name the chat that has them now', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.artifacts.save(chat, { id: 'plan', title: 'Plan', format: 'document', content: '# One' })
+  await laptop.artifacts.save(chat, { id: 'plan', content: '# Two' })
+  assert.ok((await laptop.say(chat, '[Plan](builddog://artifact/env-laptop/chat/agent/plan)'))?.ok)
+
+  const out = await move(laptop, desk, chat)
+  assert.deepEqual(await desk.artifacts.list(out.chat), await laptop.artifacts.list(chat))
+  const { workspaceId, agentId } = out.chat
+  const said = JSON.stringify(await desk.read(out.chat))
+  assert.ok(said.includes(`builddog://artifact/env-desk/${workspaceId}/${agentId}/plan`))
+  assert.ok(!said.includes('builddog://artifact/env-laptop'))
+})
 
 test('a chat goes on on the other machine with its messages, picture and work, and comes back to where it was', async () => {
   const { laptop, desk } = await setup()
@@ -453,6 +475,17 @@ test('a machine whose managed policy refuses the chat’s agent turns the chat a
   } finally {
     setMachinePolicyForTests({ state: 'unmanaged' })
   }
+})
+
+test("a project's chat stays with its project", async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.say(chat, 'Hello')
+  laptop.flags.project = true
+  const refused = await laptop.transfers.begin(chat, desk.place)
+  assert.ok(!refused.ok && refused.code === 'conflict')
+  assert.match(refused.message, /belongs to this machine/u)
+  assert.ok((await laptop.say(chat, 'Go on'))?.ok)
 })
 
 test('a chat with a message scheduled for later does not move, says why at once, and still takes messages', async () => {

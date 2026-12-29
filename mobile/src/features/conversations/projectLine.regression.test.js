@@ -5,7 +5,7 @@ const test = require("node:test");
 
 // What a chat row's project line says, from what its desktop's
 // `workspaces.list` says today: the project a pool slot or a nested worktree
-// belongs to, one colour per project, and "No project" for a chat started
+// belongs to, one colour per project, and "No folder" for a chat started
 // without one, as the desktop's sidebar files the same chats.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
@@ -125,7 +125,7 @@ test("with no checkout listed, the first worktree's colour holds for the project
   );
 });
 
-test("a chat started without a project is No project, in no colour, and New does not offer its folder", async () => {
+test("a chat started without a project is No folder, in no colour, and New does not offer its folder", async () => {
   const workspaces = await listed([
     { id: "ws-a", name: "Hello", folderPath: "/Users/dev/.builddog/chats/2026-10-10-hello-ab12cd34", projectHue: 77 },
     { id: "ws-b", name: "Icons", folderPath: "/Users/dev/.builddog/chats/2026-10-11-icons-9f8e7d6c", projectHue: 123 },
@@ -134,8 +134,8 @@ test("a chat started without a project is No project, in no colour, and New does
   assert.deepEqual(
     workspaces.slice(0, 2).map((workspace) => [workspace.projectName, workspace.projectKey, workspace.projectHue, workspace.projectless]),
     [
-      ["No project", PROJECTLESS_PROJECT_KEY, null, true],
-      ["No project", PROJECTLESS_PROJECT_KEY, null, true],
+      ["No folder", PROJECTLESS_PROJECT_KEY, null, true],
+      ["No folder", PROJECTLESS_PROJECT_KEY, null, true],
     ],
   );
   const rows = buildChatRows({
@@ -161,7 +161,7 @@ test("a chat started without a project is No project, in no colour, and New does
   const groups = groupChatsByProject(rows, NOW);
   assert.deepEqual(
     groups.map((group) => [group.projectName, group.projectless, group.rows.length]),
-    [["No project", true, 2]],
+    [["No folder", true, 2]],
   );
   assert.deepEqual(
     pickableProjects(workspaces).map((project) => project.projectName),

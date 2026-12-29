@@ -377,18 +377,18 @@ test("rows name the chat by the desktop's title, and settled chats never reach t
   const unlisted = buildChatRows({ deviceId: "mac", desktopName: "Mac", threads, workspaces: null, manage: true });
   assert.equal(unlisted.length, 4);
   assert.equal(unlisted[0].projectName, null);
-  // Move to project is offered where the desktop takes it and the grant reaches the chats' rest.
+  // Move to folder is offered where the desktop takes it and the grant reaches the chats' rest.
   assert.equal(rows[0].movable, undefined, "not without `chat-move`");
   assert.equal(buildChatRows({ deviceId: "mac", desktopName: "Mac", threads, workspaces, manage: true, move: true })[0].movable, true);
   assert.equal(buildChatRows({ deviceId: "mac", desktopName: "Mac", threads, workspaces, manage: false, move: true })[0].movable, undefined);
 });
 
-test("Move to project offers the desktop's projects as New lists them, the chat's own marked", () => {
+test("Move to folder offers the desktop's projects as New lists them, the chat's own marked", () => {
   const workspaces = [
     { workspaceId: "w1", projectName: "site", folderPath: "/Users/dev/site" },
     { workspaceId: "w2", projectName: "app", folderPath: "/Users/dev/app" },
     { workspaceId: "w3", projectName: "app", folderPath: "/Users/dev/.builddog-worktrees/app/chat-3", projectFolder: "/Users/dev/app", worktree: "chat-3" },
-    { workspaceId: "w4", projectName: "No project", folderPath: "/Users/dev/.chats/w4", projectless: true },
+    { workspaceId: "w4", projectName: "No folder", folderPath: "/Users/dev/.chats/w4", projectless: true },
   ];
   const fromSite = moveTargets(workspaces, "w1");
   assert.deepEqual(fromSite.projects.map((project) => project.projectName), ["app", "site"]);

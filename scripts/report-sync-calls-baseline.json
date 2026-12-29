@@ -419,6 +419,9 @@
     "fs": 5,
     "spawn": 1
   },
+  "src/server/projects/projects-store.ts": {
+    "fs": 2
+  },
   "src/server/rpc/studio-rpc-listener.ts": {
     "fs": 14
   },

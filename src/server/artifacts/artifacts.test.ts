@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import type { StudioArtifact } from '../../../packages/studio-protocol/src/public'
 import { testDatabaseAt } from '../../../tests/studio-database'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
+import type { ConversationEvent } from '../../shared/conversation-runtime'
+import { withArtifactsOf } from './artifact-links'
 import { createArtifactTools } from './artifact-tools'
-import { createArtifacts, MAX_ARTIFACT_VERSIONS } from './artifacts'
+import { createArtifacts, MAX_ARTIFACT_VERSIONS, parseMovedArtifacts } from './artifacts'
 
 // What a chat's agent saves under a name: its versions, its edits, what is
 // refused, who hears of it, and that it goes with its chat.
@@ -152,6 +154,122 @@ test('a follower hears the list at once and on each change, until it stops', asy
   await call('artifact.save', { ...page, content: '<p>2</p>' })
   await settle()
   assert.equal(heard.length, 2)
+})
+
+test('a list never holds an artifact without a version, and an answer that a later one overtook is not told', async () => {
+  const database = testDatabaseAt(mkdtempSync(join(tmpdir(), 'artifacts-')))
+  // The first answer comes last, as from the slower of two readers.
+  const late: Array<() => void> = []
+  let reads = 0
+  const slow = {
+    ...database,
+    batch: database.batch.bind(database),
+    get: database.get.bind(database),
+    all: async (sql: string, params: never) => {
+      const rows = await database.all(sql, params)
+      if (++reads === 1) await new Promise<void>((resolve) => late.push(resolve))
+      return rows
+    },
+  } as unknown as typeof database
+  const artifacts = createArtifacts({ database: slow })
+  const heard: number[][] = []
+  artifacts.follow(CHAT, (list) => heard.push(list.map((artifact) => artifact.versions.length)))
+  await artifacts.save(CHAT, { id: 'a', title: 'A', format: 'document', content: 'a' })
+  await vi.waitFor(() => assert.deepEqual(heard, [[1]]))
+  late[0]!()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(heard, [[1]])
+  assert.equal(reads, 2, 'one read for each list')
+})
+
+test('words are not saved as a picture’s next version', async () => {
+  const { dir, artifacts, call } = fixture()
+  writeFileSync(join(dir, 'after.png'), PNG)
+  await call('artifact.save', { artifactId: 'shot', title: 'After', path: 'after.png' })
+  assert.equal((await call('artifact.save', { artifactId: 'shot', content: 'a page' })).ok, false)
+  assert.equal((await artifacts.list(CHAT))[0]!.versions.length, 1)
+})
+
+test('older versions go when a chat’s weigh too much, and each artifact keeps its newest', async () => {
+  const artifacts = createArtifacts({
+    database: testDatabaseAt(mkdtempSync(join(tmpdir(), 'artifacts-'))),
+    maxOlderBytes: 25,
+  })
+  for (const id of ['a', 'b'])
+    for (const mark of ['1', '2', '3'])
+      await artifacts.save(CHAT, { id, title: id, format: 'document', content: mark.repeat(10) })
+  const kept = (await artifacts.list(CHAT)).map(({ id, versions }) => [id, versions.map((each) => each.version)])
+  assert.deepEqual(Object.fromEntries(kept), { b: [3, 2, 1], a: [3] })
+})
+
+test('a fork has what its chat had saved by then, and each goes on alone', async () => {
+  const { artifacts, call } = fixture()
+  await call('artifact.save', page)
+  await call('artifact.save', { ...page, content: '<p>2</p>' })
+  await call('artifact.save', { artifactId: 'later', title: 'Later', format: 'document', content: 'later' })
+  const fork = { ...CHAT, agentId: 'fork' }
+  await artifacts.fork(CHAT, fork, 1001)
+  assert.deepEqual(
+    (await artifacts.list(fork)).map(({ id, versions }) => [id, versions.map((each) => each.version)]),
+    [['checkout', [1]]],
+  )
+  const saved = await artifacts.save(fork, { id: 'checkout', content: '<p>fork</p>' })
+  assert.ok(saved.ok && saved.version === 2)
+  const original = await artifacts.read(CHAT, 'checkout')
+  assert.ok(original.ok && original.read.content === '<p>2</p>')
+})
+
+test('a moved chat’s artifacts are packed newest first, and only what a save could have made is kept', async () => {
+  const { dir, artifacts, call } = fixture()
+  writeFileSync(join(dir, 'after.png'), PNG)
+  await call('artifact.save', page)
+  await call('artifact.save', { ...page, content: '<p>2</p>', note: 'Two' })
+  await call('artifact.save', { artifactId: 'shot', title: 'After', path: 'after.png' })
+  const packed = parseMovedArtifacts(JSON.parse(JSON.stringify(await artifacts.pack(CHAT))))
+  const there = { workspaceId: 'ws-9', agentId: 'agent-9' }
+  await artifacts.unpack(there, packed)
+  assert.deepEqual(await artifacts.list(there), await artifacts.list(CHAT))
+  assert.deepEqual(await artifacts.read(there, 'shot'), await artifacts.read(CHAT, 'shot'))
+  const newestOnly = await artifacts.pack(CHAT, '<p>2</p>'.length + PNG.toString('base64').length)
+  assert.deepEqual(
+    newestOnly.map(({ id, version }) => [id, version]),
+    [
+      ['checkout', 2],
+      ['shot', 1],
+    ],
+  )
+  const [good] = packed
+  for (const bad of [{ id: '../x' }, { format: 'pdf' }, { version: 0 }, { content: 1 }, { mediaType: 'image/png' }])
+    assert.deepEqual(parseMovedArtifacts([{ ...good, ...bad }]), [], JSON.stringify(bad))
+  assert.deepEqual(parseMovedArtifacts(undefined), [])
+})
+
+test('links to a chat’s own artifacts name the chat that has them now, and no other link changes', () => {
+  const link = (environment: string, agent: string) => `builddog://artifact/${environment}/ws-1/${agent}/checkout`
+  const text = [link('env-1', 'agent-1'), link('env-2', 'agent-1'), link('env-1', 'agent-10')].join(' ')
+  const events = [{ id: 'e', payload: { text } }, { id: 'f' }] as unknown as ConversationEvent[]
+  const from = { environmentId: 'env-1', ...CHAT }
+  const [moved, bare] = withArtifactsOf(events, from, { environmentId: 'env-9', workspaceId: 'w', agentId: 'a' })
+  assert.equal(
+    (moved!.payload as { text: string }).text,
+    `builddog://artifact/env-9/w/a/checkout ${link('env-2', 'agent-1')} ${link('env-1', 'agent-10')}`,
+  )
+  assert.equal(bare, events[1])
+})
+
+test('each deleted chat is swept, when the list of deleted chats stays as long too', async () => {
+  const { artifacts } = fixture()
+  const chats = ['ws-1', 'ws-2'].map((workspaceId) => ({ workspaceId, agentId: 'a' }))
+  for (const chat of chats) await artifacts.save(chat, { id: 'b', title: 'B', format: 'document', content: 'b' })
+  let deleted = [{ id: 'ws-1', revision: 4 }]
+  const changed = artifacts.sweeper(() => deleted)
+  changed()
+  await vi.waitFor(async () => assert.deepEqual(await artifacts.list(chats[0]!), []))
+  assert.equal((await artifacts.list(chats[1]!)).length, 1)
+  // The oldest is forgotten as the next is added.
+  deleted = [{ id: 'ws-2', revision: 7 }]
+  changed()
+  await vi.waitFor(async () => assert.deepEqual(await artifacts.list(chats[1]!), []))
 })
 
 test('a deleted chat’s artifacts are deleted with it', async () => {

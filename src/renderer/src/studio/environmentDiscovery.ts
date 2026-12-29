@@ -138,6 +138,7 @@ export function meshWorkspaceOf(entry: unknown): MeshWorkspace[] {
       settledAt: typeof record.settledAt === 'number' && Number.isFinite(record.settledAt) ? record.settledAt : null,
       row: meshWorkspaceRowOf(record),
       ...(record.resident === true ? { resident: true as const } : {}),
+      ...(typeof record.projectId === 'string' ? { projectId: record.projectId } : {}),
     },
   ]
 }
@@ -371,6 +372,11 @@ export type EnvironmentChatLaunch = {
    */
   joinsChat?: true
   noProject?: boolean
+  /**
+   * The project this is the first message of. Its server names the folder, the
+   * first of its repositories. In place of `workspaceId`, `folder` and `noProject`.
+   */
+  projectId?: string
   /** A folder there no workspace names yet, as that machine spells it (`new-chat-folder`). */
   folder?: string
   cli?: string
@@ -420,8 +426,8 @@ export type EnvironmentChatCreated = MeshCreateConversationResult & {
   environmentId?: string | null
   container?: { machine: string; environmentId: string | null }
   /**
-   * Why its first message was not sent, for an agent that joined a chat: the
-   * agent is there without it. A new chat whose first message did not go is
+   * Why its first message was not sent, for an agent that joined a chat or a
+   * project's chat: the agent is there without it. A new chat whose first message did not go is
    * refused instead.
    */
   firstMessageFailed?: string
@@ -458,14 +464,15 @@ function firstMessageTaken(
  * is then sent with them under its session, as a message to a chat on that
  * machine is; a chat whose first message did not go is put to rest there,
  * and refused here. An agent that joins a chat leaves that chat as it is: when
- * its first message did not go, it is answered as started, with the reason.
+ * its first message did not go, it is answered as started, with the reason. So
+ * is a project's chat, which is the project's one chat with or without it.
  */
 export async function createEnvironmentChat(
   target: EnvironmentTarget,
   launch: EnvironmentChatLaunch,
 ): Promise<EnvironmentChatCreated> {
   const folder = launch.folder?.trim() ?? ''
-  if (!launch.noProject && !launch.workspaceId && !folder)
+  if (!launch.projectId && !launch.noProject && !launch.workspaceId && !folder)
     return { ok: false, code: 'invalid_arguments', message: copy.studio.environmentDiscovery.nameTheRemoteWorkspaceTo }
   if (launch.worktree?.kind === 'existing' && !launch.worktree.path.trim())
     return { ok: false, code: 'invalid_arguments', message: copy.studio.environmentDiscovery.nameTheWorktreeToStart }
@@ -490,11 +497,13 @@ export async function createEnvironmentChat(
     // The workspace names the project the picker chose, unless it names a chat
     // to join, so the chat is asked for as a new one; under no project it is
     // new by what it is.
-    ...(launch.noProject
-      ? { noProject: true as const }
-      : folder
-        ? { folder }
-        : { workspaceId: launch.workspaceId!, ...(launch.joinsChat ? {} : { newChat: true }) }),
+    ...(launch.projectId
+      ? { projectId: launch.projectId }
+      : launch.noProject
+        ? { noProject: true as const }
+        : folder
+          ? { folder }
+          : { workspaceId: launch.workspaceId!, ...(launch.joinsChat ? {} : { newChat: true }) }),
     ...(launch.cli ? { cli: launch.cli } : {}),
     // With pictures or files the prompt is the first message's words, sent once they are up.
     ...(launch.prompt && !carries ? { prompt: launch.prompt } : {}),
@@ -576,7 +585,7 @@ export async function createEnvironmentChat(
   if (!answer.ok) return answer
   const { created, first, environmentId } = answer.value
   const conversation = created.conversation
-  if (first !== null && !launch.joinsChat) {
+  if (first !== null && !launch.joinsChat && !launch.projectId) {
     // An empty chat nobody asked for is put to rest there, so it does not sit in its list.
     void askEnvironment(target, STUDIO_CHAT_LIFECYCLE_CAPABILITY, discoveryUnsupported, (client) =>
       client.rpc['conversation.settle']({ workspaceId: conversation.workspaceId, commandId: environmentCommandId() }),

@@ -87,7 +87,7 @@ test('a submodule, whose git directory has no common one, is a project of its ow
   assert.notEqual(workspaceStoreRoot(submodule), workspaceStoreRoot(main))
 })
 
-test('the chats started without a project share the one store of the "No project" root', () => {
+test('the chats started without a project share the one store of the "No folder" root', () => {
   const chats = join(home, '.builddog', 'chats')
   mkdirSync(join(chats, '2026-10-16-tidy-the-photos-3f9a2c1d'), { recursive: true })
   mkdirSync(join(chats, '2026-10-16-convert-pngs-8b7e6d5c'), { recursive: true })

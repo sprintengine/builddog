@@ -271,6 +271,8 @@ export type ConversationLaunchRequest = {
    * can tell its runs apart. Read only beside `scheduledAgentId`.
    */
   scheduledAgentTag?: string
+  /** The project that a new chat is the one chat of (`Workspace.projectId`). Ignored when joining a workspace. */
+  projectId?: string
   /**
    * The layout a new chat opens with (`Workspace.openLayout`): a scheduled
    * run's, or the one that another desktop's New chat picked. Ignored when
@@ -989,6 +991,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
         ...(workspace.hostId ? { hostId: workspace.hostId } : {}),
         ...(chatWorktree ? { worktree: chatWorktree } : {}),
         ...(request.scheduledAgentId?.trim() ? { scheduledAgentId: request.scheduledAgentId.trim() } : {}),
+        ...(request.projectId ? { projectId: request.projectId } : {}),
         ...(request.openLayout ? { openLayout: request.openLayout } : {}),
         ...(request.background ? { background: true } : {}),
         templateAgentIds: { [SOLO_CHAT_TEMPLATE_AGENT_ID]: agentId },

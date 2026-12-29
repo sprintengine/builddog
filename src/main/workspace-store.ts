@@ -178,7 +178,7 @@ function resolveStore(root: string): Resolved {
     answer = resolveWslShare(root, distro)
   } else {
     // A chat started without a project runs in a folder of its own under the
-    // "No project" root, which plays the project (projectless-chats.ts): they
+    // "No folder" root, which plays the project (projectless-chats.ts): they
     // share its one store rather than each making one.
     const projectless = projectlessScopeOf(root)
     const project = canonical(projectless ?? projectRootOf(resolve(root)))

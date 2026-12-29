@@ -71,7 +71,7 @@ test('a draft that cannot run is refused with the reason', () => {
     return result.ok ? null : result.message
   }
   assert.equal(refused({ prompt: ' ' }), 'A scheduled agent needs a prompt.')
-  assert.equal(refused({ folderPath: '' }), 'A scheduled agent needs a project folder to run in.')
+  assert.equal(refused({ folderPath: '' }), 'A scheduled agent needs a folder to run in.')
   assert.equal(refused({ schedule: { cron: '0 9 * *', timezone: 'UTC' } })?.includes('five parts'), true)
   assert.equal(
     refused({ schedule: { cron: '0 9 * * *', timezone: 'Mars/Olympus' } }),

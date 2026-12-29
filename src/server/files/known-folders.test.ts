@@ -33,7 +33,7 @@ test('a worktree recorded before it named its project files under the project it
   assert.deepEqual(workspaceFolders(registry), ['/srv/.builddog-worktrees/app/chat-x1', '/srv/app'])
 })
 
-test('a project is offered once, and neither the "No project" root nor an SSH machine’s folder is one', () => {
+test('a project is offered once, and neither the "No folder" root nor an SSH machine’s folder is one', () => {
   const projectless = join(projectlessChatsRootIn('/Users/dev'), 'fix-the-build-k2')
   const registry = {
     getRecords: () => [

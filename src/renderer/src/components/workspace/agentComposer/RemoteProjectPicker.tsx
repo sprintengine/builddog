@@ -450,7 +450,7 @@ export function RemoteProjectPicker({
   onPick: (project: RemoteProject, folder?: string) => void
   /** Whether a chat can start there under no project, as it can on this machine. */
   noProjectOffered: boolean
-  /** The machine's Import from Git and New project; null offers neither. */
+  /** The machine's Import from Git and New folder; null offers neither. */
   sources?: MachineProjectSources | null
 }) {
   const [open, setOpen] = React.useState(false)
@@ -465,7 +465,7 @@ export function RemoteProjectPicker({
         ? folder || words.chooseAFolder
         : (target.picked?.name ?? words.chooseAProject)
   // Dashed says one thing and only one: there is no folder here, so there is no
-  // project (decision 6). That is true of "Choose a project" — the machine
+  // project (decision 6). That is true of "Choose a folder" — the machine
   // answered and nothing has been picked — and false of "Loading…" and
   // "Unavailable", which are open questions rather than an answer of "none". A
   // dash on those would report an unfiled chat where there is a machine that

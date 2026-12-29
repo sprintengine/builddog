@@ -34,12 +34,15 @@ export type HomeStackParamList = {
    * One folder on a desktop and the folders in it, walked from New's project
    * screen: to start a chat in one (`start`), or to choose where a new
    * project goes (`parent`). `repository` says whether the folder is one.
+   * From the project maker it is to work in one (`work`), and `projectId` is
+   * the project that is being changed.
    */
   ChooseFolder: {
     deviceId: string;
     desktopName: string;
     path: string;
-    purpose: "start" | "parent";
+    purpose: "start" | "parent" | "work";
+    projectId?: string;
     repository?: boolean;
     scheduled?: boolean;
   };
@@ -68,6 +71,13 @@ export type HomeStackParamList = {
     /** Opens as a scheduled agent: New from the Scheduled list. */
     scheduled?: boolean;
   };
+  /**
+   * Makes a project, or changes the one that is named. `folder` is one that the
+   * walk of a machine's folders came back with, on that machine.
+   */
+  ProjectMaker: { projectId?: string; deviceId?: string; folder?: string } | undefined;
+  /** A project before its first message, which starts its one chat. */
+  ProjectStart: { deviceId: string; projectId: string };
   /**
    * A chat New has sent to a desktop that has not answered yet, by the
    * create's command id. The chat's own screen takes its place on the answer.

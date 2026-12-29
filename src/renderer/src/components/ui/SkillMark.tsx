@@ -68,8 +68,8 @@ function GlyphShape({ shape }: { shape: SkillGlyphShape }): JSX.Element {
   }
 }
 
-/** A skill glyph's drawing alone, in `currentColor`. */
-function SkillGlyphDrawing({
+/** A skill glyph's drawing alone, in `currentColor`. A project's tile draws the same glyphs. */
+export function SkillGlyphDrawing({
   shapes,
   className,
 }: {

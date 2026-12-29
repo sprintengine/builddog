@@ -67,7 +67,7 @@ export type PhoneChatOffers = ChatCapabilities & {
   rewind: boolean;
   /** A chat is forked beside it there (`conversation.fork`): Fork from…. */
   fork: boolean;
-  /** Move to project: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
+  /** Move to folder: the Studio moves its chats to another of its projects (`chat-move`) and the grant reaches it. */
   move: boolean;
   /** Continue on another machine: the Studio hands its chats over and takes others' (`chat-transfer`), to the owner's own phone. */
   transfer: boolean;
@@ -107,6 +107,10 @@ export type PhoneChatOffers = ChatCapabilities & {
   repositoryLists: boolean;
   /** Import from Git may sign the desktop's `gh` in, through this phone's browser (`providers.signIn*`). */
   githubSignIn: boolean;
+  /** The server keeps the person's projects and this pairing may read them (`projects.list`). */
+  projects: boolean;
+  /** It may make, change and delete them too, and start a project's chat. */
+  makeProjects: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -177,6 +181,9 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
       studioOffers(welcome!, "providers.signInStart") &&
       studioOffers(welcome!, "providers.signInWait") &&
       studioOffers(welcome!, "providers.signInCancel"),
+    projects: !!welcome && studioOffers(welcome, "projects.list"),
+    makeProjects:
+      !!welcome && studioOffers(welcome, "projects.create") && studioOffers(welcome, "conversation.create"),
     scheduleAttachments:
       !!welcome &&
       welcome.capabilities.includes(STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY) &&

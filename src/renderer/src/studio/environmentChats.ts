@@ -4,6 +4,8 @@ import { StudioError, type StudioClient, type StudioClientState } from '../../..
 import {
   STUDIO_CONTAINER_CHAT_LIST_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
+  STUDIO_PROJECTS_CAPABILITY,
+  type StudioProject,
   type StudioWelcomeFrame,
 } from '../../../../packages/studio-protocol/src/public'
 import { containerChatsOf, type StudioContainerChat } from '../../../../packages/studio-protocol/src/environment-access'
@@ -142,6 +144,8 @@ export type EnvironmentRows = {
    * while its own `relay:` route rests.
    */
   containerChats?: readonly StudioContainerChat[]
+  /** The projects it keeps, as its newest push said them. Absent from a server that keeps none. */
+  projects?: readonly StudioProject[]
 }
 
 export type EnvironmentChatSource = {
@@ -746,6 +750,17 @@ export function createEnvironmentChatSource(
         capability: STUDIO_CONVERSATIONS_CAPABILITY,
         onPayload: (change) => noteChange(change.what === 'workspaces' ? 'browse' : 'conversations'),
       }) ?? (() => undefined)
+    // Its projects, whole: once each time it is reached, and on every change.
+    const stopProjects =
+      services.followPush?.({
+        topic: 'projects.changed',
+        params: {},
+        capability: STUDIO_PROJECTS_CAPABILITY,
+        onPayload: ({ projects }) => {
+          publishRows((rows) => ({ ...rows, projects }))
+          keep()
+        },
+      }) ?? (() => undefined)
     // The first open is the first read's, which waits on it; each one after is
     // the environment back, which may have missed a push.
     let opened = false
@@ -775,6 +790,7 @@ export function createEnvironmentChatSource(
       stopWake()
       stopSessions()
       stopChanges()
+      stopProjects()
       stopOpen()
       clearInterval(clock)
       stopActivity()

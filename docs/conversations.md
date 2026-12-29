@@ -423,7 +423,13 @@ own chat and no other.
 
 The server that runs the chat keeps them (`src/server/artifacts/`), up to
 `MAX_CHAT_ARTIFACTS` for each agent and `MAX_ARTIFACT_VERSIONS` for each
-artifact, and they go with their chat. Every client reads them over that chat's
+artifact, and deletes them with their chat. When a chat's older versions weigh
+more than `MAX_OLDER_BYTES` together, the oldest go first; the newest version of
+each artifact stays. A fork gets what its chat had saved by the point that it
+was forked at, and a chat that moves to another machine takes its artifacts
+along, the newest versions first when there is too much. In both, links to the
+chat's own artifacts are rewritten to name the new chat
+(`artifact-links.ts`). Every client reads them over that chat's
 own connection (`artifacts.list`, `artifacts.read`), so a chat on a paired
 machine, in a browser tab or on the phone shows the same.
 
@@ -440,7 +446,11 @@ An open artifact always has the chat that owns it beside it (owner ruling
 2026-12-29), wherever it was opened from, so nobody has to look for who made
 it. That is the live chat, message box included. A chat is drawn once in a
 window, so its own place stands empty behind the dialog until the artifact is
-closed. In a window too narrow for both, one shows at a time and the header
+closed. What the view holds that the draft on disk does not (pictures, the
+queue) goes along each way (`handOver`). The dialog closes when the window goes
+elsewhere: to another chat or page, a fork, or a tab that comes forward in the
+chat. The keyboard then goes back to the chat's message box if nothing else
+has it. In a window too narrow for both, one shows at a time and the header
 names the other. After and Before switch between a version and the one before
 it. The version picker goes to any that is kept.
 
@@ -450,8 +460,8 @@ chat. The quote names the artifact and its version, such as "Checkout, version
 sent, and the next version shows as soon as the agent saves it.
 
 A page and a diagram are drawn in the same sealed frames as a visual, and a
-document as Markdown is drawn in a reply. An embedded chat is read-only, so it
-opens artifacts and takes no comments.
+document as Markdown is drawn in a reply. An embedded chat is read-only and has
+no artifacts: a save there is an ordinary step.
 
 ## Installed CLI providers
 
@@ -1467,7 +1477,7 @@ it wakes. Mark unread is `conversation.markUnread` above. Copy link to chat link
 address on that machine (`builddog://chat/<environmentId>/<chatId>`), which
 opens it there and on any device that follows it, and is offered once that
 machine has said its environment id;
-Move to new window opens it in a window of its own. New chat in project, on
+Move to new window opens it in a window of its own. New chat in folder, on
 a chat whether a window there has it open or not and on the project's own
 header, opens that desktop's New chat on this machine and the project the
 chat stands in, where the pairing may start a chat here

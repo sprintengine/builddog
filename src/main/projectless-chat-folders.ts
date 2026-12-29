@@ -9,7 +9,7 @@ import { copy } from '../shared/copy'
 // The folders chats started without a project run in
 // (shared/projectless-chats.ts says why each has one). Made here, in main,
 // because the renderer has no disk: the root when New chat is pointed at
-// "No project", and a fresh folder in it for each chat that starts there.
+// "No folder", and a fresh folder in it for each chat that starts there.
 
 export type ProjectlessChatFolderDeps = {
   /** The home folder; the one the workspace stores are under (workspace-store.ts) when not given. */

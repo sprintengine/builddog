@@ -31,7 +31,7 @@ export interface ChatListRow {
   projectName: string | null;
   /** The worktree's name when the chat's folder is one of its project's worktrees ("pool-02"). */
   worktree?: string | null;
-  /** A chat started without a project: `projectName` is "No project", and it wears that mark, not a folder. */
+  /** A chat started without a project: `projectName` is "No folder", and it wears that mark, not a folder. */
   projectless?: boolean;
   /**
    * The workspace's own name: the chat's title summary ("WSL agent access
@@ -45,6 +45,12 @@ export interface ChatListRow {
   projectHue?: number | null;
   /** How many listed chats share this chat's workspace, itself included. */
   workspaceChats?: number;
+  /**
+   * The person's project that this is the one chat of. The project's row
+   * stands for it, so the list of chats leaves it out (`chatsOutsideProjects`),
+   * while the bell and chat links find it here as they do any chat.
+   */
+  projectId?: string;
   /**
    * Whether this phone may settle the chat: its desktop's Studio keeps its
    * chats' rest and marks (`chat-lifecycle`), and this pairing's grant reaches them.
@@ -145,7 +151,7 @@ export interface ChatProjectGroup {
   key: string;
   projectName: string;
   projectHue: number | null;
-  /** The "No project" group, which wears that mark rather than a folder. */
+  /** The "No folder" group, which wears that mark rather than a folder. */
   projectless?: boolean;
   /** The desktop it is on. */
   desktopName: string;
@@ -295,11 +301,14 @@ export function buildChatRows(input: {
       workspaceTitle: workspace?.name ?? null,
       projectKey: workspace?.projectKey ?? null,
       projectHue: workspace?.projectHue ?? null,
-      settleable: input.manage,
+      ...(workspace?.projectId ? { projectId: workspace.projectId } : {}),
+      // A project's chat goes when its project does: there is no list to take
+      // it off, and no other folder or machine for it to go to by itself.
+      settleable: input.manage && !workspace?.projectId,
       canMarkUnread: input.manage,
-      snoozable: input.manage,
-      ...(input.move && input.manage ? { movable: true } : {}),
-      ...(input.transfer ? { transferable: true } : {}),
+      snoozable: input.manage && !workspace?.projectId,
+      ...(input.move && input.manage && !workspace?.projectId ? { movable: true } : {}),
+      ...(input.transfer && !workspace?.projectId ? { transferable: true } : {}),
       thread,
     });
   }
@@ -309,6 +318,11 @@ export function buildChatRows(input: {
     // A chat with several agents stays where it is, as on the desktop.
     return { ...row, ...(transferable && workspaceChats === 1 ? { transferable } : {}), workspaceChats };
   });
+}
+
+/** The chats that the list has a row for: every one but the chat of a project, which its project's row opens. */
+export function chatsOutsideProjects(rows: readonly ChatListRow[]): readonly ChatListRow[] {
+  return rows.some((row) => row.projectId) ? rows.filter((row) => !row.projectId) : rows;
 }
 
 /** How many listed chats each workspace holds, keyed as `chatWorkspaceKey` does. */
@@ -461,7 +475,7 @@ export function projectNewChatStart(
 }
 
 /**
- * Where Move to project may take a chat: its desktop's projects, as New lists
+ * Where Move to folder may take a chat: its desktop's projects, as New lists
  * them (`pickableProjects`), and which of them the chat is in now, by its
  * workspace's project folder. A chat started without a project is in none of
  * them, and may move into one.
