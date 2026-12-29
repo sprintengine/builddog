@@ -109,12 +109,20 @@ test('each other machine is named with its chats by address, newest first, with 
       chats: [
         {
           chat: `${PAIRED}:ws-new`,
+          link: `builddog://chat/${PAIRED}/ws-new`,
           name: 'Ship the release',
           project: 'app',
           state: 'waiting on the person',
           agentIds: ['agent-1'],
         },
-        { chat: `${PAIRED}:ws-old`, name: 'Older', project: 'site', state: 'working', agentIds: ['agent-2'] },
+        {
+          chat: `${PAIRED}:ws-old`,
+          link: `builddog://chat/${PAIRED}/ws-old`,
+          name: 'Older',
+          project: 'site',
+          state: 'working',
+          agentIds: ['agent-2'],
+        },
       ],
     },
   ])
@@ -185,7 +193,14 @@ test('a machine whose grant reads only chats is listed from their threads, and o
     clients,
   })
   expect(answer.machines[0].chats).toEqual([
-    { chat: `${PAIRED}:ws-1`, name: 'Fix the build', project: null, state: 'idle', agentIds: ['agent-1'] },
+    {
+      chat: `${PAIRED}:ws-1`,
+      link: `builddog://chat/${PAIRED}/ws-1`,
+      name: 'Fix the build',
+      project: null,
+      state: 'idle',
+      agentIds: ['agent-1'],
+    },
   ])
   expect(answer.machines[1].reachable).toBe(false)
   // A pairing that reads nothing is said to be that, with where its owner widens it.

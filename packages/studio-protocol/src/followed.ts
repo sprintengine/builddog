@@ -54,6 +54,26 @@ import type { StudioRuntimeRefusalCode } from './methods.js'
 
 type Keyed = { key: StudioConversationKey }
 
+/** Where an agent stands, as the preview of a link to its chat says it. */
+export const STUDIO_CHAT_GLANCE_STATES = ['working', 'needs_input', 'idle', 'done', 'failed', 'stopped'] as const
+export type StudioChatGlanceState = (typeof STUDIO_CHAT_GLANCE_STATES)[number]
+
+/** What a link to a chat, or to a sub-agent's chat, shows before it is opened. */
+export type StudioChatGlance = {
+  /** The agent that it is about: the one asked for, or the chat's own. */
+  agentId: string
+  /** The chat's title for its first agent, and the agent's own for any other. */
+  title: string
+  /** Who runs it, which its mark names; empty for an agent that has not started. */
+  providerId: string
+  /** `done` and `stopped` are a sub-agent's: a chat of its own that is not at work is `idle`. */
+  state: StudioChatGlanceState
+  /** How far the agent's own task list is, where it keeps one. */
+  tasks?: { completed: number; total: number }
+  /** When it last did something; absent for one that has done nothing. */
+  activityAt?: number
+}
+
 /**
  * Where to fork a chat, and the new chat's id there (the client's, so it can
  * follow the fork once answered). The Studio names the fork itself, beside
@@ -184,6 +204,18 @@ export type StudioFollowedMethodMap = {
       )
     result: { mediaType: string; dataBase64: string }
     errors: 'not_found' | 'too_large'
+  }
+  /**
+   * What a link to a chat shows while the pointer rests on it: its title, how
+   * it stands, how far its task list is and when it last did something. By the
+   * ids that a link carries, so a sub-agent's chat, which no list names, is
+   * read the same way. `agentId` left out is the chat's own agent. A read: it
+   * starts nothing, and marks nothing as seen.
+   */
+  'conversation.glance': {
+    params: { workspaceId: string; agentId?: string }
+    result: StudioChatGlance
+    errors: 'not_found'
   }
   /** One step of the chat's changes: its files (`conversation-changes`). */
   'conversation.changesDiff': {
@@ -389,6 +421,17 @@ export const STUDIO_FOLLOWED_METHODS: StudioMethodTable<StudioFollowedMethodMap>
       )
         return studioParams({ ...at.params, attachment })
       return refuse('A picture is named by one of "toolUseId" (a step) or "attachment" (the ref a message recorded).')
+    },
+  },
+  'conversation.glance': {
+    ...reading,
+    params: (value) => {
+      const at = workspace(value)
+      if (!at.ok) return at
+      if (value.agentId === undefined) return at
+      return id(value.agentId)
+        ? studioParams({ ...at.params, agentId: value.agentId })
+        : refuse('"agentId" is one of the chat\'s agents.')
     },
   },
   'conversation.changesDiff': { ...reading, params: selected },

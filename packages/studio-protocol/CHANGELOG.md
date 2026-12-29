@@ -35,6 +35,16 @@ artifactId, version? }`) answers one version's content. Both need
   chat's own first, in `?under=`. `parseStudioLink` does not read it, so the OS
   hands none over.
 
+### Added (what a link to a chat shows before it is opened)
+
+- `conversation.glance` (`{ workspaceId, agentId? }`) answers a chat's title,
+  who runs it, how it stands (`STUDIO_CHAT_GLANCE_STATES`), how far its task
+  list is and when it last did something. It answers for a sub-agent's chat
+  too, needs `conversation:read` and starts nothing.
+- A chat link may name a sub-agent: `?agent=<id>&under=<id>[,<id>]`, `under`
+  being the agents that it runs under, the chat's own first (`ChatLink.under`,
+  and the third parameter of `chatLinkFor`).
+
 ### Added (a conflict's answer never overwrites a newer conflict)
 
 - `git.resolveConflict` takes `replaces`, the file's text as the window last

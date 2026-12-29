@@ -1091,7 +1091,9 @@ topics `conversation.queued`, `.scheduled`, `.usageLimits`, `.subagents` and
 `.searchFiles`, `.listCommands`, `.settle`, `.visit`, `.changesDiff` and
 `.changedFile`, each under the `conversations` capability and offered by the
 conversation capability the lane names it by, which the welcome's
-`conversation.capabilities` lists. Explicit grants (2026-11-12) replace
+`conversation.capabilities` lists. `conversation.glance` (2026-12-29;
+`conversation:read`) stands beside them and is on every BuildDog: what a link to
+a chat shows before it is opened, asked by the ids that the link carries. Explicit grants (2026-11-12) replace
 "owners only" on everything above and on the chat surface, the conversation
 commands, `files.*` by root, `tools.grant*` and
 `pullRequests.list/refresh/unwatch`: each reaches a client by its scope.

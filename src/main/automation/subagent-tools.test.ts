@@ -125,6 +125,8 @@ function harness(
       tasks.push({ agentId, message, starter })
       return options.sent ? options.sent(agentId, message) : { ok: true }
     },
+    linkOf: ({ workspaceId, agentId }) =>
+      `builddog://chat/env-here/${workspaceId}?agent=${agentId}&under=${agents[agentId]?.subagentOf?.agentId}`,
     signInOffered: () => options.signInOffered ?? false,
     providerResumes: (providerId) => options.resumes?.(providerId) ?? true,
     chats: {
@@ -188,6 +190,14 @@ test('a start writes who the sub-agent belongs to and hands it only its task', a
   assert.match(String(body(started).next), /notice/)
   assert.equal(h.links[0]?.parent.agentId, PARENT)
   assert.equal(h.links[0]?.child.transport, 'conversation')
+})
+
+test('a start and a status answer the title and the link that the parent writes in its reply', async () => {
+  const h = harness()
+  const link = `builddog://chat/env-here/${WORKSPACE}?agent=agent-child-1&under=${PARENT}`
+  const started = body(await h.call('subagent.start', { task: 'Check the build', name: 'Build check' }))
+  assert.deepEqual([started.title, started.link], ['Build check', link])
+  assert.equal(body(await h.call('subagent.status', { subagentId: 'agent-child-1' })).link, link)
 })
 
 test("a general task goes as written, on the caller's own CLI and preset by default", async () => {

@@ -17,6 +17,7 @@ import { refuseWorkspaceFolder } from '../../main/automation/workspace-folder-gu
 import { isThisMachinesChat, workspaceRecordView, type StudioWorkspaceList } from './studio-workspace-list'
 import type { StudioWorkspaceReads } from './studio-workspace-reads'
 import { copy } from '../../shared/copy'
+import { chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
 
 // The agents' `workspace.*` tools: the workspaces this Studio holds, read and
 // made in its own registry, and a project's checkout and extensions read where
@@ -61,12 +62,16 @@ export type WorkspaceToolsDeps = {
    * address, which the conversation tools take. None where it makes none.
    */
   listContainerChats?(): ContainerChatListing[]
+  /** This Studio's own environment id, which a link to a chat here names; null while it has none. */
+  ownEnvironmentId?(): string | null
 }
 
 /** A chat in its own container, as `workspace.list` lists it. */
 export type ContainerChatListing = {
   /** Its address, `<environmentId>:<chatId>`. */
   chat: string
+  /** The link that opens it. */
+  link: string | null
   name: string | null
   /** The SSH machine the container runs on; null for this computer. */
   place: string | null
@@ -87,8 +92,15 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
     return workspace && (!isGuestDevice(context) || isThisMachinesChat(workspace)) ? workspace : null
   }
 
+  /** The link that opens a chat here, for an agent to write in a reply. */
+  function linked(chatId: string): { link?: string } {
+    const environmentId = deps.ownEnvironmentId?.()
+    const link = environmentId ? chatLinkFor({ environmentId, chatId }) : null
+    return link ? { link } : {}
+  }
+
   function workspaceProjection(workspace: Workspace): Record<string, unknown> {
-    return workspaceRecordView(workspace, deps.getWorkspaceSyncSnapshot().state)
+    return { ...workspaceRecordView(workspace, deps.getWorkspaceSyncSnapshot().state), ...linked(workspace.id) }
   }
 
   const agentProjection = (workspace: Workspace, agentId: string) =>
@@ -102,13 +114,18 @@ export function createWorkspaceTools(deps: WorkspaceToolsDeps): McpToolRegistrat
       'folder, mode, and agents are real whether or not a window is open. "containerChats" lists the chats ' +
       'that run in a container of their own, each by its address ("chat"), which the conversation tools take. ' +
       'This lists only the chats on this machine. The chats on the other machines that this computer reaches ' +
-      '(paired desktops, SSH machines, WSL distributions) are listed by machine.list.',
+      '(paired desktops, SSH machines, WSL distributions) are listed by machine.list. Wherever you name a chat to ' +
+      'the person, write its `link` as a Markdown link, `[name](link)`.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     // A paired device is not listed this desktop's copies of another
     // environment's chats: it reaches those on that machine, not through here.
     // Nor the chats in this desktop's containers, which it reaches only through here.
     handler: async (_args, context) => {
-      const listed = await deps.listWorkspaces({ ownOnly: isGuestDevice(context) })
+      const { workspaces, ...arrangement } = await deps.listWorkspaces({ ownOnly: isGuestDevice(context) })
+      const listed = {
+        workspaces: workspaces.map((workspace) => ({ ...workspace, ...linked(workspace.id) })),
+        ...arrangement,
+      }
       const containerChats = isGuestDevice(context) ? [] : (deps.listContainerChats?.() ?? [])
       return toolSuccess(containerChats.length > 0 ? { ...listed, containerChats } : listed)
     },

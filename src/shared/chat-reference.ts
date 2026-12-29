@@ -165,7 +165,7 @@ export function messageReferences(text: string): MessageReference[] {
 }
 
 // A chat's link as "Copy link to chat" writes it, standing in a message by itself.
-const BARE_CHAT_LINK = /builddog:\/\/chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+)?/giu
+const BARE_CHAT_LINK = /builddog:\/\/chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+(?:&under=[\w-]+(?:,[\w-]+)*)?)?/giu
 
 /**
  * The references a sent message carries, in its order: `messageReferences`,

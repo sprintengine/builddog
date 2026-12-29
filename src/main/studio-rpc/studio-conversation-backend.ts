@@ -431,6 +431,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
         ? { watchUsageLimits: (chat, listener) => host.watchUsageLimits!(chat, listener) }
         : {}),
       ...(host.watchSubagents ? { watchSubagents: (chat, listener) => host.watchSubagents!(chat, listener) } : {}),
+      ...(host.glance ? { glance: (chat) => host.glance!(chat) } : {}),
       ...(host.watchChanges ? { watchChanges: (chat, listener) => host.watchChanges!(chat, listener) } : {}),
       ...(host.changesDiff ? { changesDiff: (chat, selection) => host.changesDiff!(chat, selection) } : {}),
       ...(host.changedFile ? { changedFile: (chat, selection, path) => host.changedFile!(chat, selection, path) } : {}),
