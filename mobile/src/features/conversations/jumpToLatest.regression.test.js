@@ -3,8 +3,10 @@ const { test } = require("node:test");
 const { projectPhoneConversation } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationLogic.js");
 const {
   JUMP_SLACK,
+  connectionShown,
   jumpMark,
   jumpToLatest,
+  keepsFollowing,
   newRepliesSince,
   transcriptScrollable,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/jumpToLatest.js");
@@ -135,4 +137,25 @@ test("a transcript is scrollable only once it runs past the screen by more than 
   assert.equal(transcriptScrollable(500, 700), false);
   assert.equal(transcriptScrollable(700 + JUMP_SLACK, 700), false);
   assert.equal(transcriptScrollable(701 + JUMP_SLACK, 700), true);
+});
+
+test("a chat leaves its end only when the reader moves up", () => {
+  // A reply that grew during the drag put the end further off; the reader did not move.
+  assert.equal(keepsFollowing({ following: true, atEnd: false, movedUp: false }), true);
+  assert.equal(keepsFollowing({ following: true, atEnd: false, movedUp: true }), false);
+  assert.equal(keepsFollowing({ following: false, atEnd: false, movedUp: false }), false);
+  assert.equal(keepsFollowing({ following: false, atEnd: true, movedUp: false }), true);
+  assert.equal(keepsFollowing({ following: true, atEnd: true, movedUp: true }), true);
+});
+
+test("the word for a lost link does not blink with each try to get it back", () => {
+  const tries = ["offline", "connecting", "synchronizing", "offline", "connecting", "offline"];
+  assert.deepEqual(new Set(tries.map((state) => connectionShown(state, true))), new Set(["offline"]));
+  // A blink of the network, or a chat that is only opening, is not said.
+  assert.deepEqual(new Set(tries.map((state) => connectionShown(state, false))), new Set(["connecting"]));
+  // What is settled is said at once.
+  for (const state of ["live", "revoked", "blocked", "unavailable"]) {
+    assert.equal(connectionShown(state, true), state);
+    assert.equal(connectionShown(state, false), state);
+  }
 });

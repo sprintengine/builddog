@@ -20,7 +20,10 @@ import { createProjects, type ProjectsDeps } from './projects'
 import { isProjectSlug, projectSlugOf } from './projects-store'
 
 const scratch: string[] = []
-afterEach(() => {
+const opened: ReturnType<typeof createProjects>[] = []
+afterEach(async () => {
+  // One that still writes would put a file in a folder as it is removed.
+  await Promise.all(opened.splice(0).map((projects) => projects.dispose()))
   for (const path of scratch.splice(0)) rmSync(path, { recursive: true, force: true })
 })
 
@@ -40,8 +43,8 @@ function setUp(root?: string, elsewhere?: ProjectsDeps['elsewhere']) {
   let refuses = ''
   let at = 1_000
   const projectsRoot = root ?? join(base, 'data', 'projects')
-  const open = () =>
-    createProjects({
+  const open = () => {
+    const projects = createProjects({
       root: projectsRoot,
       chats: {
         record: (id) => chats.get(id) ?? null,
@@ -61,6 +64,9 @@ function setUp(root?: string, elsewhere?: ProjectsDeps['elsewhere']) {
       now: () => (at += 1),
       gatherMs: 0,
     })
+    opened.push(projects)
+    return projects
+  }
   const projects = open()
   const makeChat = (id: string, projectId: string) =>
     chats.set(id, { id, createdAt: at, projectId, agents: { lead: defaultAgent('lead') } })

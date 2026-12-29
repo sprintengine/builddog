@@ -286,8 +286,8 @@ test('a routine that came due while the server was off runs once, and its work g
     const [thread] = await until('it hands the work to a thread', async () => threads().length > 0 && threads())
     const sent = (await said(owner, key)).filter((text) => text.startsWith('[Routine: Review]'))
     assert.deepEqual(sent, ['[Routine: Review]\n\n!thread Look at the pull requests :: !told'])
-    // A thread is listed before its session is up and its first message is sent.
-    const first = await until('the thread is sent its task', async () => (await said(owner, thread!))[0])
+    // A thread is listed before its first message is in its chat.
+    const first = await until('the thread is told its work', async () => (await said(owner, thread!))[0])
     const task = readProjectThreadTask(first)
     assert.deepEqual(task?.asked, [], 'the person did not ask for this thread')
     const [routine] = (await owner.request('projects.list', {})).projects[0]!.routines!

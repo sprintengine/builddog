@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.0
+
+### Charts on one scale (catalogue 11)
+
+The catalogue's id is now `builddog/catalog/11`. A surface written for an older
+catalogue is still drawn, since catalogue 11 only adds to them. A client that
+knows only an older catalogue refuses a surface written for 11 with a sentence,
+so an extension that is built with this SDK and draws a surface asks for
+`engines.studio` `>=0.17.0`.
+
+- `Chart` takes a `scaleGroup`. The charts of a panel that name the same group,
+  with the same `unit`, are drawn on one value scale, so that they can be
+  compared by eye. In a door that is joined across machines, the group takes in
+  every machine's charts.
+
 ## 0.15.0
 
 ### What the agent did in a chat

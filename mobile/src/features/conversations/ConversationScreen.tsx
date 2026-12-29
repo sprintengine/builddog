@@ -31,7 +31,7 @@ import { haptics } from "../../components/haptics";
 import { CircleButton } from "../../components/CircleButton";
 import { ChevronIcon, ScheduleIcon, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
-import { VisualCommentsContext, VisualTurnContext, type VisualCitation, type VisualComments } from "../../components/document/visualComments";
+import { VisualCommentsContext, VisualTurnContext } from "../../components/document/visualComments";
 import type { QuoteMark } from "../../components/document/MarkdownDocument";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
@@ -48,7 +48,8 @@ import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { ChatDesktopClock, useDesktopClock } from "./desktopClock";
-import { flushComposerDrafts, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
+import { flushComposerDrafts, holdComposerDraft, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
+import { chatCommentBox, holdOpenChat } from "./commentBox";
 import { draftKey } from "./composerDrafts";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -69,7 +70,7 @@ import { followUpAction, followUpSendLabel, steerOffered } from "./followUp";
 import { chatHostMark, stripPullRequest } from "./chatMarks";
 import { openPullRequest } from "./ChatMarkViews";
 import { ChatPills } from "./ChatPills";
-import { ProjectSheet } from "./ProjectSheet";
+import { ProjectSheet, type ProjectTab } from "./ProjectSheet";
 import { ThreadQuestions } from "./ThreadQuestions";
 import { useProjectNow } from "./useProjectNow";
 import { lastPersonAt, projectCountsOf } from "../../../../src/shared/conversation/projectThreads";
@@ -171,7 +172,6 @@ import {
   splitQuoteDraft,
 } from "./quoteLogic";
 import {
-  QUOTE_TOKEN_MAX_CHARS,
   quoteHasSource,
   nextQuoteNumber,
   quoteAnchorKey,
@@ -204,7 +204,7 @@ import {
 import { chatOpenedSince, unreadDividerRowId, unreadDividerTurn } from "./unreadDivider";
 import { useChatVisits } from "./useChatVisits";
 import { replyCopyText } from "./copyText";
-import { jumpMark, jumpToLatest, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
+import { connectionShown, jumpMark, jumpToLatest, keepsFollowing, newRepliesSince, transcriptScrollable, type JumpMark } from "./jumpToLatest";
 import { usePhoneConversation } from "./usePhoneConversation";
 import { useHeldWhileInFront, usePhonePlaces } from "./usePhonePlaces";
 import { openedSubagent, sessionElsewhere, subagentDeviceId, type SubagentTarget } from "./threadPlaces";
@@ -244,9 +244,11 @@ import { trimMessageText } from "../../../../src/shared/conversation/messageText
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
 const NO_SUBAGENTS: ConversationSubagent[] = [];
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
+/** The row being read stays where it is while what is above it changes height. */
+const HOLD_PLACE = { minIndexForVisible: 0 };
 
 // What the header says about a link that is down or refused. A chat that is
-// live, or on its way there, says nothing.
+// live, or on its way there, says nothing (`connectionShown`).
 const CONNECTION_WORDS: Record<ConversationConnectionState, string> = {
   connecting: "",
   synchronizing: "",
@@ -508,6 +510,8 @@ export function ConversationScreen({
   useEffect(() => {
     if (draftRestored.current) saveComposerDraft(draftId, text);
   }, [draftId, text]);
+  // A comment written over an artifact or a picture goes into the draft from there.
+  useEffect(() => holdComposerDraft(draftId, setText), [draftId]);
   useEffect(() => flushComposerDrafts, []);
   // Dictation adds to the draft; it never sends. What was said lands where
   // typing would, to be read and fixed before it goes. It is turned into text
@@ -582,10 +586,7 @@ export function ConversationScreen({
   // wait is short enough that a skeleton would only flash.
   const [openedWithRows] = useState(() => chat.rows.length > 0);
   // Where the reader left the end, while they are away from it; null while
-  // following. Only away does the list hold the row they are reading in place
-  // as rows arrive above it: while following, holding it fought the scroll to
-  // the end, and a history arriving in pages could leave the chat stranded
-  // mid-way. The mark is what "N new replies" counts from (`jumpToLatest.ts`),
+  // following. The mark is what "N new replies" counts from (`jumpToLatest.ts`),
   // taken once as the reader leaves and kept through a page of history loaded
   // while away.
   const [jumpFrom, setJumpFrom] = useState<JumpMark | null>(null);
@@ -598,6 +599,8 @@ export function ConversationScreen({
     setJumpFrom((mark) => (value ? null : (mark ?? jumpMark(chat.rows, liveTurn, chat.turnBusy))));
   };
   const dragging = useRef(false);
+  // Where the list stood as the finger took hold of it: only a move up from there leaves the end.
+  const dragOrigin = useRef(0);
   // Where the finger took hold of the list, until its drag has put the keyboard
   // away; null for a drag that began in an answer's field, which selects words
   // there and keeps the keyboard.
@@ -655,6 +658,15 @@ export function ConversationScreen({
     setScrollable(next);
   };
   const reducedMotion = useReducedMotion();
+  // What came in under a finger waits for it: the list is not pulled from
+  // under a drag, and is brought to the end once that is over.
+  const heldBack = useRef(false);
+  const dragOver = () => {
+    dragging.current = false;
+    if (heldBack.current && following.current)
+      list.current?.scrollToOffset({ offset: contentHeight.current, animated: false });
+    heldBack.current = false;
+  };
   // Back to the end, following again: `follow(true)` by hand, so the control
   // keeps one handler and its memo. The drag that came before ends here, its
   // release beat too, or the glide down, or the beat running out after it,
@@ -684,8 +696,6 @@ export function ConversationScreen({
     held: () => dragging.current,
   });
   const messageBox = useRef<TextInput>(null);
-  // Puts a place on a visual or an artifact in the draft; `open` says when its sheet may come up. Filled in below.
-  const takeVisualComment = useRef<(citation: VisualCitation, open: (show: () => void) => void) => void>(() => undefined);
   // What the chat already says, whose quotes keep their numbers while they are in sight.
   const said = () => [
     ...chat.rows.flatMap((row) => (row.kind === "message" && row.role === "user" ? [row.text] : [])),
@@ -718,8 +728,6 @@ export function ConversationScreen({
       // Once the chat's screen has slid in: a keyboard that comes up during the slide is dropped again.
       setTimeout(() => messageBox.current?.focus(), 400);
     },
-    // The same wait: iOS opens no sheet over a screen that is still sliding.
-    onComment: (citation) => takeVisualComment.current(citation, (show) => void setTimeout(show, 400)),
   });
   const mounted = useRef(true);
   // A revoked phone is recorded against its desktop; when that desktop is the
@@ -849,15 +857,25 @@ export function ConversationScreen({
   const [changing, setChanging] = useState<"model" | "permission" | "fast" | "effort" | null>(null);
   // Said once the link has been down a moment: a blink of the network mends itself.
   const [offline, setOffline] = useState(false);
+  // Kept up while it tries, and counted from when the link was first lost,
+  // however often it has tried since: it goes when the chat is back.
+  const lostTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (chat.state !== "offline") {
-      // Kept up while it tries: it goes when the chat is back.
-      if (chat.state === "live") setOffline(false);
-      return;
+    if (chat.state === "live") {
+      if (lostTimer.current) clearTimeout(lostTimer.current);
+      lostTimer.current = null;
+      setOffline(false);
+    } else if (chat.state === "offline") {
+      lostTimer.current ??= setTimeout(() => setOffline(true), 1_200);
     }
-    const timer = setTimeout(() => setOffline(true), 1_200);
-    return () => clearTimeout(timer);
   }, [chat.state]);
+  useEffect(
+    () => () => {
+      if (lostTimer.current) clearTimeout(lostTimer.current);
+      lostTimer.current = null;
+    },
+    [],
+  );
   // What the last switch said: the desktop's caveat (a switch mid-turn applies
   // from the next turn) or why it refused. A row in the composer's tray,
   // cleared by the next pick, by a dismiss, and, for a caveat, once the turn
@@ -1357,13 +1375,19 @@ export function ConversationScreen({
   // Connecting and catching up are how every chat opens, so they say nothing:
   // the transcript, or its skeleton, is on screen meanwhile. Only a link that
   // is down or refused is said, in the warning's ink.
-  const status = CONNECTION_WORDS[chat.state];
+  const status = CONNECTION_WORDS[connectionShown(chat.state, offline)];
+  const statusShown = status !== "" && !(offline && composerShown);
   // One of a project's threads, opened from the project's chat.
   const isThread =
     parent !== undefined &&
     projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, ...parent.at, agentId: parent.agentId }) !== null;
   const [projectOpen, setProjectOpen] = useState(false);
-  const openProject = useCallback(() => setProjectOpen(true), []);
+  const [projectTab, setProjectTab] = useState<ProjectTab>("threads");
+  const openProjectAt = useCallback((tab: ProjectTab) => {
+    setProjectTab(tab);
+    setProjectOpen(true);
+  }, []);
+  const openProject = useCallback(() => openProjectAt("threads"), [openProjectAt]);
   const projectGoing = useProjectNow({
     on: inProjectChat,
     offers: chat.offers,
@@ -1374,7 +1398,7 @@ export function ConversationScreen({
     threads: chat.subagents,
     personAt: useMemo(() => lastPersonAt(chat.pills.entries, chat.page.hasMore), [chat.pills.entries, chat.page.hasMore]),
   });
-  const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing, inProject?.routines?.length), onOpen: openProject } : null;
+  const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing, inProject?.routines?.length), onOpen: openProjectAt } : null;
   // "See subagents", and the page's row for them, lead to a project's own list.
   const openAgents = inProjectChat ? openProject : onOpenAgents;
   // A subagent shares its parent's workspace, whose name is the parent's: it
@@ -1883,23 +1907,45 @@ export function ConversationScreen({
     // Picked from as it reads, its Markdown taken off.
     if (reply.trim()) setQuoting({ turn, reply: markdownPlain(reply) });
   }, []);
-  // A place tapped in a visual or a picture is a quote as a passage is: into
-  // the draft, then its sheet for the comment.
-  takeVisualComment.current = (citation, open) => {
-    const token = quoteToken({ ...citation, n: nextQuoteNumber([text, ...said()]), comment: "" });
-    if (token.length > QUOTE_TOKEN_MAX_CHARS) {
-      chat.setNotice(quoteRefusalText("too_long"));
-      return;
-    }
-    setText((current) => withQuoteToken(current, token));
-    const shown = splitQuoteDraft(token).quotes[0];
-    if (shown) open(() => setShownQuote({ quote: shown, draft: true }));
+  // The chat's own way to send a comment that is written over something else, while this screen is open under it.
+  const sendComment = useRef<(message: string) => Promise<void>>(async () => undefined);
+  sendComment.current = async (message) => {
+    const steers =
+      followUpAction({
+        turnBusy: chat.turnBusy,
+        steerable: steerOffered({
+          declared: chat.takesSteer,
+          chatSteers: activeThread.capabilities?.steer,
+          turnBusy: chat.turnBusy,
+        }),
+        behavior: followUpBehavior,
+        alternate: false,
+      }) === "steer";
+    await queue(message, [], steers);
   };
-  const afterViewer = sheetHandoff.after;
-  const viewerGone = sheetHandoff.onDismiss;
-  const visualComments = useMemo<VisualComments | null>(
-    () => (canOperate ? { comment: (citation) => takeVisualComment.current(citation, afterViewer), onDismiss: viewerGone } : null),
-    [canOperate, afterViewer, viewerGone],
+  const saidNow = useRef(said);
+  saidNow.current = said;
+  useEffect(
+    () =>
+      holdOpenChat(
+        { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+        { send: (message) => sendComment.current(message), said: () => saidNow.current() },
+      ),
+    [deviceId, thread.workspaceId, thread.agentId],
+  );
+  const { api: chatApi, quoteTokens } = chat;
+  const visualComments = useMemo(
+    () =>
+      canOperate
+        ? chatCommentBox({
+            chat: { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+            name: chatTitle,
+            desktop: session ?? null,
+            api: chatApi ?? null,
+            quoteTokens,
+          })
+        : null,
+    [canOperate, deviceId, thread.workspaceId, thread.agentId, chatTitle, session, chatApi, quoteTokens],
   );
   const openSentQuote = useCallback((quote: ChatQuoteToken) => setShownQuote({ quote, draft: false }), []);
   // A subagent this chat started, opened over it with the way back up.
@@ -2163,12 +2209,7 @@ export function ConversationScreen({
               </Text>
               <ChevronIcon direction="right" size={iconSize.sm} tone="textMuted" />
             </Pressable>
-            {/* Over the composer the same is said in a whole sentence, so not twice. */}
-            {status && !(offline && composerShown) ? (
-              <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, styles.warnInk]}>
-                {status}
-              </Text>
-            ) : parent && onOpenParent ? (
+            {parent && onOpenParent ? (
               // A subagent's way up, under its name, as the desktop's band
               // over a subagent's chat leads back to its parent.
               <Pressable
@@ -2186,6 +2227,16 @@ export function ConversationScreen({
                   )}
                 </Text>
               </Pressable>
+            ) : null}
+            {/* It hangs under the title and takes no room there: coming and
+                going with the link, it moved the whole chat. Over the composer
+                the same is said in a whole sentence, so not twice. */}
+            {statusShown ? (
+              <View pointerEvents="none" style={styles.floatStatusHung}>
+                <Text accessibilityLiveRegion="polite" style={[styles.floatStatus, styles.warnInk]}>
+                  {status}
+                </Text>
+              </View>
             ) : null}
           </View>
           {resident ? <View style={styles.floatActions}>{resident.actions}</View> : null}
@@ -2207,7 +2258,15 @@ export function ConversationScreen({
           initialNumToRender={12}
           maxToRenderPerBatch={8}
           windowSize={7}
-          maintainVisibleContentPosition={away ? { minIndexForVisible: 0 } : undefined}
+          // The system holds the row being read in the same frame as something
+          // above it changes height; a scroll sent from here comes a frame or
+          // more late, and at the end of a chat each one showed as a flicker.
+          // While following, only once the chat has landed: before that it
+          // fought the scroll to the end, and a history arriving in pages could
+          // leave the chat stranded mid-way. And only for a list that scrolls:
+          // one that does not never sends the scroll that the list waits for
+          // after rows arrive above.
+          maintainVisibleContentPosition={away || (landed && scrollable) ? HOLD_PLACE : undefined}
           onLayout={(event) => {
             const { height } = event.nativeEvent.layout;
             const changed = height !== viewportHeight.current;
@@ -2224,6 +2283,7 @@ export function ConversationScreen({
           onScrollBeginDrag={(event) => {
             clearRelease();
             dragging.current = true;
+            dragOrigin.current = event.nativeEvent.contentOffset.y;
             dragFrom.current = fieldTouched.current ? null : event.nativeEvent.contentOffset.y;
           }}
           onScrollEndDrag={(event) => {
@@ -2231,17 +2291,19 @@ export function ConversationScreen({
             // moved the end to by the time the beat is up.
             const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
             const atEnd = contentSize.height - contentOffset.y - layoutMeasurement.height < 64;
+            const movedUp = contentOffset.y < dragOrigin.current;
             clearRelease();
             releaseTimer.current = setTimeout(() => {
               releaseTimer.current = null;
-              dragging.current = false;
-              if (atEnd !== following.current) follow(atEnd);
+              const next = keepsFollowing({ following: following.current, atEnd, movedUp });
+              if (next !== following.current) follow(next);
+              dragOver();
             }, 160);
           }}
           onMomentumScrollBegin={clearRelease}
           onMomentumScrollEnd={() => {
             clearRelease();
-            dragging.current = false;
+            if (dragging.current) dragOver();
           }}
           onScroll={(event) => {
             scrollOffset.current = event.nativeEvent.contentOffset.y;
@@ -2254,7 +2316,8 @@ export function ConversationScreen({
               Keyboard.dismiss();
             }
             const atEnd = contentSize.height - contentOffset.y - layoutMeasurement.height < 64;
-            if (atEnd !== following.current) follow(atEnd);
+            const next = keepsFollowing({ following: following.current, atEnd, movedUp: contentOffset.y < dragOrigin.current });
+            if (next !== following.current) follow(next);
           }}
           scrollEventThrottle={32}
           // A question is answered in the list: a tap on it counts while the keyboard is up.
@@ -2266,7 +2329,10 @@ export function ConversationScreen({
             // batch short of its last message.
             contentHeight.current = height;
             measureScrollable();
-            if (following.current) {
+            // Not under a finger either: a list that is still measuring its
+            // rows on the way down would be pulled about beneath it.
+            if (dragging.current) heldBack.current = true;
+            else if (following.current) {
               requestAnimationFrame(() => list.current?.scrollToOffset({ offset: height, animated: false }));
             }
             if (landed || !chat.rows.length) return;
@@ -2486,7 +2552,8 @@ export function ConversationScreen({
                 styles.edgeFade,
                 {
                   top: 0,
-                  height: space.xs + headHeight + space.xl, experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
+                  height: space.xs + headHeight + (statusShown ? STATUS_HEIGHT : 0) + space.xl,
+                  experimental_backgroundImage: `linear-gradient(${ground}, ${withAlpha(ground, 0.92)} 50%, ${withAlpha(ground, 0)})` },
               ]}
             />
             <View
@@ -3072,6 +3139,9 @@ export function ConversationScreen({
           visible={projectOpen}
           project={inProject}
           now={projectGoing}
+          own={activeThread.pullRequests ?? []}
+          tab={projectTab}
+          onTab={setProjectTab}
           onClose={() => setProjectOpen(false)}
           onOpenThread={openSubagent}
           onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
@@ -3450,6 +3520,8 @@ const JumpToLatest = memo(function JumpToLatest({
 
 /** The floating back button and title, before they are measured. */
 const HEAD_HEIGHT = 40;
+/** The line that hangs under the title while the link is down, and the gap over it. */
+const STATUS_HEIGHT = 22;
 
 const createStyles = (theme: Theme) => {
   const { colors, depth } = theme;
@@ -3505,6 +3577,7 @@ const createStyles = (theme: Theme) => {
       overflow: "hidden",
       backgroundColor: colors.agentSurface,
     },
+    floatStatusHung: { position: "absolute", top: "100%", left: 0, paddingTop: space["2xs"] },
     blockedBar: {
       gap: space.sm,
       padding: space.lg,
@@ -3554,7 +3627,8 @@ const createStyles = (theme: Theme) => {
     unreadCell: { gap: space.lg },
     working: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.xs },
     workingText: { ...typography.body, fontSize: 14, color: colors.toneGood },
-    workingTime: { ...typography.body, fontSize: 14, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
+    // Whole on one line: a time that wrapped as it grew moved the end of the chat.
+    workingTime: { ...typography.body, fontSize: 14, color: colors.textSubtle, fontVariant: ["tabular-nums"], flexShrink: 0 },
     workingLink: { marginLeft: "auto" },
     // The agent's row keeps its height whether or not a turn is running, so
     // nothing moves when one starts or ends.

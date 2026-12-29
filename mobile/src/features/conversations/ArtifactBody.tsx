@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native";
 import { SvgXml } from "react-native-svg";
 
 import type { StudioArtifactFormat } from "../../../../packages/studio-protocol/src/public";
-import type { QuoteSpot } from "../../../../src/shared/chat-quotes";
-import { visualSpot, type VisualPick } from "../../../../src/shared/visual-pick";
+import { visualSpot } from "../../../../src/shared/visual-pick";
 import { copy } from "../../../../src/shared/copy";
+import { COMMENT_PIN_SIZE, CommentPins, type CommentPin, type CommentPlace } from "../../components/document/Commenting";
 import { MarkdownDocument, replyMarkdownParts } from "../../components/document/MarkdownDocument";
 import { markdownPartPick, type MarkdownPart } from "../../components/document/markdownParts";
 import { useDrawnDiagram } from "../../components/document/rich/ReplyBlocks";
@@ -29,9 +29,6 @@ const words = copy.panels.agentChat.artifacts;
 
 /** How much of an artifact its card shows. */
 const PREVIEW_HEIGHT = 260;
-
-/** A place that was tapped on an artifact, and what is there where that is known. */
-export type ArtifactPlace = { spot: QuoteSpot; pick: VisualPick | null };
 
 /** What was read of a version: its source, or a picture's file on the phone. */
 type Content = { text: string; uri?: string };
@@ -137,7 +134,10 @@ type StageProps = {
   content: Content;
   /** A tap picks the place under it, and presses nothing in the artifact. */
   commenting: boolean;
-  onPlace: (place: ArtifactPlace) => void;
+  onPlace: (place: CommentPlace) => void;
+  /** The comments that are on it, and what a tap on one of their pins does. */
+  pins: readonly CommentPin[];
+  onPin: (n: number) => void;
   /** The scroll's padding under the last of it. */
   foot: number;
   onLinkBlocked: (url: string) => void;
@@ -157,7 +157,9 @@ export function ArtifactStage(props: StageProps) {
         <PictureStage
           commenting={props.commenting}
           label={props.title}
+          onPin={props.onPin}
           onSpot={(spot) => props.onPlace({ spot, pick: null })}
+          pins={props.pins}
           source={{ uri: props.content.uri }}
         />
       ) : (
@@ -171,8 +173,10 @@ function PageStage({
   source,
   commenting,
   onPlace,
+  pins,
+  onPin,
   onFail,
-}: Pick<StageProps, "commenting" | "onPlace"> & { source: string; onFail?: (note: string) => void }) {
+}: Pick<StageProps, "commenting" | "onPlace" | "pins" | "onPin"> & { source: string; onFail?: (note: string) => void }) {
   const styles = useThemedStyles(createStyles);
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -193,8 +197,10 @@ function PageStage({
         commenting={commenting}
         fullScreen
         key={attempt}
-        onComment={(at) => (commenting ? onPlace(at) : undefined)}
+        onComment={onPlace}
         onFail={fail}
+        onPin={onPin}
+        pins={pins}
         source={source}
       />
     </View>
@@ -207,7 +213,7 @@ function PageStage({
  * large one) is drawn as the card draws it, and a comment on it says where on
  * the diagram and not on what.
  */
-function DiagramStage({ content, commenting, onPlace, title, foot }: StageProps) {
+function DiagramStage({ content, commenting, onPlace, pins, onPin, title, foot }: StageProps) {
   const styles = useThemedStyles(createStyles);
   const { drawn, failure } = useDrawnDiagram(content.text);
   const [unpaged, setUnpaged] = useState(false);
@@ -216,18 +222,24 @@ function DiagramStage({ content, commenting, onPlace, title, foot }: StageProps)
   const page = svg === null ? null : `<style>svg{display:block;max-width:100%;height:auto;margin:0 auto}</style>${svg}`;
   if (failure !== null) return <ArtifactFailed message={failure} />;
   if (page === null) return <ArtifactWait style={styles.stageWait} />;
-  if (!unpaged) return <PageStage commenting={commenting} onFail={() => setUnpaged(true)} onPlace={onPlace} source={page} />;
+  if (!unpaged) return <PageStage commenting={commenting} onFail={() => setUnpaged(true)} onPin={onPin} onPlace={onPlace} pins={pins} source={page} />;
   return (
     <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: foot }]}>
-      <Touchable commenting={commenting} label={title} onTap={(at, size) => onPlace({ spot: visualSpot(at, size), pick: null })}>
-        <DiagramDrawing source={content.text} />
-      </Touchable>
+      <View>
+        <Touchable commenting={commenting} label={title} onTap={(at, size) => onPlace({ spot: visualSpot(at, size), pick: null })}>
+          <DiagramDrawing source={content.text} />
+        </Touchable>
+        <CommentPins onOpen={onPin} pins={pins} />
+      </View>
     </ScrollView>
   );
 }
 
+/** Room for a pin above the place that it stands on. */
+const PIN_ROOM = COMMENT_PIN_SIZE + space.sm;
+
 /** A document, drawn a part at a time so that the part under a tap is known. */
-function DocumentStage({ content, commenting, onPlace, foot, onLinkBlocked }: StageProps) {
+function DocumentStage({ content, commenting, onPlace, pins, onPin, foot, onLinkBlocked }: StageProps) {
   const styles = useThemedStyles(createStyles);
   const parts = useMemo(() => replyMarkdownParts(content.text), [content.text]);
   const column = useRef<View>(null);
@@ -244,9 +256,39 @@ function DocumentStage({ content, commenting, onPlace, foot, onLinkBlocked }: St
       ),
     [onPlace],
   );
+  // The comment's box and the keyboard take the foot of the screen, so the pin
+  // that is being written about is brought back into what is left of it.
+  const scroller = useRef<ScrollView>(null);
+  const seen = useRef({ at: 0, room: 0, height: 0 });
+  const now = pins.find((pin) => pin.now)?.spot.y;
+  const reveal = useCallback(() => {
+    const { at, room, height } = seen.current;
+    if (now === undefined || !room) return;
+    const y = (now / 100) * height;
+    if (y < at + PIN_ROOM || y > at + room - space.lg) scroller.current?.scrollTo({ y: Math.max(0, y - room / 2), animated: true });
+  }, [now]);
+  useEffect(reveal, [reveal]);
   return (
-    <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: foot }]}>
-      <View ref={column} collapsable={false}>
+    <ScrollView
+      contentContainerStyle={[styles.scroll, { paddingBottom: foot }]}
+      keyboardShouldPersistTaps="handled"
+      onLayout={({ nativeEvent }) => {
+        seen.current.room = nativeEvent.layout.height;
+        reveal();
+      }}
+      onScroll={({ nativeEvent }) => {
+        seen.current.at = nativeEvent.contentOffset.y;
+      }}
+      ref={scroller}
+      scrollEventThrottle={32}
+    >
+      <View
+        ref={column}
+        collapsable={false}
+        onLayout={({ nativeEvent }) => {
+          seen.current.height = nativeEvent.layout.height;
+        }}
+      >
         {parts.map((part, index) => (
           <Touchable
             commenting={commenting}
@@ -258,6 +300,7 @@ function DocumentStage({ content, commenting, onPlace, foot, onLinkBlocked }: St
             <MarkdownDocument body={part.source} onLinkBlocked={onLinkBlocked} reply variant="chat" />
           </Touchable>
         ))}
+        <CommentPins onOpen={onPin} pins={pins} />
       </View>
     </ScrollView>
   );
