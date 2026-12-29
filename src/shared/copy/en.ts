@@ -7530,6 +7530,8 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/artifacts: what an agent made and named, its card, its link and its dialog
       artifacts: {
         artifact: 'Artifact',
+        artifacts: 'Artifacts',
+        showAll: (count: number) => `Show all ${count}`,
         version: (n: number) => `Version ${n}`,
         versionWithNote: (n: number, note: string) => `Version ${n}: ${note}`,
         named: (title: string, n: number) => `${title}, version ${n}`,
@@ -9679,11 +9681,19 @@ export const en = {
         itMayHaveBeenSettled: 'It may have been settled, or it’s on a desktop that this phone isn’t paired with.',
       },
       // mobile/src/features/conversations/ChatPage.tsx
+      artifactScreen: {
+        close: 'Close',
+        comment: 'Comment',
+        openItsChat: (name: string) => `Open its chat, ${name}`,
+        tapAPart: (name: string) => `Tap the part you want to comment on. Your comment goes to ${name}.`,
+        noAnswerYet: 'The machine that has this hasn’t answered yet. It will show here when it does.',
+      },
       chatPage: {
         changes: 'Changes',
         subagents: 'Subagents',
         browser: 'Browser',
         library: 'Library',
+        artifacts: 'Artifacts',
         whatTheAgentTouchesShows:
           'When the agent changes files, starts subagents or opens a page, they will be listed here.',
         fromYou: 'From you',

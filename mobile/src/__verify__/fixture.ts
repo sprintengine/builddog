@@ -1,5 +1,6 @@
 import type { MobileSession } from "../api/types";
 import type { DesktopSnapshot } from "../api/desktopReads";
+import { VERIFY_ENVIRONMENT } from "./fakeArtifacts";
 
 // The paired desktops and the desktop snapshot for screenshot verification.
 // Never shipped: the harness that reads it is only bundled when
@@ -10,6 +11,7 @@ const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_00
 
 export const verifySession: MobileSession = {
   deviceId: "dev_verify",
+  environmentId: VERIFY_ENVIRONMENT,
   desktopName: "MBP-M3",
   baseUrl: "http://dev-macbook-air.tail1234.ts.net:8471",
   deviceToken: "mctn_verify",
@@ -27,6 +29,7 @@ export const verifySessions: MobileSession[] = [
   {
     ...verifySession,
     deviceId: "dev_mini",
+    environmentId: "env-mac-mini",
     desktopName: "Mac mini",
     status: "offline",
     lastSeenAt: minutesAgo(60 * 24 * 3),

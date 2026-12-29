@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Image, Text, View } from "react-native";
-import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
+import { Image, Text, View, type ColorValue } from "react-native";
+import Svg, { Circle, Ellipse, G, Path, Rect } from "react-native-svg";
 
 import {
   SKILL_GLYPH_STROKE,
   SKILL_GLYPH_VIEWBOX,
+  SKILL_WORD_GLYPHS,
   type SkillGlyphShape,
 } from "../../../../packages/conversation-timeline/src/skillGlyphs";
 import {
@@ -13,6 +14,7 @@ import {
 } from "../../../../packages/conversation-protocol/src/skillArtwork";
 import { useTheme } from "../../theme/ThemeProvider";
 import { radius } from "../../theme/tokens";
+import { GlyphFrame } from "./Glyph";
 import { skillLogoGlyphSize, skillMarkPaint } from "./skillMarkLogic";
 
 // The mark a skill wears beside its name, the desktop's SkillMark: the glyph
@@ -55,6 +57,21 @@ export function SkillGlyphDrawing({ shapes, ink, size }: { shapes: readonly Skil
         <Shape key={index} shape={shape} />
       ))}
     </Svg>
+  );
+}
+
+/** One of the skills' drawings on its own, with no tile: what an artifact that is a document or a picture wears. */
+export function SkillWordDrawing({ id, size, ink }: { id: string; size: number; ink: ColorValue }) {
+  const glyph = SKILL_WORD_GLYPHS.find((each) => each.id === id);
+  if (!glyph) return null;
+  return (
+    <GlyphFrame viewBox={SKILL_GLYPH_VIEWBOX} color={ink} size={size}>
+      <G stroke="currentColor" strokeWidth={SKILL_GLYPH_STROKE} strokeLinecap="round" strokeLinejoin="round">
+        {glyph.shapes.map((shape, index) => (
+          <Shape key={index} shape={shape} />
+        ))}
+      </G>
+    </GlyphFrame>
   );
 }
 

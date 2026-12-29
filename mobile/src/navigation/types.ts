@@ -135,6 +135,12 @@ export type HomeStackParamList = {
     /** The file that a reply linked to, read by its path rather than as one that the chat showed. */
     linked?: boolean;
   };
+  /**
+   * Something that a chat's agent made and named, full screen: from its card,
+   * its chat's page, or a link to it in any chat. The ids are those of the chat
+   * that owns it, which may be on another machine than the chat beneath.
+   */
+  Artifact: import("../features/conversations/chatArtifacts").ArtifactTarget;
   /** A chat's pull request, read through the desktop that lists it. */
   PullRequest: { deviceId: string; url: string };
   /** One of its changed files as a diff, read a page at a time. */

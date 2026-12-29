@@ -75,19 +75,9 @@ function useColumnWidth(): [number, (event: LayoutChangeEvent) => void] {
   return [width, (event) => setWidth(Math.round(event.nativeEvent.layout.width))];
 }
 
-/**
- * A reply's ```mermaid fence. While the reply streams and the fence is not
- * yet closed, and while it is being drawn, it is a placeholder: a diagram
- * half-typed does not parse, redrawing it every token would flicker, and its
- * source growing line by line is noise (`drawnFenceView`). Then the diagram,
- * with Source to read (and select, and copy) what it was drawn from. One that
- * is refused or does not parse shows its source, with a note saying why.
- */
-function DiagramBlock({ source, language, ready }: { source: string; language: string; ready: boolean }) {
+/** A diagram's source, drawn by the app's one renderer once it is `ready`; `failure` says why it cannot be. */
+export function useDrawnDiagram(source: string, ready = true): { drawn: RenderResult | undefined; failure: string | null } {
   const theme = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const [showSource, setShowSource] = useState(false);
-  const [column, onLayout] = useColumnWidth();
   const refusal = diagramRefusal(source);
   const job = useMemo<RenderJob | null>(
     () =>
@@ -104,8 +94,23 @@ function DiagramBlock({ source, language, ready }: { source: string; language: s
     [ready, refusal, source, theme],
   );
   const drawn = useDrawing(job);
+  return { drawn, failure: refusal ?? (drawn && "error" in drawn ? diagramNote(drawn.error) : null) };
+}
+
+/**
+ * A reply's ```mermaid fence. While the reply streams and the fence is not
+ * yet closed, and while it is being drawn, it is a placeholder: a diagram
+ * half-typed does not parse, redrawing it every token would flicker, and its
+ * source growing line by line is noise (`drawnFenceView`). Then the diagram,
+ * with Source to read (and select, and copy) what it was drawn from. One that
+ * is refused or does not parse shows its source, with a note saying why.
+ */
+function DiagramBlock({ source, language, ready }: { source: string; language: string; ready: boolean }) {
+  const styles = useThemedStyles(createStyles);
+  const [showSource, setShowSource] = useState(false);
+  const [column, onLayout] = useColumnWidth();
+  const { drawn, failure } = useDrawnDiagram(source, ready);
   const header = language || "mermaid";
-  const failure = refusal ?? (drawn && "error" in drawn ? diagramNote(drawn.error) : null);
   const view = drawnFenceView({ ready, failed: failure !== null, drawn: drawn !== undefined });
   if (view === "source") return <SourceBlock content={source} header={header} language="mermaid" note={failure ?? undefined} />;
   // Copy waits for the fence to close: until then it would take half the

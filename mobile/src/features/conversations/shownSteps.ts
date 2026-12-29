@@ -1,4 +1,5 @@
 import {
+  isArtifactSave,
   isCliToolOffer,
   isFileView,
   isPluginOffer,
@@ -12,9 +13,9 @@ import { clipLines, EXPANDED_LINES, type ClippedText } from "./toolOutput";
 // The steps an agent took to show the person something, drawn as cards of
 // their own rather than as steps of its work, as the desktop draws them
 // (`stepShownToUser` in conversation-timeline's turnFolds.ts): the files it
-// showed with Studio's `file.view`, and a plugin it offered with
-// `plugin.offer`. A picture it generated is the third, drawn by
-// `conversationImageLogic.ts`.
+// showed with Studio's `file.view`, a plugin it offered with `plugin.offer`,
+// and what it made and named with `artifact.save`. A picture it generated is
+// another, drawn by `conversationImageLogic.ts`.
 //
 // A card is drawn only where the phone can draw it; anywhere else the call
 // stays the ordinary step it was, folded with the turn's work. So the rows
@@ -26,10 +27,12 @@ export type ShownCards = {
   fileViews: boolean;
   /** The desktop keeps what a chat's agent asks the person for, and sends it to this pairing (`agentSecrets.asks`). */
   secretAsks: boolean;
+  /** The desktop keeps what a chat's agent made and named, and sends it to this pairing (`artifacts.list`). */
+  artifacts: boolean;
 };
 
 /** Which card a step is drawn as here, or null for its ordinary step. */
-export type ShownCard = "file-view" | "plugin-offer" | "workflow" | "secret-ask";
+export type ShownCard = "file-view" | "plugin-offer" | "workflow" | "secret-ask" | "artifact";
 
 /**
  * The card a step is drawn as. A call that failed is its step, as on the
@@ -45,6 +48,7 @@ export function shownCard(tool: Pick<RowTool, "name" | "serverName" | "status" |
   if (tool.name === "Workflow") return "workflow";
   if (cards.fileViews && isFileView(tool)) return "file-view";
   if (cards.secretAsks && secretAskCall(tool) !== null) return "secret-ask";
+  if (cards.artifacts && isArtifactSave(tool)) return "artifact";
   return null;
 }
 
