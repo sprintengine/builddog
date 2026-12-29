@@ -68,6 +68,27 @@ export default [
     shows: 'Ready to review',
   },
   {
+    name: 'project-routine',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.tap(/^1 question/)
+      await phone.tap(/^Check the open pull requests/)
+    },
+    shows: 'Pause',
+  },
+  {
+    name: 'project-routine-delete',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.tap(/^1 question/)
+      await phone.tap(/^Check the open pull requests/)
+      await phone.tap('Delete')
+    },
+    shows: 'Delete this routine?',
+  },
+  {
     name: 'project-thread',
     ...home,
     run: async (phone) => {

@@ -4,7 +4,6 @@ import {
   RESIDENT_ROUTINE_PROMPT_MAX_CHARS,
   RESIDENT_ROUTINE_TITLE_MAX_CHARS,
   type ResidentRoutine,
-  type ResidentSchedule,
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { errorMessage } from '../../../../shared/errors'
@@ -21,18 +20,13 @@ import {
   Textarea,
   useConfirmDialog,
 } from '../ui'
-import { formatRunTimes, localTimeZone } from '../workspace/agentComposer/schedule/scheduleEditor'
-import { readSchedule, ScheduleEditor } from '../workspace/agentComposer/schedule/SchedulePicker'
+import { localTimeZone } from '../workspace/agentComposer/schedule/scheduleEditor'
+import { ScheduleEditor } from '../workspace/agentComposer/schedule/SchedulePicker'
 import { residentProblem } from './ResidentBrowser'
+import { RoutineNote, scheduleWords } from './RoutineWhen'
 
 const words = copy.residents
 const EVERY_MORNING = '0 8 * * *'
-
-/** When a routine runs, in words. */
-function scheduleWords(schedule: ResidentSchedule): string {
-  const read = readSchedule(schedule.cron, schedule.timezone, Date.now())
-  return read.ok ? read.words : schedule.cron
-}
 
 // An agent's routines: what wakes it, and when. Pressing one changes it, and
 // its menu runs, pauses or deletes it.
@@ -122,24 +116,6 @@ export function ResidentRoutines({
       </div>
     </div>
   )
-}
-
-/** What a routine is doing beyond its schedule: paused, a last run that failed, or when it runs next. */
-function RoutineNote({ routine }: { routine: ResidentRoutine }): JSX.Element | null {
-  const { pausedAt, lastRun, nextAt, schedule } = routine
-  if (lastRun && !lastRun.ok)
-    return (
-      <span className="block text-meta text-[color:var(--tone-error)]">
-        {lastRun.message ? words.lastRunFailed(lastRun.message) : words.lastRunFailedPlain}
-      </span>
-    )
-  const note =
-    pausedAt !== null
-      ? words.paused
-      : nextAt !== null
-        ? words.next(formatRunTimes([nextAt], schedule.timezone, Date.now())[0] ?? '')
-        : null
-  return note ? <span className="block truncate text-meta text-[color:var(--text-muted)]">{note}</span> : null
 }
 
 function RoutineEditor({

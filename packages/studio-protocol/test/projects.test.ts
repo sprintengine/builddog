@@ -65,6 +65,20 @@ test('a change carries only what it changes', () => {
     assert.equal(parseStudioMethodParams('projects.update', { ...bad, commandId: 'c-4' }).ok, false)
 })
 
+test("a project's routine is paused or deleted by its id and its project's, by whoever may speak in the chat", () => {
+  const { 'projects.routine.pause': pause, 'projects.routine.delete': remove } = STUDIO_METHODS
+  for (const method of [pause, remove])
+    assert.deepEqual([method.scope, method.mutation, method.capability], ['conversation:operate', true, 'projects'])
+  const named = { id: 'p-1', routineId: 'r-1', commandId: 'c-1' }
+  assert.deepEqual(parseStudioMethodParams('projects.routine.pause', { ...named, paused: false, extra: 1 }), {
+    ok: true,
+    params: { ...named, paused: false },
+  })
+  assert.deepEqual(parseStudioMethodParams('projects.routine.delete', named), { ok: true, params: named })
+  for (const bad of [named, { ...named, paused: 'yes' }, { ...named, routineId: '', paused: true }])
+    assert.equal(parseStudioMethodParams('projects.routine.pause', bad).ok, false)
+})
+
 test("a project's chat is asked for by the project alone, which picks its folder", () => {
   const asked = { providerId: 'opencode', message: { text: 'Hi' } }
   const parsed = parseStudioConversationCreate({ ...asked, projectId: 'p-1' })

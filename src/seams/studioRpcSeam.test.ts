@@ -508,6 +508,8 @@ test('every method the server serves has its call in the SDK, under the same sco
     'projects.create': 'request',
     'projects.update': 'request',
     'projects.delete': 'request',
+    'projects.routine.pause': 'request',
+    'projects.routine.delete': 'request',
     // What runs on the Studio: listed, and changed from Settings, by name.
     'extension.list': 'request',
     'extension.setEnabled': 'request',

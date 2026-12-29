@@ -123,7 +123,7 @@ function AgentNoticeRow({ id, notice, at }: { id: string; notice: ConversationAg
 
 // When Studio brought the news, as a step says when it finished: the time,
 // with the full date and time as its tooltip and its spoken reading.
-function NoticeClock({ at }: { at: number }) {
+export function NoticeClock({ at }: { at: number }) {
   useClockFormat()
   if (!at) return null
   const full = copy.panels.agentChat.agentNoticeRow.arrived(formatMessageDateTime(at))

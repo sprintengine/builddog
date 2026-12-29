@@ -808,10 +808,18 @@ export const en = {
         working: (count: number) => `${count} working`,
         review: (count: number) => `${count} to review`,
         artifacts: (count: number) => (count === 1 ? '1 artifact' : `${count} artifacts`),
+        routines: (count: number) => (count === 1 ? '1 routine' : `${count} routines`),
         opensDetails: (what: string) => `${what}. Open project details.`,
       },
       openThread: (name: string) => `Open ${name}`,
       madeBy: (thread: string) => `From ${thread}`,
+    },
+    // What a project does at set times: its card, and the row in its chat when one starts.
+    // The rest of its words are the dog bots' (`residents`).
+    routines: {
+      title: 'Routines',
+      waiting: 'Starts when the chat is free',
+      ran: (name: string) => `Routine: ${name}`,
     },
     agentsWorking: 'Working',
     rename: 'Rename',

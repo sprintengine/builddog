@@ -13,13 +13,40 @@ import type { ConversationTransport } from '../../../panels/agentChat/conversati
 vi.mock('../../../panels/agentChat/artifacts/ArtifactBody', () => ({ ArtifactBody: () => null }))
 vi.mock('../../PullRequestMark', () => ({ openPullRequestExternally: (url: string) => opened.push(url) }))
 vi.mock('../../../projects/projectsModel', () => ({
-  useChatProject: () => ({ name: 'Storefront', glyph: 'chart', hue: 20, repositories: ['/Users/dev/acme/storefront'] }),
+  useChatProject: () => project,
+  useProjectAround: () => project,
+  targetOfProject: ({ route }: { route: string }) => ({ route, name: 'mac-mini' }),
 }))
+vi.mock('../../../../studio/projects', () => ({
+  projectsApi: { pauseRoutine: vi.fn(async () => ({})), removeRoutine: vi.fn(async () => ({})) },
+}))
+
+const routine = {
+  id: 'prs',
+  title: 'Check the open pull requests',
+  about: 'Look at what is open.',
+  schedule: { cron: '0 9 * * 1-5', timezone: 'Europe/London' },
+  pausedAt: null,
+  nextAt: null,
+  lastRun: null,
+}
+const kept = {
+  id: 'p1',
+  route: 'direct:mac-mini',
+  name: 'Storefront',
+  glyph: 'chart',
+  hue: 20,
+  repositories: ['/Users/dev/acme/storefront'],
+  lastKnown: null as unknown,
+}
+let project: typeof kept & { routines?: unknown[] } = kept
 
 const opened: string[] = []
 const { ProjectDetails } = await import('./ProjectDetails')
 const { ProjectCounts, useProjectCounts } = await import('../../../panels/agentChat/projectCounts')
 const { useFollowProjectThreads } = await import('../../../panels/agentChat/projectThreads')
+const { projectsApi } = await import('../../../../studio/projects')
+const { ConfirmDialogProvider } = await import('../../../ui')
 const { NO_FAMILY } = await import('../../../panels/agentChat/subagentFamily')
 const { readSubagentViews, resetSubagentViews } = await import('../../../panels/agentChat/subagentViewStack')
 
@@ -89,18 +116,27 @@ function Project() {
 }
 
 let root: Root
+const draw = () =>
+  act(() =>
+    root.render(
+      <ConfirmDialogProvider>
+        <Project />
+      </ConfirmDialogProvider>,
+    ),
+  )
 let place: HTMLElement
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   place = document.body.appendChild(document.createElement('div'))
   root = createRoot(place)
-  act(() => root.render(<Project />))
+  draw()
 })
 afterEach(() => {
   act(() => root.unmount())
   place.remove()
   resetSubagentViews()
   opened.length = 0
+  project = kept
   followed.length = 0
   vi.unstubAllGlobals()
 })
@@ -133,4 +169,45 @@ test('while the card is not there, counts above the message box say how much the
   const counts = [...place.querySelectorAll('[data-project-count]')]
   expect(counts.map((count) => count.textContent)).toEqual(['1 question', '1 working', '1 to review', '1 artifact'])
   expect(counts[0]!.getAttribute('data-attention')).toBe('warn')
+})
+
+const choose = async (words: string) => {
+  const find = (selector: string) =>
+    [...document.querySelectorAll<HTMLElement>(selector)].find((each) => each.textContent === words)
+  await act(async () => (find('[role="menuitem"]') ?? find('button'))!.click())
+}
+const openMenu = () =>
+  act(() => place.querySelector<HTMLElement>('[aria-label="Actions for Check the open pull requests"]')!.click())
+
+test('a project’s routines say when they run, and are paused and deleted there', async () => {
+  expect(place.querySelector('[data-project-routines]')).toBeNull()
+  project = { ...kept, routines: [routine] }
+  draw()
+  expect(place.querySelector('[data-project-routine="prs"]')!.textContent).toMatch(/pull requests.*9/u)
+  openMenu()
+  await choose('Pause')
+  const there = { route: 'direct:mac-mini', name: 'mac-mini' }
+  expect(projectsApi.pauseRoutine).toHaveBeenCalledWith(there, 'p1', 'prs', true)
+
+  project = { ...kept, routines: [{ ...routine, pausedAt: 5 }] }
+  draw()
+  expect(place.querySelector('[data-project-routine="prs"]')!.textContent).toContain('Paused')
+  openMenu()
+  await choose('Resume')
+  expect(projectsApi.pauseRoutine).toHaveBeenLastCalledWith(there, 'p1', 'prs', false)
+
+  openMenu()
+  await choose('Delete')
+  // Asked first: nothing is deleted by the menu alone.
+  expect(projectsApi.removeRoutine).not.toHaveBeenCalled()
+  await choose('Delete')
+  expect(projectsApi.removeRoutine).toHaveBeenCalledWith(there, 'p1', 'prs')
+})
+
+test('a routine that waits says so, and one on a machine that is away offers nothing to do', () => {
+  project = { ...kept, routines: [{ ...routine, waiting: true, nextAt: 9 }], lastKnown: { reason: 'away' } }
+  draw()
+  const row = place.querySelector('[data-project-routine="prs"]')!
+  expect(row.textContent).toContain('Starts when the chat is free')
+  expect(row.querySelector('button')).toBeNull()
 })

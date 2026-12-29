@@ -8,8 +8,8 @@ A project is a name, a look, its repositories and one chat (`src/server/projects
 project's agent. The person talks to it for as long as the project lives. It keeps the overview, and **threads** do the
 work: sub-agents that it starts, each a chat of its own.
 
-A dog bot (`long-lived-agents.md`) is a different thing: it wakes by itself and speaks when it has something to say.
-A project's agent answers the person, and hears from its threads.
+A dog bot (`long-lived-agents.md`) is a different thing: it has a computer of its own, and speaks when it has something
+to say. A project's agent answers the person, hears from its threads, and does what its routines say (section 5).
 
 ## 1. What makes a chat a project's
 
@@ -33,7 +33,9 @@ A thread is started with `subagent.start`, as any sub-agent is. For a project's 
 
 - **Eight at once, and then a queue.** An ordinary chat may run four, and a fifth is refused. A project's ninth waits,
   and starts by itself when one ends. What waits is on the thread's own record, so it survives a restart.
-- **A worktree of its own** unless the agent says otherwise, in the project's first repository unless it names another.
+- **A worktree of its own** unless the agent says otherwise. A project may have up to 20 repositories. Its instructions
+  list them, and the agent names the one that the work is in (`repository`). Without a name it is the first of the list,
+  also when the project's own chat runs in another folder, because the first may have been changed since.
 - **The person's own words.** BuildDog, and not the agent, puts the messages that led to the thread in its first
   message, with the repository and what it builds on (`src/shared/project-thread.ts`). A summary by the agent
   would lose what the person cared about. A client takes that message apart again and draws the words as theirs.
@@ -55,7 +57,41 @@ Both go in front of the next message when a session starts and after the chat wa
 same at any time with `project.status`, and finds what was said with `project.search`. These tools answer the project's
 agent only. A thread is refused: two writers would each tidy away what the other needs.
 
-## 5. Shortening the chat
+## 5. Routines
+
+A person says "every weekday at nine, check the open pull requests", and the project's agent sets that up with
+`routine.save`. It lists, pauses and deletes routines with the other `routine.*` tools. The person sees them in the
+details card and on the phone's sheet, and pauses or deletes them there. There is no form: the agent is the way to make
+or change one. Only the project's agent has these tools. A thread that asks is refused.
+
+The project's file keeps them, and `src/server/projects/project-routines.ts` runs them. The schedule, the timer, the
+limits, the tools and what is recorded of a run are the dog bots' own code (`src/server/residents/routine-book.ts`,
+`routine-schedule.ts`, `routine-tools.ts`), so the two cannot drift apart.
+
+When a routine is due, BuildDog sends its words to the project's chat, as a message of its own with the routine's name.
+The agent is told to start a thread for anything that is more than a quick look. Such a thread has no "you said this",
+because the person did not.
+
+| What happens                                     | What the routine does                                                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| The computer sleeps, or BuildDog is closed       | It runs once when it is back, however many times passed                          |
+| The agent is in a turn, or asks something        | It waits until the chat is free, and the card says so                            |
+| Something the person wrote waits in the chat     | It waits, so that the person is first                                            |
+| The plan's usage limit is reached                | It waits until the limit resets                                                  |
+| It comes due again while it waits                | It still runs once                                                               |
+| Two are due at once                              | One after the other                                                              |
+| The clocks change                                | It keeps its time on the clock, in the time zone it was made in                  |
+| That time does not exist on the day of the change | It runs just after the gap                                                      |
+| That time comes twice                            | It runs once, unless it runs every few minutes                                   |
+| It was paused when it was due                    | Nothing, and nothing is made up when it is resumed                               |
+| The project's chat was deleted                   | The run fails, and the card says why                                             |
+
+It never goes into a running turn, because the agent would drop what it does for the person. The message carries a
+command id made from the routine and its time, so a restart in the middle of a send cannot run it twice.
+
+Two runs are at least 5 minutes apart, as a dog bot's are, and a project has at most 20 routines.
+
+## 6. Shortening the chat
 
 A project's chat compacts by itself whatever Settings says (`src/main/conversation-auto-compact.ts`):
 
@@ -68,7 +104,7 @@ It never compacts in the middle of a turn, while a message waits, or while a que
 thread's included. Claude Code's own compaction when idle is off for these chats, so that the two do not both run. The
 person can still read the whole history.
 
-## 6. Where a thread opens
+## 7. Where a thread opens
 
 Beside its chat, never in its place. The owner's rule is that the middle is only ever the project's chat. All chats
 work this way, because two behaviours for one click would have to be learned. `openSubagentView`
@@ -79,7 +115,7 @@ that. A workflow's board still takes the whole tab, since it is a drawing and no
 
 Above a project's thread stand its state, its task list, its changes and its branch.
 
-## 7. The details card and the counts
+## 8. The details card and the counts
 
 The agent's card of a project's chat (`ProjectDetails.tsx`) shows the project and its threads, in the groups that a
 person acts on: Waiting on you, Working, Ready to review, and Done, which is folded. A thread's one line is made from
@@ -93,7 +129,7 @@ talking has moved on.
 The card is open the first time that a project's chat is shown, and after that it stays as the person leaves it. Where
 it does not fit, a row of small counts above the composer opens it.
 
-## 8. Questions
+## 9. Questions
 
 A thread's question stands at the end of the project's conversation, with the thread's name, and is answered there. Its
 answer then stays as a row of that conversation. The server writes it, as a `subagent_answered` event in the parent's
@@ -104,10 +140,31 @@ A question that closes by itself, because its turn was stopped or a rule answere
 
 On the desktop an approval stays above the composer, where every approval is, and leaves its row when it is answered.
 
-## 9. Limits
+## 10. Threads on other machines: decided, not built
+
+A thread runs on the machine that keeps the project. A project's agent can already start a chat on another machine
+(`conversation.create` with an `environment` from `machine.list`), and link to it. That chat is an ordinary one, and no
+thread of the project: the card does not list it, its question is not asked in the project's chat, and it does not
+report back.
+
+No chat record may name another machine (AGENTS.md), so a chat could not say that it belongs to a project elsewhere. The
+place for it is the project's record: a list of addresses (`<environmentId>:<chatId>`) with the title that each was
+started under. A client joins them, as it joins everything else. Listing them is the small part. It is left out because
+a row that looks like a thread and does not behave like one is worse than none. It needs:
+
+- **News from the other machine.** The server of the project has to learn that the chat ended, failed or asks something,
+  with nobody's window open, and tell the agent. Today a server hears this of its own sub-agents only, and
+  `conversation.wait` holds the agent's turn for as long as it waits. This is the piece to build first.
+- **Its question and its state in a client that reaches one of the two.** A phone may be paired with the project's
+  machine and not with the other. Either the project's server hands the state on, or the row says that it cannot tell.
+- **The rest of a thread's rules**: the limit of eight, the queue, what happens when the project is deleted, and the
+  state in the memory (section 4).
+
+## 11. Limits
 
 - A question that was asked before the server restarted, and answered after it, leaves no row.
 - In the modes that ask before an agent is started, a project's agent asks for each thread too. Whether a project
   should start its threads unasked is not decided.
 - A link to a thread from another chat opens the project's chat, and not the thread.
 - The width of the thread beside its chat cannot be dragged.
+- A routine runs on the machine that keeps the project, while BuildDog runs there. Nothing wakes a sleeping computer.

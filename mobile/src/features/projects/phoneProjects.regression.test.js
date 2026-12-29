@@ -13,6 +13,7 @@ const {
   projectLine,
   projectNeedsYou,
   projectOfChat,
+  projectRoutineLine,
   projectSpoken,
 } = require(path.join(build, "features/projects/phoneProjects.js"));
 const { projectsFromSaved, projectsToSave } = require(path.join(build, "features/projects/savedProjectsLogic.js"));
@@ -112,4 +113,11 @@ test("saved projects come back as an old reading, and a file that is not one hol
   assert.equal(projectLine(back), "Was working");
   for (const text of ["", "{", "[]", JSON.stringify({ version: 99, projects: [project()] }), JSON.stringify({ version: 1, projects: [{ id: 1 }] })])
     assert.deepEqual(projectsFromSaved(text), []);
+});
+
+test("a project's routine that is due says that it waits for the chat", () => {
+  const routine = { schedule: { cron: "0 8 * * 1", timezone: "UTC" }, pausedAt: null, lastRun: null, waiting: true };
+  assert.equal(projectRoutineLine(routine, "in 3h"), "Starts when the chat is free");
+  assert.match(projectRoutineLine({ ...routine, pausedAt: 1 }, null), /^Paused/);
+  assert.match(projectRoutineLine({ ...routine, waiting: undefined }, "in 3h"), /next in 3h$/);
 });

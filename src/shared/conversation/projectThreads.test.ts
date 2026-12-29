@@ -105,7 +105,11 @@ test('a project says what its chats made, newest first, and counts what goes on'
     { id: 'review', label: '1 to review', providerId: 'codex' },
     { id: 'artifacts', label: '2 artifacts' },
   ])
-  expect(projectCountsOf(projectNow({ agentId: 'main', threads: [], savedBy: () => null, personAt: null }))).toEqual([])
+  const quiet = projectNow({ agentId: 'main', threads: [], savedBy: () => null, personAt: null })
+  expect(projectCountsOf(quiet)).toEqual([])
+  // With routines alone there is still a way to the details, and beside other counts they are not said.
+  expect(projectCountsOf(quiet, 2)).toEqual([{ id: 'routines', label: '2 routines' }])
+  expect(projectCountsOf(now, 2)).toEqual(projectCountsOf(now))
 })
 
 test('the person last wrote at their own last message, not at one that BuildDog sent', () => {

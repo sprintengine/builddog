@@ -2,6 +2,8 @@ import { useMemo, type JSX } from 'react'
 
 import { projectCountsOf, type ProjectCount } from '../../../../../shared/conversation/projectThreads'
 import { copy } from '../../../../../shared/copy'
+import { ScheduleGlyph } from '../../AppIcons'
+import { useProjectAround } from '../../projects/projectsModel'
 import { ChatPill, PullRequestGlyph } from '../../ui'
 import type { ChatPillHue } from '../../ui/ChatPill'
 import { useChatCard } from '../../workspace/pane/panel/chatCardStore'
@@ -24,6 +26,7 @@ const HUE: Record<ProjectCount['id'], ChatPillHue> = {
   working: 'agents',
   review: 'pr',
   artifacts: 'tasks',
+  routines: 'scheduled',
 }
 
 /** The counts to draw; none while the card floats, or in a chat that is no project's. */
@@ -31,13 +34,15 @@ export function useProjectCounts(workspaceId: string, agentId: string): readonly
   const now = useProjectThreads(workspaceId, agentId)
   const card = useChatCard(workspaceId)
   const floats = card.agentId === agentId && card.fits && card.shown
-  return useMemo(() => (now && !floats ? projectCountsOf(now) : NONE), [now, floats])
+  const routines = useProjectAround()?.routines?.length ?? 0
+  return useMemo(() => (now && !floats ? projectCountsOf(now, routines) : NONE), [now, floats, routines])
 }
 
 const NONE: readonly ProjectCount[] = []
 
 function CountGlyph({ count }: { count: ProjectCount }): JSX.Element {
   if (count.id === 'review') return <PullRequestGlyph state="open" className="icon-sm" />
+  if (count.id === 'routines') return <ScheduleGlyph className="icon-sm" />
   if (count.id === 'artifacts') return <ArtifactGlyph format="document" className="icon-sm" />
   return (
     <SubagentIcon cli={cliForConversationProvider(count.providerId ?? '') as AgentCli | null} className="icon-sm" />

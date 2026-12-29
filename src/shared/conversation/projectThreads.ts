@@ -140,21 +140,26 @@ export function projectNow(input: {
 
 /** One of the few counts that stand for the whole list where there is no room for it. */
 export type ProjectCount = {
-  id: 'waiting' | 'working' | 'review' | 'artifacts'
+  id: 'waiting' | 'working' | 'review' | 'artifacts' | 'routines'
   label: string
   /** What the first of them runs on, for its logo. */
   providerId?: string
 }
 
-export function projectCountsOf({ groups, artifacts }: Pick<ProjectNow, 'groups' | 'artifacts'>): ProjectCount[] {
+/** Routines are counted only when nothing else is, so that a project with routines alone still has a way to its details. */
+export function projectCountsOf(
+  { groups, artifacts }: Pick<ProjectNow, 'groups' | 'artifacts'>,
+  routines = 0,
+): ProjectCount[] {
   const of = (id: Exclude<ProjectThreadGroup, 'done'>, label: (count: number) => string): ProjectCount[] => {
     const [first] = groups[id]
     return first ? [{ id, label: label(groups[id].length), providerId: first.providerId }] : []
   }
-  return [
+  const counts: ProjectCount[] = [
     ...of('waiting', words.counts.questions),
     ...of('working', words.counts.working),
     ...of('review', words.counts.review),
     ...(artifacts.length ? [{ id: 'artifacts' as const, label: words.counts.artifacts(artifacts.length) }] : []),
   ]
+  return counts.length || !routines ? counts : [{ id: 'routines', label: words.counts.routines(routines) }]
 }

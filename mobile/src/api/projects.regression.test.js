@@ -44,10 +44,16 @@ test("projects are read, made, changed and deleted on the server that keeps them
   assert.deepEqual((await api.create(choices)).data, project);
   await api.update("p1", { name: "Till" });
   await api.delete("p1");
-  const [, made, changed, deleted] = desktop.requests;
+  await api.pauseRoutine("p1", "r1", true);
+  await api.deleteRoutine("p1", "r1");
+  const [, made, changed, deleted, paused, dropped] = desktop.requests;
   assert.deepEqual({ ...made.params, commandId: "" }, { ...choices, commandId: "" });
   assert.deepEqual({ ...changed.params, commandId: "" }, { id: "p1", name: "Till", commandId: "" });
   assert.equal(deleted.method, "projects.delete");
+  assert.equal(paused.method, "projects.routine.pause");
+  assert.deepEqual({ ...paused.params, commandId: "" }, { id: "p1", routineId: "r1", paused: true, commandId: "" });
+  assert.equal(dropped.method, "projects.routine.delete");
+  assert.deepEqual({ ...dropped.params, commandId: "" }, { id: "p1", routineId: "r1", commandId: "" });
 });
 
 test("a refusal comes back in the server's words", async () => {

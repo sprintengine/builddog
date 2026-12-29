@@ -31,6 +31,13 @@ const PROJECT: StudioProject = {
 function domain() {
   const listeners = new Set<(all: StudioProjects) => void>()
   const made: string[] = []
+  const routines: unknown[][] = []
+  const routineAsked = (asked: unknown[]) => {
+    routines.push(asked)
+    return asked[1] === 'r-1'
+      ? ({ ok: true, result: undefined } as never)
+      : { ok: false as const, error: { code: 'not_found' as const, message: 'No such routine.' } }
+  }
   const projects: StudioProjectsDomain = {
     list: () => ({ projects: [PROJECT] }),
     onChanged(listener) {
@@ -47,8 +54,12 @@ function domain() {
       id === PROJECT.id
         ? start({ projectId: id, name: PROJECT.name, folder: '/Users/dev/acme' })
         : { ok: false, code: 'conflict', message: 'It has a chat.' },
+    routines: {
+      pauseRoutine: async (id, routineId, paused) => routineAsked([id, routineId, paused]),
+      deleteRoutine: async (id, routineId) => routineAsked([id, routineId]),
+    },
   }
-  return { projects, made, tell: (all: StudioProjects) => listeners.forEach((listener) => listener(all)) }
+  return { projects, made, routines, tell: (all: StudioProjects) => listeners.forEach((listener) => listener(all)) }
 }
 
 async function clientOf(started: Awaited<ReturnType<typeof startTestServer>>, token: string) {
@@ -132,4 +143,22 @@ test("a project's chat is made in the project's folder, and a second one is refu
   assert.deepEqual([asked.folder, asked.newChat, asked.projectId], ['/Users/dev/acme', true, undefined])
   const second = await owner.request('conversation.create', { projectId: 'p-2', prompt: 'Hi', commandId: 'c-2' })
   assert.deepEqual(second.ok ? null : [second.error?.code, second.error?.message], ['conflict', 'It has a chat.'])
+})
+
+test('a routine is paused and deleted once for each command, and one that is gone is said to be', async () => {
+  const { projects, routines } = domain()
+  const started = await startTestServer({ projects })
+  cleanups.push(() => started.dispose())
+  const owner = await clientOf(started, OWNER_TOKEN)
+  const pause = { id: 'p-1', routineId: 'r-1', paused: true, commandId: 'c-1' }
+  assert.equal((await owner.request('projects.routine.pause', pause)).ok, true)
+  assert.equal((await owner.request('projects.routine.pause', pause)).ok, true)
+  assert.equal((await owner.request('projects.routine.delete', { ...pause, commandId: 'c-2' })).ok, true)
+  const gone = await owner.request('projects.routine.delete', { id: 'p-1', routineId: 'r-9', commandId: 'c-3' })
+  assert.deepEqual(gone.ok ? null : [gone.error?.code, gone.error?.message], ['not_found', 'No such routine.'])
+  assert.deepEqual(routines, [
+    ['p-1', 'r-1', true],
+    ['p-1', 'r-1'],
+    ['p-1', 'r-9'],
+  ])
 })

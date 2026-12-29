@@ -32,9 +32,10 @@ import { ChatPanelSubagents } from './ChatPanelSubagents'
 import { dismissChatCard } from './chatCardStore'
 import { PanelMachine } from './PanelMachine'
 import { PanelGroup } from './PanelRow'
+import { ProjectRoutines } from './ProjectRoutines'
 
 // A project's own card: what it is, its threads by what the person has to do
-// about them, and what they made. It is read from the project's chat view
+// about them, what it does at set times, and what they made. It is read from the project's chat view
 // (projectThreads.ts), so it is the same for a project on any machine. The
 // rows under it, which every chat's card has, are ChatPanel's.
 
@@ -128,6 +129,7 @@ export function ProjectDetails({
         )}
         {inside.length > 0 ? <ChatPanelSubagents family={{ ...family, children: inside, hasMore: false }} /> : null}
       </div>
+      {project ? <ProjectRoutines project={project} /> : null}
       <ProjectArtifacts artifacts={now.artifacts} open={opens.artifact} />
     </>
   )

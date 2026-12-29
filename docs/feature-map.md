@@ -64,24 +64,31 @@ nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/se
 **A project's agent and its threads** (the agent of a project's one chat, and the sub-agents that do its work). On the
 server: what each is told, and the memory that goes back to the agent, in `src/server/projects/project-agent.ts`; its
 notes in `src/server/projects/project-notes.ts`; `project.note`, `project.status` and `project.search` in
-`src/server/projects/project-tools.ts`; a thread's first message, written and read, in `src/shared/project-thread.ts`;
+`src/server/projects/project-tools.ts`; its routines in `src/server/projects/project-routines.ts`, on the dog bots'
+`src/server/residents/routine-book.ts`, and how one reaches the chat in `src/server/core/studio-project-routines.ts`; a
+thread's first message, written and read, in `src/shared/project-thread.ts`;
 the limit of eight and the queue in `src/main/automation/subagent-tools.ts`, `src/main/subagent-start.ts` and
 `src/main/subagent-lifecycle.ts`; what the person answered a thread, kept in the project's chat as `subagent_answered`,
 in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for the window and the phone, are in
 `src/shared/conversation/projectThreads.ts`. In the window: the details card is
-`src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx`, the counts above the composer
+`src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx` with
+`src/renderer/src/components/workspace/pane/panel/ProjectRoutines.tsx`, a routine that came due
+`src/renderer/src/components/panels/agentChat/projectRoutineRow.tsx`, the counts above the composer
 `src/renderer/src/components/panels/agentChat/projectCounts.tsx`, a thread's task as the project gave it
 `src/renderer/src/components/panels/agentChat/projectThreadTaskRow.tsx`, its state, tasks, changes and branch
 `src/renderer/src/components/panels/agentChat/subagentWork.tsx`, its question
 `src/renderer/src/components/panels/agentChat/subagentRequests.tsx` and the answer that stays
 `src/renderer/src/components/panels/agentChat/subagentAnswerRow.tsx`. On the phone, in
 `mobile/src/features/conversations/`: `ProjectSheet.tsx`, `ThreadQuestions.tsx`, `ProjectTaskRow.tsx` and
-`useProjectNow.ts`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
+`useProjectNow.ts`, and the routines in `mobile/src/features/projects/ProjectRoutines.tsx`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
 to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/projects/project-agent.test.ts`,
-`src/server/projects/project-notes.test.ts`, `src/main/subagent-answers.test.ts`,
+`src/server/projects/project-notes.test.ts`, `src/server/projects/project-routines.test.ts`,
+`src/server/core/studio-project-routines.test.ts`, `src/main/subagent-answers.test.ts`,
 `src/shared/conversation/projectThreads.test.ts`, `packages/conversation-timeline/test/subagentAnswer.test.ts`,
 `src/renderer/src/components/workspace/pane/panel/ProjectDetails.test.tsx`,
-`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`.
+`src/renderer/src/components/panels/agentChat/projectRoutineRow.test.tsx`,
+`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`,
+`mobile/src/features/projects/phoneProjects.regression.test.js`.
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
 the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
@@ -1527,7 +1534,8 @@ works out where in `residentHomeOf` (`src/renderer/src/studio/residents.ts`), an
 (`mobile/src/features/residents/residentLines.ts`), whose `NewResidentScreen.tsx` makes the same check first.
 What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
-`residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
+`residents-follow.ts` (how each one is doing, read from the container's server), `routine-book.ts` (running routines on
+time, for a project's too), `routine-schedule.ts` (which schedules
 are taken, and the timer), `routine-tools.ts` (the agents' `routine.*` tools) and `key-tools.ts` (the keys for web
 APIs that they are given: `key.*`, sealed on the desktop, which makes the requests) and `chat-tools.ts` (the tools by
 which they work with the person's other chats on every machine, their limits, and the person's yes to a chat with full

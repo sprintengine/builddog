@@ -11,6 +11,7 @@ import {
 } from "../../../packages/conversation-protocol/src/public";
 import type { ConversationQuestion } from "../../../packages/conversation-timeline/src/protocol";
 import { writeProjectThreadTask } from "../../../src/shared/project-thread";
+import { residentRoutineMessage } from "../../../src/shared/residents";
 import { quoteToken } from "../../../src/shared/chat-quotes";
 import { holdsEveryWord } from "../../../src/shared/text-search";
 import { ARTIFACTS_CHAT, ARTIFACTS_SUBAGENT, fakeArtifactsApi, VERIFY_ENVIRONMENT } from "./fakeArtifacts";
@@ -1121,6 +1122,20 @@ function mockupTurns(): ConversationEvent[] {
       },
       day,
     ),
+    // The project that this chat is of has routines, and one came due.
+    event(
+      "user_message",
+      {
+        turnId: "mockup-routine",
+        text: residentRoutineMessage("Check the open pull requests", "Look at each open pull request. Start a thread for the ones that need work."),
+        origin: { kind: "studio", reason: "routine" },
+      },
+      12 * 60 * minutes + 2 * minutes,
+      owner,
+    ),
+    event("turn_started", { turnId: "mockup-routine" }, 12 * 60 * minutes + 2 * minutes, owner),
+    event("content_delta", { turnId: "mockup-routine", text: "Two are open, and both wait for a review." }, 12 * 60 * minutes + minutes, owner),
+    event("turn_completed", { turnId: "mockup-routine", durationMs: 60_000 }, 12 * 60 * minutes, owner),
   ];
 }
 
