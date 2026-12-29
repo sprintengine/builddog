@@ -11,6 +11,7 @@ import {
   type ProjectThreadGroup,
 } from "../../../../src/shared/conversation/projectThreads";
 import { copy } from "../../../../src/shared/copy";
+import { folderNamesApart } from "../../../../src/shared/paths";
 import { BottomSheet } from "../../components/BottomSheet";
 import { ArtifactGlyph, ChevronIcon, CliLogo, iconSize, PullRequestStateGlyph } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -18,7 +19,6 @@ import { hitTargetMin, space, typography, type Theme } from "../../theme/tokens"
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import type { PhoneProject } from "../projects/phoneProjects";
 import { ProjectRoutineRows, ProjectRoutineSheets } from "../projects/ProjectRoutines";
-import { folderName } from "./folderPickLogic";
 import { cliForChatProvider } from "./launchLogic";
 import type { PhonePillPullRequest } from "./chatPillsLogic";
 
@@ -77,7 +77,7 @@ export function ProjectSheet({
       <BottomSheet visible={visible} onClose={onClose} onDismiss={handoff.onDismiss} title={project.name}>
         {project.repositories.length ? (
           <Text numberOfLines={2} style={[styles.line, styles.repositories]}>
-            {project.repositories.map(folderName).join(", ")}
+            {folderNamesApart(project.repositories).join(", ")}
           </Text>
         ) : null}
         {now.threads.length === 0 ? <Text style={styles.line}>{words.none}</Text> : null}

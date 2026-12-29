@@ -40,7 +40,8 @@ A thread is started with `subagent.start`, as any sub-agent is. For a project's 
   also when the project's own chat runs in another folder, because the first may have been changed since.
   Where there is nothing to make one from (a folder without git, or a repository without a commit), the thread works in
   the folder itself. When a worktree could not be made for any other reason, the thread does not start, and the agent is
-  told why: the person's own folder is not a fallback for a full disk.
+  told why: the person's own folder is not a fallback for a full disk. Two folders of one name are shown to the person
+  with as much of their paths as tells them apart (`shop/api`, `admin/api`).
 - **The person's own words.** BuildDog, and not the agent, puts the messages that led to the thread in its first
   message, with the repository and what it builds on (`src/shared/project-thread.ts`). A summary by the agent
   would lose what the person cared about. A client takes that message apart again and draws the words as theirs. What
@@ -81,19 +82,20 @@ When a routine is due, BuildDog sends its words to the project's chat, as a mess
 The agent is told to start a thread for anything that is more than a quick look. Such a thread has no "you said this",
 because the person did not.
 
-| What happens                                      | What the routine does                                           |
-| ------------------------------------------------- | --------------------------------------------------------------- |
-| The computer sleeps, or BuildDog is closed        | It runs once when it is back, however many times passed         |
-| The agent is in a turn, or asks something         | It waits until the chat is free, and the card says so           |
-| Something the person wrote waits in the chat      | It waits, so that the person is first                           |
-| The plan's usage limit is reached                 | It waits until the limit resets                                 |
-| It comes due again while it waits                 | It still runs once                                              |
-| Two are due at once                               | One after the other                                             |
-| The clocks change                                 | It keeps its time on the clock, in the time zone it was made in |
-| That time does not exist on the day of the change | It runs just after the gap                                      |
-| That time comes twice                             | It runs once, unless it runs every few minutes                  |
-| It was paused when it was due                     | Nothing, and nothing is made up when it is resumed              |
-| The project's chat was deleted                    | The run fails, and the card says why                            |
+| What happens                                        | What the routine does                                           |
+| --------------------------------------------------- | --------------------------------------------------------------- |
+| The computer sleeps, or BuildDog is closed          | It runs once when it is back, however many times passed         |
+| The agent is in a turn, or asks something           | It waits until the chat is free, and the card says so           |
+| Something the person wrote waits in the chat        | It waits, so that the person is first                           |
+| The plan's usage limit is reached                   | It waits until the limit resets                                 |
+| It comes due again while it waits                   | It still runs once                                              |
+| Two are due at once                                 | One after the other                                             |
+| The clocks change                                   | It keeps its time on the clock, in the time zone it was made in |
+| That time does not exist on the day of the change   | It runs just after the gap                                      |
+| That time comes twice                               | It runs once, unless it runs every few minutes                  |
+| It is paused, or moved to another time, as it waits | The time that was due is gone, also when it is resumed          |
+| It was paused when it was due                       | Nothing, and nothing is made up when it is resumed              |
+| The project's chat was deleted                      | The run fails, and the card says why                            |
 
 It never goes into a running turn, because the agent would drop what it does for the person. The message carries a
 command id made from the routine and its time, so a restart in the middle of a send cannot run it twice.

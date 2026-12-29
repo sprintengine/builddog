@@ -22,6 +22,29 @@ export function basename(pathValue: string): string {
   return parts.at(-1) ?? pathValue
 }
 
+/**
+ * What a person calls each of some folders that are named side by side: its
+ * last name, with as many of the folders above as it takes to tell two of the
+ * same name apart (`shop/api` and `admin/api`).
+ */
+export function folderNamesApart(folders: readonly string[]): string[] {
+  const parts = folders.map((folder) => folder.split(/[\\/]+/u).filter(Boolean))
+  const tail = (index: number, length: number): string => parts[index]!.slice(-length).join('/')
+  return folders.map((folder, index) => {
+    const deepest = parts[index]!.length
+    const others = folders.flatMap((other, at) => (trimPath(other) === trimPath(folder) ? [] : at))
+    for (let length = 1; length < deepest; length += 1)
+      if (!others.some((at) => tail(at, length) === tail(index, length))) return tail(index, length)
+    return deepest === 0 ? folder : tail(index, deepest)
+  })
+}
+
+/** The same for one folder, as it is called among `all` of them. */
+export function folderNameAmong(all: readonly string[], folder: string): string {
+  const names = folderNamesApart(all)
+  return names[all.indexOf(folder)] ?? basename(folder)
+}
+
 export function parentPath(pathValue: string): string {
   const trimmed = trimPath(pathValue)
   const index = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))

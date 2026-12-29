@@ -189,7 +189,7 @@ test('a project’s routines say when they run, and are paused and deleted there
   const there = { route: 'direct:mac-mini', name: 'mac-mini' }
   expect(projectsApi.pauseRoutine).toHaveBeenCalledWith(there, 'p1', 'prs', true)
 
-  project = { ...kept, routines: [{ ...routine, pausedAt: 5 }] }
+  project = { ...kept, routines: [{ ...routine, pausedAt: 5, lastRun: { at: 1, ok: false, message: 'No agent' } }] }
   draw()
   expect(place.querySelector('[data-project-routine="prs"]')!.textContent).toContain('Paused')
   openMenu()
@@ -202,6 +202,12 @@ test('a project’s routines say when they run, and are paused and deleted there
   expect(projectsApi.removeRoutine).not.toHaveBeenCalled()
   await choose('Delete')
   expect(projectsApi.removeRoutine).toHaveBeenCalledWith(there, 'p1', 'prs')
+})
+
+test('two repositories with one folder name are told apart', () => {
+  project = { ...kept, repositories: ['/Users/dev/shop/api', '/Users/dev/admin/api', '/Users/dev/site'] }
+  draw()
+  expect(place.textContent).toContain('shop/api, admin/api, site')
 })
 
 test('a routine that waits says so, and one on a machine that is away offers nothing to do', () => {

@@ -29,7 +29,7 @@ test('a new project names itself, its look and its folders, each checked, and no
     parseStudioMethodParams('projects.create', {
       ...choices,
       name: ' Billing ',
-      repositories: ['/Users/dev/acme', ' /Users/dev/acme '],
+      repositories: ['/Users/dev/acme', ' /Users/dev/acme ', '/Users/dev/acme/'],
       slug: '../../etc',
       chatId: 'ws-9',
       commandId: 'c-1',

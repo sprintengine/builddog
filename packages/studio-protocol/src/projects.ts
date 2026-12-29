@@ -129,6 +129,9 @@ const repositories = (value: unknown): value is string[] =>
   value.length <= STUDIO_PROJECT_REPOSITORIES_MAX &&
   value.every((path) => isStudioPath(path) && path.trim().length > 0)
 
+/** A folder is one folder, whether or not a person typed a slash after it. A root keeps its own. */
+const folderPath = (path: string): string => path.trim().replace(/([^/\\:])[/\\]+$/u, '$1')
+
 const CHOICES = [
   ['name', name, `"name" is a name of 1 to ${STUDIO_PROJECT_NAME_MAX_CHARS} characters.`],
   ['glyph', glyph, '"glyph" names a glyph by its id.'],
@@ -147,7 +150,7 @@ function readChoices(value: Record<string, unknown>, whole: boolean) {
   if (value.glyph !== undefined) choices.glyph = value.glyph as string
   if (value.hue !== undefined) choices.hue = value.hue as number
   if (value.repositories !== undefined)
-    choices.repositories = [...new Set((value.repositories as string[]).map((path) => path.trim()))]
+    choices.repositories = [...new Set((value.repositories as string[]).map(folderPath))]
   return studioParams(choices)
 }
 

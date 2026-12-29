@@ -1,12 +1,14 @@
+import { useContext } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { copy } from "../../../../src/shared/copy";
+import { folderNameAmong } from "../../../../src/shared/paths";
 import type { ProjectThreadTask } from "../../../../src/shared/project-thread";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import type { StepDetailSource } from "./conversationParts";
-import { folderName } from "./folderPickLogic";
+import { ChatsContext } from "./ChatsContext";
 import { QuotedWords } from "./QuoteViews";
 import { SentWordsFold } from "./SentWordsFold";
 
@@ -33,6 +35,10 @@ export function ProjectTaskRow({
   onLinkBlocked: () => void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const { repository } = task;
+  const projects = useContext(ChatsContext)?.projects ?? [];
+  // Two of a project's folders may have one name, and only the project says so.
+  const beside = projects.find((each) => repository !== null && each.repositories.includes(repository))?.repositories ?? [];
   const document = (body: string, key?: string) => (
     <MarkdownDocument key={key} body={body} variant="chat" onLinkBlocked={onLinkBlocked} files={source.files} message={message} />
   );
@@ -53,7 +59,7 @@ export function ProjectTaskRow({
       <View style={styles.task}>
         <Text style={styles.project}>{task.project}</Text>
         {document(task.task)}
-        {task.repository ? <Text style={styles.meta}>{words.worksIn(folderName(task.repository))}</Text> : null}
+        {repository ? <Text style={styles.meta}>{words.worksIn(folderNameAmong(beside, repository))}</Text> : null}
         {task.buildsOn.length > 0 ? (
           <View>
             <Text style={styles.meta}>{words.buildsOn}</Text>

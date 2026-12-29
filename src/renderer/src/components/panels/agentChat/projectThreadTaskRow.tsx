@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 
 import { copy } from '../../../../../shared/copy'
+import { folderNameAmong } from '../../../../../shared/paths'
 import { readProjectThreadTask, type ProjectThreadTask } from '../../../../../shared/project-thread'
 import { useProjectAround } from '../../projects/projectsModel'
 import { ProjectTile } from '../../projects/ProjectTile'
@@ -20,8 +21,6 @@ const words = copy.projects.thread
 export function projectThreadTaskOf(entry: Extract<TranscriptEntry, { kind: 'user' }>): ProjectThreadTask | null {
   return readProjectThreadTask(entry.text)
 }
-
-const lastPart = (folder: string): string => folder.split(/[/\\]/u).filter(Boolean).at(-1) ?? folder
 
 export function ProjectThreadTaskRow({ id, task }: { id: string; task: ProjectThreadTask }): JSX.Element {
   const project = useProjectAround()
@@ -57,7 +56,7 @@ export function ProjectThreadTaskRow({ id, task }: { id: string; task: ProjectTh
         {body(task.task, task.asked.length)}
         {task.repository ? (
           <p className="truncate text-micro text-[color:var(--text-subtle)]" title={task.repository}>
-            {words.worksIn(lastPart(task.repository))}
+            {words.worksIn(folderNameAmong(project?.repositories ?? [], task.repository))}
           </p>
         ) : null}
         {task.buildsOn.length > 0 ? (

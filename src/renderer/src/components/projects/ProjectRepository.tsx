@@ -4,7 +4,7 @@ import { environmentStatus } from '../../../../../packages/client-runtime/src/en
 import { STUDIO_PROJECT_REPOSITORIES_MAX } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { environmentRouteOf, orderEnvironmentsForPicking } from '../../../../shared/environments'
-import { basename } from '../../../../shared/paths'
+import { folderNameAmong } from '../../../../shared/paths'
 import { useListedMachines } from '../../hooks/useEnvironments'
 import { browseEnvironment, listEnvironmentFolders, type EnvironmentBrowse } from '../../studio/environmentDiscovery'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
@@ -123,7 +123,7 @@ export function ProjectRepository({
             {rows.length > 1 ? (
               <CloseIconButton
                 size="xs"
-                aria-label={folder ? words.removeRepository(basename(folder)) : words.cancel}
+                aria-label={folder ? words.removeRepository(folderNameAmong(folders, folder)) : words.cancel}
                 onClick={() => (folder ? onFolders(folders.filter((each) => each !== folder)) : setAddingOn(null))}
               />
             ) : null}

@@ -7,6 +7,7 @@ import {
   projectThreadLine,
   type ProjectThreadGroup,
 } from '../../../../../../shared/conversation/projectThreads'
+import { folderNamesApart } from '../../../../../../shared/paths'
 import { cliForConversationProvider } from '../../../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../../../shared/workspace'
 import { ArtifactBody } from '../../../panels/agentChat/artifacts/ArtifactBody'
@@ -44,8 +45,6 @@ const words = copy.projects.threads
 const HEAD_TILE = 52
 /** How many artifacts are drawn before the rest are asked for. */
 const ARTIFACTS_SHOWN = 4
-
-const folderName = (folder: string): string => folder.split(/[/\\]/u).filter(Boolean).at(-1) ?? folder
 
 type Opens = {
   thread: (thread: Pick<ConversationSubagent, 'agentId' | 'title'>) => void
@@ -112,7 +111,7 @@ export function ProjectDetails({
             className="mt-0.5 line-clamp-2 max-w-full text-meta text-[color:var(--text-muted)]"
             title={project.repositories.join('\n')}
           >
-            {project.repositories.map(folderName).join(', ')}
+            {folderNamesApart(project.repositories).join(', ')}
           </p>
         ) : null}
         {machine ? (
