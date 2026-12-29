@@ -48,6 +48,13 @@ test('a chat may name every chat on every machine, those that its agent can read
   })
 })
 
+test('a chat with no project says so, and not the name of the folder that the app made for it', () => {
+  const root = '/Users/dev/.builddog/chats'
+  const projectless = row('plan', { projectFolder: root, workspaceRoot: `${root}/2026-10-10-plan-3f9a2c1d` })
+  expect(chatReferenceRows([projectless], WINDOW_STUDIO_ROUTE)[0]?.detail).toBe('No folder')
+  expect(chatReferenceRows([row('mine')], WINDOW_STUDIO_ROUTE)[0]?.detail).toBe('app')
+})
+
 test("a chat's project lists its pull requests, the agent's own first and none of another project", () => {
   const listed = projectPullRequestRows(rows, WINDOW_STUDIO_ROUTE, { chatId: 'mine', agentId: 'a' })
   expect(listed.map((entry) => entry.label)).toEqual(['#3 Change 3', '#8 Change 8', '#5 Change 5'])

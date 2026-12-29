@@ -11,6 +11,7 @@ import { STUDIO_WORKSPACES_CAPABILITY } from '../../../../../../packages/studio-
 import { askEnvironment, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { basename } from '../../../../../shared/paths'
+import { PROJECTLESS_CHATS_LABEL, projectlessScopeOf } from '../../../../../shared/projectless-chats'
 import { sameRepository } from '../../../../../shared/repository-identity'
 import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentChatsNow } from '../../workspace/otherMachines/environmentChatsNow'
@@ -46,7 +47,11 @@ export function chatReferenceRows(rows: readonly RemoteConversation[], route: st
       row.environmentId &&
       chatReferenceMarkdown(row.title, { environmentId: row.environmentId, chatId: row.workspaceId } as ChatAddress)
     if (!markdown) return []
-    const detail = row.route === route ? row.projectFolder && basename(row.projectFolder) : row.machineName
+    // A chat with no project works in a folder of the app's own, whose name says nothing to a person.
+    const project = projectlessScopeOf(row.workspaceRoot)
+      ? PROJECTLESS_CHATS_LABEL
+      : row.projectFolder && basename(row.projectFolder)
+    const detail = row.route === route ? project : row.machineName
     const cli = row.agents[0]?.cli
     const mark = { kind: 'chat' as const, ...(cli ? { cli } : {}) }
     return [{ key: row.key, mark, label: row.title, ...(detail ? { detail } : {}), markdown }]
