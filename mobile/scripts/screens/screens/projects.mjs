@@ -35,6 +35,19 @@ export default [
     shows: 'Another folder',
   },
   {
+    name: 'project-maker-repositories',
+    group,
+    path: '/project-maker',
+    opens: 'Surprise me',
+    run: async (phone) => {
+      await phone.tap('Repository')
+      await phone.scrollTo('bottom')
+      await phone.tap('More than one repository')
+      await phone.tap(/^multicode/)
+    },
+    shows: 'More than one repository',
+  },
+  {
     name: 'project-made',
     group,
     path: '/project-maker',
