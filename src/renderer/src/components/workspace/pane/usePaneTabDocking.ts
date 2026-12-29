@@ -87,11 +87,13 @@ setEditorGroupPlacer((model, json, select) =>
 )
 
 /** The tab or the strip that a change to the layout put in front; null for any other change. */
-function nodeBroughtForward(action: Action): string | null {
-  const data = action.data as { tabNode?: string; tabsetNode?: string; json?: { id?: string }; select?: boolean }
+function nodeBroughtForward(model: Model, action: Action): string | null {
+  const data = action.data as { tabNode?: string; tabsetNode?: string; select?: boolean }
   if (action.type === Actions.SELECT_TAB) return data.tabNode ?? null
   if (action.type === Actions.SET_ACTIVE_TABSET) return data.tabsetNode ?? null
-  if (action.type === Actions.ADD_TAB && data.select !== false) return data.json?.id ?? null
+  // The strip that a tab was added to is the active one. The action does not name the tab: most are added
+  // without an id, an open file's among them, and the layout gives them one.
+  if (action.type === Actions.ADD_TAB && data.select !== false) return model.getActiveTabset()?.getId() ?? null
   return null
 }
 
@@ -146,7 +148,7 @@ export function usePaneTabDocking(
   return useCallback(
     (changed: Model, action: Action) => {
       notifyPaneSlotsMoved(workspaceId)
-      const cameForward = nodeBroughtForward(action)
+      const cameForward = nodeBroughtForward(changed, action)
       if (cameForward) followSelectedNode(workspaceId, changed, cameForward)
       if (action.type !== Actions.MOVE_NODE) return
       // A "+" brought it to its strip for this once. Only a drag teaches, or

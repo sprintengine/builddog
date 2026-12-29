@@ -1,19 +1,24 @@
 // @vitest-environment jsdom
 import { act, useLayoutEffect, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { Actions, Model, TabNode, TabSetNode, type IJsonModel } from 'flexlayout-react'
+import { Actions, DockLocation, Model, TabNode, TabSetNode, type IJsonModel } from 'flexlayout-react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { WorkspacePaneState } from '../../../../../shared/workspace'
 import { chatViewOfWorkspace } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import { registerModel, unregisterModel } from '../../../utils/modelRegistry'
+import {
+  focusOrAddFileTab,
+  focusOrAddGitConflictTab,
+  registerModel,
+  unregisterModel,
+} from '../../../utils/modelRegistry'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 import { usePublishWindowProjects, type WindowProject } from '../../projects/projectsModel'
 import { BandPanelToggle } from '../BandPanelToggle'
 import { openSubagentList } from '../../panels/agentChat/subagentViewStack'
-import { paneTabIdOfNode, paneTabNodes } from './paneDock'
+import { paneTabIdOfNode, paneTabNodes, tabsets } from './paneDock'
 import { partializeWorkspacePaneState } from '../../../store/slices/workspacePaneSlice'
 import { isSideStrip, readProjectSide, resetProjectSides } from './projectSide'
 import { usePaneTabDocking } from './usePaneTabDocking'
@@ -185,6 +190,43 @@ test('what comes forward in a hidden side shows it, and what opens behind does n
   act(() => openSubagentList(WS))
   expect(state).toBeNull()
   expect(front()).toBe('Work')
+})
+
+/** The names of the tabs in front in the strips of the right side. */
+const fronts = () =>
+  tabsets(model)
+    .filter((strip) => isSideStrip(model, strip))
+    .map((strip) => (strip.getSelectedNode() as TabNode).getName())
+
+test.each([1400, 700])('a file opened in front in a hidden side of a %i pixel window shows it at once', (at) => {
+  width = at
+  draw()
+  if (at === 1400) press()
+  expect(state).toBe('hidden')
+  // Its tab is added without an id, as every tab may be.
+  act(() => void focusOrAddFileTab(WS, '/repo/behind.ts', 'behind.ts', { select: false }))
+  expect(state).toBe('hidden')
+  act(() => void focusOrAddFileTab(WS, '/repo/a.ts', 'a.ts'))
+  expect(state).toBe(at === 1400 ? null : 'over')
+  expect(fronts()).toContain('a.ts')
+})
+
+test('the first file, a git conflict and any other tab added in front show a hidden side', () => {
+  draw()
+  press()
+  act(() => void focusOrAddFileTab(WS, '/repo/a.ts', 'a.ts'))
+  expect(state).toBeNull()
+  expect(fronts()).toContain('a.ts')
+  press()
+  act(() => void focusOrAddGitConflictTab(WS, '/repo', 'b.ts', 'b.ts'))
+  expect(state).toBeNull()
+  press()
+  const strip = [...paneTabNodes(model).values()][0]!.getParent()!.getId()
+  const json = { type: 'tab', name: 'c', component: 'x' }
+  act(() => void model.doAction(Actions.addTab(json, strip, DockLocation.CENTER, -1, false)))
+  expect(state).toBe('hidden')
+  act(() => void model.doAction(Actions.addTab(json, strip, DockLocation.CENTER, -1, true)))
+  expect(state).toBeNull()
 })
 
 test('a narrow window opens on the chat, and the side takes its place only when it is asked for', () => {
