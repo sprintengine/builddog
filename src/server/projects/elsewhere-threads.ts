@@ -1084,16 +1084,22 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
   async function leave(
     { environmentId, chatId, agentId }: { environmentId: string; chatId: string; agentId: string },
     how: 'stop' | 'delete' = 'delete',
+    /** Whether to go on: a machine that comes back later must not lose a chat that the person was told stays. */
+    wanted: () => boolean = () => true,
   ): Promise<void> {
     const machine = await machines?.connect(environmentId, true)
-    if (!machine?.ok) return
+    if (!machine?.ok || !wanted()) return
     const { client } = machine
     const key = { workspaceId: chatId, agentId }
     await client.request('conversation.interrupt', { key, commandId: randomUUID() }).catch(() => undefined)
+    if (!wanted()) return
     await client.request('conversation.stop', { key, commandId: randomUUID() }).catch(() => undefined)
-    if (how === 'stop') return
+    if (how === 'stop' || !wanted()) return
     // Only a settled chat is deleted.
-    await client.request('conversation.settle', { workspaceId: chatId, commandId: randomUUID(), settled: true })
+    const settle = (settled: boolean) =>
+      client.request('conversation.settle', { workspaceId: chatId, commandId: randomUUID(), settled })
+    await settle(true)
+    if (!wanted()) return void (await settle(false))
     await client.request('conversation.delete', { workspaceId: chatId, commandId: randomUUID() })
   }
 
@@ -1219,12 +1225,13 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     /** The project or its chat is gone: its threads there are stopped and deleted, where their machine is reached. */
     async remove(chatId: string, threads: readonly ElsewhereThread[]): Promise<void> {
       for (const thread of threads) follows.get(keyOf({ workspaceId: chatId, agentId: thread.agentId }))?.stop()
+      let gaveUp = false
       const left = Promise.all(
         threads
           .filter(({ place, gone }) => place.chatId && !gone)
           .map(({ place, agentId }) =>
-            leave({ environmentId: place.environmentId, chatId: place.chatId, agentId }).catch((error: unknown) =>
-              deps.log(`A thread's chat stays on its machine: ${errorMessage(error)}`),
+            leave({ environmentId: place.environmentId, chatId: place.chatId, agentId }, 'delete', () => !gaveUp).catch(
+              (error: unknown) => deps.log(`A thread's chat stays on its machine: ${errorMessage(error)}`),
             ),
           ),
       )
@@ -1233,6 +1240,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
         left,
         new Promise((resolve) => (timer = setTimeout(resolve, waits.leaveMs ?? LEAVE_WITHIN_MS))),
       ])
+      gaveUp = true
       clearTimeout(timer)
       settleSoon()
     },

@@ -513,6 +513,29 @@ test('a project that is deleted takes its chats there, and does not wait for a m
   expect(world.far.chats.size).toBe(1)
 })
 
+test('a chat that was left there because its machine did not answer in time stays when it answers later', async () => {
+  const world = setUp()
+  await world.begin()
+  await world.started()
+  let answer = (_: object) => {}
+  world.far.answers['conversation.stop'] = () => new Promise<object>((resolve) => (answer = resolve))
+  await world.threads.remove(CHAT, world.kept())
+  answer({})
+  await quiet()
+  expect(world.far.calls('conversation.settle')).toHaveLength(0)
+  expect(world.far.chats.size).toBe(1)
+
+  // One that was put away just then is brought back, so that it stands in that machine's list.
+  delete world.far.answers['conversation.stop']
+  world.far.answers['conversation.settle'] = ({ settled }) =>
+    settled ? new Promise<object>((resolve) => (answer = resolve)) : {}
+  await world.threads.remove(CHAT, world.kept())
+  answer({})
+  await quiet()
+  expect(world.far.calls('conversation.settle').map(({ params }) => params.settled)).toEqual([true, false])
+  expect(world.far.chats.size).toBe(1)
+})
+
 test('a thread in a new container is made once, and one that a restart cut short says so', async () => {
   const world = setUp()
   const inContainer = {
