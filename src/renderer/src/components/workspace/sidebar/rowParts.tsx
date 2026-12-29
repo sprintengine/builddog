@@ -205,7 +205,7 @@ export type RowMachine = { ref: MachineRef | null; name: string }
  * The NAME stays in the tooltip and the accessible name, never in the row's
  * own width: `mac-mini.example.ts.net` would take the row.
  */
-function MachineRowGlyph({
+export function MachineRowGlyph({
   machine,
   projectInk,
 }: {

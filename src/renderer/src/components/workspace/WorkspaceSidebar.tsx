@@ -85,6 +85,7 @@ import {
   remoteConversationAsleep,
   remoteHighlightAfter,
   canMarkRemoteConversationUnread,
+  outsideProjects,
   remoteWatchedPullRequest,
   type ChatListEntry,
   remoteChatSeen,
@@ -190,6 +191,8 @@ import { latestFinishOf, useUnseenDone } from './sidebar/useUnseenDone'
 import { pasteIntoOpenChat, typeIntoOpenChat } from '../panels/agentChat/mountedChatViews'
 import { chatRowPassesTyping } from '../panels/agentChat/typeToComposer'
 import { useSidebarResize } from './sidebar/useSidebarResize'
+import { ProjectsSection, SidebarHeading } from '../projects/ProjectsSection'
+import { projectChatIds, type WindowProject } from '../projects/projectsModel'
 import { WorkspaceRow, type RowGitSummaries, type TerminalRecency } from './sidebar/WorkspaceRow'
 
 type WorkspaceDetachPlacement = {
@@ -253,9 +256,10 @@ type WorkspaceSidebarProps = {
    */
   onSnoozedWorkspacesChange?: (ids: ReadonlySet<WorkspaceId>) => void
   /**
-   * Every other machine's chats as this rail draws them, as they change, for
-   * the commands that go from chat to chat (`sidebar/railChats.ts`): no record
-   * here stands for one, so the window's own list of chats leaves them out.
+   * Every other machine's chats as this rail draws them, and its projects'
+   * chats, as they change, for the commands that go from chat to chat
+   * (`sidebar/railChats.ts`): no record here stands for one, so the window's
+   * own list of chats leaves them out.
    */
   onEnvironmentChatsChange?: (chats: readonly RemoteConversation[]) => void
   /** How many of them want the person, as it changes, for the rail's Home badge. */
@@ -273,6 +277,15 @@ type WorkspaceSidebarProps = {
   // folder — the create control. The one way in (owner, 2026-09-04): the split
   // "New…" half and its create menu are gone with the New workspace hub.
   onNewChat: () => void
+  // The projects of every machine this window reaches, listed above the chats.
+  projects?: readonly WindowProject[]
+  // Open a project: its chat, or its empty page before the first message.
+  // Absent, there is no Projects section (a host that opens no page).
+  onOpenProject?: (project: WindowProject) => void
+  onNewProject?: () => void
+  onEditProject?: (project: WindowProject) => void
+  // The project whose own page is open, by its key; its chat being on screen the sidebar sees for itself.
+  openProjectKey?: string | null
   // Open New chat switched to Scheduled agent: the clock beside New chat.
   // Absent, there is no clock (a host with no scheduling).
   onNewScheduledAgent?: () => void
@@ -327,6 +340,7 @@ const SCHEDULED_SHELF_ID = 'ws-scheduled-agents'
 // The Drafts section's fold, beside the Scheduled one's.
 const DRAFTS_SHELF_KEY = '__drafts__'
 const NO_SCHEDULED_AGENTS: ScheduledAgentView[] = []
+const NO_PROJECTS: readonly WindowProject[] = []
 // The Working section's fold (sidebar/workingSection.ts), keyed beside the shelves' in the same state.
 const WORKING_SHELF_KEY = '__working__'
 // The Starred section's fold, at the head of the list, open by default.
@@ -450,6 +464,11 @@ function WorkspaceSidebar({
   onMoveWorkspaceToMainWindow,
   onForgetFolder,
   onNewChat,
+  projects = NO_PROJECTS,
+  onOpenProject,
+  onNewProject,
+  onEditProject,
+  openProjectKey = null,
   onNewScheduledAgent,
   onOpenScheduledAgent,
   openScheduledAgent = null,
@@ -1179,15 +1198,20 @@ function WorkspaceSidebar({
   // A chat made since its Studio's newest browse was asked is drawn before any list names it.
   const localBrowseAskedAt = environmentSources.find((source) => source.route === WINDOW_STUDIO_ROUTE)?.entry
     .browseAskedAt
+  // A project's one chat is behind the project's own row, above, and in no
+  // list of chats, whichever machine keeps it.
+  const projectChats = useMemo(() => projectChatIds(workspaces, projects), [workspaces, projects])
   const localRailWorkspaces = useMemo(
     () =>
       localChatRows(
-        workspaces.filter((workspace) => !isHiddenFromRail(workspace, moduleOverrides)),
+        workspaces.filter(
+          (workspace) => !isHiddenFromRail(workspace, moduleOverrides) && !projectChats.has(workspace.id),
+        ),
         listedRows,
         settledRows,
         localBrowseAskedAt,
       ),
-    [workspaces, moduleOverrides, listedRows, settledRows, localBrowseAskedAt],
+    [workspaces, moduleOverrides, projectChats, listedRows, settledRows, localBrowseAskedAt],
   )
 
   // Holding the number keys' modifier labels the rows they open. Off while the
@@ -1276,18 +1300,32 @@ function WorkspaceSidebar({
   const windowActiveChat = useWorkspaceStore(
     (state) => state.workspaceWindows.find((windowState) => windowState.id === workspaceWindowId)?.activeChat ?? null,
   )
-  const drawnRemote = useMemo(
+  const everyRemote = useMemo(
     () => drawnEnvironmentRows(environmentRows, settledRows, newChatOpen ? null : windowActiveChat, activeWorkspaceId),
     [environmentRows, settledRows, newChatOpen, windowActiveChat, activeWorkspaceId],
   )
+  // Those with a row among the chats. A project's chat has none: what acts on
+  // the chat on screen, and what counts the chats that want the person, reads
+  // `everyRemote`, so that a project's chat is not passed over.
+  const drawnRemote = useMemo(() => outsideProjects(everyRemote), [everyRemote])
   drawnRemoteRef.current = drawnRemote
   useEffect(() => {
-    onEnvironmentChatsChange?.(drawnRemote)
-  }, [drawnRemote, onEnvironmentChatsChange])
+    onEnvironmentChatsChange?.(everyRemote)
+  }, [everyRemote, onEnvironmentChatsChange])
+  // The project a person is in: its own page, or its chat, wherever that runs.
+  const currentProjectKey = useMemo(() => {
+    if (openProjectKey) return openProjectKey
+    if (onScreenWorkspaceId === null) return null
+    const row = everyRemote.find((conversation) => conversation.layerId === onScreenWorkspaceId)
+    const chat = row
+      ? { route: row.route, id: row.workspaceId }
+      : { route: WINDOW_STUDIO_ROUTE, id: onScreenWorkspaceId as string }
+    return projects.find((project) => project.route === chat.route && project.chatId === chat.id)?.key ?? null
+  }, [openProjectKey, onScreenWorkspaceId, everyRemote, projects])
   // Reported by its numbers, so a list that moved without changing them re-renders nothing above.
   const wanting = useMemo(
-    () => chatsWantingYou(railChats([], drawnRemote, now), onScreenWorkspaceId, now),
-    [drawnRemote, onScreenWorkspaceId, now],
+    () => chatsWantingYou(railChats([], everyRemote, now), onScreenWorkspaceId, now),
+    [everyRemote, onScreenWorkspaceId, now],
   )
   const { needsInput, failed, finished } = wanting
   useEffect(() => {
@@ -1476,7 +1514,7 @@ function WorkspaceSidebar({
     // Another environment's chat in front (by its address; no record here
     // stands for it) stamps the chat's visit there, where its read state is
     // kept, when it keeps one.
-    const row = drawnRemote.find((conversation) => conversation.layerId === frontWorkspaceId)
+    const row = everyRemote.find((conversation) => conversation.layerId === frontWorkspaceId)
     if (row || !workspace) {
       if (!row?.lifecycle || !environmentStudioAvailable()) return null
       const layerId = frontWorkspaceId
@@ -1530,7 +1568,7 @@ function WorkspaceSidebar({
   }, [
     frontWorkspaceId,
     workspaces,
-    drawnRemote,
+    everyRemote,
     listedRows,
     conversationsByWorkspaceId,
     markWorkspaceUnread,
@@ -1680,6 +1718,7 @@ function WorkspaceSidebar({
   // menu folds into a glyph on New chat's own row, the way the scheduled
   // clock does, and Settings keeps the default.
   const chatListView = useWorkspaceStore((s) => s.chatListView)
+  const sidebarShows = useWorkspaceStore((s) => s.sidebarShows)
   // What each chat's row draws, worked out once for every place a row can
   // sit, so a row is handed the same lines until the person changes them.
   const chatRowLayout = useWorkspaceStore((s) => s.chatRowLayout)
@@ -2108,7 +2147,7 @@ function WorkspaceSidebar({
     const workspace = workspaceById.get(id)
     if (!workspace) {
       // Another machine's chat held by its address: settled there, as its row's Settle does.
-      const row = drawnRemote.find((conversation) => conversation.layerId === id)
+      const row = everyRemote.find((conversation) => conversation.layerId === id)
       if (row?.lifecycle) settleRemoteConversation(row)
       else if (row)
         showToast({
@@ -2137,7 +2176,7 @@ function WorkspaceSidebar({
       setWorkspaceHighlight(id, { starred: !isStarred(workspace.highlight) })
       return
     }
-    const row = drawnRemote.find((conversation) => conversation.layerId === id)
+    const row = everyRemote.find((conversation) => conversation.layerId === id)
     if (row?.rowMenu) changeRemoteChatMarks(row, row, 'toggle-star')
   })
   // Regenerate title, on one chat or several, from the row menu, the command
@@ -2178,7 +2217,7 @@ function WorkspaceSidebar({
   const regenerateTitleFromCommand = useStableCallback((id: WorkspaceId) => {
     if (id !== activeWorkspaceId) return
     const workspace = workspaceById.get(id)
-    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    const row = workspace ? undefined : everyRemote.find((conversation) => conversation.layerId === id)
     if (workspace && canRegenerateTitleOf(workspace)) regenerateTitles([workspace], [])
     else if (row && canRegenerateRemoteTitle(row)) regenerateTitles([], [row])
     else if (workspace || row)
@@ -2195,7 +2234,7 @@ function WorkspaceSidebar({
   const markUnreadFromCommand = useStableCallback((id: WorkspaceId) => {
     if (id !== activeWorkspaceId) return
     const workspace = workspaceById.get(id)
-    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    const row = workspace ? undefined : everyRemote.find((conversation) => conversation.layerId === id)
     const name = workspace?.name ?? row?.title
     if (name === undefined) return
     const marks = workspace ? canMarkWorkspaceUnread(workspace) : canMarkRemoteUnread(row!)
@@ -2217,7 +2256,7 @@ function WorkspaceSidebar({
     if (id !== activeWorkspaceId) return
     const words = appCopy.workspace.workspaceSidebar
     const workspace = workspaceById.get(id)
-    const row = workspace ? undefined : drawnRemote.find((conversation) => conversation.layerId === id)
+    const row = workspace ? undefined : everyRemote.find((conversation) => conversation.layerId === id)
     const name = workspace?.name ?? row?.title
     if (name === undefined) return
     const refuse = (description: string) =>
@@ -3518,6 +3557,26 @@ function WorkspaceSidebar({
     )
   }
 
+  // Every list of chats, under the projects: this window's setting may leave either out (`sidebarShows`).
+  const renderChats = () => (
+    <>
+      {renderStarredSection()}
+      {/* No "Remote" band (owner, 2026-09-11). The sessions on paired
+            machines used to be listed here, above the projects, under a
+            heading named after the transport — which filed a chat by the
+            computer it happened to run on rather than by the project it is in,
+            and titled each row with its agent's name because a band row was a
+            SESSION. They are rows of their projects now, below, wearing one
+            green machine glyph each. */}
+      {renderWorkingSection()}
+      {chatListView === 'projects'
+        ? activeGroups.map((group) => renderFolderSection(group))
+        : renderChatStream(chatListView)}
+      {renderDraftsSection()}
+      {renderScheduledSection()}
+    </>
+  )
+
   return (
     <aside
       ref={sidebarRef}
@@ -3777,20 +3836,18 @@ function WorkspaceSidebar({
             treeScrollTopRef.current = event.currentTarget.scrollTop
           }}
         >
-          {renderStarredSection()}
-          {/* No "Remote" band (owner, 2026-09-11). The sessions on paired
-            machines used to be listed here, above the projects, under a
-            heading named after the transport — which filed a chat by the
-            computer it happened to run on rather than by the project it is in,
-            and titled each row with its agent's name because a band row was a
-            SESSION. They are rows of their projects now, below, wearing one
-            green machine glyph each. */}
-          {renderWorkingSection()}
-          {chatListView === 'projects'
-            ? activeGroups.map((group) => renderFolderSection(group))
-            : renderChatStream(chatListView)}
-          {renderDraftsSection()}
-          {renderScheduledSection()}
+          {onOpenProject && sidebarShows !== 'chats' ? (
+            <ProjectsSection
+              projects={projects}
+              current={currentProjectKey}
+              now={now}
+              onOpen={onOpenProject}
+              onNew={() => onNewProject?.()}
+              onEdit={(project) => onEditProject?.(project)}
+            />
+          ) : null}
+          {onOpenProject && sidebarShows === 'both' ? <SidebarHeading>{appCopy.projects.chats}</SidebarHeading> : null}
+          {sidebarShows === 'projects' ? null : renderChats()}
         </nav>
       </div>
       {/* The account + Settings cluster that used to pin to this column's foot

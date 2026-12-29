@@ -232,6 +232,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import {
   openSpecOfConversation,
+  outsideProjects,
   type RemoteConversation,
   type RemoteSessionOpenSpec,
   type RemoteWindowPlace,
@@ -406,6 +407,7 @@ import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cli
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { usePaintingOnScreen } from '../residents/paintingOnScreen'
+import { projectChatIds, usePublishWindowProjects, useWindowProjects } from '../projects/projectsModel'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
 import { useCliVersionChecks } from '../settings/useCliVersionChecks'
 import { useManagedPolicy } from '../../studio/managedPolicy'
@@ -1120,7 +1122,18 @@ export default function WorkspaceManager() {
     terminalSessions,
     conversationSessions,
   ).filter((item) => item.group.kind === 'detached' || visibleWorkspaceIdSet.has(item.group.id))
-  const sidebarWorkspaceOrder = useMemo(() => buildSidebarWorkspaceOrder(railWorkspaces), [railWorkspaces])
+  // The projects of every machine this window reaches, for the sidebar and the
+  // pages. A project's one chat is behind its row there, so going from chat to
+  // chat passes it over.
+  const windowProjects = useWindowProjects()
+  usePublishWindowProjects(windowProjects)
+  const railChatWorkspaces = useMemo(() => {
+    const projectChats = projectChatIds(railWorkspaces, windowProjects)
+    return projectChats.size === 0
+      ? railWorkspaces
+      : railWorkspaces.filter((workspace) => !projectChats.has(workspace.id))
+  }, [railWorkspaces, windowProjects])
+  const sidebarWorkspaceOrder = useMemo(() => buildSidebarWorkspaceOrder(railChatWorkspaces), [railChatWorkspaces])
   const accountSurfaces = useAccountSurfaces({
     sessions,
     sessionsOffered: visibleWorkspaces.length > 0,
@@ -3742,7 +3755,9 @@ export default function WorkspaceManager() {
       stopResidents()
     }
   }, [])
-  const railChatsNow = useStableCallback(() => railChats(railWorkspaces, environmentChatsRef.current, Date.now()))
+  const railChatsNow = useStableCallback(() =>
+    railChats(railChatWorkspaces, outsideProjects(environmentChatsRef.current), Date.now()),
+  )
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))

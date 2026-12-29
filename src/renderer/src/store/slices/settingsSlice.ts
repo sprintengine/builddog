@@ -153,6 +153,8 @@ export const SETTINGS_SURFACE_ID = 'settings'
 export const USAGE_SURFACE_ID = 'usage'
 /** The page of the person's long-lived agents (components/residents). */
 export const RESIDENTS_SURFACE_ID = 'residents'
+/** Making a project, changing one, and one with nothing said in it yet (`components/projects/ProjectsPage.tsx`). */
+export const PROJECTS_SURFACE_ID = 'projects'
 
 // A monotonic request id: two opens in the same millisecond are still two.
 let lastAgentsMachineRequestId = 0
@@ -949,6 +951,9 @@ export interface SettingsSliceState {
   // `machines` is the stream cut into a fold per connection, this computer's
   // chats first and then each machine they run on (owner request 2026-12-10).
   chatListView: ChatListView
+  // Whether the sidebar lists projects, chats or both. Set from the same two
+  // places as `chatListView`, and kept for the same reason.
+  sidebarShows: SidebarShows
   // What each chat's row draws, line by line (owner request 2026-12-13): the
   // project's icon and name, the machine, the title and the agents' lines, in
   // the order and on the lines the person chose (`sidebar/chatRowLayout.ts`).
@@ -995,8 +1000,16 @@ export function isChatListView(value: unknown): value is ChatListView {
   return value === 'projects' || value === 'status' || value === 'date' || value === 'machines' || value === 'all'
 }
 
+/** What the sidebar lists. See `sidebarShows` above. */
+export type SidebarShows = 'both' | 'projects' | 'chats'
+
+export function isSidebarShows(value: unknown): value is SidebarShows {
+  return value === 'both' || value === 'projects' || value === 'chats'
+}
+
 export interface SettingsSliceActions {
   setChatListView: (view: ChatListView) => void
+  setSidebarShows: (shows: SidebarShows) => void
   setChatRowLayout: (layout: ChatRowLayout) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setSidebarWidth: (width: number) => void
@@ -1278,6 +1291,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     activeModalSurface: null,
     activeModalSurfaceWorkspaceId: null,
     chatListView: 'all',
+    sidebarShows: 'both',
     chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
@@ -1291,6 +1305,11 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setChatListView: (view) =>
       set((state) => {
         state.chatListView = view
+      }),
+
+    setSidebarShows: (shows) =>
+      set((state) => {
+        state.sidebarShows = shows
       }),
 
     // Every layout is made drawable on its way in, so a builder that dropped

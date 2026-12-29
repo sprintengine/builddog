@@ -1,0 +1,109 @@
+import { expect, test } from 'vitest'
+
+import type { StudioProject } from '../../../../../packages/studio-protocol/src/public'
+import type { EnvironmentChatSourceView } from '../workspace/otherMachines/remoteSessionsModel'
+import { windowProjectOf } from './projects.double'
+import { openSpecOfProject, projectChatIds, projectStateWords, projectWantsYou, windowProjects } from './projectsModel'
+
+const project = (patch: Partial<StudioProject> = {}): StudioProject => ({
+  id: 'p1',
+  slug: 'storefront',
+  name: 'Storefront',
+  glyph: 'triangle',
+  hue: 45,
+  repositories: ['/Users/dev/storefront'],
+  createdAt: 1,
+  updatedAt: 1,
+  sortOrder: 0,
+  work: { state: 'done', working: 0 },
+  ...patch,
+})
+
+const source = (
+  route: string,
+  environmentId: string,
+  projects: StudioProject[] | undefined,
+  live = true,
+): EnvironmentChatSourceView => ({
+  route,
+  machineName: route === 'local' ? 'This computer' : 'mac-mini',
+  environmentId,
+  connectionId: null,
+  live,
+  entry: { browse: null, loading: false, error: null, at: 1, listedAt: 1, ...(projects ? { projects } : {}) },
+})
+
+const listed = (sources: EnvironmentChatSourceView[], onTailnet = true) =>
+  windowProjects({ sources, environments: [], onTailnet })
+
+test('every machine’s projects are one list, in the order that each keeps', () => {
+  const all = listed([
+    source('local', 'env-here', [project({ id: 'a', sortOrder: 2 }), project({ id: 'b', sortOrder: 0 })]),
+    source('tailnet:c1', 'env-mini', [project({ id: 'a', name: 'Mobile app', sortOrder: 1 })]),
+    source('ssh:build-box', 'env-box', undefined),
+  ])
+  expect(all.map((each) => [each.key, each.route])).toEqual([
+    ['env-here:b', 'local'],
+    ['env-mini:a', 'tailnet:c1'],
+    ['env-here:a', 'local'],
+  ])
+})
+
+test('a machine reached two ways lists its projects once, and one over the tailnet goes with it', () => {
+  const twice = [
+    source('tailnet:c1', 'env-mini', [project()]),
+    source('ssh:mac-mini', 'env-mini', [project()]),
+    source('local', 'env-here', [project()]),
+  ]
+  expect(listed(twice).map((each) => each.route)).toEqual(['local', 'tailnet:c1'])
+  expect(listed(twice, false).map((each) => each.route)).toEqual(['local', 'ssh:mac-mini'])
+})
+
+test('the line says what the project’s server said, and claims no work of a machine that is away', () => {
+  const words = (patch: Parameters<typeof windowProjectOf>[0]) => projectStateWords(windowProjectOf(patch))
+  expect(words({})).toBe('Nothing started yet')
+  expect(words({ work: { state: 'question', working: 1 } })).toBe('Asked you a question')
+  expect(words({ work: { state: 'approval', working: 0 } })).toBe('Needs your approval')
+  expect(words({ work: { state: 'working', working: 3 } })).toBe('3 working')
+  expect(words({ work: { state: 'failed', working: 0 } })).toBe('Stopped by an error')
+  expect(words({ work: { state: 'done', working: 0 } })).toBe('All done')
+  const [away] = listed([
+    source('ssh:build-box', 'env-box', [project({ work: { state: 'working', working: 2 } })], false),
+  ])
+  expect(away!.lastKnown?.reason).toBe('not-connected')
+  expect(projectStateWords(away!)).toBe('Was working')
+  expect(projectWantsYou({ ...away!, work: { state: 'question', working: 0 } })).toBe(false)
+  expect(projectWantsYou(windowProjectOf({ work: { state: 'question', working: 0 } }))).toBe(true)
+})
+
+test('a chat is a project’s while the server says so, or before the server has heard of it', () => {
+  const projects = [
+    windowProjectOf({ id: 'p1', chatId: 'chat-1' }),
+    windowProjectOf({ id: 'p2' }),
+    // Another machine's chat of the same id is not this window's record.
+    windowProjectOf({ id: 'p3', route: 'tailnet:c1', environmentId: 'env-mini', chatId: 'chat-3' }),
+  ]
+  const records = [
+    { id: 'chat-1' },
+    { id: 'chat-2', projectId: 'p2' },
+    { id: 'chat-3' },
+    // A copy that names a project with another chat, and one that outlived its project.
+    { id: 'chat-4', projectId: 'p1' },
+    { id: 'chat-5', projectId: 'gone' },
+  ]
+  expect([...projectChatIds(records, projects)]).toEqual(['chat-1', 'chat-2'])
+})
+
+test('a project opens its chat at the address of the machine that keeps it', () => {
+  expect(openSpecOfProject(windowProjectOf())).toBeNull()
+  const spec = openSpecOfProject(
+    windowProjectOf({ route: 'tailnet:c1', environmentId: 'env-mini', chatId: 'chat-3', agentId: 'agent-1' }),
+  )
+  expect(spec).toMatchObject({
+    route: 'tailnet:c1',
+    environmentId: 'env-mini',
+    chatId: 'chat-3',
+    title: 'Storefront',
+    agent: { agentId: 'agent-1' },
+  })
+})

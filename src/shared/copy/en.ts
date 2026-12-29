@@ -745,6 +745,33 @@ export const en = {
       pet: (name: string) => `Pet ${name}`,
     },
   },
+  projects: {
+    // src/renderer/src/components/projects (a project a person made, not the folder of a chat)
+    projects: 'Projects',
+    chats: 'Chats',
+    newProject: 'New project',
+    actionsFor: (name: string) => `Actions for ${name}`,
+    // The line under a name in the list.
+    state: {
+      question: 'Asked you a question',
+      approval: 'Needs your approval',
+      working: (count: number) => `${count} working`,
+      wasWorking: 'Was working',
+      failed: 'Stopped by an error',
+      done: 'All done',
+      nothingYet: 'Nothing started yet',
+    },
+    agentsWorking: 'Working',
+    rename: 'Rename',
+    edit: 'Edit project',
+    delete: 'Delete project',
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteBody: (name: string) =>
+      `This deletes ${name}, its whole chat and every thread that chat started. Anything still working there stops. You can't undo it. Your repositories and the files in them stay as they are.`,
+    deleteConfirm: 'Delete',
+    couldNotDelete: (name: string) => `Couldn't delete ${name}`,
+    couldNotRename: (name: string) => `Couldn't rename ${name}`,
+  },
   residents: {
     // src/renderer/src/components/residents (the long-lived agents, which people call Dog bots)
     dogBots: 'Dog bots',
@@ -13127,6 +13154,10 @@ export const en = {
       // sidebar, and the name of the page that holds the chats' own settings.
       chats: 'Chats',
       sidebar: 'Sidebar',
+      sidebarShows: 'Show in the sidebar',
+      projectsAndChats: 'Projects and chats',
+      onlyProjects: 'Only projects',
+      onlyChats: 'Only chats',
       chatList: 'Chat list',
       byProject: 'By project',
       byStatus: 'By status',
@@ -21001,6 +21032,10 @@ export const en = {
         byConnection: 'By connection',
         allChats: 'All chats',
         groupChats: 'Group chats',
+        show: 'Show',
+        projectsAndChats: 'Projects and chats',
+        onlyProjects: 'Only projects',
+        onlyChats: 'Only chats',
         rows: 'Rows',
         condensed: 'Condensed',
         medium: 'Medium',

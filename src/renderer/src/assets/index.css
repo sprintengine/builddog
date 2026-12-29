@@ -981,6 +981,27 @@ samp,
   background-color: var(--project-mark);
 }
 
+/* A project's tile: its hue in two tones, cut corner to corner, with the glyph
+ * in one dark ink. Unlike the mark above it is a ground and not an ink, so it
+ * keeps one lightness on every theme: the dark ink reads at 5:1 or better on
+ * the deeper tone of any hue, and a project is the same tile in light and in
+ * dark. The dots of the colour picker wear the same two tones. */
+.project-tile {
+  color: oklch(0.19 0.025 45);
+  background-image: linear-gradient(
+    135deg,
+    oklch(0.81 0.105 var(--project-hue)) 50%,
+    oklch(0.68 0.145 var(--project-hue)) 50%
+  );
+}
+@media (forced-colors: active) {
+  .project-tile {
+    color: CanvasText;
+    background-image: none;
+    border: 1px solid CanvasText;
+  }
+}
+
 /* File-tree row washes - "what IS this file?", answered by the row's own
  * background (ruled 2026-09-07, principles.md ->
  * "Identity colour"). Two washes only: `test` for test material, `generated`

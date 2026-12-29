@@ -2,7 +2,7 @@ import { selectActiveWorkspace } from '../../store/windowChatViews'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
-import type { ChatListView } from '../../store/slices/settingsSlice'
+import type { ChatListView, SidebarShows } from '../../store/slices/settingsSlice'
 import { ChatRowBuilder } from './ChatRowBuilder'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
@@ -446,6 +446,8 @@ export default function SettingsPanel({
   const setAppearanceChatPills = useWorkspaceStore((s) => s.setAppearanceChatPills)
   const isMac = window.api.platform === 'darwin'
   const ownsApp = clientSupports('window-controls')
+  const sidebarShows = useWorkspaceStore((s) => s.sidebarShows)
+  const setSidebarShows = useWorkspaceStore((s) => s.setSidebarShows)
   const chatListView = useWorkspaceStore((s) => s.chatListView)
   const sidebarWorkingSection = useWorkspaceStore((s) => s.appSettings.sidebarWorkingSection)
   const setSidebarWorkingSection = useWorkspaceStore((s) => s.setSidebarWorkingSection)
@@ -951,6 +953,18 @@ export default function SettingsPanel({
               New chat changes it too (owner request 2026-11-02). One card, not
               a rule between each row. */}
           <SettingCard>
+            <SettingsRow label={appCopy.settings.settingsPanel.sidebarShows}>
+              <SegmentedControl<SidebarShows>
+                ariaLabel={appCopy.settings.settingsPanel.sidebarShows}
+                items={[
+                  { value: 'both', label: appCopy.settings.settingsPanel.projectsAndChats },
+                  { value: 'projects', label: appCopy.settings.settingsPanel.onlyProjects },
+                  { value: 'chats', label: appCopy.settings.settingsPanel.onlyChats },
+                ]}
+                value={sidebarShows}
+                onChange={setSidebarShows}
+              />
+            </SettingsRow>
             <SettingsRow label={appCopy.settings.settingsPanel.chatList}>
               <SegmentedControl<ChatListView>
                 ariaLabel={appCopy.settings.settingsPanel.chatList}
