@@ -302,9 +302,10 @@ test('a project lists its threads on other machines, keeps them, and counts them
   await projects.startChat(id, started('ws-1', id))
   assert.ok(projects.elsewhere.add('ws-1', far('one') as never))
   assert.ok(projects.elsewhere.add('ws-1', far('two', '') as never))
-  // One whose chat is still to be made has no address yet.
+  // One whose chat is still to be made is known by its agent: its machine lists the chat before the id is heard.
   assert.deepEqual(projects.list().projects[0]!.threadsElsewhere, [
     { environmentId: 'env-build', chatId: 'far-one', agentId: 'one' },
+    { environmentId: 'env-build', chatId: '', agentId: 'two' },
   ])
   assert.deepEqual(projects.list().projects[0]!.work, { state: 'working', working: 1 })
   phases.one = 'waiting_for_input'
@@ -323,9 +324,13 @@ test('a project lists its threads on other machines, keeps them, and counts them
 
 test('a deleted project asks for its chats on other machines to go, and so does a project whose chat went', async () => {
   const removed: string[][] = []
+  const listed: (string[] | undefined)[] = []
   const { projects, root, started, chats, deleted } = setUp(undefined, {
     sessions: () => [],
-    remove: async (chatId, threads) => void removed.push([chatId, ...threads.map((thread) => thread.agentId)]),
+    remove: async (chatId, threads) => {
+      removed.push([chatId, ...threads.map((thread) => thread.agentId)])
+      listed.push(projects.list().projects[0]?.threadsElsewhere?.map((thread) => thread.agentId))
+    },
   })
   const made = await projects.create({ name: 'Billing', ...looks, repositories: [] })
   assert.ok(made.ok)
@@ -342,5 +347,6 @@ test('a deleted project asks for its chats on other machines to go, and so does 
   projects.elsewhere.add('ws-2', far('two') as never)
   assert.ok((await projects.delete(id)).ok)
   assert.deepEqual(removed.slice(1), [['ws-2', 'two']])
+  assert.deepEqual(listed.at(-1), ['two'], 'its own until it goes, and not an ordinary chat meanwhile')
   assert.equal(existsSync(join(root, 'billing')), false)
 })

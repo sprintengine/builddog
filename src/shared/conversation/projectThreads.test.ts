@@ -12,6 +12,7 @@ import {
   projectThreadGroup,
   projectThreadLine,
   threadsElsewhereOf,
+  isThreadElsewhere,
 } from './projectThreads'
 
 const thread = (over: Partial<ConversationSubagent> = {}): ConversationSubagent => ({
@@ -142,11 +143,20 @@ test('a chat of another machine is found in the project whose thread it is', () 
     agentId: 'lead',
     threadsElsewhere: [
       { environmentId: 'env-box', chatId: 'far', agentId: 'builder' },
-      // It waits its turn, so it has no chat yet.
+      // It waits its turn, or its chat is being made, so its agent is all that is known.
       { environmentId: 'env-box', chatId: '', agentId: 'next' },
     ],
   }
-  expect([...threadsElsewhereOf([project, {}])]).toEqual(['env-box:far'])
+  const threads = threadsElsewhereOf([project, {}])
+  expect(isThreadElsewhere(threads, 'env-box', 'far', [])).toBe(true)
+  // Its machine lists the chat a moment before the project hears its id.
+  expect(isThreadElsewhere(threads, 'env-box', 'just-made', ['next'])).toBe(true)
+  expect(
+    projectOfThreadElsewhere([project], { environmentId: 'env-box', chatId: 'just-made', agentId: 'next' }),
+  ).toEqual({ project, agentId: 'next' })
+  expect(isThreadElsewhere(threads, 'env-box', 'other', ['someone'])).toBe(false)
+  expect(isThreadElsewhere(threads, 'env-air', 'far', ['next'])).toBe(false)
+  expect(isThreadElsewhere(threads, null, 'far', ['next'])).toBe(false)
   expect(projectOfThreadElsewhere([project], { environmentId: 'env-box', chatId: 'far' })).toEqual({
     project,
     agentId: 'builder',

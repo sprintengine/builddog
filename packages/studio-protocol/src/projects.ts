@@ -64,7 +64,7 @@ export type StudioProjectRoutine = Omit<ResidentRoutine, 'residentId' | 'prompt'
  */
 export type StudioProjectThreadElsewhere = {
   environmentId: string
-  /** The chat's id on that machine. */
+  /** The chat's id on that machine; empty until the chat is made, when only its agent's id is known. */
   chatId: string
   /** The thread's agent there. */
   agentId: string

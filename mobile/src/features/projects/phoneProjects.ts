@@ -78,7 +78,7 @@ export function withProjectThreads(
   return rows.map((row) => {
     const environmentId = environmentOfRow(row);
     // A chat whose machine is not known could be any project's, so it stays a chat.
-    const found = environmentId ? projectOfThreadElsewhere(projects, { environmentId, chatId: row.thread.workspaceId }) : null;
+    const found = environmentId ? projectOfThreadElsewhere(projects, { environmentId, chatId: row.thread.workspaceId, agentId: row.thread.agentId }) : null;
     if (!found) return row;
     const { project } = found;
     return {

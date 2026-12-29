@@ -139,6 +139,9 @@ export function meshWorkspaceOf(entry: unknown): MeshWorkspace[] {
       row: meshWorkspaceRowOf(record),
       ...(record.resident === true ? { resident: true as const } : {}),
       ...(typeof record.projectId === 'string' ? { projectId: record.projectId } : {}),
+      ...(Array.isArray(record.agentIds)
+        ? { agentIds: record.agentIds.filter((id): id is string => typeof id === 'string') }
+        : {}),
     },
   ]
 }

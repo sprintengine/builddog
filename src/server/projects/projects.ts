@@ -80,6 +80,8 @@ export function createProjects(deps: ProjectsDeps) {
   const byChat = new Map<string, string>()
   for (const project of projects.values()) if (project.chatId) byChat.set(project.chatId, project.id)
   const starting = new Set<string>()
+  /** The threads elsewhere of a project that is being deleted, until their machines have let them go. */
+  const leavingWith = new Map<string, readonly ElsewhereThread[]>()
   const deleting = new Set<string>()
   const listeners = new Set<(all: StudioProjects) => void>()
   let noting: Promise<unknown> = Promise.resolve()
@@ -104,9 +106,12 @@ export function createProjects(deps: ProjectsDeps) {
     const kept = projects.get(record.id)
     const listed = kept ? routines.viewOf(kept) : []
     const elsewhere = kept?.elsewhere ?? []
-    // A client joins the lists of several machines, and leaves these out of the chats there.
-    const threadsElsewhere = elsewhere.flatMap(({ agentId, place: { environmentId, chatId } }) =>
-      environmentId && chatId ? [{ environmentId, chatId, agentId }] : [],
+    // A client joins the lists of several machines, and leaves these out of the chats there. One whose chat is
+    // being made is said by its agent already: that machine lists the chat before this server hears its id.
+    // Those of a project that is being deleted stay its own until the project goes, so that none shows up as a chat
+    // for the seconds that it takes.
+    const threadsElsewhere = (leavingWith.get(record.id) ?? elsewhere).flatMap(
+      ({ agentId, place: { environmentId, chatId } }) => (environmentId ? [{ environmentId, chatId, agentId }] : []),
     )
     const project = {
       ...record,
@@ -322,6 +327,7 @@ export function createProjects(deps: ProjectsDeps) {
         }
         // Read again: one that was being started when the deletion began is listed by now.
         const { elsewhere } = projects.get(id) ?? project
+        leavingWith.set(id, elsewhere)
         projects.set(id, { ...project, elsewhere: [] })
         if (project.chatId && elsewhere.length > 0) await removeElsewhere(project.chatId, elsewhere)
         await store.remove(project.slug)
@@ -330,6 +336,7 @@ export function createProjects(deps: ProjectsDeps) {
         routines.moved(id)
       } finally {
         deleting.delete(id)
+        leavingWith.delete(id)
         // Still here, because its chat would not go: what came due meanwhile was held back.
         if (projects.has(id)) routines.wokeUp()
       }

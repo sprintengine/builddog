@@ -23,7 +23,7 @@ import type {
 import { classifyPullRequestUrl } from '../../../../../shared/git/pr-url'
 import { pullRequestRepository, type BranchPullRequest } from '../../../../../shared/git/pull-request'
 import type { Workspace, WorkspaceHighlight } from '../../../../../shared/workspace'
-import { threadAddress, threadsElsewhereOf } from '../../../../../shared/conversation/projectThreads'
+import { isThreadElsewhere, threadsElsewhereOf } from '../../../../../shared/conversation/projectThreads'
 import { workspaceLastUserMessageAt } from '../../../utils/workspaceRecency'
 import { finishedUnseen } from '../../../../../shared/workspace-lifecycle'
 import type { Tone } from '../../ui'
@@ -600,7 +600,7 @@ function chatOf(
     layers: ReadonlyMap<string, string>
     machine: MachineRef
     projectOf: ReadonlyMap<string, string>
-    /** The chats that are threads of a project on another machine, by address (`threadsElsewhereOf`). */
+    /** The threads of a project on another machine (`threadsElsewhereOf`). */
     threads: ReadonlySet<string>
   },
 ): RemoteConversation {
@@ -664,7 +664,10 @@ function chatOf(
       ? (row.scheduledAgentId ?? null)
       : (agents.find((agent) => agent.scheduledAgentId)?.scheduledAgentId ?? null),
     projectId: rest.projectOf.get(chatId) ?? workspace?.projectId ?? null,
-    threadElsewhere: source.environmentId !== null && rest.threads.has(threadAddress(source.environmentId, chatId)),
+    threadElsewhere: isThreadElsewhere(rest.threads, source.environmentId, chatId, [
+      ...(workspace?.agentIds ?? []),
+      ...agents.map((agent) => agent.remoteAgentId),
+    ]),
     highlight: highlight ? { starred: highlight.starred === true, color: highlight.color ?? null } : null,
     snoozedUntil: row ? (row.snoozedUntil ?? null) : (lead?.snoozedUntil ?? null),
     autoSettle: row ? row.autoSettle === true : lead?.autoSettle === true,
@@ -859,7 +862,7 @@ export function environmentChatRows(input: {
           !unlisted.has(workspace.id) &&
           // A project's chat is found on its project's row, at rest as at work, and so is its thread.
           !projectOf.has(workspace.id) &&
-          !(source.environmentId && threads.has(threadAddress(source.environmentId, workspace.id))) &&
+          !isThreadElsewhere(threads, source.environmentId, workspace.id, workspace.agentIds ?? []) &&
           !workspace.projectId &&
           !hiddenMode?.(workspace.mode) &&
           !elsewhere?.has(workspace.id)
