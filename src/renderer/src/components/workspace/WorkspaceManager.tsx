@@ -4761,8 +4761,12 @@ export default function WorkspaceManager() {
   const sidebarShowMenu = useStableCallback(
     (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void handleShowMenubarMenu(event, menuId),
   )
+  // A chat of this computer that another machine's project runs as its thread.
+  const openOwnThread = useStableCallback(
+    (chatId: string) => openThreadOfProjectRef.current({ environmentId: ownEnvironmentId, chatId })?.layerId ?? null,
+  )
   const sidebarSelectWorkspace = useStableCallback((id: WorkspaceId) => {
-    if (openThreadOfProjectRef.current({ environmentId: ownEnvironmentId, chatId: id })) return
+    if (openOwnThread(id)) return
     // Park explicitly: selecting the very workspace New chat sits over
     // changes no workspace id, and the id-keyed park would not fire.
     setNewChatPanelState(null)
@@ -5682,6 +5686,7 @@ export default function WorkspaceManager() {
             onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
+            onOpenThread={openOwnThread}
             projects={windowProjects}
             onOpenProject={openProject}
             onNewProject={openNewProject}

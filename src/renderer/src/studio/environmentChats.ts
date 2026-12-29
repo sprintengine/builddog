@@ -337,6 +337,11 @@ export function createEnvironmentChatSource(
   }
 
   const tellOpen = (): void => {
+    // Every other source is live again once its sessions are read. The window's
+    // own reads none, so it is live as soon as its connection is open: a chat
+    // of this computer beside another machine's project would say that this
+    // computer does not answer.
+    if (!readsSessions && snapshot.stale && !closed) publish({ ...snapshot, stale: false })
     tellId()
     for (const listener of [...openListeners]) listener()
   }

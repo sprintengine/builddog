@@ -176,6 +176,13 @@ test("the window's own Studio says its id with its rows, where no environment li
   await settle()
   assert.equal(own.lists(), 0, 'its sessions are the window list already')
   assert.equal(source.snapshot().environmentId, 'env-own')
+  // No session read says that it answers, so its connection does: a chat of
+  // this computer beside another machine's project must not read as away.
+  assert.equal(source.snapshot().stale, false)
+  own.move('reconnecting')
+  assert.equal(source.snapshot().stale, true)
+  own.move('open')
+  assert.equal(source.snapshot().stale, false)
   source.close()
 })
 
