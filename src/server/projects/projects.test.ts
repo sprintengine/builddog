@@ -222,7 +222,7 @@ test('a project has one chat, whoever asks first, and knows it again after a cra
   assert.equal(open().idOfChat('ws-3'), id)
 })
 
-test('what a project says is what its chat says, its sub-agents counted', async () => {
+test('what a project says is what its chat says, and counts its threads alone', async () => {
   const { projects, started, chats, session } = setUp()
   const made = await projects.create({ name: 'Billing', ...looks, repositories: [] })
   assert.ok(made.ok)
@@ -240,10 +240,11 @@ test('what a project says is what its chat says, its sub-agents counted', async 
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.deepEqual(
     heard.map((all) => all.projects[0]!.work),
-    [{ state: 'working', working: 1 }],
+    [{ state: 'working', working: 0 }],
+    'its own agent replies, and none of its threads is at work',
   )
   session('helper', 'running')
-  assert.deepEqual(work(), { state: 'working', working: 2 })
+  assert.deepEqual(work(), { state: 'working', working: 1 })
   // The chat's own turn is over, and only the agent that it started works.
   session('lead', 'completed')
   assert.deepEqual(work(), { state: 'working', working: 1 })

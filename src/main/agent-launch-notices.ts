@@ -162,7 +162,12 @@ export type AgentLaunchNoticesDeps = {
         starting?: boolean
         /** It is at work, or waits for its turn to be: it did not stop, whatever a restart took it for. */
         goesOn?: boolean
-        end?: { status: 'completed' | 'failed' | 'stopped'; error?: string; signIn?: LaunchNotice['signIn'] }
+        end?: {
+          at?: number
+          status: 'completed' | 'failed' | 'stopped'
+          error?: string
+          signIn?: LaunchNotice['signIn']
+        }
       }
     | undefined
   /**
@@ -276,6 +281,12 @@ type ChildLink = {
   reported: LaunchNoticeKind | null
   /** The parent knows how this ended: the report still on its way is not to go. */
   dismissed?: boolean
+  /** How often it went to work, which tells its turns apart. */
+  turns: number
+  /** The last of those turns whose end was told. */
+  toldTurn?: number
+  /** When the last end that was told happened, as the child's record says it. */
+  toldAt?: number
 }
 
 type ParentState = {
@@ -428,7 +439,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     if (input.child.transport === 'conversation')
       for (const [sessionId, child] of children)
         if (sessionId !== input.child.sessionId && isChat(child.identity, input.child)) children.delete(sessionId)
-    children.set(input.child.sessionId, { identity: { ...input.child }, parentKey: key, reported: null })
+    children.set(input.child.sessionId, { identity: { ...input.child }, parentKey: key, reported: null, turns: 0 })
     while (children.size > MAX_LINKS) unlinkChild(children.keys().next().value!)
     save()
     return { linked: true }
@@ -491,7 +502,13 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
             report(child, 'waiting')
             break
           }
-          reportTurnEnd(child, event.type === 'turn_failed' ? 'failed' : 'finished')
+          // What it reports by itself, after its task had ended, is news
+          // whatever was told or heard of the end before.
+          if (event.payload?.ownReport === true && (child.reported !== null || child.dismissed)) childWentToWork(child)
+          reportTurnEnd(child, event.type === 'turn_failed' ? 'failed' : 'finished', {
+            at: event.createdAt,
+            again: event.payload?.ownReport === true,
+          })
           break
         case 'session_closed':
           // The session that its last round failed in gives way to a fresh one
@@ -542,6 +559,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     let changed = child.reported !== null
     child.reported = null
     child.dismissed = false
+    child.turns += 1
     // A question the child was answered on is no longer news.
     const parent = parents.get(child.parentKey)
     const sessionId = child.identity.sessionId
@@ -552,18 +570,34 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
     if (changed) save()
   }
 
-  function reportTurnEnd(child: ChildLink, kind: LaunchNoticeKind): void {
+  function reportTurnEnd(child: ChildLink, kind: LaunchNoticeKind, end: { at?: number; again?: boolean }): void {
     const tail = deps.readChatReply?.(child.identity.sessionId)
     if (!child.identity.subagent || !deps.readSubagentResult) return report(child, kind, tail)
     const stoppedBefore = child.reported === 'stopped'
+    const turn = child.turns
+    const tell = (reply?: string, truncated?: boolean): void => {
+      // Its next turn ended meanwhile, and was read sooner.
+      if (child.toldTurn !== undefined && child.toldTurn > turn) return
+      child.toldTurn = turn
+      child.toldAt = end.at
+      // A busy parent has not been sent the report before this one: it gets both.
+      const unsent = end.again ? parents.get(child.parentKey)?.pending.get(child.identity.sessionId) : undefined
+      const before = unsent?.kind === 'finished' && !child.dismissed ? unsent : undefined
+      const both = [before?.reply, reply].filter(Boolean).join('\n\n')
+      const cut = truncated || before?.replyTruncated || both.length > MAX_SUBAGENT_RESULT_CHARS
+      report(child, kind, both, cut)
+      // It went on while this was read, as one does that its own background
+      // work wakes: the end of that turn is news of its own.
+      if (child.turns !== turn) child.reported = null
+    }
     void deps.readSubagentResult(child.identity).then(
       (result) => {
         // Gone or told by now, the read has nothing to add.
         if (children.get(child.identity.sessionId) !== child) return
         if (child.reported === 'stopped' && !stoppedBefore) return
-        report(child, kind, result?.text ?? tail, result?.truncated)
+        tell(result?.text ?? tail, result?.truncated)
       },
-      () => report(child, kind, tail),
+      () => tell(tail),
     )
   }
 
@@ -897,6 +931,7 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
           ? { workspaceId: parents.get(child.parentKey)!.workspaceId, agentId: parents.get(child.parentKey)!.agentId }
           : null,
         reported: child.reported,
+        ...(child.toldAt !== undefined ? { toldAt: child.toldAt } : {}),
       })),
     }
     return JSON.stringify(saved)
@@ -965,13 +1000,17 @@ export function createAgentLaunchNotices(deps: AgentLaunchNoticesDeps): AgentLau
         identity: entry.child,
         parentKey: key,
         reported: ended ? 'stopped' : entry.reported,
+        turns: 0,
+        ...(entry.toldAt !== undefined ? { toldAt: entry.toldAt } : {}),
       })
       if (ended) parent.pending.set(entry.child.sessionId, { kind: 'stopped', child: entry.child })
       // Its end is on record, and the app went before it could say so.
       const end = entry.child.elsewhere && entry.reported === null ? deps.readChild?.(entry.child)?.end : undefined
       const child = children.get(entry.child.sessionId)!
       if (end?.status === 'stopped') child.reported = 'stopped'
-      else if (end) reportTurnEnd(child, end.status === 'failed' ? 'failed' : 'finished')
+      // Told before it went to work again: what it does now is still to be heard.
+      else if (end && (end.at === undefined || end.at !== entry.toldAt))
+        reportTurnEnd(child, end.status === 'failed' ? 'failed' : 'finished', { at: end.at })
     }
     while (children.size > MAX_LINKS) unlinkChild(children.keys().next().value!)
     for (const parent of [...parents.values()]) {
@@ -1033,6 +1072,7 @@ type SavedLaunchNotices = {
     child: LaunchedAgentLink['child']
     parent: { workspaceId: string; agentId: string } | null
     reported: LaunchNoticeKind | null
+    toldAt?: number
   }>
 }
 
@@ -1097,7 +1137,12 @@ function readSavedLaunchNotices(raw: string | null): SavedLaunchNotices | null {
       typeof entry.reported === 'string' && NOTICE_KINDS.has(entry.reported)
         ? (entry.reported as LaunchNoticeKind)
         : null
-    children.push({ child, parent: { workspaceId: parent.workspaceId, agentId: parent.agentId }, reported })
+    children.push({
+      child,
+      parent: { workspaceId: parent.workspaceId, agentId: parent.agentId },
+      reported,
+      ...(typeof entry.toldAt === 'number' ? { toldAt: entry.toldAt } : {}),
+    })
   }
   return { version: SAVED_VERSION, parents, children }
 }

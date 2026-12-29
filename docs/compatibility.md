@@ -81,6 +81,10 @@ these clocks and lists, each of which a reader takes as the summary states it:
   event's `follows`, the turn it came straight after, is read by the desktop's
   own runtime and by nothing else.
 
+A `turn_completed` event carries `ownReport` when the agent started the turn by
+itself, with no message in it, and said something. The server that keeps a
+project reads it to know that a thread on another machine has reported again.
+
 A conversation search hit carries `from`, who wrote the matching words: the
 person, the agent, or BuildDog.
 

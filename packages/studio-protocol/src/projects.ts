@@ -42,7 +42,7 @@ export type StudioProjectRecord = {
 export type StudioProjectWork = {
   /** `idle`: nothing is at work, and how the last of it ended is not known, as after a restart. */
   state: 'new' | 'question' | 'approval' | 'working' | 'failed' | 'done' | 'idle'
-  /** How many of its agents are at work: its chat's own and the ones that it started. */
+  /** How many of its threads are at work. Its chat's own agent is not counted, so `working` can come with 0. */
   working: number
 }
 

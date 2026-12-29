@@ -1046,6 +1046,64 @@ test('a parent that heard the end from its wait gets no notice saying the same',
   assert.equal(h.notices.pendingCount(CHAT_PARENT), 0)
 })
 
+test('a sub-agent that goes on while its first report is read is told twice, each report once', async () => {
+  const reads: Array<(result: { text: string; truncated: boolean }) => void> = []
+  const h = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readSubagentResult: () => new Promise((resolve) => reads.push(resolve)),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(reviewerTurnEnd())
+  // Its background work ended in the same moment, and woke it.
+  h.notices.onConversationEvent(chatEvent('turn_started', { sessionId: 'chat-reviewer' }))
+  reads[0]!({ text: 'The tests are running.', truncated: false })
+  await settle()
+  h.notices.onConversationEvent(reviewerTurnEnd())
+  reads[1]!({ text: '17 tests passed.', truncated: false })
+  await settle()
+  assert.equal(h.turns.length, 2)
+  assert.match(h.turns[0]!.message, /The tests are running\./u)
+  assert.match(h.turns[1]!.message, /17 tests passed\./u)
+})
+
+test('a report that its own work woke it for goes out although the parent asked while it was at it', async () => {
+  let text = 'The tests are running.'
+  const h = harness({
+    chats: [chat({ status: 'ready', phase: 'idle' })],
+    readSubagentResult: async () => ({ text, truncated: false }),
+  })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(reviewerTurnEnd())
+  await settle()
+  h.notices.onConversationEvent(chatEvent('turn_started', { sessionId: 'chat-reviewer' }))
+  // `subagent.status` answered with the end on record, which is the one before.
+  h.notices.dismiss('chat-reviewer')
+  text = '17 tests passed.'
+  h.notices.onConversationEvent(chatEvent('turn_completed', { sessionId: 'chat-reviewer' }, { ownReport: true }))
+  await settle()
+  assert.equal(h.turns.length, 2)
+  assert.match(h.turns[1]!.message, /17 tests passed\./u)
+})
+
+test('a busy parent gets the report before as well, when a later one comes before it was sent', async () => {
+  let text = 'I changed the totals. The tests are running.'
+  const lead = chat({ status: 'active', phase: 'running' })
+  const h = harness({ chats: [lead], readSubagentResult: async () => ({ text, truncated: false }) })
+  h.notices.link({ parent: CHAT_PARENT, child: REVIEWER })
+  h.notices.onConversationEvent(reviewerTurnEnd())
+  await settle()
+  h.notices.onConversationEvent(chatEvent('turn_started', { sessionId: 'chat-reviewer' }))
+  text = '17 tests passed.'
+  h.notices.onConversationEvent(chatEvent('turn_completed', { sessionId: 'chat-reviewer' }, { ownReport: true }))
+  await settle()
+  assert.equal(h.turns.length, 0)
+  Object.assign(lead, { status: 'ready', phase: 'idle' })
+  h.notices.onChatIdle(lead)
+  await settle()
+  assert.equal(h.turns.length, 1)
+  assert.match(h.turns[0]!.message, /I changed the totals\. The tests are running\.\n\n17 tests passed\./u)
+})
+
 test('a resumed sub-agent is linked once, and its round on a new session is dismissed by the chat', async () => {
   const h = harness({
     chats: [chat({ status: 'active' })],
@@ -1377,7 +1435,7 @@ const FAR = {
   elsewhere: true as const,
 }
 const leadChat = () => chat({ sessionId: 'chat-lead', agentId: 'agent-lead' })
-const farEvent = (type: 'turn_completed' | 'session_closed') =>
+const farEvent = (type: 'turn_started' | 'turn_completed' | 'session_closed') =>
   chatEvent(type, { sessionId: 'conv-far', agentId: 'agent-far' })
 
 test('a thread on another machine works on while the app is closed, and its news opens a parent that rests', async () => {
@@ -1429,6 +1487,37 @@ test('an end that was written down as the app quit is told after the restart', a
   await settle()
   assert.equal(after.turns.length, 1)
   assert.match(after.turns[0]!.message, /Refunds, which you launched, finished/u)
+})
+
+test('a restart while a thread there is woken tells its new report, and not the one before again', async () => {
+  const storage = memoryStorage()
+  let text = 'The tests are running.'
+  const readSubagentResult = async () => ({ text, truncated: false })
+  const before = harness({ storage, terminals: [], chats: [leadChat()], readSubagentResult })
+  before.notices.link({ parent: PROJECT_LEAD, child: FAR })
+  before.notices.onConversationEvent({ ...farEvent('turn_completed'), createdAt: 7 })
+  await settle()
+  assert.equal(before.turns.length, 1)
+  before.notices.onConversationEvent(farEvent('turn_started'))
+  await before.notices.freeze()
+
+  const after = harness({
+    storage,
+    terminals: [],
+    chats: [leadChat()],
+    readSubagentResult,
+    readChild: () => ({ end: { at: 7, status: 'completed' } }) as never,
+  })
+  await after.notices.restore()
+  await settle()
+  assert.equal(after.turns.length, 0, 'the end on record was told before')
+  text = '17 tests passed.'
+  // The start of that turn was heard before the restart, and is not said again.
+  after.notices.onConversationEvent({ ...farEvent('turn_completed'), createdAt: 9, payload: { ownReport: true } })
+  await settle()
+  await settle()
+  assert.equal(after.turns.length, 1)
+  assert.match(after.turns[0]!.message, /17 tests passed\./u)
 })
 
 test('a thread there whose session closed is still heard when its machine sends it on', async () => {

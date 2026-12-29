@@ -407,6 +407,11 @@ test('a turn the agent carried on with by itself takes a steer, and ends where i
   assert.equal((await steer).ok, true)
   await until(() => chat.summary()?.status === 'ready', 'the session to be free')
 
+  assert.equal(
+    chat.events.some((next) => next.payload?.ownReport),
+    false,
+    'what it says after the message is the answer to it',
+  )
   const carried = chat.events
     .filter((next) => next.payload?.turnId === 'cont_1' || next.payload?.turnId === steeredTurnId)
     .map((next) => [next.type, next.payload?.turnId === 'cont_1' ? 'carried' : 'steered'])

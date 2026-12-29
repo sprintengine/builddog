@@ -43,6 +43,7 @@ const working = { state: "working", working: 2 };
 test("a project's row says what it is doing, and an old reading claims no work going on", () => {
   assert.equal(projectLine(project()), "Nothing started yet");
   assert.equal(projectLine(project({ work: working })), "2 working");
+  assert.equal(projectLine(project({ work: { state: "working", working: 0 } })), "Working");
   assert.equal(projectLine(project({ work: working, lastKnown: true })), "Was working");
   const asks = project({ work: { state: "question", working: 1 } });
   assert.equal(projectNeedsYou(asks), true);

@@ -27,8 +27,8 @@ made ("is this a project's chat, and which project?"). The chat is an ordinary o
 `projectId` when the first message is sent. Its record names the project (`Workspace.projectId`), and the project's
 file names the chat, which is what counts. The agents that it starts are the project's threads. Wire: `projects.*`
 (`packages/studio-protocol/src/projects.ts`, `src/server/rpc/studio-projects.ts`, capability `projects`). What a
-project says comes from the rule that draws a chat's row (`src/shared/conversation/activity.ts`), and its words are in
-`src/shared/project-state.ts`. The look (glyphs, the twelve hues, the one suggested by a name) is in
+project says comes from the rule that draws a chat's row (`src/shared/conversation/activity.ts`), except that it counts
+its threads alone and not its own agent, and its words are in `src/shared/project-state.ts`. The look (glyphs, the twelve hues, the one suggested by a name) is in
 `packages/conversation-timeline/src/projectLook.ts`, for the window and the phone.
 In the window: every machine's projects joined (`src/renderer/src/studio/projects.ts`,
 `src/renderer/src/components/projects/projectsModel.ts`), the sidebar's section and a row's menu

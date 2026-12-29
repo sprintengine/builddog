@@ -10,9 +10,11 @@ import { errorMessage } from '../shared/errors'
  * A sub-agent runs for one task. When its first turn ends the outcome goes on
  * its record (`AgentState.subagentEnd`) and its session rests, as a settled
  * chat's does, keeping the transcript. The record is what every window and a
- * restart read, so nothing here has to survive on its own. A person may send
- * it a follow-up, which resumes it as any resting chat, and the outcome and
- * result stay the task's. Its parent may give it another task in the same CLI
+ * restart read, so nothing here has to survive on its own. A command that it
+ * left running may wake it later, and what it says then is still about its
+ * task: the end moves to that turn, and the result with it (`reportsAgain`).
+ * A person may send it a follow-up, which resumes it as any resting chat, and
+ * the outcome and result stay the task's. Its parent may give it another task in the same CLI
  * session (`subagent.resume`): a round, which clears the end and is recorded
  * as one (`AgentState.subagentRound`), and whose own end and result are then
  * the sub-agent's.
@@ -56,6 +58,8 @@ export type SubagentLifecycleDeps = {
   workspaceIds(): string[]
   /** Write how it ended. One that waited for its turn waits no more. */
   writeEnd(chat: ChatRef, end: SubagentEnd): void
+  /** Write a later end over the one on record. A next task that waits for its turn goes on waiting. */
+  moveEnd(chat: ChatRef, end: SubagentEnd): void
   /** Start a round: its end and its wait for a turn are cleared and the round written, in one change of the record. */
   writeRound(chat: ChatRef, round: SubagentRound): void
   removeAgent(chat: ChatRef): void
@@ -166,6 +170,16 @@ export function turnWasInterrupted(event: ConversationEvent): boolean {
   return event.payload?.reason === 'interrupted' || event.payload?.message === 'interrupted'
 }
 
+/**
+ * Whether a turn's end is a later report of a task that had ended: the agent
+ * went on by itself, woken by its own background work, and said something. One
+ * that someone stopped stays stopped.
+ */
+export function reportsAgain(agent: Pick<AgentState, 'subagentEnd'>, event: ConversationEvent): boolean {
+  if (event.type !== 'turn_completed' || event.payload?.ownReport !== true) return false
+  return agent.subagentEnd !== undefined && agent.subagentEnd.status !== 'stopped' && !turnWasInterrupted(event)
+}
+
 export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLifecycle {
   const now = deps.now ?? Date.now
   const log = deps.log ?? (() => undefined)
@@ -261,7 +275,9 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
       if (turnEnded) {
         if (turnWasInterrupted(event)) end(chat, 'stopped', event.createdAt)
         else if (event.type === 'turn_completed') {
-          if (!deps.awaitsPerson?.(chat)) end(chat, 'completed', event.createdAt)
+          if (deps.awaitsPerson?.(chat)) return
+          if (reportsAgain(agent, event)) deps.moveEnd(chat, { at: event.createdAt, status: 'completed' })
+          else end(chat, 'completed', event.createdAt)
         } else {
           const message = typeof event.payload?.message === 'string' ? event.payload.message : undefined
           const failure = readAgentFailure(event.payload?.failure)
@@ -345,7 +361,8 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
   async function result(chat: ChatRef): Promise<SubagentResult | null> {
     const agent = agentOf(chat)
     const events = await deps.readEvents(chat, RESULT_READ_TURNS)
-    // The result is the task's, not a later follow-up's; after a resume, the
+    // The result is the task's, up to its last report (`reportsAgain`), and not
+    // a later follow-up's; after a resume, the
     // latest round's, and never an earlier round's reply when it has none.
     const until = agent?.subagentEnd?.at ?? Number.POSITIVE_INFINITY
     const from = agent?.subagentRound?.startedAt ?? Number.NEGATIVE_INFINITY

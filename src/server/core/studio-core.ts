@@ -998,6 +998,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         'system',
       )
     },
+    moveEnd: ({ workspaceId, agentId }, subagentEnd) => {
+      workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { subagentEnd }, 'system')
+    },
     writeRound: ({ workspaceId, agentId }, subagentRound) => {
       workspaceSyncService.updateWorkspaceAgent(
         workspaceId,

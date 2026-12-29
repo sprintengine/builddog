@@ -27,6 +27,10 @@ export function projectWorkWords({ state, working }: StudioProjectWork, lastKnow
   }
 }
 
+/** Whether anything of it is at work now, its own agent's reply included, which `working` does not count. */
+export const projectIsWorking = ({ state, working }: StudioProjectWork, lastKnown: boolean): boolean =>
+  !lastKnown && (state === 'working' || working > 0)
+
 /**
  * What a person changed on a project's page: the choices that differ from the
  * ones that the page opened on (`opened`). Only those are sent, so that a save

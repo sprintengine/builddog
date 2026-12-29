@@ -756,7 +756,7 @@ export const en = {
     state: {
       question: 'Asked you a question',
       approval: 'Needs your approval',
-      working: (count: number) => `${count} working`,
+      working: (threads: number) => (threads > 0 ? `${threads} working` : 'Working'),
       wasWorking: 'Was working',
       failed: 'Stopped by an error',
       done: 'All done',

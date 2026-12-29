@@ -49,7 +49,10 @@ A thread is started with `subagent.start`, as any sub-agent is. For a project's 
   another agent wrote to the chat, and what the person took back by rewinding, is not among them.
 - **It outlasts a Stop.** Stopping the project's chat stops its answer, not eight pieces of work.
 
-A thread's report reaches the project's agent as a message, so the agent never waits. A report that comes while the
+A thread's report reaches the project's agent as a message, so the agent never waits. A thread may end its turn with a
+command still running, and the command's end wakes it. What it says then is its new report: it takes the place of the one
+before, and the agent is sent it once. An agent that was too busy to be sent the one before gets both. The thread reads as done in between, because an agent may also leave a server
+running. A report that comes while the
 project's chat has no session is kept for its next one. Deleting a project stops its threads, the waiting ones first, so
 that none of them starts while the others go.
 
@@ -195,6 +198,10 @@ opens on its chat there.
 
 While the home page is not on the screen, a row of small counts above the composer says how much goes on, and opens it.
 
+The project's row in the sidebar and on the phone counts the threads that are at work, and not the project's own agent.
+While that agent alone is replying, the row says "Working" without a number (`projectWorkOf` in
+`src/shared/conversation/activity.ts`).
+
 ## 9. Questions
 
 A thread's question stands at the end of the project's conversation, with the thread's name, and is answered there. Its
@@ -252,6 +259,7 @@ chat's there, and the agent hears only of the end.
 | A person deletes the thread's chat there                 | The thread failed, and says why. One that had ended is unlisted |
 | A person gives the chat another name there               | The thread has that name                                        |
 | A person writes to the chat there after the thread ended | It is their conversation, and no new report                     |
+| Its own background work wakes it after it ended          | What it says then is its new report                             |
 | The machine is paired again                              | It is the same machine, by its id                               |
 | BuildDog is installed anew there, so that its id is new  | The thread stays away. It can be stopped here                   |
 | BuildDog here is closed while a container is being made  | The thread failed, and says so: made twice, there would be two  |

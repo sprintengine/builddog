@@ -2107,6 +2107,13 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   rewind or checkpoint revert, and its preset cannot be raised past its parent's,
   which the runtime refuses by any path (`subagentPresetCeiling`). A row reads its
   live status, so a person's follow-up does not say Done.
+- Its result is the last thing that it said in its task. Its own background work
+  may wake it after its turn ended, as when a test run that it left running is
+  over. The runtime marks the end of such a turn (`ownReport` on
+  `turn_completed`) when no message started or joined it and the agent said
+  something in it. The end on the sub-agent's record then moves to that turn, so
+  `subagent.status` answers the new result and the parent is sent it. A person's
+  follow-up moves nothing, and neither does a turn that failed or was stopped.
 - It works in its parent's folder. Started with `worktree: true`, it works in a
   git worktree of its own, cut from the worktree pool on a new branch from the
   default branch, and the answers of `subagent.start` and `subagent.status` name
