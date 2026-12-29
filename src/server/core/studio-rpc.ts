@@ -398,6 +398,7 @@ export function createStudioRpc(
     agentSurfaces: core.agentSurfaces,
     // The secrets that chats' agents ask for, answered from every client that drives the chat.
     agentSecrets: core.agentSecrets,
+    artifacts: core.artifacts,
     chatTransfers: core.chatTransfers,
     chatLifecycle: createStudioChatLifecycleDomain({
       lifecycle: core.conversationLifecycle,

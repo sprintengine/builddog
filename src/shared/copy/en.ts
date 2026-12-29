@@ -15600,6 +15600,36 @@ export const en = {
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },
+    // src/server/artifacts: what a chat's agent saves under a name. Its tools answer the agent, and a client may show a
+    // reading that failed.
+    artifacts: {
+      notAnAgent: 'Only an agent in a chat saves artifacts, in its own chat.',
+      badId: 'artifactId is 1 to 64 letters, digits, dashes and underscores, and starts with a letter or a digit.',
+      badFormat: (formats: string) => `format is one of: ${formats}.`,
+      oneSource: 'Give one of content, edits or path.',
+      pictureNeedsPath: 'Give a picture by its path, not its content.',
+      onlyPicturesByPath: 'Only a picture is saved by its path. Give the source of any other format as content.',
+      pathNeedsFolder: 'Give the full path. This chat has no folder to read a relative one from.',
+      editsShape: (most: number) => `edits is a list of 1 to ${most} changes, each with find and replace.`,
+      notAPicture: 'That file is not a PNG, JPEG, WebP or GIF picture.',
+      pictureTooLarge: (megabytes: number) => `A picture may be at most ${megabytes} MB.`,
+      pictureNotRead: (reason: string) => `The picture could not be read: ${reason}`,
+      newNeedsTitleAndFormat: (id: string) => `There is no artifact "${id}" yet, so give its title and format.`,
+      formatStays: (id: string, format: string) =>
+        `"${id}" is a ${format}, and an artifact keeps its format. Save this one under another artifactId.`,
+      tooMany: (most: number) => `This chat has ${most} artifacts already, which is the most that it keeps.`,
+      noSuchVersion: (id: string, version?: number) =>
+        version === undefined ? `This chat has no artifact "${id}".` : `"${id}" has no version ${version} any more.`,
+      pictureHasNoEdits: 'A picture cannot be changed with edits. Save the new one by its path.',
+      editNotFound: (index: number) =>
+        `Nothing was saved: the text that edit ${index} looks for is not in the newest version. Read it with artifact.read.`,
+      editNotUnique: (index: number) =>
+        `Nothing was saved: the text that edit ${index} looks for is there more than once. Give more of the text around it.`,
+      tooLong: (characters: number) =>
+        `That is too long. This format holds at most ${Math.round(characters / 1024)} KB of text.`,
+      empty: 'There is nothing in it to save.',
+      saved: 'The person sees it as a card in this chat, and can comment on its parts. Link to it by name in your reply.',
+    },
     // src/server/agent-secrets: the secrets that a chat's agent asks the person for. Its tools answer the agent; the
     // rest is what a person reads: the refusals of an answer, and the message that an answer sends into the chat.
     agentSecrets: {

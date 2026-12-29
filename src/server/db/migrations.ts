@@ -338,6 +338,34 @@ export const STUDIO_MIGRATIONS: readonly Migration[] = [
         INSERT INTO chat_search_fill SELECT id FROM chat_search_docs ORDER BY id DESC LIMIT 1;
       `),
   },
+  {
+    id: 15,
+    name: 'artifacts',
+    // What chats' agents saved under a name (artifacts/artifacts.ts), and the content of each version.
+    up: (db) =>
+      db.exec(`
+        CREATE TABLE artifacts (
+          workspace_id TEXT NOT NULL,
+          agent_id TEXT NOT NULL,
+          artifact_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          format TEXT NOT NULL,
+          updated_at INTEGER NOT NULL,
+          PRIMARY KEY (workspace_id, agent_id, artifact_id)
+        );
+        CREATE TABLE artifact_versions (
+          workspace_id TEXT NOT NULL,
+          agent_id TEXT NOT NULL,
+          artifact_id TEXT NOT NULL,
+          version INTEGER NOT NULL,
+          at INTEGER NOT NULL,
+          note TEXT,
+          media_type TEXT,
+          content TEXT NOT NULL,
+          PRIMARY KEY (workspace_id, agent_id, artifact_id, version)
+        );
+      `),
+  },
 ]
 
 /** Run the migrations `connection` has not had, in order; returns the ids it ran. */

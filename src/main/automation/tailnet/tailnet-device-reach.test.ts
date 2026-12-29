@@ -258,6 +258,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // A person's answer to an agent that asks for a secret, as a message to it is.
   'agentSecrets.save': CHAT_OPERATE,
   'agentSecrets.dismiss': CHAT_OPERATE,
+  'artifacts.read': CHAT_READ,
 }
 
 const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
@@ -290,6 +291,7 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'surfaces.panel': CHAT_READ,
   'agentSurfaces.surface': CHAT_READ,
   'agentSecrets.asks': CHAT_READ,
+  'artifacts.list': CHAT_READ,
   'speech.changed': CHAT_READ,
   'agentSync.setupChanged': WORKSPACE,
 }

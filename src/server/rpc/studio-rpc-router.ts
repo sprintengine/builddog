@@ -128,6 +128,7 @@ import { createStudioSharedPlacesHandlers } from './studio-shared-places'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
 import type { AgentSecrets } from '../agent-secrets/agent-secrets'
+import type { Artifacts } from '../artifacts/artifacts'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createRemoteArtwork, type RemoteArtwork } from '../extensions/catalogue/remote-artwork'
 import {
@@ -348,6 +349,8 @@ export type StudioRpcRouterOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The secrets that chats' agents ask for; without them, `agentSecrets.*` is answered `unavailable`. */
   agentSecrets?: Pick<AgentSecrets, 'answer' | 'dismiss'>
+  /** What chats' agents saved under a name; without it, `artifacts.read` is answered `unavailable`. */
+  artifacts?: Pick<Artifacts, 'read'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
   /** What each chat's editor shows; without it, `editorState.read` is answered `unavailable`. */
@@ -994,6 +997,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
   const lifecycle = familyOf(() => options.modules?.lifecycle(), keep)
   const surfaces = familyOf(() => options.modules?.surfaces(), keep)
   const secrets = familyOf(() => options.agentSecrets, keep)
+  const artifacts = familyOf(() => options.artifacts, keep)
 
   /** A read of the chat surface, as the asker is shown it. */
   const chatRead = <R>(
@@ -2192,6 +2196,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
             return done.ok ? ok({}) : refuse('conflict', done.message)
           }),
         ),
+      ),
+
+    'artifacts.read': ({ key: wire, artifactId, version }, asking) =>
+      artifacts.ask('artifacts.read', (kept) =>
+        withKey(wire, asking, async (key) => {
+          const done = await kept.read(key, artifactId, version)
+          return done.ok ? ok(done.read) : refuse('not_found', done.message)
+        }),
       ),
 
     // ── What the Studio keeps beside its chats ───────────────────────────────

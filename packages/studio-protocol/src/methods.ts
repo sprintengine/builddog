@@ -181,6 +181,12 @@ import {
   type StudioAgentSecretsTopicMap,
 } from './agent-secrets.js'
 import {
+  STUDIO_ARTIFACTS_METHODS,
+  STUDIO_ARTIFACTS_TOPICS,
+  type StudioArtifactsMethodMap,
+  type StudioArtifactsTopicMap,
+} from './artifacts.js'
+import {
   STUDIO_AGENT_SYNC_METHODS,
   STUDIO_AGENT_SYNC_TOPICS,
   type StudioAgentSyncMethodMap,
@@ -405,6 +411,7 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioSurfacesMethodMap &
   StudioAgentSurfacesMethodMap &
   StudioAgentSecretsMethodMap &
+  StudioArtifactsMethodMap &
   StudioAccessMethodMap &
   StudioWebDevicesMethodMap &
   StudioWebTabMethodMap &
@@ -1024,6 +1031,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_SURFACES_METHODS,
   ...STUDIO_AGENT_SURFACES_METHODS,
   ...STUDIO_AGENT_SECRETS_METHODS,
+  ...STUDIO_ARTIFACTS_METHODS,
   ...STUDIO_ACCESS_METHODS,
   ...STUDIO_WEB_DEVICES_METHODS,
   ...STUDIO_WEB_TAB_METHODS,
@@ -1097,6 +1105,7 @@ export type StudioTopicMap = {
   StudioSurfacesTopicMap &
   StudioAgentSurfacesTopicMap &
   StudioAgentSecretsTopicMap &
+  StudioArtifactsTopicMap &
   StudioAccessTopicMap &
   StudioWebDevicesTopicMap &
   StudioWebTabTopicMap &
@@ -1154,6 +1163,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_SURFACES_TOPICS,
   ...STUDIO_AGENT_SURFACES_TOPICS,
   ...STUDIO_AGENT_SECRETS_TOPICS,
+  ...STUDIO_ARTIFACTS_TOPICS,
   ...STUDIO_ACCESS_TOPICS,
   ...STUDIO_WEB_DEVICES_TOPICS,
   ...STUDIO_WEB_TAB_TOPICS,

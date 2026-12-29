@@ -226,6 +226,13 @@ export const STUDIO_AGENT_SURFACES_CAPABILITY = 'agent-surfaces' as const
 export const STUDIO_AGENT_SECRETS_CAPABILITY = 'agent-secrets' as const
 
 /**
+ * This Studio keeps what its chats' agents make and name for the person
+ * (`artifacts.ts`): the `artifacts.list` stream and `artifacts.read`. Offered
+ * by a Studio whose core keeps them.
+ */
+export const STUDIO_ARTIFACTS_CAPABILITY = 'artifacts' as const
+
+/**
  * The agent CLIs on the Studio's machine: `cliRuntimes.*` (detect, install,
  * update) and `cliVersions.*` (whether each is behind its published version),
  * with their streams, and the catalogue that a window's pickers list
@@ -849,6 +856,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_SURFACE_SECRETS_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SECRETS_CAPABILITY,
+  STUDIO_ARTIFACTS_CAPABILITY,
   STUDIO_PROCESSES_CAPABILITY,
   STUDIO_BROWSER_TABS_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,

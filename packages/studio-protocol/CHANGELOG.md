@@ -22,6 +22,18 @@ New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 with the `actionId` that a push, fetch or pull may carry, `create` on
 `git.switchBranch`, and `residents.computer.check`.
 
+### Added (what a chat's agent made, by name)
+
+- The push topic `artifacts.list` (`{ key }`) sends what one chat's agent saved
+  with `artifact.save`, at once and then on each change: each artifact's id,
+  title, format and versions, with no content. `artifacts.read` (`{ key,
+  artifactId, version? }`) answers one version's content. Both need
+  `conversation:read` and are offered as `artifacts`.
+- `parseArtifactLink` and `artifactLinkFor` read and write
+  `builddog://artifact/<environmentId>/<chatId>/<agentId>/<artifactId>`, which
+  a client opens from a chat. `parseStudioLink` does not read it, so the OS
+  hands none over.
+
 ### Added (a conflict's answer never overwrites a newer conflict)
 
 - `git.resolveConflict` takes `replaces`, the file's text as the window last

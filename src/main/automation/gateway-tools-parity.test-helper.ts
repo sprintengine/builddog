@@ -9,6 +9,7 @@ import { createPullRequestTools } from '../../server/pull-requests/pull-request-
 import { createLocalServerTools } from '../../server/local-servers/local-server-tools'
 import { createFileViewTools } from '../../server/file-views/file-view-tools'
 import { createAgentSurfaceTools } from '../../server/agent-surfaces/agent-surface-tools'
+import { createArtifactTools } from '../../server/artifacts/artifact-tools'
 import { createAgentSecretTools } from '../../server/agent-secrets/agent-secret-tools'
 import { createWorkspaceTools } from '../../server/workspaces/workspace-tools'
 import { createCliRuntimeTools } from '../../server/core/cli-runtime-tools'
@@ -68,6 +69,7 @@ export function desktopToolParts(): DesktopToolParts {
       ...createFileViewTools(stub),
       ...createEditorShowTools(stub),
       ...createAgentSurfaceTools({ surfaces: stub }),
+      ...createArtifactTools({ artifacts: stub, folderOf: () => null, environmentId: () => null }),
       ...createAgentSecretTools({ secrets: stub, isChat: () => true }),
       ...createWorktreePoolTools(stub),
       ...createWorkspaceTools(stub),

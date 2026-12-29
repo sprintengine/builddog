@@ -10,6 +10,7 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
+import { errorMessage } from '../../shared/errors'
 import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
@@ -218,6 +219,7 @@ import { createSecretMask } from '../agent-secrets/secret-mask'
 import { createMcpServerForm } from '../mcp-servers/mcp-server-form'
 import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from '../mcp-servers/mcp-server-values'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
+import { createArtifacts } from '../artifacts/artifacts'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
 import { machineLaunchEnvOf, personSettingsFor } from '../../shared/person-settings'
 import { createPersonSettingsPush, type PersonSettingsPush } from './person-settings-push'
@@ -2165,6 +2167,21 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       agentSurfaces.turnEnded({ workspaceId: event.workspaceId, agentId: event.agentId })
   })
 
+  // What chats' agents save under a name for the person (`artifact.save`): kept
+  // here beside the chats, and deleted with them.
+  const artifacts = createArtifacts({ database, log: log('Artifacts') })
+  const sweepArtifacts = () =>
+    void artifacts
+      .sweep((workspaceId) => isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId))
+      .catch((error: unknown) => log('Artifacts')(errorMessage(error)))
+  let sweptTombstones = -1
+  const stopSweepingArtifacts = workspaceRegistry.subscribe(() => {
+    const count = workspaceRegistry.getTombstones().length
+    if (count === sweptTombstones) return
+    sweptTombstones = count
+    sweepArtifacts()
+  })
+
   // The passwords and keys that chats' agents ask the person for
   // (`secret.ask`), kept here with the chats. A settled or deleted chat's
   // values are forgotten with it.
@@ -2535,6 +2552,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         pullRequests.dispose()
         stopSweepingSecrets()
         agentSecrets.dispose()
+        stopSweepingArtifacts()
       },
       // The servers the Studio itself started stop with it: nothing would be
       // left to stop them from.
@@ -2664,6 +2682,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     editorStates,
     /** The surfaces that chats' agents draw in their chats (agent-surfaces.ts). */
     agentSurfaces,
+    /** What chats' agents saved under a name (artifacts.ts). */
+    artifacts,
     /** The secrets that chats' agents ask the person for (agent-secrets.ts). */
     agentSecrets,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */
