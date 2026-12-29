@@ -345,6 +345,8 @@ test("a paired desktop's client is the mesh's own, and a desktop that is away or
         supports: (capability: string) => capability !== 'caller-limit',
       } as unknown as StudioClient)
     },
+    holdStudio: () => () => undefined,
+    onMachineReached: () => () => undefined,
   }
   const paired = createPairedDesktopClients({ mesh: () => mesh })
   const reached = await paired.clientFor('tailnet:conn-1')

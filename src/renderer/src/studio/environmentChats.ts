@@ -1,4 +1,5 @@
 import { copy } from '../../../shared/copy'
+import { CONNECTION_QUIET_MS } from '../hooks/useLasting'
 import { errorMessage } from '../../../shared/errors'
 import { StudioError, type StudioClient, type StudioClientState } from '../../../../packages/client-runtime/src/public'
 import {
@@ -138,6 +139,13 @@ export type EnvironmentRows = {
    * said here until none has been for a while (`UNANSWERED_QUIET_MS`).
    */
   listFailure?: EnvironmentListFailure | null
+  /**
+   * It is followed, and its connection has been down for longer than a short
+   * drop (`CONNECTION_QUIET_MS`). Its rows say nothing of that by themselves:
+   * its agents are usually still working. What can only be opened by way of
+   * it reads this, such as a project's thread on a machine that does answer.
+   */
+  away?: true
   /**
    * A paired desktop's chat containers and their chats, as it last listed
    * them (`containerChats.list`). Each container's chats are drawn from here
@@ -337,6 +345,11 @@ export function createEnvironmentChatSource(
   }
 
   const tellOpen = (): void => {
+    // Every other source is live again once its sessions are read. The window's
+    // own reads none, so it is live as soon as its connection is open: a chat
+    // of this computer beside another machine's project would say that this
+    // computer does not answer.
+    if (!readsSessions && snapshot.stale && !closed) publish({ ...snapshot, stale: false })
     tellId()
     for (const listener of [...openListeners]) listener()
   }
@@ -370,8 +383,24 @@ export function createEnvironmentChatSource(
     stale: true,
     rows: NO_ROWS,
   }
+  /** Stops following the environment, while something does. */
+  let following: (() => void) | null = null
+  let awayTimer: ReturnType<typeof setTimeout> | null = null
+  /** The rows with `away` as the connection stands now, or in a while if it stays down. */
+  const notingAway = (next: EnvironmentChatsSnapshot): EnvironmentChatsSnapshot => {
+    if (next.stale && following !== null && !closed) {
+      if (!next.rows.away)
+        awayTimer ??= setTimeout(() => publishRows((rows) => ({ ...rows, away: true })), CONNECTION_QUIET_MS)
+      return next
+    }
+    if (awayTimer !== null) clearTimeout(awayTimer)
+    awayTimer = null
+    if (!next.rows.away) return next
+    const { away: _back, ...rows } = next.rows
+    return { ...next, rows }
+  }
   const publish = (next: EnvironmentChatsSnapshot): void => {
-    snapshot = next
+    snapshot = notingAway(next)
     for (const listener of [...listeners]) listener()
   }
   function markStale(): void {
@@ -735,7 +764,6 @@ export function createEnvironmentChatSource(
     if (askable && readDue(history, trigger, Date.now())) readRows()
   }
 
-  let following: (() => void) | null = null
   const follow = (): void => {
     if (following || closed) return
     const stopSessions = readsSessions
@@ -795,6 +823,7 @@ export function createEnvironmentChatSource(
       clearInterval(clock)
       stopActivity()
     }
+    snapshot = notingAway(snapshot)
     read()
     readRows()
   }
@@ -806,6 +835,7 @@ export function createEnvironmentChatSource(
     clearUnanswered()
     following?.()
     following = null
+    snapshot = notingAway(snapshot)
   }
 
   return {
@@ -1006,6 +1036,31 @@ export function knowEnvironments(
   }
 }
 
+/** What was followed last, for the routes that a view stops keeping awake. */
+let lastFollowed: {
+  targets: readonly FollowedEnvironment[]
+  make: (target: EnvironmentTarget) => EnvironmentChatSource
+} | null = null
+/** The routes that something drawn beside another chat reads through, and how many of them there are. */
+const keptAwake = new Map<string, number>()
+
+/**
+ * Keep a route followed live, though it rests otherwise: a paired desktop's
+ * chat container is followed only while the window shows its chat, and a
+ * project's thread in one shows beside the project's chat. The returned call
+ * lets it rest again.
+ */
+export function keepEnvironmentAwake(route: string): () => void {
+  keptAwake.set(route, (keptAwake.get(route) ?? 0) + 1)
+  if (environmentResting(route) && lastFollowed) followEnvironmentChats(lastFollowed.targets, lastFollowed.make)
+  return () => {
+    const left = keptAwake.get(route)! - 1
+    if (left > 0) return void keptAwake.set(route, left)
+    keptAwake.delete(route)
+    if (lastFollowed) followEnvironmentChats(lastFollowed.targets, lastFollowed.make)
+  }
+}
+
 /**
  * Follow exactly these environments' chats from this window: a route not
  * followed yet gets its source, and a route no longer named lets its source
@@ -1016,7 +1071,10 @@ export function followEnvironmentChats(
   targets: readonly FollowedEnvironment[],
   make: (target: EnvironmentTarget) => EnvironmentChatSource = (target) => createEnvironmentChatSource(target),
 ): void {
-  const wanted = new Map(targets.map((target) => [target.route, target]))
+  lastFollowed = { targets, make }
+  const wanted = new Map(
+    targets.map((target) => [target.route, keptAwake.has(target.route) ? { ...target, resting: false } : target]),
+  )
   let changed = false
   for (const [route, entry] of followed) {
     const want = wanted.get(route)

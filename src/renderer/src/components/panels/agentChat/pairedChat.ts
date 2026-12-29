@@ -10,7 +10,12 @@ import type { MeshConversationKey } from '../../../../../shared/tailnet-mesh'
 import { errorMessage } from '../../../../../shared/errors'
 import { randomId } from '../../../../../shared/random-id'
 import { environmentChatSourceFor } from '../../../studio/environmentChats'
-import { askEnvironment, pairedTarget, type EnvironmentTarget } from '../../../studio/environmentStudio'
+import {
+  askEnvironment,
+  pairedTarget,
+  WINDOW_STUDIO_ROUTE,
+  type EnvironmentTarget,
+} from '../../../studio/environmentStudio'
 import { changeEnvironmentChat } from '../../../studio/environmentChatRecords'
 import { windowEnvironmentChatSnapshots, type EnvironmentChatSnapshots } from '../../../studio/environmentChatSnapshots'
 import type {
@@ -220,7 +225,9 @@ export function createPairedChatTransport(input: {
     },
     get environment() {
       const id = welcome()?.environment.id ?? null
-      if (where?.id !== id) where = { id, label: machineName, route: target.route }
+      // This computer's own chat read by its address (a thread of another machine's project) is on no other machine.
+      const own = target.route === WINDOW_STUDIO_ROUTE
+      if (where?.id !== id) where = { id, label: own ? null : machineName, route: own ? null : target.route }
       return where
     },
     services,

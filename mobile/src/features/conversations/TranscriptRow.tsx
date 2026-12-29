@@ -124,7 +124,7 @@ export const ConversationItem = memo(function ConversationItem({
   /** Where the chat shows its subagents' sign-ins; only a row that draws one is handed it. */
   signInPlaces?: ReadonlyMap<string, ConversationSubagent>;
   /** The sign-in of a subagent's CLI, where the phone can offer it; only a row that draws one is handed it. */
-  signInSubagent?: (subagent: ConversationSubagent) => PhoneChatSignIn | undefined;
+  signInSubagent?: (subagent: ConversationSubagent) => PhoneChatSignIn | { away: string } | undefined;
   /** The agent's own sign-in; only the latest failed turn of an agent that is not signed in is handed it. */
   signIn?: PhoneChatSignIn;
   /** The passages quotes mark in this reply; only an agent's reply is handed them. */
@@ -210,7 +210,15 @@ export const ConversationItem = memo(function ConversationItem({
     places.flatMap((place) => {
       const subagent = signInPlaces?.get(place);
       const offered = subagent && signInSubagent?.(subagent);
-      return offered ? [<ChatSignIn key={subagent.providerId} signIn={offered} />] : [];
+      if (!offered) return [];
+      const key = `${subagent.elsewhere?.environmentId ?? ""}:${subagent.providerId}`;
+      return "away" in offered
+        ? [
+            <Text key={key} style={styles.meta}>
+              {offered.away}
+            </Text>,
+          ]
+        : [<ChatSignIn key={key} signIn={offered} />];
     });
   // A message Studio sent the chat itself: its quiet line under Studio's name,
   // as the desktop draws it, never the person's bubble and nothing to act on.

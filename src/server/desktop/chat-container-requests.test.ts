@@ -142,3 +142,18 @@ test('the steps that the shell says of a making reach only the client of that cr
   requests.setupSaid({ commandId: 'abc', steps: ['x'] })
   stop()
 })
+
+test('a chat that its caller lists before it is made takes the id that it is listed by', async () => {
+  let asked: ReturnType<typeof parseChatContainerRequest> | null = null
+  const requests = createChatContainerRequests({
+    ask: async (request) => ((asked = parseChatContainerRequest(request)), answer),
+  })
+  await requests.create({
+    place: { kind: 'local' },
+    folder: null,
+    request: { noProject: true, agentId: 'agent-a', name: 'Fix tax' } as never,
+    launchCommandId: 'launch-1',
+  })
+  const parsed = asked as ReturnType<typeof parseChatContainerRequest> | null
+  assert.deepEqual(parsed?.ok && [parsed.request.chat.agentId, parsed.request.chat.name], ['agent-a', 'Fix tax'])
+})

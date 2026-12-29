@@ -75,11 +75,13 @@ const THREADS = [
 const page: StudioArtifact = { id: 'plan', title: 'Launch plan', format: 'document', versions: [{ version: 2, at: 1 }] }
 
 const followed: unknown[] = []
+/** What the project's server says of its threads; null while it says nothing. */
+let said: ConversationSubagent[] | null = THREADS
 const transport = {
   services: {
     followPush: (input: { params: unknown; onPayload: (frame: unknown) => void }) => {
       followed.push(input.params)
-      input.onPayload({ subagents: THREADS })
+      if (said) input.onPayload({ subagents: said })
       return () => undefined
     },
   },
@@ -138,6 +140,7 @@ afterEach(() => {
   opened.length = 0
   project = kept
   followed.length = 0
+  said = THREADS
   vi.unstubAllGlobals()
 })
 const group = (name: string) => place.querySelector(`[data-project-group="${name}"]`)?.textContent
@@ -216,4 +219,16 @@ test('a routine that waits says so, and one on a machine that is away offers not
   const row = place.querySelector('[data-project-routine="prs"]')!
   expect(row.textContent).toContain('Starts when the chat is free')
   expect(row.querySelector('button')).toBeNull()
+})
+
+test('there are no threads only once the project’s server says so, and not while its machine is away', () => {
+  const drawn = (subagents: ConversationSubagent[] | null) => {
+    act(() => root.unmount())
+    root = createRoot(place)
+    said = subagents
+    draw()
+    return place.querySelector('[data-project-threads]')!.textContent
+  }
+  expect(drawn(null)).toBe('')
+  expect(drawn([])).toContain('No threads yet')
 })

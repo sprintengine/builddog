@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { afterAll, beforeAll, test } from 'vitest'
 
+import { standInPrograms } from '../../tests/stand-in-programs'
 import { acquireDataDirLock } from './core/data-dir'
 import { connectLoopback } from './wsl/front-door-client'
 import { enterFrontDoor, ownerTokenHash } from './wsl/front-door-proof'
@@ -45,7 +46,7 @@ afterAll(() => {
 function isolatedEnv(name: string): NodeJS.ProcessEnv {
   const home = join(scratch, name, 'home')
   mkdirSync(home, { recursive: true })
-  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home }
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, ...standInPrograms(join(home, '..')) }
   env.XDG_DATA_HOME = join(home, '.local', 'share')
   env.XDG_STATE_HOME = join(home, '.local', 'state')
   for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]

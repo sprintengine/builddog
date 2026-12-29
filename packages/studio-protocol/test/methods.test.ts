@@ -279,6 +279,13 @@ test('a create carries the layout the chat opens with, read as a chat layout', (
 test('a create names a folder on that machine in place of a workspace, as a new chat there', () => {
   const create = (params: Record<string, unknown>) =>
     parseStudioMethodParams('conversation.create', { commandId: 'c-1', ...params })
+  assert.deepEqual(create({ folder: '/home/dev/app', agentId: 'agent-codex-1a2b3c' }), {
+    ok: true,
+    params: { folder: '/home/dev/app', agentId: 'agent-codex-1a2b3c', commandId: 'c-1' },
+  })
+  // Only a new chat's agent is named: an agent that a workspace has is never taken over.
+  assert.equal(create({ workspaceId: 'ws-1', agentId: 'agent-codex-1a2b3c' }).ok, false)
+  assert.equal(create({ folder: '/home/dev/app', agentId: '../agent' }).ok, false)
   assert.deepEqual(create({ folder: ' /home/dev/app ', prompt: 'hi', worktree: true, worktreeName: 'fix' }), {
     ok: true,
     params: { prompt: 'hi', folder: '/home/dev/app', worktree: true, worktreeName: 'fix', commandId: 'c-1' },

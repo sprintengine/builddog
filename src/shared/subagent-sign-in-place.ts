@@ -2,8 +2,9 @@
 // and on the phone. It goes under the row that says a sub-agent failed, since
 // that row is what the person reads last. A sub-agent that has no such row yet
 // (its start waited for it, say) has the sign-in under the step that gave it
-// its task. Signing in to a CLI once serves every sub-agent that waits for it,
-// so each CLI has one place: under the newest of those rows.
+// its task. Signing in to a CLI once serves every sub-agent on that machine
+// that waits for it, so each CLI of a machine has one place: under the newest
+// of those rows.
 
 import type { ConversationAgentNotice } from '../../packages/conversation-protocol/src/public'
 
@@ -21,7 +22,7 @@ export function noticePlace(row: string, index: number): string {
  * `noticePlace`. `mentions` runs from the oldest to the newest, and `waiting`
  * holds only the sub-agents that wait for a sign-in.
  */
-export function placeSubagentSignIns<S extends { providerId: string }>(
+export function placeSubagentSignIns<S extends { providerId: string; elsewhere?: { environmentId: string } }>(
   mentions: Iterable<SubagentMention>,
   waiting: ReadonlyMap<string, S>,
 ): ReadonlyMap<string, S> {
@@ -51,8 +52,9 @@ export function placeSubagentSignIns<S extends { providerId: string }>(
   const served = new Set<string>()
   for (const [id, place] of [...[...failed].reverse(), ...[...tasked].reverse()]) {
     const subagent = waiting.get(id)!
-    if (served.has(subagent.providerId)) continue
-    served.add(subagent.providerId)
+    const signIn = `${subagent.elsewhere?.environmentId ?? ''} ${subagent.providerId}`
+    if (served.has(signIn)) continue
+    served.add(signIn)
     places.set(place, subagent)
   }
   return places

@@ -15,6 +15,7 @@ import {
   chatTurnEndedAt,
   type ChatListRow,
 } from "../conversations/conversationListLogic";
+import type { SubagentChatParent } from "../conversations/subagentLogic";
 import type { Resident } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
@@ -44,7 +45,7 @@ export interface Notice {
   /** When it happened, for the row's age. */
   at: number;
   /** Where opening it lands: the chat itself, or the chat of one of the person's long-lived agents. */
-  target: { deviceId: string; thread: ConversationThread } | { deviceId: string; residentId: string };
+  target: { deviceId: string; thread: ConversationThread; parent?: SubagentChatParent } | { deviceId: string; residentId: string };
 }
 
 export interface NoticeBuildInput {
@@ -83,7 +84,7 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
     const state = chatRowState(thread, { now: input.now, openedAt });
     const { title } = chatRowTitle(row);
     const context = row.projectName || null;
-    const target = { deviceId: row.deviceId, thread };
+    const target = { deviceId: row.deviceId, thread, ...(row.threadOf ? { parent: row.threadOf } : {}) };
     const key = `${row.deviceId}:${thread.agentId}`;
     if (state === "needs-input") {
       notices.push({
@@ -100,7 +101,8 @@ export function buildNotices(input: NoticeBuildInput): Notice[] {
     }
     // A finished chat always has a turn end; the fallback only satisfies the type.
     const ended = chatTurnEndedAt(thread) ?? thread.updatedAt;
-    if (state === "finished" && input.now - ended < CHAT_EARLIER_AFTER_MS) {
+    // How a project's thread ended is its project's to say, as for a thread beside the project.
+    if (state === "finished" && !row.threadOf && input.now - ended < CHAT_EARLIER_AFTER_MS) {
       notices.push({
         // The turn's end is part of the id: a second turn finishing on the
         // same chat is a second notice, and marking the first read must not

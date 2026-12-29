@@ -395,6 +395,8 @@ export type ChatContainerChat = {
   permissionPreset?: string
   permissionMode?: string
   effort?: string
+  /** The id that its agent takes, where the project that started it lists it under one. */
+  agentId?: string
   /** The chat runs at its model's faster speed, which can cost more. */
   fast?: true
   mode?: 'plan' | 'ask'
@@ -438,7 +440,7 @@ export type ChatContainerAnswer =
     }
   | { ok: false; code: string; message: string }
 
-const CHAT_TEXT_MEMBERS = ['cli', 'model', 'name', 'permissionPreset', 'permissionMode', 'effort'] as const
+const CHAT_TEXT_MEMBERS = ['cli', 'model', 'name', 'permissionPreset', 'permissionMode', 'effort', 'agentId'] as const
 
 /**
  * The server's request as main reads it: every member checked, and nothing

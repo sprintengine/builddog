@@ -179,3 +179,12 @@ test("with more than one machine paired, a notice says which one it is from", ()
   machines.delete("dev_2");
   assert.equal(buildNotices({ chats, openedAt: {}, now: NOW, machines })[0].machine, null);
 });
+
+test("a project's thread on another machine rings while it waits, over its project, and its end is the project's to say", () => {
+  const threadOf = { agentId: "lead", name: "Storefront", main: true, at: { deviceId: "dev_2", workspaceId: "shop" } };
+  const [waiting] = buildNotices({ chats: [chat({ phase: "waiting_for_input" }, { threadOf })], openedAt: {}, now: NOW });
+  assert.deepEqual(waiting.target.parent, threadOf);
+  const opened = { "chat:dev_1:a1": minutesAgo(30) };
+  assert.equal(buildNotices({ chats: [chat()], openedAt: opened, now: NOW }).length, 1);
+  assert.equal(buildNotices({ chats: [chat({}, { threadOf })], openedAt: opened, now: NOW }).length, 0);
+});

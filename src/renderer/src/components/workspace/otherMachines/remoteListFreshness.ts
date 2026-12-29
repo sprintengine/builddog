@@ -59,6 +59,15 @@ export function remoteLastKnownOf(
   return null
 }
 
+/**
+ * Whether opening something on a machine would show it. One that is not
+ * answering, has signed this device out or shares no protocol would not; a
+ * distribution or a container that is only not running is started by opening
+ * something of it.
+ */
+export const machineOpens = (lastKnown: RemoteLastKnown | null): boolean =>
+  lastKnown === null || lastKnown.reason === 'not-connected'
+
 // ── What the row says ───────────────────────────────────────────────────────
 
 /** What a row from a last-known list says: its words, whether Pair again is offered, and the sentence on hover. */

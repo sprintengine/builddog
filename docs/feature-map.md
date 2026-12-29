@@ -71,7 +71,13 @@ thread's first message, written and read, in `src/shared/project-thread.ts`;
 the limit of eight and the queue in `src/main/automation/subagent-tools.ts`, `src/main/subagent-start.ts` and
 `src/main/subagent-lifecycle.ts`; the heading that tells an agent's message from the person's in
 `src/shared/agent-message-heading.ts`; what the person answered a thread, kept in the project's chat as `subagent_answered`,
-in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for the window and the phone, are in
+in `src/main/subagent-answers.ts`. A thread that is a chat on another machine: the project's list of them in
+`src/server/projects/elsewhere-record.ts` (kept in `project.json`), their life, on the same rules as any thread's, in
+`src/server/projects/elsewhere-threads.ts`, the connections that they are followed on in
+`src/server/projects/elsewhere-machines.ts`, the machine that an agent names in
+`src/server/projects/elsewhere-machine-named.ts`, the clone that they work in there in
+`src/server/projects/elsewhere-repository.ts`, and the one view of all of a chat's sub-agents, here and there, in
+`src/server/projects/every-subagent.ts`. The groups and the one line of a thread, for the window and the phone, are in
 `src/shared/conversation/projectThreads.ts`. In the window: the details card is
 `src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx` with
 `src/renderer/src/components/workspace/pane/panel/ProjectRoutines.tsx`, a routine that came due
@@ -83,9 +89,20 @@ in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for 
 `src/renderer/src/components/panels/agentChat/subagentRequests.tsx` and the answer that stays
 `src/renderer/src/components/panels/agentChat/subagentAnswerRow.tsx`. On the phone, in
 `mobile/src/features/conversations/`: `ProjectSheet.tsx`, `ThreadQuestions.tsx`, `ProjectTaskRow.tsx` and
-`useProjectNow.ts`, and the routines in `mobile/src/features/projects/ProjectRoutines.tsx`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
+`useProjectNow.ts`, and the routines in `mobile/src/features/projects/ProjectRoutines.tsx`. A thread on another machine than
+the project's: its place on the row is `elsewhere` (`packages/conversation-protocol/src/serverFrames.ts`), and the chats
+to leave out of the lists are `StudioProject.threadsElsewhere`. The window finds the machine and reads the thread there
+with `src/renderer/src/components/panels/agentChat/threadPlaces.ts`, draws it with `ListedSubagentChat`
+(`src/renderer/src/components/panels/AgentChatView.tsx`), and opens the project for whatever names one
+(`projectThreadToOpen` in `src/renderer/src/components/projects/projectsModel.ts`). The phone does so in
+`mobile/src/features/conversations/`: `threadPlaces.ts`, `usePhonePlaces.ts` and `ThreadElsewhereScreen.tsx`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
 to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/projects/project-agent.test.ts`,
 `src/server/projects/project-notes.test.ts`,
+`src/server/studio-server.project-threads-elsewhere.test.ts` (two whole servers, paired, each of them started again),
+`src/server/projects/elsewhere-threads.test.ts` (with the stand-in for a machine in
+`src/server/projects/elsewhere-machine.test-helper.ts`), `src/server/projects/elsewhere-machines.test.ts`,
+`src/server/projects/elsewhere-record.test.ts`, `src/server/projects/elsewhere-repository.test.ts`,
+`src/server/projects/elsewhere-machine-named.test.ts`,
 `src/main/subagent-answers.test.ts`,
 `src/main/subagent-start.test.ts`,
 `src/shared/agent-message-heading.test.ts`,
@@ -95,6 +112,8 @@ to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/pro
 `src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`,
 `src/renderer/src/components/panels/agentChat/farSubagentCheckout.test.tsx`,
 `src/server/projects/project-routines.test.ts`,
+`src/renderer/src/components/panels/agentChat/threadElsewhere.test.tsx`,
+`mobile/src/features/conversations/threadPlaces.regression.test.js`,
 `src/server/core/studio-project-routines.test.ts`,
 `src/renderer/src/components/panels/agentChat/projectRoutineRow.test.tsx`,
 `mobile/src/features/projects/phoneProjects.regression.test.js`.

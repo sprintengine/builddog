@@ -82,7 +82,8 @@ export function readRemoteChat(workspaceId: string, agentId: string | null): Rem
     const open = chats.get(agentId)
     if (open) return open
     for (const entry of chats.values())
-      if (entry.subagents.some((subagent) => subagent.agentId === agentId)) return entry
+      // A project's thread on another machine than the project is not that chat's machine's to answer for.
+      if (entry.subagents.some((subagent) => subagent.agentId === agentId && !subagent.elsewhere)) return entry
     return null
   }
   let last: RemoteChatEntry | null = null

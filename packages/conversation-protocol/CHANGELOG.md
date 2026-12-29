@@ -12,6 +12,10 @@
 
 ### Added
 
+- **A sub-agent whose chat is on another machine.** `elsewhere` on a sub-agent's
+  row names the machine and the chat there (`ConversationSubagentPlace`). The
+  rest of the row is what the project's server last heard. A reader built before
+  it ignores the member, and would look for the chat on the parent's machine.
 - **A sub-agent that is `queued`.** One more value of a sub-agent's `status`: its
   chat is a project's, as many as may run at once are running, and it starts by
   itself when its turn comes. Its chat has no session yet, or takes its next task

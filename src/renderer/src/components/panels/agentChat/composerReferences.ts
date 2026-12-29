@@ -95,7 +95,8 @@ export function useComposerReferences(
       return { chats: NONE, pullRequests: NONE }
     const state = useWorkspaceStore.getState()
     const rows = environmentChatsNow(state).filter(
-      (row) => !isHiddenFromRail({ mode: row.mode as never }, state.appSettings.modules),
+      // A project's thread is named by its project's agent, as one on the project's own machine is.
+      (row) => !row.threadElsewhere && !isHiddenFromRail({ mode: row.mode as never }, state.appSettings.modules),
     )
     return kind === 'mention'
       ? { chats: chatReferenceRows(nameableChats(rows, route, chatId), route), pullRequests: NONE }

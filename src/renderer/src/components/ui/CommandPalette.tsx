@@ -222,6 +222,8 @@ interface Props {
   onOpenRemoteConnections: () => void
   /** Open another environment's chat as its sidebar row does; the id of the chat here that shows it, or null. */
   onOpenEnvironmentChat?: (spec: RemoteSessionOpenSpec) => string | null
+  /** Opens one of this computer's chats beside the project that it is a thread of; null for every other chat. */
+  onOpenThread?: (chatId: string) => string | null
   /** Every machine's projects. A project's chat is found and drawn as its project. */
   projects?: readonly WindowProject[]
   /** Open a project as its row in the sidebar does. */
@@ -267,6 +269,7 @@ export default function CommandPalette({
   onStartChatWith,
   onOpenRemoteConnections,
   onOpenEnvironmentChat,
+  onOpenThread,
   projects = NO_PROJECTS,
   onOpenProject,
   onNewProject,
@@ -766,41 +769,45 @@ export default function CommandPalette({
       // the keywords: found by a path, `#482` or the branch name. None is
       // printed under the title as a matter of course — the row names its
       // project beside the title, and says which of these matched when one
-      // did (`chatMatchReason`).
-      ...[...chatRows].map(([id, { row, facts, here }]): Command => {
+      // did (`chatMatchReason`). A project's thread has no row, as one beside
+      // its project has none: what was said in it is still found.
+      ...[...chatRows].flatMap(([id, { row, facts, here }]): Command[] => {
+        if (row.threadElsewhere) return []
         // A project's chat is its project: named and marked as in the sidebar.
         const project = projectOfRow.get(id)
-        return {
-          id: workspaceSwitchRowId(id),
-          // The chat's own title, the way the sidebar lists it: the group
-          // heading already says these are conversations, and a "Switch to:"
-          // in front of every one of them was the verb said eight times.
-          // "switch" still finds them, through the keywords.
-          label: project?.name ?? row.title,
-          keywords: [
-            // not-copy: search keywords that the palette matches against what a person types; they are never shown.
-            'switch to',
-            here ? workspaceSearchKeywords(modeOfRow(row)) : row.machineName,
-            project && appCopy.projects.project,
-            facts.folderPath,
-            chatSearchKeywords(here ? (chatPullRequests.get(id) ?? []) : facts.pullRequests, facts.branch),
-          ]
-            .filter(Boolean)
-            .join(' '),
-          mark: {
-            kind: 'chat',
-            workspaceId: id,
-            mode: modeOfRow(row),
-            ...(project && { project: { glyph: project.glyph, hue: project.hue } }),
+        return [
+          {
+            id: workspaceSwitchRowId(id),
+            // The chat's own title, the way the sidebar lists it: the group
+            // heading already says these are conversations, and a "Switch to:"
+            // in front of every one of them was the verb said eight times.
+            // "switch" still finds them, through the keywords.
+            label: project?.name ?? row.title,
+            keywords: [
+              // not-copy: search keywords that the palette matches against what a person types; they are never shown.
+              'switch to',
+              here ? workspaceSearchKeywords(modeOfRow(row)) : row.machineName,
+              project && appCopy.projects.project,
+              facts.folderPath,
+              chatSearchKeywords(here ? (chatPullRequests.get(id) ?? []) : facts.pullRequests, facts.branch),
+            ]
+              .filter(Boolean)
+              .join(' '),
+            mark: {
+              kind: 'chat',
+              workspaceId: id,
+              mode: modeOfRow(row),
+              ...(project && { project: { glyph: project.glyph, hue: project.hue } }),
+            },
+            group: 'agents',
+            run: () => {
+              if (project && onOpenProject) onOpenProject(project)
+              else if (here) setActiveWorkspaceForWindow(workspaceWindowId, row.workspaceId as WorkspaceId)
+              else onOpenEnvironmentChat?.(openSpecOfConversation(row))
+              onClose()
+            },
           },
-          group: 'agents',
-          run: () => {
-            if (project && onOpenProject) onOpenProject(project)
-            else if (here) setActiveWorkspaceForWindow(workspaceWindowId, row.workspaceId as WorkspaceId)
-            else onOpenEnvironmentChat?.(openSpecOfConversation(row))
-            onClose()
-          },
-        }
+        ]
       }),
       // A project that nothing was said in yet, or whose chat isn't listed here.
       ...(onOpenProject
@@ -1342,6 +1349,8 @@ export default function CommandPalette({
   searchableChatsRef.current = searchableChats
   const openEnvironmentChatRef = useRef(onOpenEnvironmentChat)
   openEnvironmentChatRef.current = onOpenEnvironmentChat
+  const openThreadRef = useRef(onOpenThread)
+  openThreadRef.current = onOpenThread
   // Only the providers whose groups the scope admits. A provider whose rows
   // would be filtered out anyway must not RUN: Find-in-Path would otherwise
   // read every source's scan for a list it hides, and the terminal star would
@@ -1359,6 +1368,7 @@ export default function CommandPalette({
             chats: () => searchableChatsRef.current,
             windows: () => useWorkspaceStore.getState(),
             openEnvironmentChat: (spec) => openEnvironmentChatRef.current?.(spec) ?? null,
+            openThread: (chatId) => openThreadRef.current?.(chatId) ?? null,
           }),
       }),
     [],

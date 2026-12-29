@@ -29,7 +29,7 @@ import { pairedMachinesRefusal } from '../../../server/policy/remote-control-pol
 import { createTailnetMeshStore, type StoredMeshConnection, type TailnetMeshStore } from './tailnet-mesh-store'
 import type { TailnetPeerIdentity } from './tailnet-peer-identity'
 import { createPeerStudios, peerRefusal, peerStudioTicket, type PeerStudioTarget } from './tailnet-peer-studio'
-import type { StudioClient } from '../../../../packages/client-runtime/src/public'
+import type { StudioClient, StudioClientState } from '../../../../packages/client-runtime/src/public'
 import type { UsageWireArgs } from '../../../../packages/studio-protocol/src/chat-stores'
 import { STUDIO_CONTAINER_CHAT_LIST_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
 import { containerChatsOf } from '../../../../packages/studio-protocol/src/environment-access'
@@ -224,6 +224,8 @@ export type TailnetMeshService = {
    * unknown pairing, a machine away, refused, or on a Studio too old to ask.
    */
   askStudio<T>(connectionId: string, work: (client: StudioClient) => Promise<T>, timeoutMs?: number): Promise<T>
+  /** Keep that client's connection open while something is followed on it (`PeerStudios.hold`). Nothing for a machine that is not paired. */
+  holdStudio(connectionId: string, onState: (state: StudioClientState) => void): () => void
   shutdown(): void
 }
 
@@ -1126,6 +1128,12 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       } catch (error) {
         throw new Error(peerRefusal(connection, error).message)
       }
+    },
+    holdStudio(connectionId, onState) {
+      const connection = connectionFor(connectionId)
+      return connection && !pairedMachinesRefusal()
+        ? peerStudios.hold(peerTarget(connection), onState)
+        : () => undefined
     },
 
     shutdown(): void {

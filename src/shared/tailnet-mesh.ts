@@ -72,6 +72,8 @@ export type MeshWorkspace = {
    * What the chat's row draws, as its machine's record says (`chat-rows`).
    */
   row?: MeshWorkspaceRow
+  /** Its agents, sub-agents too, by which another machine's project knows a thread before it hears the chat's id. */
+  agentIds?: string[]
   /** The chat is a long-lived agent's own (shared/residents.ts), which is in no list of chats or projects either. */
   resident?: true
   /** The project that the chat is the one chat of (`projects.*`): it is shown by its project, and not among the chats. */

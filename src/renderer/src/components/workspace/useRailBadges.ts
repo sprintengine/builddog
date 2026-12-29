@@ -48,6 +48,12 @@ export function useRailBadges(input: {
    * really covers is the only one it silences.
    */
   snoozedWorkspaceIds: ReadonlySet<string>
+  /**
+   * The chats here that another machine's project runs as its threads
+   * (`threadsRunHere`). They count only while blocked, as they do from every
+   * other machine (`chatsWantingYou`): no list here has a row that clears them.
+   */
+  threadsHere: ReadonlySet<string>
   /** How many of the other machines' chats want the person (`chatsWantingYou`); none of them is in `workspaces`. */
   environmentChatsWanting: ChatsWanting
   /** The chat actually on screen, or null while a door holds the card region. */
@@ -59,6 +65,7 @@ export function useRailBadges(input: {
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
+    threadsHere,
     environmentChatsWanting,
     onScreenWorkspaceId,
     activeGlobalSurface,
@@ -101,6 +108,7 @@ export function useRailBadges(input: {
       if (snoozedWorkspaceIds.has(workspace.id)) continue
       const activity = activityByWorkspaceId[workspace.id] ?? 'idle'
       if (activity === 'needs-input') needsInput += 1
+      else if (threadsHere.has(workspace.id)) continue
       else if (activity === 'failed') failed += 1
       else if (unseenDoneIds.has(workspace.id)) finished += 1
     }
@@ -113,6 +121,7 @@ export function useRailBadges(input: {
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
+    threadsHere,
     environmentChatsWanting,
     onScreenWorkspaceId,
     rowBadges,

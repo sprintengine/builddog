@@ -2,6 +2,7 @@ import type { Workspace } from '../../../../../shared/workspace'
 import { startingEnvironmentChat } from '../../../studio/pendingChatChanges'
 import { isSettledWorkspace } from '../../../utils/workspaceSettle'
 import { isSnoozedWorkspace } from '../../../utils/workspaceSnooze'
+import { machineOpens } from '../otherMachines/remoteListFreshness'
 import {
   remoteConversationAsleep,
   remoteRowActivity,
@@ -38,15 +39,12 @@ export function drawnChatKeyOf(row: HTMLElement): string | null {
   return row.dataset.workspaceId || row.dataset.chatAddress || null
 }
 
-/**
- * Whether opening another machine's chat now would show it. One whose machine
- * is not answering, has signed this device out or shares no protocol would
- * not, and one that is still starting is not there yet. A distribution or a
- * container that is only not running is started by opening its chat.
- */
+/** Whether opening another machine's chat now would show it: one that is still starting is not there yet. */
 function opensNow(conversation: RemoteConversation): boolean {
-  if (conversation.lastKnown && conversation.lastKnown.reason !== 'not-connected') return false
-  return startingEnvironmentChat(conversation.route, conversation.workspaceId) === null
+  return (
+    machineOpens(conversation.lastKnown) &&
+    startingEnvironmentChat(conversation.route, conversation.workspaceId) === null
+  )
 }
 
 /** This computer's chats and every other machine's, each as the sidebar lists it. */
@@ -84,7 +82,9 @@ export const NO_CHATS_WANTING: ChatsWanting = { needsInput: 0, failed: 0, finish
  * badge, by what each one's row says: blocked on an answer, stopped by a
  * failed turn, or finished with nobody looking. The chat on screen is not
  * counted, and neither is one that is passed over: a number that opening the
- * chat cannot clear is a number that never goes away.
+ * chat cannot clear is a number that never goes away. A project's thread
+ * counts only while it is blocked: no list has a row for it, and how it ended
+ * is its project's to say, as for a thread beside the project.
  */
 export function chatsWantingYou(chats: readonly RailChat[], onScreenLayerId: string | null, now: number): ChatsWanting {
   const wanting = { ...NO_CHATS_WANTING }
@@ -92,6 +92,7 @@ export function chatsWantingYou(chats: readonly RailChat[], onScreenLayerId: str
     if (!conversation || passedOver || (layerId !== null && layerId === onScreenLayerId)) continue
     const activity = remoteRowActivity(conversation)
     if (activity === 'needs-input') wanting.needsInput += 1
+    else if (conversation.threadElsewhere) continue
     else if (activity === 'failed') wanting.failed += 1
     else if (remoteRowFinishUnseen(conversation, now)) wanting.finished += 1
   }

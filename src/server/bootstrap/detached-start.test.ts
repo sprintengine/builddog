@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
 import { afterAll, afterEach, beforeAll, test } from 'vitest'
 
+import { standInPrograms } from '../../../tests/stand-in-programs'
 import { attachRelay, type AttachedRelay } from '../../main/environments/ssh/relay-client'
 import { READY_MARKER } from './detached-start'
 
@@ -79,7 +80,7 @@ function start(home: string, dataDir: string, extra: string[] = []): { started: 
     process.execPath,
     [join(tree, 'server.cjs'), 'start', '--detach', '--data-dir', dataDir, ...extra],
     {
-      env: { PATH: process.env.PATH, HOME: home, SHELL: '/bin/sh' },
+      env: { HOME: home, ...standInPrograms(join(home, '..', 'programs')) },
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8',
       timeout: 120_000,
@@ -214,7 +215,7 @@ test('a run lock that names another machine is refused in words, its pid never s
   )
   writeFileSync(join(runDir, 'server.json'), JSON.stringify({ v: 1, pid: process.pid, hostId: 'host:build-box-2' }))
   const result = spawnSync(process.execPath, [join(tree, 'server.cjs'), 'start', '--detach', '--data-dir', dataDir], {
-    env: { PATH: process.env.PATH, HOME: home },
+    env: { HOME: home, ...standInPrograms(join(home, '..', 'programs')) },
     encoding: 'utf8',
   })
   assert.match(

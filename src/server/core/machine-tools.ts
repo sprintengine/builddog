@@ -160,22 +160,22 @@ function chatsOf(
   return { chats: chats.slice(0, MAX_CHATS_PER_MACHINE), omitted: Math.max(0, chats.length - MAX_CHATS_PER_MACHINE) }
 }
 
+/**
+ * What an empty list says. A server that a desktop reaches says where it
+ * runs, so that an agent there does not read the empty list as there being
+ * no such server: it is talking to one.
+ */
+export function noOtherMachines(place: ServerPlace | undefined): string {
+  const words = copy.server.core.machineTools
+  if (place?.kind === 'wsl') return words.thisBuildDogRunsInWsl(place.distro)
+  if (place?.kind === 'ssh') return words.thisBuildDogRunsOnAnSshMachine(place.machine)
+  if (place?.kind === 'container') return words.thisBuildDogRunsInAChatContainer(place.machine)
+  return words.reachesNoOtherMachines
+}
+
 export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[] {
   const words = copy.server.core.machineTools
   const answerMs = deps.answerMs ?? MACHINE_ANSWER_MS
-
-  /**
-   * What an empty list says. A server that a desktop reaches says where it
-   * runs, so that an agent there does not read the empty list as there being
-   * no such server: it is talking to one.
-   */
-  function noOtherMachines(): string {
-    const place = deps.place?.()
-    if (place?.kind === 'wsl') return words.thisBuildDogRunsInWsl(place.distro)
-    if (place?.kind === 'ssh') return words.thisBuildDogRunsOnAnSshMachine(place.machine)
-    if (place?.kind === 'container') return words.thisBuildDogRunsInAChatContainer(place.machine)
-    return words.reachesNoOtherMachines
-  }
 
   /** One machine's chats, asked of its Studio; a refusal or a silence is said in words. */
   async function ask(
@@ -285,7 +285,7 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
         // Nor is an agent in a chat that a paired device or app started here, which would read through it.
         if (isGuestDevice(context) || deps.startedByAnother?.(context))
           return toolError('tailnet_local_only', words.aPairedDeviceIsNotRelayed)
-        if (!deps.machines) return toolSuccess({ machines: [], words: noOtherMachines() })
+        if (!deps.machines) return toolSuccess({ machines: [], words: noOtherMachines(deps.place?.()) })
         let entries: EnvironmentEntry[]
         try {
           entries = await deps.machines()
@@ -296,7 +296,7 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
         const machines = (await Promise.all(entries.map((entry) => view(entry)))).filter(
           (machine): machine is MachineView => machine !== null,
         )
-        return toolSuccess(machines.length > 0 ? { machines } : { machines, words: noOtherMachines() })
+        return toolSuccess(machines.length > 0 ? { machines } : { machines, words: noOtherMachines(deps.place?.()) })
       },
     },
   ]

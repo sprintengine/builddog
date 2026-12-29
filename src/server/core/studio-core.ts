@@ -221,6 +221,8 @@ import { createMcpServerForm } from '../mcp-servers/mcp-server-form'
 import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from '../mcp-servers/mcp-server-values'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createArtifacts } from '../artifacts/artifacts'
+import { createElsewhereThreads, type ElsewhereThreads } from '../projects/elsewhere-threads'
+import { everySubagent } from '../projects/every-subagent'
 import { artifactLinkFor, chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
 import { subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
 import { createProjectAgent, type ProjectAgent } from '../projects/project-agent'
@@ -827,6 +829,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     memoryFor: async () => null,
     leads: () => false,
   }
+  // The project's threads that are chats on other machines (elsewhere-threads.ts), made below with the projects.
+  let threadsElsewhere: ElsewhereThreads | null = null
   const conversationRuntime = new ConversationRuntime({
     database,
     secretMask,
@@ -852,7 +856,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     outbox: new ConversationOutbox(database),
     personAwaitedSince: (chat) => secretAwaitedSince(chat),
     hasOpenSubagents: ({ workspaceId, agentId }) =>
-      Object.values(workspaceRegistry.getRecord(workspaceId)?.agents ?? {}).some(
+      Object.values(everySubagentHere.agentsOf(workspaceId) ?? {}).some(
         (agent) => agent?.subagentOf?.agentId === agentId && !agent.subagentEnd,
       ),
     heldChatMode: ({ workspaceId, agentId }) => {
@@ -1024,17 +1028,30 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     log: (message) => console.warn(`[subagents] ${message}`),
   })
   conversations.onEvent((event) => subagents.onConversationEvent(event))
+  const everySubagentHere = everySubagent(
+    {
+      agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+      session: (chat) => newestSessionOf(conversations, chat),
+      awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
+      lifecycle: subagents,
+    },
+    () => threadsElsewhere,
+  )
+  const keepSubagentAnswer = async (
+    parent: { workspaceId: string; agentId: string },
+    answered: Parameters<typeof conversationRuntime.markSubagentAnswer>[1],
+  ): Promise<void> => {
+    const key = subagentKey(parent)
+    if (!key) return
+    await conversationRuntime.markSubagentAnswer(key, answered).catch((error: unknown) => {
+      console.warn(`[subagents] An answer was not kept in the chat that showed its question: ${String(error)}`)
+    })
+  }
   // What the person answers to a sub-agent stays in the chat that showed the question.
   createSubagentAnswers({
     onEvent: (listener) => conversations.onEvent(listener),
     agentOf: (chat) => workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
-    keep: async (parent, answered) => {
-      const key = subagentKey(parent)
-      if (!key) return
-      await conversationRuntime.markSubagentAnswer(key, answered).catch((error: unknown) => {
-        console.warn(`[subagents] An answer was not kept in the chat that showed its question: ${String(error)}`)
-      })
-    },
+    keep: keepSubagentAnswer,
   })
   conversationRuntime.onSessionIdle((summary) => subagents.onSessionIdle(summary))
   workspaceSyncService.subscribeEvents((event) => {
@@ -1061,6 +1078,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // sign-in, this server runs it, and the CLI runs on this machine and not in
   // a WSL distribution that this server does not sign in to.
   function subagentSignInOffered(chat: { workspaceId: string; agentId: string }): boolean {
+    if (everySubagentHere.worksElsewhere(chat)) return false
     const record = workspaceRegistry.getRecord(chat.workspaceId)
     const cli = cliForConversationProvider(record?.agents[chat.agentId]?.conversation?.providerId)
     const signsIn = options.role === 'desktop' || options.hostKind === 'wsl' || options.hostKind === 'ssh'
@@ -1097,9 +1115,14 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     workspaceSyncService,
     agentLaunchSettings,
     conversations,
-    subagents,
+    subagents: { ...everySubagentHere, onStopped: subagents.onStopped },
+    openChat: async (chat) => {
+      const host = createConversationHost()
+      const key = host.resolveKey(chat.workspaceId, chat.agentId)
+      if (key) await host.resume?.(key)
+    },
     signInOffered: subagentSignInOffered,
-    awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
+    awaitsPerson: everySubagentHere.awaitsPerson,
     outlastsParent: (parent) => projectAgent.leads(parent),
     extensionHooks,
     chatInvoker,
@@ -1936,11 +1959,24 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           onEvent: (listener) => conversations.onEvent(listener),
           // Its pull requests are kept in a record of their own.
           onRecords: (listener) => {
-            const stops = [workspaceRegistry.subscribe(listener), pullRequests.onChanged(listener)]
+            const stops = [
+              workspaceRegistry.subscribe(listener),
+              pullRequests.onChanged(listener),
+              threadsElsewhere?.onChanged(listener) ?? (() => undefined),
+            ]
             return () => stops.forEach((stop) => stop())
           },
         }),
-        subagentPullRequests: (chat) => conversationPullRequestsOf(pullRequests.record.forConversation(chat)),
+        subagentPullRequests: (chat) =>
+          everySubagentHere.worksElsewhere(chat)
+            ? (threadsElsewhere?.pullRequestsOf(chat) ?? [])
+            : conversationPullRequestsOf(pullRequests.record.forConversation(chat)),
+        // A project's threads on other machines, listed beside the ones here.
+        subagentsElsewhere: {
+          agentsOf: (workspaceId) => threadsElsewhere?.agentsOf(workspaceId) ?? {},
+          session: (chat) => threadsElsewhere?.session(chat),
+          placeOf: (chat) => threadsElsewhere?.placeOf(chat) ?? null,
+        },
         // A paired machine's Diff tab for a chat here: read in the chat's own
         // folder, as its counts are.
         checkoutChanges: createConversationCheckoutChanges({
@@ -2142,12 +2178,12 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     enabledByDefault: () => effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats,
     projectChat: (chat) => {
       if (!projectAgent.leads(chat)) return null
-      const agents = Object.entries(workspaceRegistry.getRecord(chat.workspaceId)?.agents ?? {})
+      const agents = Object.entries(everySubagentHere.agentsOf(chat.workspaceId) ?? {})
       // A thread's question is answered in the project's chat too.
       const asked = agents.some(
         ([agentId, agent]) =>
           agent.subagentOf?.agentId === chat.agentId &&
-          subagentLiveStatusOf(agent, newestSessionOf(conversations, { ...chat, agentId })) === 'needs_input',
+          subagentLiveStatusOf(agent, everySubagentHere.session({ ...chat, agentId })) === 'needs_input',
       )
       return { held: asked || messageWaitingIn(chat.workspaceId) }
     },
@@ -2272,6 +2308,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           rename: (workspaceId, name) => void conversationLifecycle.rename(workspaceId, name, 'system'),
           delete: (workspaceId) => deleteChatWithItsAgents(workspaceId),
         },
+        elsewhere: {
+          sessions: (chatId) => threadsElsewhere?.sessions(chatId) ?? [],
+          remove: async (chatId, threads) => threadsElsewhere?.remove(chatId, threads),
+        },
         routines: studioProjectRoutineChats({
           conversations,
           messageWaiting: messageWaitingIn,
@@ -2279,31 +2319,50 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         }),
         log: log('Projects', { level: 'warning' }),
       })
+  if (projects)
+    threadsElsewhere = createElsewhereThreads({
+      list: projects.elsewhere,
+      ownEnvironmentId: () => ownEnvironmentId,
+      projectName: projects.nameOfChat,
+      keepAnswer: keepSubagentAnswer,
+      reportFailed: (chat, message) => agentTerminals?.launchNotices.subagentFailed(chat, message),
+      sentOn: (chat) => agentTerminals?.launchNotices.withdraw(chat),
+      log: log('Threads on other machines', { level: 'warning' }),
+    })
+  threadsElsewhere?.onEvent((event) => {
+    agentTerminals?.launchNotices.onConversationEvent(event)
+    projects?.chatMoved(event.workspaceId)
+  })
+  threadsElsewhere?.lifecycle.onStopped((chat) => agentTerminals?.launchNotices.subagentStopped(chat))
+  // Where one opens: a thread elsewhere by its own address, and one here under the agent that started it.
+  const threadAddress = ({ workspaceId, agentId }: { workspaceId: string; agentId: string }) => {
+    const place = threadsElsewhere?.placeOf({ workspaceId, agentId })
+    if (place) return { environmentId: place.environmentId, chatId: place.chatId, under: [] }
+    const over = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.subagentOf?.agentId
+    return { environmentId: ownEnvironmentId, chatId: workspaceId, under: over ? [over] : [] }
+  }
   const projectsAgent = projects
     ? createProjectAgent({
         projects,
-        agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+        agentsOf: everySubagentHere.agentsOf,
         statusOf: (chat) =>
           subagentLiveStatusOf(
-            workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
-            newestSessionOf(conversations, chat),
+            everySubagentHere.agentsOf(chat.workspaceId)?.[chat.agentId],
+            everySubagentHere.session(chat),
           ),
-        pullRequestsOf: (chat) => pullRequests.record.forConversation(chat),
-        artifactsOf: (chat) => artifacts.list(chat),
+        placeOf: (chat) => threadsElsewhere?.placeOf(chat) ?? null,
+        pullRequestsOf: (chat) =>
+          everySubagentHere.worksElsewhere(chat)
+            ? (threadsElsewhere?.pullRequestsOf(chat) ?? [])
+            : pullRequests.record.forConversation(chat),
+        artifactsOf: async (chat) =>
+          everySubagentHere.worksElsewhere(chat) ? (threadsElsewhere?.artifactsOf(chat) ?? []) : artifacts.list(chat),
         threadLink: ({ workspaceId, agentId }) => {
-          const over = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.subagentOf?.agentId
-          return chatLinkFor({ environmentId: ownEnvironmentId, chatId: workspaceId }, agentId, over ? [over] : [])
+          const { under, ...address } = threadAddress({ workspaceId, agentId })
+          return chatLinkFor(address, agentId, under)
         },
-        artifactLink: ({ workspaceId, agentId }, artifactId) => {
-          const over = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.subagentOf?.agentId
-          return artifactLinkFor({
-            environmentId: ownEnvironmentId,
-            chatId: workspaceId,
-            agentId,
-            artifactId,
-            under: over ? [over] : [],
-          })
-        },
+        artifactLink: (chat, artifactId) =>
+          artifactLinkFor({ ...threadAddress(chat), agentId: chat.agentId, artifactId }),
       })
     : null
   if (projectsAgent) projectAgent = projectsAgent
@@ -2664,6 +2723,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         return scheduledMessages.dispose()
       },
       () => projects?.routines.close(),
+      // What a thread elsewhere does from here on is heard when this server is back.
+      () => threadsElsewhere?.close(),
       () => scheduledAgents.stop(),
       () => {
         for (const stop of stopFollowingAutoCompact.splice(0)) stop()
@@ -2834,6 +2895,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     artifacts,
     /** The person's projects (projects.ts); null in the long-lived agents' container. */
     projects,
+    /** A project's threads that are chats on other machines (elsewhere-threads.ts); null where there are no projects. */
+    threadsElsewhere,
+    /** All of a chat's sub-agents, wherever they run (every-subagent.ts). */
+    everySubagent: everySubagentHere,
     /** Settles once the sub-agents that the last quit cut off are written down as ended. */
     subagentsReconciled,
     isShuttingDown: () => shuttingDown,

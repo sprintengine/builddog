@@ -28,6 +28,18 @@ test('a sub-agent has no pane of its own: asked for, the chat it belongs to is f
   assert.equal(readRemoteChat('ws-1', 'nobody'), null)
 })
 
+test('a project’s thread on another machine is not looked for on the project’s', () => {
+  const project = entry('agent-1', ['child-1', 'child-2'])
+  const elsewhere = { environmentId: 'env-box', chatId: 'chat-tax', machine: 'build-box' }
+  publishRemoteChat('ws-1', { ...project, subagents: [{ ...project.subagents[0]!, elsewhere }, project.subagents[1]!] })
+  assert.equal(readRemoteChat('ws-1', 'child-1'), null)
+  assert.notEqual(readRemoteChat('ws-1', 'child-2'), null)
+  // Its own view says how it is read, once it is drawn.
+  const thread = { ...entry('child-1'), subagentOf: 'agent-1' }
+  publishRemoteChat('ws-1', thread)
+  assert.equal(readRemoteChat('ws-1', 'child-1'), thread)
+})
+
 test('a remote chat open in a workspace is found there, by its agent or as the one open', () => {
   const one = entry('agent-1')
   publishRemoteChat('ws-1', one)
