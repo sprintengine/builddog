@@ -1362,6 +1362,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           (message) =>
             message.workspaceId === chat.workspaceId && message.agentId === chat.agentId && isStillAhead(message),
         ),
+    ofProject: (workspaceId) => Boolean(projects?.idOfChat(workspaceId)),
     ...systemWorkspaces,
     setChoices: (workspaceId, choices) => {
       workspaceSyncService.updateWorkspaceFields(workspaceId, choices, 'system')

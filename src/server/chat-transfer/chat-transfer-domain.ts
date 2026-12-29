@@ -83,6 +83,8 @@ export type ChatTransferDeps = {
   messageWaiting(workspaceId: string): boolean
   /** Whether the person has a message that goes to the chat later, at a time or when a usage limit resets. */
   messageScheduled(chat: { workspaceId: string; agentId: string }): boolean
+  /** Whether the chat is a project's one chat: the project is kept here, and its chat with it. */
+  ofProject(workspaceId: string): boolean
   createWorkspace(request: WorkspaceCreateRequest): { ok: true; workspaceId: string } | { ok: false; message: string }
   /** Give the chat that arrived the settings that the person chose for it. */
   setChoices(
@@ -224,7 +226,8 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
     if (!found) return refused('not_found', words().noSuchChat)
     const { record, agent, folder, conversation, key } = found
     const cli = cliForConversationProvider(conversation.providerId)
-    if (!cli || agent.subagentOf || agent.resident) return refused('conflict', words().staysHere)
+    if (!cli || agent.subagentOf || agent.resident || deps.ofProject(chat.workspaceId))
+      return refused('conflict', words().staysHere)
     // Its workspace is settled when it goes, and another agent's chat in it would go out of sight too.
     const own = Object.values(record.agents ?? {}).filter(
       (other) => other?.runtimeKind === 'conversation' && !isSubagentRecord(other),
