@@ -15070,6 +15070,84 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .project-swatch {
   background-color: var(--project-mark);
 }
+.ds-surface-stage .project-tile {
+  color: oklch(0.19 0.025 45);
+  background-image: linear-gradient( 135deg, oklch(0.81 0.105 var(--project-hue)) 50%, oklch(0.68 0.145 var(--project-hue)) 50% );
+}
+@media (forced-colors: active) {
+.ds-surface-stage .project-tile {
+    color: CanvasText;
+    background-image: none;
+    border: 1px solid CanvasText;
+  }
+}
+.ds-surface-stage .project-maker {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 352px);
+  align-items: center;
+  gap: var(--sem-space-xl);
+  min-height: 0;
+  padding: var(--sem-space-xl);
+}
+.ds-surface-stage .project-maker .project-name {
+  width: 332px;
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--sem-space-sm);
+  text-align: center;
+  font-size: var(--text-size-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  background-color: var(--bg-surface-raised);
+}
+.ds-surface-stage .project-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sem-space-lg);
+  min-height: 0;
+  max-height: 100%;
+  padding: var(--sem-space-lg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--sem-radius-shell-lg);
+  background-color: var(--bg-surface-raised);
+}
+.ds-surface-stage .project-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 58px;
+  align-content: start;
+  gap: var(--sem-space-sm);
+  height: calc(58px * 4 + 3 * var(--sem-space-sm));
+  min-height: 0;
+  overflow-y: auto;
+}
+.ds-surface-stage .project-choices[data-choice="repository"] {
+  display: block;
+}
+.ds-surface-stage .project-choices[data-choice="glyph"] {
+  margin-inline-end: calc(-1 * var(--sem-space-md));
+  padding-inline-end: calc(var(--sem-space-md) - 10px);
+}
+.ds-surface-stage .project-choices [aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+@media (max-width: 1000px) {
+.ds-surface-stage .project-maker {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    align-content: start;
+    justify-items: center;
+    overflow-y: auto;
+  }
+.ds-surface-stage .project-card {
+    width: 100%;
+    max-width: 352px;
+    max-height: none;
+    min-height: max-content;
+  }
+}
 @layer utilities {
 .ds-surface-stage .file-row-wash-test {
     background-color: var(--bg-surface);
@@ -16932,6 +17010,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_inner:has([data-tab-pill]) {
   justify-content: center;
 }
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_inner:has([data-tab-pill]):has([data-name-over-chat]) {
+  padding-inline-end: clamp(380px, 44%, 640px);
+}
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-pill]) {
   position: relative;
   height: var(--control-xs);
@@ -17716,7 +17797,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   background-color: transparent;
   background-image: none;
 }
-.ds-surface-stage:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) :is(.new-chat-ground, [data-new-chat-door]:has(.new-chat-ground)) {
+.ds-surface-stage:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) :is(.new-chat-ground, :is([data-new-chat-door], [data-door-cover]):has(.new-chat-ground)) {
   background-image: var(--painting-shade), var(--painting);
   background-attachment: fixed;
   background-position: center;
@@ -17728,7 +17809,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   letter-spacing: -0.03em;
 }
 @media (forced-colors: active) {
-.ds-surface-stage .side-lines, .ds-surface-stage:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) :is(.side-lines, .new-chat-ground, [data-new-chat-door]:has(.new-chat-ground)) {
+.ds-surface-stage .side-lines, .ds-surface-stage:is([data-theme="builddog-dark"], [data-theme="builddog-light"]) :is(.side-lines, .new-chat-ground, :is([data-new-chat-door], [data-door-cover]):has(.new-chat-ground)) {
     background-image: none;
   }
 }
@@ -80011,7 +80092,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Stack as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stack&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80060,7 +80141,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Row as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Row&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80108,7 +80189,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Text as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Text&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80159,7 +80240,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Heading as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Heading&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80215,7 +80296,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Button as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Button&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80288,7 +80369,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>IconButton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;IconButton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80354,7 +80435,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Badge as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Badge&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80417,7 +80498,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Card as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Card&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80452,7 +80533,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>List as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;List&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -80523,7 +80604,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>ListItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;ListItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;runs&quot;: [
       {
@@ -80599,7 +80680,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Input as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Input&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80633,7 +80714,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Switch as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Switch&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;checks&quot;: true
@@ -80674,7 +80755,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Select as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Select&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80718,7 +80799,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Separator as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Separator&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80765,7 +80846,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Progress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Progress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80807,7 +80888,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Spinner as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Spinner&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80835,7 +80916,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>EmptyState as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;EmptyState&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80878,7 +80959,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Link as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Link&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80914,7 +80995,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Code as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Code&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80958,7 +81039,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Textarea as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Textarea&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -80994,7 +81075,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Checkbox as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Checkbox&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81031,7 +81112,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>RadioGroup as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RadioGroup&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81084,7 +81165,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Slider as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Slider&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;runs&quot;: 3
@@ -81125,7 +81206,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Field as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Field&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81168,7 +81249,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Tabs as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tabs&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81233,7 +81314,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Tab as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tab&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81300,7 +81381,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Collapsible as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Collapsible&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81337,7 +81418,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Toolbar as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Toolbar&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81392,7 +81473,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Grid as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Grid&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81477,7 +81558,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Table as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Table&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;rows&quot;: [
       {
@@ -81561,7 +81642,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Tree as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Tree&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81622,7 +81703,7 @@ npm run migrate&lt;/code&gt;&lt;/pre&gt;
 </tbody></table>
 <details class="catalog-source"><summary>Markdown as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Markdown&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81655,7 +81736,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>CodeView as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;CodeView&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81687,7 +81768,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Image as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Image&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81716,7 +81797,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>KeyValue as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;KeyValue&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81759,7 +81840,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Callout as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Callout&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81797,7 +81878,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Skeleton as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Skeleton&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81827,7 +81908,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>RelativeTime as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;RelativeTime&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81883,7 +81964,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Box as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Box&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -81922,7 +82003,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Board as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Board&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -82043,7 +82124,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Lane as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Lane&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82101,7 +82182,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </div>
 <details class="catalog-source"><summary>LaneFoot as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;LaneFoot&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82168,7 +82249,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>BoardCard as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;BoardCard&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;lanes&quot;: [
       {
@@ -82284,7 +82365,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentIcon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentIcon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82333,7 +82414,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Icon as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Icon&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82393,7 +82474,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>StackedProgress as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;StackedProgress&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82428,7 +82509,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>AgentPicker as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;AgentPicker&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82462,7 +82543,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Menu as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Menu&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -82534,7 +82615,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>MenuItem as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;MenuItem&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;menu&quot;: true
@@ -82608,7 +82689,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Dialog as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Dialog&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;confirm&quot;: true
@@ -82661,7 +82742,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Drawer as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Drawer&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;drawer&quot;: true
@@ -82718,7 +82799,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>DateTimeInput as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;DateTimeInput&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;view&quot;: {
       &quot;startAt&quot;: 1796895000000
@@ -82756,10 +82837,11 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 <tr><td><code>series</code></td><td><code>{ key, label }[]</code></td></tr>
 <tr><td><code>unit?</code></td><td><code>string</code></td></tr>
 <tr><td><code>height?</code></td><td><code>'sm' | 'md' | 'lg'</code></td></tr>
+<tr><td><code>scaleGroup?</code></td><td><code>string</code></td></tr>
 </tbody></table>
 <details class="catalog-source"><summary>Chart as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Chart&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;week&quot;: [
       {
@@ -82834,7 +82916,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Stat as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Stat&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82885,7 +82967,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Sparkline as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Sparkline&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82938,7 +83020,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Steps as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Steps&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;components&quot;: [
     {
       &quot;id&quot;: &quot;root&quot;,
@@ -82994,7 +83076,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>SecretField as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;SecretField&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;hasKey&quot;: false
   },
@@ -83042,7 +83124,7 @@ npm test</code></pre></div></section></div></div></div><div class="contents"></d
 </tbody></table>
 <details class="catalog-source"><summary>Timeline as a surface</summary><pre><code>{
   &quot;surfaceId&quot;: &quot;Timeline&quot;,
-  &quot;catalogId&quot;: &quot;builddog/catalog/10&quot;,
+  &quot;catalogId&quot;: &quot;builddog/catalog/11&quot;,
   &quot;dataModel&quot;: {
     &quot;release&quot;: [
       {

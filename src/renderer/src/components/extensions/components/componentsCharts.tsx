@@ -28,6 +28,7 @@ import { copy } from '../../../../../shared/copy'
 import type { ComponentNode } from '../../../../../../packages/extension-sdk/src/components/tree'
 import { niceScale } from '../../usage/usageDashboardModel'
 import { OVERLAY_SURFACE_CLASS } from '../../ui/tokens'
+import { chartGroup, chartLayers, rangeOf, valueOf, type ChartDatum as Datum } from './chartRanges'
 import { ComponentIcon } from './componentIcons'
 import { toneInk, useComponents } from './componentsContext'
 
@@ -36,7 +37,6 @@ type Props = { node: ComponentNode; path: string }
 const t = copy.extensions.components.componentsCharts
 
 type Series = { key: string; label: string }
-type Datum = Record<string, string | number | null>
 
 /** Series N wears chart colour N; the catalogue caps a chart at eight, so none is cycled. */
 const seriesColor = (index: number): string => `var(--chart-${index + 1})`
@@ -204,11 +204,6 @@ function areaPath(upper: ReadonlyArray<readonly [number, number] | null>, lower:
 
 // ── Chart ───────────────────────────────────────────────────────────────────
 
-function valueOf(datum: Datum, key: string): number | null {
-  const value = datum[key]
-  return typeof value === 'number' ? value : null
-}
-
 /** The plot's width in pixels, once the window has laid it out. */
 function usePlotWidth(): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement | null>(null)
@@ -243,30 +238,9 @@ export function ChartView({ node }: Props): JSX.Element {
   const [active, setActive] = useState<number | null>(null)
   const count = data.length
 
-  // Each record's series, piled on each other when stacked: [lower, upper] in value units.
-  const layers = data.map((datum) => {
-    let up = 0
-    let down = 0
-    return series.map((each) => {
-      const value = valueOf(datum, each.key)
-      if (!stacked) return value === null ? null : ([0, value] as const)
-      const amount = value ?? 0
-      const from = amount >= 0 ? up : down
-      const to = from + amount
-      if (amount >= 0) up = to
-      else down = to
-      return [from, to] as const
-    })
-  })
-
-  let low = 0
-  let high = 0
-  for (const row of layers)
-    for (const span of row) {
-      if (!span) continue
-      low = Math.min(low, span[0], span[1])
-      high = Math.max(high, span[0], span[1])
-    }
+  const layers = chartLayers(node)
+  const group = chartGroup(node)
+  const { low, high } = (group && view.chartRanges.get(group)) || rangeOf(layers)
   const scale = valueScale(low, high, ticks)
   const y = (value: number): number => height - ((value - scale.bottom) / (scale.top - scale.bottom)) * height
   const band = count > 0 ? width / count : width

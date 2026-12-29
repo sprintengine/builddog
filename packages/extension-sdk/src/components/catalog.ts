@@ -46,7 +46,7 @@ export const COMPONENT_LIMITS = {
 } as const
 
 /** Grows with the catalogue, so a panel can feature-detect with `ui.catalog`. */
-export const COMPONENT_CATALOG_VERSION = 10
+export const COMPONENT_CATALOG_VERSION = 11
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
@@ -1057,6 +1057,8 @@ export const COMPONENT_CATALOG = {
       series: req(arr(chartSeries, { min: 1, max: Number.MAX_SAFE_INTEGER, uniqueBy: 'key' })),
       unit: opt(unit),
       height: opt(oneOf(['sm', 'md', 'lg'])),
+      // Charts of the panel that name one group, in one unit, are drawn on one scale.
+      scaleGroup: since(11, opt(fieldKey)),
     },
     'none',
     8,
