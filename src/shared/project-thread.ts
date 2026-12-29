@@ -80,3 +80,14 @@ export function readProjectThreadTask(text: string): ProjectThreadTask | null {
     task: words(task),
   }
 }
+
+/**
+ * A message as the words that a person sees of it: of a thread's first message,
+ * the person's own words and the task. Any other message is itself. Search and
+ * a chat's opening words use it, so that neither finds or shows what BuildDog
+ * wrote around them for the agent.
+ */
+export function withoutProjectThreadTags(text: string): string {
+  const task = readProjectThreadTask(text)
+  return task ? [...task.asked, task.task].join('\n\n') : text
+}
