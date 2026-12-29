@@ -655,9 +655,9 @@ test('a worktree that could not be made says why in the chat and gives the promp
     expect(chat.button('Try again')).toBeDefined()
     expect(conversationSessionStart).not.toHaveBeenCalled()
 
-    // Start in the project: the chat runs in the checkout, as asked, and the
+    // Start in the folder: the chat runs in the checkout, as asked, and the
     // message waits in the composer for its Enter.
-    await chat.act(async () => chat.button('Start in the project')!.click())
+    await chat.act(async () => chat.button('Start in the folder')!.click())
     const { useWorkspaceStore } = await import('../../../store/workspaceStore')
     const workspace = useWorkspaceStore.getState().workspaces[0]
     expect(workspace.folderPath).toBe(PENDING_PROJECT)

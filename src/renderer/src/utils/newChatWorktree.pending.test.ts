@@ -140,7 +140,7 @@ test('a chat pending with no attempt in this window reads as failed, never as pr
   )
 })
 
-test('Start in the project goes ahead while an attempt runs, and the worktree it lands with goes back to the pool', async () => {
+test('Start in the folder goes ahead while an attempt runs, and the worktree it lands with goes back to the pool', async () => {
   state.workspaces = [pendingChat()]
   const worktree = heldWorktree()
   const attempt = prepareNewChatWorktree('chat')

@@ -32,7 +32,7 @@ words on screen, here or in a chat, where only a link that is down or refused
 is named under the title; a screen reader hears what is loading.
 
 Chats are in the order you last wrote in each, newest first, in Recent and in
-each By project group alike, and the groups themselves go by their most
+each By folder group alike, and the groups themselves go by their most
 recently written chat. A chat's state tints its row and never moves it: one
 that finishes a turn or starts waiting on you stays where it was, as in the
 desktop's sidebar: chats stay put, ordered by when you last sent them a
@@ -97,7 +97,7 @@ named after its project (`demo-app-04` reads `demo-app`), a worktree cut from
 a worktree, a Windows path and an SSH machine's `ssh://` path.
 
 A chat started without a project, in a folder of its own under the desktop's
-`.builddog/chats`, lists as "No project" with that mark, in no colour, and
+`.builddog/chats`, lists as "No folder" with that mark, in no colour, and
 all such chats of a desktop group together; New does not offer such a folder
 as a project. Before, each one was a project named after its folder.
 
@@ -198,17 +198,17 @@ Looking at another desktop moves nothing until a place on it is chosen. The
 system back closes the pop-out on the page that it opened on, and goes to the
 list of desktops only from a page that was reached through it.
 Under the top row are Open folder, From Git and New, each where the desktop
-allows it. No project comes last, and is not offered to a schedule.
+allows it. No folder comes last, and is not offered to a schedule.
 Those three open screens of their own, and the place that comes back goes to
-the same New with its words kept. The Choose project screen shows the same
+the same New with its words kept. The Choose folder screen shows the same
 list (`useProjectChoices.ts`, `projectChoiceLogic.ts`) where there is no New to
 open on. With several desktops it lists each one's projects first, and those
-three are behind one Add a project row at the end of each.
+three are behind one Add a folder row at the end of each.
 
 The chat list's + opens New on the project that this phone last picked or
 started a chat in, by whichever way New came to it, while its desktop still
 offers it (`useLastProject.ts`, read ahead so that the tap waits on nothing),
-and otherwise opens Choose project.
+and otherwise opens Choose folder.
 
 The "+" holds the pictures and files, and under a line **Schedule**, Container
 and Knowledge base, each where the desktop offers it

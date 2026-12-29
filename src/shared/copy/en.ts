@@ -1103,7 +1103,7 @@ export const en = {
       aboutPlugins: 'A plugin is a set of skills and MCP servers that you install together.',
       aboutMcpServers: 'An MCP server gives your agents tools, such as your issue tracker or a database.',
       aboutSkills: 'A skill teaches your agents how to do one job, step by step.',
-      noProject: 'Open a chat in a project to see what is installed there.',
+      noProject: 'Open a chat in a folder to see what is installed there.',
       browseExtensions: 'Browse extensions',
       browsePlugins: 'Browse plugins',
       browseSkills: 'Browse skills',
@@ -2293,7 +2293,7 @@ export const en = {
         isNotAvailableInThis: (name: unknown) => `This version of BuildDog doesn't include ${name}.`,
         isNotARepositoryThat: (repo: unknown) => `${repo} isn't a repository BuildDog can read.`,
         isNotATextFile: (path: unknown) => `${path} is not a text file.`,
-        openAProjectFolderTo: 'Open a project folder to install a skill into that project only.',
+        openAProjectFolderTo: 'Open a folder to install a skill for that folder only.',
         thatWorkspaceFolderNoLonger: 'That workspace folder no longer exists.',
         isNotInstalled: (dirName: unknown) => `${dirName} is not installed.`,
         shipsWithBuildDogAndRefreshes: (name: unknown) => `${name} comes with BuildDog and updates with it.`,
@@ -4268,7 +4268,7 @@ export const en = {
         workspaceIdMustBeAChats: '"workspaceId" must be a chat\'s id when provided.',
         nameTheChatToMove: 'Name the chat to move: "workspaceId".',
         thisMachineCannotMoveIts: 'This machine cannot move its chats from here.',
-        aPairedDeviceMovesA: 'A paired device moves a chat only to a folder inside the projects this machine has open.',
+        aPairedDeviceMovesA: 'A paired device moves a chat only to a folder inside the ones this machine has open.',
         thisChatMovesOnceYour:
           'This chat moves once your current turn completes, and your next turn starts in the new folder. Finish your reply as usual.',
         thisMachineCannotCompactA: 'This machine cannot compact a chat from here.',
@@ -4825,7 +4825,7 @@ export const en = {
     // src/main/installed-skills-service.ts
     installedSkillsService: {
       thisCLIDoesNotDeclare: 'This CLI doesn’t support skills.',
-      chooseAnAgentCLIAnd: 'Choose an agent CLI and a project folder.',
+      chooseAnAgentCLIAnd: 'Choose an agent CLI and a folder.',
       refreshTheSkillInventoryBefore: 'Refresh the list before you remove this skill.',
       thisInstallationChangedRefreshAnd: 'This skill has changed. Refresh and check it again.',
       thisSkillIsManaged: 'You can’t remove this skill here.',
@@ -5071,7 +5071,7 @@ export const en = {
     },
     // src/main/knowledge-root.ts
     knowledgeRoot: {
-      openAWorkspaceFolderBefore: 'Open a project folder before you set a knowledge folder.',
+      openAWorkspaceFolderBefore: 'Open a folder before you set its knowledge folder.',
       knowledgePathMustBeA: 'Enter a folder path inside the project.',
       configuredKnowledgePathIsNot: 'Your knowledge path isn’t a folder.',
       configuredKnowledgeFolderIsMissing: 'Your knowledge folder is missing.',
@@ -5183,7 +5183,7 @@ export const en = {
       conversationTranscriptRequestIs: 'Conversation transcript request is invalid.',
       permissionRulesAreUnavailable: 'Couldn’t read the permission rules.',
       permissionRuleCouldNotBe2: 'Couldn’t remove the permission rule.',
-      aWorkspaceLifecycleOperationIs: 'This project is busy. Try again in a moment.',
+      aWorkspaceLifecycleOperationIs: 'This folder is busy. Try again in a moment.',
       stopTheRunningTurnBefore: 'Stop the agent before you revert files.',
       theMessageToEditIs: 'The message to edit is invalid.',
       stopTheRunningTurnBefore2: 'Stop the agent before you edit an earlier message.',
@@ -5793,8 +5793,8 @@ export const en = {
         couldNotCheckTheWorktree:
           'Couldn’t check whether bringing back this chat’s branch would overwrite ignored files in its worktree.',
         couldNotCheckOutAgain: (branch: unknown) => `Couldn’t check out ${branch} again.`,
-        anotherBuildDogIsUsingThisPool: 'Another copy of BuildDog is managing this project’s worktrees.',
-        anotherBuildDogIsUsingThisWorktreePool: 'Another copy of BuildDog is managing this project’s worktrees.',
+        anotherBuildDogIsUsingThisPool: 'Another copy of BuildDog is managing this repository’s worktrees.',
+        anotherBuildDogIsUsingThisWorktreePool: 'Another copy of BuildDog is managing this repository’s worktrees.',
         thePoolIsFull: (
           maxSlots: number,
           held: string,
@@ -5803,7 +5803,7 @@ export const en = {
         ) =>
           `All ${maxSlots} worktrees are in use. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else is using it.` : ''} Commit and push finished work, close chats you don’t need, or raise the limit in Settings › Worktrees.${forIgnoredFiles ? ' To free worktrees kept for their ignored files, clear those files or turn off “Keep worktrees that have ignored files” there.' : ''}`,
         thePoolAlreadyHasWorktrees: (maxSlots: number) =>
-          `This project already has ${maxSlots} worktrees, which is the limit.`,
+          `This repository already has ${maxSlots} worktrees, which is the limit.`,
         theWorktreeThisChatUsedIsHeld:
           'This chat’s worktree still has unsaved changes. Commit, stash or discard them in the Worktree manager, then open the chat again.',
         theWorktreeThisChatUsedWasGivenAway: (path: string, branch: string | null) =>
@@ -5815,7 +5815,7 @@ export const en = {
         couldNotBeFetchedForked: (ref: string, reason: string | null) =>
           `couldn’t fetch ${ref} (${reason ?? 'no reason given'}), so this starts from the last copy, which may be out of date`,
         worktreesOnAWSLMachine: 'BuildDog can’t keep worktrees ready on a WSL machine.',
-        repositoriesOnANetworkShare: 'BuildDog can’t keep worktrees ready for projects on a network drive.',
+        repositoriesOnANetworkShare: 'BuildDog can’t keep worktrees ready for repositories on a network drive.',
         wasNotFetchedTheLast: (ref: unknown) =>
           `the last fetch of ${ref} failed, so this starts from the last copy, which may be out of date`,
         couldNotBeReadAfter: (ref: unknown) => `couldn’t read ${ref} after fetching it`,
@@ -5899,8 +5899,8 @@ export const en = {
         movedTo: (ref: unknown) => `Moved to ${ref}.`,
         leftAsItIsIt: 'Left as it is, because work has started in it.',
         noSuchLease: 'BuildDog can’t find that worktree.',
-        anotherBuildDogIsUsingThis: 'Another copy of BuildDog is managing this project’s worktrees.',
-        thisRepositoryHasNoWorktree: 'BuildDog isn’t managing any worktrees for this project.',
+        anotherBuildDogIsUsingThis: 'Another copy of BuildDog is managing this repository’s worktrees.',
+        thisRepositoryHasNoWorktree: 'BuildDog isn’t managing any worktrees for this repository.',
         noSuchWorktreeInThe: 'BuildDog can’t find that worktree.',
         removed: 'Removed.',
         returnedToThePool: 'Done. BuildDog can use this worktree again.',
@@ -6878,7 +6878,7 @@ export const en = {
       global: 'Global',
       noAgentInFocus: 'No agent in focus',
       noMatchingSkills: 'No skills match',
-      openAProjectToSee: 'Open a project to see its skills.',
+      openAProjectToSee: 'Open a folder to see its skills.',
       noSkillsYet: 'No skills installed yet',
       whatASkillIs: 'A skill teaches your agents how to do one job, such as reviewing a pull request.',
       noSkillsInstalledHere: 'No skills installed here.',
@@ -7237,10 +7237,10 @@ export const en = {
         theWorktreeCouldnTBe: 'The worktree couldn’t be made',
         nothingWasSentYourMessage: ' Nothing was sent. Your message is still below.',
         retry: 'Try again',
-        startInTheProject: 'Start in the project',
+        startInTheProject: 'Start in the folder',
         useAnotherModel: 'Use another model',
         conversationProvidersAreUnavailable: 'Couldn’t check which agents are available.',
-        openAWorkspaceFolder: 'Open a project folder before you start a chat.',
+        openAWorkspaceFolder: 'Open a folder before you start a chat.',
         preparingWorktree: 'Getting the worktree ready…',
         providerNotInstalled: 'This agent needs something that isn’t installed. Reinstall it to carry on.',
         modelNotOffered: 'This model isn’t available here. Pick another one in Settings.',
@@ -7248,7 +7248,7 @@ export const en = {
         checkingProvider: 'Checking the agent…',
         thisConversationProviderIsnt: 'This agent isn’t installed',
         thisModelIsntAvailable: 'This model isn’t available',
-        openAWorkspaceFolderFirst: 'Open a project folder first',
+        openAWorkspaceFolderFirst: 'Open a folder first',
         conversationIsUnavailable: 'This chat can’t start right now',
       },
       // src/renderer/src/components/panels/agentChat/chatSubagents.tsx
@@ -8011,12 +8011,12 @@ export const en = {
           'The conversation, its branch and your uncommitted changes go to the machine you choose, and you carry on there. If the agent is working, the move waits for it to finish.',
         moveTo: (machine: string) => `Move to ${machine}`,
         moving: 'Moving…',
-        projectNotThere: 'Doesn’t have this project',
-        notInGit: 'Only a Git project can move',
+        projectNotThere: 'Doesn’t have this repository',
+        notInGit: 'Only a chat in a Git repository can move',
         couldNotMove: (title: string, machine: string) => `Couldn’t move “${title}” to ${machine}`,
         mayHaveArrived: (reason: string) => `${reason} It may have arrived. Open the chat to try again.`,
         machineNotConnected: (machine: string) => `${machine} is not connected.`,
-        noCopyThere: (machine: string) => `${machine} no longer has this project.`,
+        noCopyThere: (machine: string) => `${machine} no longer has this repository.`,
       },
       subagentChatHost: {
         backUp: (steps: number) => `${steps === 1 ? 'One more step' : `${steps} more steps`} back up`,
@@ -9390,10 +9390,10 @@ export const en = {
         theDesktop: 'The desktop',
         thisPhoneMayNotStart: (machine: unknown) => `This phone isn’t allowed to start chats on ${machine}.`,
         pairAgainWithChatControl: 'Pair again with chat control to start one here.',
-        thatProjectIsNoLonger: (machine: unknown) => `That project is no longer open on ${machine}.`,
+        thatProjectIsNoLonger: (machine: unknown) => `That folder is no longer open on ${machine}.`,
         openItInBuildDogThere: 'Open it in BuildDog there, then try again.',
         thatProjectHasNoFolder: (machine: unknown) =>
-          `That project has no folder on ${machine}, so there is nowhere to start the chat.`,
+          `That folder isn’t on ${machine}, so there is nowhere to start the chat.`,
         hasNoCLIChosenYet: (machine: unknown) => `No agent is chosen on ${machine} yet.`,
         pickOneUnderAgentAnd: 'Pick one under Agent and model.',
         thatCLICannotRunAs: (machine: unknown) => `That agent can’t run as a chat on ${machine}.`,
@@ -13264,7 +13264,7 @@ export const en = {
       gitHubTokenSaved: 'GitHub token saved',
       buildDogCanNowRead: 'BuildDog can now list and clone the private repositories that the token reaches.',
       tokenLetsBuildDog:
-        'Lets BuildDog list and clone your private repositories. To publish a new project, the token also needs to write Contents and Administration.',
+        'Lets BuildDog list and clone your private repositories. To publish a new repository, the token also needs to write Contents and Administration.',
       createAToken: 'Create a token',
       savedAs: (login: string) => `Saved, ${login}`,
       checkingTheToken: 'Checking…',
@@ -13656,8 +13656,8 @@ export const en = {
       couldNotFree: 'Couldn’t free all of it',
       whatToRemove: 'What to remove',
       removeExtraReadyWorktrees: (bytesOf: unknown) => `Remove extra ready worktrees · ${bytesOf}`,
-      theMostRecentOnePer: (names: unknown) => `${names}. The most recent one per project stays.`,
-      noProjectHasMoreThan: 'No project has more than one ready worktree.',
+      theMostRecentOnePer: (names: unknown) => `${names}. The most recent one per repository stays.`,
+      noProjectHasMoreThan: 'No repository has more than one ready worktree.',
       removeMergedWorktrees: (bytesOf: unknown) => `Remove merged worktrees · ${bytesOf}`,
       cleanOutsideThePoolAlready: (names: unknown) =>
         `${names}. These have no changes, and their work is already on the default branch.`,
@@ -13696,7 +13696,7 @@ export const en = {
       cameBackWithChanges: 'Came back with changes',
       anAgentThatLeasedIt: 'An agent that asked for it',
       aChatNotOpenHere: 'A chat that isn’t open here',
-      anotherCopyOfBuildDogManages: 'Another copy of BuildDog is managing this project’s worktrees.',
+      anotherCopyOfBuildDogManages: 'Another copy of BuildDog is managing this repository’s worktrees.',
       itHoldsWorkCommitStash: 'It has work in it. Commit, stash or discard that first.',
       itIsInUseIt: 'A chat is using this. It’s free again when the chat is done.',
       itIsChangingRightNow: 'It’s changing right now.',
@@ -13768,11 +13768,11 @@ export const en = {
       onDisk: 'On disk',
       pool: 'Reusing worktrees',
       reuseWorktreesForNewChats: 'Reuse worktrees for new chats',
-      readyWorktreesToKeep: 'Ready worktrees to keep per project',
-      mostWorktreesPerProject: 'Most worktrees per project',
-      // The rest of the disk limit row's sentence: "40 GB, and at most 12 per project".
+      readyWorktreesToKeep: 'Ready worktrees to keep per repository',
+      mostWorktreesPerProject: 'Most worktrees per repository',
+      // The rest of the disk limit row's sentence: "40 GB, and at most 12 per repository".
       andAtMost: 'and at most',
-      perProject: 'per project',
+      perProject: 'per repository',
       giveBackIdleWorktreesAfter: 'Reuse idle worktrees after',
       diskLimit: 'Disk limit',
       keepWorktreesWithIgnoredFiles: 'Keep worktrees that have ignored files',
@@ -13807,7 +13807,7 @@ export const en = {
       lastUsed: 'Last used',
       size: 'Size',
       actions: 'Actions',
-      notInThePoolOther: 'Other worktrees of this project, which BuildDog doesn’t reuse',
+      notInThePoolOther: 'Other worktrees of this repository, which BuildDog doesn’t reuse',
       clearIgnoredFiles: 'Clear ignored files…',
       stashChangesAndReuse: 'Stash changes and reuse',
       keepItOutOfThe: 'Keep it, don’t reuse it',
@@ -15418,7 +15418,7 @@ export const en = {
       canTRegenerateItsTitles: (machineName: string) =>
         `${machineName} can’t regenerate its chats’ titles from here yet. Update BuildDog there.`,
       canTMoveItsChats: (machineName: string) =>
-        `${machineName} can’t move its chats to another project from here yet. Update BuildDog there.`,
+        `${machineName} can’t move its chats to another folder from here yet. Update BuildDog there.`,
     },
     // src/renderer/src/studio/environmentDiscovery.ts
     environmentDiscovery: {
@@ -15621,7 +15621,7 @@ export const en = {
       folderTaken: (path: string) => `Something is already at ${path}.`,
       tooLarge: 'This chat is too large to move.',
       noSuchChat: 'That chat is no longer here.',
-      noProject: 'That project is no longer on that machine.',
+      noProject: 'That folder is no longer on that machine.',
       staysHere: 'This chat belongs to this machine and cannot move.',
       severalAgents: 'Only a chat with one agent can move to another machine.',
       wentTo: (machine: string) => `This chat went to ${machine}. Continue it there.`,
@@ -17351,9 +17351,9 @@ export const en = {
       // src/server/workspaces/workspace-tools.ts
       workspaceTools: {
         aPairedDeviceNamesOnly:
-          'A paired device names only folders inside the projects this machine has open. Open that project on this machine first.',
+          'A paired device names only folders inside the ones this machine has open. Open that folder on this machine first.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
-        openTheProjectsOwnFolder: (refused: unknown) => `${refused} Open the project's own folder instead.`,
+        openTheProjectsOwnFolder: (refused: unknown) => `${refused} Open the folder it belongs to instead.`,
         mustBeANonEmpty: (key: unknown) => `"${key}" must be a non-empty string.`,
         mustBeAStringWhen: (key: unknown) => `"${key}" must be a string when provided.`,
       },
@@ -18130,7 +18130,7 @@ export const en = {
         theChatWasNotDeleted: 'The chat was not deleted.',
         theChatIsNoLongerHere: 'This chat is no longer on this machine.',
         aPairedDeviceMovesA:
-          'From a paired device, you can only move a chat to a folder inside a project that is open on this machine.',
+          'From a paired device, you can only move a chat to a folder that is open on this machine, or one inside it.',
       },
     },
     // src/server/desktop-main.ts
@@ -19797,8 +19797,8 @@ export const en = {
         installed: 'Installed',
         install: 'Install',
         thatDidNotWork: 'That did not work.',
-        openAProjectFolderTo: 'Open a project folder to install skills.',
-        openAProjectFolderTo2: 'Open a project folder to add MCP servers.',
+        openAProjectFolderTo: 'Open a folder to install skills.',
+        openAProjectFolderTo2: 'Open a folder to add MCP servers.',
         mCPSettingsAreUnavailable: 'Couldn’t load MCP settings.',
         mCPSyncIsTurnedOff: 'MCP sync is off. Turn it on in Settings to add servers.',
         nothingWasWrittenToThe: 'The server wasn’t added to this CLI’s settings.',
@@ -20708,7 +20708,7 @@ export const en = {
           theFocusedAgentHasNo: 'The focused agent isn’t running',
           screenshotCopied: 'Screenshot copied',
           screenshotFailed: 'Screenshot failed',
-          openAProjectFolderTo: 'Open a project folder to save screenshots',
+          openAProjectFolderTo: 'Open a folder to save screenshots',
           screenshotSaved: 'Screenshot saved',
           screenshotSentToTheAgent: 'Screenshot sent to the agent',
           screenshotSavedPathCopied: 'Screenshot saved, path copied',
@@ -21819,7 +21819,7 @@ export const en = {
       openAsWorkspace: 'Open as workspace',
       releaseAgentLock: 'Release agent lock…',
       removeWorktree: 'Remove worktree…',
-      onlyTheDefaultCheckoutAdd: 'This project has only its main folder. Add a worktree to run agents side by side.',
+      onlyTheDefaultCheckoutAdd: 'This repository has only its main folder. Add a worktree to run agents side by side.',
       worktreeHasUncommittedChanges: <T>(branch: T, word: T) =>
         ['Worktree ', branch, ' has uncommitted changes that will be lost. Type ', word, ' to confirm.'] as const,
       uncommittedChangesAreDeleted: <T>(branch: T) =>

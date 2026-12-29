@@ -245,7 +245,7 @@ test('with no project on this machine beside the page, Plugins says where plugin
   useWorkspaceStore.setState({ workspaces: [{ ...chat, folderPath: '' } as Workspace] })
   await render()
   await act(async () => filter('Plugins').click())
-  expect(host.textContent).toContain('Open a chat in a project to see what is installed there.')
+  expect(host.textContent).toContain('Open a chat in a folder to see what is installed there.')
 })
 
 test('a server only the CLI knows, switched off, is turned on through the chat', async () => {

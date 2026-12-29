@@ -100,7 +100,7 @@ test('a machine without the repository says why it cannot be picked, and the cha
   const [machine, other] = chatTransferMachines(chat)!
   assert.deepEqual(
     [other!.route, other!.project, other!.unavailable],
-    ['tailnet:c3', null, 'Doesn’t have this project'],
+    ['tailnet:c3', null, 'Doesn’t have this repository'],
   )
   assert.deepEqual({ route: machine!.route, project: machine!.project }, { route: 'tailnet:c2', project: 'p2' })
   const opened: unknown[] = []

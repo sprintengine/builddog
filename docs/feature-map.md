@@ -36,20 +36,28 @@ In the window: every machine's projects joined (`src/renderer/src/studio/project
 (`src/renderer/src/components/projects/ProjectMaker.tsx`, `src/renderer/src/components/projects/ProjectRepository.tsx`),
 and an empty project (`src/renderer/src/components/projects/ProjectStart.tsx`,
 `src/renderer/src/components/projects/projectStart.ts`), both on the global surface
-`src/renderer/src/components/projects/ProjectsPage.tsx`. The palette finds them by name
+`src/renderer/src/components/projects/ProjectsPage.tsx`. Which project that page is on is
+`src/renderer/src/components/projects/projectsPlace.ts`; Back and Forward keep each one as a place of its own
+(`src/renderer/src/components/workspace/windowNavigationHistory.ts`) and pass over one that was deleted. The page saves
+only what was changed on it (`changedProjectChoices` in `src/shared/project-state.ts`), so it undoes nothing that
+another device saved meanwhile. A project's chat keeps the project's name, is not settled, starred or snoozed, and does
+not move to another machine (`ofProject` in `src/server/chat-transfer/chat-transfer-domain.ts`). The palette finds
+projects by name
 (`src/renderer/src/components/ui/CommandPalette.tsx`). The setting `sidebarShows` (projects, chats or both) is in the
 sidebar's list menu (`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx`) and in Settings ▸
 Sidebar. On the phone: `mobile/src/api/projects.ts`, read with the chats in
 `mobile/src/features/conversations/ChatsContext.tsx`, and `mobile/src/features/projects/` (`ProjectsSection.tsx`,
 `ProjectMakerScreen.tsx`, `ProjectStartScreen.tsx`).
-A folder of code that a chat works in is called a folder in every word that a person reads. The code still calls that
-one a project in places (`project-icon.ts`, `project-hue.ts`, `folderGroups.ts`, `NewProjectStep.tsx`), and it has
+A folder of code that a chat works in is called a folder where a person picks, opens, groups or names one, and a
+repository where its worktrees are meant. The code still calls that one a project in places (`project-icon.ts`, `project-hue.ts`, `folderGroups.ts`, `NewProjectStep.tsx`), and it has
 nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/server/studio-server.projects.test.ts`,
 `src/server/rpc/studio-projects.test.ts`, `packages/studio-protocol/test/projects.test.ts`,
 `src/renderer/src/components/projects/projectsModel.test.ts`,
 `src/renderer/src/components/projects/projectStart.test.ts`,
 `src/renderer/src/components/projects/ProjectsSection.test.tsx`,
-`src/renderer/src/components/projects/ProjectMaker.test.tsx`, `mobile/src/api/projects.regression.test.js`,
+`src/renderer/src/components/projects/ProjectMaker.test.tsx`,
+`src/renderer/src/components/projects/ProjectsPage.test.tsx`,
+`src/renderer/src/components/projects/projectsPlace.test.ts`, `src/shared/project-state.test.ts`, `mobile/src/api/projects.regression.test.js`,
 `mobile/src/features/projects/phoneProjects.regression.test.js`,
 `mobile/src/features/conversations/chatsContext.regression.test.js`.
 
@@ -2246,7 +2254,7 @@ match and the layer that lights the rows are in `src/renderer/src/components/set
 row is found once it has a line there), and the field is
 `src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
 settings: how it groups the chats, the row presets and builder (`ChatRowBuilder.tsx`), the Working section, showing
-the sidebar at the edge and quiet project icons. The pages come in five groups that space alone separates: General,
+the sidebar at the edge and gray folder icons. The pages come in five groups that space alone separates: General,
 Appearance, Sidebar, Chats and Shortcuts; Agents, Dog bots, Browser and Worktrees; Git and issues, Knowledge and
 Extensions; Machines and Remote access; and Advanced. Chats ends with the settled chats
 (`src/renderer/src/components/settings/SettledChatsSettingsTab.tsx`), Git and issues holds the commit message style
