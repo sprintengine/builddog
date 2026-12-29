@@ -6,12 +6,14 @@ const { test } = require("node:test");
 const build = path.resolve(__dirname, "../../../.mobile-test-build/mobile/src");
 const {
   firstFolder,
+  foldersAfterTap,
   matchesProjectSearch,
   orderedProjects,
   projectFolders,
   projectLine,
   projectNeedsYou,
   projectOfChat,
+  projectRoutineLine,
   projectSpoken,
 } = require(path.join(build, "features/projects/phoneProjects.js"));
 const { projectsFromSaved, projectsToSave } = require(path.join(build, "features/projects/savedProjectsLogic.js"));
@@ -92,8 +94,17 @@ test("a new project starts in the folder worked in last, and its own folder is l
   ]);
   assert.equal(firstFolder(known), "/Users/dev/docs");
   assert.equal(firstFolder([]), null);
-  assert.deepEqual(projectFolders(known, "/Users/dev/acme").map(({ name }) => name), ["acme", "docs"]);
-  assert.deepEqual(projectFolders(known, "/Users/dev/new")[0], { path: "/Users/dev/new", name: "new" });
+  assert.deepEqual(projectFolders(known, ["/Users/dev/acme"]).map(({ name }) => name), ["acme", "docs"]);
+  assert.deepEqual(projectFolders(known, ["/Users/dev/acme", "/Users/dev/new"])[0], { path: "/Users/dev/new", name: "new" });
+});
+
+test("a tap moves a project to another repository, or adds and takes away when it has several", () => {
+  assert.deepEqual(foldersAfterTap(["/a"], "/b", false), ["/b"]);
+  assert.deepEqual(foldersAfterTap(["/a"], "/b", true), ["/a", "/b"]);
+  assert.deepEqual(foldersAfterTap(["/a", "/b"], "/a", true), ["/b"]);
+  assert.deepEqual(foldersAfterTap(["/a"], "/a", true), ["/a"], "the last one stays");
+  const full = Array.from({ length: 20 }, (_, index) => `/r${index}`);
+  assert.deepEqual(foldersAfterTap(full, "/one-more", true), full, "a server takes no more");
 });
 
 test("saved projects come back as an old reading, and a file that is not one holds none", () => {
@@ -102,4 +113,11 @@ test("saved projects come back as an old reading, and a file that is not one hol
   assert.equal(projectLine(back), "Was working");
   for (const text of ["", "{", "[]", JSON.stringify({ version: 99, projects: [project()] }), JSON.stringify({ version: 1, projects: [{ id: 1 }] })])
     assert.deepEqual(projectsFromSaved(text), []);
+});
+
+test("a project's routine that is due says that it waits for the chat", () => {
+  const routine = { schedule: { cron: "0 8 * * 1", timezone: "UTC" }, pausedAt: null, lastRun: null, waiting: true };
+  assert.equal(projectRoutineLine(routine, "in 3h"), "Starts when the chat is free");
+  assert.match(projectRoutineLine({ ...routine, pausedAt: 1 }, null), /^Paused/);
+  assert.match(projectRoutineLine({ ...routine, waiting: undefined }, "in 3h"), /next in 3h$/);
 });

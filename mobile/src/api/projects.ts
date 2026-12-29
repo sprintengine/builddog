@@ -16,6 +16,9 @@ export type ProjectsApi = {
   update(id: string, choices: Partial<StudioProjectChoices>): Promise<ApiResult<StudioProject>>;
   /** Delete the project with its chat and the agents that the chat started. Its repositories stay. */
   delete(id: string): Promise<ApiResult<unknown>>;
+  /** Stop one of its routines from starting by itself, or let it start again. */
+  pauseRoutine(id: string, routineId: string, paused: boolean): Promise<ApiResult<unknown>>;
+  deleteRoutine(id: string, routineId: string): Promise<ApiResult<unknown>>;
 };
 
 async function answered<T>(work: () => Promise<T>): Promise<ApiResult<T>> {
@@ -37,5 +40,9 @@ export function createProjectsApi(target: DesktopTarget, options: DesktopStudioO
     update: (id, choices) =>
       answered(async () => (await (await rpc())["projects.update"](command({ id, ...choices }))).project),
     delete: (id) => answered(async () => (await rpc())["projects.delete"](command({ id }))),
+    pauseRoutine: (id, routineId, paused) =>
+      answered(async () => (await rpc())["projects.routine.pause"](command({ id, routineId, paused }))),
+    deleteRoutine: (id, routineId) =>
+      answered(async () => (await rpc())["projects.routine.delete"](command({ id, routineId }))),
   };
 }

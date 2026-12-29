@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
 
-import type { StudioProjectRecord } from '../../../packages/studio-protocol/src/public'
 import type { AgentState } from '../../shared/agent-state'
 import type { McpConnectionContext, McpToolResult } from '../../shared/modules/mcp-tools'
-import { createProjectAgent, type ProjectAgentDeps } from './project-agent'
+import { createProjectAgent, projectInstruction, type ProjectAgentDeps } from './project-agent'
 import { createProjectTools } from './project-tools'
+import type { KeptProject } from './projects-store'
 
-const project: StudioProjectRecord = {
+const project: KeptProject = {
   id: 'p1',
   slug: 'storefront',
   name: 'Storefront',
@@ -17,6 +17,7 @@ const project: StudioProjectRecord = {
   createdAt: 1,
   updatedAt: 1,
   sortOrder: 0,
+  routines: [],
 }
 const lead = { workspaceId: 'ws', agentId: 'lead' }
 
@@ -55,6 +56,13 @@ test('the agent of a project and its threads are told their part, and no other c
   expect(agent.instructionFor({ workspaceId: 'ws', agentId: 'tax' })).toMatch(/a thread of the project "Storefront"/u)
   expect(agent.instructionFor({ workspaceId: 'ws', agentId: 'other' })).toBeNull()
   expect([agent.leads(lead), agent.leads({ workspaceId: 'ws', agentId: 'tax' })]).toEqual([true, false])
+})
+
+test('the agent of a project with several repositories is told each, and to name one for a thread', () => {
+  const both = projectInstruction({ name: 'Storefront', repositories: ['/srv/shop', '/srv/api'] })
+  expect(both).toContain('- /srv/shop\n- /srv/api\n')
+  expect(both).toContain('`repository`')
+  expect(projectInstruction(project)).not.toContain('`repository`')
 })
 
 test('its memory holds the notes and where each thread stands, with links', async () => {

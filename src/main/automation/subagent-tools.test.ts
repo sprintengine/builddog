@@ -53,7 +53,7 @@ function harness(
     /** Whether the person is offered a sub-agent's sign-in. */
     signInOffered?: boolean
     /** The project whose agent the caller is, and what waited for a turn. */
-    project?: { name: string; repositories: string[] }
+    project?: { name: string; repositories: string[]; chatFolder?: string }
     waited?: NewSubagent[]
   } = {},
 ) {
@@ -787,6 +787,14 @@ test("a project's thread is given the person's words, its repository, what it bu
   const elsewhere = await h.call('subagent.start', { task: 'x', repository: '/w/other' })
   assert.equal(code(elsewhere), 'invalid_arguments')
   assert.equal(code(await harness().call('subagent.start', { task: 'x', repository: '/w/shop' })), 'invalid_arguments')
+})
+
+test("a thread goes to the project's first repository though the project's chat still runs in another", async () => {
+  const h = harness({ project: { ...storefront, chatFolder: '/w/old' } })
+  await h.call('subagent.start', { task: 'x' })
+  await h.call('subagent.start', { task: 'x', worktree: false })
+  assert.equal(readProjectThreadTask(h.requests[0]!.prompt!)?.repository, '/w/shop')
+  assert.deepEqual([h.requests[0]!.worktreeOf, h.requests[1]!.worktreePath], ['/w/shop', '/w/shop'])
 })
 
 test("a project's ninth thread waits for its turn, and so does the next task of one that ended", async () => {

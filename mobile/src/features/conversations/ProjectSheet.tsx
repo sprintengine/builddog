@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { ConversationSubagent } from "../../../../packages/conversation-protocol/src/public";
+import type { StudioProjectRoutine } from "../../../../packages/studio-protocol/src/public";
 import {
   PROJECT_THREAD_GROUPS,
   projectThreadLine,
@@ -14,10 +15,14 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { ArtifactGlyph, ChevronIcon, CliLogo, iconSize, PullRequestStateGlyph } from "../../components/glyphs";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { hitTargetMin, space, typography, type Theme } from "../../theme/tokens";
+import { useSheetHandoff } from "../../components/useSheetHandoff";
+import type { PhoneProject } from "../projects/phoneProjects";
+import { ProjectRoutineRows, ProjectRoutineSheets } from "../projects/ProjectRoutines";
+import { folderName } from "./folderPickLogic";
 import { cliForChatProvider } from "./launchLogic";
 import type { PhonePillPullRequest } from "./chatPillsLogic";
 
-// A project's threads and what they made, over its chat: the desktop's card
+// A project's threads, its routines and what was made, over its chat: the desktop's card
 // beside a project's chat (`ProjectDetails.tsx`), as a sheet. The threads are
 // grouped by what the person has to do about them, and the ones that are done
 // are counted until they are asked for.
@@ -26,7 +31,7 @@ const words = copy.projects.threads;
 
 export function ProjectSheet({
   visible,
-  name,
+  project,
   now,
   onClose,
   onOpenThread,
@@ -34,7 +39,7 @@ export function ProjectSheet({
   onOpenPullRequest,
 }: {
   visible: boolean;
-  name: string;
+  project: PhoneProject;
   now: ProjectNow;
   onClose: () => void;
   onOpenThread?: (thread: ConversationSubagent) => void;
@@ -43,6 +48,8 @@ export function ProjectSheet({
 }) {
   const styles = useThemedStyles(createStyles);
   const [doneOpen, setDoneOpen] = useState(false);
+  const [routine, setRoutine] = useState<StudioProjectRoutine | null>(null);
+  const handoff = useSheetHandoff();
   const leaving =
     <T,>(go: ((it: T) => void) | undefined) =>
     (it: T) => {
@@ -66,64 +73,79 @@ export function ProjectSheet({
       />
     ));
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={name}>
-      {now.threads.length === 0 ? <Text style={styles.line}>{words.none}</Text> : null}
-      {PROJECT_THREAD_GROUPS.map((group) => {
-        const count = now.groups[group].length;
-        if (count === 0) return null;
-        if (group !== "done")
+    <>
+      <BottomSheet visible={visible} onClose={onClose} onDismiss={handoff.onDismiss} title={project.name}>
+        {project.repositories.length ? (
+          <Text numberOfLines={2} style={[styles.line, styles.repositories]}>
+            {project.repositories.map(folderName).join(", ")}
+          </Text>
+        ) : null}
+        {now.threads.length === 0 ? <Text style={styles.line}>{words.none}</Text> : null}
+        {PROJECT_THREAD_GROUPS.map((group) => {
+          const count = now.groups[group].length;
+          if (count === 0) return null;
+          if (group !== "done")
+            return (
+              <View key={group} style={styles.group}>
+                <Text accessibilityRole="header" style={styles.heading}>
+                  {words.groups[group]}
+                </Text>
+                {rows(group)}
+              </View>
+            );
           return (
             <View key={group} style={styles.group}>
-              <Text accessibilityRole="header" style={styles.heading}>
-                {words.groups[group]}
-              </Text>
-              {rows(group)}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: doneOpen }}
+                hitSlop={space.sm}
+                onPress={() => setDoneOpen(!doneOpen)}
+                style={({ pressed }) => [styles.fold, pressed ? styles.pressed : null]}
+              >
+                <Text style={styles.heading}>{words.doneCount(count)}</Text>
+                <ChevronIcon direction={doneOpen ? "down" : "right"} size={iconSize.xs} tone="textSubtle" />
+              </Pressable>
+              {doneOpen ? rows(group) : null}
             </View>
           );
-        return (
-          <View key={group} style={styles.group}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: doneOpen }}
-              hitSlop={space.sm}
-              onPress={() => setDoneOpen(!doneOpen)}
-              style={({ pressed }) => [styles.fold, pressed ? styles.pressed : null]}
-            >
-              <Text style={styles.heading}>{words.doneCount(count)}</Text>
-              <ChevronIcon direction={doneOpen ? "down" : "right"} size={iconSize.xs} tone="textSubtle" />
-            </Pressable>
-            {doneOpen ? rows(group) : null}
-          </View>
-        );
-      })}
-      {now.artifacts.length > 0 ? (
-        <View style={styles.group}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            {copy.panels.agentChat.artifacts.artifacts}
-          </Text>
-          {now.artifacts.map((made) => (
-            <Pressable
-              key={`${made.agentId}:${made.artifact.id}`}
-              accessibilityRole="button"
-              onPress={() => openArtifact(made)}
-              style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
-            >
-              <ArtifactGlyph format={made.artifact.format} size={iconSize.md} />
-              <View style={styles.words}>
-                <Text numberOfLines={1} style={styles.name}>
-                  {made.artifact.title}
-                </Text>
-                {made.thread ? (
-                  <Text numberOfLines={1} style={styles.line}>
-                    {words.madeBy(made.thread)}
+        })}
+        <ProjectRoutineRows
+          project={project}
+          onPick={(picked) => {
+            onClose();
+            handoff.after(() => setRoutine(picked));
+          }}
+        />
+        {now.artifacts.length > 0 ? (
+          <View style={styles.group}>
+            <Text accessibilityRole="header" style={styles.heading}>
+              {copy.panels.agentChat.artifacts.artifacts}
+            </Text>
+            {now.artifacts.map((made) => (
+              <Pressable
+                key={`${made.agentId}:${made.artifact.id}`}
+                accessibilityRole="button"
+                onPress={() => openArtifact(made)}
+                style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+              >
+                <ArtifactGlyph format={made.artifact.format} size={iconSize.md} />
+                <View style={styles.words}>
+                  <Text numberOfLines={1} style={styles.name}>
+                    {made.artifact.title}
                   </Text>
-                ) : null}
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-    </BottomSheet>
+                  {made.thread ? (
+                    <Text numberOfLines={1} style={styles.line}>
+                      {words.madeBy(made.thread)}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </BottomSheet>
+      <ProjectRoutineSheets project={project} picked={routine} onClose={() => setRoutine(null)} />
+    </>
   );
 }
 
@@ -197,6 +219,7 @@ function ThreadRow({
 
 const createStyles = ({ colors }: Theme) =>
   StyleSheet.create({
+    repositories: { paddingBottom: space.md },
     group: { gap: space["2xs"], paddingBottom: space.md },
     heading: { ...typography.meta, color: colors.textSubtle },
     fold: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start" },

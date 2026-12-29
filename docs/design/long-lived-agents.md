@@ -205,6 +205,11 @@ not once for each time missed. The agent makes and changes its own routines
 with `routine.*` tools, which the desktop offers to the server in the container
 over its owner connection. A person can pause, run now and delete one.
 
+A project's agent has routines too (`project-agents.md`, section 5). When each is
+due, how one run is recorded and the tools are one code for both
+(`src/server/residents/routine-book.ts`, `routine-schedule.ts`,
+`routine-tools.ts`).
+
 The mark is the message's first line, `[Routine: <title>]`, because a client of
 another server cannot set a message's origin. `residentRoutineMessage` writes it
 and `readResidentRoutineMessage` reads it (`src/shared/residents.ts`). Times are

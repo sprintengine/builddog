@@ -2,7 +2,11 @@ import { conversationWorkingRoot, isSubagentRecord } from '../../shared/agent-st
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { AgentStarter } from '../../shared/agent-state'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
-import type { ConversationEvent, ConversationEventType } from '../../shared/conversation-runtime'
+import {
+  readConversationMessageOrigin,
+  type ConversationEvent,
+  type ConversationEventType,
+} from '../../shared/conversation-runtime'
 import { createAutomationService } from '../../main/automation/automation-service'
 import { createConversationTools, type ConversationToolsDeps } from '../../main/automation/conversation-tools'
 import {
@@ -21,6 +25,7 @@ import { expandQuotesForAgent } from '../../shared/chat-quotes'
 import { isAgentsMessage } from '../../shared/agent-message-heading'
 import { withoutRewound } from '../../main/conversation-history'
 import { createProjectTools } from '../projects/project-tools'
+import { createProjectRoutineTools } from '../projects/project-routines'
 import { LAUNCH_NOTICE_ORIGIN } from '../../main/agent-launch-notices'
 import { SUBAGENT_TASK_ORIGIN } from '../../main/conversation-launch-service'
 import { randomUUID } from 'node:crypto'
@@ -350,6 +355,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     log: log('Sub-agents', { level: 'warning' }),
   })
   startWaitingSubagents(core, subagentStarter)
+  // The routines that came due while the server was off run now, once the
+  // threads that the last quit cut off are seen to, and with the tools in place.
+  void core.subagentsReconciled.then(() => {
+    if (!core.isShuttingDown()) core.projects?.routines.start()
+  })
   const coreTools: McpToolRegistration[] = [
     ...createConversationTools({
       ownEnvironmentId: ownId,
@@ -449,7 +459,10 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         agentsOf: (workspaceId) => core.workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
       },
       starter: subagentStarter,
-      projectOf,
+      projectOf: (parent) => {
+        const project = projectOf(parent)
+        return project && { ...project, chatFolder: core.workspaceRegistry.getRecord(parent.workspaceId)?.folderPath }
+      },
       personAsked: (parent) => personAskedOf(core, parent),
     }),
     // What a project's agent keeps outside its chat, and how it finds what was said.
@@ -458,7 +471,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
           projects: core.projects,
           agent: core.projectsAgent,
           search: (workspaceId, query) => searchProjectChats(core, workspaceId, query),
-        })
+        }).concat(createProjectRoutineTools({ routines: core.projects.routines, projectOf }))
       : []),
     // A paired desktop's Create PR on one of this machine's chats: the
     // checkout, git, the forge's CLI and the drafting CLI are here, and so is
@@ -1208,10 +1221,14 @@ async function personAskedOf(core: StudioCore, chat: ConversationRef): Promise<s
   const events = withoutRewound(read.kind === 'snapshot' ? read.page.events : read.events)
   // Another agent's message that waited for the turn to end is on record with
   // no origin, and a thread is not to be given its words as the person's.
-  const said = events.filter(
-    (event) =>
-      event.type === 'user_message' && !event.payload?.origin && !isAgentsMessage(String(event.payload?.text ?? '')),
-  )
+  const fromPerson = (event: ConversationEvent) =>
+    event.type === 'user_message' && !event.payload?.origin && !isAgentsMessage(String(event.payload?.text ?? ''))
+  // A routine asks for its own work, so the person's last words are not what led to it.
+  const fromRoutine = (event: ConversationEvent) =>
+    event.type === 'user_message' && readConversationMessageOrigin(event.payload?.origin)?.reason === 'routine'
+  const lastAsk = events.findLast((event) => fromPerson(event) || fromRoutine(event))
+  if (lastAsk && fromRoutine(lastAsk)) return []
+  const said = events.filter(fromPerson)
   const turnId = said.at(-1)?.payload?.turnId
   return said
     .filter((event, index) => index === said.length - 1 || (turnId !== undefined && event.payload?.turnId === turnId))

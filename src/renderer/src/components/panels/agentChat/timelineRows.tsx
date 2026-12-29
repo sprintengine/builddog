@@ -44,6 +44,7 @@ import { picturesOfSteps, StepPictures } from './toolRows/StepPictures'
 import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
 import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
+import { ProjectRoutineRow, projectRoutineOf } from './projectRoutineRow'
 import { ProjectThreadTaskRow, projectThreadTaskOf } from './projectThreadTaskRow'
 import { UserMessageBody } from './userMessageBody'
 import { AgentNoticeRows } from './agentNoticeRow'
@@ -250,6 +251,8 @@ export function UserTimelineRow({
 }) {
   const threadTask = projectThreadTaskOf(entry)
   if (threadTask) return <ProjectThreadTaskRow id={entry.id} task={threadTask} />
+  const routine = projectRoutineOf(entry)
+  if (routine) return <ProjectRoutineRow entry={entry} routine={routine} />
   if (entry.origin?.kind === 'studio') return <StudioNoticeRow entry={entry} />
   const attachments = entry.attachments ?? []
   const stored = attachments.length ? [] : (entry.storedAttachments ?? [])

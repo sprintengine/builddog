@@ -11,6 +11,8 @@ import { errorMessage } from '../../shared/errors'
 import { isRecord } from '../../shared/records'
 import { isProjectColor, projectHue } from '../../shared/project-hue'
 import { writeFileAtomic } from '../platform/atomic-file'
+import { readKeptRoutine } from '../residents/residents-store'
+import type { KeptRoutine } from '../residents/routine-book'
 
 // Where a server keeps its projects: `projects/<slug>/project.json` in its data
 // folder, a folder for each, so that what a project comes to hold later has a
@@ -45,11 +47,14 @@ export function projectSlugOf(name: string): string {
   return isProjectSlug(slug) ? slug : `project${slug ? `-${slug}` : ''}`
 }
 
+/** A project as its server has it: what a client is told, and its routines whole. */
+export type KeptProject = StudioProjectRecord & { routines: KeptRoutine[] }
+
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null)
 const time = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
 
 /** A record as a file holds it. A look that cannot be read is no reason to lose the project. */
-export function readProject(slug: string, value: unknown): StudioProjectRecord | null {
+export function readProject(slug: string, value: unknown): KeptProject | null {
   if (!isRecord(value)) return null
   const id = text(value.id)
   const name = text(value.name)?.trim().slice(0, STUDIO_PROJECT_NAME_MAX_CHARS)
@@ -68,16 +73,17 @@ export function readProject(slug: string, value: unknown): StudioProjectRecord |
     createdAt: time(value.createdAt),
     updatedAt: time(value.updatedAt),
     sortOrder: time(value.sortOrder),
+    routines: (Array.isArray(value.routines) ? value.routines : []).flatMap((entry) => readKeptRoutine(entry) ?? []),
   }
 }
 
 export type ProjectsStore = {
   /** Every project that was readable when the server started. */
-  readonly found: StudioProjectRecord[]
+  readonly found: KeptProject[]
   /** Make the folder of a new project, named after it, and answer its name. Rejects when it cannot be made. */
   claim(name: string): Promise<string>
   /** Write a project as it is now. Rejects when it could not be written, and the file stays as it was. */
-  write(project: StudioProjectRecord): Promise<void>
+  write(project: KeptProject): Promise<void>
   /** The notes that the project's agent keeps; empty when it has written none. Rejects when they could not be read. */
   notes(slug: string): Promise<string>
   writeNotes(slug: string, notes: string): Promise<void>
@@ -93,7 +99,7 @@ export type ProjectsStore = {
  * are a few small files.
  */
 export function openProjectsStore(root: string, log: (message: string) => void): ProjectsStore {
-  const found: StudioProjectRecord[] = []
+  const found: KeptProject[] = []
   // What each file holds beyond the record, so that a build that does not know
   // a member keeps it when it writes the file again.
   const whole = new Map<string, Record<string, unknown>>()

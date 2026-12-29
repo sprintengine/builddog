@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { changedProjectChoices } from './project-state'
 
 const opened = { name: 'Billing', glyph: 'chart', hue: 210, repositories: ['/srv/app', '/srv/docs'] }
-const same = { name: 'Billing', glyph: 'chart', hue: 210, repository: '/srv/app' }
+const same = { name: 'Billing', glyph: 'chart', hue: 210, repositories: ['/srv/app', '/srv/docs'] }
 
 test('a save sends what was changed on the page, and nothing that only another device changed', () => {
   expect(changedProjectChoices(opened, opened, same)).toEqual({})
@@ -14,13 +14,21 @@ test('a save sends what was changed on the page, and nothing that only another d
   })
 })
 
-test('another first repository keeps the ones that the page does not show, as they are now', () => {
+test('changed repositories keep what another device added or took away meanwhile', () => {
   const now = { repositories: ['/srv/app', '/srv/docs', '/srv/site'] }
-  expect(changedProjectChoices(opened, now, { ...same, repository: '/srv/api' })).toEqual({
-    repositories: ['/srv/api', '/srv/docs', '/srv/site'],
+  const chosen = (...repositories: string[]) => changedProjectChoices(opened, now, { ...same, repositories })
+  expect(chosen('/srv/api', '/srv/docs')).toEqual({ repositories: ['/srv/api', '/srv/docs', '/srv/site'] })
+  expect(chosen('/srv/docs')).toEqual({ repositories: ['/srv/docs', '/srv/site'] })
+  expect(chosen('/srv/docs', '/srv/app')).toEqual({ repositories: ['/srv/docs', '/srv/app', '/srv/site'] })
+  expect(chosen('/srv/app', '/srv/docs', '/srv/site')).toEqual({ repositories: now.repositories })
+  expect(
+    changedProjectChoices(
+      opened,
+      { repositories: ['/srv/app'] },
+      { ...same, repositories: ['/srv/docs', '/srv/app', '/srv/api'] },
+    ),
+  ).toEqual({
+    repositories: ['/srv/app', '/srv/api'],
   })
-  expect(changedProjectChoices(opened, now, { ...same, repository: '/srv/docs' })).toEqual({
-    repositories: ['/srv/docs', '/srv/site'],
-  })
-  expect(changedProjectChoices({ ...opened, repositories: [] }, now, { ...same, repository: null })).toEqual({})
+  expect(changedProjectChoices({ ...opened, repositories: [] }, now, { ...same, repositories: [] })).toEqual({})
 })

@@ -19,7 +19,6 @@ import type { AgentPhaseEvent } from '../../shared/agent-runtime'
 import { replyPreviewText } from '../../shared/conversation/replyPreview'
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
-import { residentRoutineMessage } from '../../shared/residents'
 import type { SecretCipher } from '../platform/secret-cipher'
 import type { ResidentAnswer, StudioResidents } from '../rpc/studio-residents'
 import type { ResidentsComputerPort } from './computer-port'
@@ -27,7 +26,8 @@ import { chatLeavesView, createResidentChats, type ResidentReach } from './chat-
 import { createResidentKeys, KEY_TOOLSET, residentKeyView, type ResidentKeysDeps } from './key-tools'
 import { followResidents, type ResidentsFollower } from './residents-follow'
 import { openResidentsStore, type KeptResident } from './residents-store'
-import { checkRoutineSchedule, createRoutineTimer, nextRoutineRun, type RoutineTimerClock } from './routine-schedule'
+import { createRoutineBook } from './routine-book'
+import { nextRoutineRun, type RoutineTimerClock } from './routine-schedule'
 import { ROUTINE_TOOLSET, routineTools } from './routine-tools'
 
 // The person's long-lived agents, as the desktop's server keeps them
@@ -120,8 +120,6 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   const ensuring = new Map<string, Promise<ResidentAnswer<{ resident: Resident }>>>()
   /** The agents without a chat whose last try at one failed. */
   const failed = new Set<string>()
-  /** The routines whose run is on its way to the chat. */
-  const running = new Set<string>()
   const phases = new Map<string, AgentPhaseEvent['phase']>()
 
   const isOn = (): boolean => !closed && deps.availability() === 'on'
@@ -187,6 +185,17 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       now: clock.now,
     })
 
+  const book = createRoutineBook<ResidentRoutine>({
+    clock,
+    routines: () => record.routines,
+    isOn,
+    keepsTime: () => active === true && !closed,
+    closed: () => closed,
+    deliver: (routine, commandId, messageNow) => deliver(routine.residentId, commandId, messageNow),
+    saved,
+    changed,
+  })
+
   // ── What clients are told ─────────────────────────────────────────────────
 
   /** The chats that a client is told of. While the switch is off, a question about one has nothing to decide. */
@@ -221,13 +230,6 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     }
   }
 
-  function routineView(routine: ResidentRoutine): ResidentRoutine {
-    const { nextAt } = routine
-    // While its run is on its way, the time that it is due next is the one after.
-    const next = running.has(routine.id) && nextAt !== null ? nextRoutineRun(routine.schedule, clock.now()) : nextAt
-    return { ...routine, nextAt: next }
-  }
-
   function snapshot(): ResidentsSnapshot {
     const availability = deps.availability()
     if (availability !== 'on')
@@ -235,7 +237,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     return {
       availability,
       residents: record.residents.map(viewOf),
-      routines: record.routines.map(routineView),
+      routines: record.routines.map(book.view),
       computer: computer.state(),
       ...(chats ? { workWithChats: deps.workWithChats() } : {}),
     }
@@ -449,24 +451,6 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
 
   // ── Routines ──────────────────────────────────────────────────────────────
 
-  const timer = createRoutineTimer(clock, runDue)
-  function arm(): void {
-    if (active && !closed)
-      timer.arm(record.routines.map((routine) => (running.has(routine.id) ? null : routine.nextAt)))
-  }
-
-  function runDue(): void {
-    if (!isOn()) return
-    const now = clock.now()
-    for (const routine of record.routines)
-      if (routine.nextAt !== null && routine.nextAt <= now && !running.has(routine.id))
-        // The id names the time that was due. A run that a quit cut short is
-        // sent again under the same id, and the chat takes it once.
-        void run(routine, `routine:${routine.id}:${routine.nextAt}`, false)
-    arm()
-    changed()
-  }
-
   /**
    * Put a message in an agent's chat, once its container is awake. Null once it
    * is there, or why not; undefined when it is no longer wanted by then.
@@ -499,30 +483,6 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
     }
   }
 
-  async function run(routine: ResidentRoutine, commandId: string, asked: boolean): Promise<void> {
-    running.add(routine.id)
-    const at = clock.now()
-    const problem = await deliver(routine.residentId, commandId, () => {
-      const current = routineBy(routine.id)
-      return current && (asked || current.pausedAt === null)
-        ? residentRoutineMessage(current.title, current.prompt)
-        : undefined
-    }).catch(errorMessage)
-    running.delete(routine.id)
-    // A quit in the middle records nothing, so the run is still due at the next start.
-    if (closed) return
-    const current = routineBy(routine.id)
-    if (current) {
-      if (problem !== undefined)
-        current.lastRun = { at, ok: problem === null, ...(problem === null ? {} : { message: problem }) }
-      // Every time that passed until now is covered by this one run.
-      const now = clock.now()
-      if (current.nextAt !== null && current.nextAt <= now) current.nextAt = nextRoutineRun(current.schedule, now)
-    }
-    saved()
-    arm()
-  }
-
   // ── On and off ────────────────────────────────────────────────────────────
 
   function apply(): void {
@@ -535,7 +495,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         for (const routine of record.routines)
           if (routine.pausedAt === null) routine.nextAt ??= nextRoutineRun(routine.schedule, now)
       } else {
-        timer.clear()
+        book.clear()
         // As with a pause, the times that pass while they are off are not made up.
         for (const routine of record.routines) routine.nextAt = null
         const { state } = computer.state()
@@ -544,7 +504,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       if (record.routines.length > 0) store.save()
     }
     connect()
-    arm()
+    book.arm()
   }
 
   function off(): Refused {
@@ -634,7 +594,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         phases.delete(id)
         followChats()
         saved()
-        arm()
+        book.arm()
         void forgetDeleted()
         return done
       }),
@@ -651,44 +611,26 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
         const known = id === undefined ? null : routineBy(id)
         if (known === undefined || (known && known.residentId !== residentId))
           return refused('not_found', words.noSuchRoutine)
-        const checked = checkRoutineSchedule(schedule, clock.now())
-        if (!checked.ok) return refused('invalid_params', checked.message)
-        const routine: ResidentRoutine = known ?? {
-          id: randomUUID(),
-          residentId,
-          title,
-          prompt,
-          schedule: checked.schedule,
-          pausedAt: null,
-          nextAt: checked.nextAt,
-          lastRun: null,
-        }
-        if (known) {
-          const same =
-            known.schedule.cron === checked.schedule.cron && known.schedule.timezone === checked.schedule.timezone
-          Object.assign(known, { title, prompt, schedule: checked.schedule })
-          if (!same && known.pausedAt === null) known.nextAt = checked.nextAt
-        } else record.routines.push(routine)
+        const chosen = book.choose(known, { title, prompt, schedule })
+        if (!chosen.ok) return refused('invalid_params', chosen.message)
+        const routine: ResidentRoutine = known
+          ? Object.assign(known, chosen.fields)
+          : { id: randomUUID(), residentId, ...chosen.fields, pausedAt: null, lastRun: null }
+        if (!known) record.routines.push(routine)
         saved()
-        arm()
-        return { ok: true, result: { routine: routineView(routine) } }
+        book.arm()
+        return { ok: true, result: { routine: book.view(routine) } }
       }),
     pauseRoutine: (id, paused) =>
       withRoutine(id, (routine) => {
-        if (paused !== (routine.pausedAt !== null)) {
-          const now = clock.now()
-          routine.pausedAt = paused ? now : null
-          routine.nextAt = paused ? null : nextRoutineRun(routine.schedule, now)
-          saved()
-          arm()
-        }
-        return { ok: true, result: { routine: routineView(routine) } }
+        book.pause(routine, paused)
+        return { ok: true, result: { routine: book.view(routine) } }
       }),
     // Answered at once, because the container may take minutes to start. How it went is the routine's last run.
     runRoutine: (id) =>
       withRoutine(id, (routine) => {
-        if (running.has(id)) return refused('conflict', words.alreadyStarting)
-        void run(routine, `routine:${id}:${randomUUID()}`, true)
+        if (book.isRunning(id)) return refused('conflict', words.alreadyStarting)
+        void book.run(routine, `routine:${id}:${randomUUID()}`, true)
         changed()
         return done
       }),
@@ -696,7 +638,7 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       withRoutine(id, () => {
         record.routines = record.routines.filter((routine) => routine.id !== id)
         saved()
-        arm()
+        book.arm()
         return done
       }),
     saveKey: (id, name, value) => withResident(id, async () => answeredKey(await keys.save(id, name, value))),
@@ -725,13 +667,13 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
       if (active !== null) apply()
     },
     wokeUp() {
-      if (active) runDue()
+      if (active) book.runDue()
     },
     environmentId: () => record.environmentId,
     close() {
       closed = true
       stopHearing()
-      timer.clear()
+      book.clear()
       disconnect()
       listeners.clear()
       return store.settled()
@@ -739,11 +681,12 @@ export async function createResidentsService(deps: ResidentsServiceDeps): Promis
   }
 
   const tools = routineTools({
-    saveRoutine: service.saveRoutine,
-    pauseRoutine: service.pauseRoutine,
-    deleteRoutine: service.deleteRoutine,
-    routinesOf: (id) => (isOn() ? record.routines.filter((routine) => routine.residentId === id).map(routineView) : []),
-    residentOf,
+    saveRoutine: (residentId, routine) => service.saveRoutine({ ...routine, residentId }),
+    pauseRoutine: (_residentId, id, paused) => service.pauseRoutine(id, paused),
+    deleteRoutine: (_residentId, id) => service.deleteRoutine(id),
+    notYours: words.onlyAnAgentsOwnChat,
+    routinesOf: (id) => (isOn() ? record.routines.filter((routine) => routine.residentId === id).map(book.view) : []),
+    ownerOf: residentOf,
   })
   const stopHearing = computer.onChanged(() => {
     if (active !== null) connect()

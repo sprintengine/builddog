@@ -13,6 +13,7 @@ import { RESIDENT_FIRST_LOOK } from '../../shared/residents'
 import { writeFileAtomic } from '../platform/atomic-file'
 import type { KeptChatLeave } from './chat-tools'
 import type { KeptResidentKey } from './key-tools'
+import type { KeptRoutine } from './routine-book'
 import { errorMessage } from '../../shared/errors'
 
 // The desktop's record of the person's long-lived agents: `residents.json` in
@@ -127,20 +128,25 @@ function readResident(value: unknown): KeptResident | null {
 }
 
 function readRoutine(value: unknown): ResidentRoutine | null {
+  const residentId = isRecord(value) ? text(value.residentId) : null
+  const routine = readKeptRoutine(value)
+  return routine && residentId ? { ...routine, residentId } : null
+}
+
+/** A routine as a file holds it, without whose it is. A project's file holds its own (projects/projects-store.ts). */
+export function readKeptRoutine(value: unknown): KeptRoutine | null {
   if (!isRecord(value) || !isRecord(value.schedule)) return null
   const id = text(value.id)
-  const residentId = text(value.residentId)
   const title = text(value.title)
   const prompt = text(value.prompt)
   const cron = text(value.schedule.cron)
   const timezone = text(value.schedule.timezone)
-  if (!id || !residentId || !title || !prompt || !cron || !timezone) return null
+  if (!id || !title || !prompt || !cron || !timezone) return null
   const last = isRecord(value.lastRun) ? value.lastRun : null
   const at = time(last?.at)
   const message = text(last?.message)
   return {
     id,
-    residentId,
     title,
     prompt,
     schedule: { cron, timezone },

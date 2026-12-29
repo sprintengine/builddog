@@ -808,10 +808,18 @@ export const en = {
         working: (count: number) => `${count} working`,
         review: (count: number) => `${count} to review`,
         artifacts: (count: number) => (count === 1 ? '1 artifact' : `${count} artifacts`),
+        routines: (count: number) => (count === 1 ? '1 routine' : `${count} routines`),
         opensDetails: (what: string) => `${what}. Open project details.`,
       },
       openThread: (name: string) => `Open ${name}`,
       madeBy: (thread: string) => `From ${thread}`,
+    },
+    // What a project does at set times: its card, and the row in its chat when one starts.
+    // The rest of its words are the dog bots' (`residents`).
+    routines: {
+      title: 'Routines',
+      waiting: 'Starts when the chat is free',
+      ran: (name: string) => `Routine: ${name}`,
     },
     agentsWorking: 'Working',
     rename: 'Rename',
@@ -845,6 +853,8 @@ export const en = {
       'Pink',
     ],
     repositoryHint: 'Where the agents in this project work.',
+    addRepository: 'Add another repository',
+    removeRepository: (folder: string) => `Remove ${folder}`,
     machineOfProject: 'Computer this project is on',
     // As it stands inside a sentence: 'A folder on this computer'.
     thisComputer: 'this computer',
@@ -10998,6 +11008,7 @@ export const en = {
       back: 'Back',
       readingFolders: 'Reading the folders',
       anotherFolder: 'Another folder',
+      severalRepositories: 'More than one repository',
       useThisFolder: 'Use this folder',
       noFoldersInside: 'There are no folders inside this one. You can still use it.',
       creating: 'Creating…',
@@ -17810,6 +17821,12 @@ export const en = {
       hasAChat: 'This project already has its chat. Open the project to see it.',
       stillStarting: 'This project is busy right now. Try again in a moment.',
       chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",
+      // src/server/projects/project-routines.ts: the first is why a routine's last run failed.
+      routines: {
+        noChat: 'This project has no chat. Send it a message first.',
+        noSuchRoutine: 'That routine no longer exists.',
+        tooMany: (max: number) => `A project can have ${max} routines. Change or delete one first.`,
+      },
       // src/server/projects/project-notes.ts and project-tools.ts: what the project's agent is answered.
       onlyItsAgent: 'Only the agent of a project can use the project tools, from the project’s own chat.',
       badKind: (kinds: string) => `"kind" must be one of: ${kinds}.`,

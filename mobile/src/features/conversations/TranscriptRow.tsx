@@ -35,6 +35,8 @@ import { QuotedWords, QuoteReplyButton, ShareReplyButton } from "./QuoteViews";
 import type { ChatQuoteToken } from "../../../../src/shared/chat-quotes";
 import { ProjectTaskRow } from "./ProjectTaskRow";
 import { readProjectThreadTask } from "../../../../src/shared/project-thread";
+import { readResidentRoutineMessage } from "../../../../src/shared/residents";
+import { RoutineMessage } from "../residents/RoutineMessage";
 import { AskerLine } from "./RequestCard";
 import { cliForChatProvider } from "./launchLogic";
 import { isSubagentStart, subagentStartFacts } from "./subagentLogic";
@@ -216,6 +218,9 @@ export const ConversationItem = memo(function ConversationItem({
   // the disclosure, as the desktop draws it.
   const task = row.kind === "studio" ? readProjectThreadTask(row.text) : null;
   if (task) return <ProjectTaskRow task={task} source={source} onLinkBlocked={onLinkBlocked} message={row.id} />;
+  // A project's routine came due: its name and what it asked, as in a dog bot's chat.
+  const routine = row.kind === "studio" ? readResidentRoutineMessage(row.text) : null;
+  if (routine) return <RoutineMessage {...routine} />;
   if (row.kind === "studio" && row.notices?.length)
     return (
       <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>

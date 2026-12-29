@@ -1375,7 +1375,7 @@ export function ConversationScreen({
     threads: chat.subagents,
     personAt: useMemo(() => lastPersonAt(chat.pills.entries, chat.page.hasMore), [chat.pills.entries, chat.page.hasMore]),
   });
-  const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing), onOpen: openProject } : null;
+  const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing, inProject?.routines?.length), onOpen: openProject } : null;
   // "See subagents", and the page's row for them, lead to a project's own list.
   const openAgents = inProjectChat ? openProject : onOpenAgents;
   // A subagent shares its parent's workspace, whose name is the parent's: it
@@ -3060,7 +3060,7 @@ export function ConversationScreen({
       {projectGoing && inProject ? (
         <ProjectSheet
           visible={projectOpen}
-          name={inProject.name}
+          project={inProject}
           now={projectGoing}
           onClose={() => setProjectOpen(false)}
           onOpenThread={openSubagent}

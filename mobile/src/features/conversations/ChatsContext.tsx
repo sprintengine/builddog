@@ -76,7 +76,7 @@ import {
 } from "./chatTransfer";
 import type { ChatTransferResult } from "../../../../packages/client-runtime/src/public";
 import type { ConversationTransfer } from "../../../../packages/conversation-protocol/src/public";
-import { chatLinkFor, type StudioProject, type StudioProjectChoices } from "../../../../packages/studio-protocol/src/public";
+import { chatLinkFor, type StudioProject, type StudioProjectChoices, type StudioProjectRoutine } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 /** One paired desktop whose projects this phone may read. */
@@ -144,6 +144,8 @@ export interface ChatsValue {
   updateProject: (project: PhoneProject, choices: Partial<StudioProjectChoices>) => Promise<ApiResult<PhoneProject>>;
   /** Deletes a project with its chat and that chat's agents. Its repositories stay. */
   deleteProject: (project: PhoneProject) => Promise<ApiResult<unknown>>;
+  pauseProjectRoutine: (project: PhoneProject, routineId: string, paused: boolean) => Promise<ApiResult<unknown>>;
+  deleteProjectRoutine: (project: PhoneProject, routineId: string) => Promise<ApiResult<unknown>>;
   /** The desktops whose list did not answer on the last read. */
   failures: string[];
   /**
@@ -1005,6 +1007,42 @@ export function ChatsProvider({
       ),
     [changeProjects],
   );
+  const changeRoutines = useCallback(
+    (
+      project: PhoneProject,
+      ask: (api: ProjectsApi) => Promise<ApiResult<unknown>>,
+      after: (routines: StudioProjectRoutine[]) => StudioProjectRoutine[],
+    ) =>
+      changeProjects(project.deviceId, ask, (current) =>
+        current.map((other) =>
+          projectKey(other) === projectKey(project) && other.routines
+            ? { ...other, routines: after(other.routines) }
+            : other,
+        ),
+      ),
+    [changeProjects],
+  );
+  const pauseProjectRoutine = useCallback(
+    (project: PhoneProject, routineId: string, paused: boolean) =>
+      changeRoutines(
+        project,
+        (api) => api.pauseRoutine(project.id, routineId, paused),
+        (routines) =>
+          routines.map((routine) =>
+            routine.id === routineId ? { ...routine, pausedAt: paused ? Date.now() : null } : routine,
+          ),
+      ),
+    [changeRoutines],
+  );
+  const deleteProjectRoutine = useCallback(
+    (project: PhoneProject, routineId: string) =>
+      changeRoutines(
+        project,
+        (api) => api.deleteRoutine(project.id, routineId),
+        (routines) => routines.filter((routine) => routine.id !== routineId),
+      ),
+    [changeRoutines],
+  );
   // The screenshot harness's fake desktop says nothing, so it is not listened
   // to. Nor is a desktop's machine: its connection is held only for a read, so
   // its chats are read again on the polls, and whenever its desktop says that
@@ -1457,6 +1495,8 @@ export function ChatsProvider({
       createProject,
       updateProject,
       deleteProject,
+      pauseProjectRoutine,
+      deleteProjectRoutine,
       failures,
       stale,
       poll,
@@ -1505,6 +1545,8 @@ export function ChatsProvider({
       createProject,
       updateProject,
       deleteProject,
+      pauseProjectRoutine,
+      deleteProjectRoutine,
       loaded,
       markChatOpened,
       openedAt,

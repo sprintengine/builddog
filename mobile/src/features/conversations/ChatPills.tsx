@@ -352,6 +352,8 @@ export function ChatPills({
               <PullRequestStateGlyph state="open" size={iconSize.sm} color={colors.pillPr} />
             ) : count.id === "artifacts" ? (
               <ArtifactGlyph format="document" size={iconSize.sm} />
+            ) : count.id === "routines" ? (
+              <ScheduleIcon size={iconSize.sm} ink={colors.pillScheduled} />
             ) : (
               <CliLogo cli={cliForChatProvider(count.providerId ?? null)} size={iconSize.sm} />
             )}
