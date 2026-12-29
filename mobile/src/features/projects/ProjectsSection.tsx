@@ -165,7 +165,7 @@ export function ProjectsSection({
       <ConfirmSheet
         body={deleting ? projectDeleteWords(deleting) : ""}
         busy={removing}
-        busyLabel={phoneWords.deleting}
+        busyLabel={words.deleting}
         confirm={words.deleteConfirm}
         error={problem}
         onCancel={() => setAsking(false)}
