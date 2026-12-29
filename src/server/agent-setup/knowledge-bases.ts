@@ -43,6 +43,8 @@ export type ChatKnowledgeBase = {
    * No knowledge base has it.
    */
   standing?: string
+  /** BuildDog compacts this chat by its own rules, so the CLI leaves that alone while the chat is idle. */
+  compacted?: true
   /** The one line, for the agent's standing instructions; absent when there is nothing to point it at. */
   instruction?: string
   /** A folder the agent may read outside its own: the knowledge folder, or a repository's local copy. */

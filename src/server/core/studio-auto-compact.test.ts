@@ -23,14 +23,17 @@ const summary: ConversationSessionSummary = {
   promptCache: { ttl: '5m', expiresAt: NOW + 30_000, recacheTokens: 221_000 },
 }
 
-function wired(record: { autoCompactEnabled?: boolean | null; settledAt?: number | null } | null) {
+function wired(
+  record: { autoCompactEnabled?: boolean | null; settledAt?: number | null } | null,
+  options: { session?: Partial<ConversationSessionSummary>; project?: { held: boolean } } = {},
+) {
   const listeners: Array<(event: ConversationEvent) => void> = []
   const timers: Array<() => void> = []
   const commands: Array<{ origin: unknown; clientId: string; command: unknown }> = []
   let origin: unknown
   const compact = createStudioAutoCompact({
     conversations: {
-      listSessions: () => ({ ok: true, sessions: [summary] }),
+      listSessions: () => ({ ok: true, sessions: [{ ...summary, ...options.session }] }),
       onEvent: (listener) => {
         listeners.push(listener)
         return () => undefined
@@ -38,6 +41,7 @@ function wired(record: { autoCompactEnabled?: boolean | null; settledAt?: number
     },
     workspaceRecord: () => (record ? { ...record, agents: { 'agent-1': {} } } : null),
     enabledByDefault: () => false,
+    projectChat: () => options.project ?? null,
     createHost: (options) => {
       origin = options.origin
       return {
@@ -59,9 +63,9 @@ function wired(record: { autoCompactEnabled?: boolean | null; settledAt?: number
     for (const callback of timers.splice(0)) callback()
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
-  const say = (type: ConversationEvent['type']) => {
+  const say = (type: ConversationEvent['type'], payload?: Record<string, unknown>) => {
     for (const listener of listeners)
-      listener({ ...summary, id: 'e', type, createdAt: NOW } as unknown as ConversationEvent)
+      listener({ ...summary, id: 'e', type, payload, createdAt: NOW } as unknown as ConversationEvent)
   }
   return { compact, commands, run, say }
 }
@@ -99,4 +103,19 @@ test('a chat switched off, settled, or not in the registry is not compacted', as
     await chat.run()
     assert.deepEqual(chat.commands, [], JSON.stringify(record))
   }
+})
+
+test('a project’s chat on a CLI with no cache reading compacts by the size that the CLI counts', async () => {
+  const session = { providerId: 'codex-agent' as const, promptCache: undefined }
+  const chat = wired({}, { session, project: { held: false } })
+  chat.say('usage_updated', { contextUsed: 160_000 })
+  chat.say('turn_completed')
+  await chat.run()
+  await chat.run()
+  assert.equal(chat.commands.length, 1)
+  const held = wired({}, { session, project: { held: true } })
+  held.say('usage_updated', { contextUsed: 160_000 })
+  await held.run()
+  await held.run()
+  assert.equal(held.commands.length, 0)
 })

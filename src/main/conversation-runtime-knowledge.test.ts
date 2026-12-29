@@ -428,7 +428,9 @@ test('a chat’s own standing instructions go ahead of the knowledge base, and a
     instruction: `You are the agent of Storefront.\n\n${NOTES.instruction}`,
     folder: NOTES.folder,
   })
-  const alone = await start({ standing: 'You are the agent of Storefront.' })
+  expect(told.starts[0]?.compactedByStudio).toBeUndefined()
+  const alone = await start({ standing: 'You are the agent of Storefront.', compacted: true })
+  expect(alone.starts[0]?.compactedByStudio).toBe(true)
   expect(alone.starts[0]?.knowledgeBase).toEqual({ instruction: 'You are the agent of Storefront.' })
 
   for (const resumeTakesInstructions of [false, true]) {

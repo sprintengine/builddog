@@ -902,7 +902,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       if (instruction) return { instruction }
       const standing = projectAgent.instructionFor(chat)
       const base = await knowledgeBases.forChat(chat)
-      return standing ? { ...base, standing } : base
+      return standing ? { ...base, standing, ...(projectAgent.leads(chat) ? { compacted: true } : {}) } : base
     },
     knowledgeBaseKeyFor: (chat) => {
       const standing = projectAgent.instructionFor(chat)
@@ -1540,7 +1540,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const byDefault = effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats === true
       return new Map(
         keys.map((key) => {
-          const own = workspaceRegistry.getRecord(key.workspaceId)?.autoCompactEnabled
+          const record = workspaceRegistry.getRecord(key.workspaceId)
+          const own = record?.projectId ? true : record?.autoCompactEnabled // a project's chat always does
           return [`${key.workspaceId}:${key.agentId}`, { autoCompact: typeof own === 'boolean' ? own : byDefault }]
         }),
       )
@@ -2104,6 +2105,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     enabledByDefault: () => effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats,
+    projectChat: (chat) => {
+      if (!projectAgent.leads(chat)) return null
+      const agents = Object.entries(workspaceRegistry.getRecord(chat.workspaceId)?.agents ?? {})
+      // A thread's question is answered in the project's chat too.
+      const asked = agents.some(
+        ([agentId, agent]) =>
+          agent.subagentOf?.agentId === chat.agentId &&
+          subagentLiveStatusOf(agent, newestSessionOf(conversations, { ...chat, agentId })) === 'needs_input',
+      )
+      return { held: asked || messageWaitingIn(chat.workspaceId) }
+    },
     createHost: (hostOptions) => createConversationHost(hostOptions),
     log: log('Auto compact'),
   })

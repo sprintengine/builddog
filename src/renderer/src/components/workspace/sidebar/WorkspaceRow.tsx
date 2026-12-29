@@ -3,6 +3,7 @@ import { ChatGlyph, resolveEnabledWorkspaceType } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
 import { PromptCacheMark } from '../PromptCacheMark'
 import { chatCompactsByItself } from '../chatAutoCompact'
+import type { CompactsByItself } from '../../../../../shared/prompt-cache'
 import type { ConversationSessionSummary } from '../../../../../shared/conversation-runtime'
 import type { BranchPullRequest } from '../../../../../shared/git/pull-request'
 import { conversationSummaryPhase } from '../../../../../shared/conversation/phase'
@@ -967,7 +968,7 @@ function ConversationLineSeat({
   session: ConversationSessionSummary
   now: number
   /** The chat compacts by itself before its cache goes cold (`chatCompactsByItself`). */
-  autoCompact?: boolean
+  autoCompact?: CompactsByItself
   /** The number of the pull request Studio is watching for this chat, if any: it reads as working until woken. */
   watching?: number | null
 }) {

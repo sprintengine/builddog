@@ -633,6 +633,8 @@ type ChatKnowledge = {
   line?: string
   /** The standing instructions that are the chat's own (`ChatKnowledgeBase.standing`). */
   standing?: string
+  /** BuildDog compacts the chat itself (`ChatKnowledgeBase.compacted`). */
+  compactedByStudio?: true
   match?: KnowledgeStepMatch
   notice?: string
 }
@@ -1262,7 +1264,10 @@ export class ConversationRuntime {
         workspaceRoot: session.workspaceRoot,
       })
       .catch(() => null)
-    const standing = knowledge?.standing ? { standing: knowledge.standing } : {}
+    const standing = {
+      ...(knowledge?.standing ? { standing: knowledge.standing } : {}),
+      ...(knowledge?.compacted ? { compactedByStudio: true as const } : {}),
+    }
     if (!knowledge?.instruction) return { ...standing, ...(knowledge?.notice ? { notice: knowledge.notice } : {}) }
     if (knowledge.mcpServer && !adapter.acceptsMcpServers)
       return {
@@ -1516,6 +1521,7 @@ export class ConversationRuntime {
         validation.adapter.startSession({
           ...session,
           ...(knowledge.input ? { knowledgeBase: knowledge.input } : {}),
+          ...(knowledge.compactedByStudio ? { compactedByStudio: true } : {}),
           ...(knowledge.mcpServer ? { mcpServers: [...(session.mcpServers ?? []), knowledge.mcpServer] } : {}),
           resumeSessionId: resume?.sessionId,
           ...(resume?.at ? { resumeSessionAt: resume.at } : {}),

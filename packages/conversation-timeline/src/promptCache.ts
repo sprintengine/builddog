@@ -79,17 +79,37 @@ export function parsePromptCacheReading(raw: unknown, now = Date.now()): PromptC
 export const AUTO_COMPACT_MIN_TOKENS = 100_000
 
 /**
+ * The same for the chat of a project, which lives as long as the project does
+ * and is given its notes and its threads again after each compaction, so less
+ * is lost with one. For an hour's cache alone: one of five minutes would be
+ * compacted between two messages of the same talk.
+ */
+export const PROJECT_AUTO_COMPACT_MIN_TOKENS = 50_000
+
+/** Whether a chat compacts by itself: not, by the ordinary rules, or by those of a project's chat. */
+export type CompactsByItself = boolean | 'project'
+
+/** Auto compact's size floor for a chat whose cache lives this long. */
+export function autoCompactFloor(compacts: CompactsByItself, ttl: PromptCacheTtl): number {
+  return compacts === 'project' && ttl === '1h' ? PROJECT_AUTO_COMPACT_MIN_TOKENS : AUTO_COMPACT_MIN_TOKENS
+}
+
+/**
  * Whether Auto compact, switched on for a chat, would compact it before this
  * reading's cache goes cold: something is cached, with a lifetime to count
  * down, and the conversation is past the size floor. What the chat itself is
- * (a Claude chat, not settled, Auto compact on) is the caller's to know.
+ * (a Claude chat, not settled, Auto compact on, a project's) is the caller's to know.
  */
-export function autoCompactCoversReading(reading: PromptCacheReading | null | undefined): boolean {
+export function autoCompactCoversReading(
+  reading: PromptCacheReading | null | undefined,
+  compacts: CompactsByItself = true,
+): boolean {
   return (
+    compacts !== false &&
     !!reading &&
     reading.ttl !== null &&
     reading.expiresAt !== null &&
-    (reading.recacheTokens ?? 0) >= AUTO_COMPACT_MIN_TOKENS
+    (reading.recacheTokens ?? 0) >= autoCompactFloor(compacts, reading.ttl)
   )
 }
 

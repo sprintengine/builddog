@@ -6,13 +6,15 @@
 // here from another machine is compacted there, by that machine's switch and
 // default, which its list says (`RemoteConversation.autoCompact`), whether this
 // window keeps a record of it (a paired desktop's, an SSH machine's or a WSL
-// distribution's) or only its address.
+// distribution's) or only its address. A project's chat always does, by rules
+// of its own ('project').
 
 import { create } from 'zustand'
 
 import type { Workspace, WorkspaceId } from '../../../../shared/workspace'
 import { isSettledWorkspace } from '../../../../shared/workspace-lifecycle'
 import { cliForConversationProvider } from '../../../../shared/conversation-harness'
+import type { CompactsByItself } from '../../../../shared/prompt-cache'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 
 /**
@@ -24,14 +26,15 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
  * passes over.
  */
 export function chatCompactsByItself(
-  workspace: Pick<Workspace, 'autoCompactEnabled' | 'settledAt'> | null | undefined,
+  workspace: Pick<Workspace, 'autoCompactEnabled' | 'settledAt' | 'projectId'> | null | undefined,
   providerId: string | null | undefined,
   enabledByDefault: boolean,
-  paired?: boolean | null,
-): boolean {
+  paired?: CompactsByItself | null,
+): CompactsByItself {
   if (cliForConversationProvider(providerId) !== 'claude-code') return false
-  if (!workspace) return paired === true
+  if (!workspace) return paired ?? false
   if (isSettledWorkspace(workspace)) return false
+  if (workspace.projectId) return 'project'
   return workspace.autoCompactEnabled ?? enabledByDefault
 }
 
@@ -44,8 +47,8 @@ export function chatCompactsByItself(
  * stay the plain warning they were.
  */
 type PairedAutoCompactStore = {
-  byWorkspace: ReadonlyMap<WorkspaceId, boolean>
-  publish: (byWorkspace: ReadonlyMap<WorkspaceId, boolean>) => void
+  byWorkspace: ReadonlyMap<WorkspaceId, CompactsByItself>
+  publish: (byWorkspace: ReadonlyMap<WorkspaceId, CompactsByItself>) => void
 }
 
 export const usePairedAutoCompactStore = create<PairedAutoCompactStore>()((set, get) => ({
@@ -61,9 +64,9 @@ export const usePairedAutoCompactStore = create<PairedAutoCompactStore>()((set, 
 export function useChatCompactsByItself(
   workspaceId: WorkspaceId | null | undefined,
   providerId: string | null | undefined,
-): boolean {
+): CompactsByItself {
   const paired = usePairedAutoCompactStore((s) => (workspaceId ? s.byWorkspace.get(workspaceId) : undefined))
-  // A boolean out of the store, so a write to the record that moves nothing
+  // A plain value out of the store, so a write to the record that moves nothing
   // this reads re-renders nothing.
   return useWorkspaceStore((s) =>
     chatCompactsByItself(

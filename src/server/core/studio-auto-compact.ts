@@ -84,6 +84,8 @@ export type StudioAutoCompactDeps = {
     agents: Record<string, unknown>
   } | null
   enabledByDefault: () => boolean
+  /** The chat of a project, and whether a question to the person is open or a message waits; null for any other chat. */
+  projectChat?: (chat: { workspaceId: string; agentId: string }) => { held: boolean } | null
   /** A conversation host whose sends carry `origin` and stamp no one's message clock. */
   createHost: (options: {
     origin: ConversationMessageOrigin
@@ -98,6 +100,14 @@ export function createStudioAutoCompact(deps: StudioAutoCompactDeps): AutoCompac
   let host: ReturnType<StudioAutoCompactDeps['createHost']> | null = null
   const setTimer = deps.setTimer ?? ((callback: () => void, ms: number) => setTimeout(callback, ms))
   const clearTimer = deps.clearTimer ?? ((timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>))
+  // How large each chat is by its CLI's own count, for the CLIs that report no prompt cache.
+  const sizes = new Map<string, number>()
+  const readSize = (event: ConversationEvent) => {
+    const chat = `${event.workspaceId}\0${event.agentId}`
+    const used = event.type === 'usage_updated' ? event.payload?.contextUsed : undefined
+    if (typeof used === 'number' && Number.isFinite(used)) sizes.set(chat, used)
+    else if (['context_compacted', 'context_handed_off', 'session_closed'].includes(event.type)) sizes.delete(chat)
+  }
   const scheduler = createAutoCompactScheduler({
     listSessions: () => {
       const listed = deps.conversations.listSessions()
@@ -106,7 +116,10 @@ export function createStudioAutoCompact(deps: StudioAutoCompactDeps): AutoCompac
     chat: (workspaceId, agentId) => {
       const record = deps.workspaceRecord(workspaceId)
       if (!record || !Object.hasOwn(record.agents, agentId)) return null
+      const project = deps.projectChat?.({ workspaceId, agentId })
+      const size = sizes.get(`${workspaceId}\0${agentId}`)
       return {
+        ...(project ? { project: { ...project, ...(size === undefined ? {} : { tokens: size }) } } : {}),
         autoCompactEnabled: typeof record.autoCompactEnabled === 'boolean' ? record.autoCompactEnabled : null,
         settled: isSettledWorkspace(record),
       }
@@ -125,6 +138,7 @@ export function createStudioAutoCompact(deps: StudioAutoCompactDeps): AutoCompac
   })
   let pending: unknown = null
   const stopListening = deps.conversations.onEvent((event) => {
+    readSize(event)
     if (!RELEVANT_EVENTS.has(event.type) || pending !== null) return
     pending = setTimer(() => {
       pending = null

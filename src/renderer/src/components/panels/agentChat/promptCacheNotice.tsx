@@ -18,7 +18,7 @@ import { useState } from 'react'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { formatTokenCount } from '../../../utils/tokenFormat'
 import { GhostButton, SplitButton } from '../../ui'
-import type { PromptCacheReading } from '../../../../../shared/prompt-cache'
+import type { CompactsByItself, PromptCacheReading } from '../../../../../shared/prompt-cache'
 import {
   promptCacheAutoCompactNoticeLine,
   promptCacheMarkTone,
@@ -60,7 +60,7 @@ export function PromptCacheComposerNotice({
   /** A turn is running or a send is in flight: every request refreshes the cache, and a compaction would queue. */
   busy: boolean
   /** The chat compacts by itself before its cache goes cold (`useChatCompactsByItself`). */
-  autoCompact?: boolean
+  autoCompact?: CompactsByItself
   onCompact: () => void
   /** Hand the chat off to a fresh session; absent where the chat cannot be. */
   onHandoff?: () => void

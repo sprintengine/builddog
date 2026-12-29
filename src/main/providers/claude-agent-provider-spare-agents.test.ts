@@ -24,7 +24,9 @@ const TURN: MockAdapterTurnInput = {
 
 type BackgroundAnswer = 'moves' | 'declines' | 'refuses' | 'never' | 'absent'
 
-function harness(options: { agent?: 'foreground' | 'background'; background?: BackgroundAnswer } = {}) {
+function harness(
+  options: { agent?: 'foreground' | 'background'; background?: BackgroundAnswer; compactedByStudio?: boolean } = {},
+) {
   const calls: string[] = []
   const prompts: string[] = []
   const queryOptions: Record<string, unknown>[] = []
@@ -108,13 +110,14 @@ function harness(options: { agent?: 'foreground' | 'background'; background?: Ba
     buildEnv: () => ({ PATH: '/usr/bin' }),
     childAnswerTimeoutMs: 20,
   })
-  return { adapter, calls, prompts, queryOptions }
+  const start = options.compactedByStudio ? { compactedByStudio: true } : {}
+  return { adapter, calls, prompts, queryOptions, start }
 }
 
 /** Starts the turn and reads it until the agent is running; the rest of its stream is returned. */
 async function runningAgent(h: ReturnType<typeof harness>) {
   const sessionEvents: ConversationEvent[] = []
-  await h.adapter.startSession({ ...TURN, onSessionEvent: (event) => sessionEvents.push(event) })
+  await h.adapter.startSession({ ...TURN, ...h.start, onSessionEvent: (event) => sessionEvents.push(event) })
   const stream = (await h.adapter.sendTurn(TURN)) as AsyncIterable<ConversationEvent>
   const iterator = stream[Symbol.asyncIterator]()
   const turnEvents: ConversationEvent[] = []
@@ -144,6 +147,15 @@ test('every Claude Code child is told each agent has a Stop of its own, so an in
   await runningAgent(h)
   expect(h.queryOptions[0]?.perTaskStopAffordance).toBe(true)
   await h.adapter.disposeAll()
+})
+
+test('Claude Code leaves idle compaction to BuildDog in a chat that BuildDog compacts, and in no other', async () => {
+  for (const compactedByStudio of [true, false]) {
+    const h = harness({ compactedByStudio })
+    await runningAgent(h)
+    expect(h.queryOptions[0]?.settings).toEqual(compactedByStudio ? { idleCompaction: false } : undefined)
+    await h.adapter.disposeAll()
+  }
 })
 
 test('Stop moves the agent the turn waits on to the background before the interrupt, and the turn ends after it', async () => {
