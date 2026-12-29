@@ -45,9 +45,9 @@ jobs:
     name: Build (${{ matrix.os }})
     if: ${{ !inputs.release_gate && (github.event_name == 'workflow_dispatch' || github.event.repository.private == false) }}
     runs-on: ${{ matrix.os }}
-    # macOS runs the whole suite (about 28 minutes on a loaded runner) before
-    # it builds; the other two finish in a few minutes.
-    timeout-minutes: 40
+    # macOS runs the whole suite (28 to 39 minutes, by how loaded the runner is)
+    # before it builds; the other two finish in a few minutes.
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:

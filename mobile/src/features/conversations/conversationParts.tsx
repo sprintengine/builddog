@@ -455,7 +455,7 @@ export const ThinkingRow = memo(function ThinkingRow({
     <View>
       <DisclosureLine open={open} onToggle={setOpen} label={preview ? `${label} ${preview}` : label}>
         <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
-        <Text style={styles.groupHead}>{label}</Text>
+        <Text style={[styles.groupHead, styles.thoughtLabel]}>{label}</Text>
         {preview ? (
           <Text numberOfLines={1} style={styles.thoughtPreview}>
             {preview}
@@ -507,7 +507,7 @@ export const ReasoningBox = memo(function ReasoningBox({
     <View style={styles.reasoningBox}>
       <DisclosureLine open={open} onToggle={toggle} label={preview ? `${label} ${preview}` : label} style={styles.reasoningHead}>
         <ThoughtGlyph color={live ? colors.toneGood : colors.textSubtle} />
-        <Text style={styles.groupHead}>{live ? `${label}\u2026` : label}</Text>
+        <Text style={[styles.groupHead, styles.thoughtLabel]}>{live ? `${label}\u2026` : label}</Text>
         {preview ? (
           <Text numberOfLines={1} style={styles.thoughtPreview}>
             {preview}
@@ -968,6 +968,8 @@ const createStyles = (theme: Theme) => {
     errorInk: { color: colors.toneError },
     warnInk: { color: colors.toneWarn },
     prose: { paddingVertical: space.xs },
+    // Whole, however long the line after it: it broke as "Thinki / ng".
+    thoughtLabel: { flexShrink: 0 },
     thoughtPreview: { ...typography.body, fontSize: 14, color: colors.textSubtle, flexShrink: 1 },
     thought: { paddingTop: space["2xs"] },
     reasoningBox: {

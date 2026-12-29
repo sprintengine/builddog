@@ -5,7 +5,7 @@ import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type Rend
 
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { locateQuote } from "../../../../src/shared/chat-quotes";
-import { monoFontFamily } from "../../theme/fonts";
+import { markedLine, monoFontFamily } from "../../theme/fonts";
 import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";
 import { markdownParts, type MarkdownPart } from "./markdownParts";
@@ -439,7 +439,7 @@ const createMarkdown = (theme: Theme) => {
     // one paragraph, heading, list item or table cell, which is as far as a
     // selection reaches.
     textgroup: (node, children, _parent, styles) => (
-      <Text key={node.key} selectable style={styles.textgroup}>
+      <Text key={node.key} selectable style={[markedLine, styles.textgroup]}>
         {children}
       </Text>
     ),
