@@ -7,6 +7,7 @@ import { MinimiseButton } from "../../components/MinimiseButton";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import {
   AgentsGlyph,
+  ArtifactGlyph,
   CheckIcon,
   ChevronIcon,
   CliLogo,
@@ -22,6 +23,7 @@ import { monoFontFamily } from "../../theme/fonts";
 import { KnowledgeBasePageView, type PhoneKnowledgeBase } from "./KnowledgeBaseSheet";
 import { knowledgePageTitle, type KnowledgeBasePage } from "./knowledgeBaseLogic";
 import { copy } from "../../../../src/shared/copy";
+import type { ProjectCount } from "../../../../src/shared/conversation/projectThreads";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./launchLogic";
 import { ToolKindGlyph } from "./toolGlyphs";
@@ -166,6 +168,8 @@ function wash(hex: string, ground: string, amount: number): string {
 
 type ChatPillsProps = {
   facts: PhonePillFacts;
+  /** What a project has going on, in counts at the row's head; each opens the project's sheet. */
+  project?: { counts: readonly ProjectCount[]; onOpen: () => void } | null;
   shown: boolean;
   onShownChange: (shown: boolean) => void;
   /** Opens a sub-agent, where the phone can. */
@@ -190,6 +194,7 @@ type ChatPillsProps = {
 
 export function ChatPills({
   facts,
+  project = null,
   shown,
   onShownChange,
   onOpenAgent,
@@ -216,12 +221,15 @@ export function ChatPills({
   // A pill whose facts went away takes its sheet with it: the sheet reads them.
   const open =
     openId === "knowledge" ? (knowledge ? openId : null) : openId !== null && facts.shown[openId] ? openId : null;
-  const row = phonePillRow(facts, { knowledge, mcp: mcp !== null });
+  const counts = project?.counts ?? [];
+  const row = phonePillRow(facts, { knowledge, mcp: mcp !== null, counts: counts.length });
   if (!row.draws) return null;
 
   if (!shown) {
     // A hidden pill that needs the person still shows, in its tone and words.
+    const asking = counts.find((count) => count.id === "waiting");
     const needs = [
+      ...(asking ? [{ tone: "warn" as const, why: asking.label }] : []),
       ...facts.order.map((id) => phonePillAttention(id, facts)).filter((attention) => attention !== null),
       ...(mcp && mcp.needing > 0 ? [{ tone: "warn" as const, why: words.mcpNeedsAttention(mcp.needing) }] : []),
     ];
@@ -330,6 +338,27 @@ export function ChatPills({
 
   const pills = (
     <>
+      {counts.map((count) => {
+        const tone = count.id === "waiting" ? "warn" : null;
+        return (
+          <Pressable
+            key={count.id}
+            accessibilityLabel={copy.projects.threads.counts.opensDetails(count.label)}
+            accessibilityRole="button"
+            onPress={project?.onOpen}
+            style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed)]}
+          >
+            {count.id === "review" ? (
+              <PullRequestStateGlyph state="open" size={iconSize.sm} color={colors.pillPr} />
+            ) : count.id === "artifacts" ? (
+              <ArtifactGlyph format="document" size={iconSize.sm} />
+            ) : (
+              <CliLogo cli={cliForChatProvider(count.providerId ?? null)} size={iconSize.sm} />
+            )}
+            <Text style={styles.pillText}>{count.label}</Text>
+          </Pressable>
+        );
+      })}
       {facts.order.map((id) => {
         const { glyph, text, count, label } = face(id);
         const attention = phonePillAttention(id, facts);

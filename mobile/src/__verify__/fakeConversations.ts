@@ -7,7 +7,10 @@ import {
   type ConversationSubagent,
   type ConversationListedThread as ConversationThread,
   type ConversationUsageLimitSnapshot,
+  ConversationSubagentAnsweredPayload,
 } from "../../../packages/conversation-protocol/src/public";
+import type { ConversationQuestion } from "../../../packages/conversation-timeline/src/protocol";
+import { writeProjectThreadTask } from "../../../src/shared/project-thread";
 import { quoteToken } from "../../../src/shared/chat-quotes";
 import { holdsEveryWord } from "../../../src/shared/text-search";
 import { ARTIFACTS_CHAT, fakeArtifactsApi, VERIFY_ENVIRONMENT } from "./fakeArtifacts";
@@ -480,6 +483,83 @@ export const VERIFY_SUBAGENTS: ConversationSubagent[] = [
     endedAt: Date.now() - 46 * 60_000,
   },
 ];
+
+const PROVIDER_QUESTION: ConversationQuestion[] = [
+  {
+    question: "Which payment provider should checkout use?",
+    multiSelect: false,
+    options: [
+      { label: "Stripe (Recommended)", description: "Closest to what you have. 2.9% a sale, and refunds stay in one place." },
+      { label: "Adyen", description: "Cheaper above about 5,000 orders a month, and takes a week longer to set up." },
+      { label: "Keep the current one", description: "No new work, but the one-page checkout can't take cards on the page." },
+    ],
+  },
+];
+
+// The threads of the project Storefront, whose chat is `ws-mockup`: one in each
+// state that its list draws differently.
+const projectThread = (agentId: string, title: string, more: Partial<ConversationSubagent>): ConversationSubagent => ({
+  workspaceId: "ws-mockup",
+  agentId,
+  title,
+  providerId: "claude-agent",
+  modelId: "default",
+  readOnly: false,
+  status: "completed",
+  task: title,
+  startedAt: Date.now() - 40 * 60_000,
+  capabilities: { images: false, approvals: true, questions: true, planMode: false, interrupt: true, checkpoints: false },
+  ...more,
+});
+const PROJECT_THREADS: ConversationSubagent[] = [
+  projectThread("thread-provider", "Choose a payment provider", {
+    status: "needs_input",
+    waitingFor: PROVIDER_QUESTION[0].question,
+  }),
+  projectThread("thread-tax", "Fix tax on gift cards", {
+    providerId: "codex-agent",
+    status: "working",
+    startedAt: Date.now() - 4 * 60_000,
+    branch: "agent/fix-tax-on-gift-cards",
+    tasks: { done: 3, total: 5, current: "Run the tests" },
+  }),
+  projectThread("thread-checkout", "Redesign the checkout", {
+    endedAt: Date.now() - 6 * 60_000,
+    branch: "agent/redesign-the-checkout",
+    pullRequests: [
+      {
+        number: 214,
+        url: "https://github.com/acme/multicode/pull/214",
+        title: "Put the checkout on one page",
+        state: "open",
+        watch: { waitingOn: "review", since: Date.now() - 6 * 60_000 },
+      },
+    ],
+  }),
+  projectThread("thread-notes", "Write the release notes", { endedAt: Date.now() - 20 * 60_000 }),
+];
+
+/** A project's thread: the task it was handed with the person's own words, and where it is. */
+function projectThreadTurns(thread: ConversationSubagent): ConversationEvent[] {
+  const owner = { ...verifyConversation, workspaceId: thread.workspaceId, agentId: thread.agentId, title: thread.title };
+  const turn = { turnId: `${thread.agentId}-one` };
+  const text = writeProjectThreadTask({
+    project: "Storefront",
+    asked: ["The checkout is losing people on step two. Can you look at that, and sort out the tax bug that support keeps mentioning?"],
+    repository: "/Users/dev/code/multicode",
+    buildsOn: [],
+    task: `${thread.title}. Say what you found and what you changed.`,
+  });
+  return [
+    event("user_message", { ...turn, text }, 4 * minutes, owner),
+    event("turn_started", turn, 4 * minutes, owner),
+    event("content_delta", { ...turn, text: "Looking at what is there first." }, 3 * minutes, owner),
+    ...(thread.status === "needs_input"
+      ? [event("approval_requested", { ...turn, requestId: "provider", kind: "question", questions: PROVIDER_QUESTION }, 2 * minutes, owner)]
+      : []),
+    ...(thread.status === "completed" ? [event("turn_completed", { ...turn, durationMs: 60_000 }, minutes, owner)] : []),
+  ];
+}
 
 // What the desktop knows of the plan the main chat runs on.
 const VERIFY_USAGE: ConversationUsageLimitSnapshot[] = [
@@ -1019,6 +1099,28 @@ function mockupTurns(): ConversationEvent[] {
       4 * day + 4 * minutes,
     ),
     said("turn_completed", { durationMs: 60_000 }, 4 * day),
+    said(
+      "subagent_answered",
+      {
+        subagentId: "thread-checkout",
+        name: "Redesign the checkout",
+        providerId: "claude-agent",
+        requestId: "guest",
+        approved: true,
+        questions: [
+          {
+            question: "Can people pay without an account?",
+            multiSelect: false,
+            options: [
+              { label: "Yes (Recommended)", description: "Fewer people leave before they pay." },
+              { label: "No", description: "Everyone signs in first." },
+            ],
+          },
+        ],
+        answers: { "Can people pay without an account?": "Yes (Recommended)" },
+      },
+      day,
+    ),
   ];
 }
 
@@ -1354,7 +1456,10 @@ function fakeChat(workspaceId: string): FakeChat {
   fakeChats.set(workspaceId, made);
   return made;
 }
-let listener: ConversationStreamHandlers | null = null;
+/** The streams that are open: a project's chat follows its threads' beside its own. */
+const listening = new Set<ConversationStreamHandlers>();
+/** What tells the project's chat how its thread was answered. */
+let tellProject: ((asked: ConversationSubagentAnsweredPayload) => void) | null = null;
 let counter = 0;
 /** Every chat the fake desktop holds, as its records have them. */
 function fakeListed(): ConversationThread[] {
@@ -1405,12 +1510,12 @@ export const fakeConversationsApi: ConversationApi = {
     );
   },
   open(key, _afterSeq, handlers) {
-    listener = handlers;
-    const started = VERIFY_SUBAGENTS.find((subagent) => subagent.agentId === key.agentId);
+    listening.add(handlers);
+    const started = [...VERIFY_SUBAGENTS, ...PROJECT_THREADS].find((subagent) => subagent.agentId === key.agentId);
     if (started && !fakeChats.has(`${key.workspaceId}/${key.agentId}`))
       fakeChats.set(`${key.workspaceId}/${key.agentId}`, {
-        owner: { ...verifyConversation, agentId: started.agentId, title: started.title },
-        history: subagentTurns(started),
+        owner: { ...verifyConversation, workspaceId: started.workspaceId, agentId: started.agentId, title: started.title },
+        history: PROJECT_THREADS.includes(started) ? projectThreadTurns(started) : subagentTurns(started),
         turnOpen: started.status !== "completed",
         pending: 0,
         desktopHeld: [],
@@ -1419,11 +1524,11 @@ export const fakeConversationsApi: ConversationApi = {
     const { history, owner } = chat;
     // What this desktop holds for the chat, told to a stream that watches.
     const tellHeld = () => {
-      if (listener === handlers)
+      if (listening.has(handlers))
         handlers.onFrame({ type: "queued", key, messages: chat.desktopHeld.map((message) => ({ ...message })) });
     };
     queueMicrotask(() => {
-      if (listener !== handlers) return;
+      if (!listening.has(handlers)) return;
       handlers.onState("synchronizing");
       handlers.onFrame({
         type: "snapshot",
@@ -1442,6 +1547,17 @@ export const fakeConversationsApi: ConversationApi = {
       history.push(entry);
       handlers.onFrame({ type: "event", event: entry });
     };
+    if (key.agentId === verifyMockupConversation.agentId) {
+      let threads = PROJECT_THREADS;
+      queueMicrotask(() => handlers.onFrame({ type: "subagents", key, subagents: threads }));
+      tellProject = (asked) => {
+        threads = threads.map((thread) =>
+          thread.agentId === asked.subagentId ? { ...thread, status: "working", waitingFor: undefined } : thread,
+        );
+        handlers.onFrame({ type: "subagents", key, subagents: threads });
+        publish(event("subagent_answered", asked, 0, owner));
+      };
+    }
     // The streaming chat's reply, a piece every 0.9 s once the chat is live,
     // with a longer pause where a block has just closed on the last line.
     const replay = chat.replay;
@@ -1456,7 +1572,7 @@ export const fakeConversationsApi: ConversationApi = {
       const next = (index: number) => {
         if (index >= steps.length) return;
         // Left before it finished: the rest is in the chat's history when it opens again.
-        if (listener !== handlers) {
+        if (!listening.has(handlers)) {
           for (const step of steps.slice(index)) history.push(step());
           return;
         }
@@ -1519,6 +1635,16 @@ export const fakeConversationsApi: ConversationApi = {
                   (command.kind === "resolvePlan" ? command.decision === "approve" : command.decision !== "deny"),
               }, 0, owner),
             );
+            if (started && PROJECT_THREADS.includes(started))
+              tellProject?.({
+                subagentId: started.agentId,
+                name: started.title,
+                providerId: started.providerId,
+                requestId: command.requestId,
+                approved: command.kind === "answerQuestion",
+                questions: PROVIDER_QUESTION,
+                ...(command.kind === "answerQuestion" ? { answers: command.answers } : {}),
+              });
             if (--chat.pending === 0) endTurn("turn_completed");
           } else if (command.kind === "interrupt") {
             // As the desktop's: a Stop holds back what waits.
@@ -1610,7 +1736,7 @@ export const fakeConversationsApi: ConversationApi = {
       foreground() {},
       retry() {},
       close() {
-        if (listener === handlers) listener = null;
+        listening.delete(handlers);
       },
     };
   },

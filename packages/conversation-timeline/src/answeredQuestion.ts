@@ -36,3 +36,11 @@ export function readAnsweredQuestion(
   }
   return { picked: question.options.filter((option) => picked.has(option)), words: rest }
 }
+
+// The CLI convention marks a suggested answer with a "(Recommended)" suffix in
+// the option label; render it as a quiet accent label instead of literal text.
+// Answers are still submitted with the original label so the tool round-trips.
+export function parseOptionLabel(label: string): { text: string; recommended: boolean } {
+  const match = label.match(/^(.*?)\s*\(recommended\)\s*$/iu)
+  return match?.[1] ? { text: match[1], recommended: true } : { text: label, recommended: false }
+}

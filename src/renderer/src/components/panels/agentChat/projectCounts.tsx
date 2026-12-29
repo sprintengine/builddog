@@ -1,5 +1,6 @@
-import type { JSX } from 'react'
+import { useMemo, type JSX } from 'react'
 
+import { projectCountsOf, type ProjectCount } from '../../../../../shared/conversation/projectThreads'
 import { copy } from '../../../../../shared/copy'
 import { ChatPill, PullRequestGlyph } from '../../ui'
 import type { ChatPillHue } from '../../ui/ChatPill'
@@ -18,64 +19,47 @@ import { openSubagentList } from './subagentViewStack'
 
 const words = copy.projects.threads.counts
 
-type Count = { id: string; label: string; hue: ChatPillHue; waits?: boolean; glyph: JSX.Element }
-
-/** The counts to draw; none while the card floats, or in a chat that is no project's. */
-export function useProjectCounts(workspaceId: string, agentId: string): Count[] {
-  const now = useProjectThreads(workspaceId, agentId)
-  const card = useChatCard(workspaceId)
-  if (!now || (card.agentId === agentId && card.fits && card.shown)) return []
-  const { groups, artifacts } = now
-  const cliOf = (threads: (typeof groups)['working']) =>
-    cliForConversationProvider(threads[0]?.providerId ?? '') as AgentCli | null
-  const counts: (Count | null)[] = [
-    groups.waiting.length > 0
-      ? {
-          id: 'waiting',
-          label: words.questions(groups.waiting.length),
-          hue: 'agents',
-          waits: true,
-          glyph: <SubagentIcon cli={cliOf(groups.waiting)} className="icon-sm" />,
-        }
-      : null,
-    groups.working.length > 0
-      ? {
-          id: 'working',
-          label: words.working(groups.working.length),
-          hue: 'agents',
-          glyph: <SubagentIcon cli={cliOf(groups.working)} className="icon-sm" />,
-        }
-      : null,
-    groups.review.length > 0
-      ? {
-          id: 'review',
-          label: words.review(groups.review.length),
-          hue: 'pr',
-          glyph: <PullRequestGlyph state="open" className="icon-sm" />,
-        }
-      : null,
-    artifacts.length > 0
-      ? {
-          id: 'artifacts',
-          label: words.artifacts(artifacts.length),
-          hue: 'tasks',
-          glyph: <ArtifactGlyph format={artifacts[0]!.artifact.format} className="icon-sm" />,
-        }
-      : null,
-  ]
-  return counts.filter((count) => count !== null)
+const HUE: Record<ProjectCount['id'], ChatPillHue> = {
+  waiting: 'agents',
+  working: 'agents',
+  review: 'pr',
+  artifacts: 'tasks',
 }
 
-export function ProjectCounts({ workspaceId, counts }: { workspaceId: string; counts: readonly Count[] }): JSX.Element {
+/** The counts to draw; none while the card floats, or in a chat that is no project's. */
+export function useProjectCounts(workspaceId: string, agentId: string): readonly ProjectCount[] {
+  const now = useProjectThreads(workspaceId, agentId)
+  const card = useChatCard(workspaceId)
+  const floats = card.agentId === agentId && card.fits && card.shown
+  return useMemo(() => (now && !floats ? projectCountsOf(now) : NONE), [now, floats])
+}
+
+const NONE: readonly ProjectCount[] = []
+
+function CountGlyph({ count }: { count: ProjectCount }): JSX.Element {
+  if (count.id === 'review') return <PullRequestGlyph state="open" className="icon-sm" />
+  if (count.id === 'artifacts') return <ArtifactGlyph format="document" className="icon-sm" />
+  return (
+    <SubagentIcon cli={cliForConversationProvider(count.providerId ?? '') as AgentCli | null} className="icon-sm" />
+  )
+}
+
+export function ProjectCounts({
+  workspaceId,
+  counts,
+}: {
+  workspaceId: string
+  counts: readonly ProjectCount[]
+}): JSX.Element {
   return (
     <>
       {counts.map((count) => (
         <ChatPill
           key={count.id}
           data-project-count={count.id}
-          hue={count.hue}
-          attention={count.waits ? 'warn' : null}
-          glyph={count.glyph}
+          hue={HUE[count.id]}
+          attention={count.id === 'waiting' ? 'warn' : null}
+          glyph={<CountGlyph count={count} />}
           aria-label={words.opensDetails(count.label)}
           onClick={() => openSubagentList(workspaceId)}
         >

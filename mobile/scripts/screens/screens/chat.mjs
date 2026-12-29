@@ -99,12 +99,14 @@ export default [
   listed('chat-diagrams', 'ws-rich', 'Diagrams and math in a reply', { run: (phone) => phone.scrollTo('top') }),
   listed('chat-mockup', 'ws-mockup', 'Tap the part you want to comment on', {
     run: async (phone) => {
+      await phone.scrollTo('top')
       await phone.tap('Open the visual full screen')
       await phone.tap('Comment')
     },
   }),
   listed('chat-mockup-comment', 'ws-mockup', 'Comment on quote 1', {
     run: async (phone) => {
+      await phone.scrollTo('top')
       await phone.tap('Open the visual full screen')
       await phone.tap('Comment')
       await phone.tapMiddle()

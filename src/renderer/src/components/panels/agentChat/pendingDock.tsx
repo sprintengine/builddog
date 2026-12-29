@@ -19,6 +19,7 @@ import {
 } from '../../ui'
 import { Chevron } from '../../ui/Disclosure'
 import { CheckboxBox, RadioMark } from '../../ui/Checkbox'
+import { parseOptionLabel } from '../../../../../../packages/conversation-timeline/src/answeredQuestion'
 import { type TranscriptEntry } from './conversationProjection'
 import { toolObject } from './conversationTimeline'
 import { ConversationFileLink, ConversationMarkdown } from './conversationLinks'
@@ -113,14 +114,6 @@ export function approvalOutsideWorkspace(entry: ApprovalEntry, workspaceRoot?: s
   if (!input || typeof input !== 'object' || Array.isArray(input) || typeof input.command !== 'string')
     return check(input)
   return check({ ...input, command: input.command.replace(SHELL_WRAPPER, '') })
-}
-
-// The CLI convention marks a suggested answer with a "(Recommended)" suffix in
-// the option label; render it as a quiet accent label instead of literal text.
-// Answers are still submitted with the original label so the tool round-trips.
-export function parseOptionLabel(label: string): { text: string; recommended: boolean } {
-  const match = label.match(/^(.*?)\s*\(recommended\)\s*$/i)
-  return match?.[1] ? { text: match[1], recommended: true } : { text: label, recommended: false }
 }
 
 // Where a card may put the keyboard when it arrives. A request lands while the

@@ -14,7 +14,7 @@
 // whose desktop went quiet still goes cold on time.
 
 import type { PromptCacheReading, PromptCacheTtl } from "../../../../packages/conversation-protocol/src/public";
-import { autoCompactCoversReading } from "../../../../packages/conversation-timeline/src/promptCache";
+import { autoCompactCoversReading, type CompactsByItself } from "../../../../packages/conversation-timeline/src/promptCache";
 import { copy } from "../../../../src/shared/copy";
 
 export type PromptCacheState =
@@ -118,9 +118,10 @@ export function promptCacheLine(state: Exclude<PromptCacheState, { kind: "warm" 
 export function promptCacheCompactsByItself(
   state: Exclude<PromptCacheState, { kind: "warm" }>,
   reading: PromptCacheReading | null | undefined,
-  autoCompact: boolean,
+  /** Whether Auto compact covers the chat; a project's chat compacts from a smaller size. */
+  autoCompact: CompactsByItself,
 ): state is Extract<PromptCacheState, { kind: "expiring" }> {
-  return state.kind === "expiring" && autoCompact && autoCompactCoversReading(reading);
+  return state.kind === "expiring" && autoCompactCoversReading(reading, autoCompact);
 }
 
 /** The tray's line for it: "Auto-compacts before prompt cache expires · expires in 8m". */

@@ -299,7 +299,8 @@ export function AppNavigator() {
       navigation.push(
         // not-copy: this is a route name that the navigator matches, and no person reads it.
         "Artifact",
-        { ...chat, ...artifact, over: true },
+        // Back leads to the chat that is under it, which owns it unless a subagent made it.
+        { ...chat, ...artifact, over: artifact.agentId === undefined },
       )) satisfies OpenArtifact,
     onOpenPullRequest: viewsPullRequests(chat.deviceId)
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })

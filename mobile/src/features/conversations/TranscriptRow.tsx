@@ -33,13 +33,17 @@ import { failureWords } from "./failedTurn";
 import { PlaceLight } from "./placeLight";
 import { QuotedWords, QuoteReplyButton, ShareReplyButton } from "./QuoteViews";
 import type { ChatQuoteToken } from "../../../../src/shared/chat-quotes";
+import { ProjectTaskRow } from "./ProjectTaskRow";
+import { readProjectThreadTask } from "../../../../src/shared/project-thread";
+import { AskerLine } from "./RequestCard";
+import { cliForChatProvider } from "./launchLogic";
 import { isSubagentStart, subagentStartFacts } from "./subagentLogic";
 import { SentWordsFold } from "./SentWordsFold";
 import { CompactGlyph } from "./toolGlyphs";
 import { messageCopyText } from "./copyText";
 import { copy as appCopy } from "../../../../src/shared/copy";
 import { noticePlace } from "../../../../src/shared/subagent-sign-in-place";
-import { readAnsweredQuestion } from "../../../../packages/conversation-timeline/src/public";
+import { parseOptionLabel, readAnsweredQuestion } from "../../../../packages/conversation-timeline/src/public";
 
 // One row of a chat's transcript, by its kind: the person's bubble, the reply,
 // its steps, a plan, a settled question, and the quiet lines between them.
@@ -127,7 +131,7 @@ export const ConversationItem = memo(function ConversationItem({
   onOpenQuote?: (quote: ChatQuoteToken) => void;
   /** Quote from a finished turn's reply; only a turn's footer offers it. */
   onQuoteReply?: (turn: string) => void;
-  /** The chat's subagents; only a row that starts one is handed them. */
+  /** The chat's subagents; only a row that starts one, or says what one asked, is handed them. */
   subagents?: ConversationSubagent[];
   onOpenSubagent?: (subagent: ConversationSubagent) => void;
   onOpenAgents?: () => void;
@@ -163,6 +167,8 @@ export const ConversationItem = memo(function ConversationItem({
       // the bubble above the words, as on the desktop; a bubble of pictures
       // alone has no line of words under them.
       const images = row.images ?? [];
+      const task = readProjectThreadTask(row.text);
+      if (task) return <ProjectTaskRow task={task} source={source} onLinkBlocked={onLinkBlocked} message={row.id} />;
       const bubble = (words: string) => (
         <UserBubble
           copyText={row.text}
@@ -296,6 +302,32 @@ export const ConversationItem = memo(function ConversationItem({
     return (
       <SideQuestionRow question={row.question} answer={row.answer} truncated={row.truncated} onNotice={source.onNotice} files={source.files} message={row.id} />
     );
+  if (row.kind === "subagentAnswer") {
+    const askedBy = subagents?.find((candidate) => candidate.agentId === row.subagentId);
+    const lead = appCopy.panels.agentChat.subagentRequests;
+    return (
+      <View style={styles.message}>
+        {row.questions?.length ? (
+          <>
+            <AskerLine
+              lead={lead.questionFrom}
+              asker={{
+                name: row.name,
+                cli: cliForChatProvider(row.providerId),
+                ...(askedBy && onOpenSubagent ? { onOpen: () => onOpenSubagent(askedBy) } : {}),
+              }}
+            />
+            <AnsweredQuestions questions={row.questions} answers={row.answers} outcome={row.approved ? null : lead.dismissed} />
+          </>
+        ) : (
+          <>
+            <Text style={styles.meta}>{row.summary}</Text>
+            <Text style={styles.answeredPick}>{row.approved ? lead.allowed(row.name) : lead.denied(row.name)}</Text>
+          </>
+        )}
+      </View>
+    );
+  }
   if (row.kind === "command")
     return row.note ? (
       <Text style={styles.meta}>{row.output}</Text>
@@ -327,7 +359,17 @@ export const ConversationItem = memo(function ConversationItem({
       line
     );
   }
-  if (row.kind === "question") return <AnsweredQuestions row={row} />;
+  if (row.kind === "question") return <AnsweredQuestions
+        questions={row.questions}
+        answers={row.answers}
+        outcome={
+          row.status === "denied"
+            ? appCopy.phone.conversations.conversationScreen.skipped
+            : row.status === "cancelled"
+              ? appCopy.phone.conversations.conversationScreen.notAnswered
+              : null
+        }
+      />;
   if (row.kind === "plan")
     return (
       <PlanCard
@@ -434,19 +476,20 @@ function PlanCard({
  * A settled question where it was asked: what was asked and what was picked. A
  * tap shows every option that was offered, as on the desktop.
  */
-function AnsweredQuestions({ row }: { row: Extract<ConversationRow, { kind: "question" }> }) {
+function AnsweredQuestions({
+  questions,
+  answers,
+  outcome,
+}: Pick<Extract<ConversationRow, { kind: "question" }>, "questions" | "answers"> & {
+  /** What became of a question that got no answer, in words. */
+  outcome: string | null;
+}) {
   const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState<Record<number, boolean>>({});
-  const outcome =
-    row.status === "denied"
-      ? appCopy.phone.conversations.conversationScreen.skipped
-      : row.status === "cancelled"
-        ? appCopy.phone.conversations.conversationScreen.notAnswered
-        : null;
   return (
     <View style={styles.message}>
-      {row.questions.map((question, index) => {
-        const answer = row.answers?.[question.question];
+      {questions.map((question, index) => {
+        const answer = answers?.[question.question];
         const { picked, words } = answer ? readAnsweredQuestion(question, answer) : { picked: [], words: "" };
         const shown = open[index] ? question.options : picked;
         return (
@@ -467,7 +510,7 @@ function AnsweredQuestions({ row }: { row: Extract<ConversationRow, { kind: "que
             {shown.map((option) => (
               <View key={option.label} style={styles.answeredLine}>
                 <View style={styles.grow}>
-                  <Text style={picked.includes(option) ? styles.answeredPick : styles.meta}>{option.label}</Text>
+                  <Text style={picked.includes(option) ? styles.answeredPick : styles.meta}>{parseOptionLabel(option.label).text}</Text>
                   {open[index] && option.description ? <Text style={styles.meta}>{option.description}</Text> : null}
                 </View>
                 {picked.includes(option) ? <CheckIcon size={iconSize.sm} tone="accentPrimary" /> : null}

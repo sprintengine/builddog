@@ -766,6 +766,8 @@ export const en = {
     // A thread: a chat that the project's agent started for one piece of work.
     thread: {
       message: 'Message this thread',
+      threadOf: (project: string) => `Thread of ${project}`,
+      threadOf2: <T>(project: T) => ['Thread of ', project] as const,
       youSaidThisIn: (project: string) => `You said this in ${project}`,
       worksIn: (folder: string) => `Works in ${folder}`,
       buildsOn: 'Builds on',
@@ -8100,6 +8102,8 @@ export const en = {
       subagentRequests: {
         isAsking: ' is asking',
         questionFrom: 'Question from',
+        permissionFor: 'Permission needed for',
+        planFrom: 'Plan from',
         openThread: (name: string) => `Open ${name}`,
         dismissed: 'You dismissed this question',
         allowed: (name: string) => `You allowed this for ${name}`,

@@ -84,6 +84,11 @@ test("a chat the desktop compacts by itself is told so while its cache is about 
   assert.equal(promptCacheCompactsByItself(expiring, reading, false), false, "Auto compact off: the warning, as before");
   const small = { ...reading, recacheTokens: 80_000 };
   assert.equal(promptCacheCompactsByItself(promptCacheState(small, 3_600_000 - 8 * 60_000), small, true), false);
+  assert.equal(
+    promptCacheCompactsByItself(promptCacheState(small, 3_600_000 - 8 * 60_000), small, "project"),
+    true,
+    "a project's chat compacts from a smaller size",
+  );
   const cold = promptCacheState(reading, 3_700_000);
   assert.equal(promptCacheCompactsByItself(cold, reading, true), false, "gone cold anyway: the ordinary notice");
 });

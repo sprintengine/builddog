@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { STUDIO_CONVERSATIONS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
-import type { StudioArtifact } from '../../../../../../packages/studio-protocol/src/public'
 import type { ConversationSubagent } from '../../../../../../packages/conversation-protocol/src/public'
 import type { ConversationKey } from '../../../../../shared/conversation-runtime'
-import {
-  groupProjectThreads,
-  type ProjectThreadGroup,
-  type ProjectThreadShown,
-} from '../../../../../shared/conversation/projectThreads'
+import { projectNow, type MadeInProject, type ProjectNow } from '../../../../../shared/conversation/projectThreads'
 import { useArtifactsOfChats, type FollowedChat } from './artifacts/chatArtifacts'
 import type { ConversationTransport } from './conversationTransport'
 import { useRemoteChat } from './remoteChatRegistry'
@@ -19,24 +14,10 @@ import { useRemoteChat } from './remoteChatRegistry'
 // reads the same, and says them here for what stands outside it: the
 // project's card, and the counts above the message box.
 
-/** An artifact of the project, and the chat that made it. */
-export type ProjectArtifact = {
-  artifact: StudioArtifact
-  /** The project's own agent, or the thread that made it. */
-  agentId: string
-  /** The thread's name; null for the project's own agent. */
-  thread: string | null
-  transport: ConversationTransport
-  key: ConversationKey
-}
+/** An artifact of the project, and how the chat that made it is reached. */
+export type ProjectArtifact = MadeInProject & { transport: ConversationTransport; key: ConversationKey }
 
-export type ProjectThreadsNow = {
-  threads: readonly ConversationSubagent[]
-  groups: Record<ProjectThreadGroup, ConversationSubagent[]>
-  shownOf: (thread: Pick<ConversationSubagent, 'agentId'>) => ProjectThreadShown
-  /** Newest change first. */
-  artifacts: readonly ProjectArtifact[]
-}
+export type ProjectThreadsNow = Omit<ProjectNow, 'artifacts'> & { artifacts: readonly ProjectArtifact[] }
 
 const published = new Map<string, ProjectThreadsNow>()
 const listeners = new Set<() => void>()
@@ -59,7 +40,6 @@ export function useProjectThreads(workspaceId: string, agentId: string | null): 
 }
 
 const NO_THREADS: readonly ConversationSubagent[] = []
-const madeAt = (artifact: StudioArtifact): number => artifact.versions[0]?.at ?? 0
 
 /** Called once by a project's chat view. `on` is false in every other chat, which then follows nothing. */
 export function useFollowProjectThreads(input: {
@@ -103,24 +83,10 @@ export function useFollowProjectThreads(input: {
   const saved = useArtifactsOfChats(chats)
 
   const now = useMemo<ProjectThreadsNow>(() => {
-    const names = new Map(threads.map((thread) => [thread.agentId, thread.title]))
-    const artifacts = chats
-      .flatMap(({ transport, key }, index) =>
-        (saved[index] ?? []).map((artifact) => ({
-          artifact,
-          agentId: key.agentId,
-          thread: names.get(key.agentId) ?? null,
-          transport,
-          key,
-        })),
-      )
-      .sort((a, b) => madeAt(b.artifact) - madeAt(a.artifact))
-    const shownOf = (thread: Pick<ConversationSubagent, 'agentId'>): ProjectThreadShown => {
-      const newest = artifacts.find((each) => each.agentId === thread.agentId)
-      return { personAt, ...(newest ? { artifactAt: madeAt(newest.artifact) } : {}) }
-    }
-    return { threads, groups: groupProjectThreads(threads, shownOf), shownOf, artifacts }
-  }, [threads, chats, saved, personAt])
+    const at = new Map(chats.map(({ key }, index) => [key.agentId, index]))
+    const read = projectNow({ agentId, threads, savedBy: (id) => saved[at.get(id) ?? -1], personAt })
+    return { ...read, artifacts: read.artifacts.map((made) => ({ ...made, ...chats[at.get(made.agentId)!]! })) }
+  }, [agentId, threads, chats, saved, personAt])
 
   const key = keyOf(workspaceId, agentId)
   useEffect(() => {

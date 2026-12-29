@@ -1,7 +1,9 @@
+import type { StudioArtifact } from '../../../packages/studio-protocol/src/public'
 import type {
   ConversationSubagent,
   ConversationWirePullRequest,
 } from '../../../packages/conversation-protocol/src/public'
+import type { TranscriptEntry } from '../../../packages/conversation-timeline/src/public'
 import { copy } from '../copy'
 
 // How a project's threads are listed, wherever they are: the project's card on
@@ -83,4 +85,73 @@ export function groupProjectThreads(
   for (const thread of [...threads].sort((a, b) => movedAt(b) - movedAt(a)))
     groups[projectThreadGroup(thread, shownOf(thread))].push(thread)
   return groups
+}
+
+/** An artifact of the project, and the chat that made it. */
+export type MadeInProject = {
+  artifact: StudioArtifact
+  /** The project's own agent, or the thread that made it. */
+  agentId: string
+  /** The thread's name; null for the project's own agent. */
+  thread: string | null
+}
+
+export type ProjectNow = {
+  threads: readonly ConversationSubagent[]
+  groups: Record<ProjectThreadGroup, ConversationSubagent[]>
+  shownOf: (thread: Pick<ConversationSubagent, 'agentId'>) => ProjectThreadShown
+  /** Newest change first. */
+  artifacts: readonly MadeInProject[]
+}
+
+const madeAt = (artifact: StudioArtifact): number => artifact.versions[0]?.at ?? 0
+
+/** When the person last wrote, by the messages of a chat that they sent themselves. */
+export function lastPersonAt(entries: readonly TranscriptEntry[]): number | null {
+  const last = entries.findLast((entry) => entry.kind === 'user' && entry.origin?.kind !== 'studio')
+  return last?.kind === 'user' ? (last.createdAt ?? null) : null
+}
+
+/** What a project has going on, from its threads and what each of its chats has saved. */
+export function projectNow(input: {
+  /** The project's own agent. */
+  agentId: string
+  threads: readonly ConversationSubagent[]
+  /** A chat's artifacts, by its agent; null or absent until they are known. */
+  savedBy: (agentId: string) => readonly StudioArtifact[] | null | undefined
+  /** When the person last wrote in the project's chat. */
+  personAt: number | null
+}): ProjectNow {
+  const { agentId, threads, savedBy, personAt } = input
+  const artifacts = [{ agentId, title: null }, ...threads]
+    .flatMap((chat) =>
+      (savedBy(chat.agentId) ?? []).map((artifact) => ({ artifact, agentId: chat.agentId, thread: chat.title })),
+    )
+    .sort((a, b) => madeAt(b.artifact) - madeAt(a.artifact))
+  const shownOf = (thread: Pick<ConversationSubagent, 'agentId'>): ProjectThreadShown => {
+    const newest = artifacts.find((each) => each.agentId === thread.agentId)
+    return { personAt, ...(newest ? { artifactAt: madeAt(newest.artifact) } : {}) }
+  }
+  return { threads, groups: groupProjectThreads(threads, shownOf), shownOf, artifacts }
+}
+
+/** One of the few counts that stand for the whole list where there is no room for it. */
+export type ProjectCount = {
+  id: 'waiting' | 'working' | 'review' | 'artifacts'
+  label: string
+  /** What the first of them runs on, for its logo. */
+  providerId?: string
+}
+
+export function projectCountsOf({ groups, artifacts }: Pick<ProjectNow, 'groups' | 'artifacts'>): ProjectCount[] {
+  const of = (id: Exclude<ProjectThreadGroup, 'done'>, label: (count: number) => string): ProjectCount[] => {
+    const [first] = groups[id]
+    return first ? [{ id, label: label(groups[id].length), providerId: first.providerId }] : []
+  }
+  return [
+    ...of('waiting', words.counts.questions),
+    ...of('working', words.counts.working),
+    ...of('review', words.counts.review),
+    ...(artifacts.length ? [{ id: 'artifacts' as const, label: words.counts.artifacts(artifacts.length) }] : []),
+  ]
 }

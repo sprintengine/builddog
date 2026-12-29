@@ -69,6 +69,10 @@ import { followUpAction, followUpSendLabel, steerOffered } from "./followUp";
 import { chatHostMark, stripPullRequest } from "./chatMarks";
 import { openPullRequest } from "./ChatMarkViews";
 import { ChatPills } from "./ChatPills";
+import { ProjectSheet } from "./ProjectSheet";
+import { ThreadQuestions } from "./ThreadQuestions";
+import { useProjectNow } from "./useProjectNow";
+import { lastPersonAt, projectCountsOf } from "../../../../src/shared/conversation/projectThreads";
 import { phonePillFacts } from "./chatPillsLogic";
 import { useChatPref } from "../../storage/chatPrefs";
 import { ChatComposer } from "./ChatComposer";
@@ -237,6 +241,7 @@ import { useSurfacePanels } from "../panels/useSurfacePanels";
 import { trimMessageText } from "../../../../src/shared/conversation/messageText";
 
 /** No turn to open: one list, so what is worked out from it is not worked out again. */
+const NO_SUBAGENTS: ConversationSubagent[] = [];
 const NO_TURNS: (ChangedTurn & { turnSeq: number })[] = [];
 
 // What the header says about a link that is down or refused. A chat that is
@@ -1352,6 +1357,25 @@ export function ConversationScreen({
   // is down or refused is said, in the warning's ink.
   const status = CONNECTION_WORDS[chat.state];
   const inProject = projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
+  // The chat of a project itself: its threads and what they made are its own to list.
+  const inProjectChat = inProject !== null && !parent;
+  // One of a project's threads, opened from the project's chat.
+  const isThread = parent !== undefined && projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: parent.agentId }) !== null;
+  const [projectOpen, setProjectOpen] = useState(false);
+  const openProject = useCallback(() => setProjectOpen(true), []);
+  const projectGoing = useProjectNow({
+    on: inProjectChat,
+    offers: chat.offers,
+    api: chat.api,
+    deviceId,
+    workspaceId: thread.workspaceId,
+    agentId: thread.agentId,
+    threads: chat.subagents,
+    personAt: useMemo(() => lastPersonAt(chat.pills.entries), [chat.pills.entries]),
+  });
+  const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing), onOpen: openProject } : null;
+  // "See subagents", and the page's row for them, lead to a project's own list.
+  const openAgents = inProjectChat ? openProject : onOpenAgents;
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = resident
@@ -1386,7 +1410,8 @@ export function ConversationScreen({
           // The desktop's Auto compact switch for the chat, which works on a
           // Claude chat alone.
           listedThread.autoCompact === true &&
-            (activeThread.models?.cli ?? cliForChatProvider(activeThread.providerId)) === "claude-code",
+            (activeThread.models?.cli ?? cliForChatProvider(activeThread.providerId)) === "claude-code" &&
+            (inProject ? "project" : true),
         )
         ? { key: promptCacheReadingKey(chat.promptCache), line: promptCacheAutoCompactLine(cacheState), auto: true }
         : { key: promptCacheReadingKey(chat.promptCache), line: promptCacheLine(cacheState), auto: false }
@@ -1611,7 +1636,8 @@ export function ConversationScreen({
         goal: activeThread.sessionId ? chat.pills.goal : null,
         backgroundTasks: activeThread.sessionId && !chat.pills.activeTurn ? chat.pills.backgroundTasks : [],
         lanes: chat.lanes,
-        subagents: chat.subagents,
+        // A project's threads are counted at the row's head (`ProjectSheet.tsx`).
+        subagents: inProjectChat ? NO_SUBAGENTS : chat.subagents,
         providerId: activeThread.providerId ?? null,
         pullRequests: activeThread.pullRequests ?? listedThread.pullRequests,
         localServers: activeThread.localServers ?? listedThread.localServers,
@@ -1624,6 +1650,7 @@ export function ConversationScreen({
       activeThread.sessionId,
       chat.lanes,
       chat.subagents,
+      inProjectChat,
       activeThread.providerId,
       activeThread.pullRequests,
       listedThread.pullRequests,
@@ -2013,7 +2040,7 @@ export function ConversationScreen({
           onOpenChanges={onOpenChanges}
           // Only a row that starts a subagent reads the list, so the others
           // keep their props as a subagent moves.
-          subagents={item.kind === "tools" && item.tools.some(isSubagentStart) ? chat.subagents : undefined}
+          subagents={item.kind === "subagentAnswer" || (item.kind === "tools" && item.tools.some(isSubagentStart)) ? chat.subagents : undefined}
           onOpenQuote={item.kind === "message" && item.role === "user" ? openSentQuote : undefined}
           onQuoteReply={item.kind === "meta" && canOperate ? quoteReply : undefined}
           marks={
@@ -2024,7 +2051,7 @@ export function ConversationScreen({
               : undefined
           }
           onOpenSubagent={openSubagent}
-          onOpenAgents={onOpenAgents}
+          onOpenAgents={openAgents}
           signInSubagent={drawsSubagentSignIn(item, signInPlaces) ? signInSubagent : undefined}
           signInPlaces={drawsSubagentSignIn(item, signInPlaces) ? signInPlaces : undefined}
           signIn={item.id === signInRowId ? chatSignIn : undefined}
@@ -2052,7 +2079,7 @@ export function ConversationScreen({
         placed
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, failedId, failedAgain, signInSubagent, signInPlaces, onPaper, styles.paper],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, openAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn, failedId, failedAgain, signInSubagent, signInPlaces, onPaper, styles.paper],
   );
   // The turn's working line at the transcript's foot; in a long-lived
   // agent's chat it stands to the right of the agent.
@@ -2070,11 +2097,11 @@ export function ConversationScreen({
       {chat.workingSince !== undefined ? (
         <WorkingElapsed since={chat.workingSince} style={styles.workingTime} />
       ) : null}
-      {onOpenAgents && hasSubagents ? (
+      {openAgents && hasSubagents ? (
         <Pressable
           accessibilityRole="link"
           hitSlop={space.md}
-          onPress={onOpenAgents}
+          onPress={openAgents}
           style={styles.workingLink}
         >
           <Text style={styles.link}>{appCopy.phone.conversations.conversationScreen.seeSubagents}</Text>
@@ -2134,13 +2161,13 @@ export function ConversationScreen({
               // over a subagent's chat leads back to its parent.
               <Pressable
                 accessibilityHint={appCopy.phone.conversations.conversationScreen.goesToTheChatThat}
-                accessibilityLabel={appCopy.phone.conversations.conversationScreen.subagentOf(parent.name)}
+                accessibilityLabel={(isThread ? appCopy.projects.thread.threadOf : appCopy.phone.conversations.conversationScreen.subagentOf)(parent.name)}
                 accessibilityRole="link"
                 hitSlop={space.sm}
                 onPress={onOpenParent}
               >
                 <Text numberOfLines={1} style={styles.floatStatus}>
-                  {appCopy.phone.conversations.conversationScreen.subagentOf2(
+                  {(isThread ? appCopy.projects.thread.threadOf2 : appCopy.phone.conversations.conversationScreen.subagentOf2)(
                     <Text key="parent" style={styles.link}>
                       {parent.name}
                     </Text>,
@@ -2389,6 +2416,19 @@ export function ConversationScreen({
                   }}
                 />
               ))}
+              {parent ? null : (
+                <ThreadQuestions
+                  subagents={chat.subagents}
+                  session={session}
+                  chat={activeThread}
+                  api={apiOverride ?? conversationsApiOverride ?? undefined}
+                  offers={offersOverride}
+                  onOpen={openSubagent}
+                  onFieldTouch={() => {
+                    fieldTouched.current = true;
+                  }}
+                />
+              )}
               {resident?.foot}
               {resident ? (
                 // The agent sits at the bottom left, after the last message, with the
@@ -2519,6 +2559,7 @@ export function ConversationScreen({
           {pillsShownHere ? (
             <ChatPills
               facts={pillFacts}
+              project={projectPills}
               shown={pillsShown}
               onShownChange={setPillsShown}
               onOpenAgent={(agent) => {
@@ -2820,7 +2861,9 @@ export function ConversationScreen({
                       (!declines
                         ? inProject
                           ? appCopy.projects.message(inProject.name)
-                          : appCopy.phone.conversations.conversationScreen.reply
+                          : isThread
+                            ? appCopy.projects.thread.message
+                            : appCopy.phone.conversations.conversationScreen.reply
                         : skipsQuestion
                           ? appCopy.phone.conversations.conversationScreen.sendingSkipsTheQuestion
                         : pending?.entry.requestKind === "plan"
@@ -3012,6 +3055,29 @@ export function ConversationScreen({
               },
             })}
       />
+      {projectGoing && inProject ? (
+        <ProjectSheet
+          visible={projectOpen}
+          name={inProject.name}
+          now={projectGoing}
+          onClose={() => setProjectOpen(false)}
+          onOpenThread={openSubagent}
+          onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}
+          onOpenArtifact={({ artifact, agentId, thread: maker }) => {
+            const { id: artifactId, title, format } = artifact;
+            if (agentId === thread.agentId) return openArtifact?.({ artifactId, title, format });
+            const made = chat.subagents.find((each) => each.agentId === agentId);
+            onOpenArtifact?.({
+              artifactId,
+              title,
+              format,
+              agentId,
+              under: [thread.agentId],
+              ...(made ? { workspaceId: made.workspaceId, owner: { name: maker ?? made.title, cli: cliForChatProvider(made.providerId) } } : {}),
+            });
+          }}
+        />
+      ) : null}
       {/* The chat's page, which its title opens. */}
       <ChatPage
         rows={pageRows}
@@ -3041,7 +3107,7 @@ export function ConversationScreen({
         diff={changes ? { added: changes.addedLines, removed: changes.removedLines, files: changes.files } : null}
         onOpenChanges={openChanges}
         panels={onOpenPanel ? panels.map((panel) => ({ key: panel.key, title: panel.title, onPress: () => onOpenPanel(panel) })) : []}
-        onOpenAgents={onOpenAgents && hasSubagents ? onOpenAgents : undefined}
+        onOpenAgents={openAgents && hasSubagents ? openAgents : undefined}
         subagents={subagents}
         parent={parent && onOpenParent ? { relation: parentRelation({ kind: "chat", ...parent }), name: parent.name, onPress: onOpenParent } : undefined}
         actions={[

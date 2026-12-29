@@ -1,7 +1,16 @@
 import { expect, test } from 'vitest'
 
 import type { ConversationSubagent } from '../../../packages/conversation-protocol/src/public'
-import { groupProjectThreads, projectThreadGroup, projectThreadLine } from './projectThreads'
+import type { TranscriptEntry } from '../../../packages/conversation-timeline/src/public'
+import type { StudioArtifact } from '../../../packages/studio-protocol/src/public'
+import {
+  groupProjectThreads,
+  lastPersonAt,
+  projectCountsOf,
+  projectNow,
+  projectThreadGroup,
+  projectThreadLine,
+} from './projectThreads'
 
 const thread = (over: Partial<ConversationSubagent> = {}): ConversationSubagent => ({
   workspaceId: 'w',
@@ -63,4 +72,45 @@ test('within a group the one that moved last is first', () => {
   ])
   expect(groups.done.map((each) => each.agentId)).toEqual(['new', 'old'])
   expect(groups.working.map((each) => each.agentId)).toEqual(['busy'])
+})
+
+test('a project says what its chats made, newest first, and counts what goes on', () => {
+  const artifact = (id: string, at: number): StudioArtifact => ({
+    id,
+    title: id,
+    format: 'page',
+    versions: [{ version: 1, at }],
+  })
+  const saved: Record<string, StudioArtifact[]> = { main: [artifact('plan', 5)], pay: [artifact('checkout', 9)] }
+  const now = projectNow({
+    agentId: 'main',
+    threads: [
+      thread({ agentId: 'pay', title: 'Redesign', status: 'completed' }),
+      thread({ agentId: 'ask', status: 'needs_input', providerId: 'claude-agent' }),
+      thread({ agentId: 'busy' }),
+      thread({ agentId: 'over', status: 'completed' }),
+    ],
+    savedBy: (id) => saved[id],
+    personAt: 7,
+  })
+  expect(now.artifacts.map((made) => [made.artifact.id, made.agentId, made.thread])).toEqual([
+    ['checkout', 'pay', 'Redesign'],
+    ['plan', 'main', null],
+  ])
+  expect(projectCountsOf(now)).toEqual([
+    { id: 'waiting', label: '1 question', providerId: 'claude-agent' },
+    { id: 'working', label: '1 working', providerId: 'codex' },
+    { id: 'review', label: '1 to review', providerId: 'codex' },
+    { id: 'artifacts', label: '2 artifacts' },
+  ])
+  expect(projectCountsOf(projectNow({ agentId: 'main', threads: [], savedBy: () => null, personAt: null }))).toEqual([])
+})
+
+test('the person last wrote at their own last message, not at one that BuildDog sent', () => {
+  const entries = [
+    { kind: 'user', createdAt: 3 },
+    { kind: 'user', createdAt: 8, origin: { kind: 'studio', reason: 'agent-notice' } },
+  ] as TranscriptEntry[]
+  expect(lastPersonAt(entries)).toBe(3)
+  expect(lastPersonAt([])).toBeNull()
 })

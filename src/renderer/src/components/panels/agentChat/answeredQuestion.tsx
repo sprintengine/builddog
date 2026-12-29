@@ -2,13 +2,15 @@
 // what was asked, and what the person picked. A click shows every option that
 // was offered, with the picked one marked.
 
-import { readAnsweredQuestion } from '../../../../../../packages/conversation-timeline/src/answeredQuestion'
+import {
+  parseOptionLabel,
+  readAnsweredQuestion,
+} from '../../../../../../packages/conversation-timeline/src/answeredQuestion'
 import type { ConversationQuestion } from '../../../../../shared/conversation-runtime'
 import { copy } from '../../../../../shared/copy'
 import { RowButton } from '../../ui'
 import { useConversationLinkContext } from './conversationLinks'
 import { useConversationDisclosure } from './conversationViewState'
-import { parseOptionLabel } from './pendingDock'
 import { InlineMarkdown } from './toolRows/InlineMarkdown'
 import { CheckGlyph, ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 

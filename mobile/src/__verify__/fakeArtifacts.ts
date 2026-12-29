@@ -74,11 +74,17 @@ const CONTENT: Record<string, string> = {
   "order-flow@1": DIAGRAM,
 };
 
-const ownsThem = (key: { agentId: string }) => key.agentId === ARTIFACTS_CHAT.agentId;
+/** What the project Storefront's own agent and one of its threads made (`fakeConversations.ts`), out of the same ones. */
+const MADE_BY: Record<string, readonly string[]> = {
+  [ARTIFACTS_CHAT.agentId]: FAKE_ARTIFACTS.map(({ id }) => id),
+  "agent-mockup": ["launch-plan"],
+  "thread-checkout": ["checkout"],
+};
+const ownsThem = (key: { agentId: string }) => key.agentId in MADE_BY;
 
 export const fakeArtifactsApi = (picture: string): ArtifactsApi => ({
   follow(key, onArtifacts) {
-    onArtifacts(ownsThem(key) ? FAKE_ARTIFACTS : []);
+    onArtifacts(FAKE_ARTIFACTS.filter(({ id }) => MADE_BY[key.agentId]?.includes(id)));
     return () => undefined;
   },
   async read(key, artifactId, version) {

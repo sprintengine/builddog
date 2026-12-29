@@ -47,5 +47,34 @@ export default [
   },
   { name: 'project-edit', group, path: '/project-maker/dev_verify/project-storefront', shows: 'Save' },
   { name: 'project-start', group, path: '/project/dev_verify/project-weather', covers: ['ProjectStart'], shows: 'What should we build?' },
-  { name: 'project-chat', ...home, run: (phone) => phone.tap(/^Project Storefront/), shows: 'Message Storefront' },
+  { name: 'project-chat', ...home, run: (phone) => phone.tap(/^Project Storefront/), shows: 'Which payment provider should checkout use?' },
+  {
+    name: 'project-chat-answered',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.tap(/^Stripe/)
+      await phone.tap('Submit answers')
+    },
+    shows: '2 working',
+  },
+  {
+    name: 'project-threads',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.tap(/^1 question/)
+    },
+    shows: 'Ready to review',
+  },
+  {
+    name: 'project-thread',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.tap(/^1 question/)
+      await phone.tap(/^Open Fix tax on gift cards/)
+    },
+    shows: 'You said this in Storefront',
+  },
 ]
