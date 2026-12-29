@@ -3761,8 +3761,13 @@ test('the panel’s diff counts open the Diff tab, and a clean checkout draws no
     const openPaneTab = vi.fn(() => null)
     await chat.act(async () => useWorkspaceStore.setState({ openPaneTab } as never))
     await chat.act(async () => pill!.closest<HTMLButtonElement>('[data-panel-row="action"]')!.click())
-    // The Diff tab, written without opening the pane: it shows in its own window.
-    expect(openPaneTab).toHaveBeenCalledWith('workspace', { kind: 'diff', activate: false })
+    // The Diff tab, written without opening the pane: it shows in its own window. It
+    // shows the chat's folder again, where a sub-agent's changes were open in it.
+    expect(openPaneTab).toHaveBeenCalledWith('workspace', {
+      kind: 'diff',
+      activate: false,
+      diff: { focusPath: null, focusKind: null },
+    })
   } finally {
     await chat.unmount()
   }
