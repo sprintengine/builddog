@@ -19,6 +19,7 @@ import React, { useState, type JSX } from 'react'
 import {
   SKILL_GLYPH_STROKE,
   SKILL_GLYPH_VIEWBOX,
+  SKILL_WORD_GLYPHS,
   skillGlyph,
   type SkillGlyphShape,
 } from '../../../../../packages/conversation-timeline/src/skillGlyphs'
@@ -91,6 +92,12 @@ function SkillGlyphDrawing({
       ))}
     </svg>
   )
+}
+
+/** One of the skill glyphs that mean something, by its id, for another thing that it stands for. */
+export function SkillWordGlyphDrawing({ id, className }: { id: string; className?: string }): JSX.Element | null {
+  const glyph = SKILL_WORD_GLYPHS.find((each) => each.id === id)
+  return glyph ? <SkillGlyphDrawing shapes={glyph.shapes} className={className} /> : null
 }
 
 export function SkillMark({

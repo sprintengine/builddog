@@ -3,10 +3,11 @@ import type React from 'react'
 import { AgentSurfaceCard } from './agentSurface/AgentSurfaceCard'
 import type { TranscriptToolEntry } from './conversationProjection'
 import { FileViewCard } from './fileView/FileViewCard'
+import { ArtifactCard } from './artifacts/ArtifactCard'
 import { CliToolOfferCard } from './pluginOffer/CliToolOfferCard'
 import { PluginOfferCard } from './pluginOffer/PluginOfferCard'
 import { SecretAskCard } from './secretAsk/SecretAskCard'
-import { agentSurfaceCall, isCliToolOffer, isFileView, isPluginOffer, secretAskCall } from './turnFolds'
+import { agentSurfaceCall, isArtifactSave, isCliToolOffer, isFileView, isPluginOffer, secretAskCall } from './turnFolds'
 
 // What a transcript draws as a card for the person instead of a step of the
 // agent's work: one entry for each of Studio's tools that shows the person
@@ -33,6 +34,11 @@ const TRANSCRIPT_CARDS: readonly TranscriptCard[] = [
   {
     takes: (tool) => isFileView(tool) && tool.status === 'done' && tool.outputStatus !== 'error',
     Card: FileViewCard,
+  },
+  // Something the agent made and named: its card opens it. Until it is saved, and where it was refused, the call is its tool row.
+  {
+    takes: (tool) => isArtifactSave(tool) && tool.status === 'done' && tool.outputStatus !== 'error',
+    Card: ArtifactCard,
   },
   // A surface the agent drew, drawn while the call still runs, so an ask is
   // answered while the agent waits. One that was refused is its tool row.

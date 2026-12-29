@@ -7460,6 +7460,29 @@ export const en = {
       visualViewer: {
         openVisual: 'Open visual',
       },
+      // src/renderer/src/components/panels/agentChat/artifacts: what an agent made and named, its card, its link and its dialog
+      artifacts: {
+        artifact: 'Artifact',
+        version: (n: number) => `Version ${n}`,
+        versionWithNote: (n: number, note: string) => `Version ${n}: ${note}`,
+        named: (title: string, n: number) => `${title}, version ${n}`,
+        open: (title: string, n: number) => `Open ${title}, version ${n}`,
+        opening: 'Opening',
+        tryAgain: 'Try again',
+        couldNotShow: "Couldn't show this",
+        gone: 'It is no longer kept with its chat.',
+        machineAway: "The machine that has this isn't connected",
+        chat: 'Chat',
+        itsChat: (name: string) => `Made in ${name}`,
+        back: 'Back to it',
+        versions: 'Versions',
+        pickVersion: (n: number) => `Version ${n}, pick another`,
+        compare: 'Compare with the version before',
+        after: 'After',
+        before: 'Before',
+        commentsGoTo: (name: string) => `Comments go to ${name}.`,
+        madeIn: (name: string) => `Made in ${name}.`,
+      },
       // src/renderer/src/components/panels/agentChat/visualComments.tsx
       visualComments: {
         comment: 'Comment',

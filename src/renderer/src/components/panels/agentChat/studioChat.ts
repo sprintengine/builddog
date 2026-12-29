@@ -19,6 +19,7 @@ import {
   type StudioMethodResult,
   type StudioTopicPayload,
   STUDIO_AGENT_SECRETS_CAPABILITY,
+  STUDIO_ARTIFACTS_CAPABILITY,
 } from '../../../../../../packages/studio-protocol/src/public'
 import { uploadInPieces } from '../../../studio/uploadInPieces'
 import { mapWithLimit } from '../../../../../shared/concurrency'
@@ -645,6 +646,8 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'followSecretAsks'
       | 'saveSecret'
       | 'dismissSecret'
+      | 'followArtifacts'
+      | 'readArtifact'
     >
   >
 
@@ -1063,6 +1066,28 @@ export function createStudioConversationParts(
         },
         () => follower.onEnd(),
       ),
+    // What the chat's agent saved under a name (`artifacts.*`).
+    followArtifacts: (input, follower) =>
+      followOnClient(
+        client,
+        (studio) => {
+          if (!studio.supports(STUDIO_ARTIFACTS_CAPABILITY)) {
+            follower.onEnd()
+            return null
+          }
+          return studio.subscribe(
+            'artifacts.list',
+            { key: refOf(input.key) },
+            { onPayload: ({ artifacts }) => follower.onArtifacts(artifacts), onEnd: () => follower.onEnd() },
+          )
+        },
+        () => follower.onEnd(),
+      ),
+    readArtifact: ({ key, artifactId, version }) =>
+      outcome(async () => ({
+        ok: true as const,
+        read: await ask(client, 'artifacts.read', { key: refOf(key), artifactId, version }),
+      })),
     saveSecret: ({ key, name, values }) =>
       commanded(() => ask(client, 'agentSecrets.save', { key: refOf(key), name, values, commandId: commandId() })),
     dismissSecret: ({ key, name }) =>

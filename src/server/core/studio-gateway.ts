@@ -442,6 +442,16 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         const record = core.workspaceRegistry.getRecord(workspaceId)
         return conversationWorkingRoot(record?.agents[agentId], record?.folderPath) ?? null
       },
+      agentsOver: ({ workspaceId, agentId }) => {
+        const agents = core.workspaceRegistry.getRecord(workspaceId)?.agents
+        const over: string[] = []
+        let parent = agents?.[agentId]?.subagentOf?.agentId
+        while (parent && !over.includes(parent)) {
+          over.unshift(parent)
+          parent = agents?.[parent]?.subagentOf?.agentId
+        }
+        return over
+      },
       environmentId: () => readStudioEnvironmentId(platform.paths.dataDir()),
     }),
     // A password or a key that the agent asks the person for on a private card, and web requests made with one.

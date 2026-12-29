@@ -130,7 +130,18 @@ export function chatLinkFor(
 }
 
 /** An artifact that a chat's agent saved, as a link in a chat names it. */
-export type ArtifactLink = { environmentId: string; chatId: string; agentId: string; artifactId: string }
+export type ArtifactLink = {
+  environmentId: string
+  chatId: string
+  agentId: string
+  artifactId: string
+  /**
+   * For a sub-agent's artifact, the agents that it runs under, the chat's own
+   * first: a client opens a sub-agent from the chat that it belongs to, and no
+   * list of chats names it.
+   */
+  under: string[]
+}
 
 const ARTIFACT_PATH = /^\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+)$/
 
@@ -141,17 +152,20 @@ const ARTIFACT_PATH = /^\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+)$/
  */
 export function parseArtifactLink(raw: unknown): ArtifactLink | null {
   if (typeof raw !== 'string' || raw.length > MAX_LINK_LENGTH || CONTROL_OR_SPACE.test(raw)) return null
-  const [, scheme = '', authority = '', path = ''] = LINK_SHAPE.exec(raw) ?? []
+  const [, scheme = '', authority = '', path = '', query = ''] = LINK_SHAPE.exec(raw) ?? []
   if (scheme.toLowerCase() !== STUDIO_LINK_SCHEME || authority.toLowerCase() !== 'artifact') return null
   const [, environmentId, chatId, agentId, artifactId] = ARTIFACT_PATH.exec(path) ?? []
   if (!isLinkId(environmentId) || !isLinkId(chatId) || !isLinkId(agentId) || !isLinkId(artifactId)) return null
-  return { environmentId, chatId, agentId, artifactId }
+  const under = queryValues(query, 'under')[0]?.split(',') ?? []
+  return { environmentId, chatId, agentId, artifactId, under: under.every(isLinkId) ? under : [] }
 }
 
 /** The link that opens an artifact, or null when an id is one that a link cannot carry. */
 export function artifactLinkFor(artifact: ArtifactLink): string | null {
   const ids = [artifact.environmentId, artifact.chatId, artifact.agentId, artifact.artifactId]
-  return ids.every(isLinkId) ? `${STUDIO_LINK_SCHEME}://artifact/${ids.join('/')}` : null
+  if (![...ids, ...artifact.under].every(isLinkId)) return null
+  const under = artifact.under.length ? `?under=${artifact.under.join(',')}` : ''
+  return `${STUDIO_LINK_SCHEME}://artifact/${ids.join('/')}${under}`
 }
 
 /**

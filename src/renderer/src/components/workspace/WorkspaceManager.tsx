@@ -143,6 +143,7 @@ import {
 } from './agentComposer/useAgentComposer'
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
+import { ArtifactHost } from '../panels/agentChat/artifacts/ArtifactHost'
 import { goToResidentOfLink } from '../residents/residentsPlace'
 import { watchResidentDesktops } from '../../studio/residents'
 import { workingChatsReport } from './otherMachines/workingChatsReport'
@@ -5514,6 +5515,8 @@ export default function WorkspaceManager() {
           <DiagnosticsOverlay onClose={() => setDiagnosticsOpen(false)} />
         </React.Suspense>
       )}
+
+      <ArtifactHost />
 
       {usageLimitsOpen && (
         <React.Suspense fallback={null}>

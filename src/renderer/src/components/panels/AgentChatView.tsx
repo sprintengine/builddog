@@ -266,6 +266,12 @@ import { useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import { VisualCommentsProvider } from './agentChat/visualCommentStore'
 import {
+  ArtifactOwnerContext,
+  InArtifactContext,
+  lendToArtifacts,
+  useHeldByArtifact,
+} from './agentChat/artifacts/openArtifact'
+import {
   forwardPasteToComposer,
   isEditableElement,
   isOnScreen,
@@ -554,15 +560,24 @@ const NO_MODES: readonly string[] = []
  * off its environment's list (`useListedChat`).
  */
 export default function AgentChatView({ workspaceId, agentId, chat }: Props & { chat: PaneChat }) {
-  if (chat.listed && chat.environment)
-    return (
-      <ListedChatView
-        workspaceId={workspaceId}
-        agentId={agentId}
-        chat={{ ...chat, environment: chat.environment, listed: chat.listed }}
-      />
-    )
-  return <RecordChatView workspaceId={workspaceId} agentId={agentId} environment={chat.environment} />
+  const inArtifact = useContext(InArtifactContext)
+  const held = useHeldByArtifact(chat, agentId)
+  const owner = useMemo(() => ({ workspaceId, rootAgentId: agentId, chat }), [workspaceId, agentId, chat])
+  // An open artifact of this chat draws the chat beside itself, and a chat is drawn once (openArtifact.ts).
+  if (held && !inArtifact) return <ChatShell>{null}</ChatShell>
+  return (
+    <ArtifactOwnerContext.Provider value={owner}>
+      {chat.listed && chat.environment ? (
+        <ListedChatView
+          workspaceId={workspaceId}
+          agentId={agentId}
+          chat={{ ...chat, environment: chat.environment, listed: chat.listed }}
+        />
+      ) : (
+        <RecordChatView workspaceId={workspaceId} agentId={agentId} environment={chat.environment} />
+      )}
+    </ArtifactOwnerContext.Provider>
+  )
 }
 
 /**
@@ -6041,6 +6056,20 @@ function ConversationChatBodyAt({
     permissions: panelPermissions,
     permissionLabel: chatCli ? agentPermissionChipLabel(permissionOptions, permissionPreset, permissionMode) : null,
   })
+  // What this chat's agent made is read, and commented on, through its view.
+  const artifactFolder = workspaceRoot ?? ''
+  const artifactCwd = workspaceRoot ?? chatFolder ?? ''
+  useEffect(
+    () =>
+      lendToArtifacts({
+        transport,
+        key: { workspaceId, agentId, workspaceRoot: artifactFolder },
+        name: label,
+        cwd: artifactCwd,
+        comments: visualComments,
+      }),
+    [transport, workspaceId, agentId, artifactFolder, artifactCwd, label, visualComments],
+  )
   const view = (
     // Everything in the view reads the chat through the transport it holds:
     // read only while a last-known conversation is drawn.

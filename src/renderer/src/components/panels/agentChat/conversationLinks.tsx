@@ -21,7 +21,8 @@ import { chatFileToOpen, chatMachineKey, useShellReach, type ShellReach } from '
 import { hostPlatform } from '../../../clientCapabilities'
 import { revealLabel } from '../../../utils/revealLabel'
 import { parseModelLink } from '../../../../../shared/chat-reference'
-import { parseChatLink } from '../../../../../../packages/studio-protocol/src/chat-link'
+import { parseArtifactLink, parseChatLink } from '../../../../../../packages/studio-protocol/src/chat-link'
+import { ArtifactLinkText } from './artifacts/ArtifactLinkText'
 import { ChatLinkText } from './ChatLinkText'
 import { chatMediaSource } from '../../../../../shared/links/imageSource'
 import { parseQuoteHref } from '../../../../../shared/chat-quotes'
@@ -416,6 +417,8 @@ export function conversationText(text: string, source: 'text' | 'inlineCode' = '
     // Code is shown as written, and still opens.
     const chat = parseChatLink(text)
     if (chat) return <ChatLinkText link={chat}>{text}</ChatLinkText>
+    const artifact = parseArtifactLink(text)
+    if (artifact) return <ArtifactLinkText link={artifact}>{text}</ArtifactLinkText>
     const spaced = spacedPathIn(text)
     return spaced ? (
       <ConversationFileLink token={spaced} source={source} label={text} />
@@ -425,6 +428,8 @@ export function conversationText(text: string, source: 'text' | 'inlineCode' = '
   }
   return splitConversationText(text).map((piece, index) => {
     if (typeof piece === 'string') return piece
+    const artifact = parseArtifactLink(piece.token)
+    if (artifact) return <ArtifactLinkText key={index} link={artifact} />
     const chat = parseChatLink(piece.token)
     return chat ? (
       <ChatLinkText key={index} link={chat} />
@@ -439,6 +444,9 @@ const renderLink = (href: string, label: React.ReactNode) => {
   if (chat)
     // `<builddog://…>` is a link whose words are its own address.
     return <ChatLinkText link={chat}>{linkWords(label) === href ? undefined : label}</ChatLinkText>
+  const artifact = parseArtifactLink(href)
+  if (artifact)
+    return <ArtifactLinkText link={artifact}>{linkWords(label) === href ? undefined : label}</ArtifactLinkText>
   // A model named for a sub-agent is its name: there is nowhere for a press to lead.
   if (parseModelLink(href)) return <strong>{label}</strong>
   return <ConversationFileLink token={href} source="href" label={label} />

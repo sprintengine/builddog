@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { appearanceKey, subscribeAppearance } from '../../../lib/diagram/mermaidDiagram'
 import { cachedVisual, drawVisual, readVisualTheme, type VisualResult } from '../../../lib/visual/visualDocument'
 import { buildScriptedVisualDocument, hasVisualScript } from '../../../../../shared/sealed-visual-document'
+import type { VisualPickerRef } from '../../../lib/visual/visualPicker'
 import type { CodeBlockNoteAction } from '../../ui/CodeBlock'
 import { SealedVisualFrame } from '../../ui/SealedVisualFrame'
 import { VisualFrame } from '../../ui/VisualFrame'
@@ -18,40 +19,39 @@ export function isVisualLanguage(language: string | undefined): boolean {
 
 const subscribeNothing = () => () => undefined
 
+export type DrawnVisual =
+  | { state: 'none' }
+  | { state: 'pending' }
+  /** Refused, or its sanitizer did not load, which can be tried again. */
+  | { state: 'failed'; error: string; retry?: () => void }
+  | {
+      state: 'drawn'
+      title: string
+      /** What its height is remembered under (`visualHeights.ts`). */
+      heightKey: string
+      frame: (props: VisualFrameProps) => ReactNode
+    }
+
+type VisualFrameProps = {
+  maxHeight?: number
+  onHeight?: (height: number) => void
+  pickerRef?: VisualPickerRef
+}
+
 /**
- * What a reply's ```visual block draws in place of its source — a chart, a
- * table, an annotated drawing an agent wrote as static HTML and SVG — as a
- * diagram block does (`conversationDiagram.tsx`): nothing while the message
- * streams, since half a document draws as half a chart and would flicker
- * token by token, then the visual in a frame once the block is complete. One
- * refused (too large, or nothing left once sanitized) keeps its source with a
- * note saying why; one whose sanitizer did not load says so, with a Retry.
+ * A visual's source as the frame that draws it, wherever that is: in a reply,
+ * or as an artifact of the chat (`artifacts/ArtifactBody.tsx`).
  *
  * Built for the window's current appearance, since its colours come from the
  * window's tokens; after a switch the previous frame stays up until the new
  * document is ready.
  *
- * A block that carries a `<script>` runs it, in a sealed frame instead
+ * One that carries a `<script>` runs it, in a sealed frame instead
  * (`SealedVisualFrame`): built once, with the theme of its first draw, and
  * told of a later switch by message so that it keeps its state. One without
  * a script takes the static road above, unchanged.
- *
- * Until the visual is drawn the block is `pending`, and it shows a placeholder
- * rather than its HTML arriving line by line. A drawn visual also gets an
- * Open visual action, which shows it larger (`visualViewer.tsx`).
  */
-export function useVisualDrawing(
-  code: string,
-  language: string | undefined,
-  streaming: boolean | undefined,
-): {
-  drawing?: ReactNode
-  actions?: ReactNode
-  pending?: boolean
-  note?: string
-  noteAction?: CodeBlockNoteAction
-} {
-  const visual = isVisualLanguage(language)
+export function useDrawnVisual(code: string, visual: boolean, streaming?: boolean): DrawnVisual {
   const wanted = !streaming && visual
   const scripted = wanted && hasVisualScript(code)
   // Only a visual listens for the appearance: every block in a reply goes
@@ -78,72 +78,86 @@ export function useVisualDrawing(
       current = false
     }
   }, [wanted, scripted, cached, appearance, code, attempt])
+  if (!visual) return { state: 'none' }
+  if (sealed) {
+    if ('error' in sealed) return { state: 'failed', error: sealed.error }
+    return {
+      state: 'drawn',
+      title: sealed.title,
+      heightKey: sealed.html,
+      frame: (props) => (
+        <SealedVisualFrame html={sealed.html} title={sealed.title} appearance={appearance} {...props} />
+      ),
+    }
+  }
+  const result = cached ?? (drawn?.code === code ? drawn.result : undefined)
+  // On its way: the reply is still writing it, or it is being drawn.
+  if (!wanted || !result) return { state: 'pending' }
+  if ('error' in result)
+    return {
+      state: 'failed',
+      error: result.error,
+      ...(result.retry ? { retry: () => setAttempt((n) => n + 1) } : {}),
+    }
+  return {
+    state: 'drawn',
+    title: result.title,
+    heightKey: result.html,
+    frame: (props) => <VisualFrame srcDoc={result.html} title={result.title} {...props} />,
+  }
+}
+
+/**
+ * What a reply's ```visual block draws in place of its source — a chart, a
+ * table, an annotated drawing an agent wrote as static HTML and SVG — as a
+ * diagram block does (`conversationDiagram.tsx`): nothing while the message
+ * streams, since half a document draws as half a chart and would flicker
+ * token by token, then the visual in a frame once the block is complete. One
+ * refused (too large, or nothing left once sanitized) keeps its source with a
+ * note saying why; one whose sanitizer did not load says so, with a Retry.
+ *
+ * Until the visual is drawn the block is `pending`, and it shows a placeholder
+ * rather than its HTML arriving line by line. A drawn visual also gets an
+ * Open visual action, which shows it larger (`visualViewer.tsx`).
+ */
+export function useVisualDrawing(
+  code: string,
+  language: string | undefined,
+  streaming: boolean | undefined,
+): {
+  drawing?: ReactNode
+  actions?: ReactNode
+  pending?: boolean
+  note?: string
+  noteAction?: CodeBlockNoteAction
+} {
+  const drawn = useDrawnVisual(code, isVisualLanguage(language), streaming)
   // The visual as it sits in the chat, measured when the viewer opens so that
   // the viewer lays it out at the same width.
   const hostRef = useRef<HTMLDivElement | null>(null)
   const measureWidth = useCallback(() => hostRef.current?.clientWidth ?? null, [])
-  const drawnVisual = (frame: ReactNode, open: ReactNode) => ({
+  if (drawn.state === 'none') return {}
+  if (drawn.state === 'pending') return { pending: true }
+  const words = copy.panels.agentChat.conversationVisual
+  if (drawn.state === 'failed')
+    return {
+      note: words.shownAsSource(drawn.error),
+      ...(drawn.retry ? { noteAction: { label: words.retry, onClick: drawn.retry } } : {}),
+    }
+  return {
     drawing: (
       <div ref={hostRef} className="w-full min-w-0">
-        {frame}
+        {drawn.frame({})}
       </div>
     ),
-    actions: open,
-  })
-  if (sealed) {
-    if ('error' in sealed) return { note: copy.panels.agentChat.conversationVisual.shownAsSource(sealed.error) }
-    return drawnVisual(
-      <SealedVisualFrame html={sealed.html} title={sealed.title} appearance={appearance} />,
+    actions: (
       <OpenVisualButton
-        title={sealed.title}
+        title={drawn.title}
         source={code}
-        heightKey={sealed.html}
+        heightKey={drawn.heightKey}
         measureWidth={measureWidth}
-        frame={(onHeight, pickerRef) => (
-          <SealedVisualFrame
-            html={sealed.html}
-            title={sealed.title}
-            appearance={appearance}
-            maxHeight={VISUAL_VIEWER_MAX_HEIGHT}
-            onHeight={onHeight}
-            pickerRef={pickerRef}
-          />
-        )}
-      />,
-    )
+        frame={(onHeight, pickerRef) => drawn.frame({ maxHeight: VISUAL_VIEWER_MAX_HEIGHT, onHeight, pickerRef })}
+      />
+    ),
   }
-  const result = cached ?? (drawn?.code === code ? drawn.result : undefined)
-  // A visual on its way: the reply is still writing it, or it is being drawn.
-  if (visual && !result) return { pending: true }
-  if (!wanted || !result) return {}
-  if ('error' in result) {
-    const note = copy.panels.agentChat.conversationVisual.shownAsSource(result.error)
-    return result.retry
-      ? {
-          note,
-          noteAction: {
-            label: copy.panels.agentChat.conversationVisual.retry,
-            onClick: () => setAttempt((n) => n + 1),
-          },
-        }
-      : { note }
-  }
-  return drawnVisual(
-    <VisualFrame srcDoc={result.html} title={result.title} />,
-    <OpenVisualButton
-      title={result.title}
-      source={code}
-      heightKey={result.html}
-      measureWidth={measureWidth}
-      frame={(onHeight, pickerRef) => (
-        <VisualFrame
-          srcDoc={result.html}
-          title={result.title}
-          maxHeight={VISUAL_VIEWER_MAX_HEIGHT}
-          onHeight={onHeight}
-          pickerRef={pickerRef}
-        />
-      )}
-    />,
-  )
 }

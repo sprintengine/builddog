@@ -28,6 +28,7 @@ export function stepShownToUser(tool: TranscriptToolEntry): boolean {
     isFileView(tool) ||
     agentSurfaceCall(tool) !== null ||
     secretAskCall(tool) !== null ||
+    isArtifactSave(tool) ||
     isWorkflowCall(tool)
   )
 }
@@ -127,6 +128,36 @@ export function secretAskCall(tool: Pick<TranscriptToolEntry, 'name' | 'serverNa
   if (!studioCall(tool, /(?:^|[_./])secret[._]ask$/u)) return null
   const input = tool.input
   return isRecord(input) && typeof input.name === 'string' && typeof input.title === 'string' ? input.name : null
+}
+
+/**
+ * Studio's `artifact.save`, under any runtime's spelling of it, as
+ * `isPluginOffer` reads one: something that the agent made for the person and
+ * named, drawn as a card that opens it.
+ */
+export function isArtifactSave(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
+  return studioCall(tool, /(?:^|[_./])artifact[._]save$/u) !== null
+}
+
+/**
+ * What a finished `artifact.save` saved, from its answer: the artifact's id,
+ * its title then and the version that it made. Null while it runs, or for an
+ * answer that names none.
+ */
+export function savedArtifactOf(
+  tool: Pick<TranscriptToolEntry, 'output'>,
+): { artifactId: string; title: string; version: number } | null {
+  if (!tool.output) return null
+  try {
+    const answered: unknown = JSON.parse(tool.output)
+    if (!isRecord(answered)) return null
+    const { artifactId, title, version } = answered
+    return typeof artifactId === 'string' && typeof title === 'string' && typeof version === 'number'
+      ? { artifactId, title, version }
+      : null
+  } catch {
+    return null
+  }
 }
 
 /** The agents a turn spawned, drawn as cards outside its runs' folds. */

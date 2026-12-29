@@ -25,7 +25,7 @@ function fixture() {
   let clock = 1000
   const artifacts = createArtifacts({ database: testDatabaseAt(dir), now: () => (clock += 1) })
   const tools = new Map(
-    createArtifactTools({ artifacts, folderOf: () => dir, environmentId: () => 'env-1' }).map((tool) => [
+    createArtifactTools({ artifacts, folderOf: () => dir, agentsOver: () => ['lead'], environmentId: () => 'env-1' }).map((tool) => [
       tool.name,
       tool,
     ]),

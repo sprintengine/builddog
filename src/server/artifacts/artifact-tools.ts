@@ -39,6 +39,8 @@ export type ArtifactToolsDeps = {
   artifacts: Pick<Artifacts, 'save' | 'list' | 'read'>
   /** The folder that a relative path is read from: the agent's own. */
   folderOf(chat: ArtifactChat): string | null
+  /** The agents that a sub-agent runs under, its chat's own first; none for a chat's own agent. */
+  agentsOver(chat: ArtifactChat): string[]
   /** This server's own id, which a link names; null when it has none yet. */
   environmentId(): string | null
 }
@@ -87,7 +89,7 @@ export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistratio
   const linkOf = (chat: ArtifactChat, artifactId: string): string | null => {
     const environmentId = deps.environmentId()
     return environmentId
-      ? artifactLinkFor({ environmentId, chatId: chat.workspaceId, agentId: chat.agentId, artifactId })
+      ? artifactLinkFor({ environmentId, chatId: chat.workspaceId, agentId: chat.agentId, artifactId, under: deps.agentsOver(chat) })
       : null
   }
 

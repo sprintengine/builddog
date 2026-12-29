@@ -1,0 +1,163 @@
+import { createContext, useSyncExternalStore } from 'react'
+
+import type { ArtifactLink } from '../../../../../../../packages/studio-protocol/src/chat-link'
+import type { ConversationKey } from '../../../../../../shared/conversation-runtime'
+import { copy } from '../../../../../../shared/copy'
+import { showToast } from '../../../../store/toastStore'
+import { environmentChatSourceViews } from '../../../workspace/otherMachines/environmentChatsNow'
+import { chatSourcesAvailable, WINDOW_STUDIO_ROUTE } from '../../../../studio/environmentStudio'
+import { localConversationTransport, type ConversationTransport } from '../conversationTransport'
+import { paneChatOfView, type PaneChat } from '../paneChat'
+import { putSubagentViews, readSubagentViews, type SubagentView } from '../subagentViewStack'
+import type { VisualComments } from '../visualCommentStore'
+
+// Which artifact the window has open, and the chat that owns it. An artifact
+// always opens with its chat beside it (owner ruling 2026-12-29): whoever
+// looks at one can see who made it, and what they say about it goes there.
+//
+// The chat beside it is the ordinary chat view. A chat is drawn once in a
+// window, since its draft and its queue live in its view, so while an open
+// artifact holds a chat, the chat's own place in the window stands empty
+// behind the dialog (`useHeldByArtifact`).
+
+/** A chat as a pane of this window draws it. */
+export type ArtifactOwner = {
+  /** What the view is drawn under here: the workspace of the pane that shows it, or the chat's id. */
+  workspaceId: string
+  /** The chat's own agent, whose sub-agent may have made the artifact. */
+  rootAgentId: string
+  chat: PaneChat
+}
+
+export type OpenedArtifact = {
+  owner: ArtifactOwner
+  /** The agent that saved it: the chat's own, or a sub-agent. */
+  agentId: string
+  artifactId: string
+  /** The version asked for; the newest for none. */
+  version: number | null
+  /** The reply that saved that version, for a comment to go back to. */
+  turnId: string | null
+}
+
+let opened: OpenedArtifact | null = null
+/** What the chat showed before a link opened a sub-agent's artifact, put back as it closes. */
+let before: readonly SubagentView[] | null = null
+const listeners = new Set<() => void>()
+const say = () => {
+  for (const listener of [...listeners]) listener()
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+
+export function openArtifact(artifact: OpenedArtifact, views?: readonly SubagentView[]): void {
+  closeArtifact()
+  const { workspaceId, rootAgentId } = artifact.owner
+  if (views) {
+    before = readSubagentViews(workspaceId, rootAgentId)
+    putSubagentViews(workspaceId, rootAgentId, views)
+  }
+  opened = artifact
+  say()
+}
+
+export function closeArtifact(): void {
+  if (!opened) return
+  const { workspaceId, rootAgentId } = opened.owner
+  if (before) putSubagentViews(workspaceId, rootAgentId, before)
+  before = null
+  opened = null
+  say()
+}
+
+export function useOpenedArtifact(): OpenedArtifact | null {
+  const read = () => opened
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** The chat that a chat view is in, for what the view draws to open an artifact beside. */
+export const ArtifactOwnerContext = createContext<ArtifactOwner | null>(null)
+
+/** True inside the open artifact's dialog, whose chat view is the one that is drawn. */
+export const InArtifactContext = createContext(false)
+
+/** Whether the open artifact's dialog draws this chat, so that its own place does not. */
+export function useHeldByArtifact(chat: PaneChat, rootAgentId: string): boolean {
+  const read = () =>
+    opened !== null &&
+    opened.owner.rootAgentId === rootAgentId &&
+    opened.owner.chat.chatId === chat.chatId &&
+    (opened.owner.chat.environment?.route ?? null) === (chat.environment?.route ?? null)
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** The chat that a link names, on the machine that has it; null when this window reaches no such machine. */
+function chatOfLink(link: ArtifactLink): PaneChat | null {
+  if (link.environmentId === localConversationTransport.environment.id)
+    return paneChatOfView({ route: null, chatId: link.chatId })
+  if (!chatSourcesAvailable()) return null
+  const source = environmentChatSourceViews().find((each) => each.environmentId === link.environmentId)
+  if (!source) return null
+  return paneChatOfView({ route: source.route === WINDOW_STUDIO_ROUTE ? null : source.route, chatId: link.chatId })
+}
+
+/** Opens the artifact that a link names, with its chat. `from` is the chat that the link is in. */
+export function openArtifactLink(link: ArtifactLink, from: ArtifactOwner | null): void {
+  const chat = chatOfLink(link)
+  if (!chat) {
+    showToast({ tone: 'error', title: copy.panels.agentChat.artifacts.machineAway })
+    return
+  }
+  const path = [...link.under, link.agentId]
+  const rootAgentId = path[0]!
+  // The chat that the link is in is drawn under its own pane's workspace.
+  const same =
+    from?.rootAgentId === rootAgentId &&
+    from.chat.chatId === chat.chatId &&
+    (from.chat.environment?.route ?? null) === (chat.environment?.route ?? null)
+  openArtifact(
+    {
+      owner: same ? from : { workspaceId: link.chatId, rootAgentId, chat },
+      agentId: link.agentId,
+      artifactId: link.artifactId,
+      version: null,
+      turnId: null,
+    },
+    path.slice(1).map((agentId) => ({ kind: 'chat', agentId })),
+  )
+}
+
+// ── The chats that are drawn ────────────────────────────────────────────────
+
+/** What a drawn chat lends an artifact of its agent: how to read it, and the draft that comments go into. */
+export type ArtifactChatView = {
+  transport: ConversationTransport
+  key: ConversationKey
+  name: string
+  cwd: string
+  /** Null where the chat takes no comments. */
+  comments: VisualComments | null
+}
+
+const views = new Map<string, ArtifactChatView>()
+const viewKey = (workspaceId: string, agentId: string) => `${workspaceId}\n${agentId}`
+
+/** A chat view says what it lends while it is drawn. Returns what takes it back. */
+export function lendToArtifacts(view: ArtifactChatView): () => void {
+  const key = viewKey(view.key.workspaceId, view.key.agentId)
+  views.set(key, view)
+  say()
+  return () => {
+    if (views.get(key) !== view) return
+    views.delete(key)
+    say()
+  }
+}
+
+/** What the drawn chat of an agent lends; null while it is not drawn. */
+export function useArtifactChatView(workspaceId: string, agentId: string): ArtifactChatView | null {
+  const read = () => views.get(viewKey(workspaceId, agentId)) ?? null
+  return useSyncExternalStore(subscribe, read, read)
+}

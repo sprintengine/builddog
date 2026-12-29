@@ -83,6 +83,11 @@ export function showSubagentView(workspaceId: string, rootAgentId: string, view:
   write(workspaceId, rootAgentId, [view])
 }
 
+/** The whole stack as it is given: where a person was, or who made what they open. */
+export function putSubagentViews(workspaceId: string, rootAgentId: string, views: readonly SubagentView[]): void {
+  write(workspaceId, rootAgentId, views)
+}
+
 /** One level back: the view under the top, which is the chat itself at the bottom. */
 export function popSubagentView(workspaceId: string, rootAgentId: string): void {
   write(workspaceId, rootAgentId, readSubagentViews(workspaceId, rootAgentId).slice(0, -1))
