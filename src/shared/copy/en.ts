@@ -760,6 +760,7 @@ export const en = {
       wasWorking: 'Was working',
       failed: 'Stopped by an error',
       done: 'All done',
+      idle: 'Nothing running',
       nothingYet: 'Nothing started yet',
     },
     agentsWorking: 'Working',

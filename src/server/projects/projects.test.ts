@@ -217,7 +217,7 @@ test('what a project says is what its chat says, its sub-agents counted', async 
   const { id } = made.result.project
   await projects.startChat(id, started('ws-1', id))
   const work = () => projects.list().projects[0]!.work
-  assert.deepEqual(work(), { state: 'done', working: 0 })
+  assert.deepEqual(work(), { state: 'idle', working: 0 })
   chats.get('ws-1')!.agents.helper = { ...defaultAgent('helper'), subagentOf: { agentId: 'lead' } as never }
   assert.equal(projects.ofChat({ workspaceId: 'ws-1', agentId: 'helper' }), null)
   const heard: StudioProjects[] = []
@@ -244,6 +244,12 @@ test('what a project says is what its chat says, its sub-agents counted', async 
   assert.deepEqual(work(), { state: 'done', working: 0 })
   session('lead', 'failed')
   assert.deepEqual(work(), { state: 'failed', working: 0 })
+  // A turn that ended well is done; one from before a restart is not said to be.
+  session('lead', 'completed')
+  assert.deepEqual(work(), { state: 'done', working: 0 })
+  session('lead', 'idle')
+  assert.deepEqual(work(), { state: 'idle', working: 0 })
+  session('lead', 'failed')
   // An event that changes nothing that is said is told to nobody.
   projects.chatMoved('ws-1')
   await new Promise((resolve) => setTimeout(resolve, 20))

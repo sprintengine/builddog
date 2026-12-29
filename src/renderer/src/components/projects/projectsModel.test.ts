@@ -67,6 +67,7 @@ test('the line says what the project’s server said, and claims no work of a ma
   expect(words({ work: { state: 'working', working: 3 } })).toBe('3 working')
   expect(words({ work: { state: 'failed', working: 0 } })).toBe('Stopped by an error')
   expect(words({ work: { state: 'done', working: 0 } })).toBe('All done')
+  expect(words({ work: { state: 'idle', working: 0 } })).toBe('Nothing running')
   const [away] = listed([
     source('ssh:build-box', 'env-box', [project({ work: { state: 'working', working: 2 } })], false),
   ])

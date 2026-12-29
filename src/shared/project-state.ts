@@ -20,6 +20,8 @@ export function projectWorkWords({ state, working }: StudioProjectWork, lastKnow
       return words.failed
     case 'done':
       return words.done
+    case 'idle':
+      return words.idle
     case 'new':
       return words.nothingYet
   }

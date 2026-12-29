@@ -67,5 +67,9 @@ export function projectWorkOf(
     const asks = sessions.some((summary) => conversationSummaryPhase(summary) === 'waiting_for_input')
     return { state: asks ? 'question' : 'approval', working }
   }
-  return { state: activity === 'idle' ? 'done' : activity, working }
+  if (activity !== 'idle') return { state: activity, working }
+  // A server that has restarted no longer holds how a chat's last turn ended,
+  // and one that failed must not come back as done.
+  const ended = sessions.some((summary) => !subagentIds.has(summary.agentId) && summary.phase === 'completed')
+  return { state: ended ? 'done' : 'idle', working }
 }
