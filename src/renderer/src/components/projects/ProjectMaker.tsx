@@ -61,11 +61,12 @@ export function ProjectMaker({
 
   const suggested = projectLookOf(name)
   const look = { glyph: glyph ?? suggested.glyph, hue: hue ?? suggested.hue }
-  // The one that the name gives leads the list. It stays there when another is
-  // picked, so that nothing moves under the pointer.
+  // The one that the project has, or that its name gives, leads the list. It
+  // stays there when another is picked, so that nothing moves under the pointer.
+  const firstGlyph = project?.glyph ?? suggested.glyph
   const glyphs = useMemo(
-    () => [suggested.glyph, ...PROJECT_GLYPHS.map(({ id }) => id).filter((id) => id !== suggested.glyph)],
-    [suggested.glyph],
+    () => [firstGlyph, ...PROJECT_GLYPHS.map(({ id }) => id).filter((id) => id !== firstGlyph)],
+    [firstGlyph],
   )
   const surprise = (): void => {
     const next = surprisingProjectLook(look, Math.random)

@@ -317,7 +317,7 @@ export function listedPresets(
 
 // The screens that make up New: the project picker, the composer, and the
 // chat that is starting while its desktop has not answered.
-const NEW_CHAT_FLOW = new Set(["ChooseProject", "NewChat", "StartingChat"]);
+const NEW_CHAT_FLOW = new Set(["ChooseProject", "NewChat", "ProjectStart", "StartingChat"]);
 
 /**
  * The stack once New has started a chat: the picker and the composer leave

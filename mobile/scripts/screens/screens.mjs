@@ -18,10 +18,11 @@ import composer from './screens/composer.mjs'
 import gate from './screens/gate.mjs'
 import home from './screens/home.mjs'
 import newChat from './screens/new-chat.mjs'
+import projects from './screens/projects.mjs'
 import residents from './screens/residents.mjs'
 import settings from './screens/settings.mjs'
 
-export const SCREENS = [...gate, ...home, ...newChat, ...chat, ...composer, ...residents, ...settings]
+export const SCREENS = [...gate, ...home, ...newChat, ...chat, ...composer, ...projects, ...residents, ...settings]
 
 export const NOT_PICTURED = {
   ConversationLink: 'It turns into the chat that it names, as the chat link screens show.',

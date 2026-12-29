@@ -10886,6 +10886,20 @@ export const en = {
         theDesktopCouldNotRead: 'The desktop couldn’t load this turn’s changes.',
       },
     },
+    projects: {
+      // mobile/src/features/projects (a project a person made; most of its words are copy.projects)
+      spokenName: (name: string) => `Project ${name}`,
+      back: 'Back',
+      readingFolders: 'Reading the folders',
+      anotherFolder: 'Another folder',
+      useThisFolder: 'Use this folder',
+      noFoldersInside: 'There are no folders inside this one. You can still use it.',
+      creating: 'Creating…',
+      saving: 'Saving…',
+      deleting: 'Deleting…',
+      deleted: (name: string) => `Deleted ${name}`,
+      gone: 'This project was deleted.',
+    },
     // The phone's screens for the long-lived agents (mobile/src/features/residents).
     residents: {
       list: {

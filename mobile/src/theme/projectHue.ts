@@ -65,6 +65,14 @@ function oklchToRgb(lightness: number, chroma: number, hueDegrees: number): stri
   return `rgb(${gammaEncode(red)}, ${gammaEncode(green)}, ${gammaEncode(blue)})`;
 }
 
+/** A project's tile in the desktop's two tones of its hue (`.project-tile` in its stylesheet), and the ink of its glyph. */
+const TILE = { light: [0.81, 0.105], dark: [0.68, 0.145] } as const;
+export const PROJECT_TILE_INK = oklchToRgb(0.19, 0.025, 45);
+
+export function projectTileTones(hue: number): { light: string; dark: string } {
+  return { light: oklchToRgb(...TILE.light, hue), dark: oklchToRgb(...TILE.dark, hue) };
+}
+
 /**
  * The ink a project's mark wears, or null when the row has no project.
  *

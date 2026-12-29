@@ -46,6 +46,12 @@ export interface ChatListRow {
   /** How many listed chats share this chat's workspace, itself included. */
   workspaceChats?: number;
   /**
+   * The person's project that this is the one chat of. The project's row
+   * stands for it, so the list of chats leaves it out (`chatsOutsideProjects`),
+   * while the bell and chat links find it here as they do any chat.
+   */
+  projectId?: string;
+  /**
    * Whether this phone may settle the chat: its desktop's Studio keeps its
    * chats' rest and marks (`chat-lifecycle`), and this pairing's grant reaches them.
    */
@@ -295,11 +301,14 @@ export function buildChatRows(input: {
       workspaceTitle: workspace?.name ?? null,
       projectKey: workspace?.projectKey ?? null,
       projectHue: workspace?.projectHue ?? null,
-      settleable: input.manage,
+      ...(workspace?.projectId ? { projectId: workspace.projectId } : {}),
+      // A project's chat goes when its project does: there is no list to take
+      // it off, and no other folder or machine for it to go to by itself.
+      settleable: input.manage && !workspace?.projectId,
       canMarkUnread: input.manage,
-      snoozable: input.manage,
-      ...(input.move && input.manage ? { movable: true } : {}),
-      ...(input.transfer ? { transferable: true } : {}),
+      snoozable: input.manage && !workspace?.projectId,
+      ...(input.move && input.manage && !workspace?.projectId ? { movable: true } : {}),
+      ...(input.transfer && !workspace?.projectId ? { transferable: true } : {}),
       thread,
     });
   }
@@ -309,6 +318,11 @@ export function buildChatRows(input: {
     // A chat with several agents stays where it is, as on the desktop.
     return { ...row, ...(transferable && workspaceChats === 1 ? { transferable } : {}), workspaceChats };
   });
+}
+
+/** The chats that the list has a row for: every one but the chat of a project, which its project's row opens. */
+export function chatsOutsideProjects(rows: readonly ChatListRow[]): readonly ChatListRow[] {
+  return rows.some((row) => row.projectId) ? rows.filter((row) => !row.projectId) : rows;
 }
 
 /** How many listed chats each workspace holds, keyed as `chatWorkspaceKey` does. */

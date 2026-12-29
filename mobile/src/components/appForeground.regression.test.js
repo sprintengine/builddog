@@ -319,6 +319,8 @@ test("the chat list reads after a real spell away, or after a short one that let
   let changed = null;
   const chats = {
     chats: [],
+    projects: [],
+    projectPlaces: [],
     failures: [],
     stale: [],
     pollAfterChange: async () => {

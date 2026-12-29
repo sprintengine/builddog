@@ -92,6 +92,12 @@ export interface DesktopWorkspace {
    * projects both leave the row out. Absent from every other chat.
    */
   resident?: true;
+  /**
+   * The chat is the one chat of a project that the person made, by the
+   * project's id. The project's own row opens it, so the chat list leaves it
+   * out; everything else about it is an ordinary chat.
+   */
+  projectId?: string;
 }
 
 /**
@@ -304,6 +310,7 @@ export function readDesktopWorkspaces(rows: readonly unknown[]): DesktopWorkspac
         : {}),
       ...(settledAt !== null ? { settledAt } : {}),
       ...(entry.resident === true ? { resident: true as const } : {}),
+      ...(typeof entry.projectId === "string" && entry.projectId ? { projectId: entry.projectId } : {}),
     });
   }
   return oneHuePerProject(workspaces);

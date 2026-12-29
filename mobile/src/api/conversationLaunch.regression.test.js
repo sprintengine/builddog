@@ -21,6 +21,20 @@ const launched = {
   sessionId: "session-1",
 };
 
+test("a project's chat names its project and nothing else about where it runs", () => {
+  assert.deepEqual(
+    buildConversationCreateArgs({
+      workspaceId: "",
+      folder: "/Users/dev/acme",
+      projectId: "p1",
+      newChat: true,
+      worktree: true,
+      prompt: "Start the shop",
+    }),
+    { projectId: "p1", prompt: "Start the shop" },
+  );
+});
+
 test("the arguments carry only what was chosen, trimmed", () => {
   assert.deepEqual(buildConversationCreateArgs({ workspaceId: " workspace-1 " }), { workspaceId: "workspace-1" });
   assert.deepEqual(

@@ -36,8 +36,15 @@ export const CONVERSATION_CREATE_TIMEOUT_MS = 60_000;
 export const CONTAINER_CREATE_TIMEOUT_MS = 51 * 60_000;
 
 export interface CreateConversationInput {
-  /** The project to start in; ignored with `noProject` or `folder`. */
+  /** The project to start in; ignored with `noProject`, `folder` or `projectId`. */
   workspaceId: string;
+  /**
+   * Start the one chat of a project that the person made (`projects.list`), in
+   * place of `workspaceId`. The project says where it runs, so it takes no
+   * folder and no worktree. Refused as `conflict` where the project has its
+   * chat already.
+   */
+  projectId?: string;
   /** Start the chat under no project, in a folder of its own on the desktop, in place of `workspaceId`. */
   noProject?: boolean;
   /**
@@ -133,7 +140,9 @@ export type ConversationCreateArgs = StudioConversationCreate;
  */
 export function buildConversationCreateArgs(input: CreateConversationInput): ConversationCreateArgs {
   const folder = input.folder?.trim() ?? "";
-  const args: Record<string, unknown> = input.noProject
+  const args: Record<string, unknown> = input.projectId
+    ? { projectId: input.projectId }
+    : input.noProject
     ? { noProject: true }
     : folder
       ? { folder }
@@ -146,14 +155,14 @@ export function buildConversationCreateArgs(input: CreateConversationInput): Con
     args.permissionPreset = input.permissionPreset;
   }
   // A chat in a folder or under no project is new by what it is.
-  if (input.newChat && !input.noProject && !folder) args.newChat = true;
+  if (input.newChat && !input.noProject && !folder && !input.projectId) args.newChat = true;
   // A worktree is where a new chat is born; the desktop refuses one asked
   // for a chat joining a workspace, so it is never sent without `newChat`
   // or a folder. "No project" takes the workspace's place, and no worktree:
   // there is no checkout to cut one from.
-  if ((input.newChat || folder) && input.worktree && !input.noProject && !input.container) args.worktree = true;
+  if ((input.newChat || folder) && input.worktree && !input.noProject && !input.container && !input.projectId) args.worktree = true;
   // The desktop's own computer is the one place the phone offers.
-  if (input.container) args.container = { place: { kind: "local" } };
+  if (input.container && !input.projectId) args.container = { place: { kind: "local" } };
   const effort = input.effort?.trim();
   if (effort) args.effort = effort;
   if (input.fast) args.fast = true;

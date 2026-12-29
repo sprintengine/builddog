@@ -54,6 +54,8 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, hitTargetMin, radius, raisedControl, space, typography, type Theme, withAlpha } from "../../theme/tokens";
 import { projectHueColor } from "../../theme/projectHue";
 import { AppUpdateButton } from "../updates/AppUpdateButton";
+import { matchesProjectSearch, type PhoneProject } from "../projects/phoneProjects";
+import { ProjectsSection } from "../projects/ProjectsSection";
 import { AgentsButton } from "../residents/AgentsButton";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useChats } from "./ChatsContext";
@@ -78,6 +80,7 @@ import {
   groupChatsByConnection,
   groupChatsByProject,
   chatSections,
+  chatsOutsideProjects,
   matchesChatSearch,
   moveTargets,
   CHAT_LIST_SLOW_POLL_MS,
@@ -162,6 +165,9 @@ export function ConversationsScreen({
   noticeCount,
   onOpenPullRequest,
   onPairAgain,
+  onOpenProject,
+  onEditProject,
+  onNewProject,
 }: {
   onOpen: (target: ConversationTarget) => void;
   /** Step one of New; the button is drawn only where some desktop may start a chat. */
@@ -180,11 +186,18 @@ export function ConversationsScreen({
    * browser, as before). Asked per desktop.
    */
   onOpenPullRequest?: (deviceId: string) => ((url: string) => void) | null;
+  /** A project's one chat, or the page that starts it. */
+  onOpenProject: (project: PhoneProject) => void;
+  /** Change its name, look or repository. */
+  onEditProject: (project: PhoneProject) => void;
+  onNewProject: () => void;
   /** Pairing again, offered where a desktop no longer accepts this phone; absent, the words alone. */
   onPairAgain?: () => void;
 }) {
   const {
-    chats: rows,
+    chats,
+    projects,
+    projectPlaces,
     failures,
     stale,
     pollAfterChange,
@@ -209,6 +222,8 @@ export function ConversationsScreen({
     chatRowStyle,
     chatLineDetail,
   } = useChats();
+  // A project's chat is behind its project's row above the list.
+  const rows = useMemo(() => chatsOutsideProjects(chats), [chats]);
   const { sessions } = useSessionData();
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
@@ -566,6 +581,8 @@ export function ConversationsScreen({
     markUnreadOffered(row, { now, openedAt: openedAt[chatOpenedKey(row.deviceId, row.thread.agentId)] ?? null });
 
   const trimmed = deferredQuery.trim();
+  const shownProjects = trimmed ? projects.filter((project) => matchesProjectSearch(project, trimmed)) : projects;
+  const projectsShown = shownProjects.length > 0 || (!trimmed && projectPlaces.length > 0);
   const newButton = useStepsAside();
   return (
     <ScreenFrame
@@ -631,7 +648,7 @@ export function ConversationsScreen({
         ListEmptyComponent={
           streamingDesktops && !loaded ? (
             <ChatListSkeleton line={chatRowStyle === "line"} />
-          ) : said.searching && streamingDesktops ? null : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
+          ) : (said.searching && streamingDesktops) || (trimmed && shownProjects.length) ? null : streamingDesktops && !trimmed && !stale.length && failures.length >= streamingDesktops ? (
             // Nothing to list because no desktop answered: said here, in the
             // empty list, never above chats.
             <CantReach names={failures} onRetry={pull} retrying={pulled} />
@@ -657,22 +674,39 @@ export function ConversationsScreen({
           // Only a desktop that no longer accepts this phone is named, beside
           // the way back in: its chats stay below as they were last listed.
           // One that is only offline is left out of the list without a word.
-          stale.length ? (
-            <View style={styles.staleBlock}>
-              {stale.map((entry) => (
-                <Text accessibilityRole="alert" key={entry.deviceId} style={styles.stale}>
-                  {chatListStaleWords(entry, now)}
-                </Text>
-              ))}
-              {onPairAgain ? (
-                <PrimaryButton
-                  label={appCopy.phone.conversations.chatListStale.pairAgain}
-                  onPress={onPairAgain}
-                  variant="secondary"
-                />
-              ) : null}
-            </View>
-          ) : null
+          <>
+            {stale.length ? (
+              <View style={styles.staleBlock}>
+                {stale.map((entry) => (
+                  <Text accessibilityRole="alert" key={entry.deviceId} style={styles.stale}>
+                    {chatListStaleWords(entry, now)}
+                  </Text>
+                ))}
+                {onPairAgain ? (
+                  <PrimaryButton
+                    label={appCopy.phone.conversations.chatListStale.pairAgain}
+                    onPress={onPairAgain}
+                    variant="secondary"
+                  />
+                ) : null}
+              </View>
+            ) : null}
+            {projectsShown ? (
+              <ProjectsSection
+                nameMachines={streamingDesktops > 1 || projectPlaces.length > 1}
+                onEdit={onEditProject}
+                onNew={!trimmed && projectPlaces.length ? onNewProject : undefined}
+                onOpen={onOpenProject}
+                projects={shownProjects}
+              />
+            ) : null}
+            {/* Names the list where nothing else would tell it from the projects. */}
+            {projectsShown && sections[0] && sections[0].title === null ? (
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                {appCopy.projects.chats}
+              </Text>
+            ) : null}
+          </>
         }
         // Below what is found already, so nothing moves while the rest is looked for.
         ListFooterComponent={

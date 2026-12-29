@@ -37,6 +37,8 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
+import { projectOfChat } from "../projects/phoneProjects";
+import { ProjectTile } from "../projects/ProjectTile";
 import { ResidentInChat } from "../residents/ResidentInChat";
 import { ResidentFigure } from "../residents/ResidentFigure";
 import { onBubble } from "../residents/residentLines";
@@ -393,6 +395,7 @@ export function ConversationScreen({
     openedAt,
     recentWorkspaces,
     settleChat,
+    projects,
   } = useChats();
   // A chat in one of the desktop's chat containers, or on one of its WSL
   // distributions or SSH machines, is reached through the desktop, on a
@@ -1323,10 +1326,13 @@ export function ConversationScreen({
   // the transcript, or its skeleton, is on screen meanwhile. Only a link that
   // is down or refused is said, in the warning's ink.
   const status = CONNECTION_WORDS[chat.state];
+  const inProject = projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
   // A subagent shares its parent's workspace, whose name is the parent's: it
   // goes by its own.
   const chatTitle = resident
     ? resident.name
+    : inProject
+    ? inProject.name
     : parent
     ? chat.listedTitle || thread.title || appCopy.phone.conversations.conversationScreen.subagent
     : chat.listedTitle || listedThread.agentTitle || listedThread.chatTitle || workspaceTitle || thread.title || appCopy.phone.conversations.conversationScreen.conversation;
@@ -2087,6 +2093,7 @@ export function ConversationScreen({
               style={({ pressed }) => [styles.titlePill, pressed ? styles.titlePillPressed : null]}
             >
               {resident ? <ResidentFigure clip="waiting-for-input" look={resident.look} size={28} still /> : null}
+              {inProject ? <ProjectTile glyph={inProject.glyph} hue={inProject.hue} size={24} /> : null}
               <Text numberOfLines={1} style={styles.titlePillText}>
                 {chatTitle}
               </Text>
@@ -2786,7 +2793,9 @@ export function ConversationScreen({
                     placeholder:
                       dictation.placeholder ??
                       (!declines
-                        ? appCopy.phone.conversations.conversationScreen.reply
+                        ? inProject
+                          ? appCopy.projects.message(inProject.name)
+                          : appCopy.phone.conversations.conversationScreen.reply
                         : skipsQuestion
                           ? appCopy.phone.conversations.conversationScreen.sendingSkipsTheQuestion
                         : pending?.entry.requestKind === "plan"

@@ -782,7 +782,7 @@ function listWatch(input = {}) {
 test("the desktop says when its chat list changed, while the phone listens, and not after", async () => {
   const { desktop, heard, stop } = listWatch();
   await until(() => desktop.subscriptions.size > 0, "the subscription");
-  assert.deepEqual([...desktop.subscriptions.values()], ["conversations.changed"]);
+  assert.deepEqual([...desktop.subscriptions.values()], ["conversations.changed", "projects.changed"]);
   desktop.push("conversations.changed", { what: "conversations" });
   await until(() => heard.count === 1, "the push");
   // A change to the workspace list alone is not a reason to read the chats.
@@ -794,6 +794,19 @@ test("the desktop says when its chat list changed, while the phone listens, and 
   desktop.push("conversations.changed", { what: "conversations" });
   await sleep(20);
   assert.equal(heard.count, 1, "not after it is let go of");
+  closeDesktopStudios();
+});
+
+test("a project made or changed elsewhere is a reason to read the list, and what the desktop says first is not", async () => {
+  const { desktop, heard, stop } = listWatch();
+  await until(() => [...desktop.subscriptions.values()].includes("projects.changed"), "the subscription");
+  desktop.push("projects.changed", { projects: [] });
+  await sleep(20);
+  assert.equal(heard.count, 0, "the list has just read those");
+  desktop.push("projects.changed", { projects: [] });
+  await until(() => heard.count === 1, "the push");
+  stop();
+  await until(() => desktop.subscriptions.size === 0, "the unsubscribe");
   closeDesktopStudios();
 });
 
@@ -832,7 +845,7 @@ test("a desktop that could not be reached when the list opened is subscribed onc
   reachable = true;
   await createDesktopConversationsApi(target, options).list();
   await until(() => desktop.subscriptions.size > 0, "the subscription");
-  assert.deepEqual([...desktop.subscriptions.values()], ["conversations.changed"]);
+  assert.deepEqual([...desktop.subscriptions.values()], ["conversations.changed", "projects.changed"]);
   desktop.push("conversations.changed", { what: "conversations" });
   await until(() => heard.count >= 1, "the push");
   stop();

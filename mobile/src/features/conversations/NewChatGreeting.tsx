@@ -3,8 +3,9 @@ import { Keyboard, Pressable, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { fontWeight, space, type Theme } from "../../theme/tokens";
+import { fontWeight, space, typography, type Theme } from "../../theme/tokens";
 import { DogGlyph } from "../dog/DogGlyph";
+import { ProjectTile } from "../projects/ProjectTile";
 import { copy } from "../../../../src/shared/copy";
 
 const HOUND_SIZE = 72;
@@ -12,13 +13,16 @@ const LINE_HEIGHT = 38;
 /** The back button's row, which the greeting keeps clear of. */
 const BAR = 48;
 
+/** The project that a chat is about to start in: its tile and a line about it, in the hound's place. */
+export type GreetingProject = { name: string; glyph: string; hue: number };
+
 /**
  * What New chat says over its box, centred in the room above it as on the
  * desktop: the brand's hound and one line. When the keyboard leaves little
  * room the hound goes first and then the line. Tapping here puts the keyboard
  * away.
  */
-export function NewChatGreeting() {
+export function NewChatGreeting({ project }: { project?: GreetingProject }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -34,12 +38,17 @@ export function NewChatGreeting() {
       onPress={Keyboard.dismiss}
       style={[styles.room, { paddingTop: top }]}
     >
-      {hound ? <DogGlyph color={colors.textPrimary} size={HOUND_SIZE} /> : null}
+      {!hound ? null : project ? (
+        <ProjectTile glyph={project.glyph} hue={project.hue} size={HOUND_SIZE} />
+      ) : (
+        <DogGlyph color={colors.textPrimary} size={HOUND_SIZE} />
+      )}
       {line ? (
         <Text accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={styles.line}>
           {copy.workspace.agentComposer.newAgentPanel.whatShouldWeBuild}
         </Text>
       ) : null}
+      {hound && project ? <Text style={styles.about}>{copy.projects.sayWhat(project.name)}</Text> : null}
     </Pressable>
   );
 }
@@ -63,4 +72,5 @@ const createStyles = ({ colors }: Theme) =>
       letterSpacing: -0.9,
       textAlign: "center",
     },
+    about: { ...typography.body, color: colors.textPrimary, textAlign: "center" },
   });

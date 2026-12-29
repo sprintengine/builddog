@@ -67,6 +67,20 @@ function studioWelcomes() {
   };
 }
 
+const madeProject = (name, more = {}) => ({
+  id: name,
+  slug: name,
+  name,
+  glyph: "cube",
+  hue: 45,
+  repositories: [],
+  createdAt: 1,
+  updatedAt: 1,
+  sortOrder: 0,
+  work: { state: "working", working: 1 },
+  ...more,
+});
+
 function harness({ chatsPerDesktop = 3, threads = null, welcomes = null } = {}) {
   // `welcomes`, when given, is what `studioWelcomes` made: each server's offers are then read from its own welcome.
   // `threads`, when given, is what every desktop lists, read afresh each time.
@@ -74,7 +88,8 @@ function harness({ chatsPerDesktop = 3, threads = null, welcomes = null } = {}) 
   // `containers`, by desktop, is what its container list answers, or an error it throws.
   // `held`, by desktop, is a promise its list waits for before it answers.
   // `listed`, by desktop or by `<desktop>+<machine>`, is what that list answers in place of `threads`.
-  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {}, held: {}, projectKey: "p" };
+  // `projects`, by desktop, is what its server keeps, or an error that its list throws.
+  const desk = { workspaceIds: ["w"], threads, fail: {}, containers: {}, listed: {}, held: {}, projectKey: "p", projects: {} };
   // The shared list of places, as the session data provider holds it, and the
   // calls made to each machine's own rest.
   const sessionDataContext = { name: "SessionDataContext" };
@@ -219,11 +234,35 @@ function harness({ chatsPerDesktop = 3, threads = null, welcomes = null } = {}) 
             return real.phoneChatOffers({
               capabilities: ["conversations", "conversation-sessions", ...(session?.studioCapabilities ?? [])],
               conversation: { protocolVersion: 1, minProtocolVersion: 1, capabilities: [] },
-              grant: { clientId: "c", name: "phone", owner: false, scopes: ["conversation:read", "conversation:operate"], ceiling: "bypass" },
+              grant: { clientId: "c", name: "phone", owner: false, scopes: ["conversation:read", "conversation:operate", ...(session?.studioScopes ?? [])], ceiling: "bypass" },
             });
           };
           return { ...real, chatOffersNow: offersOf, useChatOffersOf: () => offersOf };
         }
+        if (name.endsWith("/api/projects"))
+          return {
+            createProjectsApi: ({ baseUrl, machine }) => {
+              const at = `${new URL(baseUrl).hostname.split(".")[0]}${machine ? `+${machine}` : ""}`;
+              return {
+                list: async () => {
+                  await tick();
+                  const kept = desk.projects[at] ?? [];
+                  if (kept instanceof Error) throw kept;
+                  return kept.map((project) => ({ ...project }));
+                },
+                create: async (choices) => {
+                  const project = madeProject(choices.name, { ...choices, sortOrder: -1 });
+                  desk.projects[at] = [project, ...(desk.projects[at] ?? [])];
+                  return { ok: true, data: project };
+                },
+                delete: async (id) => {
+                  if (desk.refusesDelete) return { ok: false, message: desk.refusesDelete };
+                  desk.projects[at] = desk.projects[at].filter((project) => project.id !== id);
+                  return { ok: true, data: {} };
+                },
+              };
+            },
+          };
         if (name.endsWith("/tailnetWorkspaces")) return { createTailnetWorkspacesApi: () => workspacesApi };
         if (name.endsWith("/SessionDataProvider")) return { SessionDataContext: sessionDataContext };
         // A machine's rest is kept on the machine: its calls are recorded here.
@@ -1122,4 +1161,70 @@ test("unpairing the last desktop takes its chats out of the saved list", async (
   await settle(h);
   assert.equal(h.value().chats.length, 0);
   assert.equal(savedChats.saves.at(-1)().length, 0);
+});
+
+const keeper = (deviceId) => ({ ...desktop(deviceId), studioCapabilities: ["projects", "conversation-create"], studioScopes: ["conversation:create", "workspaces:read", "workspaces:operate"] });
+const projectsOf = (h) => h.value().projects.map((project) => `${project.machineName}/${project.name}${project.lastKnown ? " (old)" : ""}`);
+
+test("every desktop's projects are one list, in the person's order, and one that keeps none is not asked", async () => {
+  const h = harness();
+  h.desk.projects = { one: [madeProject("shop", { sortOrder: 2 })], two: [madeProject("atlas", { sortOrder: 1 })], old: new Error("never asked") };
+  h.render({ sessions: [keeper("one"), keeper("two"), desktop("old")], activeDeviceId: "one" });
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop two/atlas", "Desktop one/shop"]);
+});
+
+test("a desktop's projects go with its chats, and a read of them alone that fails keeps them", async () => {
+  const h = harness();
+  h.desk.projects = { one: [madeProject("shop")], two: [madeProject("atlas", { sortOrder: 1 })] };
+  h.render({ sessions: [keeper("one"), keeper("two")], activeDeviceId: "one" });
+  await settle(h);
+  h.desk.projects.one = new Error("busy");
+  void h.value().refresh();
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop one/shop", "Desktop two/atlas"], "its chats were listed, so its projects stay");
+  h.render({ sessions: [{ ...keeper("one"), status: "revoked" }, keeper("two")] });
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop one/shop (old)", "Desktop two/atlas"], "one that refused this phone claims no live work");
+  h.render({ sessions: [keeper("two")] });
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop two/atlas"], "one that was unpaired takes its projects with it");
+});
+
+test("a launch draws the projects the last one left until their desktop answers", async () => {
+  let answer;
+  const saved = { ...madeProject("shop"), deviceId: "one", machineName: "Desktop one", machineMark: null, lastKnown: true };
+  const savedProjects = savedList([saved, { ...saved, id: "gone", deviceId: "unpaired" }]);
+  const h = harness();
+  h.desk.held.one = new Promise((resolve) => (answer = resolve));
+  h.desk.projects.one = [madeProject("atlas")];
+  h.render({ savedProjects, sessions: [keeper("one")], activeDeviceId: "one" });
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop one/shop (old)"]);
+  answer();
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop one/atlas"]);
+  assert.deepEqual([...savedProjects.saves.at(-1)()], [...h.value().projects]);
+});
+
+test("a project made or deleted here shows at once, and a refusal changes nothing", async () => {
+  const h = harness();
+  h.desk.projects.one = [madeProject("shop")];
+  h.render({ sessions: [keeper("one")], activeDeviceId: "one" });
+  await settle(h);
+  const made = await h.value().createProject("one", { name: "atlas", glyph: "book", hue: 205, repositories: [] });
+  h.render();
+  assert.equal(made.data.deviceId, "one", "it can be opened where it was made");
+  assert.deepEqual(projectsOf(h), ["Desktop one/atlas", "Desktop one/shop"]);
+  h.desk.refusesDelete = "Its chat is still starting.";
+  const refused = await h.value().deleteProject(h.value().projects[1]);
+  h.render();
+  assert.equal(refused.message, "Its chat is still starting.");
+  assert.equal(h.value().projects.length, 2);
+  h.desk.refusesDelete = "";
+  await h.value().deleteProject(h.value().projects[1]);
+  h.render();
+  assert.deepEqual(projectsOf(h), ["Desktop one/atlas"]);
+  await settle(h);
+  assert.deepEqual(projectsOf(h), ["Desktop one/atlas"], "and the read after it says the same");
 });

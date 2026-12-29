@@ -38,6 +38,26 @@ function Shape({ shape }: { shape: SkillGlyphShape }) {
   }
 }
 
+/** A glyph's drawing alone, in one ink. A project's tile draws the same glyphs. */
+export function SkillGlyphDrawing({ shapes, ink, size }: { shapes: readonly SkillGlyphShape[]; ink: string; size: number }) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox={SKILL_GLYPH_VIEWBOX}
+      fill="none"
+      stroke={ink}
+      strokeWidth={SKILL_GLYPH_STROKE}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {shapes.map((shape, index) => (
+        <Shape key={index} shape={shape} />
+      ))}
+    </Svg>
+  );
+}
+
 export function SkillMark({
   name,
   size = 24,
@@ -115,20 +135,7 @@ function SkillGlyphMark({ name, size }: { name: string; size: number }) {
         justifyContent: "center",
       }}
     >
-      <Svg
-        width={drawn}
-        height={drawn}
-        viewBox={SKILL_GLYPH_VIEWBOX}
-        fill="none"
-        stroke={ink}
-        strokeWidth={SKILL_GLYPH_STROKE}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {pick.glyph.shapes.map((shape, index) => (
-          <Shape key={index} shape={shape} />
-        ))}
-      </Svg>
+      <SkillGlyphDrawing ink={ink} shapes={pick.glyph.shapes} size={drawn} />
     </View>
   );
 }

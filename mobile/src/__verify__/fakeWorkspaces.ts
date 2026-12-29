@@ -156,7 +156,7 @@ export const fakeWorkspacesApi: WorkspacesApi = {
         { workspaceId: "ws-plan", name: "Pairing", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
         { workspaceId: "ws-rich", name: "Diagrams", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
         { workspaceId: "ws-rich-live", name: "Diagrams", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
-        { workspaceId: "ws-mockup", name: "Checkout", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
+        { workspaceId: "ws-mockup", name: "Storefront", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262, projectId: "project-storefront" },
         { workspaceId: "ws-settled", name: "Icons", folderPath: "/Users/dev/code/mobile", projectKey: "repo:github.com/acme/mobile", projectHue: 152 },
         {
           workspaceId: "ws-pool",

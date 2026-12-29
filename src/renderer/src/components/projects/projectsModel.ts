@@ -6,6 +6,7 @@ import { formatEnvironmentRoute } from '../../../../../packages/studio-protocol/
 import { copy } from '../../../../shared/copy'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import type { MachineRef } from '../../../../shared/machine-identity'
+import { projectWorkWords } from '../../../../shared/project-state'
 import type { Workspace } from '../../../../shared/workspace'
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -93,28 +94,9 @@ export function targetOfProject(project: Pick<WindowProject, 'route' | 'machineN
   return { route, name: route === WINDOW_STUDIO_ROUTE ? copy.projects.thisComputer : machineName }
 }
 
-/**
- * What a project says it is doing, in words. Its server works this out from the
- * project's chat and that chat's agents, by the rule that draws a chat's own
- * row, so the two can't disagree. An old reading says nothing of work: the
- * row's machine mark says that the machine is away.
- */
+/** What a project's row says. When its machine is away, the row's machine mark says so. */
 export function projectStateWords(project: Pick<WindowProject, 'work' | 'lastKnown'>): string {
-  const words = copy.projects.state
-  switch (project.work.state) {
-    case 'question':
-      return words.question
-    case 'approval':
-      return words.approval
-    case 'working':
-      return project.lastKnown ? words.wasWorking : words.working(project.work.working)
-    case 'failed':
-      return words.failed
-    case 'done':
-      return words.done
-    case 'new':
-      return words.nothingYet
-  }
+  return projectWorkWords(project.work, project.lastKnown !== null)
 }
 
 /** Whether a project waits on the person: the state its row, and its chat's, says loudest. */
