@@ -264,6 +264,7 @@ import {
 import { openUrlInPane } from '../workspace/pane/browser/openInPane'
 import { useChatQuotes } from './agentChat/useChatQuotes'
 import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
+import { VisualCommentsProvider } from './agentChat/visualCommentStore'
 import {
   forwardPasteToComposer,
   isEditableElement,
@@ -3907,6 +3908,9 @@ function ConversationChatBodyAt({
   // blockquote: an older release would hand its agent the address, and the
   // message would come back as words (docs/compatibility.md).
   const citeIntoComposer = transport.capabilities.quotes ? chatQuotes.cite : undefined
+  // A comment on a mock-up, diagram or picture, made in the viewer it opens in,
+  // travels as a quote does, so a chat offers the two together.
+  const visualComments = transport.capabilities.quotes ? chatQuotes.visualComments : null
   // A passage of a web page in the browser pane (composerHandoff.ts): a chip
   // with its comment editor where the chat's machine reads a page quote's
   // token, and elsewhere the same words as a blockquote that names the page,
@@ -6173,11 +6177,13 @@ function ConversationChatBodyAt({
                         <SubagentStopProvider value={stopSubagent}>
                           <PluginOfferChatProvider value={pluginOfferChat}>
                             <ChatQuoteActionsProvider value={quoteActions}>
-                              {residentThread ? (
-                                <ResidentThreadRow key={item.id} row={item} chrome={chrome} />
-                              ) : (
-                                <TimelineRow key={item.id} row={item} chrome={chrome} />
-                              )}
+                              <VisualCommentsProvider value={visualComments}>
+                                {residentThread ? (
+                                  <ResidentThreadRow key={item.id} row={item} chrome={chrome} />
+                                ) : (
+                                  <TimelineRow key={item.id} row={item} chrome={chrome} />
+                                )}
+                              </VisualCommentsProvider>
                             </ChatQuoteActionsProvider>
                           </PluginOfferChatProvider>
                         </SubagentStopProvider>

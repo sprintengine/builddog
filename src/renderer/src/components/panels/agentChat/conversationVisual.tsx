@@ -93,18 +93,20 @@ export function useVisualDrawing(
   if (sealed) {
     if ('error' in sealed) return { note: copy.panels.agentChat.conversationVisual.shownAsSource(sealed.error) }
     return drawnVisual(
-      <SealedVisualFrame url={sealed.url} title={sealed.title} appearance={appearance} />,
+      <SealedVisualFrame html={sealed.html} title={sealed.title} appearance={appearance} />,
       <OpenVisualButton
         title={sealed.title}
-        heightKey={sealed.url}
+        source={code}
+        heightKey={sealed.html}
         measureWidth={measureWidth}
-        frame={(onHeight) => (
+        frame={(onHeight, pickerRef) => (
           <SealedVisualFrame
-            url={sealed.url}
+            html={sealed.html}
             title={sealed.title}
             appearance={appearance}
             maxHeight={VISUAL_VIEWER_MAX_HEIGHT}
             onHeight={onHeight}
+            pickerRef={pickerRef}
           />
         )}
       />,
@@ -130,14 +132,16 @@ export function useVisualDrawing(
     <VisualFrame srcDoc={result.html} title={result.title} />,
     <OpenVisualButton
       title={result.title}
+      source={code}
       heightKey={result.html}
       measureWidth={measureWidth}
-      frame={(onHeight) => (
+      frame={(onHeight, pickerRef) => (
         <VisualFrame
           srcDoc={result.html}
           title={result.title}
           maxHeight={VISUAL_VIEWER_MAX_HEIGHT}
           onHeight={onHeight}
+          pickerRef={pickerRef}
         />
       )}
     />,

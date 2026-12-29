@@ -8,6 +8,7 @@ import type { StudioGateway } from '../core/studio-gateway'
 import { provideServerChat } from '../desktop/server-chat'
 import { extensionFrameDocuments } from '../extensions/frames/frame-cache'
 import { createExtensionFrameRoute } from '../extensions/frames/frame-route'
+import { visualHostRoute } from './visual-host-route'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import type { StudioAuthenticator } from '../rpc/studio-rpc-types'
 import type { WebDevicesStatus } from '../../shared/web-client'
@@ -275,6 +276,7 @@ export async function startWebFrontDoor(input: {
       createMcpHttpRoutes({ mintKey, create: (name) => gateway.createMcpHttpClient(name) }),
       // An extension's frame document, built for this tab over the Studio protocol (`extension.frame`).
       createExtensionFrameRoute(extensionFrameDocuments),
+      visualHostRoute,
     ],
     log: input.log,
   })

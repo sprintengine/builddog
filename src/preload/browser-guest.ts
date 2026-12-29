@@ -14,6 +14,7 @@ import {
   type BrowserPickTheme,
   type BrowserPickedElement,
 } from '../shared/browser'
+import { attributesOf, selectorFor, visibleTextOf } from '../shared/element-describe'
 import { readReactContext } from './browser-guest-react'
 
 // The browser guest's preload (browser-pane epic): the element picker, and
@@ -41,63 +42,9 @@ const STYLE_KEYS = [
   'opacity',
 ] as const
 
-// The attributes that say which element was picked, for the agent that goes
-// looking for it in the code. Not `value` or `style`: a field's value can be
-// what the person typed, and inline styles are noise next to the classes.
-const ATTRIBUTE_KEYS = [
-  'id',
-  'class',
-  'name',
-  'type',
-  'role',
-  'aria-label',
-  'title',
-  'alt',
-  'placeholder',
-  'href',
-  'src',
-  'for',
-  'data-testid',
-  'data-test-id',
-  'data-test',
-  'data-cy',
-  'data-qa',
-] as const
-
 let overlay: { host: HTMLElement; box: HTMLElement; chip: HTMLElement } | null = null
 let target: Element | null = null
 let theme: BrowserPickTheme | null = null
-
-function cssEscape(value: string): string {
-  return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : value.replace(/[^a-zA-Z0-9_-]/g, '\\$&')
-}
-
-// A stable selector: an id, a test id, a name, else a short nth-of-type path.
-function selectorFor(element: Element): string {
-  if (element.id) return `#${cssEscape(element.id)}`
-  const testId = element.getAttribute('data-testid')
-  if (testId) return `[data-testid="${testId.replace(/"/g, '\\"')}"]`
-  const name = element.getAttribute('name')
-  if (name && element.tagName !== 'META') return `${element.tagName.toLowerCase()}[name="${name.replace(/"/g, '\\"')}"]`
-  const parts: string[] = []
-  let node: Element | null = element
-  while (node && node !== document.documentElement && parts.length < 8) {
-    const tag = node.tagName.toLowerCase()
-    const parent: Element | null = node.parentElement
-    if (!parent) {
-      parts.unshift(tag)
-      break
-    }
-    const siblings = Array.from(parent.children).filter((child) => child.tagName === node!.tagName)
-    parts.unshift(siblings.length > 1 ? `${tag}:nth-of-type(${siblings.indexOf(node) + 1})` : tag)
-    if (parent.id) {
-      parts.unshift(`#${cssEscape(parent.id)}`)
-      break
-    }
-    node = parent
-  }
-  return parts.join(' > ')
-}
 
 // What a pick reports, but for its React context: read synchronously, while
 // the element is still where the person clicked it.
@@ -115,25 +62,13 @@ function describe(element: Element): Omit<BrowserPickedElement, 'components' | '
     selector: selectorFor(element),
     tagName: element.tagName.toLowerCase(),
     // The words the element shows, not the text of whatever it hides.
-    text: ((element instanceof HTMLElement ? element.innerText : null) ?? element.textContent ?? '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 200),
+    text: visibleTextOf(element),
     outerHtml: element.outerHTML.slice(0, BROWSER_MAX_OUTER_HTML),
     rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
     viewport: { width: window.innerWidth, height: window.innerHeight },
     styles,
     attributes: attributesOf(element),
   }
-}
-
-function attributesOf(element: Element): Record<string, string> {
-  const attributes: Record<string, string> = {}
-  for (const key of ATTRIBUTE_KEYS) {
-    const value = element.getAttribute(key)
-    if (value) attributes[key] = value.replace(/\s+/g, ' ').trim().slice(0, 200)
-  }
-  return attributes
 }
 
 const runInPageWorld = (code: string): Promise<unknown> => webFrame.executeJavaScript(code)

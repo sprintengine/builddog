@@ -16,12 +16,14 @@
 // - Elements that only exist to load, frame, refresh or re-base a document
 //   are taken out before it is built, so none is relied on the policy alone.
 //
-// The app and the frame speak only by postMessage, and only of three things:
-// the content's height, the window's theme, and a link the person clicked
+// The app and the frame speak only by postMessage, and only of four things:
+// the content's height, the window's theme, a link the person clicked, and
+// which element is at a point the person is commenting on
 // (`sealedVisualMessages.ts`). A small reporter is put first in the document
 // to send the height and take the theme, since without a shared origin the
 // app cannot read the frame's document to measure it.
 
+import { ELEMENT_ATTRIBUTES } from './element-describe'
 import { SEALED_VISUAL_CHANNEL, SEALED_VISUAL_URL_PREFIX } from './sealed-visual'
 import { baseStylesheet, MAX_VISUAL_SOURCE, VISUAL_EMPTY, VISUAL_TOO_LARGE, type VisualTheme } from './visual-document'
 
@@ -54,7 +56,9 @@ const REMOVED_ELEMENTS = 'meta, base, link, iframe, frame, frameset, object, emb
 // them back, so this narrows the gap rather than closing it). Sends the body's height whenever it
 // changes, takes the window's theme as CSS variables on the root, and turns a
 // click on a link into a request the app decides on: the frame never follows
-// a link itself. The app checks every message it receives, so nothing here
+// a link itself. While the person comments on the visual the app covers it and
+// asks what is at a point (`pick-at`); the answer says the element as
+// `element-describe.ts` does, which the frame cannot import. The app checks every message it receives, so nothing here
 // has to be trusted, and the visual's own script could send the same.
 const REPORTER = `(function () {
   var host = window.parent, channel = ${JSON.stringify(SEALED_VISUAL_CHANNEL)}, last = -1;
@@ -68,9 +72,51 @@ const REPORTER = `(function () {
     var height = Math.ceil(body.getBoundingClientRect().height);
     if (height !== last) { last = height; send({ type: 'height', height: height }); }
   }
+  function selectorOf(element) {
+    var quoted = function (value) { return value.replace(/"/g, '\\\\"'); };
+    if (element.id) return '#' + CSS.escape(element.id);
+    var testId = element.getAttribute('data-testid'), name = element.getAttribute('name');
+    if (testId) return '[data-testid="' + quoted(testId) + '"]';
+    if (name) return element.tagName.toLowerCase() + '[name="' + quoted(name) + '"]';
+    var parts = [], node = element;
+    while (node && node !== document.documentElement && parts.length < 8) {
+      var tag = node.tagName.toLowerCase(), parent = node.parentElement;
+      if (!parent) { parts.unshift(tag); break; }
+      var alike = Array.prototype.filter.call(parent.children, function (child) { return child.tagName === node.tagName; });
+      parts.unshift(alike.length > 1 ? tag + ':nth-of-type(' + (alike.indexOf(node) + 1) + ')' : tag);
+      if (parent.id) { parts.unshift('#' + CSS.escape(parent.id)); break; }
+      node = parent;
+    }
+    return parts.join(' > ');
+  }
+  function elementAt(x, y) {
+    var element = document.elementFromPoint(x, y);
+    if (!element || element === document.documentElement || element === document.body) return null;
+    var box = element.getBoundingClientRect(), attributes = {};
+    ${JSON.stringify(ELEMENT_ATTRIBUTES)}.forEach(function (key) {
+      var value = element.getAttribute(key);
+      if (value) attributes[key] = value.replace(/\\s+/g, ' ').trim().slice(0, 200);
+    });
+    var shown = typeof element.innerText === 'string' ? element.innerText : element.textContent;
+    return {
+      selector: selectorOf(element),
+      tagName: element.tagName.toLowerCase(),
+      text: (shown || '').replace(/\\s+/g, ' ').trim().slice(0, 200),
+      attributes: attributes,
+      outerHtml: element.outerHTML.slice(0, 2000),
+      rect: { x: box.left, y: box.top, width: box.width, height: box.height }
+    };
+  }
   window.addEventListener('message', function (event) {
     var data = event.data;
-    if (event.source !== host || !data || data.channel !== channel || data.type !== 'theme') return;
+    if (event.source !== host || !data || data.channel !== channel) return;
+    if (data.type === 'pick-at') {
+      var found = null;
+      try { found = elementAt(data.x, data.y); } catch (error) {}
+      send({ type: 'picked', id: data.id, element: found });
+      return;
+    }
+    if (data.type !== 'theme') return;
     var root = document.documentElement.style, variables = data.variables || {};
     for (var name in variables) {
       if (/^--[a-z0-9-]+$/.test(name) && typeof variables[name] === 'string') root.setProperty(name, variables[name]);

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { SEALED_VISUAL_CHANNEL, SEALED_VISUAL_URL_PREFIX } from '../../../../shared/sealed-visual'
+import { SEALED_VISUAL_CHANNEL } from '../../../../shared/sealed-visual'
+import { DESKTOP_VISUAL_HOST_URL } from '../../../../shared/sealed-visual-host'
+import { VISUAL_PICK_TIMEOUT_MS } from '../../../../shared/visual-pick'
+import type { VisualPicker } from '../../lib/visual/visualPicker'
 import { forgetVisualHeights } from '../../lib/visual/visualHeights'
 import { SEALED_VISUAL_SANDBOX, SealedVisualFrame } from './SealedVisualFrame'
 import { VISUAL_FRAME_MAX_HEIGHT } from './VisualFrame'
@@ -52,12 +55,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const url = `${SEALED_VISUAL_URL_PREFIX}${encodeURIComponent('<p>hi</p>')}`
+const html = '<p>hi</p>'
 const frame = () => container.querySelector('iframe')
 const box = () => container.querySelector<HTMLElement>('[data-sealed-visual]')!
 
 function render(onOpenLink = vi.fn()) {
-  act(() => root.render(<SealedVisualFrame url={url} title="Open bugs" appearance="light" onOpenLink={onOpenLink} />))
+  act(() => root.render(<SealedVisualFrame html={html} title="Open bugs" appearance="light" onOpenLink={onOpenLink} />))
   return onOpenLink
 }
 
@@ -75,7 +78,8 @@ test('the frame runs scripts with no origin of its own, and nothing else', () =>
   expect(drawn.getAttribute('sandbox')).toBe('allow-scripts')
   for (const token of ['allow-same-origin', 'allow-popups', 'allow-top-navigation', 'allow-modals', 'allow-forms'])
     expect(drawn.getAttribute('sandbox')).not.toContain(token)
-  expect(drawn.getAttribute('src')).toBe(url)
+  // A page of its own, never the app's: the shell serves a desktop window's.
+  expect(drawn.getAttribute('src')).toBe(DESKTOP_VISUAL_HOST_URL)
   expect(drawn.hasAttribute('srcdoc')).toBe(false)
   expect(drawn.getAttribute('title')).toBe('Open bugs')
 })
@@ -141,11 +145,53 @@ test('the theme is posted to the frame, and a frame taken down hears nothing', (
   scroll(true)
   const target = frame()!.contentWindow!
   const posted = vi.spyOn(target, 'postMessage')
-  act(() => root.render(<SealedVisualFrame url={url} title="Open bugs" appearance="dark" />))
+  act(() => root.render(<SealedVisualFrame html={html} title="Open bugs" appearance="dark" />))
   expect(posted).toHaveBeenCalledWith(expect.objectContaining({ channel: SEALED_VISUAL_CHANNEL, type: 'theme' }), '*')
   const listeners = vi.spyOn(window, 'removeEventListener')
   scroll(false)
   expect(listeners).toHaveBeenCalledWith('message', expect.any(Function))
+})
+
+test('the visual is handed to its page once the page has loaded, before the theme', () => {
+  render()
+  scroll(true)
+  const posted = vi.spyOn(frame()!.contentWindow!, 'postMessage')
+  act(() => void frame()!.dispatchEvent(new Event('load')))
+  expect(posted.mock.calls.map(([message]) => (message as { type: string }).type)).toEqual(['draw', 'theme'])
+  expect(posted.mock.calls[0]?.[0]).toEqual({ channel: SEALED_VISUAL_CHANNEL, type: 'draw', html, title: 'Open bugs' })
+})
+
+test('what is at a point is asked of the frame, and an answer to another question is not taken', async () => {
+  const pickerRef = createRef<VisualPicker>()
+  act(() => root.render(<SealedVisualFrame html={html} title="Bugs" appearance="light" pickerRef={pickerRef} />))
+  scroll(true)
+  const posted = vi.spyOn(frame()!.contentWindow!, 'postMessage')
+  const answer = pickerRef.current!(12, 30)
+  const { id } = posted.mock.calls[0]![0] as { id: number }
+  expect(posted).toHaveBeenCalledWith({ channel: SEALED_VISUAL_CHANNEL, type: 'pick-at', id, x: 12, y: 30 }, '*')
+  const element = {
+    selector: '#go',
+    tagName: 'button',
+    text: 'Go',
+    attributes: {},
+    outerHtml: '<button>',
+    rect: { x: 0, y: 0, width: 5, height: 5 },
+  }
+  post({ channel: SEALED_VISUAL_CHANNEL, type: 'picked', id: id + 7, element: { ...element, text: 'Other' } })
+  post({ channel: SEALED_VISUAL_CHANNEL, type: 'picked', id, element }, window)
+  post({ channel: SEALED_VISUAL_CHANNEL, type: 'picked', id, element })
+  expect(await answer).toEqual(element)
+})
+
+test('a frame that never answers counts as nothing found', async () => {
+  vi.useFakeTimers()
+  const pickerRef = createRef<VisualPicker>()
+  act(() => root.render(<SealedVisualFrame html={html} title="Bugs" appearance="light" pickerRef={pickerRef} />))
+  scroll(true)
+  const answer = pickerRef.current!(1, 1)
+  vi.advanceTimersByTime(VISUAL_PICK_TIMEOUT_MS)
+  expect(await answer).toBeNull()
+  vi.useRealTimers()
 })
 
 test('unmounting, as the virtual list does with a row out of view, leaves no observer behind', () => {

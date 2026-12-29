@@ -1,16 +1,21 @@
 // What a sealed visual (`shared/sealed-visual-document.ts`) may say to the app, and
 // what the app does with it. The frame runs an agent's script, so every
 // message is read as untrusted: one from anywhere but the frame's own window,
-// or of any shape but the two below, is dropped without a word.
+// or of any shape but the three below, is dropped without a word.
 
 import { SEALED_VISUAL_CHANNEL } from '../../../../shared/sealed-visual'
+import { readVisualPick, type VisualPick } from '../../../../shared/visual-pick'
 
-export type SealedVisualMessage = { type: 'height'; height: number } | { type: 'open-link'; href: string }
+export type SealedVisualMessage =
+  | { type: 'height'; height: number }
+  | { type: 'open-link'; href: string }
+  /** What is at the point that the app asked about under `id`; null for nothing. */
+  | { type: 'picked'; id: number; element: VisualPick | null }
 
 /** Past this length a link is not one anybody clicked. */
 const MAX_LINK_LENGTH = 2048
 
-/** The message, when `data` is one of the two a sealed visual may send; null otherwise. */
+/** The message, when `data` is one of the three a sealed visual may send; null otherwise. */
 export function readSealedVisualMessage(data: unknown): SealedVisualMessage | null {
   if (typeof data !== 'object' || data === null) return null
   const message = data as Record<string, unknown>
@@ -25,6 +30,10 @@ export function readSealedVisualMessage(data: unknown): SealedVisualMessage | nu
       ? { type: 'open-link', href }
       : null
   }
+  if (message.type === 'picked')
+    return typeof message.id === 'number' && Number.isSafeInteger(message.id)
+      ? { type: 'picked', id: message.id, element: readVisualPick(message.element) }
+      : null
   return null
 }
 

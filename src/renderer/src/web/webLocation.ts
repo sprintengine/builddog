@@ -15,6 +15,13 @@ export function webPageUrl(path: string): string {
   return new URL(path, window.location.href).toString()
 }
 
+/** An address beside the app, from its own page or from one that embeds a chat, which is two levels below it. */
+export function webAppUrl(path: string): string {
+  const page = new URL(window.location.href)
+  page.pathname = page.pathname.replace(/embed\/conversation\/[\w-]+\/?$/u, '')
+  return new URL(path, page).toString()
+}
+
 /** The browser was removed in Studio, or its session ran out: back to pairing. */
 export function returnToPairing(): void {
   window.location.replace(webPageUrl('./pair'))

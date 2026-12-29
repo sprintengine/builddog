@@ -200,7 +200,7 @@ export const specimens: Specimen[] = [
     cells: {
       drawing: within(320, () => <VisualFrame title="A drawing" srcDoc={drawing} />),
       'with scripts': within(320, () => (
-        <SealedVisualFrame title="A drawing" url={`data:text/html,${encodeURIComponent(drawing)}`} appearance="light" />
+        <SealedVisualFrame title="A drawing" html={drawing} appearance="light" />
       )),
     },
   },

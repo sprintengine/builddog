@@ -35,8 +35,8 @@ export function createStagedDocuments(limits: { maxBytes: number; maxDocuments: 
   }
 }
 
-/** The scheme's answer: a staged document with the frame's policy and sandbox as headers, or not found. */
-export function stagedDocumentResponse(html: string | undefined): Response {
+/** The scheme's answer: a document with its policy and sandbox as headers, an extension frame's unless told otherwise, or not found. */
+export function stagedDocumentResponse(html: string | undefined, policy = extensionFrameHeaderCsp(null)): Response {
   if (html === undefined) return new Response('not_found', { status: 404 })
   return new Response(html, {
     status: 200,
@@ -44,7 +44,7 @@ export function stagedDocumentResponse(html: string | undefined): Response {
       'Content-Type': 'text/html; charset=utf-8',
       // No `frame-ancestors`: the app's windows are `file:` pages, which no
       // source expression names, and nothing but them can reach the scheme.
-      'Content-Security-Policy': extensionFrameHeaderCsp(null),
+      'Content-Security-Policy': policy,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     },

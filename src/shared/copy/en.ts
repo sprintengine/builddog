@@ -7460,6 +7460,15 @@ export const en = {
       visualViewer: {
         openVisual: 'Open visual',
       },
+      // src/renderer/src/components/panels/agentChat/visualComments.tsx
+      visualComments: {
+        comment: 'Comment',
+        commentHint: 'Click any part to comment on it',
+        stopHint: 'Stop commenting (Esc)',
+        commentOnWhole: 'Comment on the whole of this',
+        send: (count: number) => (count === 1 ? 'Send comment' : `Send ${count} comments`),
+        editComment: (n: number, label: string) => `Edit comment ${n}: ${label}`,
+      },
       // src/renderer/src/components/panels/agentChat/editFromHere.tsx
       editFromHere: {
         editFromHere: 'Edit from here?',

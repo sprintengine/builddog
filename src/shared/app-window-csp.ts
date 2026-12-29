@@ -24,8 +24,10 @@ import { EXTENSION_FRAME_SCHEME } from './extension-frames'
 //   scripts are all the app's own files is what keeps a socket from going
 //   anywhere else.
 // - Frames are an extension's document, which the shell serves from its own
-//   scheme, and a sealed visual, which is a `data:` document. Both are
-//   sandboxed and carry stricter policies of their own.
+//   scheme, and the page that a sealed visual runs in, which the shell serves
+//   too (`sealed-visual-host.ts`): a document with no address of its own would
+//   take this policy, which allows no inline script. Both are sandboxed and
+//   carry stricter policies of their own.
 // - Inline styles are allowed, because React's style props, Monaco and
 //   mermaid's diagrams write them.
 //

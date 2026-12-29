@@ -96,6 +96,30 @@ flowchart LR
 3. Hand them to the parser.
 `
 
+// A mock-up, drawn as it is, and one with a script of its own, which runs sealed.
+const VISUAL_REPLY = `Here is the checkout, and the plans as a switch.
+
+\`\`\`visual
+<h3>Checkout</h3>
+<div style="border: 1px solid var(--border); border-radius: 8px; padding: 16px; max-width: 420px">
+  <p>Two seats, billed each month</p>
+  <button id="pay" class="primary" style="padding: 8px 16px">Pay now</button>
+  <button class="quiet" style="padding: 8px 16px">Go back</button>
+</div>
+\`\`\`
+
+\`\`\`visual
+<h3>Plans</h3>
+<button data-testid="switch" style="padding: 8px 16px">Yearly</button>
+<p id="price">$10 a month</p>
+<script>
+  document.querySelector('button').addEventListener('click', function () {
+    document.getElementById('price').textContent = '$96 a year'
+  })
+</script>
+\`\`\`
+`
+
 async function prompt({ sessionId, prompt: blocks }) {
   cancelled.delete(sessionId)
   const text = blocks
@@ -224,6 +248,8 @@ async function prompt({ sessionId, prompt: blocks }) {
   } else if (command === '!rich') {
     // Sent whole: a diagram is drawn once its block has closed.
     update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: RICH_REPLY } })
+  } else if (command === '!visual') {
+    update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: VISUAL_REPLY } })
   } else if (command === '!plugin') {
     // The name that OpenCode gives a tool of BuildDog's own server.
     const toolCallId = `tool-${Date.now()}`

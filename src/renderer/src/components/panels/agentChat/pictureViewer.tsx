@@ -6,6 +6,7 @@ import { OpenInWindowGlyph } from '../../ui/OpenInWindowGlyph'
 import { showToast } from '../../../store/toastStore'
 import { DrawingViewer } from './diagramViewer'
 import type { DiagramSize } from './diagramViewerModel'
+import { turnOfElement, useVisualComments } from './visualComments'
 import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 import { errorMessage } from '../../../../../shared/errors'
 import { copy as appCopy } from '../../../../../shared/copy'
@@ -151,7 +152,7 @@ export function ViewablePicture({
   onError?: () => void
   onContextMenu?: (event: React.MouseEvent) => void
 }) {
-  const [viewing, setViewing] = useState<{ pictures: ShownPicture[]; at: number } | null>(null)
+  const [viewing, setViewing] = useState<{ pictures: ShownPicture[]; at: number; turnId: string | null } | null>(null)
   const close = useCallback(() => setViewing(null), [])
   return (
     <>
@@ -161,7 +162,7 @@ export function ViewablePicture({
         onContextMenu={onContextMenu}
         onClick={(event) => {
           const image = event.currentTarget.querySelector('img')
-          if (image) setViewing(picturesAround(image))
+          if (image) setViewing({ ...picturesAround(image), turnId: turnOfElement(image) })
         }}
       >
         <img
@@ -182,7 +183,18 @@ export function ViewablePicture({
   )
 }
 
-function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at: number; onClose: () => void }) {
+function PictureViewer({
+  pictures,
+  at,
+  turnId,
+  onClose,
+}: {
+  pictures: ShownPicture[]
+  at: number
+  /** The reply that shows them, for a comment to go back to. */
+  turnId: string | null
+  onClose: () => void
+}) {
   const [index, setIndex] = useState(at)
   const [loaded, setLoaded] = useState<{ src: string; size: DiagramSize | null }>()
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
@@ -192,6 +204,7 @@ function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at
   const last = pictures.length - 1
   const size = (loaded?.src === picture.src ? loaded.size : null) ?? picture.size
   const { elsewhere } = picture
+  const comments = useVisualComments({ content: picture.src, name: picture.name, kind: 'picture', turnId }, onClose)
 
   useEffect(() => {
     if (!last) return
@@ -215,6 +228,7 @@ function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at
       onClose={onClose}
       actions={
         <>
+          {comments.actions}
           {last ? (
             <>
               <IconButton
@@ -259,7 +273,7 @@ function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at
       }
     >
       {(scale) => (
-        <>
+        <div className="relative">
           <img
             key={picture.src}
             src={picture.src}
@@ -277,7 +291,8 @@ function PictureViewer({ pictures, at, onClose }: { pictures: ShownPicture[]; at
           {menuAt && image ? (
             <PictureMenu at={menuAt} name={picture.name} image={image} elsewhere={elsewhere} onClose={closeMenu} />
           ) : null}
-        </>
+          {comments.layer}
+        </div>
       )}
     </DrawingViewer>
   )

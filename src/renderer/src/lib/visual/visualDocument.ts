@@ -58,7 +58,11 @@ export function readVisualTheme(): VisualTheme {
 }
 
 // Elements that run, load, frame, submit or play, whatever the profiles
-// allow. Links are kept as text: their addresses are taken off below.
+// allow. Links are kept as text: their addresses are taken off below. Buttons
+// and fields stay, because a mock-up is made of them and a comment names the
+// one that it is about (`agentChat/visualComments.tsx`). They do nothing here:
+// there is no script to hear them and no form to send, which the frame's
+// sandbox refuses too.
 const FORBIDDEN_TAGS = [
   'script',
   'noscript',
@@ -69,10 +73,6 @@ const FORBIDDEN_TAGS = [
   'embed',
   'portal',
   'form',
-  'input',
-  'button',
-  'select',
-  'textarea',
   'link',
   'meta',
   'base',
@@ -82,7 +82,21 @@ const FORBIDDEN_TAGS = [
   'track',
   'foreignObject',
 ]
-const FORBIDDEN_ATTRIBUTES = ['srcset', 'action', 'formaction', 'ping', 'target', 'background', 'poster']
+const FORBIDDEN_ATTRIBUTES = [
+  'srcset',
+  'action',
+  'formaction',
+  'ping',
+  'target',
+  'background',
+  'poster',
+  'form',
+  'autofocus',
+]
+
+// The fields a mock-up may show. The rest, a file's among them, open something
+// of the system's when pressed, and show as a plain text field instead.
+const DRAWN_FIELDS = new Set(['text', 'search', 'email', 'url', 'tel', 'number', 'checkbox', 'radio', 'range'])
 
 // An address a visual may keep: one of its own elements (`<use href="#tick">`)
 // or a picture carried in it.
@@ -109,6 +123,10 @@ function purifier(purify: Purify): ReturnType<Purify> {
     }
     if (name === 'src') {
       data.keepAttr = INLINE_PICTURE.test(value)
+      return
+    }
+    if (name === 'type' && node.nodeName.toLowerCase() === 'input') {
+      data.keepAttr = DRAWN_FIELDS.has(value.trim().toLowerCase())
       return
     }
     // Any attribute, not only `style`: SVG paints with `fill="url(…)"` too.
@@ -144,7 +162,8 @@ export function buildVisualDocument(purify: Purify, source: string, theme: Visua
   }) as HTMLElement | null
   const head = root?.querySelector('head')
   const body = root?.querySelector('body')
-  if (!body || (!textOf(body) && !body.querySelector('svg, img'))) return { error: VISUAL_EMPTY }
+  if (!body || (!textOf(body) && !body.querySelector('svg, img, input, textarea, select, button')))
+    return { error: VISUAL_EMPTY }
   const styles = [...(head?.querySelectorAll('style') ?? [])].map((style) => style.outerHTML).join('')
   const title =
     textOf(head?.querySelector('title')) ||
