@@ -50,7 +50,7 @@ export async function readChatGlance(
     (agentId) => agents[agentId]?.conversation && !isSubagentRecord(agents[agentId]),
   )
   const agentId = chat.agentId ?? own[0]
-  const agent = agentId === undefined ? undefined : agents[agentId]
+  const agent = agentId !== undefined && Object.hasOwn(agents, agentId) ? agents[agentId] : undefined
   if (!record || agentId === undefined || !agent) return null
   const key = deps.keyOf(chat.workspaceId, agentId)
   const latest = newestSession(deps.sessionsOf({ workspaceId: chat.workspaceId, agentId }))

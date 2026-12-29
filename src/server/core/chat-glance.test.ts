@@ -121,4 +121,5 @@ test('a second agent of a chat goes by its own first message, as its tab does', 
 test('a chat or an agent that is not here has no glance', async () => {
   expect(await readChatGlance(deps({}), { workspaceId: 'gone' })).toBeNull()
   expect(await readChatGlance(deps({}), { workspaceId: 'ws', agentId: 'gone' })).toBeNull()
+  expect(await readChatGlance(deps({}), { workspaceId: 'ws', agentId: 'constructor' })).toBeNull()
 })
