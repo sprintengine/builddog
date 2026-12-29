@@ -163,7 +163,9 @@ test('a project’s agent hands work out, hears back, and is told of it again in
     })
 
     // One more than run at once: the ninth waits, and starts as one of them ends.
-    const many = Array.from({ length: 9 }, (_, n) => `Part ${n + 1} :: !work ${n === 0 ? 6 : 12}`)
+    // They are handed out one after another, each once its worktree is cut, so the
+    // first works long enough to be at it still when the ninth is handed out.
+    const many = Array.from({ length: 9 }, (_, n) => `Part ${n + 1} :: !work 20`)
     await say(owner, key, `!thread ${many.join(' ;; ')}`)
     await until('the ninth waits', async () => standing(threads()).includes('Part 9: queued'))
     assert.equal(standing(threads()).filter((each) => /Part .*: (working|starting)/u.test(each)).length, 8)
@@ -288,7 +290,9 @@ test('a routine that came due while the server was off runs once, and its work g
     const [thread] = await until('it hands the work to a thread', async () => threads().length > 0 && threads())
     const sent = (await said(owner, key)).filter((text) => text.startsWith('[Routine: Review]'))
     assert.deepEqual(sent, ['[Routine: Review]\n\n!thread Look at the pull requests :: !told'])
-    const task = readProjectThreadTask((await said(owner, thread!))[0]!)
+    // A thread is listed before its session is up and its first message is sent.
+    const first = await until('the thread is sent its task', async () => (await said(owner, thread!))[0])
+    const task = readProjectThreadTask(first)
     assert.deepEqual(task?.asked, [], 'the person did not ask for this thread')
     const [routine] = (await owner.request('projects.list', {})).projects[0]!.routines!
     assert.equal(routine!.lastRun?.ok, true)
