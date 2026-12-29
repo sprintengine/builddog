@@ -21,6 +21,37 @@ let drafts: ComposerDrafts | null = null;
 let loading: Promise<ComposerDrafts> | null = null;
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let backgroundWatch: { remove(): void } | null = null;
+const listeners = new Set<() => void>();
+/** The boxes that are open on a chat's draft: each holds the draft itself, and saves it as it changes. */
+const boxes = new Map<string, Set<(change: (draft: string) => string) => void>>();
+
+/** Told each time a draft changes, or once they have been read. */
+export function subscribeComposerDrafts(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+const tell = () => {
+  for (const listener of [...listeners]) listener();
+};
+
+/** A message box that is open on a chat's draft. A change made elsewhere (`changeComposerDraft`) goes through it. */
+export function holdComposerDraft(key: string, change: (change: (draft: string) => string) => void): () => void {
+  const held = boxes.get(key) ?? new Set();
+  boxes.set(key, held.add(change));
+  return () => {
+    held.delete(change);
+    if (!held.size && boxes.get(key) === held) boxes.delete(key);
+  };
+}
+
+/** Changes a chat's draft from outside its message box, whether or not the box is open. */
+export async function changeComposerDraft(key: string, change: (draft: string) => string): Promise<void> {
+  await loadComposerDrafts();
+  const held = boxes.get(key);
+  if (held?.size) for (const box of [...held]) box(change);
+  else saveComposerDraft(key, change(peekComposerDraft(key) ?? ""));
+}
 
 function write() {
   if (writeTimer) clearTimeout(writeTimer);
@@ -46,6 +77,7 @@ export function loadComposerDrafts(): Promise<ComposerDrafts> {
     }
     // A draft typed while the file was being read is newer than the file's.
     drafts = { ...read, ...(drafts ?? {}) };
+    tell();
     return drafts;
   })();
   return loading;
@@ -62,6 +94,7 @@ export function saveComposerDraft(key: string, text: string) {
   const next = withDraft(current, key, text, Date.now());
   if (next === current && drafts) return;
   drafts = next;
+  tell();
   backgroundWatch ??= AppState.addEventListener("change", (state) => {
     if (state !== "active" && writeTimer) write();
   });

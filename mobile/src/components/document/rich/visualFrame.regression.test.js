@@ -187,6 +187,14 @@ test("a tap to comment is read as its place, with the element only when it is on
   assert.equal(visual.visualCommentingScript(true).includes("(true)"), true);
 });
 
+test("a comment's pin says its number when it is tapped, and is handed over as data", () => {
+  assert.deepEqual(visual.readVisualMessage(message({ type: "pin", n: 2 })), { type: "pin", n: 2 });
+  for (const n of ["2", 1.5, null, undefined]) assert.equal(visual.readVisualMessage(message({ type: "pin", n })), null);
+  const script = visual.visualPinsScript([{ n: 1, x: 10, y: 20, now: true, label: "</script>" }], {});
+  assert.equal(script.includes("</script>"), false);
+  assert.equal(script.includes('"x":10'), true);
+});
+
 test("a reported height is capped at the desktop's 900, and nothing for nothing", () => {
   assert.equal(visual.visualFrameHeight(120.2), 121);
   assert.equal(visual.visualFrameHeight(5000), 900);

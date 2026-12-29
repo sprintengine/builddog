@@ -133,6 +133,32 @@ const queuedSends = createQueuedSendCourier({
   watchForeground: (onForeground) => watchForeground(AppState, onForeground),
 });
 
+/**
+ * Sends a message into a chat that no screen of this phone has open. It is
+ * kept with the chat's unsent messages first, as one written in the chat is,
+ * so one that does not get there is shown in the chat with why.
+ */
+export async function sendToClosedChat(
+  chat: { deviceId: string; workspaceId: string; agentId: string },
+  api: ConversationApi,
+  message: string,
+): Promise<void> {
+  const { deviceId, workspaceId, agentId } = chat;
+  const key = { workspaceId, agentId };
+  const queuedAt = Date.now();
+  const command = { kind: "send" as const, message: plainLineBreaks(message), uploadIds: [], composedAt: queuedAt };
+  const commandId = Crypto.randomUUID();
+  const problem = conversationSendProblem(commandId, command);
+  if (problem) throw new Error(problem);
+  quietOutboxes.delete(transcriptKey(deviceId, key));
+  await updateConversationCache(deviceId, key, (current) => {
+    if (current.pending.filter((item) => item.failed === undefined).length >= MAX_PENDING_SENDS)
+      throw new Error(appCopy.phone.conversations.usePhoneConversation.tooManyPendingMessagesReconnect);
+    return { ...current, pending: [...current.pending, { commandId, command, queuedAt }] };
+  });
+  queuedSends.carry({ deviceId, key, api });
+}
+
 const isWireEvent = (value: unknown): value is ConversationEvent => parseConversationWireEvent(value) !== null;
 
 /** What to tell the person when the desktop refused something without saying why. */

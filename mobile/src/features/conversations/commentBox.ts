@@ -1,0 +1,83 @@
+import type { CommentOutcome, VisualComments } from "../../components/document/visualComments";
+import { errorMessage } from "../../../../src/shared/errors";
+import { copy } from "../../../../src/shared/copy";
+import type { ConversationApi } from "../../api/desktopConversations";
+import { changeComposerDraft, peekComposerDraft, subscribeComposerDrafts } from "../../storage/composerDrafts";
+import type { DictationDesktop } from "../dictation/useMachineDictation";
+import { commentToken, withComment, withoutComments } from "./commentLogic";
+import { draftKey } from "./composerDrafts";
+import type { LiveConversationKey } from "./liveConversation";
+import { messageForDesktop, quoteRefusalText } from "./quoteLogic";
+import { sendToClosedChat } from "./usePhoneConversation";
+
+// Where a comment on something in a chat goes, whichever screen it was written
+// on: the chat's own, or an artifact's with the chat under it or not open at
+// all. A chat whose screen is open sends it itself, in turn with what else it
+// is sending; one that is not is handed to what sends a closed chat's messages.
+
+/** A chat's screen while it is open: its way to send, and what the chat already says, whose quotes keep their numbers. */
+type OpenChat = { send: (message: string) => Promise<void>; said: () => readonly string[] };
+const openChats = new Map<string, OpenChat[]>();
+
+export function holdOpenChat(chat: LiveConversationKey, screen: OpenChat): () => void {
+  const key = draftKey(chat);
+  openChats.set(key, [...(openChats.get(key) ?? []), screen]);
+  return () => {
+    const left = (openChats.get(key) ?? []).filter((each) => each !== screen);
+    if (left.length) openChats.set(key, left);
+    else openChats.delete(key);
+  };
+}
+
+export function chatCommentBox(input: {
+  chat: LiveConversationKey;
+  name: string;
+  desktop: DictationDesktop | null;
+  api: ConversationApi | null;
+  /** The chat's desktop reads a quote's own form (`conversation-quote-tokens`). */
+  quoteTokens: boolean;
+}): VisualComments {
+  const { chat, name, desktop, api, quoteTokens } = input;
+  const key = draftKey(chat);
+  const draft = () => peekComposerDraft(key) ?? "";
+  const open = () => openChats.get(key)?.at(-1);
+  const tooLong: CommentOutcome = { ok: false, message: quoteRefusalText("too_long") };
+  const deliver = async (tokens: readonly string[]): Promise<CommentOutcome> => {
+    const message = messageForDesktop(tokens.join("\n"), quoteTokens);
+    try {
+      const screen = open();
+      if (screen) await screen.send(message);
+      else if (api) await sendToClosedChat(chat, api, message);
+      else return { ok: false, message: copy.panels.agentChat.artifacts.machineAway };
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: errorMessage(error) };
+    }
+  };
+  const drop = (tokens: readonly string[]) => changeComposerDraft(key, (text) => withoutComments(text, tokens));
+  return {
+    name,
+    desktop,
+    draft: { subscribe: subscribeComposerDrafts, read: draft },
+    async keep(written) {
+      const token = commentToken(written, draft(), open()?.said());
+      if (!token) return tooLong;
+      if (withComment(draft(), token, written.instead) === null) return { ok: false, message: copy.phone.panels.quoteTooLong };
+      await changeComposerDraft(key, (text) => withComment(text, token, written.instead) ?? text);
+      return { ok: true };
+    },
+    async send(written) {
+      const token = commentToken(written, draft(), open()?.said());
+      if (!token) return tooLong;
+      const sent = await deliver([token]);
+      if (sent.ok && written.instead) await drop([written.instead]);
+      return sent;
+    },
+    async sendKept(tokens) {
+      const sent = await deliver(tokens);
+      if (sent.ok) await drop(tokens);
+      return sent;
+    },
+    drop: (token) => void drop([token]),
+  };
+}

@@ -595,10 +595,16 @@ own builders, imported from `src/shared/` and checked by
 - **Comment**, the speech bubble in the full view's header, turns a tap into a
   comment on the part under the finger. The page covers the frame while it is
   on, so the tap never presses a button of the mock-up, and asks the frame's
-  reporter what is there (`src/shared/visual-pick.ts`). The full view closes
-  and the quote's sheet opens for the words, with the quote in the draft. The
-  picture viewer has the same button, and its comment gives the place in
-  percent (`visualComments.ts`, `ConversationImage.tsx`).
+  reporter what is there (`src/shared/visual-pick.ts`). A numbered pin lands
+  there and the comment's box opens at the foot of the same screen
+  (`Commenting.tsx`; owner ruling 2026-12-29: a comment never takes the person
+  away from what they comment on). The box says what the tap found, and has the
+  words, the microphone, Send, and a switch for when it goes. On, the comment
+  is sent into the chat at once. Off, it waits in the chat's draft as a quote
+  and goes with the next message; its pin stays, a tap on the pin opens it
+  again, and the line at the foot sends all that wait. Another tap moves the
+  pin and keeps the words. The picture viewer has the same, and its comment
+  gives the place in percent (`visualComments.ts`, `ConversationImage.tsx`).
 
 Each visual is a WebView of its own (`VisualBlock.tsx`), separate from the
 diagram renderer and the artifact preview. The page it loads is the app's
@@ -613,7 +619,7 @@ admitted by hash, so an `onload` or a `javascript:` link in it is inert. The
 elements that only load, frame or refresh a document are taken out before the
 frame is built. The WebView refuses every navigation but its own first load and
 the frame's `srcdoc`, opens no window and stores nothing. What the page sends
-the app (a height, a link, a part tapped, "nothing to draw") is read as untrusted: its shape
+the app (a height, a link, a part tapped, a pin tapped, "nothing to draw") is read as untrusted: its shape
 is checked, the height capped, and a link offered at most once a second.
 
 ### What an agent made and named
@@ -639,8 +645,8 @@ chats have:
   mark is the plain one until it is opened. A link to a machine that this phone
   does not reach says so. Held, it says the newest version, when it was saved
   and whose chat it is, with Open beside that.
-- **On the chat's page**, the Artifacts row lists all the chat has, the newest
-  version of each.
+- **On the chat's page**, the Artifacts row lists all the chat has, a card for
+  each, with its kind and when it was last saved.
 
 It opens with the whole screen (`ArtifactScreen.tsx`, the route `Artifact`): its
 title, the version to pick where there are several, After and Before where an
@@ -654,18 +660,21 @@ read again while the app runs (the last 24).
 The header names the chat that owns it, and a tap goes there: Back, where the
 artifact was opened from that chat, else the chat opens over the screen. A
 sub-agent's chat is in no list, so it is found on the server from the chat at
-the top, down the agents that the link names (`findArtifactOwner`). A tap or a
-comment before it is found waits a few seconds for it.
+the top, down the agents that the link names (`findArtifactOwner`). A tap
+before it is found waits a few seconds for it.
 
 **Comment** works as it does on a visual: the next tap picks the part under it
 and presses nothing. On a document the part is a heading, a paragraph, a list
 item, a table or a quote (`markdownParts.ts`); on a picture, and on a diagram too
 large for the sealed page, it is the place in percent. The quote is named
 "<title>, version N" and goes to the chat that owns the artifact, also when it
-was opened from another chat: that chat opens with the quote in its message box
-and the quote's sheet up for the words (`chatRequests.ts`, kind `comment`). A
-line at the foot names that chat while a part is being picked. A pairing that
-may only follow chats has no Comment.
+was opened from another chat, and the person stays on the artifact
+(`commentBox.ts`). A chat whose screen is open under it sends the comment
+itself, in turn with its other messages. One that is not open gets it by the
+way that a closed chat's unsent messages go (`sendToClosedChat`), so one that
+is refused is shown in that chat with why. A line at the foot names the chat
+while a part is being picked. A pairing that may only follow chats has no
+Comment.
 
 ### A message cut to fit
 
@@ -1264,10 +1273,11 @@ status), stays out of the turn's fold as an agent's card does, and opens the
 subagent, or the Subagents list where the desktop has not named it yet.
 
 The chat of a project calls its sub-agents threads. The small counts above its
-message box ("1 waiting", "2 working", "3 artifacts") open a sheet with the
-threads in the groups that the desktop's card has, then what the project made
-(`ProjectSheet.tsx`, over `src/shared/conversation/projectThreads.ts`, which
-the desktop uses too). What a thread asks, a question or an approval, stands at
+message box ("1 waiting", "2 working", "3 artifacts") open a sheet with three
+tabs, each a list of cards: the threads in the groups that the desktop has and
+the routines under them, the artifacts, and the pull requests with the open
+ones first (`ProjectSheet.tsx` and `OutputCard.tsx`, over
+`src/shared/conversation/projectThreads.ts`, which the desktop uses too). What a thread asks, a question or an approval, stands at
 the end of the project's chat (`ThreadQuestions.tsx`), and its answer stays
 there as a row. A thread opens over the chat, with the task as the project
 wrote it on top (`ProjectTaskRow.tsx`). `docs/design/project-agents.md` says
