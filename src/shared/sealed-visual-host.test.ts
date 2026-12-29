@@ -38,7 +38,10 @@ function page() {
     body: { appendChild: () => undefined },
   }
   const window = { parent: app, addEventListener: (_: string, listener: typeof hear) => void (hear = listener) }
-  const script = /<script>([\s\S]*)<\/script>/u.exec(VISUAL_HOST_DOCUMENT)![1]!
+  const script = VISUAL_HOST_DOCUMENT.slice(
+    VISUAL_HOST_DOCUMENT.indexOf('<script>') + '<script>'.length,
+    VISUAL_HOST_DOCUMENT.lastIndexOf('</script>'),
+  )
   new Function('window', 'document', script)(window, document)
   const post = (source: unknown, data: Record<string, unknown>) =>
     hear({ source, data: { channel: SEALED_VISUAL_CHANNEL, ...data } })

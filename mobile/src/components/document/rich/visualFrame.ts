@@ -136,7 +136,7 @@ export function visualThemeFor(theme: Pick<Theme, "colors" | "isDark">): VisualT
  * synchronous digest; the regression suite recomputes it from the mirrored
  * builder, so a change there fails the build instead of a visual's frame.
  */
-export const VISUAL_REPORTER_HASH = "'sha256-ry5B9kQa255g+lOxaDCGa5dNRacBax6jiq7wAnMR5uo='";
+export const VISUAL_REPORTER_HASH = "'sha256-FZdPtmcbCoIyLMqyXPNQqPKbmqtecsOsN2BLODP9dm4='";
 
 // Where the visual's head and body go in the desktop's sealed document. The
 // document is ours up to them (a theme value cannot hold a `<`), so each
