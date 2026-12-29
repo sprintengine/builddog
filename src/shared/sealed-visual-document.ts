@@ -11,8 +11,9 @@
 //   (`SEALED_VISUAL_POLICY`): no fetch, socket, frame, worker, remote picture
 //   or font, form target or base address. Inline script and style, and
 //   pictures and fonts carried as data, are all it may use.
-// - Main refuses every navigation of the frame itself, which no policy can
-//   (`privileged-window-navigation.ts`, keyed on `SEALED_VISUAL_URL_PREFIX`).
+// - Main refuses every navigation of the frame itself
+//   (`privileged-window-navigation.ts`, keyed on `SEALED_VISUAL_URL_PREFIX`, or
+//   on the page that a chat's visual runs in, `sealed-visual-host.ts`).
 // - Elements that only exist to load, frame, refresh or re-base a document
 //   are taken out before it is built, so none is relied on the policy alone.
 //
@@ -97,7 +98,12 @@ const REPORTER = `(function () {
       var value = element.getAttribute(key);
       if (value) attributes[key] = value.replace(/\\s+/g, ' ').trim().slice(0, 200);
     });
-    var shown = typeof element.innerText === 'string' ? element.innerText : element.textContent;
+    var shown = element.innerText;
+    if (typeof shown !== 'string') {
+      var copy = element.cloneNode(true);
+      Array.prototype.forEach.call(copy.querySelectorAll('style, script'), function (unseen) { unseen.remove(); });
+      shown = copy.textContent;
+    }
     return {
       selector: selectorOf(element),
       tagName: element.tagName.toLowerCase(),

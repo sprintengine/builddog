@@ -1812,6 +1812,19 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 `src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
 `src/renderer/src/modules/extension-frame-host.test.ts`.
 
+**Comments on a mock-up, a diagram or a picture in a chat**: the button, the outline and the pins in
+`src/renderer/src/components/panels/agentChat/visualComments.tsx`, the comments of an open viewer in
+`visualCommentStore.ts` beside it; what is at a point, in `src/renderer/src/lib/visual/visualPicker.ts` (a frame that the
+app can read) and `src/shared/visual-pick.ts` (one it cannot, asked by message); the page that a visual with a script
+runs in, `src/shared/sealed-visual-host.ts`, served by the shell and by `src/server/web/visual-host-route.ts`; an
+element's description, shared with the browser pane, in `src/shared/element-describe.ts`; the quote is the chat's own
+(`src/shared/chat-quotes.ts`, `visual`). The phone: `mobile/src/components/document/visualComments.ts`,
+`mobile/src/components/document/rich/VisualBlock.tsx` and `mobile/src/features/conversations/ConversationImage.tsx`.
+Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture"). Tests:
+`src/renderer/src/components/panels/agentChat/visualComments.test.tsx`, `src/shared/visual-pick.test.ts`,
+`src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
+`mobile/src/components/document/rich/visualFrame.regression.test.js`.
+
 **A place in a chat, and a quote, from an extension** (a surface's `openChat` with an `item` and `quoteInChat`; a
 frame's `tabs.focus` with an `item` and `chat.quote`): the functions in `packages/surface-reader/src/functions.ts`; what a
 press does once the chat is in front in `src/renderer/src/components/panels/agentChat/chatDelivery.ts`; where an id is in

@@ -25,6 +25,7 @@ import {
   type DiagramSize,
 } from './diagramViewerModel'
 import { turnOfElement, useVisualComments, type PickOnVisual } from './visualComments'
+import { visualKey } from '../../../../../shared/chat-quotes'
 import { describeVisualElement } from '../../../lib/visual/visualPicker'
 import { copy as appCopy } from '../../../../../shared/copy'
 
@@ -51,7 +52,7 @@ const FIT_INSET_PX = 48
 const PINCH_STEP = 25
 
 /** The header action that opens a drawn diagram larger. */
-export function OpenDiagramButton({ svg }: { svg: string }) {
+export function OpenDiagramButton({ svg, source }: { svg: string; source: string }) {
   const [opened, setOpened] = useState<{ turnId: string | null } | null>(null)
   const close = useCallback(() => setOpened(null), [])
   return (
@@ -61,22 +62,26 @@ export function OpenDiagramButton({ svg }: { svg: string }) {
           size="xs"
           tone="subtle"
           aria-label={appCopy.panels.agentChat.diagramViewer.openDiagram}
+          data-visual-source={visualKey(source)}
           onClick={(event) => setOpened({ turnId: turnOfElement(event.currentTarget) })}
         >
           <EnlargeGlyph className="size-icon-xs" />
         </IconButton>
       </Tooltip>
-      {opened ? <DiagramViewer svg={svg} turnId={opened.turnId} onClose={close} /> : null}
+      {opened ? <DiagramViewer svg={svg} source={source} turnId={opened.turnId} onClose={close} /> : null}
     </>
   )
 }
 
 export function DiagramViewer({
   svg,
+  source,
   turnId = null,
   onClose,
 }: {
   svg: string
+  /** What it was drawn from, which stays the same when it is drawn again in another theme. */
+  source: string
   /** The reply that drew it, for a comment to go back to. */
   turnId?: string | null
   onClose: () => void
@@ -93,7 +98,8 @@ export function DiagramViewer({
     const element = document
       .elementsFromPoint(screen.x, screen.y)
       .find((each) => each !== drawing && drawing?.contains(each))
-    if (!drawing || !element) return null
+    // The drawing itself is its bare ground.
+    if (!drawing || !element || element.parentElement === drawing) return null
     const box = drawing.getBoundingClientRect()
     return {
       pick: describeVisualElement(element, { x: box.left, y: box.top }, drawing),
@@ -101,7 +107,7 @@ export function DiagramViewer({
     }
   }
   const title = appCopy.panels.agentChat.diagramViewer.diagram
-  const comments = useVisualComments({ content: svg, name: title, kind: 'drawing', turnId }, onClose, pick)
+  const comments = useVisualComments({ content: source, name: title, kind: 'drawing', turnId }, onClose, pick)
   return (
     <DrawingViewer title={title} size={size} actions={comments.actions} onClose={onClose}>
       {(scale) => (

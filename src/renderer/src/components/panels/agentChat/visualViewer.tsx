@@ -5,6 +5,7 @@ import { rememberedVisualHeight } from '../../../lib/visual/visualHeights'
 import type { VisualPicker, VisualPickerRef } from '../../../lib/visual/visualPicker'
 import { DrawingViewer } from './diagramViewer'
 import { turnOfElement, useVisualComments, type PickOnVisual } from './visualComments'
+import { visualKey } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // A ```visual block is held to the chat's column, and a large one (a flow
@@ -65,6 +66,7 @@ export function OpenVisualButton({
           size="xs"
           tone="subtle"
           aria-label={appCopy.panels.agentChat.visualViewer.openVisual}
+          data-visual-source={visualKey(source)}
           onClick={(event) => open(event.currentTarget)}
         >
           <EnlargeGlyph className="size-icon-xs" />

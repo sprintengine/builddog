@@ -47,6 +47,15 @@ export function turnOfElement(element: Element | null): string | null {
   return quoteSourceOf(element)?.getAttribute(QUOTE_SOURCE_ATTRIBUTE) ?? null
 }
 
+/** The visual that a comment is on, where the transcript draws it now: what opens it, or the picture itself. */
+export function drawnVisual(transcript: Element, key: string): Element | null {
+  for (const opener of transcript.querySelectorAll('[data-visual-source]'))
+    if (opener.getAttribute('data-visual-source') === key) return opener
+  for (const picture of transcript.querySelectorAll('img[data-chat-picture]'))
+    if (visualKey(picture.getAttribute('src') ?? '') === key) return picture
+  return null
+}
+
 /** The viewer's Comment and Send buttons, and the layer that goes over the visual. */
 export function useVisualComments(
   visual: CommentedVisual,
@@ -159,6 +168,7 @@ function CommentLayer({
   // The latest place asked about: an answer to an earlier one is dropped.
   const asking = useRef(0)
   const frame = useRef(0)
+  const picking = useRef(false)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
   const shareOf = useCallback((event: { clientX: number; clientY: number }) => {
@@ -188,6 +198,18 @@ function CommentLayer({
   }
 
   const onClick = (event: MouseEvent<HTMLButtonElement>) => {
+    if (picking.current) return
+    // The second press of a double click makes no second comment. It closed the
+    // first one's editor, as a press outside it does, so that opens again.
+    if (event.detail > 1) {
+      const newest = comments.reduce<VisualComment | null>(
+        (last, each) => (last && last.n > each.n ? last : each),
+        null,
+      )
+      const pin = newest && layerRef.current?.querySelector<HTMLElement>(`[data-visual-pin="${newest.n}"]`)
+      if (newest && pin) onEdit(newest, pin)
+      return
+    }
     const box = event.currentTarget.getBoundingClientRect()
     // Pressed from the keyboard, which points nowhere: a comment on the whole.
     if (event.detail === 0) {
@@ -204,7 +226,12 @@ function CommentLayer({
       onComment({ spot, pick: null }, anchor)
       return
     }
-    void pick(share, screen).then((found) => onComment({ spot, pick: found?.pick ?? null }, anchor))
+    picking.current = true
+    void pick(share, screen)
+      .then((found) => onComment({ spot, pick: found?.pick ?? null }, anchor))
+      .finally(() => {
+        picking.current = false
+      })
   }
 
   return (
@@ -230,6 +257,7 @@ function CommentLayer({
         comment.visual.spot ? (
           <QuoteLinkButton
             key={comment.token}
+            data-visual-pin={comment.n}
             size="inherit"
             aria-label={words.editComment(comment.n, quoteLabel(comment))}
             className="pointer-events-auto absolute -translate-y-full"

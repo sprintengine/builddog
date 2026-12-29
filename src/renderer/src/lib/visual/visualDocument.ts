@@ -96,7 +96,22 @@ const FORBIDDEN_ATTRIBUTES = [
 
 // The fields a mock-up may show. The rest, a file's among them, open something
 // of the system's when pressed, and show as a plain text field instead.
-const DRAWN_FIELDS = new Set(['text', 'search', 'email', 'url', 'tel', 'number', 'checkbox', 'radio', 'range'])
+const DRAWN_FIELDS = new Set([
+  'text',
+  'search',
+  'email',
+  'url',
+  'tel',
+  'number',
+  'password',
+  'checkbox',
+  'radio',
+  'range',
+  'button',
+  'submit',
+  'reset',
+  'hidden',
+])
 
 // An address a visual may keep: one of its own elements (`<use href="#tick">`)
 // or a picture carried in it.
@@ -162,7 +177,10 @@ export function buildVisualDocument(purify: Purify, source: string, theme: Visua
   }) as HTMLElement | null
   const head = root?.querySelector('head')
   const body = root?.querySelector('body')
-  if (!body || (!textOf(body) && !body.querySelector('svg, img, input, textarea, select, button')))
+  if (
+    !body ||
+    (!textOf(body) && !body.querySelector('svg, img, input:not([type="hidden" i]), textarea, select, button'))
+  )
     return { error: VISUAL_EMPTY }
   const styles = [...(head?.querySelectorAll('style') ?? [])].map((style) => style.outerHTML).join('')
   const title =

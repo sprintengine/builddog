@@ -2,10 +2,10 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { collectQuotes, quoteToken } from '../../../../../shared/chat-quotes'
+import { collectQuotes, quoteToken, visualKey } from '../../../../../shared/chat-quotes'
 import type { VisualPick } from '../../../../../shared/visual-pick'
 import { createVisualCommentStore, VisualCommentsProvider, type VisualComments } from './visualCommentStore'
-import { useVisualComments, type PickOnVisual } from './visualComments'
+import { drawnVisual, useVisualComments, type PickOnVisual } from './visualComments'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -162,4 +162,30 @@ test('Escape turns commenting off and leaves the viewer open', () => {
   act(() => void document.body.dispatchEvent(escape))
   expect(escape.defaultPrevented).toBe(true)
   expect(cover()).toBeUndefined()
+})
+
+test('a double click makes one comment, and so does a second click before the first is answered', async () => {
+  let answer: (found: null) => void = () => undefined
+  render({ pick: () => new Promise<null>((resolve) => (answer = resolve)) })
+  act(() => named('Comment')!.click())
+  await clickAt(10, 10)
+  await clickAt(10, 10, 2)
+  await clickAt(60, 60)
+  await act(async () => answer(null))
+  expect(collectQuotes(draft)).toHaveLength(1)
+  // Answered before the second press, which closed the editor: it opens again.
+  await clickAt(10, 10, 2)
+  expect(chat.edit).toHaveBeenCalledOnce()
+  expect(collectQuotes(draft)).toHaveLength(1)
+  await clickAt(60, 60)
+  await act(async () => answer(null))
+  expect(collectQuotes(draft)).toHaveLength(2)
+})
+
+test('the visual that a comment is on is found where the transcript draws it', () => {
+  const picture = 'data:image/png;base64,AAAA'
+  container.innerHTML = `<button data-visual-source="${visualKey('<b>one</b>')}"></button><img data-chat-picture="a" src="${picture}">`
+  expect(drawnVisual(container, visualKey('<b>one</b>'))).toBe(container.querySelector('button'))
+  expect(drawnVisual(container, visualKey(picture))).toBe(container.querySelector('img'))
+  expect(drawnVisual(container, visualKey('gone'))).toBeNull()
 })

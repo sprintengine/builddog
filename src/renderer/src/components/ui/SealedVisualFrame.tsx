@@ -27,9 +27,15 @@ import { VISUAL_FRAME_MAX_HEIGHT } from './VisualFrame'
 /** The only sandbox token a sealed visual gets. Never `allow-same-origin`, popups, top navigation, forms or modals. */
 export const SEALED_VISUAL_SANDBOX = 'allow-scripts'
 
-/** Where the page that the visual runs in is: the shell's in a desktop window, else beside the app's own (web/webLocation.ts). */
+/**
+ * Where the page that the visual runs in is: the shell's in a desktop window,
+ * else beside the app's own (web/webLocation.ts). An embedded chat has no shell
+ * at all, which `clientSupports` reads as a desktop's, so that is asked first.
+ */
 function visualHostUrl(): string {
-  return clientSupports('extension-frame-staging') ? DESKTOP_VISUAL_HOST_URL : webAppUrl(`.${VISUAL_HOST_PATH}`)
+  return window.api && clientSupports('extension-frame-staging')
+    ? DESKTOP_VISUAL_HOST_URL
+    : webAppUrl(`.${VISUAL_HOST_PATH}`)
 }
 
 /** What the box holds before its frame has reported a height. */

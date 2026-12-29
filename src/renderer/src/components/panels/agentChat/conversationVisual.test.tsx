@@ -12,6 +12,8 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  // A desktop window's shell, which serves the page a scripted visual runs in.
+  vi.stubGlobal('api', {})
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)

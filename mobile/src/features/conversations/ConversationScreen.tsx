@@ -167,6 +167,7 @@ import {
   quoteHasSource,
   nextQuoteNumber,
   quoteAnchorKey,
+  quoteIsFromReply,
   quoteToken,
   withQuoteComment,
   withoutQuote,
@@ -1795,6 +1796,8 @@ export function ConversationScreen({
     const seen = new Set<string>();
     const byTurn = new Map<string, QuoteMark[]>();
     const add = (quote: ChatQuoteToken, sent: boolean) => {
+      // A visual's words are its own, so the reply around it is not marked for them.
+      if (!quoteIsFromReply(quote)) return;
       const key = quoteAnchorKey(quote);
       if (seen.has(key)) return;
       seen.add(key);

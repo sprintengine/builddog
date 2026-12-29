@@ -118,7 +118,7 @@ test('a diagram’s viewer keeps its keys and what is done in it from the reply 
   await act(async () =>
     root.render(
       <div onClick={heard} onKeyDown={heard} onContextMenu={heard}>
-        <OpenDiagramButton svg={svg} />
+        <OpenDiagramButton svg={svg} source="graph LR" />
       </div>,
     ),
   )

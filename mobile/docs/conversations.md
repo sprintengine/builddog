@@ -592,6 +592,13 @@ own builders, imported from `src/shared/` and checked by
 - A link in a visual with a script asks before it opens, naming the site, and
   opens only a web address; a static visual's links are text, as the
   desktop's are.
+- **Comment**, the speech bubble in the full view's header, turns a tap into a
+  comment on the part under the finger. The page covers the frame while it is
+  on, so the tap never presses a button of the mock-up, and asks the frame's
+  reporter what is there (`src/shared/visual-pick.ts`). The full view closes
+  and the quote's sheet opens for the words, with the quote in the draft. The
+  picture viewer has the same button, and its comment gives the place in
+  percent (`visualComments.ts`, `ConversationImage.tsx`).
 
 Each visual is a WebView of its own (`VisualBlock.tsx`), separate from the
 diagram renderer and the artifact preview. The page it loads is the app's
@@ -606,7 +613,7 @@ admitted by hash, so an `onload` or a `javascript:` link in it is inert. The
 elements that only load, frame or refresh a document are taken out before the
 frame is built. The WebView refuses every navigation but its own first load and
 the frame's `srcdoc`, opens no window and stores nothing. What the page sends
-the app (a height, a link, "nothing to draw") is read as untrusted: its shape
+the app (a height, a link, a part tapped, "nothing to draw") is read as untrusted: its shape
 is checked, the height capped, and a link offered at most once a second.
 
 ### A message cut to fit

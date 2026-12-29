@@ -91,7 +91,7 @@ export function useDiagramDrawing(
         }
       : { note }
   }
-  return { drawing: <DiagramSvg svg={result.svg} />, actions: <OpenDiagramButton svg={result.svg} /> }
+  return { drawing: <DiagramSvg svg={result.svg} />, actions: <OpenDiagramButton svg={result.svg} source={code} /> }
 }
 
 // Each copy on screen gets ids of its own (`scopeDiagramIds`); a count rather

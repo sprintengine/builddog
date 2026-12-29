@@ -3,7 +3,7 @@ import { act, createRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { SEALED_VISUAL_CHANNEL } from '../../../../shared/sealed-visual'
-import { DESKTOP_VISUAL_HOST_URL } from '../../../../shared/sealed-visual-host'
+import { DESKTOP_VISUAL_HOST_URL, VISUAL_HOST_PATH } from '../../../../shared/sealed-visual-host'
 import { VISUAL_PICK_TIMEOUT_MS } from '../../../../shared/visual-pick'
 import type { VisualPicker } from '../../lib/visual/visualPicker'
 import { forgetVisualHeights } from '../../lib/visual/visualHeights'
@@ -43,6 +43,7 @@ beforeEach(() => {
   observers.length = 0
   activation = { isActive: true }
   vi.stubGlobal('IntersectionObserver', FakeObserver)
+  vi.stubGlobal('api', {})
   Object.defineProperty(navigator, 'userActivation', { configurable: true, get: () => activation })
   container = document.createElement('div')
   document.body.appendChild(container)
@@ -82,6 +83,23 @@ test('the frame runs scripts with no origin of its own, and nothing else', () =>
   expect(drawn.getAttribute('src')).toBe(DESKTOP_VISUAL_HOST_URL)
   expect(drawn.hasAttribute('srcdoc')).toBe(false)
   expect(drawn.getAttribute('title')).toBe('Open bugs')
+})
+
+test('a browser tab and an embedded chat run it in the page beside the app', () => {
+  vi.stubGlobal('api', { clientCapabilities: [] })
+  render()
+  scroll(true)
+  expect(frame()!.getAttribute('src')).toBe(new URL(VISUAL_HOST_PATH, window.location.href).toString())
+
+  // An embedded chat has no shell, and its page is two levels below the app's.
+  act(() => root.render(null))
+  vi.stubGlobal('api', undefined)
+  const at = window.location.pathname
+  window.history.replaceState(null, '', '/embed/conversation/abc-123')
+  render()
+  scroll(true)
+  expect(frame()!.getAttribute('src')).toBe(new URL(VISUAL_HOST_PATH, window.location.href).toString())
+  window.history.replaceState(null, '', at)
 })
 
 test('a frame is made only near the view and taken down when scrolled away, keeping its height', () => {

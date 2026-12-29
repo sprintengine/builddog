@@ -23,6 +23,7 @@ import { quoteSources } from './quoteAnchors'
 import { QuoteHighlights, type QuoteHighlightControl, type ShownQuote } from './quoteHighlights'
 import type { SelectionAnchor, SelectionCitation } from './quoteSelection'
 import { createVisualCommentStore, type VisualComments } from './visualCommentStore'
+import { drawnVisual } from './visualComments'
 import { scrollLandingIntoView } from './useStickToBottom'
 import { copy } from '../../../../../shared/copy'
 
@@ -383,6 +384,12 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     }
     pauseFollowing()
     const root = transcriptRef.current
+    if (quote.visual) {
+      const drawn = root && drawnVisual(root, quote.visual.key)
+      if (drawn) scrollLandingIntoView(latest.current.listRef.current, drawn)
+      else scrollToRow(index)
+      return
+    }
     if (!root || !quoteSources(root).has(quote.turnId)) scrollToRow(index)
     controlRef.current?.flash(quote)
   }, [])

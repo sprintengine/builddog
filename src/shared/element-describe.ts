@@ -73,7 +73,12 @@ export function attributesOf(element: Element): Record<string, string> {
 
 /** The words the element shows, not the text of whatever it hides. */
 export function visibleTextOf(element: Element): string {
-  const shown =
-    'innerText' in element && typeof element.innerText === 'string' ? element.innerText : element.textContent
+  let shown = 'innerText' in element && typeof element.innerText === 'string' ? element.innerText : null
+  if (shown === null) {
+    // A drawing has no `innerText`, and its text holds its own stylesheet's.
+    const copy = element.cloneNode(true) as Element
+    for (const unseen of copy.querySelectorAll('style, script')) unseen.remove()
+    shown = copy.textContent
+  }
   return (shown ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
 }

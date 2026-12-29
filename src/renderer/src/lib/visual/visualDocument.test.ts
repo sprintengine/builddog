@@ -144,6 +144,19 @@ test('a mock-up keeps its buttons and fields, with nothing they could do', () =>
   expect(doc.querySelectorAll('select, textarea')).toHaveLength(2)
 })
 
+test('a button drawn as an input stays one, a password stays covered and a hidden field stays hidden', () => {
+  const { doc } = build(
+    '<input type="hidden" value="pro"><input type="password" value="secret"><input type="submit" value="Pay now"><input type="reset"><input type="button" value="Back">',
+  )
+  expect([...doc.querySelectorAll('input')].map((input) => input.type)).toEqual([
+    'hidden',
+    'password',
+    'submit',
+    'reset',
+    'button',
+  ])
+})
+
 test('links keep their text and lose their address; only inline pictures and own fragments stay', () => {
   const { doc } = build(`
     <a href="javascript:alert(1)">one</a> <a href="https://example.com">two</a>

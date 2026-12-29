@@ -104,6 +104,16 @@ test('a sealed visual frame may not navigate itself anywhere, its own address in
   assert.equal(navigateFrame('about:srcdoc'), 'allowed')
 })
 
+test('a visual in the page made for it may not navigate itself, and that page may fill it', () => {
+  const at = (url: string, parent: string) =>
+    refusesFrameNavigation({ isMainFrame: false, isSameDocument: false, frame: { url, parent: { url: parent } } })
+  assert.equal(at('about:srcdoc', 'studio-ext://frame/visual'), true)
+  assert.equal(at('about:blank', 'studio-ext://frame/visual'), false)
+  assert.equal(at('', 'studio-ext://frame/visual'), false)
+  // A frame of the app's own, such as a static visual.
+  assert.equal(at('about:srcdoc', 'file:///app/index.html'), false)
+})
+
 test('the frame rule ignores the window itself and a frame that is already gone', () => {
   assert.equal(refusesFrameNavigation({ isMainFrame: true, isSameDocument: false, frame: { url: sealed } }), false)
   assert.equal(refusesFrameNavigation({ isMainFrame: false, isSameDocument: false, frame: null }), false)
