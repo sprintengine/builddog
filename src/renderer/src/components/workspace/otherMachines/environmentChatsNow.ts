@@ -7,6 +7,7 @@ import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { copy as appCopy } from '../../../../../shared/copy'
 import type { Workspace } from '../../../../../shared/workspace'
 import type { ChatView } from '../../../../../shared/chat-views'
+import { environmentIdsOf } from '../../../../../shared/environment-keys'
 import { currentEnvironments, retryEnvironmentRoute } from '../../../hooks/useEnvironments'
 import { meshWorkspaceOf, tailnetScopesOfGrant } from '../../../studio/environmentDiscovery'
 import {
@@ -23,6 +24,7 @@ import { publishRemoteConversationList } from './remoteConversationFacts'
 import {
   chatManageOf,
   chatLayersByAddress,
+  environmentChatKey,
   environmentChatRows,
   openSpecOfConversation,
   type EnvironmentChatSourceView,
@@ -238,6 +240,18 @@ export function environmentChatsNow(
   const environments = currentEnvironments()
   const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, sources))
   return environmentChatRows({ sources, environments, layers, settled })
+}
+
+/** The layer of this desktop's windows that shows the chat at an address: its pane is drawn under that id. */
+export function layerOfAddress(
+  windows: Parameters<typeof environmentChatsNow>[0],
+  address: { environmentId: string | null; chatId: string },
+): string | null {
+  const environments = currentEnvironments()
+  const { environmentId, chatId } = address
+  if (environmentId === null || environmentIdsOf(environments)?.local === environmentId) return chatId
+  const layers = chatLayersByAddress(windows, environmentIdOfRoute(environments, environmentChatSourceViews()))
+  return layers.get(environmentChatKey(environmentId, '', chatId)) ?? null
 }
 
 /**

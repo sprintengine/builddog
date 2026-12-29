@@ -88,6 +88,22 @@ export function putSubagentViews(workspaceId: string, rootAgentId: string, views
   write(workspaceId, rootAgentId, views)
 }
 
+/**
+ * Opens the sub-agent that a link names, in the chat it works for. Every link
+ * to a sub-agent comes through here (a message's, and one that the system
+ * hands the app), so where a sub-agent opens is decided here for all of them.
+ * `under` is the agents above it, the chat's own first, as its link names them.
+ */
+export function openLinkedSubagent(workspaceId: string, under: readonly string[], agentId: string): void {
+  const [rootAgentId, ...between] = under
+  if (rootAgentId === undefined) return
+  putSubagentViews(
+    workspaceId,
+    rootAgentId,
+    [...between, agentId].map((each) => ({ kind: 'chat', agentId: each })),
+  )
+}
+
 /** One level back: the view under the top, which is the chat itself at the bottom. */
 export function popSubagentView(workspaceId: string, rootAgentId: string): void {
   write(workspaceId, rootAgentId, readSubagentViews(workspaceId, rootAgentId).slice(0, -1))

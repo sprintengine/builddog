@@ -7352,10 +7352,24 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/conversationLinks.tsx
       conversationLinks: {
         chat: 'Chat',
-        chatOn: (title: string, machine: string) => `${title}, on ${machine}`,
         open: (token: unknown) => `Open ${token}`,
         noExternalEditorIsAvailable: 'No external editor is available',
         fileNotFound: (path: unknown) => `File not found: ${path}`,
+      },
+      // src/renderer/src/components/panels/agentChat/LinkPreview.tsx
+      linkPreview: {
+        working: 'Working',
+        needsYou: 'Needs you',
+        idle: 'Idle',
+        done: 'Done',
+        failed: 'Failed',
+        stopped: 'Stopped',
+        tasks: (done: number, total: number) => (total === 1 ? `${done} of 1 task` : `${done} of ${total} tasks`),
+        active: (ago: string) => `active ${ago}`,
+        chatGone: 'This chat was deleted',
+        chatAway: 'Can’t check on it right now',
+        saved: (ago: string) => `saved ${ago}`,
+        artifactGone: 'It is no longer kept with its chat',
       },
       // src/renderer/src/components/panels/agentChat/conversationReplayView.tsx
       conversationReplayView: {

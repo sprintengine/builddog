@@ -183,3 +183,34 @@ test('a menu the trigger portals out does not count as the trigger', async () =>
   hover(trigger, harness.dom.window.document.body)
   assert.ok(await opened(), 'the trigger itself still does')
 })
+
+test('a tooltip under words in a sentence starts where they start', async () => {
+  const React = await import('react')
+  const { createRoot } = await import('react-dom/client')
+  const { act } = React
+  const { Tooltip } = await import('./Tooltip')
+  const { document } = harness.dom.window
+  const lefts: Record<string, string> = {}
+  for (const align of ['center', 'start'] as const) {
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(host)
+    act(() =>
+      root.render(
+        React.createElement(Tooltip, {
+          content: 'Fix the login',
+          align,
+          placement: 'bottom',
+          children: React.createElement('button', { type: 'button' }, 'that one'),
+        }),
+      ),
+    )
+    const wrap = host.firstElementChild as HTMLElement
+    wrap.getBoundingClientRect = () =>
+      ({ left: 100, right: 300, top: 10, bottom: 30, width: 200, height: 20 }) as DOMRect
+    act(() => host.querySelector('button')!.focus())
+    lefts[align] = (harness.tooltip() as HTMLElement).style.left
+    act(() => root.unmount())
+    host.remove()
+  }
+  assert.deepEqual(lefts, { center: '200px', start: '100px' })
+})

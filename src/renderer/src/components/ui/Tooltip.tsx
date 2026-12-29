@@ -32,6 +32,12 @@ type TooltipProps = {
    * suits narrow vertical chrome (e.g. a collapsed sidebar rail).
    */
   placement?: TooltipPlacement
+  /**
+   * How a tooltip above or below its trigger lines up with it. `start` puts
+   * their leading edges together, for a trigger that is words in a sentence:
+   * the tooltip then starts where the words do.
+   */
+  align?: 'center' | 'start'
   /** A single focusable trigger. The tooltip clones it to wire ARIA + handlers. */
   children: React.ReactElement<TooltipChildProps>
   /** Hover open delay. Focus opens immediately so keyboard users do not wait. */
@@ -110,18 +116,20 @@ function computeTooltipCoords(
   triggerRect: DOMRect,
   tip: { width: number; height: number },
   preferred: TooltipPlacement,
+  align: 'center' | 'start',
 ): { top: number; left: number } {
   const vw = window.innerWidth
   const vh = window.innerHeight
 
+  const across = align === 'start' ? triggerRect.left : triggerRect.left + triggerRect.width / 2 - tip.width / 2
   const candidates: Record<TooltipPlacement, { top: number; left: number }> = {
     top: {
       top: triggerRect.top - tip.height - TRIGGER_GAP,
-      left: triggerRect.left + triggerRect.width / 2 - tip.width / 2,
+      left: across,
     },
     bottom: {
       top: triggerRect.bottom + TRIGGER_GAP,
-      left: triggerRect.left + triggerRect.width / 2 - tip.width / 2,
+      left: across,
     },
     left: {
       top: triggerRect.top + triggerRect.height / 2 - tip.height / 2,
@@ -197,6 +205,7 @@ export const TooltipsSuppressed = createContext(false)
 export function Tooltip({
   content,
   placement = 'top',
+  align = 'center',
   children,
   openDelayMs = 200,
   multiline = false,
@@ -241,9 +250,10 @@ export function Tooltip({
         wrap.getBoundingClientRect(),
         { width: tip.offsetWidth, height: tip.offsetHeight },
         placement,
+        align,
       ),
     )
-  }, [placement])
+  }, [placement, align])
 
   // Measure before paint, and keep the tooltip pinned to its trigger while open
   // (scroll uses capture so nested scroll containers are caught too).

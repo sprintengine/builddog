@@ -85,16 +85,12 @@ export const InArtifactContext = createContext(false)
 
 /** Whether the open artifact's dialog draws this chat, so that its own place does not. */
 export function useHeldByArtifact(chat: PaneChat, rootAgentId: string): boolean {
-  const read = () =>
-    opened !== null &&
-    opened.owner.rootAgentId === rootAgentId &&
-    opened.owner.chat.chatId === chat.chatId &&
-    (opened.owner.chat.environment?.route ?? null) === (chat.environment?.route ?? null)
+  const read = () => opened !== null && opened.owner.rootAgentId === rootAgentId && sameChat(opened.owner.chat, chat)
   return useSyncExternalStore(subscribe, read, read)
 }
 
 /** The chat that a link names, on the machine that has it; null when this window reaches no such machine. */
-function chatOfLink(link: ArtifactLink): PaneChat | null {
+export function chatOfLink(link: Pick<ArtifactLink, 'environmentId' | 'chatId'>): PaneChat | null {
   if (link.environmentId === localConversationTransport.environment.id)
     return paneChatOfView({ route: null, chatId: link.chatId })
   if (!chatSourcesAvailable()) return null
@@ -102,6 +98,10 @@ function chatOfLink(link: ArtifactLink): PaneChat | null {
   if (!source) return null
   return paneChatOfView({ route: source.route === WINDOW_STUDIO_ROUTE ? null : source.route, chatId: link.chatId })
 }
+
+/** Whether two panes draw one chat, whichever way each came to it. */
+export const sameChat = (a: PaneChat, b: PaneChat): boolean =>
+  a.chatId === b.chatId && (a.environment?.route ?? null) === (b.environment?.route ?? null)
 
 /** Opens the artifact that a link names, with its chat. `from` is the chat that the link is in. */
 export function openArtifactLink(link: ArtifactLink, from: ArtifactOwner | null): void {
@@ -113,10 +113,7 @@ export function openArtifactLink(link: ArtifactLink, from: ArtifactOwner | null)
   const path = [...link.under, link.agentId]
   const rootAgentId = path[0]!
   // The chat that the link is in is drawn under its own pane's workspace.
-  const same =
-    from?.rootAgentId === rootAgentId &&
-    from.chat.chatId === chat.chatId &&
-    (from.chat.environment?.route ?? null) === (chat.environment?.route ?? null)
+  const same = from?.rootAgentId === rootAgentId && sameChat(from.chat, chat)
   openArtifact(
     {
       owner: same ? from : { workspaceId: link.chatId, rootAgentId, chat },

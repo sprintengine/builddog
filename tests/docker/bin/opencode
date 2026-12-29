@@ -20,7 +20,12 @@
 //                     (scripts/screens/screens/chat.mjs), as plugin.offer does
 //   !working          the start of a reply and a step that never ends: the turn
 //                     stays open until Stop, and looks the same all the while
-//   !tasks            a thought and a task list, then a reply
+//   !tasks            a thought and a task list, then a reply ("!tasks working":
+//                     the turn stays open on its second task until Stop)
+//   !links            starts a sub-agent and saves an artifact with BuildDog's own
+//                     tools, and links to both and to another chat in its reply
+//   !read             reads the chat that the message links to with
+//                     conversation.read, and says what it was answered
 //   !agents           sends two agents off, of which one stays at work until Stop
 //   !broken           a command that fails with an error, then a reply
 //   !full             a reply that leaves little room in the context window
@@ -139,7 +144,8 @@ const ARTIFACTS = {
   document: {
     artifactId: 'launch-plan',
     title: 'Launch plan',
-    content: '# Launch plan\n\nThree steps, one week each.\n\n1. Build the page.\n2. Try it with ten people.\n3. Ship it.\n',
+    content:
+      '# Launch plan\n\nThree steps, one week each.\n\n1. Build the page.\n2. Try it with ten people.\n3. Ship it.\n',
   },
   diagram: {
     artifactId: 'pipeline',
@@ -368,7 +374,28 @@ async function prompt({ sessionId, prompt: blocks }) {
         { content: 'Test empty input', priority: 'medium', status: 'pending' },
       ],
     })
-    await say(sessionId, 'One step is done and two are left.', 40)
+    if (text.startsWith('!tasks working')) await untilCancelled(sessionId)
+    else await say(sessionId, 'One step is done and two are left.', 40)
+  } else if (command === '!links') {
+    const link = ({ title, link: to }) => `[${title}](${to})`
+    const agent = await studioTool(sessionId, 'subagent.start', { task: '!tasks working', name: 'Check the tax' })
+    const { title, ...made } = ARTIFACTS.page
+    const saved = await studioTool(sessionId, 'artifact.save', { ...made, title, format: 'page' })
+    const { workspaces } = await studioTool(sessionId, 'workspace.list', {})
+    const here = agent.link.split('?')[0]
+    const other = workspaces.find((chat) => chat.link && chat.link !== here)
+    const last = other ? ` ${link({ title: other.name, link: other.link })} is where it began.` : ''
+    update(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: {
+        type: 'text',
+        text: `${link(agent)} is on the tax now, and ${link({ title, link: saved.link })} shows the page.${last}`,
+      },
+    })
+  } else if (command === '!read') {
+    const chat = /builddog:\/\/chat\/[^\s)>]+/u.exec(text)?.[0]
+    const read = await studioTool(sessionId, 'conversation.read', { chat })
+    await say(sessionId, `I was answered: ${JSON.stringify(read).slice(0, 300)}`, 5)
   } else if (command === '!agents') {
     // The spawn tool of OpenCode, which the chat reads as an agent of its own.
     const agents = [
