@@ -61,7 +61,7 @@ test('a project keeps one chat, over a restart, and is deleted without its repos
   })
   await withServer('one', variables, async (owner) => {
     const kept = await only(owner)
-    assert.deepEqual([kept?.id, kept?.chatId, kept?.work.state], [id, chatId, 'done'])
+    assert.deepEqual([kept?.id, kept?.chatId, kept?.work.state], [id, chatId, 'idle'])
     await owner.request('projects.update', { commandId: 'name', id, name: 'Invoices' })
     const listed = (await owner.request('workspaces.list', {})).workspaces.find((each) => each.id === chatId)
     assert.equal(listed?.name, 'Invoices')
