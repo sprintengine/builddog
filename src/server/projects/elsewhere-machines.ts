@@ -17,8 +17,8 @@ export type MachineUp = { route: string; name: string; client: StudioClient }
 
 export type ElsewhereMachinesDeps = {
   clients: EnvironmentClients
-  /** The route to a machine as this computer reaches it now. */
-  place(environmentId: string): Promise<{ ok: true; route: string } | MachineRefusal>
+  /** The route to a machine as this computer reaches it now, and what the person calls it. */
+  place(environmentId: string): Promise<{ ok: true; route: string; name?: string } | MachineRefusal>
   /** Start a chat's container that rests; nothing for any other machine. */
   wake(route: string): Promise<{ ok: true } | MachineRefusal>
   /** A machine that was connected, or was lost. */
@@ -108,7 +108,7 @@ export function createElsewhereMachines(deps: ElsewhereMachinesDeps) {
     }
     const reached = await deps.clients.clientFor(placed.route)
     if (!reached.ok) return { ok: false, code: reached.code, message: reached.message }
-    const up: MachineUp = { route: placed.route, name: reached.name, client: reached.client }
+    const up: MachineUp = { route: placed.route, name: placed.name ?? reached.name, client: reached.client }
     if (machines.get(environmentId) !== machine) return { ok: true, ...up }
     machine.up = up
     machine.failed = null

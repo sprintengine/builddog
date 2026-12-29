@@ -87,7 +87,7 @@ import type { EnvironmentEntry } from '../../shared/environments'
 import type { ChatContainerEntry, ContainerPlaceView } from '../../shared/containers'
 import { chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
 import { readRepositoryIdentity } from '../../main/repository-identity'
-import { machineNamed } from '../projects/elsewhere-machine-named'
+import { machineNamed, nameOfMachine } from '../projects/elsewhere-machine-named'
 import { projectThreadElsewhereInstruction } from '../projects/project-agent'
 import {
   formatChatAddress,
@@ -367,6 +367,13 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     rest: (sessionId) => core.conversations.suspendSession({ sessionId }),
     log: log('Sub-agents', { level: 'warning' }),
   })
+  const machineMarks = () => core.agentLaunchSettings.get().machineMarks
+  /** What the person calls a machine, where this computer knows it. */
+  const calledMachine = async (environmentId: string): Promise<{ name?: string }> => {
+    const known = await options.environmentList?.().catch(() => [])
+    const entry = known?.find((each) => each.environmentId === environmentId)
+    return entry ? { name: nameOfMachine(entry, machineMarks()) } : {}
+  }
   startWaitingSubagents(core, subagentStarter, async () => {
     if (!threadsElsewhere || !reachedClients) return
     await threadsElsewhere.begin({
@@ -376,7 +383,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
         if (!placed.ok) return placed
         return placed.route === null
           ? { ok: false, code: 'unknown_environment', message: UNREACHABLE }
-          : { ok: true, route: placed.route }
+          : { ok: true, route: placed.route, ...(await calledMachine(environmentId)) }
       },
       wake: wakeRoute(options.chatContainers),
       launch: environments.launch,
@@ -498,6 +505,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
               machine: machineNamed({
                 ownEnvironmentId: ownId,
                 ownName: () => core.selfMachine().name ?? null,
+                marks: machineMarks,
                 ...(options.environmentList ? { machines: options.environmentList } : {}),
                 noOtherMachines: () => noOtherMachines(options.place?.()),
                 place: environments.place,

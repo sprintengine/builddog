@@ -43,6 +43,7 @@ vi.mock('./core/studio-gateway', async (original) => {
               ({
                 environmentId: connection.environmentId ?? null,
                 displayName: connection.machineName,
+                machine: { kind: 'paired', name: connection.machineName },
                 routes: [{ kind: 'tailnet', connection: connection.id }],
               }) as unknown as EnvironmentEntry,
           )
