@@ -32,14 +32,22 @@ thread is made from it, and end with a short report.
 A thread is started with `subagent.start`, as any sub-agent is. For a project's agent it differs in four ways.
 
 - **Eight at once, and then a queue.** An ordinary chat may run four, and a fifth is refused. A project's ninth waits,
-  and starts by itself when one ends. What waits is on the thread's own record, so it survives a restart.
+  and starts by itself when one ends. They start in the order they were asked for: while one waits, a new one waits
+  behind it, even if there is room at that moment. What waits is on the thread's own record, so it survives a restart. A
+  waiting thread takes no message until it has started. Stopping or deleting it takes it out of the queue.
 - **A worktree of its own** unless the agent says otherwise, in the project's first repository unless it names another.
+  Where there is nothing to make one from (a folder without git, or a repository without a commit), the thread works in
+  the folder itself. When a worktree could not be made for any other reason, the thread does not start, and the agent is
+  told why: the person's own folder is not a fallback for a full disk.
 - **The person's own words.** BuildDog, and not the agent, puts the messages that led to the thread in its first
   message, with the repository and what it builds on (`src/shared/project-thread.ts`). A summary by the agent
-  would lose what the person cared about. A client takes that message apart again and draws the words as theirs.
+  would lose what the person cared about. A client takes that message apart again and draws the words as theirs. What
+  another agent wrote to the chat, and what the person took back by rewinding, is not among them.
 - **It outlasts a Stop.** Stopping the project's chat stops its answer, not eight pieces of work.
 
-A thread's report reaches the project's agent as a message, so the agent never waits.
+A thread's report reaches the project's agent as a message, so the agent never waits. A report that comes while the
+project's chat has no session is kept for its next one. Deleting a project stops its threads, the waiting ones first, so
+that none of them starts while the others go.
 
 ## 4. Memory
 
@@ -47,9 +55,10 @@ The conversation is shortened from time to time, so what matters is kept outside
 
 - **Notes** (`notes.md` in the project's folder): decisions, preferences and pitfalls, a line each. The agent changes
   one line at a time with `project.note`, so it cannot lose the rest by writing the file again. They end at 16,000
-  characters, because they are sent with every new session.
+  characters, because they are sent with every new session. A file that somebody made longer by hand is cut there
+  when it is sent, and the agent is told that it was.
 - **Where the threads stand**, with their pull requests and artifacts, written by BuildDog from its own records. The
-  agent does not have to keep it, and cannot get it wrong.
+  agent does not have to keep it, and cannot get it wrong. A title is marked as a name and not an instruction.
 
 Both go in front of the next message when a session starts and after the chat was shortened. The agent can read the
 same at any time with `project.status`, and finds what was said with `project.search`. These tools answer the project's
