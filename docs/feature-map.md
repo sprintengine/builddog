@@ -1835,7 +1835,8 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 
 **Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
 with its versions, Before and Comment, and the chat that owns it beside it): the tools and what is kept, in
-`src/server/artifacts/artifact-tools.ts` and `src/server/artifacts/artifacts.ts`; the wire, in
+`src/server/artifacts/artifact-tools.ts`, `src/server/artifacts/artifacts.ts` and, for forks and moved chats,
+`src/server/artifacts/artifact-links.ts`; the wire, in
 `packages/studio-protocol/src/artifacts.ts` and `packages/studio-protocol/src/chat-link.ts`; the window, in
 `src/renderer/src/components/panels/agentChat/artifacts/` and
 `src/renderer/src/components/workspace/pane/panel/ChatPanelArtifacts.tsx`; what the agent is told, in

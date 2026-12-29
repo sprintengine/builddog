@@ -19,6 +19,7 @@ import type { ConversationProviderAdapter } from '../../main/providers/conversat
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import { openTestDatabase } from '../../../tests/studio-database'
+import { createArtifacts } from '../artifacts/artifacts'
 import { setMachinePolicyForTests } from '../policy/machine-policy'
 import { uploadOwnerDir } from '../web/web-uploads'
 import { createChatTransferDomain, type ChatTransferChatRecord } from './chat-transfer-domain'
@@ -109,12 +110,16 @@ async function machine(dir: string, name: string, origin: string) {
   })
   runtimes.push(runtime)
   let made = 0
+  const artifacts = createArtifacts({ database })
   const transfers = createChatTransferDomain({
     database,
     dataDir: () => dataDir,
     record: (id) => records.get(id) ?? null,
     runtime,
     readPictures: (events) => readChatPictures(runtime, events),
+    environmentId: () => `env-${name}`,
+    packArtifacts: (chat) => artifacts.pack(chat),
+    keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
     messageWaiting: () => false,
     messageScheduled: () => flags.scheduled,
     createWorkspace: (request) => {
@@ -186,6 +191,7 @@ async function machine(dir: string, name: string, origin: string) {
     flags,
     runtime,
     transfers,
+    artifacts,
     say,
     place: { environmentId: `env-${name}`, name } as StudioChatTransferPlace,
     newChat: (folderPath = root) => {
@@ -252,6 +258,21 @@ const settledTurns = (on: Machine, count: number) =>
       await new Promise((done) => setTimeout(done, 10))
     }
   })
+
+test('a chat’s artifacts go with it, and the links to them name the chat that has them now', async () => {
+  const { laptop, desk } = await setup()
+  const chat = laptop.newChat()
+  await laptop.artifacts.save(chat, { id: 'plan', title: 'Plan', format: 'document', content: '# One' })
+  await laptop.artifacts.save(chat, { id: 'plan', content: '# Two' })
+  assert.ok((await laptop.say(chat, '[Plan](builddog://artifact/env-laptop/chat/agent/plan)'))?.ok)
+
+  const out = await move(laptop, desk, chat)
+  assert.deepEqual(await desk.artifacts.list(out.chat), await laptop.artifacts.list(chat))
+  const { workspaceId, agentId } = out.chat
+  const said = JSON.stringify(await desk.read(out.chat))
+  assert.ok(said.includes(`builddog://artifact/env-desk/${workspaceId}/${agentId}/plan`))
+  assert.ok(!said.includes('builddog://artifact/env-laptop'))
+})
 
 test('a chat goes on on the other machine with its messages, picture and work, and comes back to where it was', async () => {
   const { laptop, desk } = await setup()

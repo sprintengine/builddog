@@ -423,7 +423,13 @@ own chat and no other.
 
 The server that runs the chat keeps them (`src/server/artifacts/`), up to
 `MAX_CHAT_ARTIFACTS` for each agent and `MAX_ARTIFACT_VERSIONS` for each
-artifact, and they go with their chat. Every client reads them over that chat's
+artifact, and deletes them with their chat. When a chat's older versions weigh
+more than `MAX_OLDER_BYTES` together, the oldest go first; the newest version of
+each artifact stays. A fork gets what its chat had saved by the point that it
+was forked at, and a chat that moves to another machine takes its artifacts
+along, the newest versions first when there is too much. In both, links to the
+chat's own artifacts are rewritten to name the new chat
+(`artifact-links.ts`). Every client reads them over that chat's
 own connection (`artifacts.list`, `artifacts.read`), so a chat on a paired
 machine, in a browser tab or on the phone shows the same.
 
@@ -449,8 +455,8 @@ chat. The quote names the artifact and its version, such as "Checkout, version
 sent, and the next version shows as soon as the agent saves it.
 
 A page and a diagram are drawn in the same sealed frames as a visual, and a
-document as Markdown is drawn in a reply. An embedded chat is read-only, so it
-opens artifacts and takes no comments.
+document as Markdown is drawn in a reply. An embedded chat is read-only and has
+no artifacts: a save there is an ordinary step.
 
 ## Installed CLI providers
 

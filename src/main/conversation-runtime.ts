@@ -162,6 +162,7 @@ import {
   conversationIndexTranscriptPath as transcriptPath,
   conversationStorageSegment,
 } from './conversation-index'
+import { withArtifactsOf } from '../server/artifacts/artifact-links'
 import { createChatLogs, type ChatLogs } from '../server/db/chat-logs'
 import type { StudioDatabase } from '../server/db/database'
 import type {
@@ -609,6 +610,12 @@ export type ConversationRuntimeOptions = {
   starterInvoker?: (starter: AgentStarter) => ExtensionInvoker
   /** Why a chat takes no session here, in words: it went to another machine (chat-transfer-domain.ts). */
   chatAway?: (chat: { workspaceId: string; agentId: string }) => Promise<string | null>
+  /** Give a fork what its chat has beside its transcript, as it was at `until`: its artifacts (server/artifacts). */
+  chatForked?: (
+    from: { workspaceId: string; agentId: string },
+    to: { workspaceId: string; agentId: string },
+    until: number,
+  ) => Promise<void>
 }
 
 type ConversationRuntimeListener = (event: ConversationEvent) => void
@@ -6272,7 +6279,9 @@ export class ConversationRuntime {
 
       const createdAt = this.now()
       const events: ConversationEvent[] = []
-      for (const [index, event] of plan.kept.entries()) {
+      const from = { workspaceId: key.workspaceId, agentId: key.agentId }
+      const kept = withArtifactsOf(plan.kept, from, { ...from, agentId: newAgentId })
+      for (const [index, event] of kept.entries()) {
         const payload = forkedPayload(event)
         // The images a message carried, copied into the fork's own folder, so
         // deleting the chat it came from leaves the fork's bubbles whole.
@@ -6319,6 +6328,9 @@ export class ConversationRuntime {
       if (!(await this.writeNewTranscript(forkKey, events)))
         return { ok: false, message: copy.main.conversationRuntime.theForkCouldNotBe }
       await this.copyToolDetails(key, newAgentId, plan.kept)
+      const until = plan.kept.reduce((latest, event) => Math.max(latest, event.createdAt), 0)
+      // The fork is written by now, and is a chat without them too.
+      await this.options.chatForked?.(from, { ...from, agentId: newAgentId }, until).catch(() => undefined)
       if (live?.mcpServers?.length) this.forkedMcpServers.set(forkPath, live.mcpServers)
       this.runInBackground(this.threadIndex.refresh(forkKey).catch(() => undefined))
       return { ok: true }

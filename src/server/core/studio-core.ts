@@ -808,6 +808,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     secretMask,
     // Set below, once what it stands on is built; no chat starts before then.
     chatAway: (chat) => chatTransfers.away(chat),
+    chatForked: (from, to, until) => artifacts.fork(from, to, until),
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),
       beforeAgentStart: async (input) => {
@@ -1345,6 +1346,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     record: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     runtime: conversationRuntime,
     readPictures: (events) => readChatPictures(conversationRuntime, events),
+    environmentId: () => ownEnvironmentId,
+    packArtifacts: (chat) => artifacts.pack(chat),
+    keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
     messageWaiting: (workspaceId) => messageWaitingIn(workspaceId),
     messageScheduled: (chat) =>
       scheduledMessages
