@@ -149,8 +149,10 @@ export const STUDIO_PROJECTS_METHODS: StudioMethodTable<StudioProjectsMethodMap>
         : choices
     }),
   },
+  // It deletes the project's chat, so it takes what deleting that chat takes.
   'projects.delete': {
     ...operate,
+    scope: 'conversation:operate',
     params: commanded((value) => (cleanId(value.id) ? studioParams({ id: value.id }) : refuse(NAMES_PROJECT))),
   },
 }

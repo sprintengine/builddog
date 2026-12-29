@@ -39,7 +39,8 @@ artifactId, version? }`) answers one version's content. Both need
 - `projects.list`, `projects.create`, `projects.update` and `projects.delete`,
   with the push topic `projects.changed`, offered as `projects`. A project is a
   name, a glyph, a hue and folders on its server; `StudioProject.work` says how
-  its chat and that chat's agents are doing.
+  its chat and that chat's agents are doing. Deleting one deletes its chat, so
+  it takes `conversation:operate`; the other changes take `workspaces:operate`.
 - `conversation.create` takes `projectId` in place of `workspaceId`, `folder`
   and `noProject`: the chat is made in the project's first folder, or in one of
   its own when the project has none. A second one is refused `conflict`.
