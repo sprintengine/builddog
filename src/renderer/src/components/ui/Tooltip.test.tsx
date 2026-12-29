@@ -200,7 +200,7 @@ test('a tooltip under words in a sentence starts where they start', async () => 
           content: 'Fix the login',
           align,
           placement: 'bottom',
-          children: React.createElement('button', { type: 'button' }, 'that one'),
+          children: <button type="button">that one</button>,
         }),
       ),
     )

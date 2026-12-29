@@ -73,9 +73,8 @@ Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx` (what `@` and `#` find beside files: `composerReferences.ts` there,
-`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`; a link to a chat is drawn by
-`src/renderer/src/components/panels/agentChat/ChatLinkText.tsx` and
-`mobile/src/features/conversations/ChatLinkText.tsx`); the slash commands in `src/main/conversation-commands/`.
+`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`; a quote and a
+reference to a chat are chips in the draft, `composerChips.ts`); the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
@@ -1832,6 +1831,23 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `src/renderer/src/components/panels/agentChat/visualComments.test.tsx`, `src/shared/visual-pick.test.ts`,
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`.
+
+**Links to a chat, a sub-agent or an artifact** (the mark before the words, the preview while the pointer rests on one,
+and what a press opens): the grammar, in `packages/studio-protocol/src/chat-link.ts`; the links that the tools answer
+with, in `src/main/automation/subagent-tools.ts`, `src/main/automation/conversation-tools.ts`,
+`src/main/automation/conversation-chat-tools.ts`, `src/server/core/machine-tools.ts` and
+`src/server/workspaces/workspace-tools.ts`; what the agent is told, in `src/main/providers/visuals-guidance.ts`; what a
+preview says of a chat, in `src/server/core/chat-glance.ts`; the window, in
+`src/renderer/src/components/panels/agentChat/ChatLinkText.tsx`,
+`src/renderer/src/components/panels/agentChat/LinkPreview.tsx` and
+`src/renderer/src/components/panels/agentChat/chatGlances.ts`, with where a sub-agent opens in `openLinkedSubagent`
+(`src/renderer/src/components/panels/agentChat/subagentViewStack.ts`); the phone, in
+`mobile/src/features/conversations/ChatLinkText.tsx`, `mobile/src/features/conversations/linkedChats.ts`,
+`mobile/src/features/conversations/chatGlance.ts` and `mobile/src/features/conversations/ChatLinkScreen.tsx`. Wire:
+`conversation.glance`. Doc: `docs/conversations.md` ("Links to a chat, a sub-agent or an artifact"). Tests:
+`packages/studio-protocol/test/chat-link.test.ts`, `src/server/core/chat-glance.test.ts`,
+`src/renderer/src/components/panels/agentChat/LinkPreview.test.tsx`,
+`mobile/src/features/conversations/chatGlance.regression.test.js`.
 
 **Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
 with its versions, Before and Comment, and the chat that owns it beside it): the tools and what is kept, in

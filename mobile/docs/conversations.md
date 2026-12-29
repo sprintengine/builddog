@@ -637,7 +637,8 @@ chats have:
   artifacts are called. One in a chat container that is not open is not asked,
   because a link that is only looked at must not start a container, so its
   mark is the plain one until it is opened. A link to a machine that this phone
-  does not reach says so.
+  does not reach says so. Held, it says the newest version, when it was saved
+  and whose chat it is, with Open beside that.
 - **On the chat's page**, the Artifacts row lists all the chat has, the newest
   version of each.
 
@@ -1097,14 +1098,17 @@ foreground), so two pairings with one desktop are one desktop. Until some
 paired desktop has said it is that environment, a desktop that has said none
 may be it. A link from a desktop before links named an environment,
 `builddog://chat/<workspaceId>`, is looked for on every paired desktop.
+A sub-agent's link also names the agents above it (`&under=`): the sub-agent is
+found from the chat it works for and opens with that chat one step up, or the
+chat opens where the sub-agent is gone.
 Where one desktop has the chat it opens, on that agent's chat when the link
 names one the workspace has, else the one last written in; where several do,
 the person picks the desktop; where none does it says "That chat isn't on a
 desktop you're paired with", and which desktops did not answer. The link is
 read by the desktop's own grammar, which the phone imports
 (`packages/studio-protocol/src/chat-link.ts`): the scheme and the bare `chat`
-host in any case, one or two ids of `[A-Za-z0-9_-]{1,128}`, the one `agent`
-parameter, any other parameter ignored. Like the desktop, it only ever
+host in any case, one or two ids of `[A-Za-z0-9_-]{1,128}`, the `agent` and
+`under` parameters, any other parameter ignored. Like the desktop, it only ever
 navigates. Hosted push delivery is not included in
 this client change; it requires notification infrastructure and credentials.
 
