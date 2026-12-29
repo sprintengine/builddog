@@ -212,11 +212,8 @@ function DiagramStage({ content, commenting, onPlace, title, foot }: StageProps)
   const { drawn, failure } = useDrawnDiagram(content.text);
   const [unpaged, setUnpaged] = useState(false);
   const svg = drawn && !("error" in drawn) ? drawn.svg : null;
-  const page = useMemo(
-    // not-copy: this is the page that the drawing is put in, and no person reads it.
-    () => (svg === null ? null : `<style>svg{display:block;max-width:100%;height:auto;margin:0 auto}</style>${svg}`),
-    [svg],
-  );
+  // not-copy: this is the page that the drawing is put in, and no person reads it.
+  const page = svg === null ? null : `<style>svg{display:block;max-width:100%;height:auto;margin:0 auto}</style>${svg}`;
   if (failure !== null) return <ArtifactFailed message={failure} />;
   if (page === null) return <ArtifactWait style={styles.stageWait} />;
   if (!unpaged) return <PageStage commenting={commenting} onFail={() => setUnpaged(true)} onPlace={onPlace} source={page} />;

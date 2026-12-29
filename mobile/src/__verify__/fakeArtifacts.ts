@@ -28,8 +28,10 @@ export const FAKE_ARTIFACTS: StudioArtifact[] = [
   { id: "basket", title: "The basket, as it is today", format: "picture", versions: [{ version: 1, at: at(60) }] },
 ];
 
+// design-tokens-allow: a page an agent drew, which carries its own colours.
 const field = (label: string) =>
   `<label style="display:block;margin:0 0 8px"><input placeholder="${label}" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd0dc;border-radius:8px;font:inherit;background:#fff;color:#1b2036"></label>`;
+// design-tokens-allow: a page an agent drew, which carries its own colours.
 const page = (body: string) =>
   `<style>h1,h3{color:#1b2036}</style><div style="background:#fff;color:#1b2036;border-radius:12px;padding:20px"><h1 style="margin:0 0 16px;font-size:24px">Checkout</h1>${body}</div>`;
 
@@ -62,6 +64,7 @@ const DIAGRAM = `flowchart TD
 `;
 
 const CONTENT: Record<string, string> = {
+  // design-tokens-allow: the same page's own button.
   "checkout@3": page(
     `<h3>Contact</h3>${field("Email")}<h3>Deliver to</h3>${field("Full name")}${field("Street")}${field("City")}<h3>Pay with</h3>${field("Card number")}${field("Expiry date")}<button style="width:100%;padding:14px;border:0;border-radius:8px;background:#3a4bd8;color:#fff;font:inherit">Pay $48.00</button>`,
   ),

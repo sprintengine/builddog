@@ -1833,6 +1833,20 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`.
 
+**Artifacts on the phone** (what an agent made and named, as a card, a link, a row on the chat's page and a full view
+with its versions and Comment): the list and the reads, through the chat's own server, in `mobile/src/api/artifacts.ts`;
+what is held of them, which version is drawn, a comment's name and the chat that owns one in
+`mobile/src/features/conversations/chatArtifacts.ts`; the card, the link, the drawing and the full view in
+`ArtifactCard.tsx`, `ArtifactLinkText.tsx`, `ArtifactBody.tsx` and `ArtifactScreen.tsx` beside it; the parts of a document
+that a tap picks in `mobile/src/components/document/markdownParts.ts`; the comment's way to the owning chat in
+`mobile/src/features/conversations/chatRequests.ts` and `useChatRequest.ts`. Doc: `mobile/docs/conversations.md` ("What an
+agent made and named"). Tests: `mobile/src/features/conversations/chatArtifacts.regression.test.js`,
+`mobile/src/features/conversations/shownSteps.regression.test.js`,
+`mobile/src/features/conversations/chatPlaceLogic.regression.test.js`,
+`mobile/src/components/document/markdownParts.regression.test.js`,
+`mobile/src/components/document/markdownRuns.regression.test.js`; its screens are the `artifact` ones in
+`mobile/scripts/screens/screens/chat.mjs`.
+
 **A place in a chat, and a quote, from an extension** (a surface's `openChat` with an `item` and `quoteInChat`; a
 frame's `tabs.focus` with an `item` and `chat.quote`): the functions in `packages/surface-reader/src/functions.ts`; what a
 press does once the chat is in front in `src/renderer/src/components/panels/agentChat/chatDelivery.ts`; where an id is in

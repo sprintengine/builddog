@@ -292,7 +292,12 @@ export function AppNavigator() {
     onOpenEditorShown: openEditorShown(navigation, chat),
     onOpenFile: (file: HomeStackParamList["ConversationEditorFiles"]["files"][number]) =>
       navigation.push("ConversationEditorFiles", { ...chat, files: [file], linked: true }),
-    onOpenArtifact: ((artifact) => navigation.push("Artifact", { ...chat, ...artifact, over: true })) satisfies OpenArtifact,
+    onOpenArtifact: ((artifact) =>
+      navigation.push(
+        // not-copy: this is a route name that the navigator matches, and no person reads it.
+        "Artifact",
+        { ...chat, ...artifact, over: true },
+      )) satisfies OpenArtifact,
     onOpenPullRequest: viewsPullRequests(chat.deviceId)
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
       : undefined,
