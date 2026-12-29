@@ -114,6 +114,7 @@
     "src/features/conversations/conversationLogic.ts",
     "src/features/conversations/shownSteps.ts",
     "src/features/conversations/chatArtifacts.ts",
+    "src/features/conversations/chatGlance.ts",
     "src/features/conversations/secretAskLogic.ts",
     "src/features/conversations/conversationImageLogic.ts",
     "src/features/conversations/replyFileLogic.ts",

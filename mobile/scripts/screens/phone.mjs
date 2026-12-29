@@ -81,6 +81,8 @@ export function makePhone(page) {
     async type(field, text) {
       const { each } = await reachable(page.getByRole('textbox', { name: startsWith(field) }), `type in ${quoted(field)}`)
       await each.fill(text)
+      // Filling says nothing of the caret, which a box that offers rows for what is typed there waits for.
+      await each.press('End')
       await page.waitForTimeout(300)
     },
 

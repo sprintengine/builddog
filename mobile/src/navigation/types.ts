@@ -93,7 +93,8 @@ export type HomeStackParamList = {
    * link that names none, on whichever paired desktops list it. `agent` keeps
    * the link's own name for it.
    */
-  ChatLink: { workspaceId: string; environment?: string; agent?: string };
+  /** `under` is the agents that a sub-agent runs under, the chat's own first, joined with commas as the link has them. */
+  ChatLink: { workspaceId: string; environment?: string; agent?: string; under?: string };
   /** The agents a chat sent off to work. Reads the open chat's live state; it holds no socket of its own. */
   ConversationAgents: { deviceId: string; workspaceId: string; agentId: string };
   /** One agent's own thread, by the id of the call that spawned it. */

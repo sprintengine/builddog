@@ -13,19 +13,22 @@ const row = (workspaceId, more = {}, pullRequests = []) => ({
   projectName: "app",
   projectKey: "app",
   ...more,
-  thread: { workspaceId, agentId: `${workspaceId}-agent`, title: "", createdAt: more.at ?? 0, pullRequests },
+  thread: { workspaceId, providerId: "codex-agent", agentId: `${workspaceId}-agent`, title: "", createdAt: more.at ?? 0, pullRequests },
 });
 const open = { deviceId: "desk", workspaceId: "mine", agentId: "mine-agent" };
 const chats = [
   row("mine", {}, [pr(3)]),
   row("older", { at: 1 }, [pr(8), pr(3)]),
   row("newer", { at: 2, projectKey: "other" }, [pr(20)]),
-  row("elsewhere", { deviceId: "laptop", environmentId: "env-laptop", at: 3 }),
+  row("elsewhere", { deviceId: "laptop", desktopName: "Laptop", environmentId: "env-laptop", at: 3 }),
 ];
 
-test("@ offers the other chats of the chat's own desktop, newest first", () => {
+test("@ offers the chats of every machine with their agent's mark, those of the chat's own desktop first", () => {
   const rows = chatReferences(chats, open);
-  assert.deepEqual(rows.map((entry) => entry.label), ["newer", "older"]);
+  assert.deepEqual(
+    rows.map((entry) => [entry.label, entry.detail, entry.mark.cli]),
+    [["newer", "app", "codex"], ["older", "app", "codex"], ["elsewhere", "Laptop", "codex"]],
+  );
   assert.equal(rows[0].markdown, "[newer](builddog://chat/env-desk/newer)");
 });
 
