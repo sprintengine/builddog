@@ -430,6 +430,7 @@ import { SideQuestionDrawer, useSideQuestion, type SideQuestionApi } from './age
 import { ReadinessState, readinessLabel, type ChatReadiness } from './agentChat/chatStates'
 import { PendingFirstMessage } from './agentChat/pendingFirstMessage'
 import { withRequestedTurn, type RequestedTurnRowCache } from './agentChat/requestedTurnRow'
+import { useEnvironmentMachineName } from '../../hooks/useMachineIdentity'
 import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { useLasting } from '../../hooks/useLasting'
 import {
@@ -1565,7 +1566,12 @@ function ConversationChatBodyAt({
   // Said only once the drop has lasted: most are over before anyone could read it.
   const environmentAwayNow = useEnvironmentAway(environment.route, environment.label)
   const environmentAway = useLasting(environmentAwayNow)
-  const waitingOn = environmentAway ? (environment.label ?? appCopy.panels.agentChatView.theMachine) : null
+  const environmentName = shortMachineName(
+    useEnvironmentMachineName(
+      environment.route ? { route: environment.route, name: environment.label ?? environment.route } : null,
+    ),
+  )
+  const waitingOn = environmentAway ? environmentName || appCopy.panels.agentChatView.theMachine : null
   const rowsWithStatus = useMemo(() => {
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
     previousRowsRef.current = rows
@@ -6394,7 +6400,7 @@ function ConversationChatBodyAt({
                       {/* Opened while its machine is away: nothing of it was ever read, which is not an empty chat. */}
                       {environmentAwayNow && !hydrated
                         ? appCopy.panels.agentChatView.messagesOutOfReach(
-                            environment.label ?? appCopy.panels.agentChatView.theMachine,
+                            environmentName || appCopy.panels.agentChatView.theMachine,
                           )
                         : appCopy.panels.agentChatView.noMessagesYet}
                     </p>

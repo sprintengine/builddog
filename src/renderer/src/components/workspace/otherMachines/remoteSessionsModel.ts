@@ -38,7 +38,7 @@ import { workspaceProjectRootOf } from '../../../utils/workspaceWorktree'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import { environmentStatus } from '../../../../../../packages/client-runtime/src/environments/environmentStatus'
 import { copy as appCopy } from '../../../../../shared/copy'
-import { remoteLastKnownOf, type RemoteLastKnown } from './remoteListFreshness'
+import { machineOpens, remoteLastKnownOf, type RemoteLastKnown } from './remoteListFreshness'
 import type { EnvironmentListFailure } from '../../../studio/environmentChatsFreshness'
 import type { ChatView } from '../../../../../shared/chat-views'
 import { layerIdOfChatView } from '../../../store/windowChatViews'
@@ -91,6 +91,8 @@ export type RemoteBrowseEntry = {
    * did: the rows are then a last-known list (`remoteLastKnownOf`).
    */
   listFailure?: EnvironmentListFailure | null
+  /** Its connection has been down for longer than a short drop (`EnvironmentRows.away`). */
+  away?: true
 }
 
 /** No chat management from here: a pairing that may only follow. */
@@ -807,8 +809,13 @@ export function environmentChatRows(input: {
     const best = environment ? environmentRouteOf(environment) : null
     if (!drawnBy.has(id) || source.route === best) drawnBy.set(id, source.route)
   }
-  // A project's threads go where the project is listed: one whose machine is not drawn now takes none out of here.
-  const threads = threadsElsewhereOf(reachable.flatMap((source) => source.entry.projects ?? []))
+  // A project's threads go where the project can be opened. One whose machine is away, or is not drawn now, takes
+  // none out of here: the threads run on, and could be read and answered nowhere.
+  const threads = threadsElsewhereOf(
+    resolved.flatMap(({ source, environment }) =>
+      !source.entry.away && machineOpens(lastKnownOfSource(source, environment)) ? (source.entry.projects ?? []) : [],
+    ),
+  )
   const lists: RemoteConversation[][] = []
   for (const { source, environment } of resolved) {
     if (source.environmentId && drawnBy.get(source.environmentId) !== source.route) continue

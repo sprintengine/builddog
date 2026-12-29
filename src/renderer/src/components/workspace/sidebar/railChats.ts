@@ -2,6 +2,7 @@ import type { Workspace } from '../../../../../shared/workspace'
 import { startingEnvironmentChat } from '../../../studio/pendingChatChanges'
 import { isSettledWorkspace } from '../../../utils/workspaceSettle'
 import { isSnoozedWorkspace } from '../../../utils/workspaceSnooze'
+import { machineOpens } from '../otherMachines/remoteListFreshness'
 import {
   remoteConversationAsleep,
   remoteRowActivity,
@@ -38,15 +39,12 @@ export function drawnChatKeyOf(row: HTMLElement): string | null {
   return row.dataset.workspaceId || row.dataset.chatAddress || null
 }
 
-/**
- * Whether opening another machine's chat now would show it. One whose machine
- * is not answering, has signed this device out or shares no protocol would
- * not, and one that is still starting is not there yet. A distribution or a
- * container that is only not running is started by opening its chat.
- */
+/** Whether opening another machine's chat now would show it: one that is still starting is not there yet. */
 function opensNow(conversation: RemoteConversation): boolean {
-  if (conversation.lastKnown && conversation.lastKnown.reason !== 'not-connected') return false
-  return startingEnvironmentChat(conversation.route, conversation.workspaceId) === null
+  return (
+    machineOpens(conversation.lastKnown) &&
+    startingEnvironmentChat(conversation.route, conversation.workspaceId) === null
+  )
 }
 
 /** This computer's chats and every other machine's, each as the sidebar lists it. */

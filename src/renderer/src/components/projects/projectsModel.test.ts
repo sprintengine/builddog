@@ -131,6 +131,18 @@ test('a thread that another machine’s project runs on this computer is in no l
   expect([...threadsRunHere(made, [making], 'env-box')]).toEqual([])
 })
 
+test('a thread whose project’s machine is away is an ordinary chat, which its own machine can still answer', () => {
+  const unread = { ...shop, lastKnown: { reason: 'not-answering', since: 1 } as const }
+  for (const away of [unread, { ...shop, away: true as const }]) {
+    expect([...projectChatIds([{ id: 'chat-here' }], [away], 'env-here')]).toEqual([])
+    expect(projectThreadToOpen([away], tax)).toBeNull()
+  }
+  // One that only rests is started by opening the project, which leads to its threads.
+  const resting = { ...shop, lastKnown: { reason: 'not-connected', since: 1 } as const }
+  expect([...projectChatIds([{ id: 'chat-here' }], [resting], 'env-here')]).toEqual(['chat-here'])
+  expect(projectThreadToOpen([resting], tax)?.agentId).toBe('agent-tax')
+})
+
 test('a thread on another machine opens beside its project’s chat, whatever names it', () => {
   const spec = expect.objectContaining({ route: 'tailnet:c1', chatId: 'chat-shop' })
   expect(projectThreadToOpen([shop], tax)).toEqual({ spec, under: ['agent-lead'], agentId: 'agent-tax' })

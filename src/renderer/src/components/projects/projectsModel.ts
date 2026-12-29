@@ -13,7 +13,7 @@ import type { Workspace } from '../../../../shared/workspace'
 import { useEnvironments } from '../../hooks/useEnvironments'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { reachedOverTailnet, WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
-import type { RemoteLastKnown } from '../workspace/otherMachines/remoteListFreshness'
+import { machineOpens, type RemoteLastKnown } from '../workspace/otherMachines/remoteListFreshness'
 import {
   lastKnownOfSource,
   type EnvironmentChatSourceView,
@@ -37,6 +37,8 @@ export type WindowProject = StudioProject & {
   machine: MachineRef
   /** Why this is an old reading, when its machine can't be asked now. */
   lastKnown: RemoteLastKnown | null
+  /** The connection to its machine has been down for longer than a short drop (`EnvironmentRows.away`). */
+  away?: true
 }
 
 /** Every machine's projects, in the order a person keeps them: newest first until one is moved. */
@@ -68,6 +70,7 @@ export function windowProjects(input: {
         machineName: environment?.displayName ?? source.machineName,
         machine: environment?.machine ?? { kind: 'paired', name: source.machineName },
         lastKnown,
+        ...(source.entry.away ? { away: true as const } : {}),
       })
   }
   return projects.sort((a, b) => a.sortOrder - b.sortOrder || b.createdAt - a.createdAt || a.key.localeCompare(b.key))
@@ -122,6 +125,19 @@ export function openSpecOfProject(project: WindowProject): RemoteSessionOpenSpec
   }
 }
 
+/**
+ * The projects whose threads elsewhere are found by way of them: those whose
+ * machine can be opened now. While one is away its threads run on, on machines
+ * that this window may reach, and there is no other way to read and answer them.
+ */
+const leadingTo = <P extends Partial<Pick<WindowProject, 'lastKnown' | 'away'>>>(
+  projects: readonly P[],
+): readonly P[] => projects.filter((project) => !project.away && machineOpens(project.lastKnown ?? null))
+
+/** The project that leads to a chat of another machine (`leadingTo`), as this window last read them; null for any other. */
+export const projectLeadingTo = (chat: { environmentId: string | null; chatId: string }) =>
+  projectOfThreadElsewhere(leadingTo(knownProjects()), chat)
+
 /** A chat as a row, a link or a notice names it, and a sub-agent in it where a link does. */
 export type NamedChat = {
   environmentId: string | null
@@ -134,13 +150,14 @@ export type NamedChat = {
  * How a chat that is a project's thread on another machine opens: the
  * project's chat, and the thread beside it (`openLinkedSubagent`), as a thread
  * on the project's own machine does. Null for any other chat, and for one whose
- * machine has not said its id.
+ * machine has not said its id. Null too while the project's machine is away:
+ * the thread is then an ordinary chat (`leadingTo`), and opens as one.
  */
 export function projectThreadToOpen(
   projects: readonly WindowProject[],
   chat: NamedChat,
 ): { spec: RemoteSessionOpenSpec; under: string[]; agentId: string } | null {
-  const found = chat.environmentId === null ? null : projectOfThreadElsewhere(projects, chat)
+  const found = chat.environmentId === null ? null : projectOfThreadElsewhere(leadingTo(projects), chat)
   const spec = found ? openSpecOfProject(found.project) : null
   if (!found || !spec) return null
   const under = [found.project.agentId]
@@ -160,7 +177,7 @@ export function projectThreadToOpen(
  */
 export function projectChatIds(
   workspaces: readonly ChatRecord[],
-  projects: readonly Pick<WindowProject, 'id' | 'route' | 'chatId' | 'threadsElsewhere'>[],
+  projects: readonly Pick<WindowProject, 'id' | 'route' | 'chatId' | 'threadsElsewhere' | 'lastKnown' | 'away'>[],
   ownEnvironmentId: string | null,
 ): ReadonlySet<string> {
   const here = projects.filter((project) => project.route === WINDOW_STUDIO_ROUTE)
@@ -181,10 +198,10 @@ type ChatRecord = Pick<Workspace, 'id' | 'projectId'> & { agents?: Readonly<Reco
  */
 export function threadsRunHere(
   workspaces: readonly ChatRecord[],
-  projects: readonly Pick<WindowProject, 'threadsElsewhere'>[],
+  projects: readonly Pick<WindowProject, 'threadsElsewhere' | 'lastKnown' | 'away'>[],
   ownEnvironmentId: string | null,
 ): ReadonlySet<string> {
-  const here = projects.flatMap(
+  const here = leadingTo(projects).flatMap(
     (project) => project.threadsElsewhere?.filter((thread) => thread.environmentId === ownEnvironmentId) ?? [],
   )
   if (here.length === 0) return NO_CHATS
@@ -205,7 +222,7 @@ export function useOwnEnvironmentId(): string | null {
 }
 
 /** The projects as this window last read them, outside React: for a link that names one of their threads. */
-export const knownProjects = (): readonly WindowProject[] => useKnown.getState().projects
+const knownProjects = (): readonly WindowProject[] => useKnown.getState().projects
 
 const useKnown = create<{ projects: readonly WindowProject[] }>()(() => ({ projects: [] }))
 

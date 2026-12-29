@@ -1,4 +1,5 @@
 import { copy } from '../../../shared/copy'
+import { CONNECTION_QUIET_MS } from '../hooks/useLasting'
 import { errorMessage } from '../../../shared/errors'
 import { StudioError, type StudioClient, type StudioClientState } from '../../../../packages/client-runtime/src/public'
 import {
@@ -138,6 +139,13 @@ export type EnvironmentRows = {
    * said here until none has been for a while (`UNANSWERED_QUIET_MS`).
    */
   listFailure?: EnvironmentListFailure | null
+  /**
+   * It is followed, and its connection has been down for longer than a short
+   * drop (`CONNECTION_QUIET_MS`). Its rows say nothing of that by themselves:
+   * its agents are usually still working. What can only be opened by way of
+   * it reads this, such as a project's thread on a machine that does answer.
+   */
+  away?: true
   /**
    * A paired desktop's chat containers and their chats, as it last listed
    * them (`containerChats.list`). Each container's chats are drawn from here
@@ -375,8 +383,24 @@ export function createEnvironmentChatSource(
     stale: true,
     rows: NO_ROWS,
   }
+  /** Stops following the environment, while something does. */
+  let following: (() => void) | null = null
+  let awayTimer: ReturnType<typeof setTimeout> | null = null
+  /** The rows with `away` as the connection stands now, or in a while if it stays down. */
+  const notingAway = (next: EnvironmentChatsSnapshot): EnvironmentChatsSnapshot => {
+    if (next.stale && following !== null && !closed) {
+      if (!next.rows.away)
+        awayTimer ??= setTimeout(() => publishRows((rows) => ({ ...rows, away: true })), CONNECTION_QUIET_MS)
+      return next
+    }
+    if (awayTimer !== null) clearTimeout(awayTimer)
+    awayTimer = null
+    if (!next.rows.away) return next
+    const { away: _back, ...rows } = next.rows
+    return { ...next, rows }
+  }
   const publish = (next: EnvironmentChatsSnapshot): void => {
-    snapshot = next
+    snapshot = notingAway(next)
     for (const listener of [...listeners]) listener()
   }
   function markStale(): void {
@@ -740,7 +764,6 @@ export function createEnvironmentChatSource(
     if (askable && readDue(history, trigger, Date.now())) readRows()
   }
 
-  let following: (() => void) | null = null
   const follow = (): void => {
     if (following || closed) return
     const stopSessions = readsSessions
@@ -800,6 +823,7 @@ export function createEnvironmentChatSource(
       clearInterval(clock)
       stopActivity()
     }
+    snapshot = notingAway(snapshot)
     read()
     readRows()
   }
@@ -811,6 +835,7 @@ export function createEnvironmentChatSource(
     clearUnanswered()
     following?.()
     following = null
+    snapshot = notingAway(snapshot)
   }
 
   return {

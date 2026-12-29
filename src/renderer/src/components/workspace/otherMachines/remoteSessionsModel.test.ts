@@ -558,6 +558,10 @@ test('a project’s thread on another machine is with its project, and in no lis
   // With the project out of sight it would be nowhere, so it is an ordinary chat.
   const offTailnet = { onTailnet: false, reachedOverTailnet: (route: string) => route.startsWith('tailnet:') }
   assert.deepEqual(shown([mini, box], offTailnet), ['build-box sw1', 'build-box sw2'])
+  // So it is while the machine that keeps the project does not answer: the thread can still be answered where it runs.
+  const listFailure = { kind: 'unavailable', message: 'No answer.' } as const
+  for (const said of [{ listFailure }, { away: true as const }])
+    assert.ok(shown([{ ...mini, entry: { ...mini.entry, ...said } }, box]).includes('build-box sw1'))
   // One that was settled there is with its project too.
   const rested = source('ssh:build-box', 'build-box', { browse: browse([held('sw1', 'Fix tax', { settledAt: 5 })]) })
   assert.deepEqual(rows([mini, rested], { settled: true }), [])

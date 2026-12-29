@@ -2,10 +2,9 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 
 import type { ArtifactLink } from '../../../../../../../packages/studio-protocol/src/chat-link'
 import type { ConversationImageAttachment, ConversationKey } from '../../../../../../shared/conversation-runtime'
-import { projectOfThreadElsewhere } from '../../../../../../shared/conversation/projectThreads'
 import { copy } from '../../../../../../shared/copy'
 import { showToast } from '../../../../store/toastStore'
-import { knownProjects } from '../../../projects/projectsModel'
+import { projectLeadingTo } from '../../../projects/projectsModel'
 import { currentEnvironments } from '../../../../hooks/useEnvironments'
 import { environmentChatSourceViews, environmentIdOfRoute } from '../../../workspace/otherMachines/environmentChatsNow'
 import { chatSourcesAvailable, WINDOW_STUDIO_ROUTE } from '../../../../studio/environmentStudio'
@@ -187,7 +186,7 @@ export const sameChat = (a: PaneChat, b: PaneChat): boolean =>
 
 /** The same link by way of the project, for one into a thread that runs on another machine than its project. */
 function throughProject(link: ArtifactLink): ArtifactLink {
-  const found = projectOfThreadElsewhere(knownProjects(), link)
+  const found = projectLeadingTo(link)
   if (!found?.project.environmentId) return link
   const { environmentId, chatId, agentId } = found.project
   return { ...link, environmentId, chatId, under: [agentId, ...link.under] }

@@ -146,7 +146,13 @@ A thread on another machine is a chat in that machine's own list, and it would b
 chats those are (`StudioProject.threadsElsewhere`), and every client leaves them out of its lists of chats: the sidebar,
 the phone's list, the palette and the `@` menu (`outsideProjects`, `chatsOutsideProjects`). Whatever names one, be it a
 link, a notice, or a search that found something said in it, opens the project with the thread beside it. A machine that
-does not say hides nothing: the chat is then an ordinary one in the list.
+does not say hides nothing: the chat is then an ordinary one in the list. A thread is known by its agent from the moment
+it is asked for, before its chat has an id, so it is not in that list while it is being made either.
+
+The same holds once the project's machine has been away for about 10 seconds (`EnvironmentRows.away`). The project then
+opens nothing, and its thread on a machine that does answer may be waiting for the person. So the lists, the links and
+the next waiting chat (`projectsModel.ts`, `remoteSessionsModel.ts`) treat it as an ordinary chat there until the
+project's machine is back. Otherwise nobody could find or answer it.
 
 ## 8. The details card and the counts
 
