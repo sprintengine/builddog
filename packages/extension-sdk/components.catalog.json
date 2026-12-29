@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "catalogId": "builddog/catalog/10",
+  "catalogId": "builddog/catalog/11",
   "protocolVersion": "1.0",
   "title": "BuildDog components",
   "description": "BuildDog's components catalogue in A2UI form: the components that every BuildDog client draws with its own controls.",
@@ -4914,6 +4914,21 @@
                     "md",
                     "lg"
                   ]
+                },
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "$ref": "common_types.json#/$defs/FunctionCall"
+                }
+              ]
+            },
+            "scaleGroup": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
                 },
                 {
                   "$ref": "common_types.json#/$defs/DataBinding"

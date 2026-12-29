@@ -9651,6 +9651,24 @@ export const en = {
         couldNotCopyToThe: 'Couldn’t copy to the clipboard.',
       },
       document: {
+        // mobile/src/components/document/Commenting.tsx
+        commenting: {
+          comment: 'Comment',
+          tapAPart: (name: string) => `Tap the part you want to comment on. Your comment goes to ${name}.`,
+          on: (what: string) => `On “${what}”`,
+          close: 'Close the comment',
+          sendTo: (name: string) => `Send to ${name}`,
+          keptForNext: 'When this is off, your comment waits and goes with your next message.',
+          addAComment: 'Add a comment',
+          send: 'Send comment',
+          keep: 'Keep comment',
+          remove: 'Remove comment',
+          onItsWay: (name: string) => `On its way to ${name}`,
+          waiting: (count: number) =>
+            count === 1 ? '1 comment waits for your next message' : `${count} comments wait for your next message`,
+          sendCount: (count: number) => (count === 1 ? 'Send it now' : `Send ${count} now`),
+          openPin: (n: number) => `Comment ${n}`,
+        },
         // mobile/src/components/document/MarkdownDocument.tsx
         markdownDocument: {
           quote: (n: unknown) => `Quote ${n}`,
@@ -9681,7 +9699,6 @@ export const en = {
             drawingTheVisual: 'Drawing the visual',
             openTheVisualFullScreen: 'Open the visual full screen',
             closeTheVisual: 'Close the visual',
-            comment: 'Comment',
             tapToComment: 'Tap the part you want to comment on',
           },
           // mobile/src/components/document/rich/richRenderer.ts
@@ -9808,10 +9825,19 @@ export const en = {
       // mobile/src/features/conversations/ChatPage.tsx
       artifactScreen: {
         close: 'Close',
-        comment: 'Comment',
         openItsChat: (name: string) => `Open its chat, ${name}`,
-        tapAPart: (name: string) => `Tap the part you want to comment on. Your comment goes to ${name}.`,
         noAnswerYet: 'The machine that has this hasn’t answered yet. It will show here when it does.',
+      },
+      // mobile/src/features/conversations/OutputCard.tsx and ProjectSheet.tsx
+      outputs: {
+        format: { page: 'Page', document: 'Document', diagram: 'Diagram', picture: 'Picture' },
+        state: { open: 'Open', merged: 'Merged', closed: 'Closed' },
+        tabs: {
+          artifacts: 'Artifacts',
+          pullRequests: 'Pull requests',
+          noArtifacts: 'Nothing here yet. Mock-ups, documents and pictures that its agents make show up here.',
+          noPullRequests: 'No pull requests yet.',
+        },
       },
       chatPage: {
         changes: 'Changes',
@@ -10154,7 +10180,6 @@ export const en = {
         opensThePictureFullScreen: 'Opens the picture full screen.',
         loadingImage: 'Loading image…',
         closePicture: 'Close picture',
-        comment: 'Comment',
         tapToComment: 'Tap the part you want to comment on',
         thisImageIsNoLonger: 'This image is no longer on the desktop.',
         thisImageIsTooLarge: 'This image is too large to show.',

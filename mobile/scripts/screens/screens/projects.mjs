@@ -81,6 +81,26 @@ export default [
     shows: 'Ready to review',
   },
   {
+    name: 'project-artifacts',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.tap(/^1 question/)
+      await phone.tap('Artifacts')
+    },
+    shows: /^Page · /,
+  },
+  {
+    name: 'project-pull-requests',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Storefront/)
+      await phone.tap(/^1 question/)
+      await phone.tap('Pull requests')
+    },
+    shows: /^Open · #/,
+  },
+  {
     // A routine that came due is no message of the person's.
     name: 'project-routine-message',
     ...home,

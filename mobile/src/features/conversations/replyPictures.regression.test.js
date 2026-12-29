@@ -49,6 +49,8 @@ function phone() {
           return new Proxy({ StyleSheet: { create: (styles) => styles } }, { get: (known, key) => known[key] ?? String(key) });
         if (id === "./ConversationImage") return load("ConversationImage");
         if (id === "./ZoomablePicture") return { ZoomablePicture: "ZoomablePicture" };
+        if (id.endsWith("/document/Commenting")) return { useCommenting: () => ({ on: false, pins: [] }), CommentPins: "CommentPins" };
+        if (id.endsWith("/components/KeyboardRoom")) return { KeyboardRoom: "KeyboardRoom", useFootInset: () => 0 };
         if (id === "./ReplyMedia") return { ReplyMedia: "ReplyMedia" };
         if (id === "./liveConversation") return { useLiveConversation: () => live };
         if (id.endsWith("/theme/ThemeProvider")) return { useThemedStyles: () => ({}) };

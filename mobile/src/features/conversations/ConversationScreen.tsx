@@ -31,7 +31,7 @@ import { haptics } from "../../components/haptics";
 import { CircleButton } from "../../components/CircleButton";
 import { ChevronIcon, ScheduleIcon, iconSize } from "../../components/glyphs";
 import { SheetOption } from "../../components/SheetOption";
-import { VisualCommentsContext, VisualTurnContext, type VisualCitation, type VisualComments } from "../../components/document/visualComments";
+import { VisualCommentsContext, VisualTurnContext } from "../../components/document/visualComments";
 import type { QuoteMark } from "../../components/document/MarkdownDocument";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
@@ -48,7 +48,8 @@ import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
 import { ChatDesktopClock, useDesktopClock } from "./desktopClock";
-import { flushComposerDrafts, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
+import { flushComposerDrafts, holdComposerDraft, loadComposerDrafts, peekComposerDraft, saveComposerDraft } from "../../storage/composerDrafts";
+import { chatCommentBox, holdOpenChat } from "./commentBox";
 import { draftKey } from "./composerDrafts";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -69,7 +70,7 @@ import { followUpAction, followUpSendLabel, steerOffered } from "./followUp";
 import { chatHostMark, stripPullRequest } from "./chatMarks";
 import { openPullRequest } from "./ChatMarkViews";
 import { ChatPills } from "./ChatPills";
-import { ProjectSheet } from "./ProjectSheet";
+import { ProjectSheet, type ProjectTab } from "./ProjectSheet";
 import { ThreadQuestions } from "./ThreadQuestions";
 import { useProjectNow } from "./useProjectNow";
 import { lastPersonAt, projectCountsOf } from "../../../../src/shared/conversation/projectThreads";
@@ -171,7 +172,6 @@ import {
   splitQuoteDraft,
 } from "./quoteLogic";
 import {
-  QUOTE_TOKEN_MAX_CHARS,
   quoteHasSource,
   nextQuoteNumber,
   quoteAnchorKey,
@@ -508,6 +508,8 @@ export function ConversationScreen({
   useEffect(() => {
     if (draftRestored.current) saveComposerDraft(draftId, text);
   }, [draftId, text]);
+  // A comment written over an artifact or a picture goes into the draft from there.
+  useEffect(() => holdComposerDraft(draftId, setText), [draftId]);
   useEffect(() => flushComposerDrafts, []);
   // Dictation adds to the draft; it never sends. What was said lands where
   // typing would, to be read and fixed before it goes. It is turned into text
@@ -684,8 +686,6 @@ export function ConversationScreen({
     held: () => dragging.current,
   });
   const messageBox = useRef<TextInput>(null);
-  // Puts a place on a visual or an artifact in the draft; `open` says when its sheet may come up. Filled in below.
-  const takeVisualComment = useRef<(citation: VisualCitation, open: (show: () => void) => void) => void>(() => undefined);
   // What the chat already says, whose quotes keep their numbers while they are in sight.
   const said = () => [
     ...chat.rows.flatMap((row) => (row.kind === "message" && row.role === "user" ? [row.text] : [])),
@@ -718,8 +718,6 @@ export function ConversationScreen({
       // Once the chat's screen has slid in: a keyboard that comes up during the slide is dropped again.
       setTimeout(() => messageBox.current?.focus(), 400);
     },
-    // The same wait: iOS opens no sheet over a screen that is still sliding.
-    onComment: (citation) => takeVisualComment.current(citation, (show) => void setTimeout(show, 400)),
   });
   const mounted = useRef(true);
   // A revoked phone is recorded against its desktop; when that desktop is the
@@ -1363,7 +1361,12 @@ export function ConversationScreen({
     parent !== undefined &&
     projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, ...parent.at, agentId: parent.agentId }) !== null;
   const [projectOpen, setProjectOpen] = useState(false);
-  const openProject = useCallback(() => setProjectOpen(true), []);
+  const [projectTab, setProjectTab] = useState<ProjectTab>("threads");
+  const openProjectAt = useCallback((tab: ProjectTab) => {
+    setProjectTab(tab);
+    setProjectOpen(true);
+  }, []);
+  const openProject = useCallback(() => openProjectAt("threads"), [openProjectAt]);
   const projectGoing = useProjectNow({
     on: inProjectChat,
     offers: chat.offers,
@@ -1374,7 +1377,7 @@ export function ConversationScreen({
     threads: chat.subagents,
     personAt: useMemo(() => lastPersonAt(chat.pills.entries, chat.page.hasMore), [chat.pills.entries, chat.page.hasMore]),
   });
-  const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing, inProject?.routines?.length), onOpen: openProject } : null;
+  const projectPills = projectGoing ? { counts: projectCountsOf(projectGoing, inProject?.routines?.length), onOpen: openProjectAt } : null;
   // "See subagents", and the page's row for them, lead to a project's own list.
   const openAgents = inProjectChat ? openProject : onOpenAgents;
   // A subagent shares its parent's workspace, whose name is the parent's: it
@@ -1886,23 +1889,45 @@ export function ConversationScreen({
     // Picked from as it reads, its Markdown taken off.
     if (reply.trim()) setQuoting({ turn, reply: markdownPlain(reply) });
   }, []);
-  // A place tapped in a visual or a picture is a quote as a passage is: into
-  // the draft, then its sheet for the comment.
-  takeVisualComment.current = (citation, open) => {
-    const token = quoteToken({ ...citation, n: nextQuoteNumber([text, ...said()]), comment: "" });
-    if (token.length > QUOTE_TOKEN_MAX_CHARS) {
-      chat.setNotice(quoteRefusalText("too_long"));
-      return;
-    }
-    setText((current) => withQuoteToken(current, token));
-    const shown = splitQuoteDraft(token).quotes[0];
-    if (shown) open(() => setShownQuote({ quote: shown, draft: true }));
+  // The chat's own way to send a comment that is written over something else, while this screen is open under it.
+  const sendComment = useRef<(message: string) => Promise<void>>(async () => undefined);
+  sendComment.current = async (message) => {
+    const steers =
+      followUpAction({
+        turnBusy: chat.turnBusy,
+        steerable: steerOffered({
+          declared: chat.takesSteer,
+          chatSteers: activeThread.capabilities?.steer,
+          turnBusy: chat.turnBusy,
+        }),
+        behavior: followUpBehavior,
+        alternate: false,
+      }) === "steer";
+    await queue(message, [], steers);
   };
-  const afterViewer = sheetHandoff.after;
-  const viewerGone = sheetHandoff.onDismiss;
-  const visualComments = useMemo<VisualComments | null>(
-    () => (canOperate ? { comment: (citation) => takeVisualComment.current(citation, afterViewer), onDismiss: viewerGone } : null),
-    [canOperate, afterViewer, viewerGone],
+  const saidNow = useRef(said);
+  saidNow.current = said;
+  useEffect(
+    () =>
+      holdOpenChat(
+        { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+        { send: (message) => sendComment.current(message), said: () => saidNow.current() },
+      ),
+    [deviceId, thread.workspaceId, thread.agentId],
+  );
+  const { api: chatApi, quoteTokens } = chat;
+  const visualComments = useMemo(
+    () =>
+      canOperate
+        ? chatCommentBox({
+            chat: { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+            name: chatTitle,
+            desktop: session ?? null,
+            api: chatApi ?? null,
+            quoteTokens,
+          })
+        : null,
+    [canOperate, deviceId, thread.workspaceId, thread.agentId, chatTitle, session, chatApi, quoteTokens],
   );
   const openSentQuote = useCallback((quote: ChatQuoteToken) => setShownQuote({ quote, draft: false }), []);
   // A subagent this chat started, opened over it with the way back up.
@@ -3075,6 +3100,9 @@ export function ConversationScreen({
           visible={projectOpen}
           project={inProject}
           now={projectGoing}
+          own={activeThread.pullRequests ?? []}
+          tab={projectTab}
+          onTab={setProjectTab}
           onClose={() => setProjectOpen(false)}
           onOpenThread={openSubagent}
           onOpenPullRequest={(pr) => (onOpenPullRequest ? onOpenPullRequest(pr.url) : openPullRequest(pr))}

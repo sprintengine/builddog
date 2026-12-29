@@ -153,6 +153,12 @@ export const ownerInTime = (
 ): Promise<ArtifactOwner | null> =>
   Promise.race([looking?.catch(() => null) ?? null, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 
+/** What tells one version's comments from another's, as the desktop's own of this name does. */
+export function artifactContentKey(artifactId: string, version: number): string {
+  // not-copy: this is a key that quotes of one drawing are compared by, and no person reads it.
+  return `artifact:${artifactId}@${version}`;
+}
+
 /**
  * A comment on a place in one version, as the desktop's comment on it is
  * written: named "<title>, version N", and told from another version's by the
@@ -168,8 +174,7 @@ export function artifactCitation(
 ): VisualCitation {
   return visualCitation(
     {
-      // not-copy: this is a key that quotes of one drawing are compared by, and no person reads it.
-      content: `artifact:${artifact.id}@${version}`,
+      content: artifactContentKey(artifact.id, version),
       name: words.named(artifact.title, version),
       kind: artifact.format === "picture" ? "picture" : "drawing",
       turnId: turnId ?? null,

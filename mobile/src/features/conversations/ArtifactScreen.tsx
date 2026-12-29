@@ -1,5 +1,6 @@
+import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { StudioArtifact } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
@@ -7,7 +8,7 @@ import { useChatOffers } from "../../api/chatOffers";
 import { createDesktopConversationsApi } from "../../api/desktopConversations";
 import { holdCarriedWhileInFront, studioTargetOf } from "../../api/desktopStudio";
 import { BottomSheet } from "../../components/BottomSheet";
-import { ArtifactGlyph, ChevronIcon, CliLogo, CloseIcon, CommentIcon, iconSize } from "../../components/glyphs";
+import { ArtifactGlyph, ChevronIcon, CliLogo, CloseIcon, iconSize } from "../../components/glyphs";
 import { IconButton } from "../../components/IconButton";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { SheetOption } from "../../components/SheetOption";
@@ -15,9 +16,12 @@ import { useToast } from "../../components/Toast";
 import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedControl, space, touchSlop, typography, type Theme } from "../../theme/tokens";
-import { ArtifactFailed, ArtifactStage, ArtifactWait, type ArtifactPlace } from "./ArtifactBody";
+import { useCommenting } from "../../components/document/Commenting";
+import { visualKey } from "../../../../src/shared/chat-quotes";
+import { ArtifactFailed, ArtifactStage, ArtifactWait } from "./ArtifactBody";
 import {
   artifactCitation,
+  artifactContentKey,
   chatThreadTitle,
   findArtifactOwner,
   knownArtifacts,
@@ -28,8 +32,8 @@ import {
   type ArtifactTarget,
   type ChatArtifacts,
 } from "./chatArtifacts";
-import { askOfChat } from "./chatRequests";
 import { useChats } from "./ChatsContext";
+import { chatCommentBox } from "./commentBox";
 import { chatSessionOf } from "./containerChats";
 import { chatThreadCli } from "./launchLogic";
 import { useArtifactList, useArtifactVersion, useChatArtifacts } from "./useChatArtifacts";
@@ -42,13 +46,14 @@ const QUIET_MS = 15_000;
 const HEADER_CONTROL = 34;
 
 /**
- * An artifact with the whole screen: its versions and Comment, which works as it does on a visual in a reply. It is
+ * An artifact with the whole screen: its versions, and Comment, which is
+ * written right here (`Commenting.tsx`). It is
  * read from the server of the chat that owns it, wherever that chat runs and
  * whichever chat it was opened from.
  *
  * The desktop shows that chat beside the artifact. A phone has no room for it,
- * so the header names it and a tap goes there. A comment goes there too: it is
- * put in that chat's message box, and the chat opens on it.
+ * so the header names it and a tap goes there. A comment goes there too, sent
+ * at once or kept in that chat's draft, and the person stays on the artifact.
  */
 export function ArtifactScreen({
   target,
@@ -124,7 +129,7 @@ export function ArtifactScreen({
     return () => void (gone.current = true);
   }, []);
   const openOwner = () => {
-    if (row || found || !looks) return onOpenOwner(row ? { thread: row.thread, ...(row.threadOf ? { parent: row.threadOf } : {}) } : found);
+    if (row || found) return onOpenOwner(row ? { thread: row.thread, ...(row.threadOf ? { parent: row.threadOf } : {}) } : found);
     if (opening.current) return;
     opening.current = true;
     void ownerInTime(looking.current).then((owner) => {
@@ -136,17 +141,31 @@ export function ArtifactScreen({
   // Read once: it is what was newest when this was opened that counts.
   const [picked, setPicked] = useState(() => pickedAtOpen(artifact ?? undefined, target.version));
   const [picking, setPicking] = useState(false);
-  const [commenting, setCommenting] = useState(false);
   const shown = artifact ? shownVersion(artifact, picked) : null;
   const canComment = offers.operate && artifacts !== null && artifact !== null;
-
-  const comment = (place: ArtifactPlace) => {
-    if (!artifact || shown === null) return;
-    setCommenting(false);
-    const turnId = shown === target.version ? target.turnId : null;
-    askOfChat({ deviceId, workspaceId, agentId }, { kind: "comment", citation: artifactCitation(artifact, shown, place, turnId) });
-    openOwner();
-  };
+  const { quotes } = offers;
+  const box = useMemo(
+    () =>
+      canComment
+        ? chatCommentBox({ chat: { deviceId, workspaceId, agentId }, name: ownerName, desktop: session ?? null, api, quoteTokens: quotes })
+        : null,
+    [canComment, deviceId, workspaceId, agentId, ownerName, session, api, quotes],
+  );
+  const commenting = useCommenting({
+    chat: box,
+    contentKey: visualKey(artifactContentKey(artifactId, shown ?? 0)),
+    cite: (place) => artifactCitation(artifact!, shown!, place, shown === target.version ? target.turnId : null),
+  });
+  const foot = useScreenBottomInset();
+  // Android's Back puts the comment's box away first, while this is the screen in front.
+  const holdsBack = useIsFocused() && commenting.writing;
+  const back = useRef(commenting.back);
+  back.current = commenting.back;
+  useEffect(() => {
+    if (!holdsBack) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => back.current());
+    return () => subscription.remove();
+  }, [holdsBack]);
 
   const title = artifact?.title ?? target.title ?? words.artifact;
   return (
@@ -156,14 +175,7 @@ export function ArtifactScreen({
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
           {title}
         </Text>
-        {canComment ? (
-          <IconButton
-            icon={<CommentIcon size={iconSize.md} tone={commenting ? "accentPrimary" : "textPrimary"} />}
-            label={phoneWords.comment}
-            onPress={() => setCommenting(!commenting)}
-            selected={commenting}
-          />
-        ) : null}
+        {commenting.button}
         <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={phoneWords.close} onPress={onClose} />
       </View>
       <View style={styles.controls}>
@@ -188,7 +200,7 @@ export function ArtifactScreen({
         {!studio && !conversationsApiOverride ? (
           <ArtifactFailed message={words.machineAway} />
         ) : artifact && artifacts && shown !== null ? (
-          <Version artifact={artifact} artifacts={artifacts} commenting={commenting} key={shown} onPlace={comment} version={shown} />
+          <Version artifact={artifact} artifacts={artifacts} commenting={commenting} key={shown} version={shown} />
         ) : list ? (
           <ArtifactFailed message={words.gone} />
         ) : quiet ? (
@@ -197,7 +209,7 @@ export function ArtifactScreen({
           <ArtifactWait style={styles.wait} />
         )}
       </View>
-      {commenting ? <CommentHint name={ownerName} /> : null}
+      {commenting.foot ? <View style={{ paddingBottom: foot }}>{commenting.foot}</View> : null}
       <BottomSheet onClose={() => setPicking(false)} title={words.versions} visible={picking}>
         {(artifact?.versions ?? []).map(({ version, note }, index) => (
           <SheetOption
@@ -240,13 +252,11 @@ function Version({
   artifacts,
   version,
   commenting,
-  onPlace,
 }: {
   artifact: StudioArtifact;
   artifacts: ChatArtifacts;
   version: number;
-  commenting: boolean;
-  onPlace: (place: ArtifactPlace) => void;
+  commenting: ReturnType<typeof useCommenting>;
 }) {
   const styles = useThemedStyles(createStyles);
   const toast = useToast();
@@ -256,27 +266,16 @@ function Version({
   if (!read.ok) return <ArtifactFailed again={read.gone ? undefined : again} message={read.gone ? words.gone : read.message} />;
   return (
     <ArtifactStage
-      commenting={commenting}
+      commenting={commenting.on}
       content={read}
       foot={foot}
       format={artifact.format}
       onLinkBlocked={() => toast.show({ title: copy.phone.conversations.conversationParts.linkCannotBeOpened, tone: "warn" })}
-      onPlace={onPlace}
+      onPin={commenting.openPin}
+      onPlace={commenting.place}
+      pins={commenting.pins}
       title={artifact.title}
     />
-  );
-}
-
-/** What a tap does now, and which chat hears of it: this may not be the chat that the person came from. */
-function CommentHint({ name }: { name: string }) {
-  const styles = useThemedStyles(createStyles);
-  const inset = useScreenBottomInset();
-  return (
-    <View style={[styles.hint, { paddingBottom: inset + space.md }]}>
-      <Text accessibilityLiveRegion="polite" style={styles.hintText}>
-        {phoneWords.tapAPart(name)}
-      </Text>
-    </View>
   );
 }
 
@@ -310,7 +309,5 @@ const createStyles = (theme: Theme) => {
     pickerText: { ...typography.meta, color: colors.textPrimary, fontWeight: fontWeight.medium },
     stage: { flex: 1 },
     wait: { margin: space.xl },
-    hint: { paddingHorizontal: space.xl, paddingTop: space.md, backgroundColor: colors.bgApp },
-    hintText: { ...typography.meta, color: colors.textMuted },
   });
 };
