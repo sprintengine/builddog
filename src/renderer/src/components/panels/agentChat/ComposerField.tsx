@@ -12,7 +12,8 @@ import { EditorView, keymap, placeholder as placeholderExtension } from '@codemi
 import type { ChatQuoteToken } from '../../../../../shared/chat-quotes'
 import { markdownLivePreview } from './markdownLivePreview'
 import { pastedChatReference } from './pastedChatLink'
-import { composerQuoteChips, type QuoteChipHosts } from './composerQuoteChips'
+import { composerChips, type ComposerChip, type ComposerChipHosts } from './composerChips'
+import { ChatLinkText } from './ChatLinkText'
 import { composerLineDirection } from './composerLineDirection'
 import { liftListItem, nestListItem } from './composerListIndent'
 import { wrapSelection } from './composerWrapSelection'
@@ -87,7 +88,7 @@ type Props = {
    */
   adoptInput?: () => AdoptedComposerInput | null
   /**
-   * Draws a quote's chip (composerQuoteChips.ts) — the element is where it
+   * Draws a quote's chip (composerChips.ts) — the element is where it
    * goes, for a control that opens something under it. Without it a chip
    * shows the link's words.
    */
@@ -165,17 +166,17 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
     history: new Compartment(),
   })
 
-  // The elements the editor made for quote chips, and the quote each draws;
+  // The elements the editor made for chips, and what each draws;
   // the field fills them through portals, so a chip is React's like the rest.
-  const chipsRef = useRef(new Map<HTMLElement, { quote: ChatQuoteToken; key: number }>())
+  const chipsRef = useRef(new Map<HTMLElement, { chip: ComposerChip; key: number }>())
   const chipKeyRef = useRef(0)
   const [, chipsChanged] = useReducer((count: number) => count + 1, 0)
-  const chipHostsRef = useRef<QuoteChipHosts | null>(null)
+  const chipHostsRef = useRef<ComposerChipHosts | null>(null)
   if (!chipHostsRef.current)
     chipHostsRef.current = {
-      mount(element, quote) {
+      mount(element, chip) {
         const held = chipsRef.current.get(element)
-        chipsRef.current.set(element, { quote, key: held?.key ?? ++chipKeyRef.current })
+        chipsRef.current.set(element, { chip, key: held?.key ?? ++chipKeyRef.current })
         chipsChanged()
       },
       unmount(element) {
@@ -315,7 +316,9 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
           markdownLivePreview,
           composerLineDirection,
           wrapSelection,
-          composerQuoteChips(() => (propsRef.current.renderQuoteChip ? chipHostsRef.current : null)),
+          composerChips((chip) =>
+            chip.kind === 'chat' || propsRef.current.renderQuoteChip ? chipHostsRef.current : null,
+          ),
           composerTheme,
           EditorView.contentAttributes.of({ spellcheck: 'true', autocorrect: 'on' }),
           placeholder.of(placeholderExtension(initial.placeholder ?? '')),
@@ -453,11 +456,17 @@ export const ComposerField = forwardRef<ComposerFieldHandle, Props>(function Com
       aria-disabled={disabled || undefined}
       className={`composer-markdown ${disabled ? 'cursor-not-allowed opacity-45' : ''} ${props.className ?? ''}`}
     >
-      {renderQuoteChip
-        ? Array.from(chipsRef.current, ([element, { quote, key }]) =>
-            createPortal(renderQuoteChip(quote), element, String(key)),
-          )
-        : null}
+      {Array.from(chipsRef.current, ([element, { chip, key }]) =>
+        createPortal(
+          chip.kind === 'quote' ? (
+            renderQuoteChip?.(chip.quote)
+          ) : (
+            <ChatLinkText link={chip.link}>{chip.label || undefined}</ChatLinkText>
+          ),
+          element,
+          String(key),
+        ),
+      )}
     </div>
   )
 })

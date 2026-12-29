@@ -6,6 +6,7 @@ import type { ChatLink } from '../../../../../shared/deep-link'
 import type { AgentCli } from '../../../../../shared/workspace'
 import { onFollowedEnvironmentChats } from '../../../studio/environmentChats'
 import { askEnvironment, chatSourcesAvailable } from '../../../studio/environmentStudio'
+import { useLinkedChat } from '../../workspace/otherMachines/listedChatAgents'
 import { environmentChatSourceViews } from '../../workspace/otherMachines/environmentChatsNow'
 import type { EnvironmentChatSourceView } from '../../workspace/otherMachines/remoteSessionsModel'
 
@@ -136,6 +137,21 @@ export function useLinkedHarness(link: ChatLink): AgentCli | null {
     if (askable) void ask(stable)
   }, [askable, stable])
   return cliForConversationProvider(provider) as AgentCli | null
+}
+
+/** What a link's agent is called, as its machine last said; null for one that it has not been asked about. */
+export function keptGlanceTitle(link: ChatLink): string | null {
+  return reads.get(addressOf(link))?.glance?.title ?? null
+}
+
+/**
+ * The name of what a link opens: the sub-agent's own, which its machine says,
+ * or the title of the chat, from the lists that this window follows.
+ */
+export function useLinkedTitle(link: ChatLink): string | null {
+  const chat = useLinkedChat(link)
+  const own = useSyncExternalStore(subscribe, () => keptGlanceTitle(link))
+  return link.under ? own : (chat?.title ?? null)
 }
 
 /** For tests: forget what was read. */

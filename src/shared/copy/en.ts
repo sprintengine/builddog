@@ -8386,8 +8386,8 @@ export const en = {
         assistantReplyStopped: 'Assistant reply stopped.',
         messageSent: 'Message sent.',
       },
-      // src/renderer/src/components/panels/agentChat/composerQuoteChips.ts
-      composerQuoteChips: {
+      // src/renderer/src/components/panels/agentChat/composerChips.ts
+      composerChips: {
         quote: (n: number) => `Quote ${n}`,
       },
       // src/renderer/src/components/panels/agentChat/dictation/
@@ -17379,7 +17379,7 @@ export const en = {
         aChatOnAnotherMachine: (kind: unknown) => `A chat on another machine cannot ${kind} from here.`,
         thatMachineCannotBeReached: 'This computer can’t reach that machine.',
         thisComputerKnowsNoMachine: (environmentId: unknown) =>
-          `This computer knows no machine whose environment id is "${environmentId}".`,
+          `This computer isn't connected to the machine with the environment id "${environmentId}", so a chat there can't be reached from here. The person can still open the chat from its link.`,
         thatChatIsInA:
           'That chat is in a container that a paired desktop made, which an agent here cannot reach. Ask an agent on that desktop, or open the chat in a window.',
         hasNotGrantedThisComputer: (name: unknown, said: string) =>

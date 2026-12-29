@@ -27,20 +27,17 @@ export type ComposerChat = { chatId: string; agentId: string }
 const NONE: ReferenceRow[] = []
 
 /**
- * The chats that an agent on `route` can read: those of the Studio that runs
- * it, and for this window's own Studio also those of each machine that it
- * reaches. A chat whose machine is away now is left out.
+ * The chats that a chat on `route` may name: every one that this window lists,
+ * on any machine. The ones that its agent can read come first: those of the
+ * Studio that runs it, and for this window's own Studio also those of each
+ * machine that it reaches. An agent asked about one of the rest is told why it
+ * cannot read it, and says so. A chat whose machine is away now is left out.
  */
-export function readableChats(rows: readonly RemoteConversation[], route: string, chatId: string) {
+export function nameableChats(rows: readonly RemoteConversation[], route: string, chatId: string) {
+  const readable = (row: RemoteConversation) => row.route === route || route === WINDOW_STUDIO_ROUTE
   return rows
-    .filter(
-      (row) =>
-        !row.stale &&
-        row.lastKnown === null &&
-        (row.route === route || route === WINDOW_STUDIO_ROUTE) &&
-        !(row.route === route && row.workspaceId === chatId),
-    )
-    .sort((a, b) => b.recencyAt - a.recencyAt)
+    .filter((row) => !row.stale && row.lastKnown === null && !(row.route === route && row.workspaceId === chatId))
+    .sort((a, b) => Number(readable(b)) - Number(readable(a)) || b.recencyAt - a.recencyAt)
 }
 
 export function chatReferenceRows(rows: readonly RemoteConversation[], route: string): ReferenceRow[] {
@@ -50,9 +47,9 @@ export function chatReferenceRows(rows: readonly RemoteConversation[], route: st
       chatReferenceMarkdown(row.title, { environmentId: row.environmentId, chatId: row.workspaceId } as ChatAddress)
     if (!markdown) return []
     const detail = row.route === route ? row.projectFolder && basename(row.projectFolder) : row.machineName
-    return [
-      { key: row.key, mark: { kind: 'chat' as const }, label: row.title, ...(detail ? { detail } : {}), markdown },
-    ]
+    const cli = row.agents[0]?.cli
+    const mark = { kind: 'chat' as const, ...(cli ? { cli } : {}) }
+    return [{ key: row.key, mark, label: row.title, ...(detail ? { detail } : {}), markdown }]
   })
 }
 
@@ -96,7 +93,7 @@ export function useComposerReferences(
       (row) => !isHiddenFromRail({ mode: row.mode as never }, state.appSettings.modules),
     )
     return kind === 'mention'
-      ? { chats: chatReferenceRows(readableChats(rows, route, chatId), route), pullRequests: NONE }
+      ? { chats: chatReferenceRows(nameableChats(rows, route, chatId), route), pullRequests: NONE }
       : { chats: NONE, pullRequests: projectPullRequestRows(rows, route, { chatId, agentId }) }
   }, [kind, chatId, agentId, route])
 

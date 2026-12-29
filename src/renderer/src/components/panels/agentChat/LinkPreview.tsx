@@ -10,7 +10,7 @@ import { formatRelativeMsAgo } from '../../../utils/relativeTime'
 import { Tooltip } from '../../ui'
 import type { TooltipChildProps } from '../../ui/Tooltip'
 import { useLinkedChat } from '../../workspace/otherMachines/listedChatAgents'
-import { sourceOfLink, useLiveChatGlance } from './chatGlances'
+import { sourceOfLink, useLinkedTitle, useLiveChatGlance } from './chatGlances'
 
 // What a link in a message shows while the pointer or the keyboard is on it:
 // the title of what it opens, and one short line of how that is now. Nothing
@@ -53,10 +53,9 @@ const line = (parts: readonly (string | false | null | undefined)[]) => parts.fi
 
 export function ChatLinkPreview({ link }: { link: ChatLink }) {
   const { glance, missing } = useLiveChatGlance(link)
-  const listed = useLinkedChat(link)
+  const listed = useLinkedTitle(link)
   const now = useRelativeNow(15_000) + environmentClockOffset(sourceOfLink(link)?.route ?? '')
-  // The list names the chat. A link's own agent has its name from its machine.
-  const title = glance?.title ?? (link.under ? null : (listed?.title ?? null))
+  const title = glance?.title ?? listed
   if (missing === 'gone') return <PreviewLines title={title}>{words.chatGone}</PreviewLines>
   if (!glance) return <PreviewLines title={title}>{missing ? words.chatAway : null}</PreviewLines>
   const state = STATE[glance.state]

@@ -16,7 +16,8 @@ vi.mock('../../workspace/otherMachines/environmentChatsNow', async (original) =>
 }))
 
 import { subscribeChatLinkOpenRequest } from '../../workspace/otherMachines/environmentChatOpenRequest'
-import { ComposerField } from './ComposerField'
+import { collectChips } from './composerChips'
+import { ComposerField, type ComposerFieldHandle } from './ComposerField'
 import { ConversationMarkdown } from './conversationLinks'
 import { pastedChatReference } from './pastedChatLink'
 
@@ -90,6 +91,31 @@ test('pasting only a chat link types its titled reference; any other paste, or o
   expect(await paste('[it](', THERE)).not.toContain('Fix the login')
   expect(await paste('', `look at ${THERE}`)).not.toContain('Fix the login')
   expect(await paste('', 'builddog://chat/env-gone/ws-9')).not.toContain('](')
+})
+
+test('a draft draws a reference as its chip, on the caret’s line too, and the text behind it is what is sent', async () => {
+  let draft = `see [Fix the login](${THERE}) and builddog://chat/env-here/ws-1 now`
+  const field = React.createRef<ComposerFieldHandle>()
+  await act(async () =>
+    root.render(<ComposerField ref={field} value={draft} onChange={(next) => void (draft = next)} />),
+  )
+  await act(async () => field.current!.focus())
+  const chips = () => [...host.querySelectorAll('.cm-chat-chip button')].map((chip) => chip.textContent)
+  expect(chips()).toEqual(['Fix the login', 'Another chat'])
+  expect(host.querySelector('.cm-content')!.textContent).toBe('see Fix the login and Another chat now')
+  const opened = vi.fn()
+  const stop = subscribeChatLinkOpenRequest(opened)
+  await act(async () => host.querySelector<HTMLElement>('.cm-chat-chip button')!.click())
+  stop()
+  expect(opened).toHaveBeenCalledWith({ kind: 'chat', environmentId: 'env-there', chatId: 'ws-1', agentId: null })
+  expect(draft).toContain(`[Fix the login](${THERE})`)
+})
+
+test('an address inside a link that is being typed, or inside code, is not a chip', () => {
+  const kinds = (text: string) => collectChips(text).map((chip) => chip.token)
+  expect(kinds(`[it](${THERE}`)).toEqual([])
+  expect(kinds(`\`${THERE}\``)).toEqual([])
+  expect(kinds(`${THERE} and [it](${THERE})`)).toEqual([THERE, `[it](${THERE})`])
 })
 
 test('the menu’s Paste, which hands over the draft before it, leaves an address inside a link alone too', () => {

@@ -6,9 +6,8 @@ import { ChatGlyph } from '../../AppIcons'
 import CliIcon from '../../CliIcon'
 import { LinkButton } from '../../ui'
 import { requestChatLinkOpen } from '../../workspace/otherMachines/environmentChatOpenRequest'
-import { useLinkedChat } from '../../workspace/otherMachines/listedChatAgents'
 import { ArtifactOwnerContext, chatOfLink, sameChat, type ArtifactOwner } from './artifacts/openArtifact'
-import { useLinkedHarness } from './chatGlances'
+import { useLinkedHarness, useLinkedTitle } from './chatGlances'
 import { ChatLinkPreview, LinkPreview } from './LinkPreview'
 import { openLinkedSubagent } from './subagentViewStack'
 
@@ -35,12 +34,12 @@ export function ChatLinkMark({ link, className }: { link: ChatLink; className: s
 
 /**
  * A link to a chat or a sub-agent, in a message: its harness's logo, then its
- * words, or the chat's title now for a link that has none. The words may be an
+ * words, or its title now for a link that has none. The words may be an
  * agent's, or a title since changed, so its preview says which chat it is.
  */
 export function ChatLinkText({ link, children }: { link: ChatLink; children?: ReactNode }) {
   const from = useContext(ArtifactOwnerContext)
-  const chat = useLinkedChat(link)
+  const title = useLinkedTitle(link)
   return (
     <LinkPreview preview={<ChatLinkPreview link={link} />}>
       <LinkButton
@@ -52,7 +51,7 @@ export function ChatLinkText({ link, children }: { link: ChatLink; children?: Re
       >
         {/* Out of the line, over the link's own padding, so that a line never ends between the mark and its words. */}
         <ChatLinkMark link={link} className="absolute left-0 top-[0.2em] size-[1em]" />
-        {children ?? chat?.title ?? words.chat}
+        {children ?? title ?? words.chat}
       </LinkButton>
     </LinkPreview>
   )
