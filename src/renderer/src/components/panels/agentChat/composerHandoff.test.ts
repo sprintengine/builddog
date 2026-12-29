@@ -156,12 +156,12 @@ test('with several chats, the quote goes to the one with the keyboard, else one 
 })
 
 test('a quote goes to the sub-agent drawn in its parent’s place, not to the parent hidden beneath it', async () => {
-  const { pushSubagentView, resetSubagentViews } = await import('./subagentViewStack')
+  const { openSubagentView, resetSubagentViews } = await import('./subagentViewStack')
   chat({
     parent: { conversation: { providerId: 'p', modelId: 'm' } },
     child: { conversation: { providerId: 'p', modelId: 'm' }, subagentOf: { agentId: 'parent', startedAt: 1 } },
   })
-  pushSubagentView('ws', 'parent', { kind: 'chat', agentId: 'child' })
+  openSubagentView('ws', 'parent', { kind: 'chat', agentId: 'child' })
   try {
     expect(deliverQuoteToWorkspaceChat('ws', QUOTE)).toBe('child')
     expect(fixtures.drafts.get('env-here:ws/child')?.text).toContain('src/a.ts:L3')

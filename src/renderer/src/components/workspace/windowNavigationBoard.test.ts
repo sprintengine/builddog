@@ -9,7 +9,7 @@ import {
 } from '../../utils/workspaceNavigationHistory'
 import {
   boardLocation,
-  pushSubagentView,
+  openSubagentView,
   readSubagentViews,
   resetSubagentViews,
   restoreBoardLocation,
@@ -29,7 +29,7 @@ const at = (workspaceView: string | null) =>
 
 test('a workflow board is a stop of its own, so Back from it returns to the chat', () => {
   const chat = at(null)
-  pushSubagentView('w1', 'root', { kind: 'workflow', ownerAgentId: 'root', taskId: 'task_flow', label: 'build-items' })
+  openSubagentView('w1', 'root', { kind: 'workflow', ownerAgentId: 'root', taskId: 'task_flow', label: 'build-items' })
   const board = at(boardLocation('w1'))
   expect(sameNavLocation(chat, board)).toBe(false)
   let history = recordNavigationVisit(EMPTY_WORKSPACE_NAVIGATION_HISTORY, chat)

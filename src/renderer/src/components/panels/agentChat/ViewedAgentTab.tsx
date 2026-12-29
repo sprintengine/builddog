@@ -4,15 +4,16 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import CliIcon from '../../CliIcon'
 import { useChatPanelFacts } from './chatPanelStore'
 import { useSubagentFamily } from './subagentFamilyStore'
-import { useSubagentViews } from './subagentViewStack'
+import { useCoveringSubagentViews } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
 
-// A chat's tab says who is on screen: the subagent the person went into, as the
-// panel beside it does, and the chat itself otherwise. Small components, because
+// A chat's tab says who is on screen: a subagent that covers the chat, as the
+// panel beside it does, and the chat itself otherwise, also while a subagent
+// stands at its right. Small components, because
 // a tab is drawn by a render callback that cannot read a store for one tab.
 
 function useViewedAgent(workspaceId: string, rootAgentId: string): { name: string; cli: AgentCli | null } | null {
-  const top = useSubagentViews(workspaceId, rootAgentId).at(-1)
+  const top = useCoveringSubagentViews(workspaceId, rootAgentId).at(-1)
   const family = useSubagentFamily(workspaceId, rootAgentId)
   const facts = useChatPanelFacts(workspaceId, top?.kind === 'chat' ? top.agentId : null)
   if (!top) return null

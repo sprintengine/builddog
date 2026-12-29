@@ -3302,7 +3302,7 @@ test('a sub-agent’s chat offers nothing that takes it out of Studio or past it
     events: gateEvents,
   })
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
-  const { pushSubagentView, resetSubagentViews } = await import('./subagentViewStack')
+  const { openSubagentView, resetSubagentViews } = await import('./subagentViewStack')
   try {
     expect(chat.host.textContent, 'the chat itself offers a fork').toContain('Fork from here')
     await chat.act(async () => {
@@ -3320,7 +3320,7 @@ test('a sub-agent’s chat offers nothing that takes it out of Studio or past it
           },
         })),
       }))
-      pushSubagentView('workspace', 'agent', { kind: 'chat', agentId: 'sub' })
+      openSubagentView('workspace', 'agent', { kind: 'chat', agentId: 'sub' })
     })
     await chat.act(async () => {
       chat.emit({ type: 'snapshot', page: { events: gateEvents, hasMore: false, beforeCursor: null } })

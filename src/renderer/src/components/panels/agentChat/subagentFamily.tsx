@@ -19,9 +19,9 @@ import { subagentRunsOn } from './subagentResult'
 import { laneAgentState, laneName, laneOutcomeWords, LaneStatus } from './subagentStatus'
 import {
   popSubagentView,
-  pushSubagentView,
+  openSubagentView,
   subagentViewOwner,
-  useSubagentViews,
+  useCoveringSubagentViews,
   type SubagentView,
 } from './subagentViewStack'
 import { useConversationSession } from './useConversationSession'
@@ -47,7 +47,7 @@ export type SubagentFamilyMember = {
   state: SubagentFamilyState
   /** How it stands, in words, without a running clock; `SubagentFamilyStatus` adds that. */
   words: string
-  /** Go into it, as a full chat in the main pane. */
+  /** Go into it, as a full chat. */
   open(): void
   /** Stop it, where it is at work and can be stopped from here; answers whether the stop was taken. */
   stop?: () => Promise<boolean>
@@ -306,7 +306,7 @@ function FamilyReader({
           rootSubagents?.find((row) => row.agentId === agentId)?.title,
         chats,
         entries,
-        push: (view) => pushSubagentView(workspaceId, rootAgentId, view),
+        push: (view) => openSubagentView(workspaceId, rootAgentId, view, views.length),
         pop: () => popSubagentView(workspaceId, rootAgentId),
         hasMore,
         loadingEarlier,
@@ -403,7 +403,7 @@ export function SubagentFamilyScope({
   active?: boolean
   children: (family: SubagentFamily) => ReactNode
 }): JSX.Element {
-  const views = useSubagentViews(workspaceId, rootAgentId)
+  const views = useCoveringSubagentViews(workspaceId, rootAgentId)
   const top = views.at(-1)
   const viewedAgentId = top ? subagentViewOwner(top) : rootAgentId
   const root = useChatSource(workspaceId, rootAgentId)

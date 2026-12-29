@@ -38,6 +38,7 @@ import { copy } from '../../../../../shared/copy'
 import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
 import {
   BoardLane,
+  CloseIconButton,
   InlineNotice,
   LinkButton,
   OutlineButton,
@@ -56,10 +57,10 @@ import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
 import { LiveElapsed } from './liveElapsed'
-import { SubagentGone, type SubagentChatCrumb } from './SubagentChatHost'
+import { SubagentGone, useCloseSubagentBeside, type SubagentChatCrumb } from './SubagentChatHost'
 import { harnessName, SubagentIcon } from './subagentIcon'
 import { formatTokens, laneName, LaneStatus } from './subagentStatus'
-import { pushSubagentView, useSubagentStackScope, type SubagentView } from './subagentViewStack'
+import { openSubagentView, useSubagentDepth, useSubagentStackScope, type SubagentView } from './subagentViewStack'
 import { useConversationSession } from './useConversationSession'
 import { useThrottledValue } from './useThrottledValue'
 
@@ -105,23 +106,29 @@ function useChatWorkflows(): ChatWorkflows | null {
 }
 
 /**
- * Opens a workflow's board in place of the chat `ownerAgentId` holds, on the
- * stack of the tab it is drawn in. Null outside a chat's tab.
+ * Opens the board of a workflow of the chat `ownerAgentId` holds, on the stack
+ * of the tab it is drawn in. Null outside a chat's tab.
  */
 export function useOpenWorkflowBoard(ownerAgentId: string): ((workflow: ConversationWorkflow) => void) | null {
   const scope = useSubagentStackScope()
+  const depth = useSubagentDepth()
   const workspaceId = scope?.workspaceId
   const rootAgentId = scope?.rootAgentId
   return useMemo(() => {
     if (!workspaceId || !rootAgentId) return null
     return (workflow: ConversationWorkflow) =>
-      pushSubagentView(workspaceId, rootAgentId, {
-        kind: 'workflow',
-        ownerAgentId,
-        taskId: workflow.taskId,
-        label: workflow.name ?? words.workflow,
-      })
-  }, [workspaceId, rootAgentId, ownerAgentId])
+      openSubagentView(
+        workspaceId,
+        rootAgentId,
+        {
+          kind: 'workflow',
+          ownerAgentId,
+          taskId: workflow.taskId,
+          label: workflow.name ?? words.workflow,
+        },
+        depth,
+      )
+  }, [workspaceId, rootAgentId, ownerAgentId, depth])
 }
 
 /**
@@ -208,10 +215,11 @@ function BoardBody({ workspaceId, view, crumbs, onCrumb, onBack, source }: Board
   const projection = useMemo(() => projectConversation(events), [events])
   const workflow = projection.workflows.find((candidate) => candidate.taskId === view.taskId)
   const back = crumbs.at(-1)
+  const close = useCloseSubagentBeside()
   const scope = useSubagentStackScope()
   const openAgent = (laneId: string, label: string) => {
     if (!scope) return
-    pushSubagentView(scope.workspaceId, scope.rootAgentId, { kind: 'lane', ownerAgentId: owner, laneId, label })
+    openSubagentView(scope.workspaceId, scope.rootAgentId, { kind: 'lane', ownerAgentId: owner, laneId, label })
   }
   const cli = cliForConversationProvider(source.binding.agent.conversation.providerId) as AgentCli | null
   return (
@@ -220,8 +228,8 @@ function BoardBody({ workspaceId, view, crumbs, onCrumb, onBack, source }: Board
       data-workflow-board=""
       className="relative flex h-full min-h-0 flex-col bg-[color:var(--agent-surface)] text-meta text-[color:var(--text-muted)]"
     >
-      <div className="px-6 pt-3">
-        {back ? (
+      <div className="flex items-center px-6 pt-3">
+        {back && (back.depth > 0 || !close) ? (
           <LinkButton
             ink="quiet"
             data-workflow-back=""
@@ -231,6 +239,13 @@ function BoardBody({ workspaceId, view, crumbs, onCrumb, onBack, source }: Board
             <ChevronRightGlyph className="icon-xs rotate-180" />
             {back.name}
           </LinkButton>
+        ) : null}
+        {close ? (
+          <CloseIconButton
+            className="ml-auto"
+            aria-label={copy.panels.agentChat.subagentChatHost.close(view.label ?? words.workflow)}
+            onClick={close}
+          />
         ) : null}
       </div>
       {workflow ? (

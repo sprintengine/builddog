@@ -763,6 +763,13 @@ export const en = {
       idle: 'Nothing running',
       nothingYet: 'Nothing started yet',
     },
+    // A thread: a chat that the project's agent started for one piece of work.
+    thread: {
+      message: 'Message this thread',
+      youSaidThisIn: (project: string) => `You said this in ${project}`,
+      worksIn: (folder: string) => `Works in ${folder}`,
+      buildsOn: 'Builds on',
+    },
     agentsWorking: 'Working',
     rename: 'Rename',
     edit: 'Edit project',
@@ -8032,14 +8039,21 @@ export const en = {
         backUp: (steps: number) => `${steps === 1 ? 'One more step' : `${steps} more steps`} back up`,
         backUpToTheChat: 'Back up to the chat',
         thisSubagent: 'This subagent',
+        waitsForItsTurn: 'It starts by itself when another one is done. You can message it then.',
         itEndedWithAnError: (name: unknown) => `${name} ended with an error`,
         askParentToResume: (parent: unknown) => `Ask ${parent} to resume it, or start it again from there.`,
         resumeFromParent: 'Ask the chat that started it to resume it, or start it again from there.',
         openParent: (parent: unknown) => `Open ${parent}`,
         messageWhoStartedIt: 'Message the chat that started it instead.',
         goBack: 'Go back',
+        close: (name: unknown) => `Close ${name}`,
         goTo: (parentName: unknown) => `Go to ${parentName}`,
         subagent: 'Subagent',
+      },
+      // src/renderer/src/components/panels/agentChat/subagentWork.tsx
+      subagentWork: {
+        itsWork: 'Its work',
+        tasksDone: (completed: number, total: number) => `${completed} of ${total} tasks`,
       },
       // src/renderer/src/components/panels/agentChat/subagentRequests.tsx
       subagentRequests: {

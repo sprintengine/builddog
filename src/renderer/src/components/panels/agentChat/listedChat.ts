@@ -660,7 +660,9 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
                 : {}),
               ...(access !== null && access !== 'operate'
                 ? { blocked: appCopy.panels.agentChat.listedChat.pairingReadOnlySubagent(machineName) }
-                : {}),
+                : subagent.row.status === 'queued'
+                  ? { blocked: appCopy.panels.agentChat.subagentChatHost.waitsForItsTurn }
+                  : {}),
             },
           }
         : {}),

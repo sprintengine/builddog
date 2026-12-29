@@ -44,6 +44,7 @@ import { picturesOfSteps, StepPictures } from './toolRows/StepPictures'
 import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
 import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
+import { ProjectThreadTaskRow, projectThreadTaskOf } from './projectThreadTaskRow'
 import { UserMessageFold } from './userMessageFold'
 import { AgentNoticeRows } from './agentNoticeRow'
 import { AnsweredQuestion } from './answeredQuestion'
@@ -242,6 +243,8 @@ export function UserTimelineRow({
   chrome?: TimelineChrome
 }) {
   if (entry.origin?.kind === 'studio') return <StudioNoticeRow entry={entry} />
+  const threadTask = projectThreadTaskOf(entry)
+  if (threadTask) return <ProjectThreadTaskRow task={threadTask} />
   const attachments = entry.attachments ?? []
   const stored = attachments.length ? [] : (entry.storedAttachments ?? [])
   const { dragPaths } = useShellReach()

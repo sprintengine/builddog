@@ -1,5 +1,25 @@
-import { type JSX, type ReactNode, useCallback, useMemo, useRef } from 'react'
-import { GhostButton, InlineNotice, LinkButton, OutlineButton, OverflowMenu, TruncatedText } from '../../ui'
+import {
+  createContext,
+  type JSX,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import {
+  CloseIconButton,
+  GhostButton,
+  InlineNotice,
+  LinkButton,
+  OutlineButton,
+  OverflowMenu,
+  TruncatedText,
+} from '../../ui'
 import { useChatViewActive } from './chatViewActivity'
 import { LaneChatView } from './LaneChatView'
 import { WorkflowBoardView } from './workflowBoard'
@@ -7,23 +27,29 @@ import { SubagentFamilyScope, type SubagentFamily } from './subagentFamily'
 import { usePublishSubagentFamily, useSubagentFamilyShown } from './subagentFamilyStore'
 import { harnessName } from './subagentIcon'
 import {
+  placeSubagentViews,
   popSubagentView,
   popSubagentViewsTo,
+  SubagentDepthProvider,
   SubagentStackProvider,
   subagentViewOwner,
   useSubagentViews,
   type SubagentView,
 } from './subagentViewStack'
+import { useProjectAround } from '../../projects/projectsModel'
 import { copy } from '../../../../../shared/copy'
 import { useSizeAttributes, type SizeAttributes } from '../../../hooks/useSizeAttributes'
 import type { AgentFailure } from '../../../../../../packages/conversation-protocol/src/failure'
 import { presentAgentFailure } from '../../../../../../packages/conversation-timeline/src/agentFailure'
 
-// A chat's tab, with the subagents the person went into drawn in its place. The
-// chat itself and any sub-agent chat under the top of the stack stay mounted and
-// hidden, as a tab that is not selected is: what such a view holds (a message
-// queued behind its turn) lives in that view, and its turn may end while it is
-// hidden. A lane is only a reading of its owner's transcript, so it has nothing
+// A chat's tab, with the subagent the person went into. Where the tab is wide
+// enough for two chats, the subagent stands at the chat's right and the chat
+// stays in the middle (a thread never takes the middle: the chat there is always
+// the one the tab is for). In a narrower tab it covers the chat until it is
+// closed. The chat where it is covered, and any sub-agent chat under the top of
+// the stack, stay mounted and hidden, as a tab that is not selected is: what
+// such a view holds (a message queued behind its turn) lives in that view, and
+// its turn may end while it is hidden. A lane is only a reading of its owner's transcript, so it has nothing
 // to keep and only the top one is mounted. The panel beside the tab reads who
 // the agent in view is related to from here.
 
@@ -85,6 +111,13 @@ const BAND_SIZES: SizeAttributes = {
   'data-tight': ({ width }) => width < 420,
 }
 
+/** The narrowest tab that holds a chat and a subagent beside it, each still a readable column. */
+const BESIDE_MIN_WIDTH = 860
+
+/** Closes the subagent at the chat's right. Null where it covers the chat, whose way back is its first crumb. */
+const SubagentCloseContext = createContext<(() => void) | null>(null)
+export const useCloseSubagentBeside = (): (() => void) | null => useContext(SubagentCloseContext)
+
 /** The band over a subagent's chat: the way back up, its name, and how it is doing. */
 export function SubagentViewHeader({
   crumbs,
@@ -103,7 +136,9 @@ export function SubagentViewHeader({
   action?: ReactNode
   onCrumb: (depth: number) => void
 }): JSX.Element {
-  const { first, folded, last } = foldSubagentCrumbs(crumbs)
+  // The chat it stands beside is in view, so its path starts below that chat.
+  const close = useCloseSubagentBeside()
+  const { first, folded, last } = foldSubagentCrumbs(close ? crumbs.filter((crumb) => crumb.depth > 0) : crumbs)
   // In a narrow band (the side panel open beside the chat) the chat it started
   // from folds too, behind the same "…", and the parent just above is the one
   // named way back. A wide band folds only what lies between. The band marks
@@ -177,6 +212,9 @@ export function SubagentViewHeader({
         </span>
       ) : null}
       {action}
+      {close ? (
+        <CloseIconButton aria-label={copy.panels.agentChat.subagentChatHost.close(name)} onClick={close} />
+      ) : null}
     </div>
   )
 }
@@ -268,6 +306,27 @@ export function SubagentBlockedBar({
   )
 }
 
+/** Whether the element is wide enough for a chat with a subagent at its right. */
+function useRoomBeside(ref: RefObject<HTMLElement | null>): boolean {
+  const [room, setRoom] = useState(false)
+  // Before the first paint, so a tab that opens on a subagent never shows it covering the chat first.
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return undefined
+    const measure = () => {
+      const { width } = element.getBoundingClientRect()
+      // A tab behind another has no size, and keeps the place it had.
+      if (width > 0) setRoom(width >= BESIDE_MIN_WIDTH)
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return room
+}
+
 function FamilyPublisher({
   workspaceId,
   rootAgentId,
@@ -279,6 +338,18 @@ function FamilyPublisher({
 }): null {
   usePublishSubagentFamily(workspaceId, rootAgentId, family)
   return null
+}
+
+// The chat keeps the larger part, and the subagent never less than a readable column.
+const BESIDE_CLASS =
+  'h-full min-h-0 w-[44%] min-w-[380px] max-w-[640px] shrink-0 border-l border-[color:var(--border-subtle)]'
+
+/** What a view on the stack is drawn under, so it stays mounted while the stack moves around it. */
+function viewKeyOf(view: SubagentView): string {
+  if (view.kind === 'chat') return `chat:${view.agentId}`
+  return view.kind === 'lane'
+    ? `lane:${view.ownerAgentId}:${view.laneId}`
+    : `workflow:${view.ownerAgentId}:${view.taskId}`
 }
 
 export function SubagentChatHost({
@@ -310,54 +381,64 @@ export function SubagentChatHost({
   const placeRef = useRef<HTMLDivElement | null>(null)
   const seen = useChatViewActive(placeRef)
   const active = useSubagentFamilyShown(workspaceId, rootAgentId) && seen
+  const room = useRoomBeside(placeRef)
+  // A project's chat never leaves the middle, so a workflow's board opens at its
+  // right too. Any other chat gives a board the whole tab, for its columns
+  // (owner ruling 2026-12-03).
+  const ofProject = useProjectAround() !== null
+  const beside = room && (ofProject || !views.some((view) => view.kind === 'workflow'))
+  // Said to the stack's other readers before the paint that moves it.
+  useLayoutEffect(() => placeSubagentViews(workspaceId, rootAgentId, beside), [workspaceId, rootAgentId, beside])
+  useEffect(() => () => placeSubagentViews(workspaceId, rootAgentId, false), [workspaceId, rootAgentId])
+  const close = useCallback(() => popSubagentViewsTo(workspaceId, rootAgentId, 0), [workspaceId, rootAgentId])
+  const drawView = (view: SubagentView, depth: number, top: boolean): ReactNode => {
+    const under = views[depth - 1]
+    const crumbs = subagentCrumbs(rootName, views, depth, nameOf)
+    const parentName = crumbs.at(-1)!.name
+    if (view.kind === 'workflow')
+      return top ? (
+        <WorkflowBoardView workspaceId={workspaceId} view={view} crumbs={crumbs} onCrumb={onCrumb} onBack={onBack} />
+      ) : null
+    if (view.kind === 'lane')
+      return top ? (
+        <LaneChatView
+          workspaceId={workspaceId}
+          view={view}
+          parentName={parentName}
+          crumbs={crumbs}
+          onCrumb={onCrumb}
+          onBack={onBack}
+        />
+      ) : null
+    const parentAgentId = under ? subagentViewOwner(under) : rootAgentId
+    return renderChat({ agentId: view.agentId, parentAgentId, parentName, crumbs, active: top, onCrumb, onBack })
+  }
   return (
     <SubagentStackProvider value={scope}>
       <SubagentFamilyScope workspaceId={workspaceId} rootAgentId={rootAgentId} active={active}>
         {(family) => <FamilyPublisher workspaceId={workspaceId} rootAgentId={rootAgentId} family={family} />}
       </SubagentFamilyScope>
-      <div ref={placeRef} className="h-full min-h-0">
-        <div className={views.length > 0 ? 'hidden' : 'h-full min-h-0'}>{children}</div>
-        {views.map((view, depth) => {
-          const top = depth === views.length - 1
-          const under = views[depth - 1]
-          const crumbs = subagentCrumbs(rootName, views, depth, nameOf)
-          const parentName = crumbs.at(-1)!.name
-          const parentAgentId = under ? subagentViewOwner(under) : rootAgentId
-          if (view.kind === 'workflow') {
-            if (!top) return null
-            return (
-              <div key={`workflow:${view.ownerAgentId}:${view.taskId}`} className="flex h-full min-h-0 flex-col">
-                <WorkflowBoardView
-                  workspaceId={workspaceId}
-                  view={view}
-                  crumbs={crumbs}
-                  onCrumb={onCrumb}
-                  onBack={onBack}
-                />
-              </div>
-            )
-          }
-          if (view.kind === 'lane') {
-            if (!top) return null
-            return (
-              <div key={`lane:${view.ownerAgentId}:${view.laneId}`} className="flex h-full min-h-0 flex-col">
-                <LaneChatView
-                  workspaceId={workspaceId}
-                  view={view}
-                  parentName={parentName}
-                  crumbs={crumbs}
-                  onCrumb={onCrumb}
-                  onBack={onBack}
-                />
-              </div>
-            )
-          }
-          return (
-            <div key={`chat:${view.agentId}`} className={top ? 'flex h-full min-h-0 flex-col' : 'hidden'}>
-              {renderChat({ agentId: view.agentId, parentAgentId, parentName, crumbs, active: top, onCrumb, onBack })}
-            </div>
-          )
-        })}
+      <div ref={placeRef} className="flex h-full min-h-0">
+        <div className={views.length > 0 && !beside ? 'hidden' : 'h-full min-h-0 min-w-0 flex-1'}>
+          <SubagentDepthProvider value={0}>{children}</SubagentDepthProvider>
+        </div>
+        {/* One element in both places, so a tab made wider or narrower moves what is open and draws nothing again. */}
+        <SubagentCloseContext.Provider value={beside ? close : null}>
+          <div
+            className={views.length === 0 ? 'hidden' : beside ? BESIDE_CLASS : 'h-full min-h-0 min-w-0 flex-1'}
+            {...(beside && views.length > 0 ? { 'data-subagent-beside': '' } : {})}
+          >
+            {views.map((view, depth) => {
+              const top = depth === views.length - 1
+              const drawn = drawView(view, depth, top)
+              return drawn ? (
+                <SubagentDepthProvider key={viewKeyOf(view)} value={depth + 1}>
+                  <div className={top ? 'flex h-full min-h-0 flex-col' : 'hidden'}>{drawn}</div>
+                </SubagentDepthProvider>
+              ) : null
+            })}
+          </div>
+        </SubagentCloseContext.Provider>
       </div>
     </SubagentStackProvider>
   )

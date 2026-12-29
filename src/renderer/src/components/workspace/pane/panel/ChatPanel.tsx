@@ -1,29 +1,21 @@
 import React from 'react'
 
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
-import { selectModuleEnabled } from '../../../../modules'
-import { GitBranchGlyph } from '../../../AppIcons'
 import CliIcon from '../../../CliIcon'
 import { shortMachineName } from '../../../remote/machineRowModel'
 import { machineNameOf } from '../../../../../../shared/machine-identity'
-import { useChatChanges, type ChatChangesActivity } from '../../../panels/agentChat/chatActivityStore'
-import { openPairedChanges, usePairedChanges } from '../../../panels/agentChat/pairedChanges'
-import { usePaneReach } from '../../../panels/agentChat/paneChat'
-import { openDiffTab } from '../popout/panePopOutHost'
 import { useChatPanelFacts, type ChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { useShowSubagentFamily, useSubagentFamily } from '../../../panels/agentChat/subagentFamilyStore'
-import { subagentViewOwner, useSubagentViews } from '../../../panels/agentChat/subagentViewStack'
-import { DiffStatPill, FrontTruncatedText, MachineGlyph, TruncatedText, WorktreeGlyph } from '../../../ui'
+import { subagentViewOwner, useCoveringSubagentViews } from '../../../panels/agentChat/subagentViewStack'
+import { MachineGlyph, TruncatedText } from '../../../ui'
 import { useScrollEdges } from '../../../ui/useScrollEdges'
-import { DiffGlyph } from '../paneKinds'
-import { PermissionsRow, PullRequestRow, ServerRow, TokensRow } from './ChatPanelFactRows'
+import { PermissionsRow, TokensRow } from './ChatPanelFactRows'
 import { ChatPanelArtifacts } from './ChatPanelArtifacts'
 import { ChatPanelParentLink, ChatPanelSubagents } from './ChatPanelSubagents'
 import { laneFacts } from './chatPanelLaneFacts'
 import { subagentsShown, useSubagentsAsked } from './chatCardStore'
-import { PanelGroup, PanelRow } from './PanelRow'
-import { useWorkspaceCheckoutFacts } from './useWorkspaceCheckoutFacts'
-import { copy } from '../../../../../../shared/copy'
+import { ChatWorkRows } from './ChatWorkRows'
+import { PanelGroup } from './PanelRow'
 
 // What the agent's card says (ChatCardHost.tsx floats it over the chat, and
 // BandPanelToggle.tsx opens it as a popover where the chat is too narrow). A
@@ -32,7 +24,7 @@ import { copy } from '../../../../../../shared/copy'
 // where, and how it runs. The tools beside the chat are not here: the strips'
 // tabs and their "+" list those.
 //
-// It follows the agent in view (`useSubagentViews`): the tab's chat, or the
+// It follows the agent in view (`useCoveringSubagentViews`): the tab's chat, or the
 // subagent the person went into. It reads a chat through `chatPanelStore`,
 // which `ConversationChatBody` fills for a chat here and a chat on a paired
 // machine alike and for a sub-agent's chat as for any other, and who it is
@@ -96,63 +88,24 @@ function PanelHead({
   )
 }
 
-/** The glyph's ink: an agent is editing now, or the changes are new since they were last opened. */
-function changesTone(activity: ChatChangesActivity | null): string {
-  if (activity?.live) return 'text-[color:var(--agent-trail-ink)]'
-  if (activity?.unseen) return 'text-[color:var(--text-strong)]'
-  return ''
-}
-
 /** `agentId` is the chat in the tab that the card is about; null for a workspace with none on screen. */
 export function ChatPanel({ workspaceId, agentId: tabAgentId }: { workspaceId: string; agentId: string | null }) {
   const listRef = React.useRef<HTMLDivElement>(null)
   useScrollEdges(listRef)
-  const top = useSubagentViews(workspaceId, tabAgentId ?? '').at(-1)
+  const top = useCoveringSubagentViews(workspaceId, tabAgentId ?? '').at(-1)
   useShowSubagentFamily(workspaceId, tabAgentId)
   const family = useSubagentFamily(workspaceId, tabAgentId)
   const agentId = top ? subagentViewOwner(top) : tabAgentId
   const chatFacts = useChatPanelFacts(workspaceId, agentId)
   const onLane = top?.kind === 'lane'
   const facts = onLane && chatFacts ? laneFacts(chatFacts, family.lane, top.label) : chatFacts
-  // What a chat touched is its own, and no part of it is known to be a lane's.
-  const activity = useChatChanges(workspaceId, onLane ? null : agentId)
   const workspace = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === workspaceId) ?? null)
-  const moduleOverrides = useWorkspaceStore((state) => state.appSettings.modules)
-  const openPaneTab = useWorkspaceStore((state) => state.openPaneTab)
-  const checkout = useWorkspaceCheckoutFacts(workspace)
-
-  const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
-
-  // What opens beside the chat is read off its address (`paneReachOf`). An SSH
-  // machine's, a WSL distribution's or a paired desktop's chat has its Files
-  // and Git asked of that machine; a WSL chat's terminals are this computer's
-  // `wsl.exe`, and a paired desktop's open on it, through its own server.
-  // Another machine's chat's
-  // changes come from that machine, where it reads them for this window
-  // (`conversation-changes`), over the chat's route; an older one keeps the
-  // row as its count.
-  const reach = usePaneReach(workspaceId, agentId)
-  const pairedChanges = usePairedChanges(workspaceId, agentId)
-  const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)
 
   const record = agentId ? workspace?.agents?.[agentId] : undefined
   const name = facts?.name ?? top?.label ?? record?.name ?? workspace?.name ?? ''
   const cli = facts?.cli ?? record?.cli ?? null
   const words = facts ? [...new Set([facts.harnessLabel, facts.modelLabel])].filter(Boolean).join(' · ') : null
   const project = facts?.project ?? null
-
-  const openChanges = () => {
-    activity?.markSeen()
-    if (gitEnabled && agentId && openPairedChanges(workspaceId, agentId)) return
-    if (gitEnabled) openDiffTab(workspaceId)
-    else openPaneTab(workspaceId, { kind: 'files' })
-  }
-
-  const changes = facts ? facts.changes : checkout.changes
-  const shownChanges = changes && (changes.added > 0 || changes.removed > 0) ? changes : null
-  const branchName = facts ? (facts.branch?.name ?? null) : checkout.branch
-  const worktree = facts?.branch?.worktree ?? false
-  const showsChanges = shownChanges !== null || changesOpen
 
   // Asked for at its subagents, the card scrolls to them.
   const subagentsRef = React.useRef<HTMLDivElement>(null)
@@ -185,51 +138,7 @@ export function ChatPanel({ workspaceId, agentId: tabAgentId }: { workspaceId: s
       {tabAgentId && agentId && !onLane ? (
         <ChatPanelArtifacts workspaceId={workspaceId} rootAgentId={tabAgentId} agentId={agentId} />
       ) : null}
-      {showsChanges || branchName || facts ? (
-        <PanelGroup>
-          {showsChanges ? (
-            <PanelRow
-              glyph={<DiffGlyph className={`icon-sm ${changesTone(activity)}`} />}
-              label={copy.workspace.pane.panel.chatPanel.changes}
-              meta={
-                shownChanges ? (
-                  <DiffStatPill
-                    added={shownChanges.added}
-                    removed={shownChanges.removed}
-                    ariaLabel={shownChanges.phrase}
-                  />
-                ) : null
-              }
-              onClick={changesOpen ? openChanges : null}
-              ariaLabel={
-                shownChanges
-                  ? copy.workspace.pane.panel.chatPanel.changes2(shownChanges.phrase)
-                  : copy.workspace.pane.panel.chatPanel.changes
-              }
-            />
-          ) : null}
-          {branchName ? (
-            <PanelRow
-              glyph={worktree ? <WorktreeGlyph className="icon-sm" /> : <GitBranchGlyph className="icon-sm" />}
-              label={copy.workspace.pane.panel.chatPanel.branch}
-              meta={<FrontTruncatedText text={branchName} className="min-w-0 font-mono" />}
-              onClick={
-                !reach.files || !gitEnabled
-                  ? (facts?.branch?.onOpen ?? null)
-                  : () => openPaneTab(workspaceId, { kind: 'git' })
-              }
-              ariaLabel={
-                worktree
-                  ? copy.workspace.pane.panel.chatPanel.branchInAWorktree(branchName)
-                  : copy.workspace.pane.panel.chatPanel.branch2(branchName)
-              }
-              dataBranch={branchName}
-            />
-          ) : null}
-          {facts ? <PullRequestRow facts={facts} /> : null}
-          {facts?.localServers ? <ServerRow localServers={facts.localServers} /> : null}
-        </PanelGroup>
-      ) : null}
+      <ChatWorkRows workspaceId={workspaceId} agentId={agentId} facts={facts} onLane={onLane} />
       {facts && (facts.permissions || facts.permissionLabel || facts.tokens) ? (
         <PanelGroup>
           <PermissionsRow facts={facts} />
