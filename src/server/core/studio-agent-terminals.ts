@@ -22,7 +22,7 @@ import { cliResumeCapabilities } from '../../main/cli-resume-capabilities'
 import { chatHandoffStart, createConversationTerminalHandoff } from '../../main/conversation-terminal-handoff'
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import { log } from './diagnostic-log'
-import { newestSessionOf } from './conversation-backend'
+
 import type { AgentLaunchSettingsStore } from '../../main/launch-settings-store'
 import { createLaunchedAgentRegistration, withLaunchedAgentRegistration } from '../../main/launched-agent-registration'
 import { resolveKnowledgeRoot } from '../../main/knowledge-root'
@@ -30,6 +30,7 @@ import { getPluginRegistry } from '../../main/plugin-registry-instance'
 import { declaredPermissionModes, declaredPermissionPresets } from '../../main/plugin-render'
 import { powerActivity } from '../../main/power-activity'
 import type { SubagentLifecycle } from '../../main/subagent-lifecycle'
+import type { EverySubagent } from '../projects/every-subagent'
 import {
   createTerminalRuntime,
   getTerminalSessionById,
@@ -101,7 +102,10 @@ export type StudioAgentTerminalsDeps = {
   /** The saved values of the person's MCP servers. */
   mcpServerValues: McpServerValueStore
   conversations: ConversationBackend
-  subagents: Pick<SubagentLifecycle, 'result' | 'onStopped' | 'awaitsTask'>
+  subagents: Pick<EverySubagent, 'agentsOf' | 'session' | 'result' | 'awaitsTask'> &
+    Pick<SubagentLifecycle, 'onStopped'>
+  /** Open a chat's session, which starts no agent until its next turn. */
+  openChat?: (chat: { workspaceId: string; agentId: string }) => Promise<unknown>
   /** Whether a chat waits for the person to answer a secret its agent asked for. */
   awaitsPerson(chat: { workspaceId: string; agentId: string }): boolean
   /** Whether a chat's sub-agents work on when its session closes: a project's threads. */
@@ -290,10 +294,11 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
     readSubagentResult: (child) => deps.subagents.result(child),
     awaitsPerson: (child) => deps.awaitsPerson(child),
     outlastsParent: (parent) => deps.outlastsParent(parent),
+    ...(deps.openChat ? { openParent: deps.openChat } : {}),
     readChild: (child) => {
-      const agent = workspaceRegistry.getRecord(child.workspaceId)?.agents[child.agentId]
+      const agent = deps.subagents.agentsOf(child.workspaceId)?.[child.agentId]
       if (!agent?.subagentOf) return undefined
-      const summary = newestSessionOf(conversations, child)
+      const summary = deps.subagents.session(child)
       const starting = deps.subagents.awaitsTask(child)
       // One that never started has no session, and its record says how it ended.
       const queued = agent.subagentQueued !== undefined

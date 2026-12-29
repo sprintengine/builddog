@@ -12,7 +12,7 @@ import { copy } from './copy'
 import type { ExecutionHostId } from './execution-host'
 
 import type { AgentFailure } from '../../packages/conversation-protocol/src/failure'
-import type { AgentCli, AgentExecutionMode } from '../../packages/studio-protocol/src/public'
+import type { AgentCli, AgentExecutionMode, StudioContainerPlace } from '../../packages/studio-protocol/src/public'
 
 export type { AgentCli, AgentExecutionMode }
 /**
@@ -92,7 +92,16 @@ export type QueuedSubagentStart = {
   mode?: 'ask'
   readOnly?: boolean
   startedBy: AgentStarter
+  /** A project's thread that is a chat on another machine, or in a container of its own (server/projects/elsewhere-threads.ts). */
+  elsewhere?: ElsewhereStart
 }
+
+export type ElsewhereStart = {
+  /** What the machine is called. */
+  machine: string
+  /** The folder here whose repository it works in there; absent for a project that has none. */
+  repository?: string
+} & ({ environmentId: string; container?: undefined } | { container: StudioContainerPlace; environmentId?: undefined })
 
 export type AgentState = {
   id: AgentId

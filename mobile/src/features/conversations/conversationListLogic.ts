@@ -6,6 +6,7 @@ import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
 import type { NewChatStart } from "./folderPickLogic";
 import { DEFAULT_MODEL_ID, modelLabel, type ChatLink } from "./conversationLogic";
 import { cliForChatProvider } from "./launchLogic";
+import type { SubagentChatParent } from "./subagentLogic";
 import { CONVERSATION_LOCAL_HOST_ID } from "./chatMarks";
 import { copy } from "../../../../src/shared/copy";
 import { isDogFolder } from "../../../../src/shared/dog-folder";
@@ -51,6 +52,11 @@ export interface ChatListRow {
    * while the bell and chat links find it here as they do any chat.
    */
   projectId?: string;
+  /**
+   * For a chat that is a thread of a project on another machine: the project's
+   * chat, which it opens over. Left out of the list as `projectId` is.
+   */
+  threadOf?: SubagentChatParent;
   /**
    * Whether this phone may settle the chat: its desktop's Studio keeps its
    * chats' rest and marks (`chat-lifecycle`), and this pairing's grant reaches them.
@@ -320,9 +326,10 @@ export function buildChatRows(input: {
   });
 }
 
-/** The chats that the list has a row for: every one but the chat of a project, which its project's row opens. */
+/** The chats that the list has a row for: every one but a project's chat and its threads, which its project's row leads to. */
 export function chatsOutsideProjects(rows: readonly ChatListRow[]): readonly ChatListRow[] {
-  return rows.some((row) => row.projectId) ? rows.filter((row) => !row.projectId) : rows;
+  const inProject = (row: ChatListRow) => Boolean(row.projectId || row.threadOf);
+  return rows.some(inProject) ? rows.filter((row) => !inProject(row)) : rows;
 }
 
 /** How many listed chats each workspace holds, keyed as `chatWorkspaceKey` does. */

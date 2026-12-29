@@ -20,7 +20,13 @@
 //   !thread <name> :: <task>
 //                     starts a sub-agent of the chat with BuildDog's own
 //                     subagent.start and gives it the task, which may be one of
-//                     these; several are parted by ";;" ("!thread Fix it :: !work 5")
+//                     these; several are parted by ";;" ("!thread Fix it :: !work 5").
+//                     "@api" after the name starts it in that repository of the
+//                     project, and "%build-box" on that machine ("%container" in
+//                     a new container here): "!thread Fix it @api %build-box :: !work 5"
+//   !again <name> :: <task>
+//                     gives a thread of the project that has ended its next task (subagent.resume)
+//   !cancel <name>    stops a thread of the project (subagent.cancel)
 //   !work <seconds>   a task list that is worked through in that time, then a report
 //   !note <text>      writes a decision in the project's notes (project.note)
 //   !routine <title> :: <cron> :: <prompt>
@@ -232,7 +238,8 @@ async function studioTool(sessionId, name, input) {
     status: called.result && !called.result.isError ? 'completed' : 'failed',
     content: [{ type: 'content', content: { type: 'text', text } }],
   })
-  return JSON.parse(text)
+  // A refusal is in words.
+  return called.result?.isError ? { error: { message: text } } : JSON.parse(text)
 }
 
 /** What was asked, without what BuildDog put ahead of it, and that part. */
@@ -390,14 +397,33 @@ async function prompt({ sessionId, prompt: blocks }) {
     const links = []
     for (const each of text.slice('!thread'.length).split(';;')) {
       const [title, task = 'Say hello'] = each.split('::').map((part) => part.trim())
-      // "Fix the login @api" is started in the project's repository of that name.
-      const [, name, folder] = /^(.*?)(?:\s+@(\S+))?$/u.exec(title)
+      // "Fix the login @api %build-box" is started in the project's repository of that name, on that machine.
+      const [, name, folder, place] = /^(.*?)(?:\s+@(\S+))?(?:\s+%(\S+))?$/u.exec(title)
       const { repositories = [] } = folder ? await studioTool(sessionId, 'project.status', {}) : {}
       const repository = repositories.find((path) => path.split('/').at(-1) === folder)
-      const started = await studioTool(sessionId, 'subagent.start', { name, task, ...(repository ? { repository } : {}) })
+      const where =
+        place === 'container' ? { container: { place: { kind: 'local' } } } : place ? { machine: place } : {}
+      const started = await studioTool(sessionId, 'subagent.start', {
+        name,
+        task,
+        ...(repository ? { repository } : {}),
+        ...where,
+      })
       links.push(started.subagentId ? `[${name}](${started.link})` : `${name}: ${started.error?.message}`)
     }
     await say(sessionId, `I handed this out: ${links.join(', ')}.`, 10)
+  } else if (command === '!again' || command === '!cancel') {
+    const [name, task] = text
+      .slice(command.length)
+      .split('::')
+      .map((part) => part.trim())
+    const { threads = [] } = await studioTool(sessionId, 'project.status', {})
+    const subagentId = threads.find((each) => each.title === name)?.subagentId ?? name
+    const done = await studioTool(
+      sessionId,
+      ...(task ? ['subagent.resume', { subagentId, task }] : ['subagent.cancel', { subagentId }]),
+    )
+    await say(sessionId, done.error?.message ?? `${name} is ${done.status}.`, 10)
   } else if (command === '!work') {
     const seconds = Number(text.split(/\s+/u)[1]) || 4
     for (let done = 0; done <= WORK.length && !cancelled.has(sessionId); done += 1) {
@@ -417,7 +443,11 @@ async function prompt({ sessionId, prompt: blocks }) {
     await say(sessionId, noted.ok ? 'I wrote that down.' : noted.error?.message, 10)
   } else if (command === '!routine') {
     const [title, cron, ...rest] = text.slice('!routine'.length).split('::')
-    const saved = await studioTool(sessionId, 'routine.save', { title: title.trim(), cron, prompt: rest.join('::').trim() })
+    const saved = await studioTool(sessionId, 'routine.save', {
+      title: title.trim(),
+      cron,
+      prompt: rest.join('::').trim(),
+    })
     await say(sessionId, saved.routine ? `I set up ${saved.routine.title}.` : saved.error?.message, 10)
   } else if (command === '!status') {
     const status = await studioTool(sessionId, 'project.status', {})
@@ -553,29 +583,35 @@ async function prompt({ sessionId, prompt: blocks }) {
   return { stopReason: cancelled.has(sessionId) ? 'cancelled' : 'end_turn' }
 }
 
+// Set by a test whose threads get a second task (subagent.resume), which needs a session that is taken up again.
+const RESUMES = process.env.STAND_IN_RESUMES === '1'
+
+function session(sessionId, mcpServers) {
+  servers.set(sessionId, mcpServers ?? [])
+  return {
+    sessionId,
+    modes: {
+      currentModeId: 'build',
+      availableModes: [
+        { id: 'build', name: 'Build' },
+        { id: 'plan', name: 'Plan' },
+      ],
+    },
+  }
+}
+
 const handlers = {
   initialize: () => ({
     protocolVersion: 1,
-    agentCapabilities: { loadSession: false, promptCapabilities: { image: false, embeddedContext: true } },
+    agentCapabilities: { loadSession: RESUMES, promptCapabilities: { image: false, embeddedContext: true } },
     authMethods: [],
     agentInfo: { name: 'studio-test-stand-in', version: '1.0.0' },
   }),
   authenticate: () => ({}),
   // Two modes, as the real agent has: Studio puts a turn in one (Plan, or the default).
-  'session/new': ({ mcpServers }) => {
-    const sessionId = `stand-in-${process.pid}-${++sessions}`
-    servers.set(sessionId, mcpServers ?? [])
-    return {
-      sessionId,
-      modes: {
-        currentModeId: 'build',
-        availableModes: [
-          { id: 'build', name: 'Build' },
-          { id: 'plan', name: 'Plan' },
-        ],
-      },
-    }
-  },
+  'session/new': ({ mcpServers }) => session(`stand-in-${process.pid}-${++sessions}`, mcpServers),
+  // It remembers nothing of the session, and takes it up again under its id.
+  ...(RESUMES ? { 'session/load': ({ sessionId, mcpServers }) => session(sessionId, mcpServers) } : {}),
   'session/prompt': prompt,
   'session/set_mode': () => ({}),
   'session/set_config_option': () => ({ configOptions: [] }),

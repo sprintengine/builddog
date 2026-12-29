@@ -121,6 +121,12 @@ test('repository-identity', async () => {
       'git@github.com:acme/builddog.git',
       'scp-style user is the ssh login, not a secret',
     )
+    assert.equal(
+      stripRemoteCredentials('ssh://git:secret@git.example.com:2222/acme/builddog.git'),
+      'ssh://git@git.example.com:2222/acme/builddog.git',
+      'the login of an SSH address stays, and its password does not',
+    )
+    assert.equal(stripRemoteCredentials('https://me:p@ss@example.com/a/b.git'), 'https://example.com/a/b.git')
 
     // `git remote -v` parsing: fetch URLs only, one per remote.
     const remotes = parseRemoteFetchUrls(

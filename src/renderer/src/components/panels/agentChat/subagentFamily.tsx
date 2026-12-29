@@ -17,6 +17,7 @@ import { childAgentLanes, collectAgentLanes, directAgentLanes } from './conversa
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
 import { useChatProject } from '../../projects/projectsModel'
 import { usePaneChat } from './paneChat'
+import { chatOfPlace, placedTransport } from './threadPlaces'
 import { subagentRunsOn } from './subagentResult'
 import { laneAgentState, laneName, laneOutcomeWords, LaneStatus } from './subagentStatus'
 import {
@@ -379,10 +380,17 @@ function useFamilyStops(
     if (!operate) return null
     return async (subagent: StudioSubagent) => {
       // One over there is a chat of its own there, reached through its own transport.
-      const through = remote ? remote.subagentTransport(subagent.id) : transport
-      const sessionId = remote
-        ? subagent.sessionId
-        : latestSessionOf(sessionsRef.current, workspaceId, subagent.id)?.sessionId
+      const placed = subagent.elsewhere ? chatOfPlace(subagent.elsewhere) : null
+      if (subagent.elsewhere && !placed) return false
+      const through = placed
+        ? placedTransport(placed, subagent.id)
+        : remote
+          ? remote.subagentTransport(subagent.id)
+          : transport
+      const sessionId =
+        remote || placed
+          ? subagent.sessionId
+          : latestSessionOf(sessionsRef.current, workspaceId, subagent.id)?.sessionId
       if (!sessionId || !through.capabilities.operate) return false
       return (await through.interrupt({ sessionId }).catch(() => ({ ok: false }))).ok
     }

@@ -55,6 +55,8 @@ function harness(
     /** The project whose agent the caller is, and what waited for a turn. */
     project?: { name: string; repositories: string[]; chatFolder?: string }
     waited?: NewSubagent[]
+    /** The other machines, as the server that has the project reaches them. */
+    elsewhere?: Partial<NonNullable<SubagentToolsDeps['elsewhere']>>
   } = {},
 ) {
   const agents: Record<string, AgentState> = { [PARENT]: chatRecord() }
@@ -64,6 +66,7 @@ function harness(
   const dismissed: string[] = []
   const dismissedChats: string[] = []
   const tasks: { agentId: string; message: string; starter?: unknown }[] = []
+  const started: NewSubagent[] = []
   const reads = new Map<string, number>()
   let clock = 1_000
   const deps: SubagentToolsDeps = {
@@ -139,6 +142,21 @@ function harness(
           personAsked: async () => ['Gift cards are taxed twice, fix that'],
         }
       : {}),
+    ...(options.elsewhere
+      ? {
+          elsewhere: {
+            machine: async (name) =>
+              name === 'mac-mini'
+                ? { ok: true, machine: null }
+                : { ok: true, machine: { environmentId: 'env-build', name: 'build-box' } },
+            containerName: 'New container',
+            part: (project) => `You are a thread of ${project}.`,
+            refused: async () => null,
+            placeOf: () => null,
+            ...options.elsewhere,
+          },
+        }
+      : {}),
     providerResumes: (providerId) => options.resumes?.(providerId) ?? true,
     chats: {
       agentsOf: (workspaceId) => (workspaceId === WORKSPACE ? agents : null),
@@ -169,9 +187,28 @@ function harness(
         agents[agentId] = { ...agents[agentId], ...change } as AgentState
         return { ok: true }
       },
+      ...(options.elsewhere
+        ? {
+            elsewhere: {
+              has: () => true,
+              away: () => false,
+              launch: async ({ agentId }) => {
+                const { subagentQueued: _waited, ...agent } = agents[agentId]!
+                agents[agentId] = agent as AgentState
+                return { ok: true }
+              },
+              fail: () => undefined,
+              drop: () => undefined,
+            },
+          }
+        : {}),
       now: () => clock,
     })
-    deps.starter = { ...starter, wait: (one) => (options.waited!.push(one), starter.wait(one)) }
+    deps.starter = {
+      ...starter,
+      start: (one) => (started.push(one), starter.start(one)),
+      wait: (one) => (options.waited!.push(one), starter.wait(one)),
+    }
   }
   const tools = createSubagentTools(deps)
   const call = (name: string, args: Record<string, unknown>, context: McpConnectionContext | undefined = caller) =>
@@ -179,6 +216,7 @@ function harness(
   return {
     agents,
     requests,
+    started,
     links,
     stops,
     dismissed,
@@ -824,4 +862,71 @@ test("a project's list of waiting threads has an end", async () => {
   const h = harness({ project: storefront, waited: [] })
   for (let n = 1; n <= 58; n += 1) await h.call('subagent.start', { task: `Task ${n}` })
   assert.equal(code(await h.call('subagent.start', { task: 'One more' })), 'too_many_subagents')
+})
+
+test("a project's thread is started on the machine that its agent names, or in a new container", async () => {
+  const placeOf = () => ({ machine: 'build-box' })
+  const h = harness({ project: storefront, waited: [], elsewhere: { placeOf } })
+  const there = await h.call('subagent.start', { task: 'Run the tests on Windows', machine: ' build-box ' })
+  assert.equal(body(there).machine, 'build-box', JSON.stringify(there.structuredContent))
+  assert.equal(h.requests.length, 0)
+  const [child] = h.started
+  assert.deepEqual(child!.start.elsewhere, {
+    environmentId: 'env-build',
+    machine: 'build-box',
+    repository: '/w/shop',
+  })
+  assert.deepEqual([child!.start.worktree, child!.start.folder], [true, undefined])
+  // It reads the repository's name and not a path of this machine, and its part, which its own server does not know.
+  assert.equal(readProjectThreadTask(child!.start.prompt)?.repository, 'shop')
+  assert.match(child!.start.prompt, /<your-part>\nYou are a thread of Storefront\.\n<\/your-part>/u)
+
+  await h.call('subagent.start', { task: 'x', container: { place: { kind: 'local' } }, repository: '/w/api' })
+  assert.deepEqual(h.started[1]!.start.elsewhere, {
+    container: { kind: 'local' },
+    machine: 'New container',
+    repository: '/w/api',
+  })
+  // This machine by its own name is no other machine.
+  await h.call('subagent.start', { task: 'x', machine: 'mac-mini' })
+  assert.equal(h.requests.length, 1)
+})
+
+test('a machine that cannot be had is refused in words, and nothing is started', async () => {
+  const refusal = { ok: false as const, code: 'unknown_environment', message: 'There is no machine called "x".' }
+  const h = harness({ project: storefront, waited: [], elsewhere: { machine: async () => refusal } })
+  const said = async (args: object) => {
+    const result = await h.call('subagent.start', { task: 'x', ...args })
+    return [code(result), (result.structuredContent as { error: { message: string } }).error.message]
+  }
+  assert.deepEqual(await said({ machine: 'x' }), ['unknown_environment', refusal.message])
+  assert.equal((await said({ machine: '' }))[0], 'invalid_arguments')
+  assert.match((await said({ container: { place: { kind: 'moon' } } }))[1]!, /container\.places/u)
+  assert.match((await said({ machine: 'x', container: { place: { kind: 'local' } } }))[1]!, /not both/u)
+  assert.deepEqual([h.started, h.requests], [[], []])
+  // An ordinary chat's sub-agents run beside it.
+  const ordinary = harness({ elsewhere: {} })
+  assert.equal(code(await ordinary.call('subagent.start', { task: 'x', machine: 'build-box' })), 'invalid_arguments')
+})
+
+test('a thread whose machine is away says so, and is neither resumed nor stopped until it is back', async () => {
+  const asked: (boolean | undefined)[] = []
+  let away = true
+  const h = harness({
+    project: storefront,
+    waited: [],
+    elsewhere: {
+      placeOf: () => ({ machine: 'build-box', ...(away ? { away: true as const } : {}) }),
+      refused: async (_chat, _context, toEnd) => (asked.push(toEnd), away ? "build-box can't be reached." : null),
+    },
+  })
+  const { subagentId } = body(await h.call('subagent.start', { task: 'x', machine: 'build-box' }))
+  const status = body(await h.call('subagent.status', { subagentId }))
+  assert.deepEqual([status.machine, status.machineAway], ['build-box', true])
+  assert.equal(code(await h.call('subagent.resume', { subagentId, task: 'More' })), 'unavailable')
+  assert.equal(code(await h.call('subagent.cancel', { subagentId })), 'unavailable')
+  assert.deepEqual([asked, h.stops], [[undefined, true], []])
+  away = false
+  assert.equal(body(await h.call('subagent.cancel', { subagentId })).ok, true)
+  assert.deepEqual(h.stops, [subagentId])
 })

@@ -1,4 +1,4 @@
-import type { StudioProjectChoices, StudioProjectWork } from '../../packages/studio-protocol/src/public'
+import type { StudioProject, StudioProjectChoices, StudioProjectWork } from '../../packages/studio-protocol/src/public'
 import { copy } from './copy'
 
 /**
@@ -56,3 +56,7 @@ export function changedProjectChoices(
         }),
   }
 }
+
+/** What deleting a project takes with it, and what it leaves on another machine, for the person to agree to. */
+export const projectDeleteWords = ({ name, threadsElsewhere }: Pick<StudioProject, 'name' | 'threadsElsewhere'>) =>
+  [copy.projects.deleteBody(name), ...(threadsElsewhere?.length ? [copy.projects.deleteElsewhere] : [])].join(' ')

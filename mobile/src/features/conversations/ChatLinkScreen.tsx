@@ -12,7 +12,10 @@ import { useChats } from "./ChatsContext";
 import { chatOpenedKey, chatRowTitle, resolveChatLink, type ChatListRow } from "./conversationListLogic";
 import type { ChatLink } from "./conversationLogic";
 import type { HomeStackParamList } from "../../navigation/types";
+import { deviceIdOfEnvironment } from "./chatArtifacts";
 import { useLinkedSubagent } from "./linkedChats";
+import { usePhonePlaces } from "./usePhonePlaces";
+import { projectOfThreadElsewhere } from "../../../../src/shared/conversation/projectThreads";
 import { copy } from "../../../../src/shared/copy";
 
 const words = copy.phone.conversations.chatLinkScreen;
@@ -24,8 +27,10 @@ const words = copy.phone.conversations.chatLinkScreen;
  * environment (`resolveChatLink`); a link that names no environment is
  * looked for on every desktop. On one desktop it opens at once, in place of
  * this screen; on several the person picks; on none it says so. A link to a
- * sub-agent opens the sub-agent, with its chat one step up. Like the desktop,
- * it only ever navigates.
+ * sub-agent opens the sub-agent, with its chat one step up, and one to a
+ * project's thread on another machine opens the thread, with its project one
+ * step up. Where the phone doesn't reach that machine it opens the project,
+ * which says so. Like the desktop, it only ever navigates.
  */
 export function ChatLinkScreen({
   link,
@@ -45,7 +50,8 @@ export function ChatLinkScreen({
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
-  const { chats, failures, markChatOpened, refresh, streamingDesktops } = useChats();
+  const { chats, failures, markChatOpened, projects, refresh, streamingDesktops } = useChats();
+  const places = usePhonePlaces();
   // The list as it is now, not as it was last read: a chat linked from the
   // desktop is often one opened there a moment ago. Read through a ref: the
   // read is rebuilt whenever a pairing is re-read, and that is not a reason
@@ -68,16 +74,28 @@ export function ChatLinkScreen({
     };
   }, [attempt]);
 
-  const target = useMemo(() => (read ? resolveChatLink(link, chats) : null), [read, link, chats]);
+  const target = useMemo(() => {
+    if (!read) return null;
+    const found = resolveChatLink(link, chats);
+    if (found.kind !== "none") return found;
+    const project = projectOfThreadElsewhere(projects, link)?.project;
+    const row = project && chats.find((each) => each.deviceId === project.deviceId && each.thread.agentId === project.agentId);
+    return row ? { kind: "one" as const, row } : found;
+  }, [read, link, chats, projects]);
   const subagent = useLinkedSubagent();
   const open = (row: ChatListRow) => {
     markChatOpened(chatOpenedKey(row.deviceId, row.thread.agentId));
-    const chat = { deviceId: row.deviceId, thread: row.thread };
+    const chat = { deviceId: row.deviceId, thread: row.thread, ...(row.threadOf ? { parent: row.threadOf } : {}) };
     if (!under || !link.agentId) return onOpen(chat);
     // A sub-agent is in no list of chats: it is found from the chat it works for, which opens where it is gone.
-    void subagent(row.deviceId, { workspaceId: link.chatId, agentId: link.agentId, under: under.split(",") }).then((found) =>
-      onOpen(found ? { deviceId: row.deviceId, ...found } : chat),
-    );
+    void subagent(row.deviceId, { workspaceId: link.chatId, agentId: link.agentId, under: under.split(",") }).then((found) => {
+      if (!found) return onOpen(chat);
+      const { environmentId, thread, parent } = found;
+      if (!environmentId) return onOpen({ deviceId: row.deviceId, ...found });
+      const there = deviceIdOfEnvironment(environmentId, places);
+      const at = { deviceId: row.deviceId, workspaceId: row.thread.workspaceId };
+      onOpen(there && parent ? { deviceId: there, thread, parent: { ...parent, at } } : chat);
+    });
   };
   const opened = useRef(false);
   useEffect(() => {

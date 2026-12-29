@@ -121,4 +121,51 @@ export default [
     },
     shows: 'You said this in Storefront',
   },
+  {
+    // Its threads run on other machines: one asks on the Mac mini, and one on a machine that the phone doesn't reach.
+    name: 'project-elsewhere',
+    ...home,
+    run: (phone) => phone.tap(/^Project Handbook/),
+    shows: 'Which version of Linux should the steps be for?',
+  },
+  {
+    name: 'project-elsewhere-threads',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Handbook/)
+      await phone.tap(/^2 questions/)
+    },
+    shows: 'Mac mini · Take the pictures again · 1 of 3',
+  },
+  {
+    name: 'project-elsewhere-thread',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Handbook/)
+      await phone.tap(/^2 questions/)
+      await phone.tap(/^Open Check every link in the handbook/)
+    },
+    shows: 'You said this in Handbook',
+  },
+  {
+    name: 'project-elsewhere-artifact',
+    ...home,
+    run: async (phone) => {
+      await phone.tap(/^Project Handbook/)
+      await phone.tap(/^2 questions/)
+      await phone.tap(/^Launch plan/)
+    },
+    shows: 'Before we start',
+  },
+  {
+    name: 'project-elsewhere-away',
+    ...home,
+    covers: ['ThreadElsewhere'],
+    run: async (phone) => {
+      await phone.tap(/^Project Handbook/)
+      await phone.tap(/^2 questions/)
+      await phone.tap(/^Open Try the install steps on Linux/)
+    },
+    shows: "This thread is on build-box, which this device isn't connected to.",
+  },
 ]

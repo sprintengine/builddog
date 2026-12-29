@@ -9,14 +9,18 @@ import {
   useStudioSubagents,
   type StudioSubagent,
 } from './chatSubagents'
-import { useChatSource, type ChatSource } from './chatSource'
+import { useChatSource, useReadOnlyWhileCopyShown } from './chatSource'
 import { projectConversation, type TranscriptEntry } from './conversationProjection'
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
 import { askedInTranscript, ConversationPendingDock, TranscriptQuestions } from './pendingDock'
 import { SubagentAsker } from './subagentAnswerRow'
 import { SubagentIcon } from './subagentIcon'
 import { useRemoteChat } from './remoteChatRegistry'
+import { placedRoot, placedTransport, useChatOfPlace, useKeepPlaceAwake } from './threadPlaces'
 import { useConversationSession } from './useConversationSession'
+import { useEnvironmentAway } from '../../../hooks/useEnvironmentReach'
+import { useLasting } from '../../../hooks/useLasting'
+import type { ConversationSubagentPlace } from '../../../../../../packages/conversation-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
 
 // What a sub-agent Studio started is waiting on the person for, shown in its
@@ -39,16 +43,17 @@ type Placement = {
 function ChildRequests({
   workspaceId,
   subagent,
-  source,
+  root,
   placement,
   inSight,
   onAsking,
 }: Placement & {
   workspaceId: string
   subagent: StudioSubagent
-  source: ChatSource
+  /** What its session is keyed by. */
+  root: string
 }): JSX.Element | null {
-  const session = useConversationSession(source.root, workspaceId, subagent.id, { active: true })
+  const session = useConversationSession(root, workspaceId, subagent.id, { active: true })
   const events = useDeferredValue(session.events)
   const { entries } = useMemo(() => projectConversation(events), [events])
   const pending = useMemo(
@@ -85,7 +90,12 @@ function ChildRequests({
   if (placement === 'transcript')
     return (
       <div data-subagent-request={subagent.id} className="mb-3 flex flex-col gap-1.5">
-        <SubagentAsker subagentId={subagent.id} name={subagent.name} cli={subagent.cli ?? undefined} />
+        <SubagentAsker
+          subagentId={subagent.id}
+          name={subagent.name}
+          cli={subagent.cli ?? undefined}
+          machine={subagent.elsewhere?.machine}
+        />
         <TranscriptQuestions
           chat={`${workspaceId}:${subagent.id}`}
           pendingApprovals={pending}
@@ -102,6 +112,9 @@ function ChildRequests({
         <SubagentIcon cli={subagent.cli} />
         <span className="min-w-0 truncate">
           {subagent.name}
+          {subagent.elsewhere
+            ? ` ${copy.panels.agentChat.subagentRequests.onMachine(subagent.elsewhere.machine)}`
+            : null}
           {copy.panels.agentChat.subagentRequests.isAsking}
         </span>
       </p>
@@ -126,11 +139,79 @@ function WaitingChild({
 }): JSX.Element | null {
   const source = useChatSource(workspaceId, subagent.id)
   if (!source) return null
-  const child = <ChildRequests workspaceId={workspaceId} subagent={subagent} source={source} {...place} />
+  const child = <ChildRequests workspaceId={workspaceId} subagent={subagent} root={source.root} {...place} />
   return source.transport ? (
     <ConversationTransportProvider value={source.transport}>{child}</ConversationTransportProvider>
   ) : (
     child
+  )
+}
+
+/**
+ * One that waits on another machine than the project it is a thread of. It is
+ * asked and answered over this window's own way to that machine, through the
+ * thread's view where that is drawn. Where there is no way, or the machine is
+ * away, the question's own words stand in the chat, and where to answer it.
+ */
+function WaitingElsewhere({
+  workspaceId,
+  subagent,
+  elsewhere,
+  ...place
+}: Placement & {
+  workspaceId: string
+  subagent: StudioSubagent
+  elsewhere: ConversationSubagentPlace
+}): JSX.Element | null {
+  const chat = useChatOfPlace(elsewhere)
+  useKeepPlaceAwake(chat)
+  const away = useEnvironmentAway(chat?.environment.route ?? null, chat?.environment.name ?? null)
+  const open = useRemoteChat(workspaceId, subagent.id)
+  const live = open?.transport ?? (chat ? placedTransport(chat, subagent.id) : null)
+  const transport = useReadOnlyWhileCopyShown(live)
+  // A connection that drops comes back in a second or two, mostly.
+  const outOfReach = useLasting(away) || !chat || !transport
+  if (outOfReach)
+    return place.placement === 'transcript' ? (
+      <AskedOutOfReach subagent={subagent} machine={elsewhere.machine} onAsking={place.onAsking} />
+    ) : null
+  return (
+    <ConversationTransportProvider value={transport}>
+      <ChildRequests
+        workspaceId={workspaceId}
+        subagent={subagent}
+        root={open?.binding.sessionRoot ?? placedRoot(chat, subagent.id)}
+        {...place}
+      />
+    </ConversationTransportProvider>
+  )
+}
+
+/** What a thread asks on a machine that this window can't reach: its words, and where to answer. */
+function AskedOutOfReach({
+  subagent,
+  machine,
+  onAsking,
+}: {
+  subagent: StudioSubagent
+  machine: string
+  onAsking: Placement['onAsking']
+}): JSX.Element {
+  const { id } = subagent
+  useEffect(() => {
+    onAsking?.(id, true)
+    return () => onAsking?.(id, false)
+  }, [onAsking, id])
+  return (
+    <div data-subagent-request={id} className="mb-3 flex flex-col gap-1.5">
+      <SubagentAsker subagentId={id} name={subagent.name} cli={subagent.cli ?? undefined} machine={machine} />
+      <InlineNotice
+        noAction="nothing-helps"
+        tone="warn"
+        title={subagent.waitingFor ?? copy.projects.threads.needsYou}
+        hint={copy.projects.thread.answerItThere(machine)}
+      />
+    </div>
   )
 }
 
@@ -154,9 +235,19 @@ export const SubagentRequests = memo(function SubagentRequests({
     <>
       {subagents
         .filter((subagent) => subagent.status === 'needs_input')
-        .map((subagent) => (
-          <WaitingChild key={subagent.id} workspaceId={workspaceId} subagent={subagent} {...place} />
-        ))}
+        .map((subagent) =>
+          subagent.elsewhere ? (
+            <WaitingElsewhere
+              key={subagent.id}
+              workspaceId={workspaceId}
+              subagent={subagent}
+              elsewhere={subagent.elsewhere}
+              {...place}
+            />
+          ) : (
+            <WaitingChild key={subagent.id} workspaceId={workspaceId} subagent={subagent} {...place} />
+          ),
+        )}
     </>
   )
 })

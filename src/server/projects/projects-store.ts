@@ -12,6 +12,7 @@ import { isRecord } from '../../shared/records'
 import { isProjectColor, projectHue } from '../../shared/project-hue'
 import { writeFileAtomic } from '../platform/atomic-file'
 import { readKeptRoutine } from '../residents/residents-store'
+import { readElsewhereThread, type ElsewhereThread } from './elsewhere-record'
 import type { KeptRoutine } from '../residents/routine-book'
 
 // Where a server keeps its projects: `projects/<slug>/project.json` in its data
@@ -47,8 +48,11 @@ export function projectSlugOf(name: string): string {
   return isProjectSlug(slug) ? slug : `project${slug ? `-${slug}` : ''}`
 }
 
-/** A project as its server has it: what a client is told, and its routines whole. */
-export type KeptProject = StudioProjectRecord & { routines: KeptRoutine[] }
+/**
+ * A project as its server has it: what a client is told, its routines whole,
+ * and its threads that are chats on other machines (`elsewhere-record.ts`).
+ */
+export type KeptProject = StudioProjectRecord & { routines: KeptRoutine[]; elsewhere: ElsewhereThread[] }
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null)
 const time = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
@@ -74,6 +78,9 @@ export function readProject(slug: string, value: unknown): KeptProject | null {
     updatedAt: time(value.updatedAt),
     sortOrder: time(value.sortOrder),
     routines: (Array.isArray(value.routines) ? value.routines : []).flatMap((entry) => readKeptRoutine(entry) ?? []),
+    elsewhere: (Array.isArray(value.elsewhere) ? value.elsewhere : []).flatMap(
+      (entry) => readElsewhereThread(entry) ?? [],
+    ),
   }
 }
 

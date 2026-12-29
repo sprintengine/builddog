@@ -156,6 +156,7 @@ export const fakeWorkspacesApi: WorkspacesApi = {
         { workspaceId: "ws-plan", name: "Pairing", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
         { workspaceId: "ws-rich", name: "Diagrams", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
         { workspaceId: "ws-rich-live", name: "Diagrams", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
+        { workspaceId: "ws-handbook", name: "Handbook", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 205, projectId: "project-handbook" },
         { workspaceId: "ws-mockup", name: "Storefront", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262, projectId: "project-storefront" },
         { workspaceId: "ws-artifacts", name: "Redesign the checkout", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },
         { workspaceId: "ws-artifact-link", name: "Tidy the settings page", folderPath: "/Users/dev/code/multicode", projectKey: "repo:github.com/acme/multicode", projectHue: 262 },

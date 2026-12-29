@@ -30,6 +30,7 @@ import {
   MAX_TICKETS_PER_DEVICE,
   type TailnetGatewayServer,
 } from './tailnet-gateway-server'
+import { createPeerStudios, type PeerStudioTarget } from './tailnet-peer-studio'
 import { TAILNET_MCP_PATH, TAILNET_STREAM_PATH, TAILNET_STUDIO_PATH, TAILNET_WS_TICKET_PATH } from './tailnet-routes'
 import { isDesktopWindowOrigin, tailnetDeviceGrant } from './tailnet-studio-endpoint'
 
@@ -863,4 +864,46 @@ test('a desktop that carries no chat container reaches no machine for a device: 
     await rawUpgrade(r.port(), `/tailnet/v1/environments/7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f/studio?ticket=${plain}`),
     / 401 /u,
   )
+})
+
+test('a paired machine’s connection that is held outlives the idle wait, and its state is heard until its end', async () => {
+  const r = await rig()
+  const device = r.pair(['workspace:read'])
+  const target: PeerStudioTarget = {
+    id: 'connection-1',
+    endpoint: { host: '127.0.0.1', port: r.port() },
+    deviceToken: device.token,
+    machineName: 'build-box',
+  }
+  const peers = createPeerStudios({ idleCloseMs: 30 })
+  cleanups.push(() => peers.closeAll())
+  const until = async (what: string, is: () => boolean) => {
+    for (const from = Date.now(); !is(); await new Promise((done) => setTimeout(done, 10)))
+      assert.ok(Date.now() - from < 10_000, `It never happened: ${what}`)
+  }
+  const states: StudioClientState[] = []
+  const release = peers.hold(target, (state) => void states.push(state))
+  await until('it opens', () => states.includes('open'))
+  const client = await peers.ask(target, async (held) => held)
+  await new Promise((done) => setTimeout(done, 100))
+  assert.equal(client.state, 'open', 'nothing was asked for longer than the idle wait')
+
+  // The machine goes and comes back: the same connection, made again.
+  await r.restartGateway()
+  await until('it is up again', () => states.lastIndexOf('open') > states.indexOf('reconnecting'))
+  assert.equal(await peers.ask(target, async (held) => held), client)
+
+  // One that joins a connection that is up is told so.
+  const late: StudioClientState[] = []
+  const releaseLate = peers.hold(target, (state) => void late.push(state))
+  await until('the second one hears', () => late.includes('open'))
+  releaseLate()
+  release()
+  await until('it closes once nobody holds it', () => client.state === 'closed')
+
+  const last: StudioClientState[] = []
+  peers.hold(target, (state) => void last.push(state))
+  await until('it opens anew', () => last.includes('open'))
+  peers.forget(target.id)
+  assert.equal(last.at(-1), 'closed')
 })

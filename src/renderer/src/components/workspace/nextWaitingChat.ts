@@ -50,13 +50,15 @@ function waitingSince(
  * What another machine's chat waits on, as its row says it, and since when:
  * its machine lists each agent's state, and no session here stands for one.
  * Null for one that does not wait, that is settled or asleep, or whose machine
- * cannot be reached (`RailChat.passedOver`).
+ * cannot be reached (`RailChat.passedOver`). A project's thread waits only
+ * while it is blocked, as the Home badge counts it (`chatsWantingYou`).
  */
 function waitingThere(chat: RailChat): { activity: 'needs-input' | 'failed'; since: number } | null {
   const { conversation } = chat
   if (!conversation || chat.passedOver) return null
   const activity = remoteRowActivity(conversation)
   if (activity !== 'needs-input' && activity !== 'failed') return null
+  if (activity === 'failed' && conversation.threadElsewhere) return null
   const times = conversation.agents
     .filter((agent) => (activity === 'failed' ? agent.phase === 'failed' : agent.activity === 'needs-input'))
     .map((agent) => (activity === 'failed' ? agent.lastTurnEndedAt : null) ?? agent.since ?? Number.POSITIVE_INFINITY)
@@ -72,6 +74,8 @@ function waitingThere(chat: RailChat): { activity: 'needs-input' | 'failed'; sin
 export function chatsWaitingOnYou(input: {
   chats: readonly RailChat[]
   activityByWorkspaceId: Readonly<Record<string, WorkspaceActivity>>
+  /** The chats here that are another machine's project's threads, which wait only while they are blocked. */
+  threadsHere: ReadonlySet<string>
   terminalSessions: readonly TerminalSessionSnapshot[]
   conversationSessions: readonly ConversationSessionSummary[]
 }): RailChat[] {
@@ -79,6 +83,7 @@ export function chatsWaitingOnYou(input: {
   const waitingHere = (workspaceId: string) => {
     const activity = input.activityByWorkspaceId[workspaceId]
     if (activity !== 'needs-input' && activity !== 'failed') return null
+    if (activity === 'failed' && input.threadsHere.has(workspaceId)) return null
     return { activity, since: waitingSince(workspaceId, activity, input.terminalSessions, input.conversationSessions) }
   }
   return input.chats

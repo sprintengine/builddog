@@ -32,6 +32,11 @@ test("@ offers the chats of every machine with their agent's mark, those of the 
   assert.equal(rows[0].markdown, "[newer](builddog://chat/env-desk/newer)");
 });
 
+test("@ leaves out a project's thread, whichever machine it is on", () => {
+  const thread = row("tax", { deviceId: "laptop", environmentId: "env-laptop", threadOf: { agentId: "lead", name: "Shop", main: true } });
+  assert.equal(chatReferences([...chats, thread], open).some((entry) => entry.label === "tax"), false);
+});
+
 test("# offers the pull requests of the chat's project, its own first", () => {
   assert.deepEqual(
     pullRequestReferences(chats, open, [pr(3)]).map((entry) => entry.label),

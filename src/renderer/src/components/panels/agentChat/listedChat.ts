@@ -591,9 +591,10 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   }, [facts, folder, ownCheckout])
   // An agent goes by the title that its machine lists it by (`chatAgentTitle`),
   // else its chat's title, else the title that the machine lists.
-  // A sub-agent goes by the title its parent gave it.
+  // A sub-agent goes by the title its parent gave it. A project's thread on
+  // another machine than the project is listed there too, by a title of its own.
   const displayTitle =
-    (subagent ? null : thread?.agentTitle?.trim() || thread?.chatTitle?.trim()) ||
+    (subagent ? subagent.row.title : thread?.agentTitle?.trim() || thread?.chatTitle?.trim()) ||
     thread?.title ||
     title ||
     appCopy.panels.agentChat.listedChat.conversation

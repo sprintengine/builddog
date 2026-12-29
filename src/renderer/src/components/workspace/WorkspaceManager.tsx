@@ -412,6 +412,9 @@ import { usePaintingOnScreen } from '../residents/paintingOnScreen'
 import {
   openSpecOfProject,
   projectChatIds,
+  projectThreadToOpen,
+  threadsRunHere,
+  useOwnEnvironmentId,
   usePublishWindowProjects,
   useWindowProjects,
   workspaceRecordArrives,
@@ -1155,12 +1158,18 @@ export default function WorkspaceManager() {
   // chat passes it over.
   const windowProjects = useWindowProjects()
   usePublishWindowProjects(windowProjects)
+  const ownEnvironmentId = useOwnEnvironmentId()
+  // Those of them that another machine's project runs here.
+  const threadsHere = useMemo(
+    () => threadsRunHere(workspaces, windowProjects, ownEnvironmentId),
+    [workspaces, windowProjects, ownEnvironmentId],
+  )
   const railChatWorkspaces = useMemo(() => {
-    const projectChats = projectChatIds(railWorkspaces, windowProjects)
+    const projectChats = projectChatIds(railWorkspaces, windowProjects, ownEnvironmentId)
     return projectChats.size === 0
       ? railWorkspaces
       : railWorkspaces.filter((workspace) => !projectChats.has(workspace.id))
-  }, [railWorkspaces, windowProjects])
+  }, [railWorkspaces, windowProjects, ownEnvironmentId])
   const sidebarWorkspaceOrder = useMemo(() => buildSidebarWorkspaceOrder(railChatWorkspaces), [railChatWorkspaces])
   const accountSurfaces = useAccountSurfaces({
     sessions,
@@ -2744,6 +2753,7 @@ export default function WorkspaceManager() {
     activityByWorkspaceId,
     unseenDoneIds,
     snoozedWorkspaceIds,
+    threadsHere,
     environmentChatsWanting,
     onScreenWorkspaceId,
     activeGlobalSurface,
@@ -3752,8 +3762,21 @@ export default function WorkspaceManager() {
       workspaceWindowId,
     ],
   )
+  // A project's thread that runs on another machine than the project opens
+  // beside the project's chat, whatever named it: a row that counts it, a
+  // notice, a search, a link. Set below, where a project is opened.
+  const openThreadOfProjectRef = useRef<
+    (chat: {
+      environmentId: string | null
+      chatId: string
+      agentId?: string | null
+      under?: readonly string[]
+    }) => { layerId: string; landed: Promise<boolean> } | null
+  >(() => null)
   const openRemoteSession = useCallback(
     (spec: RemoteSessionOpenSpec, place?: RemoteWindowPlace): string | null => {
+      const thread = place ? null : openThreadOfProjectRef.current(spec)
+      if (thread) return thread.layerId
       // A chat still starting has no pane over there to open yet: its row brings back what was sent.
       const starting = startingEnvironmentChat(spec.route, spec.chatId)
       if (starting) {
@@ -3802,7 +3825,8 @@ export default function WorkspaceManager() {
   // One chat of the sidebar brought to the front, whichever machine it is on, as a click on its row opens it.
   const openRailChat = useStableCallback((chat: RailChat) => {
     if (chat.conversation) openRemoteSession(openSpecOfConversation(chat.conversation))
-    else setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
+    else if (!openThreadOfProjectRef.current({ environmentId: ownEnvironmentId, chatId: chat.key }))
+      setActiveWorkspaceForWindow(workspaceWindowId, chat.key)
   })
   // A failure that reaches the log says so in the corner, with Open chat or
   // Open the log, unless the chat on screen already shows it (utils/logEntries.ts).
@@ -4006,6 +4030,7 @@ export default function WorkspaceManager() {
         const waiting = chatsWaitingOnYou({
           chats: everyChatNow(),
           activityByWorkspaceId,
+          threadsHere,
           terminalSessions,
           conversationSessions,
         })
@@ -4744,7 +4769,12 @@ export default function WorkspaceManager() {
   const sidebarShowMenu = useStableCallback(
     (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void handleShowMenubarMenu(event, menuId),
   )
+  // A chat of this computer that another machine's project runs as its thread.
+  const openOwnThread = useStableCallback(
+    (chatId: string) => openThreadOfProjectRef.current({ environmentId: ownEnvironmentId, chatId })?.layerId ?? null,
+  )
   const sidebarSelectWorkspace = useStableCallback((id: WorkspaceId) => {
+    if (openOwnThread(id)) return
     // Park explicitly: selecting the very workspace New chat sits over
     // changes no workspace id, and the id-keyed park would not fire.
     setNewChatPanelState(null)
@@ -4788,6 +4818,20 @@ export default function WorkspaceManager() {
     sidebarSelectWorkspace(chat.chatId as WorkspaceId)
     return true
   })
+  openThreadOfProjectRef.current = (chat) => {
+    const thread = projectThreadToOpen(windowProjects, chat)
+    if (!thread) return null
+    const { spec, under, agentId } = thread
+    let opened: { layerId: string; landed: Promise<boolean> }
+    if (spec.route === WINDOW_STUDIO_ROUTE) opened = { layerId: spec.chatId, landed: openProjectChat(spec) }
+    else {
+      closeGlobalSurface()
+      setNarrowSidebarShown(false)
+      opened = openEnvironmentChatAt(spec, undefined, { revealAgent: true })
+    }
+    openLinkedSubagent(opened.layerId, under, agentId)
+    return opened
+  }
   const showProjectsPage = (place: ProjectsPlace): void => {
     goToProjectsPlace(place)
     setNewChatPanelState(null)
@@ -4871,6 +4915,7 @@ export default function WorkspaceManager() {
         openGlobalSurface(RESIDENTS_SURFACE_ID)
         return
       }
+      if (openThreadOfProjectRef.current(link)) return
       // The machines as this window last read them (the sidebar keeps the
       // list), for which environment is this one and which machine a
       // paired row is on. Before the first read lands, the link is matched
@@ -5649,6 +5694,7 @@ export default function WorkspaceManager() {
             onStartChatWith={startChatWith}
             onOpenRemoteConnections={() => openSettings(false, 'remote')}
             onOpenEnvironmentChat={sidebarOpenRemoteSession}
+            onOpenThread={openOwnThread}
             projects={windowProjects}
             onOpenProject={openProject}
             onNewProject={openNewProject}

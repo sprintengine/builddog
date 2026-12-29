@@ -755,6 +755,12 @@ export type StudioNewChatOptions = {
   /** A fresh container of its own, made in this place, that the project is cloned into (`chat-containers`). */
   container?: { place: StudioContainerPlace }
   /**
+   * The id that the new chat's agent takes, for a caller that lists the chat
+   * under it before the chat is made: a project's server, whose own record
+   * names a thread on another machine by it. Read only for a new chat.
+   */
+  agentId?: string
+  /**
    * The layout the chat opens with (`chat-layout.ts`): the chat keeps it, and
    * `workspaces.list` lists it beside the chat, so that the desktop that asked
    * lays the chat out on it when it first opens the chat.
@@ -799,6 +805,7 @@ export type StudioConversationCreateParams = StudioConversationCreate & { comman
     'limit'
   >
 
+const NEW_AGENT_ID = /^agent-[A-Za-z0-9._-]{1,110}$/u
 const EFFORT_ID = /^[a-z][a-z0-9_-]{0,31}$/iu
 
 /** A path from a root: `/…`, a Windows drive's `C:\…`, or a share's `\\…`. */
@@ -824,6 +831,7 @@ export function parseStudioConversationCreate(
     mode,
     container,
     openLayout,
+    agentId,
     ...request
   } = value
   if (noProject !== undefined && noProject !== true) return { ok: false, message: '"noProject", when given, is true.' }
@@ -863,6 +871,11 @@ export function parseStudioConversationCreate(
     container === undefined ? null : parseStudioContainerPlace((container as { place?: unknown } | null)?.place)
   if (container !== undefined && !place)
     return { ok: false, message: '"container" is { place }: { kind: "local" }, or { kind: "ssh", machine }.' }
+  // An id that a workspace's own agent may have already is never taken over: only a new chat's is named.
+  if (agentId !== undefined && !(typeof agentId === 'string' && NEW_AGENT_ID.test(agentId)))
+    return { ok: false, message: '"agentId" is an agent id, such as "agent-codex-1a2b3c".' }
+  if (agentId !== undefined && !(newChat === true || noProject || folder !== undefined))
+    return { ok: false, message: '"agentId" names the agent of a new chat: set "newChat" with it.' }
   const layout = openLayout === undefined ? null : parseStudioChatLayout(openLayout)
   if (openLayout !== undefined && !layout)
     return { ok: false, message: '"openLayout" is a chat layout: a row of strips, one of which holds the chats.' }
@@ -899,6 +912,7 @@ export function parseStudioConversationCreate(
     // `default` is the same as naming none, and is read as none.
     ...(mode === 'plan' || mode === 'ask' ? { mode } : {}),
     ...(place ? { container: { place } } : {}),
+    ...(typeof agentId === 'string' ? { agentId } : {}),
     ...(layout ? { openLayout: layout } : {}),
   }
   if (noProject) {

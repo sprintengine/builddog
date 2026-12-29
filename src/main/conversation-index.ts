@@ -19,6 +19,7 @@ import type {
 } from '../shared/conversation-index'
 import { firstMessageWords } from '../shared/agent-state'
 import { quotesToInlineText } from '../shared/chat-quotes'
+import { withoutProjectThreadTags } from '../shared/project-thread'
 import { holdsEveryWord, readSearch, searchSnippet } from '../shared/text-search'
 import { copy } from '../shared/copy'
 
@@ -250,8 +251,9 @@ export class ConversationIndex {
             kind: 'user',
             seq: event.seq ?? row.seq,
             origin: readConversationMessageOrigin(event.payload?.origin) ? 'studio' : 'person',
-            // A person's message is searched as its words: a quote it carries is its passage and comment.
-            body: quotesToInlineText(text(event.payload?.text)),
+            // A person's message is searched as its words: a quote it carries is its passage and comment,
+            // and a project thread's first message is what the person said and the task.
+            body: quotesToInlineText(withoutProjectThreadTags(text(event.payload?.text))),
           })
         } else if (event.type === 'content_delta')
           replies.set(turnId, replyTextAfter(replies.get(turnId) ?? '', event.payload))
@@ -416,7 +418,7 @@ function foldEvent(fold: ThreadFold, event: ConversationEvent): void {
     fold.turns.add(text(event.payload?.turnId) || event.id)
     // A message Studio sent the chat is not what the person opened it with.
     if (!thread.firstUserText && !readConversationMessageOrigin(event.payload?.origin)) {
-      thread.firstUserText = quotesToInlineText(text(event.payload?.text))
+      thread.firstUserText = quotesToInlineText(withoutProjectThreadTags(text(event.payload?.text)))
       if (thread.titleSource === 'first-message') thread.title = firstMessageTitle(thread.firstUserText)
     }
   }

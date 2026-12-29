@@ -13,9 +13,11 @@ import {
   type StudioClient,
   type StudioWebSocketConstructor,
 } from '../../packages/client-runtime/src/public'
+import { standInPrograms } from '../../tests/stand-in-programs'
 
 // The built server, run by plain Node with an owner's connection to it, for a
 // test file that drives a whole server and no window (`serve-for-owner.cjs`).
+// The only agent CLI that it finds is the stand-in of tests/docker/bin.
 
 const ROOT = join(__dirname, '..', '..')
 const FIXTURE = join(__dirname, '__fixtures__', 'serve-for-owner.cjs')
@@ -56,7 +58,12 @@ export function ownedServers(file: string) {
     // A home of its own, so nothing the server does reaches the real one.
     const home = join(scratch, name, 'home')
     mkdirSync(home, { recursive: true })
-    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home }
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      ...standInPrograms(join(scratch, name)),
+    }
     env.XDG_DATA_HOME = join(home, '.local', 'share')
     env.XDG_STATE_HOME = join(home, '.local', 'state')
     for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]
