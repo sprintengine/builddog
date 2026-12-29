@@ -643,7 +643,8 @@ chats have:
 
 It opens with the whole screen (`ArtifactScreen.tsx`, the route `Artifact`): its
 title, the version to pick where there are several, After and Before where an
-earlier one is kept, Comment and Close. A page, and a diagram's drawing, run in
+earlier one is kept, Comment and Close. Opened at the newest version, it goes on
+to the next one as the agent saves it; an older one stays. A page, and a diagram's drawing, run in
 the sealed page that a visual in a reply has, with no more reach than it. A
 document is drawn as a reply is, and a picture in the picture viewer's own
 stage. A version never changes after it is saved, so one that was read is not
@@ -652,7 +653,8 @@ read again while the app runs (the last 24).
 The header names the chat that owns it, and a tap goes there: Back, where the
 artifact was opened from that chat, else the chat opens over the screen. A
 sub-agent's chat is in no list, so it is found on the server from the chat at
-the top, down the agents that the link names (`findArtifactOwner`).
+the top, down the agents that the link names (`findArtifactOwner`). A tap or a
+comment before it is found waits a few seconds for it.
 
 **Comment** works as it does on a visual: the next tap picks the part under it
 and presses nothing. On a document the part is a heading, a paragraph, a list
