@@ -445,7 +445,11 @@ An open artifact always has the chat that owns it beside it (owner ruling
 2026-12-29), wherever it was opened from, so nobody has to look for who made
 it. That is the live chat, message box included. A chat is drawn once in a
 window, so its own place stands empty behind the dialog until the artifact is
-closed. In a window too narrow for both, one shows at a time and the header
+closed. What the view holds that the draft on disk does not (pictures, the
+queue) goes along each way (`handOver`). The dialog closes when the window goes
+elsewhere: to another chat or page, a fork, or a tab that comes forward in the
+chat. The keyboard then goes back to the chat's message box if nothing else
+has it. In a window too narrow for both, one shows at a time and the header
 names the other. After and Before switch between a version and the one before
 it. The version picker goes to any that is kept.
 

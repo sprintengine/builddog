@@ -1,5 +1,6 @@
 import { type JSX, type ReactNode, useCallback, useMemo, useRef } from 'react'
 import { GhostButton, InlineNotice, LinkButton, OutlineButton, OverflowMenu, TruncatedText } from '../../ui'
+import { NoChatBeside } from './artifacts/openArtifact'
 import { useChatViewActive } from './chatViewActivity'
 import { LaneChatView } from './LaneChatView'
 import { WorkflowBoardView } from './workflowBoard'
@@ -367,6 +368,7 @@ export function SubagentChatHost({
 export function SubagentGone({ words, onBack }: { words: string; onBack: () => void }): JSX.Element {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-meta text-[color:var(--text-muted)]">
+      <NoChatBeside />
       <p>{words}</p>
       <GhostButton size="inline" tone="subtle" onClick={onBack}>
         {copy.panels.agentChat.subagentChatHost.goBack}

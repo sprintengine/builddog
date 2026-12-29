@@ -1,25 +1,33 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { StudioArtifact } from '../../../../../../../packages/studio-protocol/src/public'
 
 vi.mock('../../agentPanelChunks', () => ({
-  AgentChatView: ({ agentId }: { agentId: string }) => <div data-testid="chat-beside">{agentId}</div>,
+  AgentChatView: ({ agentId }: { agentId: string }) => chatBeside?.() ?? <div data-testid="chat-beside">{agentId}</div>,
 }))
+/** What stands for the chat view beside the artifact, where a test needs more than its agent. */
+let chatBeside: (() => React.ReactNode) | null = null
 
+import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { requestPaneReveal } from '../../../workspace/pane/paneReveal'
 import { ConversationLinkProvider } from '../conversationLinks'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { ConversationTransportProvider, type ConversationTransport } from '../conversationTransport'
 import { putSubagentViews, readSubagentViews } from '../subagentViewStack'
 import { ArtifactCard } from './ArtifactCard'
 import ArtifactDialog from './ArtifactDialog'
+import { ArtifactHost } from './ArtifactHost'
 import {
   ArtifactOwnerContext,
   closeArtifact,
+  handOver,
   lendToArtifacts,
+  NoChatBeside,
   openArtifact,
+  takeHandedOver,
   useHeldByArtifact,
   useOpenedArtifact,
   type ArtifactOwner,
@@ -70,6 +78,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  chatBeside = null
   act(() => {
     root.unmount()
     closeArtifact()
@@ -209,6 +218,112 @@ test('the chat that an open artifact holds is not drawn twice, and another machi
   expect(held).toEqual([true, false])
   act(closeArtifact)
   expect(held).toEqual([false, false])
+})
+
+test('the chat comes beside an artifact only once its own place has let it go, and goes back the same way', async () => {
+  // What a view does with its draft: read as it is first drawn, saved as it goes.
+  let draft = ''
+  const read: string[] = []
+  function View({ types }: { types: string }) {
+    useState(() => read.push(draft))
+    useEffect(
+      () => () => {
+        draft += types
+      },
+      [types],
+    )
+    return null
+  }
+  chatBeside = () => <View types="beside " />
+  const Place = () => (useHeldByArtifact(owner.chat, 'agent-1') ? null : <View types="here " />)
+  await show(
+    <>
+      <Place />
+      <ArtifactHost />
+    </>,
+  )
+  await act(async () => openArtifact({ owner, agentId: 'agent-1', artifactId: 'plan', version: null, turnId: null }))
+  await vi.waitFor(() => expect(read).toEqual(['', 'here ']))
+  await act(async () => closeArtifact())
+  expect(read).toEqual(['', 'here ', 'here beside '])
+})
+
+test('what a view holds beside its draft is handed over once', () => {
+  const held = { attachments: [], queuedTurns: [], queueHeld: true }
+  handOver('env/chat', 'agent-1', held)
+  expect(takeHandedOver('env/chat', 'agent-2')).toBeNull()
+  expect(takeHandedOver('env/chat', 'agent-1')).toBe(held)
+  expect(takeHandedOver('env/chat', 'agent-1')).toBeNull()
+})
+
+test('a link to a chat that is gone says so, in a dialog that has a name', async () => {
+  chatBeside = () => <NoChatBeside />
+  await show(<ArtifactDialog opened={{ owner, agentId: 'agent-1', artifactId: 'plan', version: null, turnId: null }} />)
+  expect(dialogText()).toContain('It is no longer kept with its chat.')
+  const dialog = document.querySelector('[role=dialog]')!
+  expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe('Artifact')
+})
+
+test('a machine that is away has not lost the artifact, and is asked again', async () => {
+  vi.useFakeTimers()
+  try {
+    let end: (away: boolean) => void = () => undefined
+    const followArtifacts = vi.fn((_: unknown, follower: { onArtifacts: typeof say; onEnd: typeof end }) => {
+      ;({ onArtifacts: say, onEnd: end } = follower)
+      return () => undefined
+    })
+    Object.assign(transport, { followArtifacts })
+    await show(inChat(<ArtifactCard tool={saved(1)} fallback="step" />))
+    await act(async () => end(true))
+    expect(host.querySelector('[data-artifact-card]')).not.toBeNull()
+    await act(async () => vi.advanceTimersByTime(5_000))
+    expect(followArtifacts).toHaveBeenCalledTimes(2)
+    await act(async () => end(false))
+    expect(host.textContent).toBe('step')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('in a narrow window the keyboard goes along to the side that is shown', async () => {
+  const giveBack = await openIt({ version: null })
+  await press('Made in Plan the launch')
+  expect(document.activeElement).toBe(document.querySelector('[data-artifact-chat]'))
+  await press('Back to it')
+  expect(document.activeElement).toBe(document.querySelector('[data-artifact-open]'))
+  act(giveBack)
+})
+
+test('an open artifact closes when a tab comes forward in its chat, and stays when one does elsewhere', async () => {
+  let open: unknown
+  const Seen = () => ((open = useOpenedArtifact()), null)
+  await show(
+    <>
+      <Seen />
+      <ArtifactHost />
+    </>,
+  )
+  await act(async () => openArtifact({ owner, agentId: 'agent-1', artifactId: 'plan', version: null, turnId: null }))
+  act(() => requestPaneReveal('view-2', 'tab'))
+  expect(open).not.toBeNull()
+  act(() => requestPaneReveal('view-1', 'tab'))
+  expect(open).toBeNull()
+})
+
+test('an open artifact closes when the window goes to another page', async () => {
+  let open: unknown
+  const Seen = () => ((open = useOpenedArtifact()), null)
+  await show(
+    <>
+      <Seen />
+      <ArtifactHost />
+    </>,
+  )
+  await act(async () => openArtifact({ owner, agentId: 'agent-1', artifactId: 'plan', version: null, turnId: null }))
+  expect(open).not.toBeNull()
+  act(() => useWorkspaceStore.setState({ activeGlobalSurface: 'settings' }))
+  expect(open).toBeNull()
+  act(() => useWorkspaceStore.setState({ activeGlobalSurface: null }))
 })
 
 test('a link to a sub-agent’s artifact shows the sub-agent beside it, and closing goes back to what was shown', () => {
