@@ -89,11 +89,14 @@ export function repositoryIdentityFromRemote(remoteUrl: string): RepositoryIdent
  * A remote URL as `git remote -v` prints it can carry a token
  * (`https://user:ghp_…@github.com/a/b.git`). The identity travels over the
  * gateway to every `workspace:read` device and into the workspace registry,
- * so the userinfo is cut before the URL leaves the reader. The key never had
+ * so whatever signs in is cut before the URL leaves the reader. The key never had
  * it (`new URL().hostname`, and the scp form keeps host and path only).
  */
 export function stripRemoteCredentials(remoteUrl: string): string {
-  return remoteUrl.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@\s]*@/i, '$1')
+  // A name in an SSH address is no secret, and a clone needs it (`ssh://git@…`), as the scp form keeps it.
+  const overSsh = /^((?:git\+)?ssh:\/\/[^/:@\s]+)(?::[^/\s]*)?@/i
+  if (overSsh.test(remoteUrl)) return remoteUrl.replace(overSsh, '$1@')
+  return remoteUrl.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/\s]*@/i, '$1')
 }
 
 // A remote at a relative path (`.`, `./x`, `../x`) names a different place

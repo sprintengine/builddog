@@ -216,12 +216,15 @@ opened for the news. Nothing here polls: a list is read again when that machine 
 **When the machine is away.** A lost connection ends nothing. The row says `away` with what was heard last, and the
 machine is tried again, after 5 seconds at first and every 5 minutes at most, and at once when anything else on this
 computer reaches it. What happened meanwhile is read then, once, by the numbers of the events. The same holds after a
-restart of either server. A turn that a restart of the other machine cuts off is sent on by that machine itself, as any
+restart of either server. A machine that keeps its connection and still does not do what it is asked (it is busy, or
+breaks over the request) is asked again after 5 seconds, then 10, five times in all, and then the thread has failed in
+that machine's words. A turn that a restart of the other machine cuts off is sent on by that machine itself, as any
 chat's there, and the agent hears only of the end.
 
 | What happens                                             | What the project does                                           |
 | -------------------------------------------------------- | --------------------------------------------------------------- |
 | The connection goes while the thread is being started    | It is asked for again under the same id, so there is one chat   |
+| It goes while the repository is looked for or cloned     | The thread waits, or its start is refused if it was just asked  |
 | It goes while the thread gets its next task              | The task is sent again under the same id                        |
 | A thread waits in the queue for a machine that is away   | The ones behind it go first, and it starts when that is back    |
 | A person deletes the thread's chat there                 | The thread failed, and says why. One that had ended is unlisted |
@@ -236,8 +239,9 @@ for the person's plan and attention, not for one computer. A thread whose machin
 
 **The repository.** A thread works in a clone of the same repository on its machine, found by its remote
 (`elsewhere-repository.ts`): the one that machine uses most, or else one that a project there names. Without one it is
-cloned there, where New chat would clone it. A paired desktop lets only its own person clone into it, so there the agent
-is told what to do instead. A name or a password in the remote's address is not sent. The thread gets a worktree of its
+cloned there, where New chat would clone it, under a name of its own (`acme-storefront`) where another folder has the
+repository's. Of a fork, the fork is cloned, because what the agent pushed is there. A paired desktop lets only its own person clone into it, so there the agent
+is told what to do instead. A password in the remote's address is not sent, nor a name in one that is not over SSH. The thread gets a worktree of its
 own, as at home. It has only what was pushed, and the agent sees only what the thread pushes. Both are told so.
 
 **What may be done.** The thread runs no looser than the agent that started it, and the other machine holds it to that,
@@ -245,7 +249,9 @@ beside what its pairing grants this computer. An agent in a chat that a paired d
 paired desktop, as with every tool that reaches one. A server that reaches no other machine says so in words.
 
 **Deleting.** A deleted project stops these chats and deletes them, where their machine is reached within 15 seconds.
-Where it is not, the chat stays there as an ordinary one. The dialog says so before.
+Where it is not, the chat stays there as an ordinary one. The dialog says so before. A container made for a thread is
+stopped with its chat gone and stays listed in Settings › Machines, as after any chat that is deleted from elsewhere
+(`container-chats.md`).
 
 ## 11. Limits
 

@@ -290,7 +290,13 @@ export function chatEnvironments(deps: {
     if (environmentId === null || environmentId === deps.ownEnvironmentId()) {
       route = null
     } else {
-      const routes = (await deps.routesOf?.(environmentId).catch(() => [])) ?? []
+      let routes: readonly string[]
+      try {
+        routes = (await deps.routesOf?.(environmentId)) ?? []
+      } catch {
+        // Whoever knows the machines did not say: that is not the same as there being no such machine.
+        return { ok: false, code: 'unavailable', message: copy.server.core.studioGateway.thatMachineCannotBeReached }
+      }
       if (routes.length === 0)
         return {
           ok: false,

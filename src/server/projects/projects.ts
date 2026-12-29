@@ -209,6 +209,8 @@ export function createProjects(deps: ProjectsDeps) {
     const written = await Promise.allSettled(due.map((project) => store.write(project)))
     const failed = written.find((each) => each.status === 'rejected')
     if (!failed) return
+    // Written with the next change, or at the next ask.
+    written.forEach((each, n) => each.status === 'rejected' && toWrite.add(due[n]!.id))
     deps.log(`A project's threads on other machines could not be written: ${errorMessage(failed.reason)}`)
     throw failed.reason
   }

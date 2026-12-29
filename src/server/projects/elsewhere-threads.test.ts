@@ -550,3 +550,118 @@ test('a thread in a new container is made once, and one that a restart cut short
   ])
   expect(world.reach.createInContainer).toHaveBeenCalledTimes(2)
 })
+
+test('a machine that is there and does not make a chat is asked less and less often, and the thread fails in its words', async () => {
+  const world = setUp()
+  await world.begin()
+  world.far.answers.launch = () => ({ ok: false, code: 'internal_error', message: 'It broke.', lost: true })
+  world.list('agent-a')
+  expect(await world.threads.launch(world.ref('agent-a'))).toEqual({ ok: true })
+  await vi.waitFor(() => expect(world.failed).toEqual(['agent-a: It broke.']))
+  expect(world.far.calls('launch')).toHaveLength(6)
+  expect(world.of('agent-a')?.subagentEnd).toMatchObject({ status: 'failed', error: 'It broke.' })
+  await quiet()
+  expect(world.far.calls('launch')).toHaveLength(6)
+})
+
+test('the same for its next task, and one that is taken in the end goes out once more only', async () => {
+  const world = setUp()
+  await world.begin()
+  const chat = await world.started()
+  world.far.end(chat, 'Done.')
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('completed'))
+  let busy = 2
+  world.far.answers['conversation.send'] = () => {
+    if (busy-- > 0) throw new StudioError('busy', 'Busy.')
+    return {}
+  }
+  world.threads.lifecycle.beginRound(world.ref('agent-a'), 'More')
+  expect(await world.threads.send(world.ref('agent-a'), 'More')).toEqual({ ok: true })
+  await vi.waitFor(() => expect(world.kept()[0]!.sending).toBeUndefined())
+  await quiet()
+  expect(world.far.calls('conversation.send')).toHaveLength(3)
+  expect(new Set(world.far.calls('conversation.send').map(({ params }) => params.commandId)).size).toBe(1)
+  expect(world.failed).toEqual([])
+
+  busy = Number.POSITIVE_INFINITY
+  world.far.end(chat, 'Done again.')
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('completed'))
+  world.threads.lifecycle.beginRound(world.ref('agent-a'), 'Still more')
+  await world.threads.send(world.ref('agent-a'), 'Still more')
+  await vi.waitFor(() => expect(world.failed).toHaveLength(1))
+  expect(world.status('agent-a')).toBe('failed')
+})
+
+test('a task that is stopped before it went out goes nowhere, and is not looked at again', async () => {
+  const world = setUp()
+  await world.begin()
+  const chat = await world.started()
+  world.far.end(chat, 'Done.')
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('completed'))
+  world.threads.lifecycle.beginRound(world.ref('agent-a'), 'More')
+  const sent = world.threads.send(world.ref('agent-a'), 'More')
+  await world.threads.lifecycle.stop(world.ref('agent-a'))
+  await sent
+  await quiet()
+  expect(world.far.calls('conversation.send')).toEqual([])
+  expect(world.kept()[0]!.sending).toBeUndefined()
+  expect(world.status('agent-a')).toBe('stopped')
+})
+
+test('one that was stopped while the answer to its start was lost is stopped there too, once its machine is back', async () => {
+  const world = setUp()
+  await world.begin()
+  world.far.afterCreate = () => world.far.down()
+  world.list('agent-a')
+  await world.threads.launch(world.ref('agent-a'))
+  world.far.afterCreate = null
+  await world.threads.lifecycle.stop(world.ref('agent-a')).catch(() => undefined)
+  world.far.back()
+  await vi.waitFor(() => expect(world.far.calls('conversation.stop')).toHaveLength(1))
+  await quiet()
+  expect(world.kept()[0]).toMatchObject({ place: { chatId: 'far-1' }, agent: { subagentEnd: { status: 'stopped' } } })
+  expect(world.kept()[0]!.asked).toBeUndefined()
+  expect(world.far.calls('conversation.stop')).toHaveLength(1)
+  expect(world.failed).toEqual([])
+})
+
+test('a connection that goes while the repository is cloned there is no failure: the thread waits for its machine', async () => {
+  const world = setUp()
+  await world.begin()
+  world.far.answers['github.clone'] = () => {
+    world.far.down()
+    throw new StudioError('disconnected', 'The connection was lost.')
+  }
+  const ref = world.list('agent-a')
+  expect(await world.threads.launch(ref)).toMatchObject({ ok: false, away: true })
+  expect(world.threads.away(ref)).toBe(true)
+  expect(world.of('agent-a')?.subagentQueued).toBeDefined()
+  delete world.far.answers['github.clone']
+  world.far.back()
+  await vi.waitFor(() => expect(world.threads.away(ref)).toBe(false))
+  expect(await world.threads.launch(ref)).toEqual({ ok: true })
+})
+
+test('a transcript that a machine stops sending is followed again', async () => {
+  const world = setUp()
+  await world.begin()
+  const chat = await world.started()
+  world.far.breakStream(chat)
+  await quiet()
+  world.far.end(chat, 'Done.')
+  await vi.waitFor(() => expect(world.status('agent-a')).toBe('completed'))
+  expect(ends(world.heard)).toBe(1)
+})
+
+test('a container that a restart cut short is told of once', async () => {
+  const world = setUp()
+  await world.begin()
+  world.reach.createInContainer = () => new Promise(() => undefined)
+  const ref = world.list('agent-a', { elsewhere: { container: { kind: 'local' }, machine: 'New container' } })
+  void world.threads.launch(ref)
+  await vi.waitFor(() => expect(world.kept()[0]!.asked).toBe(true))
+  await world.restart()
+  expect(world.failed).toHaveLength(1)
+  await world.restart()
+  expect(world.failed).toHaveLength(1)
+})

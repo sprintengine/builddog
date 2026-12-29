@@ -92,6 +92,14 @@ export function farMachine(environmentId = 'env-build-box', name = 'build-box') 
     snapshot(chat: FarChat) {
       for (const follower of followers) if (follower.chatId === chat.id) follower.frame(snapshotOf(chat))
     },
+    /** Its machine ends the stream of a chat, on a connection that stays. */
+    breakStream(chat: FarChat) {
+      for (const follower of [...followers]) {
+        if (follower.chatId !== chat.id) continue
+        followers.delete(follower)
+        follower.frame({ type: 'error', message: 'It ended.' })
+      }
+    },
     down() {
       far.up = false
       const was = live

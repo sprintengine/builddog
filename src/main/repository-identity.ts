@@ -56,6 +56,22 @@ async function readBareRepoRoot(folderPath: string): Promise<string | null> {
   }
 }
 
+/**
+ * The repository that a folder's own pushes go to (`origin`), when that is
+ * another one than its identity names: a fork, whose identity is the
+ * repository that it was forked from. Null for any other folder.
+ */
+export async function readForkOf(
+  folderPath: string,
+  identity: RepositoryIdentity,
+  readers: RepositoryIdentityReaders = defaultReaders,
+): Promise<RepositoryIdentity | null> {
+  const root = await readers.readRepoRoot(folderPath)
+  const origin = root && parseRemoteFetchUrls(await readers.readRemotes(root)).get('origin')
+  const fork = origin ? repositoryIdentityFromRemote(origin) : null
+  return fork && fork.canonicalKey !== identity.canonicalKey ? fork : null
+}
+
 const defaultReaders: RepositoryIdentityReaders = {
   readRepoRoot: async (folderPath) => (await getGitRepoRoot(folderPath)) ?? (await readBareRepoRoot(folderPath)),
   readRemotes: (repoRoot) => runGit(repoRoot, ['remote', '-v']),

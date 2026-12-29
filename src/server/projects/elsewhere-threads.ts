@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { StudioContainerPlace, StudioCreatedConversation } from '../../../packages/studio-protocol/src/public'
 import type { ConversationSubagentPlace } from '../../../packages/conversation-protocol/src/public'
+import { presentStudioFailure } from '../../../packages/client-runtime/src/public'
 import type { ConversationSubagentAnsweredPayload } from '../../../packages/conversation-protocol/src/events'
 import { readConversationMessageOrigin } from '../../../packages/conversation-protocol/src/events'
 import type { EnvironmentLaunchRequest } from '../../main/automation/conversation-tools'
@@ -20,7 +21,6 @@ import type { ConversationEvent, ConversationSessionSummary } from '../../shared
 import { copy } from '../../shared/copy'
 import { errorMessage } from '../../shared/errors'
 import { writeProjectThreadTask } from '../../shared/project-thread'
-import type { RepositoryIdentity } from '../../../packages/studio-protocol/src/public'
 import { environmentCommand } from '../core/environment-chat-calls'
 import { createElsewhereMachines, type ElsewhereMachinesDeps, type MachineUp } from './elsewhere-machines'
 import {
@@ -31,7 +31,7 @@ import {
   type ElsewhereArtifact,
   type ElsewhereThread,
 } from './elsewhere-record'
-import { repositoryThere, type RepositoryThere } from './elsewhere-repository'
+import { repositoryThere, type RepositoryThere, type RepositoryWanted } from './elsewhere-repository'
 import type { Projects } from './projects'
 
 // A project's threads that are chats on other machines.
@@ -61,7 +61,7 @@ export type ElsewhereReach = Pick<ElsewhereMachinesDeps, 'clients' | 'place' | '
     start: QueuedSubagentStart
   }): Promise<{ ok: true; conversation: StudioCreatedConversation } | { ok: false; code: string; message: string }>
   /** Which repository a folder here is a clone of; null for none, or one without a remote. */
-  repositoryOf(folder: string): Promise<RepositoryIdentity | null>
+  repositoryOf(folder: string): Promise<RepositoryWanted | null>
 }
 
 export type ElsewhereThreadsDeps = {
@@ -92,6 +92,12 @@ const NEVER_BEGAN_MS = 90_000
 const LOOK_AFTER_MS = 300
 /** The machine's own lists are read no more often than this. */
 const LISTS_EVERY_MS = 3_000
+/** The first wait after a machine that is there did not do what it was asked, which doubles each time. */
+const PAUSE_MS = 5_000
+/** How often such a thing is asked for before it has failed. */
+const PAUSES_MAX = 5
+/** What its machine calls a chat is that machine's to say, and stands in lists and in what the agent reads. */
+const NAME_MAX_CHARS = 200
 /** How long a machine has to delete a thread's chat before the project is gone without it. */
 const LEAVE_WITHIN_MS = 15_000
 
@@ -145,6 +151,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
   let reach: ElsewhereReach | null = null
   let machines: ReturnType<typeof createElsewhereMachines> | null = null
   let closed = false
+  /** What a machine said when it did not make a chat, for when it never does. */
+  const lostSaying = new Map<string, string>()
   const launching = new Map<string, Promise<ElsewhereLaunch>>()
   const delivering = new Map<string, Promise<{ ok: true } | { ok: false; message: string }>>()
   const follows = new Map<string, Follow>()
@@ -152,6 +160,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
   const cloning = new Map<string, Promise<RepositoryThere>>()
   /** The chats that a machine's list left out, and when that was first seen. */
   const missing = new Map<string, number>()
+  /** What a machine that is there did not do when it was asked, and will be asked for again. */
+  const pauses = new Map<string, { tries: number; timer: ReturnType<typeof setTimeout> | null }>()
   const changedListeners = new Set<(chatId: string) => void>()
   const eventListeners = new Set<(event: ConversationEvent) => void>()
 
@@ -188,6 +198,46 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
   /** Its chat is being made, now or as soon as its machine answers again: it has had its turn. */
   const beingMade = (chat: ChatRef, thread: ElsewhereThread): boolean =>
     !thread.place.chatId && (launching.has(keyOf(chat)) || thread.asked === true)
+
+  // ── Asking again ───────────────────────────────────────────────────────────
+
+  /**
+   * Wait before a thread's machine is asked again for what it did not do. A
+   * connection that went is made anew by itself, and what waits for it goes out
+   * at once then. But a machine that is busy, answers too late or breaks over a
+   * request keeps its connection, and would be asked without a pause for ever.
+   * False once it was asked often enough.
+   */
+  function pause(chat: ChatRef): boolean {
+    const thread = find(chat)
+    if (!thread || !machines?.up(thread.place.environmentId)) return true
+    const key = keyOf(chat)
+    const known = pauses.get(key)
+    if (known?.timer) clearTimeout(known.timer)
+    const tries = (known?.tries ?? 0) + 1
+    if (tries > PAUSES_MAX) {
+      pauses.delete(key)
+      return false
+    }
+    const waiting: { tries: number; timer: ReturnType<typeof setTimeout> | null } = { tries, timer: null }
+    waiting.timer = setTimeout(
+      () => {
+        waiting.timer = null
+        tell(chat.workspaceId)
+        settleSoon()
+      },
+      (waits.retryMs ?? PAUSE_MS) * 2 ** (tries - 1),
+    )
+    waiting.timer.unref?.()
+    pauses.set(key, waiting)
+    return true
+  }
+  const paused = (chat: ChatRef): boolean => !!pauses.get(keyOf(chat))?.timer
+  const goOn = (chat: ChatRef): void => {
+    const known = pauses.get(keyOf(chat))
+    if (known?.timer) clearTimeout(known.timer)
+    pauses.delete(keyOf(chat))
+  }
 
   // ── As a sub-agent ─────────────────────────────────────────────────────────
 
@@ -253,7 +303,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     if (!environmentId || thread.gone) return false
     // One that waits for its turn is not missed before it was tried.
     if (!thread.place.chatId && !beingMade(chat, thread))
-      return !thread.agent.subagentEnd && machines?.failed(environmentId) === true
+      return !thread.agent.subagentEnd && (machines?.failed(environmentId) === true || paused(chat))
     return !thread.agent.subagentEnd && !machines?.up(environmentId)
   }
 
@@ -306,6 +356,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
 
   /** It failed in a way that its own transcript does not say, long after the call that asked for it. */
   function fail(chat: ChatRef, message: string): void {
+    if (find(chat)?.agent.subagentEnd) return
     lifecycle.fail(chat, message)
     deps.reportFailed(chat, message)
   }
@@ -462,6 +513,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       ;({ hasMore, beforeCursor } = read.page)
     }
     if (follows.get(keyOf(chat)) !== follow) return
+    goOn(chat)
     askedBefore(chat, follow, events)
     for (const event of events) take(chat, follow, event)
     if (generation) change(chat, (current) => ({ ...current, heard: { ...current.heard, generation } }))
@@ -493,8 +545,13 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
         if (follows.get(keyOf(chat)) !== following) return
         if (frame.type === 'snapshot') inTurn(() => takeSnapshot(chat, following, frame))
         else if (frame.type === 'event') inTurn(() => take(chat, following, frame.event as ConversationEvent))
-        // A stream that ended is asked for again with the machine's next look; its chat may be gone.
-        else if (frame.type === 'error') readListsSoon(thread.place.environmentId)
+        // A stream that ended is asked for again after a while. Its chat may be gone, which the lists say.
+        else if (frame.type === 'error') {
+          following.stop()
+          readListsSoon(thread.place.environmentId)
+          // Asked for less and less often, and never given up: the thread works on.
+          if (!pause(chat)) pause(chat)
+        }
       }),
       machine.client.subscribe(
         'artifacts.list',
@@ -623,7 +680,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
         continue
       }
       missing.delete(keyOf(chat))
-      const name = workspace?.name.trim()
+      const name = workspace?.name.replace(/\s+/gu, ' ').trim().slice(0, NAME_MAX_CHARS)
       change(chat, (current) => ({
         ...current,
         place: { ...current.place, machine: machine.name || current.place.machine },
@@ -670,6 +727,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       wanted.set(environmentId, { wake: needed || wanted.get(environmentId)?.wake === true })
       const machine = machines.up(environmentId)
       if (!machine) continue
+      if (paused(chat)) {
+        if (follows.has(keyOf(chat))) live.add(keyOf(chat))
+        continue
+      }
       if (thread.asked && !chatId && !launching.has(keyOf(chat))) void makeAgain(chat)
       if (thread.sending && !delivering.has(keyOf(chat))) void deliverAgain(chat)
       // What it was sent is marked in its transcript first, so that nothing older counts as its answer.
@@ -722,6 +783,18 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       .catch((error: unknown): ElsewhereLaunch => ({ ok: false, code: 'launch_failed', message: errorMessage(error) }))
       .then((answer) => {
         launching.delete(key)
+        // Its machine did not make it, and is still there.
+        const undone = find(chat)?.asked === true || (!answer.ok && answer.away === true)
+        if (!undone) goOn(chat)
+        else if (!pause(chat)) {
+          change(chat, (thread) => ({ ...thread, asked: undefined }))
+          answer = {
+            ok: false,
+            code: 'launch_failed',
+            message: lostSaying.get(key) ?? (answer.ok ? words.neverBegan : answer.message),
+          }
+        }
+        if (!pauses.has(key)) lostSaying.delete(key)
         tell(chat.workspaceId)
         settleSoon()
         return answer
@@ -735,7 +808,11 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     const thread = find(chat)
     const queued = thread?.agent.subagentQueued
     const start = queued && 'start' in queued ? queued.start : undefined
-    if (!thread || !start?.elsewhere) return notWanted()
+    if (!thread) return notWanted()
+    if (!start?.elsewhere) {
+      if (thread.asked) await endWhatWasMade(chat, thread)
+      return notWanted()
+    }
     if (!reach || !machines) return { ok: false, code: 'unavailable', message: words.notReady }
     const made = start.elsewhere.container
       ? await inContainer(chat, thread, start, start.elsewhere.container)
@@ -765,6 +842,25 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     return notWanted()
   }
 
+  /** The chat of a thread there, where its machine has made it. */
+  const chatThere = async (machine: MachineUp, agentId: string): Promise<string | undefined> => {
+    const { workspaces } = await machine.client.request('workspaces.list', {})
+    return workspaces.find((each) => each.agentIds?.includes(agentId))?.id
+  }
+
+  /** It was stopped before anyone knew whether its chat was made: one that was is stopped too. */
+  async function endWhatWasMade(chat: ChatRef, { agentId, place: { environmentId } }: ElsewhereThread): Promise<void> {
+    const machine = await machines?.connect(environmentId, true)
+    if (!machine?.ok) return
+    const chatId = await chatThere(machine, agentId)
+    if (chatId) await leave({ environmentId, chatId, agentId }, 'stop')
+    change(chat, (thread) => ({
+      ...thread,
+      asked: undefined,
+      ...(chatId ? { place: { ...thread.place, chatId } } : {}),
+    }))
+  }
+
   type Made =
     | {
         ok: true
@@ -786,16 +882,20 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       const { code, message } = machine
       return { ok: false, code, message, ...(code === 'unknown_environment' ? {} : { away: true as const }) }
     }
-    // Asked for before, with no answer: it may be there, though its machine knows this one by another pairing since.
-    const there = thread.asked && (await machine.client.request('workspaces.list', {}))
-    const chatId = there && there.workspaces.find((each) => each.agentIds?.includes(thread.agentId))?.id
-    if (chatId) return { ok: true, place: { environmentId, chatId } }
-    const found = await folderThere(machine, start.elsewhere!)
+    let found: Awaited<ReturnType<typeof folderThere>>
+    try {
+      // Asked for before, with no answer: it may be there, though its machine knows this one by another pairing since.
+      const chatId = thread.asked && (await chatThere(machine, thread.agentId))
+      if (chatId) return { ok: true, place: { environmentId, chatId } }
+      found = await folderThere(machine, start.elsewhere!)
+    } catch (error) {
+      // The connection went while its repository was looked for or cloned: nothing was made, so it waits.
+      if (presentStudioFailure(error).kind !== 'connection') throw error
+      return { ok: false, code: 'unavailable', message: words.isAway(machine.name), away: true }
+    }
     if (!found.ok) return found
     if (!wanted(chat)) return notWanted() as Made
-    // Written before it goes out: a server that starts again in between asks once more, and does not make a second.
-    change(chat, (current) => ({ ...current, asked: true }))
-    await deps.list.written()
+    await askedFor(chat)
     const made = await reach!.launch(machine.route, {
       ...(found.folder === null ? { noProject: true as const } : { folder: found.folder }),
       startedBy: start.startedBy,
@@ -814,7 +914,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       ...(start.mode ? { mode: start.mode } : {}),
     })
     if (!made.ok) {
-      if (made.lost) return { ok: true }
+      if (made.lost) {
+        lostSaying.set(keyOf(chat), made.message)
+        return { ok: true }
+      }
       change(chat, (current) => ({ ...current, asked: undefined }))
       return { ok: false, code: made.code, message: made.message }
     }
@@ -826,6 +929,17 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     }
   }
 
+  /** Written before it goes out: a server that starts again in between asks once more, and does not make a second. */
+  async function askedFor(chat: ChatRef): Promise<void> {
+    change(chat, (current) => ({ ...current, asked: true }))
+    try {
+      await deps.list.written()
+    } catch (error) {
+      change(chat, (current) => ({ ...current, asked: undefined }))
+      throw error
+    }
+  }
+
   async function folderThere(
     machine: MachineUp,
     { repository }: NonNullable<QueuedSubagentStart['elsewhere']>,
@@ -834,7 +948,7 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     const identity = await reach!.repositoryOf(repository)
     if (!identity) return { ok: false, code: 'repository_missing', message: words.noRemote(repository) }
     // Threads that start together find the one clone that the first of them makes.
-    const key = JSON.stringify([machine.route, identity.canonicalKey])
+    const key = JSON.stringify([machine.route, identity.canonicalKey, identity.fork?.canonicalKey])
     const finding = cloning.get(key) ?? repositoryThere(machine.client, machine.name, identity)
     cloning.set(key, finding)
     try {
@@ -857,17 +971,17 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
         message: copy.main.studioRpc.studioConversationBackend.thisComputerMakesNoContainers,
       }
     // Asked for twice it would make two, so one that a restart cut short is not made again (`begin`).
-    change(chat, (current) => ({ ...current, asked: true }))
-    await deps.list.written()
-    const made = await reach!.createInContainer({
-      place,
-      folder: start.elsewhere?.repository ?? null,
-      agentId: thread.agentId,
-      launchId: thread.launchId,
-      name: thread.agent.name,
-      start,
-    })
-    change(chat, (current) => ({ ...current, asked: undefined }))
+    await askedFor(chat)
+    const made = await reach!
+      .createInContainer({
+        place,
+        folder: start.elsewhere?.repository ?? null,
+        agentId: thread.agentId,
+        launchId: thread.launchId,
+        name: thread.agent.name,
+        start,
+      })
+      .finally(() => change(chat, (current) => ({ ...current, asked: undefined })))
     if (!made.ok) return made
     const { container, workspaceId, providerId, modelId, worktree } = made.conversation
     if (!container?.environmentId) return { ok: false, code: 'unavailable', message: words.containerDidNotSay }
@@ -919,10 +1033,16 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     const { environmentId, chatId } = thread.place
     const machine = await machines.connect(environmentId, true)
     if (!machine.ok) return { ok: true }
+    // Neither refused nor lost with its connection: its machine did not do it, and is asked again.
+    const again = (message: string = words.neverBegan): { ok: true } | { ok: false; message: string } => {
+      if (pause(chat)) return { ok: true }
+      change(chat, (current) => ({ ...current, sending: undefined }))
+      return { ok: false, message }
+    }
     const ref = { workspaceId: chatId, agentId: thread.agentId }
     if (!thread.sending.marked) {
       const last = await machine.client.conversations.loadEarlier(ref, Number.MAX_SAFE_INTEGER, 1).catch(() => null)
-      if (!last) return { ok: true }
+      if (!last) return again()
       const seq = Math.max(find(chat)?.heard.seq ?? 0, ...(last.ok ? last.page.events : []).map(({ seq }) => seq ?? 0))
       change(chat, (current) => ({
         ...current,
@@ -933,7 +1053,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     }
     const sending = find(chat)?.sending
     // Stopped, or taken off the list, before it went out.
-    if (!sending || !onItsTask(find(chat)!)) return { ok: true }
+    if (!sending || !onItsTask(find(chat)!)) {
+      change(chat, (current) => ({ ...current, sending: undefined }))
+      return { ok: true }
+    }
     const sent = await environmentCommand(
       reach.clients,
       machine.route,
@@ -942,7 +1065,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       { kind: 'send', message: sending.message, queue: true },
       thread.limit,
     )
-    if (!sent.ok && sent.lost) return { ok: true }
+    if (!sent.ok && sent.lost) return again(sent.message)
+    goOn(chat)
     change(chat, (current) =>
       current.sending?.commandId === sending.commandId ? { ...current, sending: undefined } : current,
     )
@@ -1033,7 +1157,10 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       return { ok: added }
     },
     /** Take one that never started off the list. */
-    drop: (chat: ChatRef): void => void change(chat, () => null),
+    drop(chat: ChatRef): void {
+      goOn(chat)
+      change(chat, () => null)
+    },
     launch,
     fail,
     send,
@@ -1063,12 +1190,18 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
       if (closed) return
       reach = given
       for (const { chat, thread } of everyThread())
-        if (thread.asked && !thread.place.chatId && !thread.place.environmentId) fail(chat, words.containerCutShort)
+        if (thread.asked && !thread.place.chatId && !thread.place.environmentId) {
+          change(chat, (current) => ({ ...current, asked: undefined }))
+          fail(chat, words.containerCutShort)
+        }
       machines = createElsewhereMachines({
         clients: given.clients,
         place: given.place,
         wake: given.wake,
-        changed: () => {
+        changed: (environmentId) => {
+          // What it did not do on a connection that went is asked for at once on the next one.
+          if (!machines?.up(environmentId))
+            for (const { chat, thread } of everyThread()) if (thread.place.environmentId === environmentId) goOn(chat)
           for (const chatId of deps.list.chats()) if (deps.list.of(chatId).length > 0) tell(chatId)
           settleSoon()
         },
@@ -1105,6 +1238,8 @@ export function createElsewhereThreads(deps: ElsewhereThreadsDeps) {
     },
     close(): void {
       closed = true
+      for (const { timer } of pauses.values()) if (timer) clearTimeout(timer)
+      pauses.clear()
       for (const following of [...follows.values()]) following.stop()
       for (const read of listsRead.values()) {
         if (read.timer) clearTimeout(read.timer)

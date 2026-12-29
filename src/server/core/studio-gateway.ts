@@ -86,7 +86,7 @@ import type { EnvironmentClients } from '../../shared/environment-clients'
 import type { EnvironmentEntry } from '../../shared/environments'
 import type { ChatContainerEntry, ContainerPlaceView } from '../../shared/containers'
 import { chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
-import { readRepositoryIdentity } from '../../main/repository-identity'
+import { readForkOf, readRepositoryIdentity } from '../../main/repository-identity'
 import { machineNamed, nameOfMachine } from '../projects/elsewhere-machine-named'
 import { projectThreadElsewhereInstruction } from '../projects/project-agent'
 import {
@@ -387,7 +387,11 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
       },
       wake: wakeRoute(options.chatContainers),
       launch: environments.launch,
-      repositoryOf: readRepositoryIdentity,
+      repositoryOf: async (folder) => {
+        const identity = await readRepositoryIdentity(folder)
+        const fork = identity && (await readForkOf(folder, identity).catch(() => null))
+        return identity && fork ? { ...identity, fork } : identity
+      },
       ...(options.chatContainers ? { createInContainer: containerThreadStarter(options.chatContainers) } : {}),
     })
   })

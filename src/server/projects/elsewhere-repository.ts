@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { presentStudioFailure, type StudioClient } from '../../../packages/client-runtime/src/public'
 import type { RepositoryIdentity } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { stripRemoteCredentials } from '../../shared/repository-identity'
 
 // The folder that a project's thread on another machine works in: the clone
 // of the same repository that the machine has, found by its remote, and else
@@ -11,12 +12,18 @@ import { copy } from '../../shared/copy'
 
 export type RepositoryThere = { ok: true; folder: string } | { ok: false; code: string; message: string }
 
+/** The repository, and the fork of it that the agent pushes to, where it works in one. */
+export type RepositoryWanted = RepositoryIdentity & { fork?: RepositoryIdentity }
+
 type Client = Pick<StudioClient, 'request'>
 
-/** A remote's address without a name or a password that someone wrote into it: those stay on this machine. */
-export function addressWithoutSignIn(remoteUrl: string): string {
-  return remoteUrl.replace(/^(https?:\/\/)[^/@]*@/iu, '$1')
-}
+/** A folder's name that only this repository has: `acme-storefront`. */
+const ownFolderName = (canonicalKey: string): string =>
+  canonicalKey
+    .split('/')
+    .slice(-2)
+    .join('-')
+    .replace(/[^A-Za-z0-9._-]+/gu, '-')
 
 /** The folder of a clone that the machine works with already, or null. */
 async function knownClone(client: Client, key: string): Promise<string | null> {
@@ -43,11 +50,15 @@ async function knownClone(client: Client, key: string): Promise<string | null> {
 export async function repositoryThere(
   client: Client,
   machine: string,
-  { canonicalKey, remoteUrl, name }: RepositoryIdentity,
+  wanted: RepositoryWanted,
 ): Promise<RepositoryThere> {
   const words = copy.server.projects.elsewhere
-  const url = addressWithoutSignIn(remoteUrl)
-  const known = await knownClone(client, canonicalKey)
+  // What the agent pushed is in its fork, so that is what is cloned. A clone of
+  // either is taken: one that has both remotes is known by the first repository.
+  const { canonicalKey, remoteUrl, name } = wanted.fork ?? wanted
+  const url = stripRemoteCredentials(remoteUrl)
+  const known =
+    (await knownClone(client, canonicalKey)) ?? (wanted.fork ? await knownClone(client, wanted.canonicalKey) : null)
   if (known) return { ok: true, folder: known }
   const cloneItThere = (): RepositoryThere => ({
     ok: false,
@@ -57,10 +68,11 @@ export async function repositoryThere(
   try {
     const { path: parentDir } = await client.request('files.defaultWorkspaceParent', {})
     if (!parentDir) return cloneItThere()
-    const made = await client.request('github.clone', {
-      commandId: randomUUID(),
-      input: { url, parentDir, folderName: name },
-    })
+    const cloneInto = (folderName: string) =>
+      client.request('github.clone', { commandId: randomUUID(), input: { url, parentDir, folderName } })
+    let made = await cloneInto(name)
+    // Another folder has the name, a fork of it perhaps. The next thread finds the clone by its new one.
+    if (!made.ok && made.reason === 'exists' && !made.existingPath) made = await cloneInto(ownFolderName(canonicalKey))
     if (made.ok) return { ok: true, folder: made.path }
     if (made.existingPath) return { ok: true, folder: made.existingPath }
     return { ok: false, code: 'repository_missing', message: words.couldNotClone(name, machine, made.message) }

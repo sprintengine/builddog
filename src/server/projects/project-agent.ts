@@ -100,7 +100,7 @@ export function projectThreadElsewhereInstruction(project: Pick<StudioProjectRec
   return [
     projectThreadInstruction(project),
     'You run on another machine than the project’s agent, which cannot read your files. Only what was pushed to the ' +
-      'repository’s remote is here, and only what you push is there for the others: push your branch before you ' +
+      'repository’s remote can be had here, and this copy may be older than that: run git fetch before you begin. Only what you push is there for the others: push your branch before you ' +
       'report, and name it in the report.',
   ].join('\n\n')
 }
