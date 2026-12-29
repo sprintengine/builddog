@@ -128,6 +128,8 @@ export function createProjects(deps: ProjectsDeps) {
         if (before) projects.set(project.id, before)
         else projects.delete(project.id)
       }
+      // A client may have been told of it while it was written.
+      tellSoon()
       throw error
     }
     tell()
@@ -188,8 +190,10 @@ export function createProjects(deps: ProjectsDeps) {
         ...choices,
         createdAt: at,
         updatedAt: at,
-        // A new one goes first, where the person who made it looks for it.
-        sortOrder: Math.min(1, ...[...projects.values()].map((other) => other.sortOrder)) - 1,
+        // A new one goes first, where the person who made it looks for it. A
+        // client joins the lists of several servers, so its place is by the
+        // time that it was made, which they all count the same way.
+        sortOrder: Math.min(-at, ...[...projects.values()].map((other) => other.sortOrder - 1)),
       }
       try {
         await keep(project)
