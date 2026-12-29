@@ -20,8 +20,8 @@ export type VisualComments = {
   read: () => VisualCommentState
   /** Put a comment in the draft and open its editor at `anchor`. */
   comment: (citation: SelectionCitation, anchor: SelectionAnchor) => void
-  /** Open the editor of a comment in the draft again, under `from`. */
-  edit: (token: string, from: HTMLElement) => void
+  /** Open the editor of a comment in the draft again, under `from`. Escape takes a `fresh` one back out. */
+  edit: (token: string, from: HTMLElement, options?: { fresh?: boolean }) => void
   /** Send the draft, comments and all; false when it could not go. */
   send: () => boolean
 }

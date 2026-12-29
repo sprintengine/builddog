@@ -52,12 +52,9 @@ export function elementHtmlSnippet(outerHtml: string): string {
 /** What stands for an element: its visible words, else its accessible name, else its tag. */
 export function elementWords(element: { text: string; attributes: Record<string, string>; tagName: string }): string {
   const { attributes } = element
-  const named =
-    element.text.trim() ||
-    attributes['aria-label'] ||
-    attributes.alt ||
-    attributes.title ||
-    attributes.placeholder ||
-    `<${element.tagName}>`
-  return named.replace(/\s+/gu, ' ').trim()
+  // Folded before one is chosen: a name of spaces alone is no name.
+  const named = [element.text, attributes['aria-label'], attributes.alt, attributes.title, attributes.placeholder]
+    .map((each) => (each ?? '').replace(/\s+/gu, ' ').trim())
+    .find(Boolean)
+  return named ?? `<${element.tagName}>`
 }

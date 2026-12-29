@@ -117,3 +117,26 @@ test('a sealed visual describes an element as the app does', () => {
     })
   }
 })
+
+test('a comment always has words: a name of spaces falls back to the tag, and a long name is cut', () => {
+  const rect = { x: 0, y: 0, width: 1, height: 1 }
+  const pick = {
+    selector: 'i',
+    tagName: 'i',
+    text: '',
+    attributes: { 'aria-label': '   ' },
+    outerHtml: '<i></i>',
+    rect,
+  }
+  const at = { spot: { x: 1, y: 1 }, pick }
+  const cited = visualCitation({ content: 'a', name: 'Checkout', kind: 'drawing' }, at)
+  expect(cited.quote).toBe('<i>')
+  expect(collectQuotes(quoteToken({ ...cited, n: 1, comment: '' }))).toHaveLength(1)
+  const named = visualCitation({ content: 'a', name: `${'x'.repeat(199)}😀 more`, kind: 'picture' }, null)
+  expect(named.visual.name).toBe('x'.repeat(199))
+  expect(
+    collectQuotes(
+      quoteToken({ ...visualCitation({ content: 'a', name: ' ', kind: 'picture' }, null), n: 1, comment: '' }),
+    ),
+  ).toHaveLength(1)
+})

@@ -12,6 +12,7 @@ import {
   type QuoteSpot,
   type QuoteVisual,
 } from './chat-quotes'
+import { sliceWhole } from './slice-whole'
 import { elementAttributesText, elementHtmlSnippet, elementWords } from './element-quote'
 
 /** What is under a point of a drawing: enough to find it in the source, and its box on the drawing in CSS px. */
@@ -53,7 +54,7 @@ export function readVisualPick(value: unknown): VisualPick | null {
   return {
     selector: normaliseLineBreaks(selector),
     tagName: tagName.toLowerCase(),
-    text: text.slice(0, MAX_TEXT),
+    text: sliceWhole(text, MAX_TEXT),
     attributes,
     outerHtml: outerHtml.slice(0, MAX_HTML),
     rect,
@@ -91,9 +92,10 @@ export function visualCitation(
   visual: CommentedVisual,
   at: { spot: QuoteSpot; pick: VisualPick | null } | null,
 ): Omit<ChatQuote, 'n' | 'comment'> & { visual: QuoteVisual } {
-  const name = defangQuoteSyntax(visual.name.replace(/\s+/gu, ' ').trim())
+  // A generated picture is named by the whole of its prompt.
+  const name = defangQuoteSyntax(sliceWhole(visual.name.replace(/\s+/gu, ' ').trim(), MAX_TEXT)) || visual.kind
   const pick = at?.pick ?? null
-  const words = defangQuoteSyntax(pick ? elementWords(pick) : name)
+  const words = (pick && defangQuoteSyntax(elementWords(pick))) || name
   return {
     turnId: visual.turnId || VISUAL_QUOTE_TURN,
     quote: words,
