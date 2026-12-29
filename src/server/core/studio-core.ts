@@ -10,7 +10,6 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
-import { errorMessage } from '../../shared/errors'
 import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
@@ -2170,17 +2169,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // What chats' agents save under a name for the person (`artifact.save`): kept
   // here beside the chats, and deleted with them.
   const artifacts = createArtifacts({ database, log: log('Artifacts') })
-  const sweepArtifacts = () =>
-    void artifacts
-      .sweep((workspaceId) => isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId))
-      .catch((error: unknown) => log('Artifacts')(errorMessage(error)))
-  let sweptTombstones = -1
-  const stopSweepingArtifacts = workspaceRegistry.subscribe(() => {
-    const count = workspaceRegistry.getTombstones().length
-    if (count === sweptTombstones) return
-    sweptTombstones = count
-    sweepArtifacts()
-  })
+  const stopSweepingArtifacts = workspaceRegistry.subscribe(artifacts.sweeper(() => workspaceRegistry.getTombstones()))
 
   // The passwords and keys that chats' agents ask the person for
   // (`secret.ask`), kept here with the chats. A settled or deleted chat's
