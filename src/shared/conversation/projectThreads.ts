@@ -4,6 +4,7 @@ import type {
   ConversationWirePullRequest,
 } from '../../../packages/conversation-protocol/src/public'
 import type { TranscriptEntry } from '../../../packages/conversation-timeline/src/public'
+import { isAgentsMessage } from '../agent-message-heading'
 import { copy } from '../copy'
 
 // How a project's threads are listed, wherever they are: the project's card on
@@ -122,13 +123,16 @@ const madeAt = (artifact: StudioArtifact): number => artifact.versions[0]?.at ??
 
 /**
  * When the person last wrote, by the messages of a chat that they sent
- * themselves. Where none of the messages read is theirs and there are `earlier`
+ * themselves. One that another agent sent and that waited for a turn to end
+ * says so only in its words. Where none of the messages read is theirs and there are `earlier`
  * ones, it was before the first of these, so that is the time given: threads
  * report back for days without a word from the person, and what they had seen
  * long ago must not ask to be looked at again.
  */
 export function lastPersonAt(entries: readonly TranscriptEntry[], earlier = false): number | null {
-  const last = entries.findLast((entry) => entry.kind === 'user' && entry.origin?.kind !== 'studio')
+  const last = entries.findLast(
+    (entry) => entry.kind === 'user' && entry.origin?.kind !== 'studio' && !isAgentsMessage(entry.text),
+  )
   if (last?.kind === 'user') return last.createdAt ?? null
   if (!earlier) return null
   const first = entries.find((entry) => 'createdAt' in entry && entry.createdAt !== undefined)

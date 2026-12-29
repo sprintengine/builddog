@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import type { ConversationSubagent } from '../../../packages/conversation-protocol/src/public'
 import type { TranscriptEntry } from '../../../packages/conversation-timeline/src/public'
 import type { StudioArtifact } from '../../../packages/studio-protocol/src/public'
+import { agentMessageHeading } from '../agent-message-heading'
 import {
   groupProjectThreads,
   lastPersonAt,
@@ -117,10 +118,12 @@ test('a project says what its chats made, newest first, and counts what goes on'
 
 test('the person last wrote at their own last message, not at one that BuildDog sent', () => {
   const entries = [
-    { kind: 'user', createdAt: 3 },
-    { kind: 'user', createdAt: 8, origin: { kind: 'studio', reason: 'agent-notice' } },
+    { kind: 'user', createdAt: 3, text: 'Fix it' },
+    { kind: 'user', createdAt: 8, text: 'A thread is done', origin: { kind: 'studio', reason: 'agent-notice' } },
   ] as TranscriptEntry[]
   expect(lastPersonAt(entries)).toBe(3)
+  const agents = { kind: 'user', createdAt: 9, text: `${agentMessageHeading('"Plan"')}\n\nDone` } as TranscriptEntry
+  expect(lastPersonAt([...entries, agents])).toBe(3)
   expect(lastPersonAt([])).toBeNull()
   // Not among the messages that are read: it was before the first of them.
   expect(lastPersonAt(entries.slice(1))).toBeNull()
