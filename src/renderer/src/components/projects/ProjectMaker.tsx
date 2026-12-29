@@ -147,7 +147,7 @@ export function ProjectMaker({
                 onClick={() => setGlyph(id)}
                 className="items-center justify-center text-[color:var(--text-strong)]"
               >
-                <SkillGlyphDrawing shapes={projectGlyphShapes(id)} className="size-5" />
+                <SkillGlyphDrawing shapes={projectGlyphShapes(id)} className="size-icon-lg" />
               </CardButton>
             ))
           ) : tab === 'colour' ? (
