@@ -31,6 +31,11 @@ test('a thread is read back as it was written, and what names none is left out',
   ])
     expect(readElsewhereThread(bad)).toBeNull()
   expect(readElsewhereThread({ ...thread, heard: { seq: -4, to: 'x', cut: 1 } })?.heard).toEqual({ seq: 0, from: 0 })
+  // What is damaged in one that can be found is left out, and the thread stays.
+  const damaged = { ...thread, summary: 5, artifacts: 'x', pullRequests: {}, agent: { ...thread.agent } as object }
+  expect(readElsewhereThread({ ...damaged, agent: { ...damaged.agent, subagentQueued: { at: 1 } } })).toEqual(thread)
+  const waits = { ...thread, agent: { ...thread.agent, subagentQueued: { at: 1, resume: 'More' } } }
+  expect(readElsewhereThread(waits)).toEqual(waits)
 })
 
 test('one is on its task until it ends, and one that its machine sends on may go on after that', () => {

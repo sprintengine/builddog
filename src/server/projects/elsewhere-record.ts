@@ -102,9 +102,17 @@ export function readElsewhereThread(value: unknown): ElsewhereThread | null {
   // A chat that was never made can only be made from what it was to be started with.
   if (!chatId && !agent.subagentEnd && !isRecord(queued?.start)) return null
   const at = isRecord(heard) ? heard : {}
+  const { summary, pullRequests, artifacts, ...rest } = value as unknown as ElsewhereThread
+  const { subagentQueued: _waits, ...known } = agent as unknown as ElsewhereAgent
+  // One that waits for what cannot be read would be begun again and again.
+  const waits = isRecord(queued?.start) || text(queued?.resume)
   return {
     // What it holds beyond this was written by this file's own code, and is read by the same.
-    ...(value as unknown as ElsewhereThread),
+    ...rest,
+    agent: { ...known, ...(waits ? { subagentQueued: queued as ElsewhereAgent['subagentQueued'] } : {}) },
+    ...(isRecord(summary) ? { summary } : {}),
+    ...(Array.isArray(pullRequests) ? { pullRequests } : {}),
+    ...(Array.isArray(artifacts) ? { artifacts } : {}),
     place: { environmentId, chatId, machine: place.machine },
     heard: {
       seq: whole(at.seq) ? at.seq : 0,
