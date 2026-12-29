@@ -275,6 +275,8 @@ with a model such as `{ week: [{ day: 'Mon', opened: 4, merged: 2 }, { day:
   stand side by side, give them the same `scaleGroup` and the same `unit`: all
   of them are then drawn on the scale that fits the largest. That holds across
   the machines that a door joins too, where no worker sees another's values.
+  Give them the same `height` as well, because it decides how a scale is
+  rounded.
 - A pointer over the chart, or the arrow keys once it has focus, shows every
   series at that record. A screen reader reads `label` and a table of the same
   records.
