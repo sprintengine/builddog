@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { projectLookOf } from '../../../../../packages/conversation-timeline/src/projectLook'
 import type { EnvironmentBrowse } from '../../studio/environmentDiscovery'
+import { copy } from '../../../../shared/copy'
 import { projectsApi } from '../../studio/projects'
 import { ProjectMaker } from './ProjectMaker'
 import { lastUsedFolder } from './ProjectRepository'
@@ -27,27 +28,44 @@ const BROWSE = {
   gaps: [],
   takesFolder: true,
   grantScopes: [],
+  folderBrowse: 'anywhere',
   workspaces: [chat('c1', '/Users/dev/app', 5), chat('c2', '/Users/dev/storefront', 9)],
 } as unknown as EnvironmentBrowse
 
 vi.mock('../../studio/projects', () => ({ projectsApi: { create: vi.fn(), update: vi.fn(), remove: vi.fn() } }))
 vi.mock('../../studio/environmentDiscovery', async (original) => ({
   ...(await original<object>()),
-  browseEnvironment: async () => BROWSE,
+  browseEnvironment: async ({ route }: { route: string }) => ({ ...BROWSE, route }),
 }))
 
-// What each picker does with a folder that it cloned or made, in the order they were drawn.
-const landed = vi.hoisted(() => [] as ((path: string) => void)[])
-vi.mock('../workspace/agentComposer/machineProjectSources', async (original) => {
-  const real = await original<typeof import('../workspace/agentComposer/machineProjectSources')>()
-  return {
-    ...real,
-    machineProjectSources: (...args: Parameters<typeof real.machineProjectSources>) => {
-      landed.push(args[1])
-      return real.machineProjectSources(...args)
-    },
-  }
-})
+// Each machine's clones and new folders, which end when a test says so.
+type Started = { route: string; name: string; end: (answer: object) => Promise<void> }
+const started = vi.hoisted(() => [] as Started[])
+vi.mock('../../studio/projectSources', async (original) => ({
+  ...(await original<object>()),
+  environmentProjectSources: ({ route }: { route: string }) => {
+    const start = (name: string) =>
+      new Promise((resolve) => {
+        started.push({ route, name, end: (answer) => act(async () => resolve(answer)) })
+      })
+    return {
+      clone: (request: { folderName: string }) => start(request.folderName),
+      createProject: (request: { name: string }) => start(request.name),
+      cancelClone: async () => undefined,
+      onCloneProgress: () => () => undefined,
+      githubAccount: async () => 'absent',
+      defaultParent: async () => '/srv',
+      chooseFolder: null,
+      machineName: null,
+    }
+  },
+}))
+
+const listed = vi.hoisted(() => ({ machines: [] as never[] }))
+vi.mock('../../hooks/useEnvironments', async (original) => ({
+  ...(await original<object>()),
+  useListedMachines: () => listed.machines,
+}))
 
 let root: Root
 let host: HTMLElement
@@ -64,6 +82,8 @@ afterEach(() => {
   host.remove()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
+  started.length = 0
+  listed.machines = []
 })
 
 const draw = (project?: WindowProject) =>
@@ -71,9 +91,9 @@ const draw = (project?: WindowProject) =>
 const button = (name: string) =>
   [...host.querySelectorAll('button')].find((each) => (each.getAttribute('aria-label') ?? each.textContent) === name)!
 const press = (name: string) => act(async () => button(name).click())
-const type = (value: string) =>
+const type = (value: string, into = 'Project name') =>
   act(async () => {
-    const field = host.querySelector<HTMLInputElement>('input[aria-label="Project name"]')!
+    const field = document.querySelector<HTMLInputElement>(`input[aria-label="${into}"]`)!
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value)
     field.dispatchEvent(new Event('input', { bubbles: true }))
   })
@@ -177,19 +197,204 @@ test('a repository is taken away from a project, and the others stay', async () 
   })
 })
 
-test('a clone that ends after its row was taken away replaces no other repository', async () => {
-  const project = windowProjectOf({ repositories: ['/srv/app', '/srv/docs'] })
+const openMenu = (row = 0) => act(async () => (more()[row] as HTMLElement).click())
+const inMenu = (name: string) =>
+  act(async () => [...document.querySelectorAll('button')].findLast((each) => each.textContent === name)!.click())
+/** Start a clone from the menu that is open, as a person does. */
+const clone = async (name: string) => {
+  await pick('Import from Git')
+  await type(`https://example.com/acme/${name}.git`, 'Repository URL')
+  await inMenu('Clone')
+}
+const madeWith = () => vi.mocked(projectsApi.create).mock.calls.map(([, chosen]) => chosen.repositories)
+
+test('Clone starts a clone and does not make the project', async () => {
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await openMenu()
+  await clone('sky')
+  expect(started).toHaveLength(1)
+  expect(more()[0]!.textContent).toBe('Cloning sky')
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  expect(more()[0]!.textContent).toContain('/srv/sky')
+  expect(projectsApi.create).not.toHaveBeenCalled()
+})
+
+test('Create waits for a clone, from another tab too, and then goes through once with its folder', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await openMenu()
+  await clone('sky')
+  await press('Glyph')
+  await press('Create')
+  await press('Create')
+  expect(host.textContent).toContain('Waiting for sky to finish cloning')
+  expect(projectsApi.create).not.toHaveBeenCalled()
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  expect(madeWith()).toEqual([['/srv/sky']])
+  expect(done).toHaveBeenCalledOnce()
+})
+
+test('Create waits for a new folder', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await openMenu()
+  await pick('New folder')
+  await type('sky', copy.workspace.newWorkspace.newProjectStep.projectName)
+  await inMenu(copy.workspace.newWorkspace.newProjectStep.createProject)
+  expect(more()[0]!.textContent).toBe('Making sky')
+  await press('Create')
+  expect(projectsApi.create).not.toHaveBeenCalled()
+  await started[0]!.end({ ok: true, path: '/srv/sky', repository: null })
+  expect(madeWith()).toEqual([['/srv/sky']])
+})
+
+test.each([
+  [{ ok: false, message: 'There is no repository there.' }, 'Couldn’t clone sky'],
+  [{ ok: false, reason: 'cancelled', message: 'Cancelled.' }, 'You stopped cloning sky'],
+])('a clone that does not end well saves nothing and says so', async (answer, said) => {
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await openMenu()
+  await clone('sky')
+  await press('Create')
+  await started[0]!.end(answer)
+  expect(projectsApi.create).not.toHaveBeenCalled()
+  expect(host.querySelector('[role=alert]')!.textContent).toContain(said)
+  expect(host.querySelector<HTMLInputElement>('input[aria-label="Project name"]')!.value).toBe('Weather')
+  expect(button('Create').getAttribute('aria-busy')).toBeNull()
+  // The folder that was only suggested does not come back in its place.
+  expect(more()[0]!.textContent).toBe('Choose a folder')
+})
+
+test('a suggested folder stays only a suggestion when another row was added and closed', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await press('Add another repository')
+  await act(async () => [...host.querySelectorAll<HTMLElement>('button[aria-label="Cancel"]')].at(-1)!.click())
+  expect(more()).toHaveLength(1)
+  await openMenu()
+  await clone('sky')
+  await press('Create')
+  await started[0]!.end({ ok: false, message: 'There is no repository there.' })
+  expect(more()[0]!.textContent).toBe('Choose a folder')
+  await press('Create')
+  expect(madeWith()).toEqual([[]])
+})
+
+test('Cancel leaves while Create waits, and nothing is made when the clone ends', async () => {
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await openMenu()
+  await clone('sky')
+  await press('Create')
+  await press('Cancel')
+  expect(cancelled).toHaveBeenCalledOnce()
+  await act(async () => root.render(null))
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  expect(projectsApi.create).not.toHaveBeenCalled()
+})
+
+test('a second repository that is being cloned is waited for, and lands after the first', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await press('Add another repository')
+  await clone('sky')
+  await press('Create')
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  expect(madeWith()).toEqual([['/Users/dev/storefront', '/srv/sky']])
+})
+
+test('a clone whose row was taken away lets Create go, and lands nowhere', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await press('Add another repository')
+  await clone('sky')
+  await press('Create')
+  expect(projectsApi.create).not.toHaveBeenCalled()
+  await press('Remove sky')
+  expect(madeWith()).toEqual([['/Users/dev/storefront']])
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  expect(madeWith()).toHaveLength(1)
+})
+
+test('a folder picked in place of a clone stays when the clone ends', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await openMenu()
+  await clone('sky')
+  await pick('app')
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  await press('Create')
+  expect(madeWith()).toEqual([['/Users/dev/app']])
+})
+
+test('on a paired machine, Save waits for the clone that the machine makes', async () => {
+  const project = windowProjectOf({
+    route: 'tailnet:c1',
+    machineName: 'mac-mini',
+    repositories: ['/srv/app', '/srv/docs'],
+  })
   vi.mocked(projectsApi.update).mockResolvedValue(project)
-  landed.length = 0
   await draw(project)
   await press('Repository')
-  const first = landed[0]!
-  await press('Remove app')
-  await act(async () => first('/srv/cloned'))
+  await openMenu(1)
+  await clone('sky')
   await press('Save')
-  expect(projectsApi.update).toHaveBeenCalledWith(expect.anything(), 'p1', {
-    repositories: ['/srv/docs', '/srv/cloned'],
+  expect(projectsApi.update).not.toHaveBeenCalled()
+  expect(started[0]!.route).toBe('tailnet:c1')
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  expect(projectsApi.update).toHaveBeenCalledWith(expect.objectContaining({ route: 'tailnet:c1' }), 'p1', {
+    repositories: ['/srv/app', '/srv/sky'],
   })
+})
+
+const machine = (kind: 'local' | 'tailnet', displayName: string) =>
+  ({
+    environmentId: displayName,
+    displayName,
+    routes: [kind === 'local' ? { kind } : { kind, connection: 'c1' }],
+    machine: { kind: 'local' },
+    descriptor: null,
+    connection: { state: 'up', detail: null, lastReachedAt: null },
+    compatibility: { compatible: true },
+  }) as never
+
+test('a clone on a machine that the project moved away from neither holds Create up nor lands', async () => {
+  vi.mocked(projectsApi.create).mockResolvedValue(windowProjectOf())
+  listed.machines = [machine('local', 'This computer'), machine('tailnet', 'mac-mini')]
+  await draw()
+  await type('Weather')
+  await press('Repository')
+  await openMenu()
+  await clone('sky')
+  await press('Create')
+  await act(async () => host.querySelector<HTMLElement>('[data-machine-trigger]')!.click())
+  await pick('mac-mini')
+  // It is asked for again on the other machine: the wait was for this one.
+  expect(projectsApi.create).not.toHaveBeenCalled()
+  await started[0]!.end({ ok: true, path: '/srv/sky' })
+  expect(projectsApi.create).not.toHaveBeenCalled()
+  await press('Create')
+  expect(projectsApi.create).toHaveBeenCalledWith(
+    expect.objectContaining({ route: 'tailnet:c1' }),
+    expect.objectContaining({ repositories: ['/Users/dev/storefront'] }),
+  )
 })
 
 test('a machine with no chats yet gives no folder', () => {

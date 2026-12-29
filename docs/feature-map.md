@@ -40,7 +40,8 @@ and an empty project (`src/renderer/src/components/projects/ProjectStart.tsx`,
 `src/renderer/src/components/projects/projectsPlace.ts`; Back and Forward keep each one as a place of its own
 (`src/renderer/src/components/workspace/windowNavigationHistory.ts`) and pass over one that was deleted. The page saves
 only what was changed on it (`changedProjectChoices` in `src/shared/project-state.ts`), so it undoes nothing that
-another device saved meanwhile. A project's chat keeps the project's name, is not settled, starred or snoozed, and does
+another device saved meanwhile. A repository that is still being cloned or made has a row there (`RepositoryRow`), and
+Create and Save wait for it. A project's chat keeps the project's name, is not settled, starred or snoozed, and does
 not move to another machine (`ofProject` in `src/server/chat-transfer/chat-transfer-domain.ts`). The palette finds
 projects by name
 (`src/renderer/src/components/ui/CommandPalette.tsx`). The setting `sidebarShows` (projects, chats or both) is in the

@@ -10,7 +10,7 @@ import { browseEnvironment, listEnvironmentFolders, type EnvironmentBrowse } fro
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { CloseIconButton, GhostButton } from '../ui'
 import { MachineScopePicker } from '../workspace/agentComposer/MachineScopePicker'
-import { machineProjectSources } from '../workspace/agentComposer/machineProjectSources'
+import { machineProjectSources, type MachineProjectSources } from '../workspace/agentComposer/machineProjectSources'
 import { rememberBrowse, savedBrowses } from '../workspace/agentComposer/newChatMachineCache'
 import { machineFolderBrowseOf, remoteListingOf } from '../workspace/agentComposer/newChatMachines'
 import { RemoteProjectPicker } from '../workspace/agentComposer/RemoteProjectPicker'
@@ -23,6 +23,21 @@ import {
 } from '../workspace/agentComposer/remoteProjects'
 
 const words = copy.projects
+
+/** One of a project's repositories on the page that makes it. */
+export type RepositoryRow = {
+  /** Its own name on the page, which stays while its folder changes. */
+  key: number
+  /** Its folder; null until there is one. While another is on its way, the one that it takes the place of. */
+  path: string | null
+  /** A folder that is being cloned or made for it. */
+  coming: { id: number; name: string; how: 'clone' | 'make' } | null
+  /** The person did not pick its folder: the page put forward the one that was worked in last. */
+  suggested?: true
+}
+
+/** How a clone or a new folder ended. */
+export type FolderAnswer = { ok: true; path: string } | { ok: false; reason?: string; message: string }
 
 /** What a machine says that it holds, asked each time that the page comes to it. Its last answer shows until then. */
 export function useMachineBrowse(target: EnvironmentTarget): EnvironmentBrowse | null {
@@ -60,47 +75,46 @@ export function lastUsedFolder(browse: EnvironmentBrowse | null): string | null 
 export function ProjectRepository({
   target,
   browse,
-  folders,
+  rows,
   fixedMachine,
   hasChat,
   onMachine,
-  onFolders,
+  onRows,
+  onComing,
+  nextKey,
 }: {
   target: EnvironmentTarget
   browse: EnvironmentBrowse | null
-  folders: readonly string[]
+  /** Its repositories; at least one row, which may have no folder yet. */
+  rows: readonly RepositoryRow[]
   /** The project is made already, so it stays on its machine. */
   fixedMachine: boolean
   /** Its chat has started, in the folder that was first then. */
   hasChat: boolean
   onMachine: (target: EnvironmentTarget) => void
-  onFolders: (folders: readonly string[]) => void
+  onRows: (change: (rows: readonly RepositoryRow[]) => readonly RepositoryRow[]) => void
+  /** A clone or a new folder was started for a row. */
+  onComing: (key: number, what: { name: string; how: 'clone' | 'make' }, answer: Promise<FolderAnswer>) => void
+  /** A name for a new row, that no other row had. */
+  nextKey: () => number
 }): JSX.Element {
   const machines = useListedMachines()
   const offered = useMemo(() => orderEnvironmentsForPicking([...machines]), [machines])
   const { route } = target
-  // One more picker, with nothing in it yet. Another machine starts without it.
-  const [addingOn, setAddingOn] = useState<string | null>(null)
-  const adding = addingOn === route && folders.length > 0
-  const latest = useRef(folders)
-  latest.current = folders
-  /** Put a folder in the place of `before`, or at the end. One that is there already is not listed twice. */
-  const put = (before: string | null, path: string): void => {
-    if (before === null) setAddingOn(null)
-    const now = latest.current
-    const at = before === null ? -1 : now.indexOf(before)
-    onFolders([...new Set(at < 0 ? [...now, path] : now.with(at, path))])
-  }
-  const rows: readonly (string | null)[] = folders.length === 0 || adding ? [...folders, null] : folders
-  // Each picker keeps its own name while its folder changes. When one goes, the
-  // next must not take its place, or a clone it still waits for would land there.
-  const [removed, setRemoved] = useState<readonly number[]>([])
-  const pickers: number[] = []
-  for (let id = 0; pickers.length < rows.length; id++) if (!removed.includes(id)) pickers.push(id)
-  const remove = (folder: string | null, index: number): void => {
-    setRemoved((ids) => [...ids, pickers[index]!])
-    if (folder) onFolders(folders.filter((each) => each !== folder))
-    else setAddingOn(null)
+  // The row that was just asked for, whose menu opens with it.
+  const [added, setAdded] = useState<number | null>(null)
+  const folders = rows.flatMap((row) => row.path ?? [])
+  /** Put a folder in a row. One that is there already is not listed twice. */
+  const put = (key: number, path: string): void =>
+    onRows((all) =>
+      all
+        .filter((row) => row.key === key || row.coming || row.path !== path)
+        .map((row) => (row.key === key ? { key, path, coming: null } : row)),
+    )
+  const add = (): void => {
+    const key = nextKey()
+    setAdded(key)
+    onRows((all) => [...all, { key, path: null, coming: null }])
   }
   return (
     <div className="flex flex-col items-start gap-3 text-body text-[color:var(--text-default)]">
@@ -120,27 +134,35 @@ export function ProjectRepository({
         />
       )}
       <div className="flex w-full min-w-0 flex-col items-start gap-1.5" data-project-repositories="">
-        {rows.map((folder, index) => (
-          <div key={`${route} ${pickers[index]}`} className="flex w-full min-w-0 items-center gap-1">
+        {rows.map(({ key, path, coming }) => (
+          <div key={`${route} ${key}`} className="flex w-full min-w-0 items-center gap-1">
             <FolderPicker
               target={target}
               browse={browse}
-              folder={folder}
-              startsOpen={adding && folder === null}
-              onFolder={(path) => put(folder, path)}
+              folder={path}
+              coming={coming}
+              startsOpen={key === added}
+              onFolder={(folder) => put(key, folder)}
+              onComing={(what, answer) => onComing(key, what, answer)}
             />
             {rows.length > 1 ? (
               <CloseIconButton
                 size="xs"
-                aria-label={folder ? words.removeRepository(folderNameAmong(folders, folder)) : words.cancel}
-                onClick={() => remove(folder, index)}
+                aria-label={
+                  coming
+                    ? words.removeRepository(coming.name)
+                    : path
+                      ? words.removeRepository(folderNameAmong(folders, path))
+                      : words.cancel
+                }
+                onClick={() => onRows((all) => all.filter((row) => row.key !== key))}
               />
             ) : null}
           </div>
         ))}
       </div>
-      {folders.length > 0 && !adding && folders.length < STUDIO_PROJECT_REPOSITORIES_MAX ? (
-        <GhostButton size="inline" tone="subtle" align="start" onClick={() => setAddingOn(route)}>
+      {rows.every((row) => row.path || row.coming) && rows.length < STUDIO_PROJECT_REPOSITORIES_MAX ? (
+        <GhostButton size="inline" tone="subtle" align="start" onClick={add}>
           {words.addRepository}
         </GhostButton>
       ) : null}
@@ -153,28 +175,49 @@ function FolderPicker({
   target,
   browse,
   folder,
+  coming,
   startsOpen,
   onFolder,
+  onComing,
 }: {
   target: EnvironmentTarget
   browse: EnvironmentBrowse | null
   folder: string | null
+  coming: RepositoryRow['coming']
   startsOpen: boolean
   onFolder: (folder: string) => void
+  onComing: (what: { name: string; how: 'clone' | 'make' }, answer: Promise<FolderAnswer>) => void
 }): JSX.Element {
-  // A clone can finish long after its menu closed, and lands in the page as it is then.
-  const picked = useRef(onFolder)
-  picked.current = onFolder
+  const started = useRef(onComing)
+  started.current = onComing
   const { route, name } = target
-  const sources = useMemo(() => machineProjectSources({ route, name }, (path) => picked.current(path)), [route, name])
+  const sources = useMemo((): MachineProjectSources => {
+    // The page takes the folder from the answer, which it waits for from the start.
+    const machine = machineProjectSources({ route, name }, () => undefined)
+    return {
+      ...machine,
+      clone: (request) => {
+        const answer = machine.clone(request)
+        started.current({ name: request.folderName, how: 'clone' }, answer)
+        return answer
+      },
+      createProject: (request) => {
+        const answer = machine.createProject(request)
+        started.current({ name: request.name, how: 'make' }, answer)
+        return answer
+      },
+    }
+  }, [route, name])
   const listing = browse && remoteListingOf(browse, name)
   const walk = machineFolderBrowseOf(browse ?? undefined, (path) => listEnvironmentFolders(target, path))
   const known = folder && listing ? remoteProjectOfFolder(listing.projects, folder) : null
-  const shown: RemoteProject | null = known?.workspaceId
-    ? known
-    : folder
-      ? { ...REMOTE_TYPED_FOLDER, folderPath: folder }
-      : null
+  const shown: RemoteProject | null = coming
+    ? { ...REMOTE_TYPED_FOLDER, key: 'coming', name: words.coming[coming.how].row(coming.name) }
+    : known?.workspaceId
+      ? known
+      : folder
+        ? { ...REMOTE_TYPED_FOLDER, folderPath: folder }
+        : null
   return (
     <RemoteProjectPicker
       target={{
