@@ -11,13 +11,22 @@ import { ProjectAroundProvider, type WindowProject } from '../../projects/projec
 vi.mock('./subagentFamily', () => ({ NO_FAMILY: {}, SubagentFamilyScope: () => null }))
 vi.mock('./LaneChatView', () => ({ LaneChatView: () => <p>lane</p> }))
 vi.mock('./workflowBoard', () => ({ WorkflowBoardView: () => <p>board</p> }))
+vi.mock('../../../studio/environmentStudio', async (original) => ({
+  ...(await original<object>()),
+  chatSourcesAvailable: () => true,
+}))
+vi.mock('../../workspace/otherMachines/environmentChatsNow', async (original) => ({
+  ...(await original<object>()),
+  environmentChatSourceViews: () => [
+    { route: 'there', environmentId: 'env-there', machineName: 'mac-mini', entry: { browse: null, conversations: [] } },
+  ],
+}))
 
 const { SubagentChatHost, SubagentViewHeader } = await import('./SubagentChatHost')
 const { openSubagentView, readCoveringSubagentViews, readSubagentViews, resetSubagentViews, useOpenSubagent } =
   await import('./subagentViewStack')
 const { ChatLinkText } = await import('./ChatLinkText')
 const { ArtifactOwnerContext } = await import('./artifacts/openArtifact')
-const { useWorkspaceStore } = await import('../../../store/workspaceStore')
 
 let width = 1200
 let root: Root
@@ -107,20 +116,30 @@ test('a workflow’s board takes a chat’s whole tab, and a project’s chat ke
   expect(place.querySelector('[data-subagent-beside]')?.textContent).toBe('board')
 })
 
-test('a link to a subagent of the chat it stands in opens it beside the chat, by its own name', () => {
-  const before = useWorkspaceStore.getState().workspaces
-  const agents = { main: { name: 'Main' }, a: { name: 'Fix the tax', subagentOf: { agentId: 'main' } } }
-  useWorkspaceStore.setState({ workspaces: [{ id: 'w', name: 'A long first message', agents }] as never })
+test('a link to a subagent of the chat it stands in, on another machine, opens it beside the chat', () => {
   draw(
     null,
     <ArtifactOwnerContext.Provider
-      value={{ workspaceId: 'w', rootAgentId: 'main', chat: { chatId: 'w', environment: null } }}
+      value={{
+        workspaceId: 'w',
+        rootAgentId: 'main',
+        chat: { chatId: 'w', environment: { route: 'there', name: 'mac-mini' } },
+      }}
     >
-      <ChatLinkText link={{ kind: 'chat', environmentId: null, chatId: 'w', agentId: 'a' }} />
+      <ChatLinkText
+        link={{
+          kind: 'chat',
+          environmentId: 'env-there',
+          chatId: 'w',
+          agentId: 'a',
+          under: ['main'],
+        }}
+      >
+        Fix the tax
+      </ChatLinkText>
     </ArtifactOwnerContext.Provider>,
   )
   press('Fix the tax')
   expect(stack()).toEqual(['a'])
   expect(mainShown()).toBe(true)
-  act(() => useWorkspaceStore.setState({ workspaces: before }))
 })
