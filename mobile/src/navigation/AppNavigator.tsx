@@ -631,15 +631,17 @@ export function AppNavigator() {
               editing={editing}
               folder={folder && deviceId ? { deviceId, path: folder } : undefined}
               onBack={() => navigation.goBack()}
-              onChooseFolder={(place) =>
+              onChooseFolder={(place) => {
+                // The last walk is over, so that one to the same folder is told from it.
+                navigation.setParams({ folder: undefined });
                 navigation.navigate("ChooseFolder", {
                   deviceId: place.deviceId,
                   desktopName: place.machineName,
                   path: "~",
                   purpose: "work",
                   ...(projectId ? { projectId } : {}),
-                })
-              }
+                });
+              }}
               onDone={(project) =>
                 // A new one opens in the maker's place, so Back from it is Back to the list.
                 projectId
