@@ -411,6 +411,57 @@ is in the visual's full view and the picture viewer: a tap on a part opens the
 quote's sheet (`mobile/docs/conversations.md`). The phone has no larger view of
 a diagram, so a diagram is commented on from a window.
 
+### Artifacts
+
+An artifact is something an agent made for the person to look at and come back
+to: a page, a document, a diagram or a picture, under a name, with versions.
+The agent saves one with BuildDog's own tool, `artifact.save`, under an id that
+it picks. Saving again under that id makes the next version, whole or as a list
+of edits. `artifact.list` and `artifact.read` let it find its way back. Each
+runtime that gets BuildDog's tools has them, and they reach the calling agent's
+own chat and no other.
+
+The server that runs the chat keeps them (`src/server/artifacts/`), up to
+`MAX_CHAT_ARTIFACTS` for each agent and `MAX_ARTIFACT_VERSIONS` for each
+artifact, and deletes them with their chat. When a chat's older versions weigh
+more than `MAX_OLDER_BYTES` together, the oldest go first; the newest version of
+each artifact stays. A fork gets what its chat had saved by the point that it
+was forked at, and a chat that moves to another machine takes its artifacts
+along, the newest versions first when there is too much. In both, links to the
+chat's own artifacts are rewritten to name the new chat
+(`artifact-links.ts`). Every client reads them over that chat's
+own connection (`artifacts.list`, `artifacts.read`), so a chat on a paired
+machine, in a browser tab or on the phone shows the same.
+
+In the chat a save is a card with the name, the version and a preview. An older
+save keeps its line and loses its preview once a newer version is there. The
+agent's card beside the chat lists what the agent in view has saved. A link that
+the agent writes (`builddog://artifact/…`, which `artifact.save` answers with)
+has the artifact's glyph and its current name, and opens it. The link names the
+chat, the agent, and the agents over a sub-agent (`?under=`), so it can be
+followed from another chat.
+
+An open artifact always has the chat that owns it beside it (owner ruling
+2026-12-29), wherever it was opened from, so nobody has to look for who made
+it. That is the live chat, message box included. A chat is drawn once in a
+window, so its own place stands empty behind the dialog until the artifact is
+closed. What the view holds that the draft on disk does not (pictures, the
+queue) goes along each way (`handOver`). The dialog closes when the window goes
+elsewhere: to another chat or page, a fork, or a tab that comes forward in the
+chat. The keyboard then goes back to the chat's message box if nothing else
+has it. In a window too narrow for both, one shows at a time and the header
+names the other. After and Before switch between a version and the one before
+it. The version picker goes to any that is kept.
+
+Comment works as it does on a visual, above, and the comments go to the owning
+chat. The quote names the artifact and its version, such as "Checkout, version
+2", so the agent knows what to change. The artifact stays open when they are
+sent, and the next version shows as soon as the agent saves it.
+
+A page and a diagram are drawn in the same sealed frames as a visual, and a
+document as Markdown is drawn in a reply. An embedded chat is read-only and has
+no artifacts: a save there is an ordinary step.
+
 ## Installed CLI providers
 
 Claude and Codex use their native headless interfaces. ACP providers share an

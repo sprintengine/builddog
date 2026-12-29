@@ -6,6 +6,7 @@
 // chats work in the same files, which the toast that announces the fork says.
 
 import { formatChatAddress } from '../../../../../../packages/studio-protocol/src/environment'
+import { closeArtifact } from './artifacts/openArtifact'
 import { holdForkedAttachments } from './forkedAttachments'
 import { useState } from 'react'
 import { newAgentIdSuffix } from '../../../../../shared/agent-ids'
@@ -198,6 +199,8 @@ export async function forkChat(input: {
   const lost = copy.panels.agentChat.forkFromHere.forkedButCouldntFindIt
   if (!forked.name || (environment.id !== null && forked.address.environmentId !== environment.id))
     throw new Error(lost)
+  // The fork opens in the chat's own place, which an open artifact covers.
+  closeArtifact()
   if (input.open) {
     await input.open({ key, address: forked.address, name: forked.name, target })
     return

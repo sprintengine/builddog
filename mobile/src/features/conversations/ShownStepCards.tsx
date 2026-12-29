@@ -8,9 +8,11 @@ import { FileTypeGlyph, LibraryGlyph, WorkflowGlyph, iconSize } from "../../comp
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, radius, raisedCard, raisedControl, space, typography, type Theme } from "../../theme/tokens";
-import { secretAskCall, workflowBoard, type RowTool } from "../../../../packages/conversation-timeline/src/public";
+import { savedArtifactOf, secretAskCall, workflowBoard, type RowTool } from "../../../../packages/conversation-timeline/src/public";
 import type { ConversationWorkflow } from "../../../../packages/conversation-protocol/src/public";
 import { attachedFileType } from "./attachedFiles";
+import { ArtifactCard, type OpenArtifact } from "./ArtifactCard";
+import type { ChatArtifacts } from "./chatArtifacts";
 import { SecretAskCard, type ChatSecretAsks } from "./SecretAskCard";
 import {
   fileViewExcerpt,
@@ -20,6 +22,7 @@ import {
   pluginOffer,
   shownCard,
   type FileViewFile,
+  type ShownCards,
 } from "./shownSteps";
 import { showAllLabel } from "./toolOutput";
 import { ShowAllToggle } from "./ToolOutputPanel";
@@ -27,13 +30,14 @@ import { copy } from "../../../../src/shared/copy";
 
 // What an agent showed the person, drawn as a card of its own rather than a
 // step of its work, as the desktop draws it: the files it showed with
-// Studio's `file.view`, and a plugin it offered with `plugin.offer`. A card
-// the phone cannot draw (an answer that names nothing) leaves the call its
-// ordinary step (`ToolStepRow`).
+// Studio's `file.view`, a plugin it offered with `plugin.offer`, and what it
+// made and named with `artifact.save` (`ArtifactCard.tsx`). A card the phone
+// cannot draw (an answer that names nothing) leaves the call its ordinary step
+// (`ToolStepRow`).
 //
-// Both are read only here. A shown file is the live file on the machine the
-// chat runs on; the phone reads it (`fileViews.read`, which needs only
-// `conversation:read`) and says that editing it is the desktop's. A plugin
+// Files and plugins are read only here. A shown file is the live file on the
+// machine the chat runs on; the phone reads it (`fileViews.read`, which needs
+// only `conversation:read`) and says that editing it is the desktop's. A plugin
 // installs on the desktop alone: `skillPlugins.install` is an owner's method,
 // which no paired device holds, so the card says where it is installed rather
 // than offering a button that would be refused.
@@ -68,6 +72,10 @@ type ShownCardSource = {
   fileViews?: ChatFileViews | null;
   /** What the chat's agent asks the person for; null where the desktop does not keep it. */
   secretAsks?: ChatSecretAsks | null;
+  /** What the chat's agent made and named; null where the desktop does not send it. */
+  artifacts?: ChatArtifacts | null;
+  /** Opens one of those full screen. */
+  onOpenArtifact?: OpenArtifact;
   /** The paired desktop's name, which the cards say editing and installing are on. */
   desktopName?: string | null;
   /** The chat the card is in: a shown file is kept by chat and path. */
@@ -78,28 +86,36 @@ type ShownCardSource = {
   onOpenWorkflow?: (taskId: string) => void;
 };
 
+const cardsOf = (source: ShownCardSource): ShownCards => ({
+  fileViews: !!source.fileViews,
+  secretAsks: !!source.secretAsks,
+  artifacts: !!source.artifacts && !!source.onOpenArtifact,
+});
+
 /** Whether a step is drawn as a card here, rather than its ordinary step. */
 export function drawsAsCard(tool: RowTool, source: ShownCardSource): boolean {
-  const card = shownCard(tool, { fileViews: !!source.fileViews, secretAsks: !!source.secretAsks });
+  const card = shownCard(tool, cardsOf(source));
   if (card === "plugin-offer") return pluginOffer(tool) !== null;
   if (card === "file-view") return fileViewFiles(tool).length > 0;
   if (card === "secret-ask") return true;
+  if (card === "artifact") return savedArtifactOf(tool) !== null;
   if (card === "workflow") return Boolean(source.onOpenWorkflow && workflowOfCall(tool, source));
   return false;
 }
 
 /** The card a step is drawn as, or null where it stays its step (`drawsAsCard`). */
 export function ShownStepCard({ tool, source, step }: { tool: RowTool; source: ShownCardSource; /** Its ordinary step. */ step: ReactNode }) {
-  const asked = shownCard(tool, { fileViews: false, secretAsks: !!source.secretAsks }) === "secret-ask" ? secretAskCall(tool) : null;
-  return asked !== null && source.secretAsks ? (
-    <SecretAskCard name={asked} running={tool.status === "running"} asks={source.secretAsks} fallback={step} />
-  ) : (
-    <SettledCard tool={tool} source={source} />
-  );
+  const card = shownCard(tool, cardsOf(source));
+  const asked = card === "secret-ask" ? secretAskCall(tool) : null;
+  if (asked !== null && source.secretAsks)
+    return <SecretAskCard name={asked} running={tool.status === "running"} asks={source.secretAsks} fallback={step} />;
+  if (card === "artifact" && source.artifacts && source.onOpenArtifact)
+    return <ArtifactCard artifacts={source.artifacts} fallback={step} onOpen={source.onOpenArtifact} tool={tool} />;
+  return <SettledCard tool={tool} source={source} />;
 }
 
 const SettledCard = memo(function SettledCard({ tool, source }: { tool: RowTool; source: ShownCardSource }) {
-  const card = shownCard(tool, { fileViews: !!source.fileViews, secretAsks: !!source.secretAsks });
+  const card = shownCard(tool, cardsOf(source));
   if (card === "plugin-offer") {
     const offer = pluginOffer(tool);
     return offer ? <PluginOfferCard offer={offer} desktopName={source.desktopName ?? null} /> : null;

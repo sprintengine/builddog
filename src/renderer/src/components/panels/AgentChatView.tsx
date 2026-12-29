@@ -268,8 +268,13 @@ import { ChatQuoteActionsProvider } from './agentChat/chatQuotes'
 import { VisualCommentsProvider } from './agentChat/visualCommentStore'
 import {
   ArtifactOwnerContext,
+  handOver,
+  heldByArtifact,
   InArtifactContext,
+  lendResident,
   lendToArtifacts,
+  NoChatBeside,
+  takeHandedOver,
   useHeldByArtifact,
 } from './agentChat/artifacts/openArtifact'
 import {
@@ -564,6 +569,9 @@ export default function AgentChatView({ workspaceId, agentId, chat }: Props & { 
   const inArtifact = useContext(InArtifactContext)
   const held = useHeldByArtifact(chat, agentId)
   const owner = useMemo(() => ({ workspaceId, rootAgentId: agentId, chat }), [workspaceId, agentId, chat])
+  const resident = useResidentChat()
+  const lent = held && !inArtifact ? resident : null
+  useEffect(() => (lent ? lendResident(lent) : undefined), [lent])
   // An open artifact of this chat draws the chat beside itself, and a chat is drawn once (openArtifact.ts).
   if (held && !inArtifact) return <ChatShell>{null}</ChatShell>
   return (
@@ -618,6 +626,7 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
   if (!binding)
     return (
       <ChatShell>
+        <NoChatBeside />
         <InlineNotice noAction="nothing-helps" tone="error" className="mx-3 my-2">
           {appCopy.panels.agentChatView.thisAgentHasNoConversation}
         </InlineNotice>
@@ -1086,6 +1095,14 @@ function ConversationChatBodyAt({
   // it is read first.
   useEffect(() => {
     const left = takeQueued()
+    // Between its own place and beside an open artifact, the chat was never closed: it goes on as it was.
+    const handed = address ? takeHandedOver(address, agentId) : null
+    if (handed) {
+      setAttachments((current) => [...handed.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
+      setQueuedTurns((current) => [...handed.queuedTurns, ...current])
+      setQueueHeld(handed.queueHeld)
+      return
+    }
     if (!left.length) return
     const picturesNotKept = left.reduce((count, turn) => count + turn.picturesNotKept, 0)
     if (left.length > 1) {
@@ -1114,7 +1131,15 @@ function ConversationChatBodyAt({
       title: appCopy.panels.agentChatView.yourQueuedMessageWasNot,
       description: appCopy.panels.agentChatView.itSBackInThe(picturesNotKept),
     })
-  }, [takeQueued, setDraft, setDraftMetadata])
+  }, [address, agentId, takeQueued, setDraft, setDraftMetadata])
+  const inArtifact = useContext(InArtifactContext)
+  const owner = useContext(ArtifactOwnerContext)
+  const handingOverRef = useRef<() => void>(() => undefined)
+  handingOverRef.current = () => {
+    if (address && (inArtifact || (owner && heldByArtifact(owner.chat, owner.rootAgentId))))
+      handOver(address, agentId, { attachments, queuedTurns, queueHeld })
+  }
+  useEffect(() => () => handingOverRef.current(), [])
   // The queue lives in this view, and is kept in the draft store beside it,
   // so that a message waiting for a machine that is away is not lost with
   // the view (`QueuedComposerTurn`).

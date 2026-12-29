@@ -130,6 +130,8 @@ test("a chat's link standing bare is a link to that chat, whose words are its ad
   assert.deepEqual(linked(`See ${href}, then go on.`), [href]);
   const [, open, words, close] = md.parseInline(`See ${href}`, {})[0].children;
   assert.deepEqual([open.type, words.content, close.type], ["link_open", href, "link_close"]);
+  const artifact = "builddog://artifact/0f3c-env/_V1St--GXR8_/agent-1/checkout";
+  assert.deepEqual(linked(`Look at ${artifact}, then ${artifact}?under=main,builder.`), [artifact, `${artifact}?under=main,builder`]);
   assert.deepEqual(linked("builddog://model/codex/x and builddog://auth/callback"), []);
 });
 

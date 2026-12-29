@@ -26,6 +26,8 @@ import type { Workspace, WorkspaceWorktree } from '../../shared/workspace'
 import type { WorkspaceFieldsPatch } from '../../shared/workspace-sync'
 import { slugifyWorktreeName, worktreeContainerPath, workspaceProjectRootOf } from '../../shared/worktree-paths'
 import type { StudioDatabase } from '../db/database'
+import { withArtifactsOf } from '../artifacts/artifact-links'
+import type { MovedArtifact } from '../artifacts/artifacts'
 import { machinePolicy } from '../policy/machine-policy'
 import { canPackWork, ChatTransferError, packWork, unpackWork, type LeftWorktree } from './transfer-git'
 import { packFiles, placeFiles } from './transfer-files'
@@ -79,6 +81,11 @@ export type ChatTransferDeps = {
   }
   /** The pictures that a chat's messages carried, by their references. */
   readPictures(events: readonly ConversationEvent[]): Promise<Record<string, { mediaType: string; dataBase64: string }>>
+  /** This machine's id, as links to its chats' artifacts name it. */
+  environmentId(): string
+  /** What the chat's agent saved under a name, to go with it, and the way to keep what came. */
+  packArtifacts(chat: Chat): Promise<MovedArtifact[]>
+  keepArtifacts(chat: Chat, moved: readonly MovedArtifact[]): Promise<void>
   /** Whether a message is held for the chat, to go in when its turn ends. */
   messageWaiting(workspaceId: string): boolean
   /** Whether the person has a message that goes to the chat later, at a time or when a usage limit resets. */
@@ -278,6 +285,7 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
           ...(cameBy ? { cameBy } : {}),
           events: left.events,
           attachments: await deps.readPictures(left.events),
+          artifacts: await deps.packArtifacts(chat),
           ...files,
         },
         attached,
@@ -402,11 +410,20 @@ export function createChatTransferDomain(deps: ChatTransferDeps): ChatTransferDo
         uploadsRoot: join(deps.dataDir(), TAILNET_UPLOADS_DIRNAME),
       })
       discardFiles = placed.discard
+      const here = { workspaceId, agentId }
+      await deps.keepArtifacts(here, manifest.artifacts ?? [])
+      const [first] = placed.events
       const written = await runtime.receiveTranscript({
         key: { workspaceRoot: folderPath, workspaceId, agentId },
         providerId: chat.providerId,
         modelId: chat.modelId,
-        events: placed.events,
+        events: first
+          ? withArtifactsOf(
+              placed.events,
+              { environmentId: from.environmentId, workspaceId: first.workspaceId, agentId: first.agentId },
+              { environmentId: deps.environmentId(), ...here },
+            )
+          : [],
         attachments: manifest.attachments,
         fromMachine: from.name,
       })

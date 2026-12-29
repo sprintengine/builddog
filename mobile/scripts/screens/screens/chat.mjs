@@ -110,6 +110,74 @@ export default [
       await phone.tapMiddle()
     },
   }),
+  listed('chat-artifacts', 'ws-artifacts', 'Open Checkout, version 3', { run: (phone) => phone.scrollTo('top') }),
+  listed('chat-artifacts-end', 'ws-artifacts', 'Open Launch plan, version 1'),
+  listed('chat-artifacts-list', 'ws-artifacts', 'How an order is placed, Version 1', {
+    run: async (phone) => {
+      await phone.tap('Redesign the checkout, chat details')
+      await phone.tap(/^Artifacts, 4/)
+    },
+  }),
+  // Opened from its card, from the chat that saved it.
+  listed('artifact', 'ws-artifacts', 'Version 3, pick another', {
+    covers: ['Artifact'],
+    run: async (phone) => {
+      await phone.scrollTo('top')
+      await phone.tap('Open Checkout, version 3')
+    },
+  }),
+  listed('artifact-versions', 'ws-artifacts', 'Delivery before payment', {
+    run: async (phone) => {
+      await phone.scrollTo('top')
+      await phone.tap('Open Checkout, version 3')
+      await phone.tap('Version 3, pick another')
+    },
+  }),
+  listed('artifact-commenting', 'ws-artifacts', /Your comment goes to Redesign the checkout/, {
+    run: async (phone) => {
+      await phone.scrollTo('top')
+      await phone.tap('Open Checkout, version 3')
+      await phone.tap('Comment')
+    },
+  }),
+  listed('artifact-before', 'ws-artifacts', 'Version 3, pick another', {
+    run: async (phone) => {
+      await phone.scrollTo('top')
+      await phone.tap('Open Checkout, version 3')
+      await phone.tap('Before')
+    },
+  }),
+  // Opened from the chat's page.
+  listed('artifact-document', 'ws-artifacts', /If failed payments/, {
+    run: async (phone) => {
+      await phone.tap('Redesign the checkout, chat details')
+      await phone.tap(/^Artifacts, 4/)
+      await phone.tap('Launch plan, Version 1')
+    },
+  }),
+  listed('artifact-document-comment', 'ws-artifacts', 'Comment on quote 1', {
+    run: async (phone) => {
+      await phone.tap('Redesign the checkout, chat details')
+      await phone.tap(/^Artifacts, 4/)
+      await phone.tap('Launch plan, Version 1')
+      await phone.tap('Comment')
+      await phone.tapMiddle()
+    },
+  }),
+  listed('artifact-diagram', 'ws-artifacts', 'Open its chat, Redesign the checkout', {
+    run: (phone) => phone.tap('Open How an order is placed, version 1'),
+  }),
+  listed('artifact-picture', 'ws-artifacts', 'Open its chat, Redesign the checkout', {
+    run: (phone) => phone.tap('Open The basket, as it is today, version 1'),
+  }),
+  // A comment made on it from another chat is written in the chat that owns it.
+  listed('artifact-comment', 'ws-artifact-link', 'Comment on quote 1', {
+    run: async (phone) => {
+      await phone.tap('the checkout')
+      await phone.tap('Comment')
+      await phone.tapMiddle()
+    },
+  }),
   {
     name: 'chat-picture-comment',
     group,

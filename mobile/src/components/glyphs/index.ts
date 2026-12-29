@@ -63,3 +63,6 @@ export { AlertGlyph, BoltIcon, ChevronIcon, CloseIcon, CollapseIcon, ExpandIcon,
 // A skill's mark: the glyph its name picks, on the Skills pink, by the
 // desktop's own code, so a skill looks the same on both screens.
 export { SkillGlyphDrawing, SkillMark } from './SkillMark'
+
+// What an agent made and named, by what it is, with the desktop's drawings.
+export { ArtifactGlyph } from './ArtifactGlyph'

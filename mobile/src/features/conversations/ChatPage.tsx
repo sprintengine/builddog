@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import {
   AgentsGlyph,
+  ArtifactGlyph,
   BrowserGlyph,
   ChevronIcon,
   CliLogo,
@@ -18,6 +19,8 @@ import { iconSize, radius, raisedCard, raisedControl, space, typography, type Th
 import { urlHost, type ChatActivity, type ChatActivityKind } from "./chatActivity";
 import { ConversationPicture, type ChatImages, type SentImages } from "./ConversationImage";
 import { SentPhotoSquares } from "./SentPhotoSquares";
+import type { OpenArtifact } from "./ArtifactCard";
+import type { StudioArtifact } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
 // The chat's own page: what the title pill at the top of a chat opens, in
@@ -27,9 +30,10 @@ import { copy } from "../../../../src/shared/copy";
 // actions the header's More menu used to hold.
 //
 // Changes and Agents open the screens the phone already has. The Library, and
-// what the agent did in the browser, are views of this page.
+// what the agent did in the browser, are views of this page, and so is the list
+// of what it made and named (`artifact.save`), each of which opens full screen.
 
-type View_ = "page" | "library" | "browser" | "usage";
+type View_ = "page" | "library" | "artifacts" | "browser" | "usage";
 
 /**
  * A fact of the chat that is a control of its own, as the desktop's panel
@@ -78,7 +82,12 @@ export function ChatPage({
   sent,
   images,
   panels = [],
+  artifacts = [],
+  onOpenArtifact,
 }: {
+  /** What the chat's agent made and named, the newest change first. */
+  artifacts?: readonly StudioArtifact[];
+  onOpenArtifact?: OpenArtifact;
   /** The surface panels of the desktop's extensions, each opening as a screen of its own. */
   panels?: { key: string; title: string; onPress: () => void }[];
   /** How many subagents the chat has, and how many work: the CLI's and Studio's alike. */
@@ -123,6 +132,7 @@ export function ChatPage({
     show("page");
     onClose();
   };
+  const listed = artifacts.length > 0 && onOpenArtifact !== undefined;
   const back = view === "page" ? close : () => show("page");
   // Changes and Agents are screens of their own: the page closes first, so
   // back from them lands in the chat.
@@ -220,7 +230,7 @@ export function ChatPage({
                 </Group>
               ) : null}
               <Group>
-                {activity.order.length ? (
+                {activity.order.length || listed ? (
                   activity.order.map((kind, index) => {
                     const { label, meta, live, onPress } = row(kind);
                     const Glyph = GLYPH[kind];
@@ -240,6 +250,16 @@ export function ChatPage({
                 ) : (
                   <Text style={styles.quiet}>{copy.phone.conversations.chatPage.whatTheAgentTouchesShows}</Text>
                 )}
+                {listed ? (
+                  <GroupRow
+                    first={!activity.order.length}
+                    inset
+                    glyph={<ArtifactGlyph format={artifacts[0].format} size={iconSize.md} />}
+                    label={words.artifacts}
+                    meta={String(artifacts.length)}
+                    onPress={() => show("artifacts")}
+                  />
+                ) : null}
               </Group>
 
               {rows.length ? (
@@ -325,6 +345,22 @@ export function ChatPage({
                 </>
               ) : null}
             </>
+          ) : view === "artifacts" ? (
+            <View style={styles.listed}>
+            <Group>
+              {artifacts.map((artifact, index) => (
+                <GroupRow
+                  key={artifact.id}
+                  first={index === 0}
+                  inset
+                  glyph={<ArtifactGlyph format={artifact.format} size={iconSize.md} />}
+                  label={artifact.title}
+                  meta={copy.panels.agentChat.artifacts.version(artifact.versions[0]?.version ?? 1)}
+                  onPress={leaveFor(() => onOpenArtifact?.({ artifactId: artifact.id, title: artifact.title, format: artifact.format }))}
+                />
+              ))}
+            </Group>
+            </View>
           ) : view === "usage" ? (
             <>
               {usage.map((plan) => (
@@ -477,6 +513,7 @@ const createStyles = (theme: Theme) => {
     factLabel: { ...typography.micro, color: colors.textSubtle },
     factValue: { ...typography.meta, color: colors.textDefault },
     section: { ...typography.heading, color: colors.textMuted, marginTop: space.lg, marginBottom: space.sm },
+    listed: { marginTop: space.lg },
     picture: { marginBottom: space.lg },
     caption: { ...typography.meta, color: colors.textMuted, marginTop: space["2xs"] },
   });

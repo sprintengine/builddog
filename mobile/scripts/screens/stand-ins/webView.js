@@ -36,6 +36,9 @@ export function WebView({ ref, source, style, accessibilityLabel, injectedJavaSc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A browser paints a ground behind a frame whose page has another colour
+  // scheme than the element that holds it, which a phone's transparent one has not.
+  const scheme = /color-scheme: (dark|light)/u.exec(source?.html ?? "")?.[1];
   return createElement(
     View,
     { style: [{ flex: 1, overflow: "hidden" }, style] },
@@ -43,7 +46,7 @@ export function WebView({ ref, source, style, accessibilityLabel, injectedJavaSc
       ref: frame,
       title: accessibilityLabel ?? "",
       src: source?.uri,
-      style: { border: 0, width: "100%", height: "100%", background: "transparent" },
+      style: { border: 0, width: "100%", height: "100%", background: "transparent", ...(scheme ? { colorScheme: scheme } : {}) },
     }),
   );
 }

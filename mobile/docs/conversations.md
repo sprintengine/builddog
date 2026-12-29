@@ -616,6 +616,56 @@ the frame's `srcdoc`, opens no window and stores nothing. What the page sends
 the app (a height, a link, a part tapped, "nothing to draw") is read as untrusted: its shape
 is checked, the height capped, and a link offered at most once a second.
 
+### What an agent made and named
+
+An agent saves a page, a document, a diagram or a picture under a name with
+`artifact.save`, and again as a new version when it changes it. The phone shows
+one in three places, all read from the server of the chat that owns it
+(`artifacts.list` and `artifacts.read`, `mobile/src/api/artifacts.ts`), so a chat
+on any of a desktop's machines or in a chat container has what the desktop's own
+chats have:
+
+- **In the chat, a card** in place of the step that saved it
+  (`ArtifactCard.tsx`): the mark of its kind, its title, "Version N" and the top
+  of it, drawn small and still. An older version keeps its line and drops its
+  drawing once there is a newer one. A tap opens it. A save that failed, one
+  that the desktop no longer keeps, or one from a chat whose server does not
+  advertise `artifacts` is the step it was.
+- **In a reply, a link** (`builddog://artifact/…`, written as Markdown or
+  bare): the mark of its kind and its words, or its title where it has none
+  (`ArtifactLinkText.tsx`). A chat that only a link names is asked once what its
+  artifacts are called. One in a chat container that is not open is not asked,
+  because a link that is only looked at must not start a container, so its
+  mark is the plain one until it is opened. A link to a machine that this phone
+  does not reach says so.
+- **On the chat's page**, the Artifacts row lists all the chat has, the newest
+  version of each.
+
+It opens with the whole screen (`ArtifactScreen.tsx`, the route `Artifact`): its
+title, the version to pick where there are several, After and Before where an
+earlier one is kept, Comment and Close. Opened at the newest version, it goes on
+to the next one as the agent saves it; an older one stays. A page, and a diagram's drawing, run in
+the sealed page that a visual in a reply has, with no more reach than it. A
+document is drawn as a reply is, and a picture in the picture viewer's own
+stage. A version never changes after it is saved, so one that was read is not
+read again while the app runs (the last 24).
+
+The header names the chat that owns it, and a tap goes there: Back, where the
+artifact was opened from that chat, else the chat opens over the screen. A
+sub-agent's chat is in no list, so it is found on the server from the chat at
+the top, down the agents that the link names (`findArtifactOwner`). A tap or a
+comment before it is found waits a few seconds for it.
+
+**Comment** works as it does on a visual: the next tap picks the part under it
+and presses nothing. On a document the part is a heading, a paragraph, a list
+item, a table or a quote (`markdownParts.ts`); on a picture, and on a diagram too
+large for the sealed page, it is the place in percent. The quote is named
+"<title>, version N" and goes to the chat that owns the artifact, also when it
+was opened from another chat: that chat opens with the quote in its message box
+and the quote's sheet up for the words (`chatRequests.ts`, kind `comment`). A
+line at the foot names that chat while a part is being picked. A pairing that
+may only follow chats has no Comment.
+
 ### A message cut to fit
 
 The desktop sends no event larger than one frame: a longer one (a long
@@ -1267,7 +1317,8 @@ The title pill opens the chat's page, the phone's form of the desktop's
 right-hand panel. It heads the chat with its harness's logo, its title, its
 project, its machine, and the harness and model in words ("Claude Code · Opus
 5.5"); a subagent's page has a card up to its parent first. Then what the
-agent touched (Changes, Subagents, Browser, Library), then the facts
+agent touched (Changes, Subagents, Browser, Library) and what it made and
+named (Artifacts, where it has any), then the facts
 that are controls of their own, as the desktop's panel carries them off the
 strip under its composer: Branch (with its worktree, opening the changed
 files), Pull request (opening it), Server (the local servers its agents

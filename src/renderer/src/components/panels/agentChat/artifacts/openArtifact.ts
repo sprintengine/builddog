@@ -1,11 +1,14 @@
-import { createContext, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { ArtifactLink } from '../../../../../../../packages/studio-protocol/src/chat-link'
-import type { ConversationKey } from '../../../../../../shared/conversation-runtime'
+import type { ConversationImageAttachment, ConversationKey } from '../../../../../../shared/conversation-runtime'
 import { copy } from '../../../../../../shared/copy'
 import { showToast } from '../../../../store/toastStore'
 import { environmentChatSourceViews } from '../../../workspace/otherMachines/environmentChatsNow'
 import { chatSourcesAvailable, WINDOW_STUDIO_ROUTE } from '../../../../studio/environmentStudio'
+import type { QueuedTurn } from '../composerQueue'
+import type { ResidentChat } from '../../../residents/residentChat'
+import { chatMemoryKey } from '../chatMemoryKeys'
 import { localConversationTransport, type ConversationTransport } from '../conversationTransport'
 import { paneChatOfView, type PaneChat } from '../paneChat'
 import { putSubagentViews, readSubagentViews, type SubagentView } from '../subagentViewStack'
@@ -83,13 +86,85 @@ export const ArtifactOwnerContext = createContext<ArtifactOwner | null>(null)
 /** True inside the open artifact's dialog, whose chat view is the one that is drawn. */
 export const InArtifactContext = createContext(false)
 
-/** Whether the open artifact's dialog draws this chat, so that its own place does not. */
+/** Hears from the view beside an open artifact whether there is no chat to draw there. */
+export const NoChatBesideContext = createContext<((none: boolean) => void) | null>(null)
+
+/** Drawn by a chat view that finds no chat, so that an artifact beside it does not wait for one. */
+export function NoChatBeside(): null {
+  const tell = useContext(NoChatBesideContext)
+  useEffect(() => {
+    tell?.(true)
+    return () => tell?.(false)
+  }, [tell])
+  return null
+}
+
+const sameChat = (one: PaneChat, other: PaneChat) =>
+  one.chatId === other.chatId && (one.environment?.route ?? null) === (other.environment?.route ?? null)
+
+/** Whether the open artifact's dialog draws this chat, now. */
+export const heldByArtifact = (chat: PaneChat, rootAgentId: string) =>
+  opened !== null && opened.owner.rootAgentId === rootAgentId && sameChat(opened.owner.chat, chat)
+
+/**
+ * Whether the open artifact's dialog draws this chat, so that its own place
+ * does not. The place waits for one draw more after the artifact is closed: a
+ * view reads its draft as it is first drawn, and the one in the dialog saves
+ * the last words typed there only as it goes.
+ */
 export function useHeldByArtifact(chat: PaneChat, rootAgentId: string): boolean {
-  const read = () =>
-    opened !== null &&
-    opened.owner.rootAgentId === rootAgentId &&
-    opened.owner.chat.chatId === chat.chatId &&
-    (opened.owner.chat.environment?.route ?? null) === (chat.environment?.route ?? null)
+  const read = () => heldByArtifact(chat, rootAgentId)
+  const held = useSyncExternalStore(subscribe, read, read)
+  const [waits, setWaits] = useState(held)
+  useEffect(() => setWaits(held), [held])
+  return held || waits
+}
+
+// ── What goes with a chat from its place to the dialog, and back ────────────
+
+/** What a chat view holds that its draft on disk does not. */
+export type HandedOver = {
+  attachments: ConversationImageAttachment[]
+  queuedTurns: QueuedTurn[]
+  queueHeld: boolean
+}
+
+/** The view that takes it is drawn next. One that never comes leaves the chat as any closed view does. */
+const HAND_OVER_MS = 30_000
+const handedOver = new Map<string, HandedOver>()
+
+/** A chat view that goes so that another can take its place says what it holds. */
+export function handOver(chat: string, agentId: string, held: HandedOver): void {
+  const key = chatMemoryKey(chat, agentId)
+  handedOver.set(key, held)
+  setTimeout(() => {
+    if (handedOver.get(key) === held) handedOver.delete(key)
+  }, HAND_OVER_MS)
+}
+
+/** What the view that went held, once; null when none did. */
+export function takeHandedOver(chat: string, agentId: string): HandedOver | null {
+  const key = chatMemoryKey(chat, agentId)
+  const held = handedOver.get(key) ?? null
+  handedOver.delete(key)
+  return held
+}
+
+/** What an agent's page says of its chat, from the chat's own place there to the dialog that draws it. */
+let resident: ResidentChat | null = null
+
+export function lendResident(lent: ResidentChat): () => void {
+  resident = lent
+  say()
+  return () => {
+    if (resident !== lent) return
+    resident = null
+    say()
+  }
+}
+
+export function useLentResident(): ResidentChat | null {
+  const read = () => resident
   return useSyncExternalStore(subscribe, read, read)
 }
 
@@ -113,10 +188,7 @@ export function openArtifactLink(link: ArtifactLink, from: ArtifactOwner | null)
   const path = [...link.under, link.agentId]
   const rootAgentId = path[0]!
   // The chat that the link is in is drawn under its own pane's workspace.
-  const same =
-    from?.rootAgentId === rootAgentId &&
-    from.chat.chatId === chat.chatId &&
-    (from.chat.environment?.route ?? null) === (chat.environment?.route ?? null)
+  const same = from?.rootAgentId === rootAgentId && sameChat(from.chat, chat)
   openArtifact(
     {
       owner: same ? from : { workspaceId: link.chatId, rootAgentId, chat },

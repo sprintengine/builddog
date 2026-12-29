@@ -31,6 +31,9 @@ import { folderName } from "../features/conversations/folderPickLogic";
 import { ConversationsScreen } from "../features/conversations/ConversationsScreen";
 import { ConversationScreen, StartingChatScreen } from "../features/conversations/ConversationScreen";
 import { ConversationLinkScreen } from "../features/conversations/ConversationLinkScreen";
+import { ArtifactScreen } from "../features/conversations/ArtifactScreen";
+import type { ArtifactOwner, ArtifactTarget } from "../features/conversations/chatArtifacts";
+import type { OpenArtifact } from "../features/conversations/ArtifactCard";
 import { ChatLinkScreen } from "../features/conversations/ChatLinkScreen";
 import { routesInPlaceOfTop } from "../features/conversations/conversationListLogic";
 import { askOfChat } from "../features/conversations/chatRequests";
@@ -148,6 +151,25 @@ function openPressedChat(
   else if (item !== undefined) askOfChat(chat, { kind: "item", item });
   const steps = quote === undefined ? null : stepsBackToChat(navigation, chat);
   if (steps) navigation.pop(steps);
+  else navigation.push("ConversationLink", chat);
+}
+
+/**
+ * The chat that owns the artifact on screen. Its own screen, when it lies
+ * beneath, holds what the person was typing, so it is gone back to; else it
+ * opens over the artifact, and Back returns to it. An agent's chat that was
+ * not found opens by its ids, on the screen that says what is wrong.
+ */
+function openArtifactOwner(
+  navigation: NativeStackNavigationProp<HomeStackParamList>,
+  { deviceId, workspaceId, agentId, over }: ArtifactTarget,
+  owner: ArtifactOwner | null,
+) {
+  const chat = { deviceId, workspaceId, agentId };
+  const steps = over ? 1 : stepsBackToChat(navigation, chat);
+  if (steps) navigation.pop(steps);
+  // not-copy: this is a route name that the navigator matches, and no person reads it.
+  else if (owner) navigation.push("Conversation", { deviceId, ...owner });
   else navigation.push("ConversationLink", chat);
 }
 
@@ -273,6 +295,12 @@ export function AppNavigator() {
     onOpenEditorShown: openEditorShown(navigation, chat),
     onOpenFile: (file: HomeStackParamList["ConversationEditorFiles"]["files"][number]) =>
       navigation.push("ConversationEditorFiles", { ...chat, files: [file], linked: true }),
+    onOpenArtifact: ((artifact) =>
+      navigation.push(
+        // not-copy: this is a route name that the navigator matches, and no person reads it.
+        "Artifact",
+        { ...chat, ...artifact, over: true },
+      )) satisfies OpenArtifact,
     onOpenPullRequest: viewsPullRequests(chat.deviceId)
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
       : undefined,
@@ -481,6 +509,16 @@ export function AppNavigator() {
             // In place, not pushed: stepping through ten files should not
             // leave ten screens for Back to walk through on the way to the list.
             onOpenFile={(path) => navigation.setParams({ path })}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="Artifact">
+        {({ navigation, route }) => (
+          <ArtifactScreen
+            key={JSON.stringify([route.params.deviceId, route.params.workspaceId, route.params.agentId, route.params.artifactId])}
+            target={route.params}
+            onClose={() => navigation.goBack()}
+            onOpenOwner={(owner) => openArtifactOwner(navigation, route.params, owner)}
           />
         )}
       </HomeStack.Screen>

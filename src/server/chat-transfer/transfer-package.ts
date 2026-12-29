@@ -16,6 +16,7 @@ import type { ConversationEvent } from '../../shared/conversation-runtime'
 import type { WorkspaceHighlight } from '../../shared/workspace'
 import { copy } from '../../shared/copy'
 import { ChatTransferError, type PackedWork } from './transfer-git'
+import { parseMovedArtifacts, type MovedArtifact } from '../artifacts/artifacts'
 import { isRecord } from '../../shared/records'
 
 // What travels between two machines, as one file: the length of the
@@ -47,6 +48,8 @@ export type TransferManifest = {
   cameBy?: string
   events: ConversationEvent[]
   attachments: Record<string, { mediaType: string; dataBase64: string }>
+  /** What the chat's agent saved under a name; absent from a chat that has none. */
+  artifacts?: MovedArtifact[]
   /** The attached files whose bytes are in the package, in their order there, by the path that a message names. */
   files: Array<{ path: string; bytes: number }>
   /** The attached files that the work holds, with their place in it, with forward slashes. */
@@ -204,6 +207,7 @@ function parseManifest(value: unknown): TransferManifest | null {
     ...(isText(cameBy) ? { cameBy } : {}),
     events: parsed,
     attachments: pictures,
+    artifacts: parseMovedArtifacts(value.artifacts),
     files,
     inWork: value.inWork.flatMap((file) =>
       isRecord(file) && isText(file.path, 4_096) && isText(file.place, 4_096)

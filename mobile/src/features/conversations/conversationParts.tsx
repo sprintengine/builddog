@@ -57,6 +57,8 @@ import {
 } from "./subagentLogic";
 import { messageTimeLabel } from "./chatActionsLogic";
 import { cliForChatProvider } from "./launchLogic";
+import type { OpenArtifact } from "./ArtifactCard";
+import type { ChatArtifacts } from "./chatArtifacts";
 import type { ChatSecretAsks } from "./SecretAskCard";
 import { drawsAsCard, ShownStepCard, type ChatFileViews } from "./ShownStepCards";
 import { KnowledgeList, KnowledgeReadsRow, KnowledgeStepGlyph } from "./KnowledgeStepRows";
@@ -88,6 +90,10 @@ export type StepDetailSource = {
   fileViews?: ChatFileViews | null;
   /** What the chat's agent asks the person for; null or absent where the desktop does not keep it. */
   secretAsks?: ChatSecretAsks | null;
+  /** What the chat's agent made and named; null or absent where the desktop does not send it. */
+  artifacts?: ChatArtifacts | null;
+  /** Opens one of those full screen. */
+  onOpenArtifact?: OpenArtifact;
   /** The paired desktop's name, where a card says something is done there. */
   desktopName?: string | null;
   /** The workflows the chat's agent started, for a Workflow call's row. */

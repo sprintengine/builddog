@@ -307,6 +307,41 @@ export default [
     },
   }),
   ownChat({
+    name: 'chat-artifact',
+    message: '!artifact',
+    until: 'It is ready to look at',
+    show: (ui) => ui.waitFor(ui.button('Open Checkout, version 2')),
+  }),
+  ownChat({
+    name: 'chat-artifact-open',
+    covers: ['component:ArtifactDialog'],
+    message: '!artifact again',
+    until: 'It is ready to look at',
+    show: async (ui) => {
+      await ui.click('Open Checkout, version 2')
+      await ui.waitFor(ui.button('Close'))
+      // The page is drawn in a frame of its own, once its content is read.
+      await ui.waitFor(ui.page.locator('[data-artifact-open] iframe'))
+      await ui.moveMouseAway()
+    },
+    leave: (ui) => ui.page.keyboard.press('Escape'),
+  }),
+  ownChat({
+    name: 'chat-artifact-versions',
+    covers: ['menu:ArtifactDialog'],
+    message: '!artifact with versions',
+    until: 'It is ready to look at',
+    show: async (ui) => {
+      await ui.click('Open Checkout, version 2')
+      await ui.click('Version 2, pick another')
+      await ui.waitFor(ui.page.getByRole('menuitem').first())
+    },
+    leave: async (ui) => {
+      await ui.page.keyboard.press('Escape')
+      await ui.page.keyboard.press('Escape')
+    },
+  }),
+  ownChat({
     name: 'chat-plugin-offer',
     message: '!plugin',
     until: 'This plugin can help with that.',

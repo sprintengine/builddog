@@ -10,7 +10,6 @@ import { join } from 'node:path'
 
 import { normalizeCliPermissionPreset, parseCliPermissionPreset } from '../../shared/cli-permission-preset'
 import { conversationWorkingRoot, defaultAgent } from '../../shared/agent-state'
-import { errorMessage } from '../../shared/errors'
 import { cliForConversationProvider, conversationProviderForCli } from '../../shared/conversation-harness'
 import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { createSubagentSignIns } from '../../main/subagent-sign-in'
@@ -816,6 +815,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     secretMask,
     // Set below, once what it stands on is built; no chat starts before then.
     chatAway: (chat) => chatTransfers.away(chat),
+    chatForked: (from, to, until) => artifacts.fork(from, to, until),
     beforeSessionStart: beforeChatSessionStart({
       noteAgentLaunch: () => noteAgentLaunch(),
       beforeAgentStart: async (input) => {
@@ -1354,6 +1354,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     record: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     runtime: conversationRuntime,
     readPictures: (events) => readChatPictures(conversationRuntime, events),
+    environmentId: () => ownEnvironmentId,
+    packArtifacts: (chat) => artifacts.pack(chat),
+    keepArtifacts: (chat, moved) => artifacts.unpack(chat, moved),
     messageWaiting: (workspaceId) => messageWaitingIn(workspaceId),
     messageScheduled: (chat) =>
       scheduledMessages
@@ -2179,17 +2182,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // What chats' agents save under a name for the person (`artifact.save`): kept
   // here beside the chats, and deleted with them.
   const artifacts = createArtifacts({ database, log: log('Artifacts') })
-  const sweepArtifacts = () =>
-    void artifacts
-      .sweep((workspaceId) => isWorkspaceTombstoned(workspaceRegistry.getTombstones(), workspaceId))
-      .catch((error: unknown) => log('Artifacts')(errorMessage(error)))
-  let sweptTombstones = -1
-  const stopSweepingArtifacts = workspaceRegistry.subscribe(() => {
-    const count = workspaceRegistry.getTombstones().length
-    if (count === sweptTombstones) return
-    sweptTombstones = count
-    sweepArtifacts()
-  })
+  const stopSweepingArtifacts = workspaceRegistry.subscribe(artifacts.sweeper(() => workspaceRegistry.getTombstones()))
 
   // The person's projects, and the one chat of each. The long-lived agents'
   // computer keeps none: its chats are theirs.

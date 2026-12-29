@@ -422,6 +422,8 @@ export const specimens: Specimen[] = [
           <SkillMark name="changelog" logo={{ glyph: '📝' }} />
           <SkillMark name="changelog" size={16} />
           <SkillMark name="changelog" size={40} />
+          <SkillWordGlyphDrawing id="page" className="icon-md" />
+          <SkillWordGlyphDrawing id="picture" className="icon-md" />
         </div>
       ),
       drawings: () => (
