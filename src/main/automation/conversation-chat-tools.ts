@@ -24,6 +24,7 @@ import { parseChatAddress } from '../../../packages/studio-protocol/src/environm
 import { dogBotOf, launchPermissionCeiling, type AgentPermissionResolver } from './launch-permission-cap'
 import { beginGatewayWait } from '../../server/tools/client-tool-gateway'
 import { isMostPermissiveCliPermissionPreset } from '../../shared/cli-permission-preset'
+import { agentMessageHeading, dogBotMark } from '../../shared/agent-message-heading'
 import { copy } from '../../shared/copy'
 import type { ConversationImageAttachment } from '../../../packages/conversation-timeline/src/attachments'
 import { readImages } from './conversation-images'
@@ -680,12 +681,5 @@ function headedMessage(chats: ConversationChatControl, context: McpConnectionCon
     title ? `"${title}"` : 'another chat',
     `(workspaceId ${metadata.workspaceId ?? 'unknown'}, agentId ${metadata.agentId})`,
   ].join(' ')
-  // not-copy: this heads the message that the receiving agent takes as its input, so it is part of a prompt.
-  return `[Sent by the agent in ${from} through BuildDog, not by the person.]\n\n${message}`
-}
-
-/** What marks a message or a first prompt as one of the person's dog bots' own. */
-export function dogBotMark(name: string): string {
-  // not-copy: this marks the message that the receiving agent takes as its input, so it is part of a prompt.
-  return `[Sent by the person's dog bot "${name.replace(/\s+/gu, ' ')}" through BuildDog, not by the person.]`
+  return `${agentMessageHeading(from)}\n\n${message}`
 }

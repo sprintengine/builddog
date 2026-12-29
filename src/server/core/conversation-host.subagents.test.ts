@@ -148,6 +148,23 @@ test('a row names the branch cut for it and the pull requests its agent opened',
   }
 })
 
+test('a message to one that waits for its turn is refused, so that it does not start without its task', async () => {
+  const f = await fixture()
+  try {
+    const agents = f.record.agents!
+    const start = { cli: 'codex', prompt: 'Review the sidebar', startedBy: { kind: 'nobody' as const } }
+    f.record.agents = { ...agents, 'child-late': { ...agents['child-late']!, subagentQueued: { at: 1, start } } }
+    const key = f.host.resolveKey(PARENT.workspaceId, 'child-late')!
+    const sent = await f.host.command(key, 'phone', 'c1', { kind: 'send', message: 'Hurry' })
+    assert.equal(sent.ok, false)
+    assert.match(sent.message ?? '', /starts by itself/u)
+    const listed = f.runtime.listSessions()
+    assert.deepEqual(listed.ok && listed.sessions, [])
+  } finally {
+    await f.close()
+  }
+})
+
 test('a row moves with its session and its record, and nothing is said when it reads the same', async () => {
   const f = await fixture()
   try {

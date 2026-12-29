@@ -548,7 +548,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           return toolError('invalid_arguments', copy.main.automation.subagentTools.buildsOnIsLinks(BUILDS_ON_MAX))
 
         const running = starter.running(parent)
-        const full = running >= maxRunning(parent)
+        const full = starter.mustWait(parent)
         if (full && (!project || !deps.starter || tooManyWait(chats, parent))) {
           return toolError(
             'too_many_subagents',
@@ -602,7 +602,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
           },
         }
         // Counted again: the person's words were read meanwhile.
-        const waits = project && deps.starter && starter.running(parent) >= maxRunning(parent)
+        const waits = project && deps.starter && starter.mustWait(parent)
         const started = waits ? starter.wait(child) : await starter.start(child)
         if (!started.ok) return toolError(started.code, started.message)
         const { linked } = started
@@ -743,7 +743,7 @@ export function createSubagentTools(deps: SubagentToolsDeps): McpToolRegistratio
         }
         const parent = { workspaceId, agentId: agent.subagentOf.agentId }
         const running = starter.running(parent)
-        if (running >= maxRunning(parent)) {
+        if (starter.mustWait(parent)) {
           if (!deps.starter || !deps.projectOf?.(parent) || !starter.waitToResume(chat, args.task))
             return toolError(
               'too_many_subagents',

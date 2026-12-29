@@ -13,6 +13,8 @@ import type { ConversationEvent } from '../shared/conversation-runtime'
 // nothing: nobody said anything.
 
 type Asked = Pick<ConversationSubagentAnsweredPayload, 'questions' | 'summary'>
+/** `heldBy` is the turn that a question goes on without: it outlives that turn's end, though not its failure. */
+type Open = { asked: Asked; heldBy?: unknown }
 
 export function createSubagentAnswers(deps: {
   onEvent(listener: (event: ConversationEvent) => void): () => void
@@ -23,11 +25,15 @@ export function createSubagentAnswers(deps: {
   ): Promise<void> | void
 }): void {
   /** What each sub-agent's open requests ask, by their ids. */
-  const open = new Map<string, Map<string, Asked>>()
+  const open = new Map<string, Map<string, Open>>()
   deps.onEvent((event) => {
     const id = JSON.stringify([event.workspaceId, event.agentId])
     // A turn that was stopped takes its question with it, unanswered.
-    if (event.type === 'turn_completed' || event.type === 'turn_failed') open.delete(id)
+    // One that the agent did not wait for is answered after the turn as well.
+    if (event.type === 'turn_completed' || event.type === 'turn_failed')
+      for (const [requestId, { heldBy }] of open.get(id) ?? [])
+        if (heldBy === undefined || (event.type === 'turn_failed' && heldBy === event.payload?.turnId))
+          open.get(id)?.delete(requestId)
     if (event.type !== 'approval_requested' && event.type !== 'approval_resolved') return
     const requestId = event.payload?.requestId
     if (typeof requestId !== 'string') return
@@ -41,10 +47,11 @@ export function createSubagentAnswers(deps: {
         : typeof summary === 'string' && summary.trim()
           ? { summary: summary.trim() }
           : null
-      if (asked) open.set(id, (open.get(id) ?? new Map<string, Asked>()).set(requestId, asked))
+      const heldBy = event.payload?.blocking === false ? { heldBy: event.payload.turnId ?? null } : {}
+      if (asked) open.set(id, (open.get(id) ?? new Map<string, Open>()).set(requestId, { asked, ...heldBy }))
       return
     }
-    const asked = open.get(id)?.get(requestId)
+    const asked = open.get(id)?.get(requestId)?.asked
     if (!asked) return
     open.get(id)?.delete(requestId)
     const agent = deps.agentOf(chat)

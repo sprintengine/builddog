@@ -60,6 +60,13 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const FOLD_ROWS = 512
 const MAX_HITS = 200
+
+export type ConversationSearchOptions = {
+  signal?: AbortSignal
+  onBatch?: (hits: ConversationSearchHit[]) => void
+  /** What was indexed last comes first, over all of the chat's agents. Absent, agent by agent, each from its first message. */
+  newestFirst?: boolean
+}
 // Messages a search reads at a time.
 const SEARCH_PAGE = 256
 // Letters it matches before it lets other work run.
@@ -114,7 +121,7 @@ export class ConversationIndex {
   /** Hits in batches, so IPC and remote consumers surface them before the search finishes. */
   async search(
     input: ConversationSearchInput,
-    options: { signal?: AbortSignal; onBatch?: (hits: ConversationSearchHit[]) => void } = {},
+    options: ConversationSearchOptions = {},
   ): Promise<ConversationSearchHit[]> {
     const query = input.query.slice(0, 500)
     const { words } = readSearch(query)
@@ -132,16 +139,18 @@ export class ConversationIndex {
     // given, and matched below in full, short words and phrases included,
     // until the hits are enough.
     const indexed = [...new Set(words.flatMap((word) => word.split(' ')))].filter((word) => [...word].length >= 3)
+    // not-copy: a part of a query.
+    const order = options.newestFirst ? 'id DESC' : 'agent_id, seq, kind DESC'
     const ids = indexed.length
       ? await this.database.all<{ id: number }>(
           `SELECT id FROM chat_search_docs WHERE chat_key = ? AND (
              id IN (SELECT rowid FROM chat_search WHERE chat_search MATCH ?)
              OR id <= (SELECT next FROM chat_search_fill)
-           ) ORDER BY agent_id, seq, kind DESC`,
+           ) ORDER BY ${order}`,
           [chat, indexed.map((word) => `"${word.replace(/"/g, '""')}"`).join(' AND ')],
         )
       : await this.database.all<{ id: number }>(
-          'SELECT id FROM chat_search_docs WHERE chat_key = ? ORDER BY agent_id, seq, kind DESC',
+          `SELECT id FROM chat_search_docs WHERE chat_key = ? ORDER BY ${order}`,
           [chat],
         )
     const hits: ConversationSearchHit[] = []

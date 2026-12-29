@@ -18,15 +18,16 @@ function setUp(
   const told: string[] = []
   const sent: string[] = []
   const linked: string[] = []
+  const rested: string[] = []
   let clock = 0
-  const end = (agentId: string, status: 'completed' | 'failed', error?: string) => {
+  const end = (agentId: string, status: 'completed' | 'failed' | 'stopped', error?: string) => {
     const { subagentQueued: _waited, ...agent } = agents[agentId]!
     agents[agentId] = { ...agent, subagentEnd: { at: clock, status, ...(error ? { error } : {}) } } as AgentState
   }
   const deps: SubagentStarterDeps = {
     launch: (async (request: ConversationLaunchRequest) => {
       launched.push(request)
-      const refused = options.launch?.(request)
+      const refused = await options.launch?.(request)
       if (refused) return refused
       const agentId = request.agentId ?? `agent-${launched.length}`
       const { subagentQueued: _waited, ...was } = agents[agentId] ?? ({} as AgentState)
@@ -56,14 +57,15 @@ function setUp(
     },
     reportFailed: ({ agentId }, message) => told.push(`${agentId}: ${message}`),
     sendTask: async (_chat, message) => (sent.push(message), { ok: true }),
+    rest: async (sessionId) => rested.push(sessionId),
     now: () => (clock += 1),
   }
   const starter = createSubagentStarter(deps)
   const add = (name: string) => {
     const one = { parent, name, taskLine: `Do ${name}`, start: start(`Do ${name}`) }
-    return starter.running(parent) >= 2 ? Promise.resolve(starter.wait(one)) : starter.start(one)
+    return starter.mustWait(parent) ? Promise.resolve(starter.wait(one)) : starter.start(one)
   }
-  return { agents, launched, told, sent, linked, starter, add, end }
+  return { agents, launched, told, sent, linked, rested, starter, add, end }
 }
 
 test('the ones past the limit wait on the record, and start in turn under the id they were listed by', async () => {
@@ -145,8 +147,11 @@ test('the next task of one that has ended waits its turn too, and goes to the sa
 })
 
 test('a worktree that nobody asked for falls back to the folder, and one asked for by name is refused', async () => {
+  let nothingToCut = true
   const launch = vi.fn((request: ConversationLaunchRequest) =>
-    request.newWorktree ? { ok: false, code: 'worktree_unavailable', message: 'No repository.' } : null,
+    request.newWorktree
+      ? { ok: false, code: 'worktree_unavailable', message: 'No worktree.', ...(nothingToCut ? { nothingToCut } : {}) }
+      : null,
   )
   const { starter } = setUp({ launch })
   const one = { parent, name: 'one', taskLine: 'x', start: { ...start('x'), folder: '/w/api', worktree: true } }
@@ -154,8 +159,71 @@ test('a worktree that nobody asked for falls back to the folder, and one asked f
   expect(await starter.start({ ...one, start: { ...one.start, worktreeOptional: true } })).toMatchObject({ ok: true })
   expect(launch.mock.lastCall![0]).toMatchObject({ worktreePath: '/w/api' })
   expect(launch.mock.calls[1]![0]).toMatchObject({ newWorktree: true, worktreeOf: '/w/api' })
+  // With a repository there, sharing the folder would put threads in each other's way.
+  nothingToCut = false
+  expect(await starter.start({ ...one, start: { ...one.start, worktreeOptional: true } })).toMatchObject({
+    ok: false,
+    message: 'No worktree.',
+  })
 })
 
 test('a task is called by its first line that says anything', () => {
   expect(taskLineOf('\n\n  Fix the tax\nand more')).toBe('Fix the tax')
+})
+
+test('a new one does not go before the ones that wait, though a place has just come free', async () => {
+  const { starter, add, end } = setUp()
+  await add('one')
+  await add('two')
+  await add('three')
+  expect(starter.mustWait(parent)).toBe(true)
+  end('agent-1', 'completed')
+  expect(starter.running(parent)).toBe(1)
+  expect(starter.mustWait(parent)).toBe(true)
+  starter.pump('ws')
+  await settled()
+  end('agent-2', 'completed')
+  expect(starter.mustWait(parent)).toBe(false)
+})
+
+test('one that waited behind starts that failed without a trace starts by itself', async () => {
+  let refuse: () => void = () => undefined
+  const refused = new Promise<void>((resolve) => (refuse = resolve))
+  const { launched, starter, add } = setUp({
+    launch: (request) =>
+      request.name === 'three'
+        ? null
+        : refused.then(() => ({ ok: false, code: 'worktree_unavailable', message: 'The disk is full.' })),
+  })
+  const first = [add('one'), add('two')]
+  const three = await add('three')
+  expect(three.ok && starter.mustWait(parent)).toBe(true)
+  refuse()
+  await Promise.all(first)
+  await settled()
+  expect(launched.map((request) => request.name)).toEqual(['one', 'two', 'three'])
+})
+
+test('one that is stopped while it is being started is not failed, told of or left running', async () => {
+  let go: () => void = () => undefined
+  const { agents, told, rested, starter, add, end } = setUp({
+    launch: (request) =>
+      request.name === 'three' &&
+      new Promise(
+        (resolve) => (go = () => resolve({ ok: true, agentId: request.agentId, sessionId: 's3', name: 'three' })),
+      ),
+  })
+  await add('one')
+  await add('two')
+  const three = await add('three')
+  const id = three.ok ? three.agentId : ''
+  end('agent-1', 'completed')
+  starter.pump('ws')
+  await settled()
+  end(id, 'stopped')
+  go()
+  await settled()
+  expect(agents[id]?.subagentEnd).toMatchObject({ status: 'stopped' })
+  expect(told).toEqual([])
+  expect(rested).toEqual(['s3'])
 })
