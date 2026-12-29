@@ -14,6 +14,7 @@ export type AnsweredQuestion = {
 }
 
 const SEPARATOR = ', '
+const RECOMMENDED = '(recommended)'
 
 export function readAnsweredQuestion(
   question: Pick<ConversationQuestion, 'options' | 'multiSelect'>,
@@ -41,6 +42,11 @@ export function readAnsweredQuestion(
 // the option label; render it as a quiet accent label instead of literal text.
 // Answers are still submitted with the original label so the tool round-trips.
 export function parseOptionLabel(label: string): { text: string; recommended: boolean } {
-  const match = label.match(/^(.*?)\s*\(recommended\)\s*$/iu)
-  return match?.[1] ? { text: match[1], recommended: true } : { text: label, recommended: false }
+  // Without a regular expression: one that skips spaces on both sides slows down
+  // with the square of a label made of spaces, and an agent writes the label.
+  const whole = label.trimEnd()
+  const text = whole.slice(0, -RECOMMENDED.length).trimEnd()
+  return text && whole.slice(-RECOMMENDED.length).toLowerCase() === RECOMMENDED
+    ? { text, recommended: true }
+    : { text: label, recommended: false }
 }
