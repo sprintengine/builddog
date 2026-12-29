@@ -82,6 +82,21 @@ test('a row says what its agent is at, and a part of that in the wrong shape is 
   })
 })
 
+test('a row says on which machine its chat is, and one with a place that cannot be read is left out', () => {
+  const read = (elsewhere: unknown) => {
+    const frame = parseConversationServerFrame({ type: 'subagents', key, subagents: [{ ...row, elsewhere }] })
+    assert.ok(frame?.type === 'subagents')
+    return frame.subagents[0]
+  }
+  const place = { environmentId: 'env-box', chatId: 'far-chat', machine: 'build-box' }
+  assert.deepEqual(read({ ...place, more: 1 })?.elsewhere, place)
+  assert.deepEqual(read({ ...place, away: true })?.elsewhere, { ...place, away: true })
+  // It waits its turn, so its chat is still to be made.
+  assert.deepEqual(read({ ...place, chatId: '' })?.elsewhere, { ...place, chatId: '' })
+  for (const broken of [null, 'build-box', { ...place, environmentId: '' }, { ...place, chatId: 7 }])
+    assert.equal(read(broken), undefined)
+})
+
 test('one row this client cannot read does not hide the rest', () => {
   const frame = parseConversationServerFrame({
     type: 'subagents',

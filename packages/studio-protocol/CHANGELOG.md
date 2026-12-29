@@ -22,6 +22,12 @@ New beside them: `cliRuntimes.cancelInstall` with `CliInstallResult.problem`
 with the `actionId` that a push, fetch or pull may carry, `create` on
 `git.switchBranch`, and `residents.computer.check`.
 
+### Added (a project's threads on other machines)
+
+- `StudioProject.threadsElsewhere` lists the project's threads that are chats on
+  other machines, by address and agent, so that a client can leave them out of
+  its lists of chats. Absent when there are none.
+
 ### Added (what a chat's agent made, by name)
 
 - The push topic `artifacts.list` (`{ key }`) sends what one chat's agent saved
