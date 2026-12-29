@@ -816,7 +816,25 @@ export type ConversationSubagent = ConversationWireKey &
      * whose resume is scheduled. Absent when none is.
      */
     resumeAt?: number
+    /**
+     * Where its chat is, for a thread that a project's agent started on another
+     * machine: an ordinary chat there, which the project's own record lists.
+     * `agentId` is its agent there, and the rest of this row is what the
+     * project's server last heard of it. A client that reaches that machine
+     * opens the chat by its address and answers it there.
+     */
+    elsewhere?: ConversationSubagentPlace
   }
+
+export type ConversationSubagentPlace = {
+  environmentId: string
+  /** The chat's id on that machine. */
+  chatId: string
+  /** What the project's server calls that machine. */
+  machine: string
+  /** The project's server cannot reach it now, so the row may be out of date. */
+  away?: true
+}
 
 /**
  * The sub-agents of the chat followed, oldest first, whole each time
