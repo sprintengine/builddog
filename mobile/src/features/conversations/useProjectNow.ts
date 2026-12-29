@@ -32,8 +32,9 @@ export function useProjectNow(input: {
     ...threads.map((thread) => [thread.workspaceId, thread.agentId]),
   ]);
   const [saved, setSaved] = useState(NOTHING);
+  useEffect(() => setSaved(NOTHING), [served, deviceId, workspaceId, agentId]);
+  // What was read stays while a new thread is followed too, or each one that starts would empty the list for a moment.
   useEffect(() => {
-    setSaved(NOTHING);
     if (!served) return;
     const stops = (JSON.parse(chats) as [string, string][]).map(([workspace, agent]) => {
       const made = createChatArtifacts(served, { deviceId, workspaceId: workspace, agentId: agent });
