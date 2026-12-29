@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { ConversationCommand, ConversationRequestDecision } from "../../../../packages/conversation-protocol/src/public";
 import { CircleButton } from "../../components/CircleButton";
-import { CheckIcon, ChevronIcon, iconSize } from "../../components/glyphs";
+import { CheckIcon, ChevronIcon, CliLogo, iconSize } from "../../components/glyphs";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import { SourceBlock } from "../../components/document/SourceBlock";
 import { haptics } from "../../components/haptics";
@@ -16,17 +16,44 @@ import { keepRequestDraft, requestDraft, requestDraftSent } from "./requestDraft
 import { recordValue, stringValue } from "./conversationLogic";
 import { DisclosureLine } from "./conversationParts";
 import { requestFacts, requestTool } from "./requestFacts";
-import type { PendingRequest } from "../../../../packages/conversation-timeline/src/public";
+import { parseOptionLabel, type PendingRequest } from "../../../../packages/conversation-timeline/src/public";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 // What a chat waits on: a permission or a plan above the composer, and a
 // question at the end of the conversation.
 
+const askerWords = appCopy.panels.agentChat.subagentRequests;
+
 type RequestPager = { index: number; count: number; onGo: (index: number) => void };
 
-/** A request card's head: what is asked for, and the steps between several requests. */
-function RequestHead({ title, pager }: { title: string; pager?: RequestPager }) {
+/** A subagent that asks, on a card in the chat that started it: its name opens it. */
+export type RequestAsker = { name: string; cli: string | null; onOpen?: () => void };
+
+/** Who asks, or asked: "Question from", its harness's logo and its name. */
+export function AskerLine({ asker, lead }: { asker: RequestAsker; lead: string }) {
   const styles = useThemedStyles(createStyles);
+  return (
+    <Pressable
+      accessibilityLabel={`${lead} ${asker.name}`}
+      accessibilityRole={asker.onOpen ? "link" : "text"}
+      disabled={!asker.onOpen}
+      hitSlop={space.sm}
+      onPress={asker.onOpen}
+      style={({ pressed }) => [styles.asker, pressed ? styles.askerPressed : null]}
+    >
+      <Text style={styles.meta}>{lead}</Text>
+      <CliLogo cli={asker.cli} size={iconSize.sm} />
+      <Text numberOfLines={1} style={[styles.askerName, asker.onOpen ? styles.askerLink : null]}>
+        {asker.name}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A request card's head: what is asked for, and the steps between several requests. */
+function RequestHead({ title, pager, asker }: { title: string; pager?: RequestPager; asker?: RequestAsker }) {
+  const styles = useThemedStyles(createStyles);
+  if (asker) return <AskerLine asker={asker} lead={title} />;
   return (
     <View style={styles.requestHead}>
       <Text accessibilityRole="header" style={styles.requestTitle}>
@@ -73,7 +100,10 @@ export function PendingCard({
   onFieldTouch,
   gone = false,
   onWriteMessage,
+  asker,
 }: {
+  /** The subagent that asks, on a card in the chat that started it. */
+  asker?: RequestAsker;
   /** The chat it is in, which its half-written answer is kept under. */
   chat: string;
   /** Opens the files that the question or the plan links to. */
@@ -165,7 +195,7 @@ export function PendingCard({
   if (p.requestKind === "plan")
     return (
       <View style={styles.requestCard}>
-        <RequestHead pager={pager} title={appCopy.phone.conversations.conversationScreen.reviewThePlan} />
+        <RequestHead asker={asker} pager={pager} title={asker ? askerWords.planFrom : appCopy.phone.conversations.conversationScreen.reviewThePlan} />
         {gone ? null : (
           <Text style={styles.requestText}>
             {appCopy.phone.conversations.conversationScreen.willStartOnItOnce(agentName)}
@@ -219,8 +249,13 @@ export function PendingCard({
     <View style={styles.requestCard}>
       <RequestHead
         pager={pager}
+        asker={asker}
         title={
-          p.requestKind === "question"
+          asker
+            ? p.requestKind === "question"
+              ? askerWords.questionFrom
+              : askerWords.permissionFor
+            : p.requestKind === "question"
             ? appCopy.phone.conversations.conversationScreen.yourInputIsNeeded
             : appCopy.phone.conversations.conversationScreen.permissionNeeded
         }
@@ -323,7 +358,12 @@ export function PendingCard({
                         {selected ? <CheckIcon size={iconSize.xs - 2} tone="textPrimary" /> : null}
                       </View>
                       <View style={styles.optionWords}>
-                        <Text style={styles.text}>{answer}</Text>
+                        <Text style={styles.text}>
+                          {parseOptionLabel(answer).text}
+                          {parseOptionLabel(answer).recommended ? (
+                            <Text style={styles.recommended}>{`  ${appCopy.panels.agentChat.pendingDock.recommended}`}</Text>
+                          ) : null}
+                        </Text>
                         {option.description ? <Text style={styles.meta}>{stringValue(option.description)}</Text> : null}
                       </View>
                     </Pressable>
@@ -471,6 +511,11 @@ const createStyles = (theme: Theme) => {
       borderRadius: radius.composer,
       boxShadow: depth.float,
     },
+    asker: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 32 },
+    askerPressed: { opacity: 0.6 },
+    askerName: { ...typography.meta, flexShrink: 1, color: colors.textPrimary },
+    askerLink: { textDecorationLine: "underline" },
+    recommended: { ...typography.meta, color: colors.textMuted },
     requestHead: { flexDirection: "row", alignItems: "center", gap: space.xs, minHeight: 32 },
     requestTitle: {
       flex: 1,

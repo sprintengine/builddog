@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
-import { chatOnRoute, chatsAtAddress, heldChatOpenSpec, withoutResidents } from './environmentChatsNow'
+import { chatOnRoute, chatsAtAddress, heldChatOpenSpec, layerOfAddress, withoutResidents } from './environmentChatsNow'
 import { environmentChatRows, type EnvironmentChatSourceView } from './remoteSessionsModel'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { UNKNOWN_CONNECTION } from '../../../../../shared/environments'
@@ -20,6 +20,11 @@ const environments = [
   entry('env-mini', { kind: 'tailnet', connection: 'c-mini' }),
   entry('env-box', { kind: 'ssh', machine: 'build-box' }),
 ]
+
+vi.mock('../../../hooks/useEnvironments', async (original) => ({
+  ...(await original<object>()),
+  currentEnvironments: () => environments,
+}))
 
 const listed = (chatId: string) => ({
   workspaceId: chatId,
@@ -133,4 +138,14 @@ test('a door on another machine opens the chat that its own machine lists', () =
   )
   assert.equal(chatOnRoute(rows, 'ssh:build-box', null, 'rw-gone'), null)
   assert.equal(chatOnRoute(rows, 'ssh:other-box', null, 'rw1'), null)
+})
+
+// A link to a sub-agent opens it in the pane of the chat that it works for.
+test('the layer that shows the chat at an address is the chat itself here, and its view elsewhere', () => {
+  const view = { key: 'view-1', route: 'tailnet:c-mini', environmentId: 'env-mini', chatId: 'rw1' }
+  const windows = { workspaces: [], chatViews: [view as never] }
+  const at = (environmentId: string | null, chatId: string) => layerOfAddress(windows, { environmentId, chatId })
+  assert.equal(at('env-here', 'w1'), 'w1')
+  assert.equal(at('env-mini', 'rw1'), 'view-1')
+  assert.equal(at('env-mini', 'rw2'), null, 'a chat that no window shows has none')
 })

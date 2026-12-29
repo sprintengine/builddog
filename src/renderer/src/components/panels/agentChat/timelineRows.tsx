@@ -44,7 +44,9 @@ import { picturesOfSteps, StepPictures } from './toolRows/StepPictures'
 import { KnowledgeReadsRow, KnowledgeSearchRow } from './toolRows/KnowledgeRows'
 import { splitKnowledgeRuns, usesKnowledge } from './knowledgeRuns'
 import { useConversationDisclosure } from './conversationViewState'
-import { UserMessageFold } from './userMessageFold'
+import { ProjectRoutineRow, projectRoutineOf } from './projectRoutineRow'
+import { ProjectThreadTaskRow, projectThreadTaskOf } from './projectThreadTaskRow'
+import { UserMessageBody } from './userMessageBody'
 import { AgentNoticeRows } from './agentNoticeRow'
 import { AnsweredQuestion } from './answeredQuestion'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegment'
@@ -62,10 +64,11 @@ import { showCodexFollowupLabels } from '../../../utils/markdownCodexFollowups'
 import { markdownClipboardHtml } from '../../../utils/markdownClipboardHtml'
 import { useMessageCopyMenu } from './messageCopyMenu'
 import { ReasoningBlock, ReasoningBox } from './reasoningBlock'
+import { SubagentAnswerRow } from './subagentAnswerRow'
 import { SideQuestionMarker, type KeptSideQuestion } from './sideQuestion'
 import { CompactionDivider, HandoffDivider, MESSAGE_ACTION_REVEAL, TurnMeta } from './turnMeta'
 import { CommandOutputRow } from './commandOutputRow'
-import { CheckGlyph, ChevronRightGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
+import { CheckGlyph, ChevronRightGlyph, CrossGlyph, ThoughtGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
 import { WorkflowRow } from './workflowBoard'
 import { ChangedFilesCard, hasTurnChanges, RevertTurnAction } from './changedFilesCard'
 import { EditFromHereAction, type EditFromHereDraft } from './editFromHere'
@@ -192,6 +195,11 @@ export const TimelineRow = React.memo(function TimelineRow({
       {row.kind === 'compaction' ? <CompactionDivider entry={row.entry} /> : null}
       {row.kind === 'handoff' ? <HandoffTimelineRow entry={row.entry} /> : null}
       {row.kind === 'sideQuestion' ? <SideQuestionMarker entry={row.entry} onOpen={chrome.onOpenSideQuestion} /> : null}
+      {row.kind === 'subagentAnswer' ? (
+        <div className="pb-6">
+          <SubagentAnswerRow entry={row.entry} />
+        </div>
+      ) : null}
       {row.kind === 'commandOutput' ? <CommandOutputRow entry={row.entry} /> : null}
       {row.kind === 'approval' ? <ResolvedDecisions rows={row.decisions} className="pb-6" /> : null}
       {row.kind === 'working' ? <WorkingTimelineRow row={row} /> : null}
@@ -241,6 +249,10 @@ export function UserTimelineRow({
   entry: Extract<TranscriptEntry, { kind: 'user' }>
   chrome?: TimelineChrome
 }) {
+  const threadTask = projectThreadTaskOf(entry)
+  if (threadTask) return <ProjectThreadTaskRow id={entry.id} task={threadTask} />
+  const routine = projectRoutineOf(entry)
+  if (routine) return <ProjectRoutineRow entry={entry} routine={routine} />
   if (entry.origin?.kind === 'studio') return <StudioNoticeRow entry={entry} />
   const attachments = entry.attachments ?? []
   const stored = attachments.length ? [] : (entry.storedAttachments ?? [])
@@ -342,7 +354,7 @@ export function UserTimelineRow({
               )}
             </div>
           ) : null}
-          {text ? <UserMessageBody id={entry.id} text={text} /> : null}
+          {text ? <UserMessageBody id={entry.id} findSegment={chatFindSegmentKey.user(entry.id)} text={text} /> : null}
         </div>
       ) : null}
       <div
@@ -502,38 +514,6 @@ function StudioNoticeRow({ entry }: { entry: Extract<TranscriptEntry, { kind: 'u
 // page nor copied text changes.
 function MessageAuthorHeading({ children }: { children: string }) {
   return <h3 className="sr-only select-none">{children}</h3>
-}
-
-// The bubble reads at the reply's own text size, so the two sides of the
-// conversation are one reading scale; what it keeps of its own is the strong
-// ink, blocks closer together, headings no larger than the text around them,
-// and no margin under the last block.
-const USER_MESSAGE_PROSE =
-  '[&_p]:mb-2 [&_p]:text-heading [&_p]:leading-[1.6] [&_p]:text-[color:var(--text-strong)] ' +
-  '[&_ul]:mb-2 [&_ul]:space-y-0.5 [&_ul]:text-heading [&_ul]:leading-[1.6] [&_ul]:text-[color:var(--text-strong)] ' +
-  '[&_ol]:mb-2 [&_ol]:space-y-0.5 [&_ol]:text-heading [&_ol]:leading-[1.6] [&_ol]:text-[color:var(--text-strong)] ' +
-  '[&_h1]:mb-1 [&_h1]:mt-3 [&_h1]:text-heading [&_h2]:mb-1 [&_h2]:mt-3 [&_h2]:text-heading ' +
-  '[&_h3]:mb-1 [&_h3]:mt-3 [&_h3]:text-heading [&_h4]:mb-1 [&_h4]:mt-3 [&_h4]:text-heading ' +
-  '[&_h5]:mb-1 [&_h5]:mt-3 [&_h5]:text-heading [&_h6]:mb-1 [&_h6]:mt-3 [&_h6]:text-heading ' +
-  '[&_.markdown-rendered>:first-child]:mt-0 [&_.markdown-rendered>:last-child]:mb-0'
-
-// The message as markdown, so a pasted fence is highlighted code and a list
-// is a list, with every newline kept as typed. A long one folds to its first
-// lines under a fade (userMessageFold); the disclosure is remembered per
-// message.
-function UserMessageBody({ id, text }: { id: string; text: string }) {
-  const context = useConversationLinkContext()
-  return (
-    <UserMessageFold
-      conversationKey={context?.viewKey ?? ''}
-      id={id}
-      measureKey={text}
-      findSegment={chatFindSegmentKey.user(id)}
-      className={`min-w-0 text-heading text-[color:var(--text-strong)] ${USER_MESSAGE_PROSE}`}
-    >
-      <ConversationMarkdown text={text} userText />
-    </UserMessageFold>
-  )
 }
 
 // One assistant turn, in the order it happened: what the agent thought and
@@ -1693,16 +1673,6 @@ function OpenInPaneGlyph() {
     <svg className="icon-xs" viewBox="0 0 12 12" fill="none" aria-hidden="true">
       <rect x="1.5" y="2" width="9" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.2" />
       <path d="M7 2v8" stroke="currentColor" strokeWidth="1.2" />
-    </svg>
-  )
-}
-
-// The denied twin of CheckGlyph: an answer that was no, in the error ink.
-export function CrossGlyph({ className, label }: { className?: string; label?: string }) {
-  const a11y = label ? ({ role: 'img', 'aria-label': label } as const) : ({ 'aria-hidden': true } as const)
-  return (
-    <svg className={className} viewBox="0 0 12 12" fill="none" {...a11y}>
-      <path d="M3.5 3.5l5 5M8.5 3.5l-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }

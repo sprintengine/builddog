@@ -403,6 +403,8 @@ type SessionState = {
   // The project's knowledge base: its line, appended to the system prompt,
   // and its folder, an extra directory the agent reads without asking.
   knowledgeBase?: ConversationKnowledgeBaseInput
+  /** BuildDog compacts the chat itself (`compactedByStudio`). */
+  compactedByStudio?: boolean
   // It changed since the live child started, which takes the change at its
   // next turn (followKnowledgeBase).
   knowledgeChanged?: { servers: boolean }
@@ -1607,6 +1609,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // a directory of the session's own, so the agent reads it as it reads
       // the project, and Read allowed there (readableDirectoryRules).
       ...(state.knowledgeBase?.folder ? { additionalDirectories: [state.knowledgeBase.folder] } : {}),
+      // Claude Code compacts an idle chat too, and one resumed after its cache
+      // went cold. A chat that BuildDog compacts has the one alone. A version
+      // that does not know the setting passes it over.
+      ...(state.compactedByStudio ? { settings: { idleCompaction: false } } : {}),
       // Never the repository's own settings. `.claude/settings.json` and
       // `settings.local.json` can carry allow rules, which would answer tool
       // permissions before canUseTool is asked and so skip the approvals a
@@ -2340,6 +2346,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           : null,
         ...(input.readableDirectories?.length ? { readableDirectories: input.readableDirectories } : {}),
         ...(input.knowledgeBase ? { knowledgeBase: input.knowledgeBase } : {}),
+        ...(input.compactedByStudio ? { compactedByStudio: true } : {}),
         query: null,
         extensionServers: null,
         inputQueue: null,

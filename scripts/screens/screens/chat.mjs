@@ -342,6 +342,18 @@ export default [
     },
   }),
   ownChat({
+    name: 'chat-link-preview',
+    message: '!links',
+    until: 'shows the page',
+    show: async (ui) => {
+      const link = ui.button('Check the tax').filter({ visible: true }).last()
+      await ui.waitFor(link)
+      await link.hover()
+      await ui.waitFor(ui.page.getByRole('tooltip').getByText('1 of 3 tasks'))
+    },
+    leave: (ui) => ui.moveMouseAway(),
+  }),
+  ownChat({
     name: 'chat-plugin-offer',
     message: '!plugin',
     until: 'This plugin can help with that.',

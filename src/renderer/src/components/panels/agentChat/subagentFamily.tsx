@@ -15,13 +15,15 @@ import { useChatSource, type ChatSource } from './chatSource'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { childAgentLanes, collectAgentLanes, directAgentLanes } from './conversationTimeline'
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
+import { useChatProject } from '../../projects/projectsModel'
+import { usePaneChat } from './paneChat'
 import { subagentRunsOn } from './subagentResult'
 import { laneAgentState, laneName, laneOutcomeWords, LaneStatus } from './subagentStatus'
 import {
   popSubagentView,
-  pushSubagentView,
+  openSubagentView,
   subagentViewOwner,
-  useSubagentViews,
+  useCoveringSubagentViews,
   type SubagentView,
 } from './subagentViewStack'
 import { useConversationSession } from './useConversationSession'
@@ -47,7 +49,7 @@ export type SubagentFamilyMember = {
   state: SubagentFamilyState
   /** How it stands, in words, without a running clock; `SubagentFamilyStatus` adds that. */
   words: string
-  /** Go into it, as a full chat in the main pane. */
+  /** Go into it, as a full chat. */
   open(): void
   /** Stop it, where it is at work and can be stopped from here; answers whether the stop was taken. */
   stop?: () => Promise<boolean>
@@ -284,10 +286,11 @@ function FamilyReader({
     [viewed.remote, named, hereChats],
   )
   const rootBinding = root?.binding ?? viewed.binding
-  const rootName = agentDisplayTitle(
-    rootBinding.agent,
-    rootBinding.workspace ? rootBinding.workspace.name : rootBinding.agent.name,
-  )
+  const chat = usePaneChat(workspaceId)
+  const project = useChatProject({ environment: chat.environment, chatId: chat.chatId })
+  const rootName =
+    project?.name ??
+    agentDisplayTitle(rootBinding.agent, rootBinding.workspace ? rootBinding.workspace.name : rootBinding.agent.name)
   const rootProvider = rootBinding.agent.conversation.providerId
   const viewedProvider = viewed.binding.agent.conversation.providerId
   const rootSubagents = root?.remote?.subagents
@@ -306,7 +309,7 @@ function FamilyReader({
           rootSubagents?.find((row) => row.agentId === agentId)?.title,
         chats,
         entries,
-        push: (view) => pushSubagentView(workspaceId, rootAgentId, view),
+        push: (view) => openSubagentView(workspaceId, rootAgentId, view, views.length),
         pop: () => popSubagentView(workspaceId, rootAgentId),
         hasMore,
         loadingEarlier,
@@ -403,7 +406,7 @@ export function SubagentFamilyScope({
   active?: boolean
   children: (family: SubagentFamily) => ReactNode
 }): JSX.Element {
-  const views = useSubagentViews(workspaceId, rootAgentId)
+  const views = useCoveringSubagentViews(workspaceId, rootAgentId)
   const top = views.at(-1)
   const viewedAgentId = top ? subagentViewOwner(top) : rootAgentId
   const root = useChatSource(workspaceId, rootAgentId)

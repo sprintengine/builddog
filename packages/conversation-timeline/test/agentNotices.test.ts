@@ -73,6 +73,11 @@ test('words that are not one agent’s notice stay as words', () => {
 
 test('a notice reads as its agent and what became of it', () => {
   assert.equal(agentNoticeTitle({ kind: 'finished', name: 'Reviewer', subagent: true }), 'Sub-agent Reviewer finished')
+  assert.equal(
+    agentNoticeTitle({ kind: 'finished', name: 'Fix tax', subagent: true }, true),
+    'Thread Fix tax finished',
+    'a project calls its sub-agents threads',
+  )
   assert.equal(agentNoticeTitle({ kind: 'waiting', name: 'Scout' }), 'Agent Scout is waiting for you')
 })
 

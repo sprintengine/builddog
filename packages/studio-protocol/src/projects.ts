@@ -8,6 +8,7 @@ import {
 } from './contract.js'
 import { STUDIO_PROJECTS_CAPABILITY } from './handshake.js'
 import { isStudioPath } from './key.js'
+import type { ResidentRoutine } from './residents.js'
 
 // The person's projects: a name, a look and the repositories that the work is
 // in. One server keeps each, in a folder of its own beside that server's
@@ -45,16 +46,33 @@ export type StudioProjectWork = {
   working: number
 }
 
+/**
+ * What a project's agent does at set times: its message comes to the project's
+ * chat when it is due. The agent makes and changes them, and a person can pause
+ * or delete one.
+ */
+export type StudioProjectRoutine = Omit<ResidentRoutine, 'residentId' | 'prompt'> & {
+  /** The start of what the agent is asked to do each time. */
+  about: string
+  /** It is due, and starts once the chat is free. `nextAt` is then the time after this one. */
+  waiting?: true
+}
+
 export type StudioProject = StudioProjectRecord & {
   /** The agent of `chatId` that a person talks to. */
   agentId?: string
   work: StudioProjectWork
+  /** Its routines, the oldest first; absent when it has none. */
+  routines?: StudioProjectRoutine[]
 }
 
 export type StudioProjects = { projects: StudioProject[] }
 
 export const STUDIO_PROJECT_NAME_MAX_CHARS = 80
 export const STUDIO_PROJECT_REPOSITORIES_MAX = 20
+export const STUDIO_PROJECT_ROUTINES_MAX = 20
+/** The most of a routine's prompt that a list of projects carries. */
+export const STUDIO_PROJECT_ROUTINE_ABOUT_MAX_CHARS = 300
 
 /** The parts of a project that a person chooses. */
 export type StudioProjectChoices = Pick<StudioProjectRecord, 'name' | 'glyph' | 'hue' | 'repositories'>
@@ -82,6 +100,17 @@ export type StudioProjectsMethodMap = {
     result: Record<string, never>
     errors: 'not_found' | 'conflict'
   }
+  /** Pause a routine of the project, or resume it. The times that pass meanwhile are not made up. */
+  'projects.routine.pause': {
+    params: Commanded<{ id: string; routineId: string; paused: boolean }>
+    result: Record<string, never>
+    errors: 'not_found'
+  }
+  'projects.routine.delete': {
+    params: Commanded<{ id: string; routineId: string }>
+    result: Record<string, never>
+    errors: 'not_found'
+  }
 }
 
 export type StudioProjectsTopicMap = {
@@ -99,6 +128,9 @@ const repositories = (value: unknown): value is string[] =>
   Array.isArray(value) &&
   value.length <= STUDIO_PROJECT_REPOSITORIES_MAX &&
   value.every((path) => isStudioPath(path) && path.trim().length > 0)
+
+/** A folder is one folder, whether or not a person typed a slash after it. A root keeps its own. */
+const folderPath = (path: string): string => path.trim().replace(/([^/\\:])[/\\]+$/u, '$1')
 
 const CHOICES = [
   ['name', name, `"name" is a name of 1 to ${STUDIO_PROJECT_NAME_MAX_CHARS} characters.`],
@@ -118,12 +150,13 @@ function readChoices(value: Record<string, unknown>, whole: boolean) {
   if (value.glyph !== undefined) choices.glyph = value.glyph as string
   if (value.hue !== undefined) choices.hue = value.hue as number
   if (value.repositories !== undefined)
-    choices.repositories = [...new Set((value.repositories as string[]).map((path) => path.trim()))]
+    choices.repositories = [...new Set((value.repositories as string[]).map(folderPath))]
   return studioParams(choices)
 }
 
 const commanded = commandedBy(cleanId, NAMES_COMMAND)
 const NAMES_PROJECT = '"id" names the project.'
+const NAMES_ROUTINE = '"id" names the project, and "routineId" one of its routines.'
 
 const read = { scope: 'workspaces:read', mutation: false, capability: STUDIO_PROJECTS_CAPABILITY } as const
 const operate = { ...read, scope: 'workspaces:operate', mutation: true } as const
@@ -155,6 +188,25 @@ export const STUDIO_PROJECTS_METHODS: StudioMethodTable<StudioProjectsMethodMap>
     ...operate,
     scope: 'conversation:operate',
     params: commanded((value) => (cleanId(value.id) ? studioParams({ id: value.id }) : refuse(NAMES_PROJECT))),
+  },
+  // A routine is a message to the chat, so changing one takes what sending does.
+  'projects.routine.pause': {
+    ...operate,
+    scope: 'conversation:operate',
+    params: commanded((value) =>
+      cleanId(value.id) && cleanId(value.routineId) && typeof value.paused === 'boolean'
+        ? studioParams({ id: value.id, routineId: value.routineId, paused: value.paused })
+        : refuse(`${NAMES_ROUTINE} "paused" is true or false.`),
+    ),
+  },
+  'projects.routine.delete': {
+    ...operate,
+    scope: 'conversation:operate',
+    params: commanded((value) =>
+      cleanId(value.id) && cleanId(value.routineId)
+        ? studioParams({ id: value.id, routineId: value.routineId })
+        : refuse(NAMES_ROUTINE),
+    ),
   },
 }
 

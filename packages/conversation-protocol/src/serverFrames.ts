@@ -34,6 +34,7 @@ import {
 } from './commands.js'
 import { parseConversationChangesFrame, type ConversationChangesFrame } from './checkoutChanges.js'
 import { chatKey, id, integer, record, text } from './wireValues.js'
+import type { ConversationTaskCount } from './sessions.js'
 
 // The client half of the frame contract: what a desktop or phone following a
 // conversation accepts from the desktop it follows. `parseConversationClientFrame`
@@ -751,6 +752,7 @@ export function parseConversationWireHighlight(value: unknown): ConversationWire
 
 /** Where a sub-agent stands, as the desktop's panel says it. */
 export const CONVERSATION_SUBAGENT_STATUSES = [
+  'queued',
   'starting',
   'working',
   'needs_input',
@@ -792,6 +794,14 @@ export type ConversationSubagent = ConversationWireKey &
     round?: number
     /** When the round named by `round` was sent; the status and `endedAt` are that round's. */
     roundStartedAt?: number
+    /** Its agent's own task list: how many steps are done, and the one it is on. */
+    tasks?: ConversationTaskCount
+    /** What it asks the person, in a line, while its status is `needs_input`. */
+    waitingFor?: string
+    /** The branch of a worktree that was cut for it. Absent for one that works in its parent's folder. */
+    branch?: string
+    /** The pull requests its agent opened, as a listed chat carries its own. */
+    pullRequests?: ConversationWirePullRequest[]
     /** Why it failed, when it says. */
     error?: string
     /**
@@ -873,6 +883,19 @@ function permission(value: Record<string, unknown>): Pick<ConversationThread, 'p
   }
 }
 
+/** A branch name is one line of git's own: anything else is not one, and is left out. */
+function branchName(value: unknown): string | null {
+  return text(value, 255) && value.trim() === value && value && !/[\s\u0000-\u001f]/u.test(value) ? value : null
+}
+
+/** How far down its task list an agent is, or null for a count that does not add up. */
+function taskCount(value: unknown): ConversationTaskCount | null {
+  if (!record(value) || !integer(value.done) || !integer(value.total)) return null
+  if (value.total < 1 || value.done < 0 || value.done > value.total) return null
+  const current = text(value.current) && value.current.trim() ? value.current.slice(0, 500) : null
+  return { done: value.done, total: value.total, ...(current ? { current } : {}) }
+}
+
 /** One sub-agent of a `subagents` frame, or null for one this client cannot read. */
 function subagent(value: unknown): ConversationSubagent | null {
   if (!record(value)) return null
@@ -891,6 +914,9 @@ function subagent(value: unknown): ConversationSubagent | null {
     return null
   const capabilities = threadCapabilities(value.capabilities)
   const failure = readAgentFailure(value.failure)
+  const tasks = taskCount(value.tasks)
+  const branch = branchName(value.branch)
+  const pullRequests = value.pullRequests === undefined ? null : parseConversationWirePullRequests(value.pullRequests)
   return {
     ...named,
     title: value.title,
@@ -903,6 +929,10 @@ function subagent(value: unknown): ConversationSubagent | null {
     ...(value.sessionId === undefined ? {} : { sessionId: value.sessionId as string }),
     ...permission(value),
     ...(capabilities ? { capabilities } : {}),
+    ...(tasks ? { tasks } : {}),
+    ...(text(value.waitingFor) && value.waitingFor.trim() ? { waitingFor: value.waitingFor.slice(0, 500) } : {}),
+    ...(branch ? { branch } : {}),
+    ...(pullRequests?.length ? { pullRequests } : {}),
     ...(clock(value.endedAt) ? { endedAt: value.endedAt } : {}),
     ...(text(value.error) && value.error ? { error: value.error } : {}),
     ...(failure ? { failure } : {}),
@@ -945,14 +975,7 @@ function thread(value: unknown): ConversationListedThread | null {
   const agentTitle = text(value.agentTitle, 2_000) && value.agentTitle.trim() ? value.agentTitle.trim() : null
   // A preview past its length is cut rather than refused: it is a sidebar's
   // line, and the row is worth more than the words.
-  // A branch name is one line of git's own: anything else is not one, and is left out.
-  const branch =
-    text(value.branch, 255) &&
-    value.branch.trim() === value.branch &&
-    value.branch &&
-    !/[\s\u0000-\u001f]/u.test(value.branch)
-      ? value.branch
-      : null
+  const branch = branchName(value.branch)
   const backgroundWork = parseConversationBackgroundWork(value.backgroundWork)
   const changes = parseConversationWireChanges(value.changes)
   const highlight = parseConversationWireHighlight(value.highlight)

@@ -10,7 +10,7 @@ import {
 import type { WorkspaceRegistryActor } from '../../shared/workspace-registry'
 import type { ConversationLifecycle } from './conversation-lifecycle'
 import { chatRefOf, chatRefSchema, imagesSchema, type ChatRef } from './conversation-chat-tools'
-import { parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
+import { chatLinkFor, parseChatLink } from '../../../packages/studio-protocol/src/chat-link'
 import {
   formatChatAddress,
   isChatAddress,
@@ -155,6 +155,8 @@ export type ContainerChatOutcome =
 export type ConversationToolsDeps = {
   /** Makes the folder a chat with no project runs in. Absent, the one on this machine's disk. */
   makeProjectlessFolder?: (prompt: string | null) => Promise<string>
+  /** This core's own environment id, which a link to a chat here names; null while it has none. */
+  ownEnvironmentId?: () => string | null
   /** Starts a chat on this core. */
   launch: (request: ConversationLaunchRequest) => ReturnType<ConversationLaunchService['launch']>
   /**
@@ -291,8 +293,10 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
     launched: Awaited<ReturnType<ConversationLaunchService['launch']>>,
     notifyParent: boolean,
     context: McpConnectionContext | undefined,
+    environmentId: string | null | undefined = deps.ownEnvironmentId?.(),
   ) => {
     if (!launched.ok) return toolError(launched.code, launched.message)
+    const link = environmentId ? chatLinkFor({ environmentId, chatId: launched.workspaceId }) : null
     const parent = launchingAgentOf(context)
     const linked: LaunchLinkResult | null = !notifyParent
       ? null
@@ -320,6 +324,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         modelId: launched.modelId,
         sessionId: launched.sessionId,
       },
+      ...(link ? { link } : {}),
       notifyParent: linked?.linked === true,
       ...(linked && !linked.linked ? { notifyParentReason: linked.reason } : {}),
       ...(launched.dependencyInstall ? { dependencyInstall: installProjection(launched.dependencyInstall) } : {}),
@@ -343,7 +348,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         modelId: chat.modelId,
         sessionId: chat.sessionId,
       },
-      ...(isChatAddress(address) ? { chat: formatChatAddress(address) } : {}),
+      ...(isChatAddress(address) ? { chat: formatChatAddress(address), link: chatLinkFor(address) } : {}),
       // How its container was set up, step by step: an image built or an agent installed is said there.
       container: { place, ...(setup.length > 0 ? { setup } : {}) },
       notifyParent: false,
@@ -366,7 +371,8 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         "whose project installs its dependencies first (an opt-in in this machine's Settings) answers while the " +
         'install runs, with "dependencyInstall" saying so: the chat and its session are there, and `prompt` is ' +
         'sent once the install ends, however it ends. With "container", the chat starts in a fresh container of ' +
-        'its own.',
+        'its own. Wherever you name the chat to the person, write the `link` in the answer as a Markdown link, ' +
+        '`[title](link)`.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -718,7 +724,7 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
                 ),
               )
           }
-          return launchedAnswer(launchedThere, args.notifyParent !== false, context)
+          return launchedAnswer(launchedThere, args.notifyParent !== false, context, environmentId)
         }
         // Made last, so a call refused above leaves no empty folder behind.
         let projectlessFolder: string | null = null

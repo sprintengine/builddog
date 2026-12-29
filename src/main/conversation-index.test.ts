@@ -411,6 +411,8 @@ test('search finds every word in any order, short ones and accents included, and
     expect(await said('dont')).toEqual([2])
     expect(await said("don't login")).toEqual([2])
     expect(await said('login "')).toEqual([1, 2, 3])
+    const newest = await makeIndex().search({ ...key, query: 'login fix' }, { newestFirst: true })
+    expect(newest.map((hit) => hit.seq)).toEqual([3, 1])
     const [hit] = await makeIndex().search({ ...key, query: 'cafe login' })
     expect(hit?.snippet).toMatch(/^Fix it on the login page\..* … .*Café too\.$/u)
     // The index keeps up with a message that changes and one that goes.

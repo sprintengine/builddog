@@ -91,6 +91,10 @@ const HAPPENED: Record<ConversationAgentNoticeKind, string> = {
 }
 
 /** A notice's row in words: "Sub-agent Reviewer finished". */
-export function agentNoticeTitle(notice: ConversationAgentNotice): string {
-  return `${notice.subagent ? 'Sub-agent' : 'Agent'} ${notice.name} ${HAPPENED[notice.kind]}`
+export function agentNoticeTitle(
+  notice: ConversationAgentNotice,
+  /** In a project's own chat, whose sub-agents are its threads. */
+  ofProject = false,
+): string {
+  return `${!notice.subagent ? 'Agent' : ofProject ? 'Thread' : 'Sub-agent'} ${notice.name} ${HAPPENED[notice.kind]}`
 }

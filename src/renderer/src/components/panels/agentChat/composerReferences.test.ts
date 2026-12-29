@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { RemoteConversation } from '../../workspace/otherMachines/remoteSessionsModel'
-import { chatReferenceRows, projectPullRequestRows, readableChats } from './composerReferences'
+import { chatReferenceRows, nameableChats, projectPullRequestRows } from './composerReferences'
 
 const MACHINE = 'ssh:build-box'
 const pr = (number: number) => ({
@@ -37,14 +37,22 @@ const rows = [
   row('away', { route: MACHINE, environmentId: 'env-there', stale: true }),
 ]
 
-test("this computer's chats may name each chat it reaches, and another machine's only its own", () => {
-  const ids = (route: string, chat: string) => readableChats(rows, route, chat).map((entry) => entry.workspaceId)
+test('a chat may name every chat on every machine, those that its agent can read first', () => {
+  const ids = (route: string, chat: string) => nameableChats(rows, route, chat).map((entry) => entry.workspaceId)
   expect(ids(WINDOW_STUDIO_ROUTE, 'mine')).toEqual(['there', 'newer', 'older'])
-  expect(ids(MACHINE, 'elsewhere')).toEqual(['there'])
-  expect(chatReferenceRows(readableChats(rows, WINDOW_STUDIO_ROUTE, 'mine'), WINDOW_STUDIO_ROUTE)[0]).toMatchObject({
+  expect(ids(MACHINE, 'elsewhere')).toEqual(['there', 'newer', 'older', 'mine'])
+  expect(ids(MACHINE, 'there')).toEqual(['newer', 'older', 'mine'])
+  expect(chatReferenceRows(nameableChats(rows, WINDOW_STUDIO_ROUTE, 'mine'), WINDOW_STUDIO_ROUTE)[0]).toMatchObject({
     detail: 'build-box',
     markdown: '[there](builddog://chat/env-there/there)',
   })
+})
+
+test('a chat with no project says so, and not the name of the folder that the app made for it', () => {
+  const root = '/Users/dev/.builddog/chats'
+  const projectless = row('plan', { projectFolder: root, workspaceRoot: `${root}/2026-10-10-plan-3f9a2c1d` })
+  expect(chatReferenceRows([projectless], WINDOW_STUDIO_ROUTE)[0]?.detail).toBe('No folder')
+  expect(chatReferenceRows([row('mine')], WINDOW_STUDIO_ROUTE)[0]?.detail).toBe('app')
 })
 
 test("a chat's project lists its pull requests, the agent's own first and none of another project", () => {

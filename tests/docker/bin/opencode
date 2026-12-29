@@ -12,15 +12,32 @@
 //   !edit             an edit to src/lexer.ts and a command, then a reply
 //   !permission       asks for permission first, then says what was chosen
 //   !question         asks a question with three answers, then says what was picked
+//                     ("!question payment": another, with an answer that it recommends)
 //   !rich             a reply with a heading, a list, a table, code and a diagram
 //   !artifact         saves a page under a name with BuildDog's own artifact.save,
 //                     and changes it in a second version ("!artifact document",
 //                     "diagram": one of those, in one version)
+//   !thread <name> :: <task>
+//                     starts a sub-agent of the chat with BuildDog's own
+//                     subagent.start and gives it the task, which may be one of
+//                     these; several are parted by ";;" ("!thread Fix it :: !work 5")
+//   !work <seconds>   a task list that is worked through in that time, then a report
+//   !note <text>      writes a decision in the project's notes (project.note)
+//   !routine <title> :: <cron> :: <prompt>
+//                     sets up a routine of the project (routine.save), whose
+//                     prompt may be one of these ("!routine Review :: 0 9 * * 1-5 :: !thread Fix it")
+//   !status           says what the project's agent is told of its project (project.status)
+//   !told             says what BuildDog put ahead of the message
 //   !plugin           offers the plugin that the chat screens add
 //                     (scripts/screens/screens/chat.mjs), as plugin.offer does
 //   !working          the start of a reply and a step that never ends: the turn
 //                     stays open until Stop, and looks the same all the while
-//   !tasks            a thought and a task list, then a reply
+//   !tasks            a thought and a task list, then a reply ("!tasks working":
+//                     the turn stays open on its second task until Stop)
+//   !links            starts a sub-agent and saves an artifact with BuildDog's own
+//                     tools, and links to both and to another chat in its reply
+//   !read             reads the chat that the message links to with
+//                     conversation.read, and says what it was answered
 //   !agents           sends two agents off, of which one stays at work until Stop
 //   !broken           a command that fails with an error, then a reply
 //   !full             a reply that leaves little room in the context window
@@ -139,12 +156,37 @@ const ARTIFACTS = {
   document: {
     artifactId: 'launch-plan',
     title: 'Launch plan',
-    content: '# Launch plan\n\nThree steps, one week each.\n\n1. Build the page.\n2. Try it with ten people.\n3. Ship it.\n',
+    content:
+      '# Launch plan\n\nThree steps, one week each.\n\n1. Build the page.\n2. Try it with ten people.\n3. Ship it.\n',
   },
   diagram: {
     artifactId: 'pipeline',
     title: 'How a page is built',
     content: 'flowchart LR\n  Source --> Lexer --> Parser --> Tree\n',
+  },
+}
+
+// What `!question` asks: "!question payment" is the second.
+const QUESTIONS = {
+  spans: {
+    title: 'Which spans should the parser keep?',
+    options: [
+      { const: 'all', title: 'Every token', description: 'The most exact, and the most memory.' },
+      { const: 'nodes', title: 'Tree nodes only', description: 'Enough for error messages.' },
+      { const: 'none', title: 'None', description: 'The smallest tree.' },
+    ],
+  },
+  payment: {
+    title: 'Which payment provider should checkout use?',
+    options: [
+      {
+        const: 'Stripe',
+        title: 'Stripe (Recommended)',
+        description: 'Closest to what you have. Refunds stay in one place.',
+      },
+      { const: 'Adyen', title: 'Adyen', description: 'Cheaper with many orders, and takes a week longer to set up.' },
+      { const: 'the one that is there', title: 'Keep the current one', description: 'No new work.' },
+    ],
   },
 }
 
@@ -193,13 +235,29 @@ async function studioTool(sessionId, name, input) {
   return JSON.parse(text)
 }
 
+/** What was asked, without what BuildDog put ahead of it, and that part. */
+function readPrompt(whole) {
+  // A thread's task is the last part of its first message.
+  const task = /<task>\n([\s\S]*)\n<\/task>$/u.exec(whole)
+  if (task) return { text: task[1].trim(), ahead: whole.slice(0, task.index).trim() }
+  const at = whole.lastIndexOf('\n\n!')
+  const known = /^You are the agent of the project |<project-memory>/u.test(whole)
+  if (at >= 0) return { text: whole.slice(at).trim(), ahead: whole.slice(0, at).trim() }
+  const last = known ? whole.lastIndexOf('\n\n') : -1
+  return last < 0 ? { text: whole, ahead: '' } : { text: whole.slice(last).trim(), ahead: whole.slice(0, last).trim() }
+}
+
+const WORK = ['Read the code', 'Find the cause', 'Make the change', 'Run the tests']
+
 async function prompt({ sessionId, prompt: blocks }) {
   cancelled.delete(sessionId)
-  const text = blocks
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text)
-    .join('\n')
-    .trim()
+  const { text, ahead } = readPrompt(
+    blocks
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text)
+      .join('\n')
+      .trim(),
+  )
   const command = text.split(/\s/u)[0]
   if (command === '!fail') {
     if (text.startsWith('!fail later')) await sleep(4000)
@@ -293,24 +351,15 @@ async function prompt({ sessionId, prompt: blocks }) {
     )
   } else if (command === '!question') {
     // A form, which is how the newer ACP agents ask.
+    const { title, options } = QUESTIONS[text.split(/\s+/u)[1]] ?? QUESTIONS.spans
     const answer = await ask('elicitation/create', {
       sessionId,
       mode: 'form',
-      message: 'Which spans should the parser keep?',
+      message: title,
       requestedSchema: {
         type: 'object',
         required: ['spans'],
-        properties: {
-          spans: {
-            type: 'string',
-            title: 'Which spans should the parser keep?',
-            oneOf: [
-              { const: 'all', title: 'Every token', description: 'The most exact, and the most memory.' },
-              { const: 'nodes', title: 'Tree nodes only', description: 'Enough for error messages.' },
-              { const: 'none', title: 'None', description: 'The smallest tree.' },
-            ],
-          },
-        },
+        properties: { spans: { type: 'string', title, oneOf: options } },
       },
     })
     await say(
@@ -337,6 +386,49 @@ async function prompt({ sessionId, prompt: blocks }) {
       sessionUpdate: 'agent_message_chunk',
       content: { type: 'text', text: `It is ready to look at: [${title}](${saved.link})` },
     })
+  } else if (command === '!thread') {
+    const links = []
+    for (const each of text.slice('!thread'.length).split(';;')) {
+      const [title, task = 'Say hello'] = each.split('::').map((part) => part.trim())
+      // "Fix the login @api" is started in the project's repository of that name.
+      const [, name, folder] = /^(.*?)(?:\s+@(\S+))?$/u.exec(title)
+      const { repositories = [] } = folder ? await studioTool(sessionId, 'project.status', {}) : {}
+      const repository = repositories.find((path) => path.split('/').at(-1) === folder)
+      const started = await studioTool(sessionId, 'subagent.start', { name, task, ...(repository ? { repository } : {}) })
+      links.push(started.subagentId ? `[${name}](${started.link})` : `${name}: ${started.error?.message}`)
+    }
+    await say(sessionId, `I handed this out: ${links.join(', ')}.`, 10)
+  } else if (command === '!work') {
+    const seconds = Number(text.split(/\s+/u)[1]) || 4
+    for (let done = 0; done <= WORK.length && !cancelled.has(sessionId); done += 1) {
+      update(sessionId, {
+        sessionUpdate: 'plan',
+        entries: WORK.map((content, index) => ({
+          content,
+          priority: 'medium',
+          status: index < done ? 'completed' : index === done ? 'in_progress' : 'pending',
+        })),
+      })
+      if (done < WORK.length) await sleep((seconds * 1000) / WORK.length)
+    }
+    await say(sessionId, 'It is fixed, and the tests pass.', 10)
+  } else if (command === '!note') {
+    const noted = await studioTool(sessionId, 'project.note', { kind: 'decision', text: text.slice('!note'.length) })
+    await say(sessionId, noted.ok ? 'I wrote that down.' : noted.error?.message, 10)
+  } else if (command === '!routine') {
+    const [title, cron, ...rest] = text.slice('!routine'.length).split('::')
+    const saved = await studioTool(sessionId, 'routine.save', { title: title.trim(), cron, prompt: rest.join('::').trim() })
+    await say(sessionId, saved.routine ? `I set up ${saved.routine.title}.` : saved.error?.message, 10)
+  } else if (command === '!status') {
+    const status = await studioTool(sessionId, 'project.status', {})
+    await say(sessionId, `${(status.threads ?? []).map((each) => `${each.title}: ${each.status}`).join(', ')}.`, 10)
+  } else if (command === '!told') {
+    update(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: `\`\`\`text\n${ahead || '(nothing)'}\n\`\`\`` },
+    })
+  } else if (/^\[BuildDog/u.test(text)) {
+    await say(sessionId, 'A thread reported back.', 10)
   } else if (command === '!plugin') {
     // The name that OpenCode gives a tool of BuildDog's own server.
     const toolCallId = `tool-${Date.now()}`
@@ -368,7 +460,28 @@ async function prompt({ sessionId, prompt: blocks }) {
         { content: 'Test empty input', priority: 'medium', status: 'pending' },
       ],
     })
-    await say(sessionId, 'One step is done and two are left.', 40)
+    if (text.startsWith('!tasks working')) await untilCancelled(sessionId)
+    else await say(sessionId, 'One step is done and two are left.', 40)
+  } else if (command === '!links') {
+    const link = ({ title, link: to }) => `[${title}](${to})`
+    const agent = await studioTool(sessionId, 'subagent.start', { task: '!tasks working', name: 'Check the tax' })
+    const { title, ...made } = ARTIFACTS.page
+    const saved = await studioTool(sessionId, 'artifact.save', { ...made, title, format: 'page' })
+    const { workspaces } = await studioTool(sessionId, 'workspace.list', {})
+    const here = agent.link.split('?')[0]
+    const other = workspaces.find((chat) => chat.link && chat.link !== here)
+    const last = other ? ` ${link({ title: other.name, link: other.link })} is where it began.` : ''
+    update(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: {
+        type: 'text',
+        text: `${link(agent)} is on the tax now, and ${link({ title, link: saved.link })} shows the page.${last}`,
+      },
+    })
+  } else if (command === '!read') {
+    const chat = /builddog:\/\/chat\/[^\s)>]+/u.exec(text)?.[0]
+    const read = await studioTool(sessionId, 'conversation.read', { chat })
+    await say(sessionId, `I was answered: ${JSON.stringify(read).slice(0, 300)}`, 5)
   } else if (command === '!agents') {
     // The spawn tool of OpenCode, which the chat reads as an agent of its own.
     const agents = [

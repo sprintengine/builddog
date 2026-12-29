@@ -253,6 +253,13 @@ const Row = React.memo(function Row({
           <Markdown text={row.entry.answer} onLink={onLink} />
         </details>
       )
+    case 'subagentAnswer':
+      return (
+        <p className="se-row se-note">
+          {row.entry.name} asked: {row.entry.questions?.map((each) => each.question).join(' ') ?? row.entry.summary}{' '}
+          {Object.values(row.entry.answers ?? {}).join(', ') || (row.entry.approved ? 'Allowed.' : 'Not answered.')}
+        </p>
+      )
     case 'commandOutput':
       return (
         <div className="se-row">

@@ -1,9 +1,10 @@
-import type { StudioProject } from "../../../../packages/studio-protocol/src/public";
+import { STUDIO_PROJECT_REPOSITORIES_MAX, type StudioProject, type StudioProjectRoutine } from "../../../../packages/studio-protocol/src/public";
 import { projectWorkWords } from "../../../../src/shared/project-state";
 import { copy } from "../../../../src/shared/copy";
 import type { MachineMarkView } from "../conversations/chatMarks";
 import type { PickableProject } from "../conversations/conversationListLogic";
 import { folderName } from "../conversations/folderPickLogic";
+import { routineLine } from "../residents/routineLines";
 
 // The person's projects as the chat list draws them, joined from every server
 // that this phone lists chats from. No React Native here, so the regression
@@ -66,11 +67,30 @@ export function firstFolder(folders: readonly PickableProject[]): string | null 
   return first?.folderPath ?? null;
 }
 
-/** The folders that a project may be given, with the one it has first when no chat there names it. */
+/** The folders that a project may be given, with the ones it has first when no chat there names them. */
 export function projectFolders(
   known: readonly PickableProject[],
-  has: string | null,
+  has: readonly string[],
 ): { path: string; name: string }[] {
   const listed = known.map((folder) => ({ path: folder.folderPath, name: folder.projectName }));
-  return has && !listed.some((folder) => folder.path === has) ? [{ path: has, name: folderName(has) }, ...listed] : listed;
+  const unlisted = has.filter((path) => !listed.some((folder) => folder.path === path));
+  return [...unlisted.map((path) => ({ path, name: folderName(path) })), ...listed];
+}
+
+/**
+ * The folders after a tap on one. A project with one repository moves to the
+ * tapped one. With `several` a tap adds it or takes it away, but never the last.
+ */
+export function foldersAfterTap(has: readonly string[], path: string, several: boolean): string[] {
+  if (!several) return [path];
+  if (!has.includes(path)) return has.length < STUDIO_PROJECT_REPOSITORIES_MAX ? [...has, path] : [...has];
+  return has.length > 1 ? has.filter((each) => each !== path) : [...has];
+}
+
+/** The line under a project's routine: a dog bot's, and that it waits for the chat to be free. */
+export function projectRoutineLine(routine: StudioProjectRoutine, next: string | null): string {
+  const failed = routine.lastRun !== null && !routine.lastRun.ok;
+  return routine.waiting && routine.pausedAt === null && !failed
+    ? copy.projects.routines.waiting
+    : routineLine(routine, next);
 }

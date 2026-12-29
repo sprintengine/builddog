@@ -259,6 +259,10 @@ export type MockAdapterSessionInput = {
   // at the top of its first message; and the folder it may read outside the
   // workspace, where the knowledge base is one.
   knowledgeBase?: ConversationKnowledgeBaseInput
+  // Set for a chat that BuildDog compacts by itself whatever its switches say
+  // (a project's). A CLI that compacts an idle chat of its own accord is told
+  // not to, so that the two do not both.
+  compactedByStudio?: boolean
   // Session-scoped continuation channel (provider → runtime), set on
   // startSession for stateful adapters whose child outlives a single turn. A
   // long-lived agent legitimately keeps working after the SDK `result` that

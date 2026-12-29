@@ -63,6 +63,25 @@ test('a row names what a listed chat names of itself, beside what is a sub-agent
   })
 })
 
+test('a row says what its agent is at, and a part of that in the wrong shape is left out alone', () => {
+  const said = {
+    tasks: { done: 1, total: 4, current: 'Find the cause' },
+    waitingFor: 'Which payment provider?',
+    branch: 'thread/tax',
+    pullRequests: [{ number: 12, state: 'open', url: 'https://example.com/pull/12', title: 'Fix the tax' }],
+  }
+  const read = (over: object) => {
+    const frame = parseConversationServerFrame({ type: 'subagents', key, subagents: [{ ...row, ...over }] })
+    assert.ok(frame?.type === 'subagents')
+    return frame.subagents[0]
+  }
+  assert.deepEqual(read(said), { ...row, ...said })
+  assert.deepEqual(read({ ...said, tasks: { done: 5, total: 4 }, branch: 'two\nlines', waitingFor: ' ' }), {
+    ...row,
+    pullRequests: said.pullRequests,
+  })
+})
+
 test('one row this client cannot read does not hide the rest', () => {
   const frame = parseConversationServerFrame({
     type: 'subagents',

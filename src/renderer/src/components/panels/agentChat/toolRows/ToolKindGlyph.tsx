@@ -51,3 +51,13 @@ export function CheckGlyph({ className, label }: { className?: string; label?: s
     </svg>
   )
 }
+
+// The denied twin of CheckGlyph: an answer that was no, in the error ink.
+export function CrossGlyph({ className, label }: { className?: string; label?: string }) {
+  const a11y = label ? ({ role: 'img', 'aria-label': label } as const) : ({ 'aria-hidden': true } as const)
+  return (
+    <svg className={className} viewBox="0 0 12 12" fill="none" {...a11y}>
+      <path d="M3.5 3.5l5 5M8.5 3.5l-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
+}

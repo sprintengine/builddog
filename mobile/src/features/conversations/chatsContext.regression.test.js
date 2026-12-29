@@ -260,6 +260,15 @@ function harness({ chatsPerDesktop = 3, threads = null, welcomes = null } = {}) 
                   desk.projects[at] = desk.projects[at].filter((project) => project.id !== id);
                   return { ok: true, data: {} };
                 },
+                pauseRoutine: async (id, routineId, paused) => {
+                  if (desk.refusesDelete) return { ok: false, message: desk.refusesDelete };
+                  desk.routines.push([at, id, routineId, paused ? "paused" : "resumed"]);
+                  return { ok: true, data: {} };
+                },
+                deleteRoutine: async (id, routineId) => {
+                  desk.routines.push([at, id, routineId, "deleted"]);
+                  return { ok: true, data: {} };
+                },
               };
             },
           };
@@ -1205,6 +1214,29 @@ test("a launch draws the projects the last one left until their desktop answers"
   await settle(h);
   assert.deepEqual(projectsOf(h), ["Desktop one/atlas"]);
   assert.deepEqual([...savedProjects.saves.at(-1)()], [...h.value().projects]);
+});
+
+test("a project's routine is paused and deleted on the server that keeps the project", async () => {
+  const h = harness();
+  h.desk.routines = [];
+  const routine = (id) => ({ id, title: id, pausedAt: null });
+  h.desk.projects.one = [madeProject("shop", { routines: [routine("prs"), routine("deps")] })];
+  h.render({ sessions: [keeper("one")], activeDeviceId: "one" });
+  await settle(h);
+  const shop = () => h.value().projects[0];
+  h.desk.refusesDelete = "That routine no longer exists.";
+  assert.equal((await h.value().pauseProjectRoutine(shop(), "prs", true)).ok, false);
+  h.render();
+  assert.equal(shop().routines[0].pausedAt, null, "a refusal changes nothing");
+  h.desk.refusesDelete = "";
+  await h.value().pauseProjectRoutine(shop(), "prs", true);
+  h.render();
+  assert.equal(typeof shop().routines[0].pausedAt, "number", "it shows at once");
+  await h.value().deleteProjectRoutine(shop(), "deps");
+  assert.deepEqual(h.desk.routines, [
+    ["one", shop().id, "prs", "paused"],
+    ["one", shop().id, "deps", "deleted"],
+  ]);
 });
 
 test("a project made or deleted here shows at once, and a refusal changes nothing", async () => {

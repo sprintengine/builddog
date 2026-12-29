@@ -11,10 +11,12 @@ const chat = (
   overrides: {
     autoCompactEnabled?: boolean | null
     settledAt?: number | null
+    projectId?: string
   } = {},
 ) => ({
   autoCompactEnabled: overrides.autoCompactEnabled ?? null,
   settledAt: overrides.settledAt ?? null,
+  ...(overrides.projectId ? { projectId: overrides.projectId } : {}),
 })
 
 test('a chat that left the switch unset follows the default', () => {
@@ -36,6 +38,7 @@ test('only a Claude chat that is not settled compacts by itself', () => {
 
 test('another machine’s chat, open here by its address with no record, reads its machine’s word', () => {
   expect(chatCompactsByItself(null, 'claude-agent', false, true)).toBe(true)
+  expect(chatCompactsByItself(null, 'claude-agent', false, 'project')).toBe('project')
   expect(chatCompactsByItself(undefined, 'claude-agent', true, false)).toBe(false)
   expect(chatCompactsByItself(null, 'claude-agent', true, null)).toBe(false)
   expect(chatCompactsByItself(null, 'codex-agent', true, true)).toBe(false)
@@ -49,4 +52,10 @@ test('the paired switches are published only when they change', () => {
   expect(usePairedAutoCompactStore.getState().byWorkspace).toBe(first)
   publish(new Map([['ws-1', false]]))
   expect(usePairedAutoCompactStore.getState().byWorkspace.get('ws-1')).toBe(false)
+})
+
+test('a project’s chat always does, whatever the switches say', () => {
+  const project = { autoCompactEnabled: false, projectId: 'p1' }
+  expect(chatCompactsByItself(chat(project), 'claude-agent', false)).toBe('project')
+  expect(chatCompactsByItself(chat(project), 'codex-agent', false)).toBe(false)
 })

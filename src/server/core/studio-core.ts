@@ -76,6 +76,7 @@ import {
   recoverFirstMessages,
   recoveryHookAs,
 } from '../../main/conversation-first-messages'
+import { createSubagentAnswers } from '../../main/subagent-answers'
 import { createSubagentLifecycle, subagentChangesOf } from '../../main/subagent-lifecycle'
 import { createConversationCheckoutChanges } from '../../main/conversation-checkout-changes'
 import { isStillAhead } from '../../shared/scheduled-messages'
@@ -100,6 +101,7 @@ import { ConversationRuntime, type ConversationRuntimeOptions } from '../../main
 import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import { log } from './diagnostic-log'
 import { createGitWorktree, getGitRepoRoot } from '../../main/git'
+import { runGitCommand } from '../../main/git-run'
 import { listGitWorktrees } from '../../main/git-worktree-list'
 import { startedDependencyInstall } from '../../main/worktree-pool/dependency-install'
 import { installGitHostResolver, withGitHost } from '../../main/git-run'
@@ -219,6 +221,10 @@ import { createMcpServerForm } from '../mcp-servers/mcp-server-form'
 import { createMcpServerValueStore, MCP_SERVER_VALUES_FILE } from '../mcp-servers/mcp-server-values'
 import { createAgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import { createArtifacts } from '../artifacts/artifacts'
+import { artifactLinkFor, chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
+import { subagentLiveStatusOf } from '../../shared/conversation/subagentStatus'
+import { createProjectAgent, type ProjectAgent } from '../projects/project-agent'
+import { studioProjectRoutineChats } from './studio-project-routines'
 import { createProjects } from '../projects/projects'
 import { PROJECTS_DIRNAME } from '../projects/projects-store'
 import { createSettledChatsSettingsStore } from '../../main/settled-chats-settings-store'
@@ -669,6 +675,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   const deleteChatWithItsAgents = async (
     workspaceId: string,
   ): Promise<{ ok: true } | { ok: false; message: string }> => {
+    // The sub-agents that wait for their turn first: each one stopped below
+    // would hand its place to the next of them.
+    for (const [agentId, agent] of Object.entries(workspaceRegistry.getRecord(workspaceId)?.agents ?? {}))
+      if (agent.subagentQueued) await subagents.stop({ workspaceId, agentId })
     const listed = conversations.listSessions({ workspaceId })
     for (const session of listed.ok ? listed.sessions : [])
       if (session.status !== 'stopped') await conversations.stopSession({ sessionId: session.sessionId })
@@ -810,6 +820,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     const hidden = cli ? agentLaunchSettings.get().cliRuntimes[cli]?.removedModels : undefined
     return discoveredModelTraits(await readDiscoveredCliModelCatalogs(), providerId, modelId, hidden)
   }
+  // What a project's agent is told and remembers (project-agent.ts). The
+  // projects are read below, before any chat starts.
+  let projectAgent: Pick<ProjectAgent, 'instructionFor' | 'memoryFor' | 'leads'> = {
+    instructionFor: () => null,
+    memoryFor: async () => null,
+    leads: () => false,
+  }
   const conversationRuntime = new ConversationRuntime({
     database,
     secretMask,
@@ -886,12 +903,20 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     knowledgeBaseFor: async (chat) => {
       // A long-lived agent's chat is given its prompt and notes where a
       // project's chat is given its knowledge base, which every chat runtime
-      // takes as standing instructions. (What a project's one chat is to be told
-      // of its project belongs here too: `projects.ofChat(chat)` says whose it is.)
+      // takes as standing instructions. So are the agent of a project and its
+      // threads, beside the knowledge base of the folder that they work in.
       const instruction = await residentsComputer?.instructionFor(chat)
-      return instruction ? { instruction } : knowledgeBases.forChat(chat)
+      if (instruction) return { instruction }
+      const standing = projectAgent.instructionFor(chat)
+      const base = await knowledgeBases.forChat(chat)
+      return standing ? { ...base, standing, ...(projectAgent.leads(chat) ? { compacted: true } : {}) } : base
     },
-    knowledgeBaseKeyFor: (chat) => knowledgeBases.keyForChat(chat),
+    knowledgeBaseKeyFor: (chat) => {
+      const standing = projectAgent.instructionFor(chat)
+      const base = knowledgeBases.keyForChat(chat)
+      return standing ? `${standing}\0${base ?? ''}` : base
+    },
+    chatMemoryFor: (chat) => projectAgent.memoryFor(chat),
   })
   conversationRuntime.startIdleSweep(powerActivity)
   // The turns the last run left open end now, in their chats' logs, rather
@@ -922,6 +947,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       })
   // What only the runtime's owner does with it: the idle threshold, and the
   // flush and shutdown at the end. Everything else goes through the backend.
+  // Set before any chat is stopped: a session that closes for a stop frees no
+  // place for a sub-agent that waits for one.
+  let shuttingDown = false
   const conversationOwner = {
     setIdleThresholdMs: (value: unknown) => conversationRuntime.setIdleThresholdMs(value),
     flushTranscripts: () => conversationRuntime.flushTranscripts(),
@@ -929,6 +957,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     // beside this process's, once it has ended what this desktop's WSL
     // terminals left there (ending `wsl.exe` does not reach Linux processes).
     shutdown: async () => {
+      shuttingDown = true
       await Promise.all([
         (wslTerminalSessions?.endAll(2_000) ?? Promise.resolve())
           .then(() => wslServers?.manager.shutdown({ budgetMs: 8_000 }))
@@ -958,13 +987,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
     workspaceIds: () => workspaceRegistry.getRecords().map((record) => record.id),
     writeEnd: ({ workspaceId, agentId }, subagentEnd) => {
-      workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { subagentEnd }, 'system')
+      workspaceSyncService.updateWorkspaceAgent(
+        workspaceId,
+        agentId,
+        { subagentEnd, subagentQueued: undefined },
+        'system',
+      )
     },
     writeRound: ({ workspaceId, agentId }, subagentRound) => {
       workspaceSyncService.updateWorkspaceAgent(
         workspaceId,
         agentId,
-        { subagentEnd: undefined, subagentRound },
+        { subagentEnd: undefined, subagentQueued: undefined, subagentRound },
         'system',
       )
     },
@@ -973,6 +1007,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     session: (chat) => newestSessionOf(conversations, chat),
     awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
+    outlastsParent: (parent) => projectAgent.leads(parent),
     interrupt: (sessionId) => conversations.interrupt({ sessionId }),
     rest: (sessionId) => conversations.suspendSession({ sessionId }),
     readEvents: async (chat, turns) => {
@@ -989,6 +1024,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     log: (message) => console.warn(`[subagents] ${message}`),
   })
   conversations.onEvent((event) => subagents.onConversationEvent(event))
+  // What the person answers to a sub-agent stays in the chat that showed the question.
+  createSubagentAnswers({
+    onEvent: (listener) => conversations.onEvent(listener),
+    agentOf: (chat) => workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
+    keep: async (parent, answered) => {
+      const key = subagentKey(parent)
+      if (!key) return
+      await conversationRuntime.markSubagentAnswer(key, answered).catch((error: unknown) => {
+        console.warn(`[subagents] An answer was not kept in the chat that showed its question: ${String(error)}`)
+      })
+    },
+  })
   conversationRuntime.onSessionIdle((summary) => subagents.onSessionIdle(summary))
   workspaceSyncService.subscribeEvents((event) => {
     if (event.type === 'workspace.agents_updated') subagents.onAgentsChanged(event.payload.workspaceId)
@@ -1053,6 +1100,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     subagents,
     signInOffered: subagentSignInOffered,
     awaitsPerson: (chat) => secretAwaitedSince(chat) !== undefined,
+    outlastsParent: (parent) => projectAgent.leads(parent),
     extensionHooks,
     chatInvoker,
     agentInvoker: (agent) => hookInvokers.ofAgent(agent),
@@ -1262,7 +1310,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           dependencyInstall: 'start',
         }),
       )
-      if (!created.ok) return { ok: false, message: created.message }
+      if (!created.ok) {
+        const commit = await withGitHost(input.hostId ? hosts.get(input.hostId) : null, () =>
+          runGitCommand(input.repoRoot, ['rev-list', '--max-count=1', '--all']),
+        )
+        const noCommits = commit.ok && !commit.stdout.trim()
+        return { ok: false, message: created.message, ...(noCommits ? { noCommits } : {}) }
+      }
       const installing = startedDependencyInstall(created.data.dependencyInstall)
       return {
         ok: true,
@@ -1516,7 +1570,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const byDefault = effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats === true
       return new Map(
         keys.map((key) => {
-          const own = workspaceRegistry.getRecord(key.workspaceId)?.autoCompactEnabled
+          const record = workspaceRegistry.getRecord(key.workspaceId)
+          const own = record?.projectId ? true : record?.autoCompactEnabled // a project's chat always does
           return [`${key.workspaceId}:${key.agentId}`, { autoCompact: typeof own === 'boolean' ? own : byDefault }]
         }),
       )
@@ -1879,8 +1934,13 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         // What moves a paired machine's panel for a chat here.
         subagentChanges: subagentChangesOf({
           onEvent: (listener) => conversations.onEvent(listener),
-          onRecords: (listener) => workspaceRegistry.subscribe(listener),
+          // Its pull requests are kept in a record of their own.
+          onRecords: (listener) => {
+            const stops = [workspaceRegistry.subscribe(listener), pullRequests.onChanged(listener)]
+            return () => stops.forEach((stop) => stop())
+          },
         }),
+        subagentPullRequests: (chat) => conversationPullRequestsOf(pullRequests.record.forConversation(chat)),
         // A paired machine's Diff tab for a chat here: read in the chat's own
         // folder, as its counts are.
         checkoutChanges: createConversationCheckoutChanges({
@@ -2080,6 +2140,17 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     conversations,
     workspaceRecord: (workspaceId) => workspaceRegistry.getRecord(workspaceId),
     enabledByDefault: () => effectiveAgentLaunchSettings(agentLaunchSettings.get()).autoCompactChats,
+    projectChat: (chat) => {
+      if (!projectAgent.leads(chat)) return null
+      const agents = Object.entries(workspaceRegistry.getRecord(chat.workspaceId)?.agents ?? {})
+      // A thread's question is answered in the project's chat too.
+      const asked = agents.some(
+        ([agentId, agent]) =>
+          agent.subagentOf?.agentId === chat.agentId &&
+          subagentLiveStatusOf(agent, newestSessionOf(conversations, { ...chat, agentId })) === 'needs_input',
+      )
+      return { held: asked || messageWaitingIn(chat.workspaceId) }
+    },
     createHost: (hostOptions) => createConversationHost(hostOptions),
     log: log('Auto compact'),
   })
@@ -2201,12 +2272,47 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
           rename: (workspaceId, name) => void conversationLifecycle.rename(workspaceId, name, 'system'),
           delete: (workspaceId) => deleteChatWithItsAgents(workspaceId),
         },
+        routines: studioProjectRoutineChats({
+          conversations,
+          messageWaiting: messageWaitingIn,
+          createHost: (hostOptions) => createConversationHost(hostOptions),
+        }),
         log: log('Projects', { level: 'warning' }),
       })
+  const projectsAgent = projects
+    ? createProjectAgent({
+        projects,
+        agentsOf: (workspaceId) => workspaceRegistry.getRecord(workspaceId)?.agents ?? null,
+        statusOf: (chat) =>
+          subagentLiveStatusOf(
+            workspaceRegistry.getRecord(chat.workspaceId)?.agents[chat.agentId],
+            newestSessionOf(conversations, chat),
+          ),
+        pullRequestsOf: (chat) => pullRequests.record.forConversation(chat),
+        artifactsOf: (chat) => artifacts.list(chat),
+        threadLink: ({ workspaceId, agentId }) => {
+          const over = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.subagentOf?.agentId
+          return chatLinkFor({ environmentId: ownEnvironmentId, chatId: workspaceId }, agentId, over ? [over] : [])
+        },
+        artifactLink: ({ workspaceId, agentId }, artifactId) => {
+          const over = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]?.subagentOf?.agentId
+          return artifactLinkFor({
+            environmentId: ownEnvironmentId,
+            chatId: workspaceId,
+            agentId,
+            artifactId,
+            under: over ? [over] : [],
+          })
+        },
+      })
+    : null
+  if (projectsAgent) projectAgent = projectsAgent
   const stopFollowingProjectChats = projects
     ? [
         workspaceRegistry.subscribe(() => projects.chatsChanged()),
         conversations.onEvent((event) => projects.chatMoved(event.workspaceId)),
+        // A timer stands still while the computer sleeps; waking reads the clock again.
+        powerActivity.onResume(() => projects.routines.wokeUp()),
       ]
     : []
 
@@ -2237,8 +2343,15 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // by the last quit, and a chat that waits on one needs its session for every
   // list to say so. No agent's process starts until the chat's next turn.
   const coreStartedAt = Date.now()
-  void agentSecrets.waitingChats().then(async (chats) => {
-    subagents.reconcile(coreStartedAt)
+  const chatsAwaitingSecrets = agentSecrets.waitingChats()
+  // The sub-agents that the last quit cut off are ended first, so that they
+  // take no place from the ones that wait for their turn (subagent-start.ts).
+  const subagentsReconciled = chatsAwaitingSecrets.then(
+    () => subagents.reconcile(coreStartedAt),
+    () => subagents.reconcile(coreStartedAt),
+  )
+  void chatsAwaitingSecrets.then(async (chats) => {
+    await subagentsReconciled
     await openTurnsClosed
     const host = createConversationHost()
     for (const chat of chats) {
@@ -2526,6 +2639,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
    * abandoned instead.
    */
   async function shutdown(): Promise<void> {
+    shuttingDown = true
     const legs: Array<() => unknown> = [
       // First, while every chat still works: what the stop cuts short is
       // written down, to be sent on once the server is back.
@@ -2549,6 +2663,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
         for (const stop of stopFollowingScheduledMessages.splice(0)) stop()
         return scheduledMessages.dispose()
       },
+      () => projects?.routines.close(),
       () => scheduledAgents.stop(),
       () => {
         for (const stop of stopFollowingAutoCompact.splice(0)) stop()
@@ -2719,6 +2834,11 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     artifacts,
     /** The person's projects (projects.ts); null in the long-lived agents' container. */
     projects,
+    /** Settles once the sub-agents that the last quit cut off are written down as ended. */
+    subagentsReconciled,
+    isShuttingDown: () => shuttingDown,
+    /** What a project's agent is told and remembers (project-agent.ts); null where there are no projects. */
+    projectsAgent,
     /** The secrets that chats' agents ask the person for (agent-secrets.ts). */
     agentSecrets,
     /** The Settled chats settings, as the windows push them; the rest sweep reads them. */

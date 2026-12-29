@@ -763,6 +763,64 @@ export const en = {
       idle: 'Nothing running',
       nothingYet: 'Nothing started yet',
     },
+    // A thread: a chat that the project's agent started for one piece of work.
+    thread: {
+      message: 'Message this thread',
+      threadOf: (project: string) => `Thread of ${project}`,
+      threadOf2: <T>(project: T) => ['Thread of ', project] as const,
+      youSaidThisIn: (project: string) => `You said this in ${project}`,
+      worksIn: (folder: string) => `Works in ${folder}`,
+      buildsOn: 'Builds on',
+    },
+    // The threads as the project's card, and its page on the phone, list them.
+    threads: {
+      groups: { waiting: 'Waiting on you', working: 'Working', review: 'Ready to review', done: 'Done' },
+      doneCount: (count: number) => `Done · ${count}`,
+      threads: 'Threads',
+      none: 'No threads yet. Ask for something here, and each piece of work gets a thread of its own.',
+      needsYou: 'Needs your answer',
+      signIn: 'Needs you to sign in',
+      queued: 'Starts when another one is done',
+      starting: 'Starting',
+      working: 'Working',
+      step: (step: string, done: number, total: number) => `${step} · ${done} of ${total}`,
+      tasksDone: (done: number, total: number) => `${done} of ${total} tasks`,
+      pullRequestOpen: 'Pull request open',
+      checksFailed: (count: number) =>
+        count === 1 ? 'Pull request open, 1 check failed' : `Pull request open, ${count} checks failed`,
+      pullRequest: {
+        'first-read': 'Pull request open',
+        checks: 'Pull request open, checks running',
+        behind: 'Pull request open, needs the newest code',
+        conflicts: 'Pull request open, has conflicts',
+        'changes-requested': 'Pull request open, changes asked for',
+        review: 'Pull request open, checks passed',
+        merge: 'Pull request ready to merge',
+      },
+      merged: 'Pull request merged',
+      lookAtIt: 'Made something for you to look at',
+      failed: 'Stopped by an error',
+      stopped: 'Stopped',
+      done: 'Done',
+      // The small counts above the message box, which open the card.
+      counts: {
+        questions: (count: number) => (count === 1 ? '1 question' : `${count} questions`),
+        working: (count: number) => `${count} working`,
+        review: (count: number) => `${count} to review`,
+        artifacts: (count: number) => (count === 1 ? '1 artifact' : `${count} artifacts`),
+        routines: (count: number) => (count === 1 ? '1 routine' : `${count} routines`),
+        opensDetails: (what: string) => `${what}. Open project details.`,
+      },
+      openThread: (name: string) => `Open ${name}`,
+      madeBy: (thread: string) => `From ${thread}`,
+    },
+    // What a project does at set times: its card, and the row in its chat when one starts.
+    // The rest of its words are the dog bots' (`residents`).
+    routines: {
+      title: 'Routines',
+      waiting: 'Starts when the chat is free',
+      ran: (name: string) => `Routine: ${name}`,
+    },
     agentsWorking: 'Working',
     rename: 'Rename',
     edit: 'Edit project',
@@ -795,6 +853,8 @@ export const en = {
       'Pink',
     ],
     repositoryHint: 'Where the agents in this project work.',
+    addRepository: 'Add another repository',
+    removeRepository: (folder: string) => `Remove ${folder}`,
     machineOfProject: 'Computer this project is on',
     // As it stands inside a sentence: 'A folder on this computer'.
     thisComputer: 'this computer',
@@ -4536,6 +4596,15 @@ export const en = {
         subAgentsOfThisChat: (running: unknown, max: unknown) =>
           `${running} sub-agents of this chat are running, and ${max} is the most at once. Wait for one to end, or cancel one.`,
         theSubAgentCouldNot: 'The sub-agent could not start.',
+        waitsForItsTurn:
+          'As many as can run at once are running, so it waits for its turn and starts by itself. Its result reaches you as a notice when it ends, so do not start it again.',
+        subAgentStillWaits: (agentId: unknown) =>
+          `Sub-agent "${agentId}" still waits for its turn with the task that you gave it. Cancel it first to give it another.`,
+        repositoryIsNotOneOf: (repositories: string) =>
+          repositories
+            ? `"repository" must be one of the project's: ${repositories}.`
+            : '"repository" is only for the agent of a project that has repositories.',
+        buildsOnIsLinks: (max: unknown) => `"buildsOn" must be a list of at most ${max} links.`,
         itsResultReachesYouAs:
           'Its result reaches you as a notice when it ends; end your turn or call subagent.status with wait.',
         callSubagentStatusWithWait: 'Call subagent.status with wait for its result: no notice will reach this chat.',
@@ -7268,6 +7337,8 @@ export const en = {
         couldNotRecordTheAnswer: 'Couldn’t save the answer.',
         // A sub-agent that a usage limit stopped, with when Studio resumes it.
         waitsForLimit: (clock: unknown) => `Waits for the usage limit until ${clock}`,
+        // As many as can run at once are running.
+        waitsForItsTurn: 'Waits for its turn',
       },
       // src/renderer/src/components/panels/agentChat/ChatViewErrorBoundary.tsx
       chatViewErrorBoundary: {
@@ -7422,10 +7493,26 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/conversationLinks.tsx
       conversationLinks: {
         chat: 'Chat',
-        chatOn: (title: string, machine: string) => `${title}, on ${machine}`,
         open: (token: unknown) => `Open ${token}`,
         noExternalEditorIsAvailable: 'No external editor is available',
         fileNotFound: (path: unknown) => `File not found: ${path}`,
+      },
+      // src/renderer/src/components/panels/agentChat/LinkPreview.tsx
+      linkPreview: {
+        working: 'Working',
+        needsYou: 'Needs you',
+        // A sub-agent that starts once another one is done.
+        queued: 'Waits for its turn',
+        idle: 'Idle',
+        done: 'Done',
+        failed: 'Failed',
+        stopped: 'Stopped',
+        tasks: (done: number, total: number) => (total === 1 ? `${done} of 1 task` : `${done} of ${total} tasks`),
+        active: (ago: string) => `active ${ago}`,
+        chatGone: 'This chat was deleted',
+        chatAway: 'Can’t check on it right now',
+        saved: (ago: string) => `saved ${ago}`,
+        artifactGone: 'It is no longer kept with its chat',
       },
       // src/renderer/src/components/panels/agentChat/conversationReplayView.tsx
       conversationReplayView: {
@@ -8024,18 +8111,32 @@ export const en = {
         backUp: (steps: number) => `${steps === 1 ? 'One more step' : `${steps} more steps`} back up`,
         backUpToTheChat: 'Back up to the chat',
         thisSubagent: 'This subagent',
+        waitsForItsTurn: 'It starts by itself when another one is done. You can message it then.',
         itEndedWithAnError: (name: unknown) => `${name} ended with an error`,
         askParentToResume: (parent: unknown) => `Ask ${parent} to resume it, or start it again from there.`,
         resumeFromParent: 'Ask the chat that started it to resume it, or start it again from there.',
         openParent: (parent: unknown) => `Open ${parent}`,
         messageWhoStartedIt: 'Message the chat that started it instead.',
         goBack: 'Go back',
+        close: (name: unknown) => `Close ${name}`,
         goTo: (parentName: unknown) => `Go to ${parentName}`,
         subagent: 'Subagent',
+      },
+      // src/renderer/src/components/panels/agentChat/subagentWork.tsx
+      subagentWork: {
+        itsWork: 'Its work',
+        tasksDone: (completed: number, total: number) => `${completed} of ${total} tasks`,
       },
       // src/renderer/src/components/panels/agentChat/subagentRequests.tsx
       subagentRequests: {
         isAsking: ' is asking',
+        questionFrom: 'Question from',
+        permissionFor: 'Permission needed for',
+        planFrom: 'Plan from',
+        openThread: (name: string) => `Open ${name}`,
+        dismissed: 'You dismissed this question',
+        allowed: (name: string) => `You allowed this for ${name}`,
+        denied: (name: string) => `You didn’t allow this for ${name}`,
         theAnswerDidNotGo: 'Couldn’t send your response. Try again.',
       },
       // src/renderer/src/components/panels/agentChat/chatEngine.ts
@@ -8442,8 +8543,8 @@ export const en = {
         assistantReplyStopped: 'Assistant reply stopped.',
         messageSent: 'Message sent.',
       },
-      // src/renderer/src/components/panels/agentChat/composerQuoteChips.ts
-      composerQuoteChips: {
+      // src/renderer/src/components/panels/agentChat/composerChips.ts
+      composerChips: {
         quote: (n: number) => `Quote ${n}`,
       },
       // src/renderer/src/components/panels/agentChat/dictation/
@@ -10907,6 +11008,7 @@ export const en = {
       back: 'Back',
       readingFolders: 'Reading the folders',
       anotherFolder: 'Another folder',
+      severalRepositories: 'More than one repository',
       useThisFolder: 'Use this folder',
       noFoldersInside: 'There are no folders inside this one. You can still use it.',
       creating: 'Creating…',
@@ -17401,6 +17503,7 @@ export const en = {
         theSessionWasNotRestarted: 'The session didn’t restart.',
         subAgent: 'Sub-agent',
         noEligibleConversationOnThis: 'Couldn’t find that chat on this machine.',
+        waitsForItsTurn: 'It starts by itself when another one is done. You can message it then.',
         conversationIsUnavailable: 'Can’t open this chat right now.',
         thisDesktopCannotAddA: 'This desktop can’t add a forked chat.',
         theNewChatNeedsAn: 'The new chat needs an id of its own.',
@@ -17453,7 +17556,7 @@ export const en = {
         aChatOnAnotherMachine: (kind: unknown) => `A chat on another machine cannot ${kind} from here.`,
         thatMachineCannotBeReached: 'This computer can’t reach that machine.',
         thisComputerKnowsNoMachine: (environmentId: unknown) =>
-          `This computer knows no machine whose environment id is "${environmentId}".`,
+          `This computer isn't connected to the machine with the environment id "${environmentId}", so a chat there can't be reached from here. The person can still open the chat from its link.`,
         thatChatIsInA:
           'That chat is in a container that a paired desktop made, which an agent here cannot reach. Ask an agent on that desktop, or open the chat in a window.',
         hasNotGrantedThisComputer: (name: unknown, said: string) =>
@@ -17718,6 +17821,25 @@ export const en = {
       hasAChat: 'This project already has its chat. Open the project to see it.',
       stillStarting: 'This project is busy right now. Try again in a moment.',
       chatNotDeleted: "Couldn't delete the project's chat, so nothing was deleted. Try again.",
+      // src/server/projects/project-routines.ts: the first is why a routine's last run failed.
+      routines: {
+        noChat: 'This project has no chat. Send it a message first.',
+        noSuchRoutine: 'That routine no longer exists.',
+        tooMany: (max: number) => `A project can have ${max} routines. Change or delete one first.`,
+      },
+      // src/server/projects/project-notes.ts and project-tools.ts: what the project's agent is answered.
+      onlyItsAgent: 'Only the agent of a project can use the project tools, from the project’s own chat.',
+      badKind: (kinds: string) => `"kind" must be one of: ${kinds}.`,
+      badText: '"text" and "replaces" are text when they are given.',
+      badQuery: '"query" is the words to look for.',
+      noted: 'Written down. You are given your notes again whenever this chat is shortened or starts again.',
+      notes: {
+        nothingToWrite: 'Give "text" to add a note, or "replaces" to take one away.',
+        tooLong: (max: number) => `A note is at most ${max} characters. Write down what matters, in one sentence.`,
+        noSuchNote:
+          'No note reads like that. "replaces" is the whole line as project.status shows it, without its dash.',
+        full: 'Your notes are full. Take away or shorten what is no longer needed, with "replaces", and then add this.',
+      },
     },
     // src/server/residents: the desktop's end of the person's long-lived agents.
     // src/server/residents/key-tools.ts: the keys that the person gives a dog bot. The first ones answer the bot.

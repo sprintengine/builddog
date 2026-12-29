@@ -144,6 +144,8 @@ export type ChatPillsInput = {
   workflows?: readonly ConversationWorkflow[]
   /** Opens a workflow's board in place of the chat. Absent where this view cannot. */
   onOpenWorkflow?: (workflow: ConversationWorkflow) => void
+  /** The checklist and the pull request stand above the transcript already, in a subagent's chat (subagentWork.tsx). */
+  workShown?: boolean
 }
 
 /** What the row and the small pill beside the "+" both read. */
@@ -172,6 +174,7 @@ export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
     localServers,
     scheduled,
     workflows = NO_WORKFLOWS,
+    workShown = false,
   } = input
   const agents = useMemo(() => {
     // A workflow's agents, and the agents those started through the
@@ -241,8 +244,8 @@ export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
     const shown: Record<ChatStatusPillId, boolean> = {
       agents: agents.length > 0,
       workflow: workflow !== null,
-      tasks: tasksPillShows(tasks, goal),
-      pr: sortedPullRequests.length > 0,
+      tasks: tasksPillShows(workShown ? null : tasks, goal),
+      pr: !workShown && sortedPullRequests.length > 0,
       running: running !== null,
       scheduled: scheduledCount > 0,
     }
@@ -256,7 +259,7 @@ export function useChatPillFacts(input: ChatPillsInput): ChatPillFacts {
       shown,
       saying: chatPillsSaying(shown),
     }
-  }, [input, agents, tasks, goal, running, workflow, sortedPullRequests, scheduledCount])
+  }, [input, agents, tasks, goal, running, workflow, sortedPullRequests, scheduledCount, workShown])
 }
 
 /** Up to three harness logos, sideways, the way stacks run (owner ruling 2026-11-30). */
@@ -299,7 +302,7 @@ function TaskStepGlyph({ status }: { status: TodoStepStatus }): JSX.Element {
 }
 
 /** How far along the list is, as a ring on the 16-grid. */
-function TaskRing({ done }: { done: number }): JSX.Element {
+export function TaskRing({ done }: { done: number }): JSX.Element {
   const circumference = 2 * Math.PI * 5.5
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="icon-sm">
@@ -391,6 +394,35 @@ function AgentTag({ agent }: { agent: LiveAgent }): JSX.Element | null {
   )
 }
 
+/** The agent's checklist, a line for each step. */
+export function TaskSteps({ tasks }: { tasks: NonNullable<ChatPillFacts['tasks']> }): JSX.Element {
+  return (
+    <ul aria-label={words.taskList(tasks.completed, tasks.total)} className="flex flex-col gap-1 text-meta leading-5">
+      {tasks.steps.map((step, index) => (
+        <li
+          key={index}
+          className={`flex items-start gap-2 ${
+            step.status === 'completed'
+              ? 'text-[color:var(--text-subtle)]'
+              : step.status === 'in_progress'
+                ? 'text-[color:var(--text-strong)]'
+                : 'text-[color:var(--text-muted)]'
+          }`}
+        >
+          <span
+            className="flex shrink-0"
+            style={step.status === 'completed' ? undefined : { color: chatPillInk('tasks') }}
+          >
+            <TaskStepGlyph status={step.status} />
+          </span>
+          <span className="sr-only">{STEP_WORD[step.status]}: </span>
+          <span className="min-w-0 break-words">{step.label}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function TasksCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
   const { tasks } = facts
   const { goal } = facts.input
@@ -405,34 +437,7 @@ function TasksCard({ facts }: { facts: ChatPillFacts }): JSX.Element {
           </span>
         </div>
       ) : null}
-      {tasks ? (
-        <ul
-          aria-label={words.taskList(tasks.completed, tasks.total)}
-          className="flex flex-col gap-1 text-meta leading-5"
-        >
-          {tasks.steps.map((step, index) => (
-            <li
-              key={index}
-              className={`flex items-start gap-2 ${
-                step.status === 'completed'
-                  ? 'text-[color:var(--text-subtle)]'
-                  : step.status === 'in_progress'
-                    ? 'text-[color:var(--text-strong)]'
-                    : 'text-[color:var(--text-muted)]'
-              }`}
-            >
-              <span
-                className="flex shrink-0"
-                style={step.status === 'completed' ? undefined : { color: chatPillInk('tasks') }}
-              >
-                <TaskStepGlyph status={step.status} />
-              </span>
-              <span className="sr-only">{STEP_WORD[step.status]}: </span>
-              <span className="min-w-0 break-words">{step.label}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {tasks ? <TaskSteps tasks={tasks} /> : null}
     </div>
   )
 }
@@ -814,6 +819,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   knowledge = null,
   otherCardOpen = false,
   onCardOpen,
+  lead,
 }: {
   facts: ChatPillFacts
   onHide: () => void
@@ -831,6 +837,8 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   otherCardOpen?: boolean
   /** A pill's card is opening: the other card closes. */
   onCardOpen?: (focusBack: boolean) => void
+  /** Pills at the row's head that are not about this chat's own turn: a project's counts. */
+  lead?: React.ReactNode
 }): JSX.Element | null {
   const [openId, setOpenId] = useState<OpenPillId | null>(null)
   useEffect(() => {
@@ -877,7 +885,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
   // over its own pill (owner, 2026-12-04).
   useCardOverPill(rootRef, cardRef, open, () => (open ? pillRefs.current.get(open) : null))
 
-  if (shownIds.length === 0 && !knowledge) return null
+  if (shownIds.length === 0 && !knowledge && !lead) return null
   const statusOpen = open !== null && open !== 'knowledge' ? open : null
   const head = statusOpen ? cardHead(statusOpen, facts) : null
   return (
@@ -946,6 +954,7 @@ export const ChatPillsRow = memo(function ChatPillsRow({
         </ChatPillCard>
       ) : null}
       <ChatPillRow ariaLabel={words.rowLabel}>
+        {lead}
         {shownIds.map((id) => {
           const face = pillFace(id, facts)
           return (

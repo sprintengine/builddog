@@ -61,7 +61,9 @@ import type {
   ConversationSideQuestionResult,
   ConversationSubscribeInput,
 } from '../../shared/conversation-runtime'
+import { readChatGlance } from './chat-glance'
 import { newestSession, type ConversationBackend } from './conversation-backend'
+import type { StudioChatGlance } from '../../../packages/studio-protocol/src/followed'
 import type { ConversationModelCatalog } from '../../main/conversation-model-catalog'
 import { ConversationSessionApi } from '../../main/conversation-session-api'
 import { latestTurnEnd } from '../../main/automation/conversation-lifecycle'
@@ -376,6 +378,12 @@ export type ConversationGatewayHost = {
     key: Pick<ConversationKey, 'workspaceId' | 'agentId'>,
     listener: (subagents: ConversationSubagent[]) => void,
   ): () => void
+  /**
+   * What a link to a chat, or to a sub-agent's chat, shows before it is
+   * opened; null for a chat or an agent that is not here. Absent on a host
+   * that keeps no records.
+   */
+  glance?(chat: { workspaceId: string; agentId?: string }): Promise<StudioChatGlance | null>
   /**
    * Follow how a chat's checkout stands, as this desktop's own Diff tab reads
    * it (`conversation-changes`): told now, and again whenever it reads
@@ -729,8 +737,8 @@ export type ConversationListWorkspace = {
   agents?: Readonly<
     Record<
       string,
-      | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound'> &
-          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode'>>)
+      | (Pick<AgentState, 'subagentOf' | 'subagentReadOnly' | 'subagentEnd' | 'subagentRound' | 'subagentQueued'> &
+          Partial<Pick<AgentState, 'name' | 'conversation' | 'conversationMode' | 'cliPermissionMode' | 'execution'>>)
       | undefined
     >
   >
@@ -823,6 +831,8 @@ export type ConversationRegistryLink = {
    * ended (`conversation-subagents`). Absent, nothing is watched.
    */
   subagentChanges?: (listener: () => void) => () => void
+  /** The pull requests that a sub-agent's own agent opened, as the record holds them now. */
+  subagentPullRequests?: (chat: { workspaceId: string; agentId: string }) => ConversationWirePullRequest[]
   /**
    * Reads a chat's changes in its checkout on this computer, as the Diff tab
    * here reads them (`conversation-changes`). Absent, nothing is read and the
@@ -1378,6 +1388,8 @@ export function createConversationGatewayHost(
       const error = agent.subagentEnd?.error
       const failure = subagentFailureOf(agent, latest)
       const round = agent.subagentRound
+      const branch = agent.execution?.branch
+      const pullRequests = registry.subagentPullRequests?.(key) ?? []
       rows.push({
         ...key,
         title: agent.name || copy.server.core.conversationHost.subAgent,
@@ -1390,6 +1402,10 @@ export function createConversationGatewayHost(
         status: subagentLiveStatusOf(agent, latest),
         task: parent.task ?? '',
         startedAt: wholeNumber(parent.startedAt) ?? 0,
+        ...(latest?.tasks ? { tasks: latest.tasks } : {}),
+        ...(latest?.waitingFor ? { waitingFor: latest.waitingFor } : {}),
+        ...(branch ? { branch } : {}),
+        ...(pullRequests.length > 0 ? { pullRequests } : {}),
         ...(epoch(agent.subagentEnd?.at) ? { endedAt: Math.trunc(agent.subagentEnd.at) } : {}),
         ...(error ? { error } : {}),
         ...(failure ? { failure } : {}),
@@ -2264,6 +2280,23 @@ export function createConversationGatewayHost(
             watchHeld({ list: subagentsOf, onChanged: registry.subagentChanges! }, key, listener),
         }
       : {}),
+    ...(registry.workspaceOf
+      ? {
+          glance: (chat) =>
+            readChatGlance(
+              {
+                chatOf: recordsFor(),
+                sessionsOf,
+                keyOf: (workspaceId, agentId) => {
+                  const workspaceRoot = resolveWorkspaceRoot(workspaceId)
+                  return workspaceRoot ? { workspaceRoot, workspaceId, agentId } : null
+                },
+                runtime,
+              },
+              chat,
+            ),
+        }
+      : {}),
     ...(registry.checkoutChanges
       ? {
           watchChanges: (key, listener) => registry.checkoutChanges!.watch(chatOf(key), listener),
@@ -2277,6 +2310,10 @@ export function createConversationGatewayHost(
     },
     command(key, deviceId, commandId, command, fingerprint, options) {
       const carried = options?.carried
+      // One that waits for its turn has not been given its task: a message now
+      // would start it without, in the wrong folder, and its end would drop the task.
+      if (command.kind === 'send' && registry.workspaceOf?.(key.workspaceId)?.agents?.[key.agentId]?.subagentQueued)
+        return Promise.resolve({ ok: false, message: copy.server.core.conversationHost.waitsForItsTurn })
       // Held to the caller's limit only where the command drives the chat.
       const limit = options?.limit !== undefined && drivesChat(command) ? options.limit : undefined
       const bound: CallerLimit = limit ? { limit, ...(options?.strictLimit ? { strictLimit: true } : {}) } : {}

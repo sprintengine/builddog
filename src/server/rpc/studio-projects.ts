@@ -1,5 +1,6 @@
 import type { StudioProjects, StudioProjectsMethodMap } from '../../../packages/studio-protocol/src/public'
 import type { Projects } from '../projects/projects'
+import type { ResidentAnswer } from './studio-residents'
 import { familyOf, ok, unknownFolder, type FamilyHandlers, type KeepAnswer, type MayName } from './studio-rpc-answers'
 
 // The router's answers to `projects.*`: the projects that this server keeps.
@@ -9,6 +10,7 @@ import { familyOf, ok, unknownFolder, type FamilyHandlers, type KeepAnswer, type
 /** What the router and a connection ask of the server's projects. */
 export type StudioProjectsDomain = Pick<Projects, 'create' | 'update' | 'delete' | 'startChat' | 'onChanged'> & {
   list(): StudioProjects
+  routines: Pick<Projects['routines'], 'pauseRoutine' | 'deleteRoutine'>
 }
 
 export function createStudioProjectsHandlers(
@@ -34,8 +36,20 @@ export function createStudioProjectsHandlers(
       }),
     'projects.delete': ({ commandId, id }, asking) =>
       change('projects.delete', asking, commandId, (all) => all.delete(id).then(answered)),
+    'projects.routine.pause': ({ commandId, id, routineId, paused }, asking) =>
+      change('projects.routine.pause', asking, commandId, ({ routines }) =>
+        routines.pauseRoutine(id, routineId, paused).then(routineAnswered),
+      ),
+    'projects.routine.delete': ({ commandId, id, routineId }, asking) =>
+      change('projects.routine.delete', asking, commandId, ({ routines }) =>
+        routines.deleteRoutine(id, routineId).then(routineAnswered),
+      ),
   }
 }
+
+const routineAnswered = (done: ResidentAnswer<unknown>) =>
+  // The one thing that is refused here is a routine, or a project, that is gone.
+  done.ok ? ok({}) : { ok: false as const, error: { code: 'not_found' as const, message: done.error.message } }
 
 function answered<R, C extends 'not_found' | 'conflict'>(
   done: { ok: true; result: R } | { ok: false; code: C; message: string },

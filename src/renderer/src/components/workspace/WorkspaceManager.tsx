@@ -196,6 +196,7 @@ import {
   environmentChatsNow,
   environmentIdOfRoute,
   heldChatOpenSpec,
+  layerOfAddress,
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
 import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
@@ -349,7 +350,7 @@ import {
   useWindowNavigationHistory,
   windowNavLocation,
 } from './windowNavigationHistory'
-import { useBoardLocation } from '../panels/agentChat/subagentViewStack'
+import { openLinkedSubagent, useBoardLocation } from '../panels/agentChat/subagentViewStack'
 import {
   conversationAgentRuntimePatch,
   conversationLaunchDraftPatch,
@@ -4880,7 +4881,10 @@ export default function WorkspaceManager() {
       // computer's included, and the ones each has settled: a link opens a
       // settled chat as Settings ▸ Settled chats' Open does.
       const rows = [...environmentChatsNow(state), ...environmentChatsNow(state, true)]
-      void openChatLink(link, {
+      // A sub-agent has no tab: its chat opens on the agent that it works for, and the sub-agent in that chat.
+      const { under, agentId: linkedAgentId } = link
+      const inChat = under?.[0] ? { ...link, agentId: under[0] } : link
+      const opened = openChatLink(inChat, {
         localEnvironmentId: ids?.local ?? null,
         getChat: (chatId) =>
           chatHereOfRows(rows, chatId, {
@@ -4922,6 +4926,11 @@ export default function WorkspaceManager() {
             title: appCopy.workspace.workspaceManager.thatChatIsnTOn,
             description: appCopy.workspace.workspaceManager.itWasClosedHereOr,
           }),
+      })
+      void opened.then((shown) => {
+        if (!shown || !under || !linkedAgentId) return
+        const layerId = layerOfAddress(useWorkspaceStore.getState(), link)
+        if (layerId) openLinkedSubagent(layerId, under, linkedAgentId)
       })
     }
     return () => {

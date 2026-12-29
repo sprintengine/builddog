@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import { create } from 'zustand'
 
 import type { StudioProject } from '../../../../../packages/studio-protocol/src/public'
@@ -157,6 +157,14 @@ export function useChatProject(chat: {
     // One machine can be reached two ways, and is listed by one of them.
     return held.find((project) => project.route === route) ?? held[0] ?? null
   })
+}
+
+/** The project that what is drawn here belongs to: its chat's, and that of every subagent opened from it. */
+const ProjectAroundContext = createContext<WindowProject | null>(null)
+export const ProjectAroundProvider = ProjectAroundContext.Provider
+
+export function useProjectAround(): WindowProject | null {
+  return useContext(ProjectAroundContext)
 }
 
 /** How long this computer's record of a chat that was just made is waited for. */

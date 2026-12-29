@@ -4,6 +4,7 @@ import { test } from 'vitest'
 import type { ConversationSessionSummary } from '../shared/conversation-runtime'
 import {
   AUTO_COMPACT_EXPIRY_SKEW_MS,
+  PROJECT_COMPACT_AT_TOKENS,
   autoCompactPlan,
   createAutoCompactScheduler,
   type AutoCompactChat,
@@ -240,4 +241,61 @@ test('settled and non-Claude chats arm nothing', () => {
     each.time.advance(5 * MINUTE)
     assert.deepEqual(each.sent, [])
   }
+})
+
+const projectChat = (project: Partial<NonNullable<AutoCompactChat['project']>> = {}) =>
+  chat({ autoCompactEnabled: false, project: { held: false, ...project } })
+const hour = (recacheTokens: number) =>
+  session({ promptCache: { ttl: '1h', expiresAt: NOW + 40 * MINUTE, recacheTokens } })
+
+test('a project’s chat compacts whatever the switches say, from 50k tokens before an hour’s cache goes', () => {
+  assert.deepEqual(autoCompactPlan(hour(50_000), projectChat(), false, NOW), {
+    kind: 'at',
+    at: NOW + 40 * MINUTE - skew - 5 * MINUTE,
+    expiresAt: NOW + 40 * MINUTE,
+  })
+  assert.deepEqual(autoCompactPlan(hour(49_999), projectChat(), false, NOW), { kind: 'skip', reason: 'small' })
+  const short = session({ promptCache: { ttl: '5m', expiresAt: NOW + 4 * MINUTE, recacheTokens: 60_000 } })
+  assert.deepEqual(autoCompactPlan(short, projectChat(), false, NOW), { kind: 'skip', reason: 'small' })
+})
+
+test('at 150k tokens it compacts as its turn ends, never in one, nor while a question or a message waits', () => {
+  const large = hour(PROJECT_COMPACT_AT_TOKENS)
+  assert.deepEqual(autoCompactPlan(large, projectChat(), false, NOW), {
+    kind: 'at',
+    at: 0,
+    expiresAt: NOW + 40 * MINUTE,
+    full: PROJECT_COMPACT_AT_TOKENS,
+  })
+  assert.equal('full' in autoCompactPlan(large, chat(), false, NOW), false)
+  const working = { ...large, status: 'active' as const, phase: 'running' as const }
+  assert.deepEqual(autoCompactPlan(working, projectChat(), false, NOW), { kind: 'skip', reason: 'busy' })
+  assert.deepEqual(autoCompactPlan(large, projectChat({ held: true }), false, NOW), { kind: 'skip', reason: 'held' })
+})
+
+test('a CLI with no reading of a cache compacts by its own count, and one that cannot is left alone', () => {
+  const codex = session({ providerId: 'codex-agent', promptCache: undefined })
+  assert.equal(autoCompactPlan(codex, projectChat({ tokens: 150_000 }), false, NOW).kind, 'at')
+  assert.equal(autoCompactPlan(codex, projectChat({ tokens: 149_999 }), false, NOW).kind, 'skip')
+  const other = session({ providerId: 'opencode-agent', promptCache: undefined })
+  assert.equal(autoCompactPlan(other, projectChat({ tokens: 150_000 }), false, NOW).kind, 'skip')
+})
+
+test('a large project’s chat is compacted once, again when it has grown, and afresh once it was', () => {
+  const s = scheduler({ sessions: [hour(160_000)], chat: projectChat() })
+  const turn = (recacheTokens: number | null, minutes: number) => {
+    const promptCache = { ttl: '1h' as const, expiresAt: NOW + minutes * MINUTE, recacheTokens }
+    s.setSessions([session({ promptCache })])
+    s.compact.recompute()
+    s.time.advance(1_000)
+    return s.sent.length
+  }
+  assert.equal(turn(160_000, 40), 1)
+  // The compaction failed, and its own request moved the cache's expiry on.
+  assert.equal(turn(161_000, 60), 1)
+  assert.equal(turn(185_000, 61), 2)
+  // This one went through: the next is at the usual size again.
+  assert.equal(turn(null, 62), 2)
+  assert.equal(turn(149_000, 63), 2)
+  assert.equal(turn(151_000, 64), 3)
 })

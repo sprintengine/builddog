@@ -51,16 +51,17 @@ export function ProjectMaker({
   const [hue, setHue] = useState<number | null>(project?.hue ?? null)
   const [tab, setTab] = useState<Tab>('glyph')
   const [machine, setMachine] = useState<EnvironmentTarget | null>(project ? targetOfProject(project) : null)
-  // Which folder was picked, and on which machine: another machine has its own.
-  const [folder, setFolder] = useState<{ route: string; path: string } | null>(
-    project?.repositories[0] ? { route: project.route, path: project.repositories[0] } : null,
+  // Which folders were picked, and on which machine: another machine has its own.
+  const [folders, setFolders] = useState<{ route: string; paths: readonly string[] } | null>(
+    project?.repositories.length ? { route: project.route, paths: project.repositories } : null,
   )
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   const target = machine ?? { route: WINDOW_STUDIO_ROUTE, name: words.thisComputer }
   const browse = useMachineBrowse(target)
-  const repository = folder?.route === target.route ? folder.path : project ? null : lastUsedFolder(browse)
+  const suggestedFolder = project ? null : lastUsedFolder(browse)
+  const repositories = folders?.route === target.route ? folders.paths : suggestedFolder ? [suggestedFolder] : []
 
   const suggested = projectLookOf(name)
   const look = { glyph: glyph ?? suggested.glyph, hue: hue ?? suggested.hue }
@@ -82,15 +83,14 @@ export function ProjectMaker({
     setSaving(true)
     setProblem(null)
     try {
-      const chosen = { name: called, ...look }
+      const chosen = { name: called, ...look, repositories: [...repositories] }
       if (project && opened) {
-        const changes = changedProjectChoices(opened, project, { ...chosen, repository })
+        const changes = changedProjectChoices(opened, project, chosen)
         onDone(
           Object.keys(changes).length > 0 ? await projectsApi.update(target, project.id, changes) : project,
           target,
         )
-      } else
-        onDone(await projectsApi.create(target, { ...chosen, repositories: repository ? [repository] : [] }), target)
+      } else onDone(await projectsApi.create(target, chosen), target)
     } catch (error) {
       setProblem(plainReason(words.couldNotSave, error))
       setSaving(false)
@@ -173,11 +173,11 @@ export function ProjectMaker({
             <ProjectRepository
               target={target}
               browse={browse}
-              folder={repository}
+              folders={repositories}
               fixedMachine={project !== undefined}
               hasChat={Boolean(project?.chatId)}
               onMachine={setMachine}
-              onFolder={(path) => setFolder({ route: target.route, path })}
+              onFolders={(paths) => setFolders({ route: target.route, paths })}
             />
           )}
         </div>

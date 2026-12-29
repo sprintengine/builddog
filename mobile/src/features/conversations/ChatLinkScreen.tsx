@@ -10,7 +10,9 @@ import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { useChats } from "./ChatsContext";
 import { chatOpenedKey, chatRowTitle, resolveChatLink, type ChatListRow } from "./conversationListLogic";
-import type { ChatLink, ConversationTarget } from "./conversationLogic";
+import type { ChatLink } from "./conversationLogic";
+import type { HomeStackParamList } from "../../navigation/types";
+import { useLinkedSubagent } from "./linkedChats";
 import { copy } from "../../../../src/shared/copy";
 
 const words = copy.phone.conversations.chatLinkScreen;
@@ -21,19 +23,23 @@ const words = copy.phone.conversations.chatLinkScreen;
  * desktop's chats afresh and looks for it on the desktop that is that
  * environment (`resolveChatLink`); a link that names no environment is
  * looked for on every desktop. On one desktop it opens at once, in place of
- * this screen; on several the person picks; on none it says so. Like the
- * desktop, it only ever navigates.
+ * this screen; on several the person picks; on none it says so. A link to a
+ * sub-agent opens the sub-agent, with its chat one step up. Like the desktop,
+ * it only ever navigates.
  */
 export function ChatLinkScreen({
   link,
+  under,
   onBack,
   onOpen,
   onPair,
 }: {
   link: ChatLink;
+  /** For a link to a sub-agent, the agents that it runs under, as the link's `under` has them. */
+  under?: string;
   onBack: () => void;
   /** Opens the chat in this screen's place. */
-  onOpen: (target: ConversationTarget) => void;
+  onOpen: (target: HomeStackParamList["Conversation"]) => void;
   /** To pairing, for a phone that no desktop shares its chats with. */
   onPair: () => void;
 }) {
@@ -63,9 +69,15 @@ export function ChatLinkScreen({
   }, [attempt]);
 
   const target = useMemo(() => (read ? resolveChatLink(link, chats) : null), [read, link, chats]);
+  const subagent = useLinkedSubagent();
   const open = (row: ChatListRow) => {
     markChatOpened(chatOpenedKey(row.deviceId, row.thread.agentId));
-    onOpen({ deviceId: row.deviceId, thread: row.thread });
+    const chat = { deviceId: row.deviceId, thread: row.thread };
+    if (!under || !link.agentId) return onOpen(chat);
+    // A sub-agent is in no list of chats: it is found from the chat it works for, which opens where it is gone.
+    void subagent(row.deviceId, { workspaceId: link.chatId, agentId: link.agentId, under: under.split(",") }).then((found) =>
+      onOpen(found ? { deviceId: row.deviceId, ...found } : chat),
+    );
   };
   const opened = useRef(false);
   useEffect(() => {

@@ -116,6 +116,7 @@ function needsCallingAgent(toolName: string): boolean {
     toolName.startsWith('worktree.') ||
     toolName.startsWith('subagent.') ||
     toolName.startsWith('secret.') ||
+    toolName.startsWith('project.') ||
     toolName === 'conversation.compact'
   )
 }

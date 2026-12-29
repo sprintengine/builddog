@@ -364,6 +364,13 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     modules = hosted
     started = createStudioGateway(core, {
       place,
+      // An agent that starts another hears back from it here as on the desktop.
+      ...(core.agentTerminals
+        ? {
+            linkLaunchedAgent: core.agentTerminals.launchNotices.link,
+            dismissLaunchNotice: core.agentTerminals.launchNotices.dismiss,
+          }
+        : {}),
       ...(options.tailnetBindAddress === undefined ? {} : { tailnetBindAddress: options.tailnetBindAddress }),
       ...(hosted
         ? {

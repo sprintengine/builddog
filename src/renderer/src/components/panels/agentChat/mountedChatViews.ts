@@ -2,6 +2,7 @@ import { selectActiveWorkspaceId } from '../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { PANEL_COMMAND_EVENT } from '../../../utils/panelCommands'
 import { QUOTE_SELECTION_COMMAND, type SelectionAnchor, type SelectionCitation } from './quoteSelection'
+import { standsBeside } from './subagentViewStack'
 import type { ChatExportAction } from '../../../../../shared/chat-export'
 
 // Which mounted chat view answers a whole-window model-picker shortcut (see
@@ -113,14 +114,19 @@ const VIEW_COMMANDS: Readonly<Partial<Record<string, (view: MountedChatView) => 
 
 const focusedView = () => mountedChatViews.find((view) => view.isFocused())
 
+/** The chat in the middle comes before a subagent at its right, which was drawn after it. */
+const inMiddle = (view: MountedChatView) => !view.agentId || !standsBeside(view.workspaceId, view.agentId)
+
 function activeWorkspaceView(): MountedChatView | undefined {
   const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
-  return mountedChatViews.findLast((view) => view.workspaceId === activeWorkspaceId)
+  const views = mountedChatViews.filter((view) => view.workspaceId === activeWorkspaceId)
+  return views.findLast(inMiddle) ?? views.at(-1)
 }
 
 /**
  * The ONE chat view that answers a whole-window command: the one holding
- * focus, failing that the most recently mounted view in the active workspace,
+ * focus, failing that the most recently mounted view in the active workspace
+ * (of a chat and a subagent beside it, the chat),
  * never every mounted view (background workspace layers stay mounted). The
  * views never compare closures, which is how the first cut of this silently
  * answered nothing.
@@ -236,7 +242,8 @@ export function registerNewChatComposer(entry: MountedNewChatComposer): () => vo
  * drawn. Whether a view took it.
  */
 export function focusChatComposer(workspaceId: string, showChat?: (agentId: string) => void): boolean {
-  const view = mountedChatViews.findLast((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
+  const views = mountedChatViews.filter((entry) => entry.workspaceId === workspaceId && entry.focusComposer)
+  const view = views.findLast(inMiddle) ?? views.at(-1)
   if (!view?.focusComposer) return false
   if (view.agentId) showChat?.(view.agentId)
   view.focusComposer()

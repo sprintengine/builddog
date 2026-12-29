@@ -99,12 +99,14 @@ export default [
   listed('chat-diagrams', 'ws-rich', 'Diagrams and math in a reply', { run: (phone) => phone.scrollTo('top') }),
   listed('chat-mockup', 'ws-mockup', 'Tap the part you want to comment on', {
     run: async (phone) => {
+      await phone.scrollTo('top')
       await phone.tap('Open the visual full screen')
       await phone.tap('Comment')
     },
   }),
   listed('chat-mockup-comment', 'ws-mockup', 'Comment on quote 1', {
     run: async (phone) => {
+      await phone.scrollTo('top')
       await phone.tap('Open the visual full screen')
       await phone.tap('Comment')
       await phone.tapMiddle()
@@ -170,6 +172,11 @@ export default [
   listed('artifact-picture', 'ws-artifacts', 'Open its chat, Redesign the checkout', {
     run: (phone) => phone.tap('Open The basket, as it is today, version 1'),
   }),
+  // A reply that links to an artifact, a chat and a sub-agent, each with its mark, and where the sub-agent's link leads.
+  listed('chat-links', 'ws-artifact-link', 'Check the tax'),
+  listed('chat-link-subagent', 'ws-artifacts?agent=agent-tax&under=agent-artifacts', 'Check the tax'),
+  // What @ offers: the other chats, each with its harness's logo.
+  listed('chat-mention', 'ws-artifact-link', 'Redesign the checkout', { run: (phone) => phone.type('Message', 'Do it as in @check') }),
   // A comment made on it from another chat is written in the chat that owns it.
   listed('artifact-comment', 'ws-artifact-link', 'Comment on quote 1', {
     run: async (phone) => {

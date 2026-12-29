@@ -93,6 +93,6 @@ warning (that is `status.warn`), not a find match (`find.*`), not a link.
 
 `src/renderer/src/components/panels/agentChat/chatQuotes.tsx` (`QuoteChip`,
 `SentQuoteChip`, `QuotePopover`, `QuoteCommentEditor`),
-`composerQuoteChips.ts` (the editor extension), `quoteHighlights.tsx` (marks,
+`composerChips.ts` (the editor extension), `quoteHighlights.tsx` (marks,
 badges and the card), `quoteAnchors.ts` (finding a passage again) and
 `useChatQuotes.tsx` (the chat's wiring).

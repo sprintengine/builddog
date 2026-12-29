@@ -63,7 +63,7 @@ import { formatStepDuration } from './agentChat/stepDuration'
 import { isAuthShapedFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
 import { AssistantTurnBlock, ResolvedDecisions, UserTimelineRow } from './agentChat/timelineRows'
 import { isConversationModelLocked, resolvePermissionPreset } from './agentChat/chatPermissions'
-import { parseOptionLabel } from './agentChat/pendingDock'
+import { parseOptionLabel } from '../../../../../packages/conversation-timeline/src/answeredQuestion'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './agentChat/conversationProjection'
 import { readinessLabel } from './agentChat/chatStates'
 import {

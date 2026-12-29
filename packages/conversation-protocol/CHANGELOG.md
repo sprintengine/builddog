@@ -12,6 +12,18 @@
 
 ### Added
 
+- **A sub-agent that is `queued`.** One more value of a sub-agent's `status`: its
+  chat is a project's, as many as may run at once are running, and it starts by
+  itself when its turn comes. Its chat has no session yet, or takes its next task
+  only then.
+- **`subagent_answered`.** An event in a chat that says what one of its
+  sub-agents asked and what the person answered, so that the chat keeps the
+  question it showed while it waited. A reader built before it skips the event.
+- **What a sub-agent is at.** Four optional members of a sub-agent's row: `tasks`
+  (how far down its own task list it is, and the step it is on), `waitingFor`
+  (what it asks the person, in a line), `branch` (of a worktree cut for it) and
+  `pullRequests`. A session's summary carries `tasks` and `waitingFor` too. A
+  reader built before them ignores them.
 - **`trimMessageText`.** A message without the blank lines around it, and with the
   indentation of its first line where more lines follow, so that pasted code keeps
   its shape. The desktop and the phone trim every message with it.

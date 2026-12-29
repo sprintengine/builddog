@@ -65,6 +65,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'conversation.listCommands': CHAT_READ,
   'conversation.commands': CHAT_READ,
   'conversation.changesDiff': CHAT_READ,
+  // What a link to a chat shows before it is opened: less than following the chat says.
+  'conversation.glance': CHAT_READ,
   'conversation.changedFile': CHAT_READ,
   'conversation.attachment': CHAT_READ,
   // A file the chat's agent showed, read and saved through that chat: the
@@ -217,6 +219,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'projects.create': WORKSPACE_OPERATE,
   'projects.update': WORKSPACE_OPERATE,
   'projects.delete': CHAT_OPERATE,
+  'projects.routine.pause': CHAT_OPERATE,
+  'projects.routine.delete': CHAT_OPERATE,
   'usage.rows': WORKSPACE,
   // A project's knowledge base there, kept beside its workspaces as its
   // schedules are: read with them, set where the device may operate them.

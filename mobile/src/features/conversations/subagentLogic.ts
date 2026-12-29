@@ -50,6 +50,7 @@ export function chatSubagentStatus(
   const words = (text: string, tone: SubagentTone) => ({ text: `${lead}${text}`, tone });
   const statusWords = copy.phone.conversations.subagentLogic;
   if (status === "needs_input") return words(statusWords.waitingOnYou, "waiting");
+  if (status === "queued") return words(copy.panels.agentChat.chatSubagents.waitsForItsTurn, "quiet");
   if (!subagentEnded(status)) {
     // A task that ended and works again on a follow-up has no clock of its
     // task's to count.
@@ -112,6 +113,7 @@ export function chatSubagentName(subagent: Pick<ConversationSubagent, "title" | 
 }
 
 const PHASES: Record<ConversationSubagentStatus, ConversationThread["phase"]> = {
+  queued: "idle",
   starting: "starting",
   working: "running",
   needs_input: "waiting_for_input",

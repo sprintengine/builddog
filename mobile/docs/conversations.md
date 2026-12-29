@@ -637,7 +637,8 @@ chats have:
   artifacts are called. One in a chat container that is not open is not asked,
   because a link that is only looked at must not start a container, so its
   mark is the plain one until it is opened. A link to a machine that this phone
-  does not reach says so.
+  does not reach says so. Held, it says the newest version, when it was saved
+  and whose chat it is, with Open beside that.
 - **On the chat's page**, the Artifacts row lists all the chat has, the newest
   version of each.
 
@@ -1099,14 +1100,17 @@ foreground), so two pairings with one desktop are one desktop. Until some
 paired desktop has said it is that environment, a desktop that has said none
 may be it. A link from a desktop before links named an environment,
 `builddog://chat/<workspaceId>`, is looked for on every paired desktop.
+A sub-agent's link also names the agents above it (`&under=`): the sub-agent is
+found from the chat it works for and opens with that chat one step up, or the
+chat opens where the sub-agent is gone.
 Where one desktop has the chat it opens, on that agent's chat when the link
 names one the workspace has, else the one last written in; where several do,
 the person picks the desktop; where none does it says "That chat isn't on a
 desktop you're paired with", and which desktops did not answer. The link is
 read by the desktop's own grammar, which the phone imports
 (`packages/studio-protocol/src/chat-link.ts`): the scheme and the bare `chat`
-host in any case, one or two ids of `[A-Za-z0-9_-]{1,128}`, the one `agent`
-parameter, any other parameter ignored. Like the desktop, it only ever
+host in any case, one or two ids of `[A-Za-z0-9_-]{1,128}`, the `agent` and
+`under` parameters, any other parameter ignored. Like the desktop, it only ever
 navigates. Hosted push delivery is not included in
 this client change; it requires notification infrastructure and credentials.
 
@@ -1258,6 +1262,16 @@ the `subagent.start` step reads as who it started ("Started a subagent ·
 Codex · gpt-5.5 · Read-only", with that harness's logo and the subagent's
 status), stays out of the turn's fold as an agent's card does, and opens the
 subagent, or the Subagents list where the desktop has not named it yet.
+
+The chat of a project calls its sub-agents threads. The small counts above its
+message box ("1 waiting", "2 working", "3 artifacts") open a sheet with the
+threads in the groups that the desktop's card has, then what the project made
+(`ProjectSheet.tsx`, over `src/shared/conversation/projectThreads.ts`, which
+the desktop uses too). What a thread asks, a question or an approval, stands at
+the end of the project's chat (`ThreadQuestions.tsx`), and its answer stays
+there as a row. A thread opens over the chat, with the task as the project
+wrote it on top (`ProjectTaskRow.tsx`). `docs/design/project-agents.md` says
+why it works this way.
 
 An agent the CLI spawned opens on its own screen, as before, now with a card
 up to its parent ("Main chat", or "Parent agent" for one between) and its own

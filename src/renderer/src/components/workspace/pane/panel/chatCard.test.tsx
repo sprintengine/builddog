@@ -8,6 +8,8 @@ import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { registerModel, unregisterModel } from '../../../../utils/modelRegistry'
 import { windowViewsOf, type SeedRecord } from '../../../../utils/windowViews.test-helper'
+import { WINDOW_STUDIO_ROUTE } from '../../../../studio/environmentStudio'
+import { usePublishWindowProjects, type WindowProject } from '../../../projects/projectsModel'
 import { ChatCardHost, chatFitsCard } from './ChatCardHost'
 import { placeChat, readChatCard, resetChatCards, showChatCard, toggleChatCard } from './chatCardStore'
 
@@ -31,10 +33,19 @@ const conversation = (id: string) => ({
   conversation: { providerId: 'x', modelId: 'y' },
 })
 
-function seed(open: boolean, agents: Record<string, object> = { one: conversation('one'), two: conversation('two') }) {
+function seed(
+  open: boolean | null,
+  agents: Record<string, object> = { one: conversation('one'), two: conversation('two') },
+) {
   useWorkspaceStore.setState({
     ...windowViewsOf([
-      { id: WS, name: 'demo-app', folderPath: null, agents, paneState: { open, activeTabId: null, tabs: [] } },
+      {
+        id: WS,
+        name: 'demo-app',
+        folderPath: null,
+        agents,
+        ...(open === null ? {} : { paneState: { open, activeTabId: null, tabs: [] } }),
+      },
     ] as unknown as SeedRecord[]),
     focusedAgentByWorkspaceId: {},
   })
@@ -178,4 +189,31 @@ test('a terminal has no column of text to shift, so the card never floats over i
   render()
   expect(card()).toBeNull()
   expect(readChatCard(WS)).toEqual({ agentId: 'one', fits: false, shown: false })
+})
+
+test('a project’s chat opens with its card, until the person puts it away', () => {
+  const known = createRoot(document.createElement('div'))
+  const listed = [{ chatId: WS, route: WINDOW_STUDIO_ROUTE, id: 'project-shop', name: 'Shop' } as WindowProject]
+  function Projects() {
+    usePublishWindowProjects(listed)
+    return null
+  }
+  act(() => known.render(<Projects />))
+  seed(null)
+  render('one')
+  expect(kept()).toBe(true)
+  expect(card()).not.toBeNull()
+  act(() => toggleChatCard(WS))
+  act(() => root!.unmount())
+  host!.remove()
+  render('one')
+  expect(card()).toBeNull()
+  act(() => known.unmount())
+})
+
+test('any other chat opens without it', () => {
+  seed(null)
+  render('one')
+  expect(kept()).toBeUndefined()
+  expect(card()).toBeNull()
 })

@@ -19,6 +19,7 @@ import {
   type McpConnectionContext,
   type McpToolRegistration,
 } from '../../shared/modules/mcp-tools'
+import { chatLinkFor } from '../../../packages/studio-protocol/src/chat-link'
 import { copy } from '../../shared/copy'
 import { agentRouteOf, refusalOf, refusalThere } from './environment-chat-calls'
 import type { ServerPlace } from './server-place'
@@ -70,6 +71,8 @@ type MachineKind =
 type MachineChat = {
   /** Its address, `<environmentId>:<chatId>`. */
   chat: string
+  /** The link that opens it, for the agent to write in a reply. */
+  link: string | null
   name: string | null
   /** The name of its project's folder; null for a chat under no project. */
   project: string | null
@@ -146,6 +149,7 @@ function chatsOf(
     return [
       {
         chat: formatChatAddress(address),
+        link: chatLinkFor(address),
         name: workspace?.name || own[0]?.title || null,
         project: projectOf(workspace),
         state: stateOf(own),
@@ -267,7 +271,8 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
         '`reachable` (whether it answered just now) and `words`, a sentence on how it stands. A machine that ' +
         'cannot be reached is still listed, with the reason in `words` and no chats. Each chat has `chat`, its ' +
         'address `<environmentId>:<chatId>`, which conversation.read, send, wait, interrupt and the other ' +
-        'conversation tools take as `chat`; its `name`; its `project`; and `state`: "working", "waiting on the ' +
+        'conversation tools take as `chat`; its `link`, to write as `[name](link)` wherever you name the chat to ' +
+        'the person; its `name`; its `project`; and `state`: "working", "waiting on the ' +
         'person" (stopped on an approval or a question), "idle", "failed" or "unknown". Settled chats are left ' +
         'out, and the newest 60 chats of a machine are listed, with the rest counted in `omittedChats`. Pass a ' +
         "machine's `environmentId` as conversation.create's `environment` to start a chat there. This only asks: " +

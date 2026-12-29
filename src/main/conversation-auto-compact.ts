@@ -1,7 +1,8 @@
 import type { ConversationSessionSummary } from '../shared/conversation-runtime'
 import { cliForConversationProvider } from '../shared/conversation-harness'
 import { conversationSessionWorking } from '../shared/conversation/phase'
-import { AUTO_COMPACT_MIN_TOKENS, type PromptCacheTtl } from '../shared/prompt-cache'
+import { autoCompactFloor, type PromptCacheTtl } from '../shared/prompt-cache'
+import { SELF_COMPACT_CLIS } from './automation/conversation-self-compact'
 
 // Auto compact: a Claude chat that sits idle is compacted by Studio itself
 // just before its prompt cache expires, so the person coming back later does
@@ -21,10 +22,20 @@ import { AUTO_COMPACT_MIN_TOKENS, type PromptCacheTtl } from '../shared/prompt-c
 // Its timers live in memory. After a restart only the sessions running again
 // are scheduled, and a chat that went cold while the app was closed simply
 // offers its handoff. A machine waking from sleep is looked at again at once.
+//
+// A project's chat goes on for as long as the project does, so it is always
+// compacted by itself, whatever the switches say: from a smaller size before
+// its cache goes, and at the end of a turn that left it large, on any CLI that
+// can. What it must not lose is kept outside of it (projects/project-agent.ts).
 
-// Its size floor, AUTO_COMPACT_MIN_TOKENS, lives beside the prompt cache's
-// reading (shared/prompt-cache.ts), where the marks that say a chat compacts
-// by itself read it too.
+// Its size floors (`autoCompactFloor`) live beside the prompt cache's reading
+// (shared/prompt-cache.ts), where the marks that say a chat compacts by itself
+// read them too.
+
+/** A project's chat this large is compacted as its turn ends, however long its cache has left. */
+export const PROJECT_COMPACT_AT_TOKENS = 150_000
+/** One that a compaction left that large anyway is compacted again once it has grown by this much. */
+export const PROJECT_COMPACT_AGAIN_AFTER_TOKENS = 25_000
 
 /**
  * How long before the cache expires a compaction is sent, by its lifetime. A
@@ -55,6 +66,13 @@ export type AutoCompactChat = {
   /** The chat's own choice, or null to follow the app-wide default. */
   autoCompactEnabled: boolean | null
   settled: boolean
+  /** Given for the chat of a project alone. */
+  project?: {
+    /** A question to the person is open, or a message waits to go in. */
+    held: boolean
+    /** How large the conversation is, where its CLI reports no prompt cache. */
+    tokens?: number
+  }
 }
 
 export type AutoCompactDeps = {
@@ -71,6 +89,13 @@ export type AutoCompactDeps = {
   log?: (message: string) => void
 }
 
+const sizeOf = (session: ConversationSessionSummary, chat: AutoCompactChat | null): number =>
+  session.promptCache?.recacheTokens ?? chat?.project?.tokens ?? 0
+
+/** `expiresAt` names the reading that it is for; `full` is the size of a chat that is compacted for its size alone. */
+export type AutoCompactPlan =
+  { kind: 'at'; at: number; expiresAt: number; full?: number } | { kind: 'skip'; reason: string }
+
 /**
  * When a session should be compacted, or why it should not be: the rule the
  * scheduler applies when it arms a timer and again when the timer fires.
@@ -82,22 +107,33 @@ export function autoCompactPlan(
   chat: AutoCompactChat | null,
   enabledByDefault: boolean,
   now: number,
-): { kind: 'at'; at: number; expiresAt: number } | { kind: 'skip'; reason: string } {
+  /** The size that a project's chat is compacted at whatever its cache has left. */
+  fullAt = PROJECT_COMPACT_AT_TOKENS,
+): AutoCompactPlan {
   // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (!chat) return { kind: 'skip', reason: 'no chat' }
-  if (!(chat.autoCompactEnabled ?? enabledByDefault)) return { kind: 'skip', reason: 'off' }
+  const { project } = chat
+  if (!project && !(chat.autoCompactEnabled ?? enabledByDefault)) return { kind: 'skip', reason: 'off' }
+  const cli = cliForConversationProvider(session.providerId)
   // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
-  if (cliForConversationProvider(session.providerId) !== 'claude-code') return { kind: 'skip', reason: 'not Claude' }
+  if (cli !== 'claude-code' && !(project && cli && SELF_COMPACT_CLIS.has(cli)))
+    // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
+    return { kind: 'skip', reason: 'not Claude' }
   if (chat.settled) return { kind: 'skip', reason: 'settled' }
   // Idle as the idle sweep reads it: no turn starting, running or waiting on
   // the person, no agent, shell or monitor still running in its child.
   if (session.status !== 'ready' && session.status !== 'failed') return { kind: 'skip', reason: 'busy' }
   if (conversationSessionWorking(session) || (session.backgroundTasks?.length ?? 0) > 0)
     return { kind: 'skip', reason: 'busy' }
+  if (project?.held) return { kind: 'skip', reason: 'held' }
   const reading = session.promptCache
+  const tokens = sizeOf(session, chat)
+  // Due since before now, so that looking again does not move it.
+  if (project && tokens >= fullAt) return { kind: 'at', at: 0, expiresAt: reading?.expiresAt ?? tokens, full: tokens }
   // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (!reading?.ttl || reading.expiresAt === null) return { kind: 'skip', reason: 'nothing cached' }
-  if ((reading.recacheTokens ?? 0) < AUTO_COMPACT_MIN_TOKENS) return { kind: 'skip', reason: 'small' }
+  if ((reading.recacheTokens ?? 0) < autoCompactFloor(project ? 'project' : true, reading.ttl))
+    return { kind: 'skip', reason: 'small' }
   const expiresAt = reading.expiresAt - AUTO_COMPACT_EXPIRY_SKEW_MS
   // not-copy: a skip reason that only the scheduler and its tests read, and nothing shows it.
   if (expiresAt - now < AUTO_COMPACT_MIN_REMAINING_MS) return { kind: 'skip', reason: 'too late' }
@@ -120,6 +156,9 @@ export function createAutoCompactScheduler(deps: AutoCompactDeps): AutoCompactSc
   const timers = new Map<string, { at: number; expiresAt: number; timer: unknown }>()
   // The reading each session was compacted for, so the same one is never sent twice.
   const sent = new Map<string, number>()
+  // How large each was when it was compacted for its size, until its size is
+  // known to have moved: a compaction that failed is not sent over and over.
+  const sentFull = new Map<string, number>()
   let disposed = false
 
   const disarm = (sessionId: string) => {
@@ -130,7 +169,16 @@ export function createAutoCompactScheduler(deps: AutoCompactDeps): AutoCompactSc
   }
 
   const plan = (session: ConversationSessionSummary) =>
-    autoCompactPlan(session, deps.chat(session.workspaceId, session.agentId), deps.enabledByDefault(), now())
+    autoCompactPlan(
+      session,
+      deps.chat(session.workspaceId, session.agentId),
+      deps.enabledByDefault(),
+      now(),
+      Math.max(
+        PROJECT_COMPACT_AT_TOKENS,
+        (sentFull.get(session.sessionId) ?? -Infinity) + PROJECT_COMPACT_AGAIN_AFTER_TOKENS,
+      ),
+    )
 
   const fire = (sessionId: string, expiresAt: number) => {
     timers.delete(sessionId)
@@ -149,13 +197,14 @@ export function createAutoCompactScheduler(deps: AutoCompactDeps): AutoCompactSc
       return
     }
     sent.set(sessionId, expiresAt)
+    if (decided.full !== undefined) sentFull.set(sessionId, decided.full)
     void deps
       .send(session, `auto-compact:${sessionId}:${expiresAt}`)
       .then((answer) => {
-        if (!answer.ok) deps.log?.(`A chat was not compacted before its cache expired: ${answer.message ?? 'refused'}`)
+        if (!answer.ok) deps.log?.(`A chat was not compacted by itself: ${answer.message ?? 'refused'}`)
       })
       .catch((error: unknown) => {
-        deps.log?.(`A chat was not compacted before its cache expired: ${String(error)}`)
+        deps.log?.(`A chat was not compacted by itself: ${String(error)}`)
       })
   }
 
@@ -173,8 +222,12 @@ export function createAutoCompactScheduler(deps: AutoCompactDeps): AutoCompactSc
     const sessions = deps.listSessions()
     const live = new Set(sessions.map((session) => session.sessionId))
     for (const sessionId of [...timers.keys()]) if (!live.has(sessionId)) disarm(sessionId)
-    for (const sessionId of [...sent.keys()]) if (!live.has(sessionId)) sent.delete(sessionId)
+    for (const kept of [sent, sentFull])
+      for (const sessionId of [...kept.keys()]) if (!live.has(sessionId)) kept.delete(sessionId)
     for (const session of sessions) {
+      // Compacted: from here on its size counts from nothing again.
+      const chat = sentFull.has(session.sessionId) ? deps.chat(session.workspaceId, session.agentId) : null
+      if (chat && sizeOf(session, chat) < PROJECT_COMPACT_AT_TOKENS) sentFull.delete(session.sessionId)
       const decided = plan(session)
       if (decided.kind === 'skip' || sent.get(session.sessionId) === decided.expiresAt) disarm(session.sessionId)
       else arm(session, decided.at, decided.expiresAt)

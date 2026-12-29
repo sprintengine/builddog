@@ -16,6 +16,7 @@ import {
 import { copy } from "../../../../src/shared/copy";
 import { useChats } from "./ChatsContext";
 import type { ConversationThread } from "../../api/desktopConversations";
+import { ChatMark } from "./ChatLinkText";
 import { chatReferences, pullRequestReferences } from "./referenceLogic";
 
 const NONE: ReferenceRow[] = [];
@@ -95,7 +96,9 @@ export function ComposerReferenceList({ rows, onPick }: { rows: readonly Referen
               <CliLogo cli={row.mark.cli} size={iconSize.sm} />
             ) : row.mark.kind === "pull-request" ? (
               <PullRequestStateGlyph color={colors.textMuted} size={iconSize.sm} state={row.mark.state} />
-            ) : undefined
+            ) : (
+              <ChatMark cli={row.mark.cli ?? null} color={colors.textMuted} size={iconSize.sm} />
+            )
           }
           onPress={() => onPick(row)}
           title={row.label}

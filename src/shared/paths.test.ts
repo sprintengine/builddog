@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import { clipboardPath, plainFilePath } from './paths'
+import { clipboardPath, folderNameAmong, folderNamesApart, plainFilePath } from './paths'
 
 test('clipboardPath gives a drive path with forward slashes its backslashes', () => {
   assert.equal(clipboardPath('C:/Users/dev/repo/src/a.ts'), 'C:\\Users\\dev\\repo\\src\\a.ts')
@@ -34,4 +34,14 @@ test('plainFilePath spells a joined path as the machine that holds it writes it'
     plainFilePath('\\\\wsl.localhost\\Ubuntu\\home\\dev/app/../a.ts'),
     '\\\\wsl.localhost\\Ubuntu\\home\\dev\\a.ts',
   )
+})
+
+test('folders named side by side are told apart by as much of their paths as it takes', () => {
+  assert.deepEqual(folderNamesApart(['/w/shop/api', '/w/admin/api', '/w/web']), ['shop/api', 'admin/api', 'web'])
+  assert.deepEqual(folderNamesApart(['/a/x/api/', '/b/x/api']), ['a/x/api', 'b/x/api'])
+  assert.deepEqual(folderNamesApart(['/api', '/w/api']), ['api', 'w/api'])
+  assert.deepEqual(folderNamesApart(['C:\\code\\api', 'D:\\code\\api', '/']), ['C:/code/api', 'D:/code/api', '/'])
+  assert.deepEqual(folderNamesApart(['/w/api', '/w/api']), ['api', 'api'])
+  assert.equal(folderNameAmong(['/w/shop/api', '/w/admin/api'], '/w/shop/api'), 'shop/api')
+  assert.equal(folderNameAmong([], '/w/shop/api'), 'api')
 })

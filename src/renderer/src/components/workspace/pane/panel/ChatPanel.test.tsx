@@ -7,6 +7,7 @@ import { publishChatPanelFacts } from '../../../panels/agentChat/chatPanelStore'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import type { Workspace } from '../../../../../../shared/workspace'
 import { ChatPanel } from './ChatPanel'
+import { ChatWorkRows } from './ChatWorkRows'
 import { panelFacts } from './panelFactsFixture'
 import { publishRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import type { ChatBinding } from '../../../panels/agentChat/chatBinding'
@@ -335,4 +336,32 @@ test('the rows come in the settled order, and the head has no close of its own',
   expect(at.every((index) => index >= 0)).toBe(true)
   expect([...at].sort((a, b) => a - b)).toEqual(at)
   expect(host.querySelector('header button')).toBeNull()
+})
+
+test('Changes of a sub-agent in a worktree of its own opens that worktree, and the chat’s own its folder again', () => {
+  const agent = (id: string, more: object = {}) => ({ id, name: id, conversation: {}, ...more })
+  const worktree = '/Users/dev/.worktrees/fix-tax'
+  seed({
+    agents: {
+      [AGENT]: agent(AGENT),
+      child: agent('child', { execution: { mode: 'worktree', worktreeId: null, cwd: worktree, branch: 'fix-tax' } }),
+    },
+  } as never)
+  const facts = panelFacts({
+    branch: { name: 'fix-tax', worktree: true, onOpen: null },
+    changes: { added: 3, removed: 1, phrase: '3 files added, 1 removed' },
+  })
+  const open = (agentId: string) => {
+    host = document.body.appendChild(document.createElement('div'))
+    root = createRoot(host)
+    act(() => root!.render(<ChatWorkRows workspaceId={WS} agentId={agentId} facts={facts} />))
+    const branch = row('Branch')?.getAttribute('data-panel-row')
+    act(() => row('Changes')!.click())
+    act(() => root!.unmount())
+    const tabs = chatViewOfWorkspace(useWorkspaceStore.getState(), WS)?.paneState?.tabs ?? []
+    return { branch, shows: tabs.map((tab) => [tab.kind, tab.diff?.repoRoot]) }
+  }
+  // The Git tab is of the chat's folder, so the branch of another one does not open it.
+  expect(open('child')).toEqual({ branch: 'fact', shows: [['diff', worktree]] })
+  expect(open(AGENT)).toEqual({ branch: 'action', shows: [['diff', undefined]] })
 })

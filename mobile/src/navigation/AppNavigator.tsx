@@ -299,7 +299,8 @@ export function AppNavigator() {
       navigation.push(
         // not-copy: this is a route name that the navigator matches, and no person reads it.
         "Artifact",
-        { ...chat, ...artifact, over: true },
+        // Back leads to the chat that is under it, which owns it unless a subagent made it.
+        { ...chat, ...artifact, over: artifact.agentId === undefined },
       )) satisfies OpenArtifact,
     onOpenPullRequest: viewsPullRequests(chat.deviceId)
       ? (url: string) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
@@ -557,6 +558,7 @@ export function AppNavigator() {
         {({ navigation, route }) => (
           <ChatLinkScreen
             key={JSON.stringify([route.params.environment ?? null, route.params.workspaceId, route.params.agent ?? null])}
+            under={route.params.under}
             link={{
               kind: "chat",
               environmentId: route.params.environment ?? null,
@@ -629,15 +631,17 @@ export function AppNavigator() {
               editing={editing}
               folder={folder && deviceId ? { deviceId, path: folder } : undefined}
               onBack={() => navigation.goBack()}
-              onChooseFolder={(place) =>
+              onChooseFolder={(place) => {
+                // The last walk is over, so that one to the same folder is told from it.
+                navigation.setParams({ folder: undefined });
                 navigation.navigate("ChooseFolder", {
                   deviceId: place.deviceId,
                   desktopName: place.machineName,
                   path: "~",
                   purpose: "work",
                   ...(projectId ? { projectId } : {}),
-                })
-              }
+                });
+              }}
               onDone={(project) =>
                 // A new one opens in the maker's place, so Back from it is Back to the list.
                 projectId

@@ -3,7 +3,7 @@ import {
   pullRequestReferenceRows,
   type ReferenceRow,
 } from "../../../../src/shared/chat-reference";
-import { chatRecencyAt, chatRowTitle, type ChatListRow } from "./conversationListLogic";
+import { chatCliMark, chatRecencyAt, chatRowTitle, type ChatListRow } from "./conversationListLogic";
 import type { ConversationThread } from "../../api/desktopConversations";
 
 // What an open chat's box offers after `@` and `#`, from the lists that the
@@ -13,25 +13,31 @@ import type { ConversationThread } from "../../api/desktopConversations";
 type OpenChat = { deviceId: string; workspaceId: string; agentId: string };
 
 /**
- * The chats that the agent can read: those of its own desktop. The phone does
- * not know which other machines that desktop reaches, so it offers none.
+ * The chats that a message may name: every one that the phone lists, on any
+ * machine. Those of the chat's own desktop come first, since its agent can
+ * always read them. It can read another machine's where its desktop reaches
+ * that machine, and is told why where it does not.
  */
 export function chatReferences(chats: readonly ChatListRow[], open: OpenChat): ReferenceRow[] {
   const listed = new Map<string, ReferenceRow>();
-  const newestFirst = chats
-    .filter((row) => row.deviceId === open.deviceId && row.thread.workspaceId !== open.workspaceId)
-    .sort((a, b) => chatRecencyAt(b) - chatRecencyAt(a));
-  for (const row of newestFirst) {
+  const here = (row: ChatListRow) => row.deviceId === open.deviceId;
+  const nearestFirst = chats
+    .filter((row) => !(here(row) && row.thread.workspaceId === open.workspaceId))
+    .sort((a, b) => Number(here(b)) - Number(here(a)) || chatRecencyAt(b) - chatRecencyAt(a));
+  for (const row of nearestFirst) {
     const chatId = row.thread.workspaceId;
-    if (listed.has(chatId) || !row.environmentId) continue;
+    const key = `${row.environmentId}:${chatId}`;
+    if (listed.has(key) || !row.environmentId) continue;
     const label = row.workspaceTitle?.trim() || chatRowTitle(row).title;
     const markdown = chatReferenceMarkdown(label, { environmentId: row.environmentId, chatId });
     if (!markdown) continue;
-    listed.set(chatId, {
-      key: chatId,
-      mark: { kind: "chat" },
+    const mark = chatCliMark(row.thread);
+    const detail = here(row) ? row.projectName : row.desktopName;
+    listed.set(key, {
+      key,
+      mark: { kind: "chat", ...(mark.kind === "chat" ? {} : { cli: mark.cli }) },
       label,
-      ...(row.projectName ? { detail: row.projectName } : {}),
+      ...(detail ? { detail } : {}),
       markdown,
     });
   }

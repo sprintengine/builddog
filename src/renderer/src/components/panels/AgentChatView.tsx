@@ -160,12 +160,7 @@ import {
   rememberConversationScroll,
   setConversationDisclosures,
 } from './agentChat/conversationViewState'
-import {
-  popSubagentViewsTo,
-  readSubagentViews,
-  showSubagentView,
-  useSubagentStackScope,
-} from './agentChat/subagentViewStack'
+import { openSubagentView, uncoverChat, useSubagentDepth, useSubagentStackScope } from './agentChat/subagentViewStack'
 import { chatResumesInTerminal, resumeChatInTerminal } from './agentChat/resumeInTerminal'
 import { isClippedEvent, useConversationSession } from './agentChat/useConversationSession'
 import { useListedBackgroundAgents, useListedSession } from './agentChat/useListedSession'
@@ -219,6 +214,7 @@ import { conversationContextReading } from './agentChat/contextReading'
 import { ContextComposerButton, type ContextBreakdownSource } from './agentChat/ContextBreakdown'
 import { useConversationStripFacts } from './agentChat/conversationStripFacts'
 import { usePublishChatChanges } from './agentChat/chatActivityStore'
+import { SubagentWork } from './agentChat/subagentWork'
 import { usePublishChatPanelFacts, type ChatPanelPermissions } from './agentChat/chatPanelStore'
 import { localServerShareOf, type LocalServersElsewhere } from '../workspace/LocalServersMenu'
 import { shortMachineName } from '../remote/machineRowModel'
@@ -236,7 +232,7 @@ import { selectUsageLimitSnapshot, usageLimitProviderOf } from '../../store/usag
 import { agentOwnedCommandNames, studioAppCommands, useConversationCommands } from './agentChat/useConversationCommands'
 import { agentEffortCommand, composerAppCommand } from './agentChat/composerAppCommands'
 import { commandInsertText } from './agentChat/slashCommandMenu'
-import { useChatProject } from '../projects/projectsModel'
+import { ProjectAroundProvider, useChatProject, useProjectAround } from '../projects/projectsModel'
 import { CHAT_COMPOSER_PLACEHOLDER } from '../workspace/agentComposer/composerPlaceholder'
 import {
   detectComposerTrigger,
@@ -362,8 +358,16 @@ import {
   TranscriptQuestions,
   type ApprovalModeSwitch,
 } from './agentChat/pendingDock'
-import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents } from './agentChat/chatSubagents'
+import {
+  studioSubagentsOf,
+  SubagentStatusWords,
+  useStudioSubagents,
+  type StudioSubagent,
+} from './agentChat/chatSubagents'
 import { SubagentRequests } from './agentChat/subagentRequests'
+import { useFollowProjectThreads } from './agentChat/projectThreads'
+import { lastPersonAt } from '../../../../shared/conversation/projectThreads'
+import { ProjectCounts, useProjectCounts } from './agentChat/projectCounts'
 import {
   SubagentBlockedBar,
   SubagentChatHost,
@@ -555,6 +559,8 @@ function composerErrorMessage(error: ComposerActionError | null): string | null 
   return typeof error === 'string' ? error : (error?.message ?? null)
 }
 
+const NO_SUBAGENTS: readonly StudioSubagent[] = []
+
 // No mode of the CLI's own: what a chat whose runtime names none offers.
 const NO_MODES: readonly string[] = []
 
@@ -606,7 +612,12 @@ function RecordChatView({
   environment,
 }: Props & { environment: PaneChat['environment'] }): React.JSX.Element {
   const transport = useEnvironmentConversationTransport(environment)
-  const view = <RecordChat workspaceId={workspaceId} agentId={agentId} machineName={environment?.name ?? null} />
+  const project = useChatProject({ environment, chatId: workspaceId })
+  const view = (
+    <ProjectAroundProvider value={project}>
+      <RecordChat workspaceId={workspaceId} agentId={agentId} machineName={environment?.name ?? null} />
+    </ProjectAroundProvider>
+  )
   return transport ? <ConversationTransportProvider value={transport}>{view}</ConversationTransportProvider> : view
 }
 
@@ -656,6 +667,7 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
   const { workspaceId, agentId, chat, subagent } = input
   const listed = useListedChat(input)
   const { machineName, subagents } = listed
+  const project = useChatProject({ environment: chat.environment, chatId: chat.chatId })
   const chatKey = `${chat.environment.route}:${chat.chatId}:${agentId}`
   const view = (
     <ConversationTransportProvider value={listed.transport}>
@@ -672,48 +684,53 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
   )
   if (subagent) return view
   return (
-    <SubagentChatHost
-      workspaceId={workspaceId}
-      rootAgentId={agentId}
-      rootName={listed.displayTitle}
-      chatName={(id) => subagents.find((row) => row.agentId === id)?.title}
-      renderChat={({ agentId: childId, parentAgentId, parentName, crumbs, onCrumb, onBack }) => {
-        const row = subagents.find((candidate) => candidate.agentId === childId)
-        if (!row)
-          return (
-            <SubagentGone words={appCopy.panels.agentChatView.noLongerListsThisSubagent(machineName)} onBack={onBack} />
-          )
-        const [shown] = studioSubagentsOf([row])
-        return (
-          <>
-            <SubagentViewHeader
-              crumbs={crumbs}
-              name={row.title}
-              facts={subagentFacts(cliForConversationProvider(row.providerId), row.modelId)}
-              status={shown ? <SubagentStatusWords subagent={shown} /> : undefined}
-              onCrumb={onCrumb}
-            />
-            <SubagentEndNotice
-              error={row.error ?? null}
-              failure={row.failure}
-              name={row.title}
-              parentName={parentName}
-              onOpenParent={onBack}
-            />
-            <div className="min-h-0 flex-1">
-              <ListedChatView
-                workspaceId={workspaceId}
-                agentId={childId}
-                chat={{ ...chat, listed: { ...chat.listed, title: row.title } }}
-                subagent={{ row, parentAgentId, parentName, onGoToParent: onBack }}
+    <ProjectAroundProvider value={project}>
+      <SubagentChatHost
+        workspaceId={workspaceId}
+        rootAgentId={agentId}
+        rootName={listed.displayTitle}
+        chatName={(id) => subagents.find((row) => row.agentId === id)?.title}
+        renderChat={({ agentId: childId, parentAgentId, parentName, crumbs, onCrumb, onBack }) => {
+          const row = subagents.find((candidate) => candidate.agentId === childId)
+          if (!row)
+            return (
+              <SubagentGone
+                words={appCopy.panels.agentChatView.noLongerListsThisSubagent(machineName)}
+                onBack={onBack}
               />
-            </div>
-          </>
-        )
-      }}
-    >
-      {view}
-    </SubagentChatHost>
+            )
+          const [shown] = studioSubagentsOf([row])
+          return (
+            <>
+              <SubagentViewHeader
+                crumbs={crumbs}
+                name={row.title}
+                facts={subagentFacts(cliForConversationProvider(row.providerId), row.modelId)}
+                status={shown ? <SubagentStatusWords subagent={shown} /> : undefined}
+                onCrumb={onCrumb}
+              />
+              <SubagentEndNotice
+                error={row.error ?? null}
+                failure={row.failure}
+                name={row.title}
+                parentName={parentName}
+                onOpenParent={onBack}
+              />
+              <div className="min-h-0 flex-1">
+                <ListedChatView
+                  workspaceId={workspaceId}
+                  agentId={childId}
+                  chat={{ ...chat, listed: { ...chat.listed, title: row.title } }}
+                  subagent={{ row, parentAgentId, parentName, onGoToParent: onBack }}
+                />
+              </div>
+            </>
+          )
+        }}
+      >
+        {view}
+      </SubagentChatHost>
+    </ProjectAroundProvider>
   )
 }
 
@@ -737,9 +754,12 @@ function LocalSubagentChat({
   const subagents = useStudioSubagents(workspaceId, parentAgentId)
   const row = subagents.find((candidate) => candidate.id === agentId)
   const signedOut = row?.failure?.kind === 'auth_expired' ? row : undefined
+  // A thread that waits for its turn has not been given its task, so a message now would start it without one.
+  const blocked = row?.status === 'queued' ? appCopy.panels.agentChat.subagentChatHost.waitsForItsTurn : undefined
   const binding = useMemo(
-    () => (local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack, signedOut } } : null),
-    [local, parentAgentId, parentName, onBack, signedOut],
+    () =>
+      local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack, signedOut, blocked } } : null,
+    [local, parentAgentId, parentName, onBack, signedOut, blocked],
   )
   if (!binding) return <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
   const cli = cliForConversationProvider(binding.agent.conversation.providerId)
@@ -1664,6 +1684,7 @@ function ConversationChatBodyAt({
     return fetchEarlier()
   }, [fetchEarlier, pauseFollowing])
   const stackScope = useSubagentStackScope()
+  const stackDepth = useSubagentDepth()
   const { flashRowId, clearFlash, searching, jumpToRow } = useConversationSearchJump({
     workspaceId,
     agentId,
@@ -1686,18 +1707,17 @@ function ConversationChatBodyAt({
       following: () => atBottomRef.current,
       resumeFollowing: () => goToEnd(false),
       uncover: () => {
-        if (stackScope && readSubagentViews(stackScope.workspaceId, stackScope.rootAgentId).length > 0)
-          popSubagentViewsTo(stackScope.workspaceId, stackScope.rootAgentId, 0)
+        if (stackScope) uncoverChat(stackScope.workspaceId, stackScope.rootAgentId)
       },
       openFolds: (ids) => setConversationDisclosures(conversationKey, ids, true),
       openLane: stackScope
         ? (laneId, label) =>
-            showSubagentView(stackScope.workspaceId, stackScope.rootAgentId, {
-              kind: 'lane',
-              ownerAgentId: agentId,
-              laneId,
-              label,
-            })
+            openSubagentView(
+              stackScope.workspaceId,
+              stackScope.rootAgentId,
+              { kind: 'lane', ownerAgentId: agentId, laneId, label },
+              stackDepth,
+            )
         : null,
       scroller: () => {
         const list = listRef.current
@@ -4793,6 +4813,7 @@ function ConversationChatBodyAt({
   declinesRef.current = declines
   // A project's chat is written to by the project's name, as its empty page says it.
   const ownProject = useChatProject({ environment: null, chatId })
+  const projectAround = useProjectAround()
   const composerPlaceholder =
     requestShown && declinesWithWords
       ? requestShown.requestKind === 'plan'
@@ -4804,7 +4825,9 @@ function ConversationChatBodyAt({
         ? readinessLabel(readiness)
         : ownProject && !binding.subagent && ownProject.agentId === (listedAgentId ?? agentId)
           ? appCopy.projects.message(ownProject.name)
-          : CHAT_COMPOSER_PLACEHOLDER
+          : projectAround && binding.subagent
+            ? appCopy.projects.thread.message
+            : CHAT_COMPOSER_PLACEHOLDER
 
   // Retry lives on the failed turn's error block in the transcript; only the
   // latest failed turn is retryable (retry re-sends the last user message).
@@ -5029,6 +5052,34 @@ function ConversationChatBodyAt({
       ) : null,
     [workspaceId, agentId, questions, answerQuestion, questionBusy, atBottomRef, selectedRequestId],
   )
+  const ofSubagent = Boolean(binding.subagent)
+  // What the chat's sub-agents ask stands beside its own questions. Drawn
+  // whether or not one asks: it finds that out by reading their chats.
+  const [askingSubagents, setAskingSubagents] = useState<ReadonlySet<string>>(() => new Set())
+  const subagentAsked = askingSubagents.size > 0
+  const onSubagentAsking = useCallback((id: string, asking: boolean) => {
+    setAskingSubagents((current) => {
+      if (current.has(id) === asking) return current
+      const next = new Set(current)
+      if (asking) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  const endInSight = useCallback(() => atBottomRef.current, [atBottomRef])
+  const subagentQuestions = useMemo(
+    () =>
+      ofSubagent ? null : (
+        <SubagentRequests
+          placement="transcript"
+          workspaceId={workspaceId}
+          agentId={agentId}
+          inSight={endInSight}
+          onAsking={onSubagentAsking}
+        />
+      ),
+    [ofSubagent, workspaceId, agentId, endInSight, onSubagentAsking],
+  )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (a long-lived
   // agent's chat says it in its own words). An element kept while nothing in it changes, so
@@ -5038,6 +5089,7 @@ function ConversationChatBodyAt({
       dogShown ? (
         <TranscriptFoot>
           {questionCard}
+          {subagentQuestions}
           <TranscriptDogRow dog={chatDog}>
             {statusBesideDog === null ? null : residentThread ? (
               <ResidentThreadRow row={statusBesideDog} chrome={chrome} />
@@ -5047,12 +5099,15 @@ function ConversationChatBodyAt({
           </TranscriptDogRow>
           {resident?.foot}
         </TranscriptFoot>
-      ) : questionCard ? (
-        <TranscriptFoot>{questionCard}</TranscriptFoot>
+      ) : questionCard || subagentQuestions ? (
+        <TranscriptFoot>
+          {questionCard}
+          {subagentQuestions}
+        </TranscriptFoot>
       ) : (
         TRANSCRIPT_FOOT
       ),
-    [dogShown, chatDog, statusBesideDog, residentThread, chrome, resident?.foot, questionCard],
+    [dogShown, chatDog, statusBesideDog, residentThread, chrome, resident?.foot, questionCard, subagentQuestions],
   )
 
   const latestCompletedTurnId = shape.latestCompletedTurnId ?? null
@@ -5715,6 +5770,23 @@ function ConversationChatBodyAt({
   // rather than a provider around the transcript, so a keystroke in the box
   // draws nothing more than it did.
   usePublishChatWorkflows(conversationKey, chatWorkflows)
+  const isSubagentChat = binding.subagent !== undefined
+  // The chat of a project itself, whose threads and artifacts stand beside it.
+  const ofProject = projectAround !== null && !isSubagentChat
+  const personAt = useMemo(
+    () => (ofProject ? lastPersonAt(shapeEntries, hasMore) : null),
+    [ofProject, shapeEntries, hasMore],
+  )
+  useFollowProjectThreads({
+    on: ofProject,
+    workspaceId,
+    agentId,
+    chatId,
+    workspaceRoot: workspaceRoot ?? '',
+    transport,
+    personAt,
+  })
+  const projectCounts = useProjectCounts(workspaceId, agentId)
   const pillInput = useMemo(
     () => ({
       workspaceId,
@@ -5724,7 +5796,8 @@ function ConversationChatBodyAt({
       backgroundTasks: pillBackgroundTasks,
       ...(operate ? { onStopBackground: stopBackground } : {}),
       stoppingBackground: pending === 'stopping',
-      subagents: pillSubagents,
+      // A project's threads are counted at the row's head (projectCounts.tsx).
+      subagents: ofProject ? NO_SUBAGENTS : pillSubagents,
       laneCli: chatCli,
       pullRequests: conversationPullRequests,
       ...(unwatch ? { onStopWatchingPullRequest: stopWatchingPullRequest } : {}),
@@ -5733,6 +5806,7 @@ function ConversationChatBodyAt({
       scheduled: pillScheduled,
       workflows: projection.workflows,
       ...(openWorkflow ? { onOpenWorkflow: openWorkflow } : {}),
+      workShown: isSubagentChat,
     }),
     [
       projection.workflows,
@@ -5754,6 +5828,8 @@ function ConversationChatBodyAt({
       conversationLocalServers,
       serversElsewhere,
       pillScheduled,
+      isSubagentChat,
+      ofProject,
     ],
   )
   const pillFacts = useChatPillFacts(pillInput)
@@ -6126,6 +6202,9 @@ function ConversationChatBodyAt({
                 />
               </div>
             ) : null}
+            {isSubagentChat ? (
+              <SubagentWork workspaceId={workspaceId} agentId={agentId} tasks={pillFacts.tasks} />
+            ) : null}
             {/* No title row above the transcript: the tab names the agent, as it
             does a terminal agent, and a thread title here repeated the first
             message over its own bubble. */}
@@ -6179,7 +6258,7 @@ function ConversationChatBodyAt({
             >
               {/* A long-lived agent's thread can leave no rows from a page of turns in which it only
                   worked. The list stays then, so that its Load earlier stays. */}
-              {rowsWithStatus.length === 0 && !(residentThread && hasMore) && !questionAsked ? (
+              {rowsWithStatus.length === 0 && !(residentThread && hasMore) && !questionAsked && !subagentAsked ? (
                 startupHolding ? (
                   <PendingFirstMessage
                     text={startupPrompt ?? ''}
@@ -6331,11 +6410,11 @@ function ConversationChatBodyAt({
               transcript scrolls on beneath the pills and shows between them,
               down to the composer (transcriptEnds.tsx). */}
               <div ref={floatOverFootRef} data-float-over-foot="" className={FLOAT_OVER_FOOT_CLASS}>
-                {!atBottom && (rowsWithStatus.length > 0 || questionAsked) ? (
+                {!atBottom && (rowsWithStatus.length > 0 || questionAsked || subagentAsked) ? (
                   <TranscriptJumpToLatest
                     transcriptRef={transcriptRef}
                     dogShown={dogShown}
-                    questionWaiting={questionAsked}
+                    questionWaiting={questionAsked || subagentAsked}
                     newReplies={newReplies}
                     onSeen={markLatestSeen}
                     onJump={jumpToLatest}
@@ -6409,6 +6488,11 @@ function ConversationChatBodyAt({
                     knowledge={knowledgeLocation}
                     otherCardOpen={(actionsCardOpen && chatActionsModel !== null) || skillsCardOpen || mcpCardOpen}
                     onCardOpen={closeOtherCards}
+                    lead={
+                      projectCounts.length > 0 ? (
+                        <ProjectCounts workspaceId={workspaceId} counts={projectCounts} />
+                      ) : null
+                    }
                   />
                 ) : null}
               </div>
@@ -6678,7 +6762,9 @@ function ConversationChatBodyAt({
                * rather than unmounted, so its draft is still there when the
                * answer is in.
                */}
-              {binding.subagent ? null : <SubagentRequests workspaceId={workspaceId} agentId={agentId} />}
+              {binding.subagent ? null : (
+                <SubagentRequests placement="tray" workspaceId={workspaceId} agentId={agentId} />
+              )}
               {binding.subagent?.blocked ? (
                 <SubagentBlockedBar
                   why={binding.subagent.blocked}

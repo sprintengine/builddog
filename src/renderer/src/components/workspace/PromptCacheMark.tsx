@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react'
 import { useRelativeNow } from '../../hooks/useRelativeNow'
 import { CompactGlyph } from '../panels/agentChat/toolRows/ToolKindGlyph'
-import type { PromptCacheReading } from '../../../../shared/prompt-cache'
+import type { CompactsByItself, PromptCacheReading } from '../../../../shared/prompt-cache'
 import type { WorkspaceId } from '../../../../shared/workspace'
 import { useChatCompactsByItself } from './chatAutoCompact'
 import {
@@ -80,7 +80,7 @@ export function PromptCacheMark({
   reading: PromptCacheReading | null | undefined
   working: boolean
   includeCold?: boolean
-  autoCompact?: boolean
+  autoCompact?: CompactsByItself
   className?: string
 }): React.ReactElement | null {
   const now = usePromptCacheMarkNow(reading, working, includeCold)

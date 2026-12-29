@@ -14,7 +14,7 @@ import {
   pageQuoteAsMarkdown,
   quoteToken,
 } from '../../../../../shared/chat-quotes'
-import { readSubagentViews, subagentViewOwner } from './subagentViewStack'
+import { readCoveringSubagentViews, readSubagentViews, subagentViewOwner } from './subagentViewStack'
 import { readRemoteChats } from './remoteChatRegistry'
 
 // A quote handed to a workspace's chat from somewhere else in the app (the
@@ -56,12 +56,17 @@ function tabChatOf(workspaceId: string): string | null {
 
 // The chat the person is looking at there: a sub-agent has no tab of its own to
 // be found by, but when one is drawn in its parent's place the quote is for it,
-// not for the parent hidden beneath it. A lane is part of the chat that holds it.
+// not for the parent hidden beneath it. One at its parent's right takes the
+// quote while the keyboard is in it. A lane is part of the chat that holds it.
 // A diff of one chat's own changes names that chat.
 function chatAgentOf(workspaceId: string, named?: string): string | null {
   const tabChat = named ?? tabChatOf(workspaceId)
-  const top = tabChat ? readSubagentViews(workspaceId, tabChat).at(-1) : undefined
-  return top ? subagentViewOwner(top) : tabChat
+  if (!tabChat) return null
+  const covering = readCoveringSubagentViews(workspaceId, tabChat).at(-1)
+  if (covering) return subagentViewOwner(covering)
+  const atRight = readSubagentViews(workspaceId, tabChat).at(-1)
+  if (atRight?.kind === 'chat' && mountedChatViewFor(workspaceId, atRight.agentId)?.isFocused()) return atRight.agentId
+  return tabChat
 }
 
 export function deliverQuoteToWorkspaceChat(workspaceId: string, text: string, chatAgentId?: string): string | null {

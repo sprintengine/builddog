@@ -156,9 +156,13 @@ import { worktreeLeases, type WorktreeBusy, type WorktreeHold, type WorktreeLeas
 import { ConversationCheckpoints } from './conversation-checkpoints'
 import type { ConversationTransferPayload } from '../../packages/conversation-protocol/src/events'
 import { parseStoredAttachments } from '../../packages/conversation-timeline/src/conversationProjection'
+import { readTodoSteps } from '../../packages/conversation-timeline/src/todoProgress'
+import type { ConversationTaskCount } from '../../packages/conversation-protocol/src/sessions'
+import type { ConversationSubagentAnsweredPayload } from '../../packages/conversation-protocol/src/events'
 import { isInterruptedTurnEnd } from './conversation-attention'
 import {
   ConversationIndex,
+  type ConversationSearchOptions,
   conversationIndexTranscriptPath as transcriptPath,
   conversationStorageSegment,
 } from './conversation-index'
@@ -168,7 +172,6 @@ import type { StudioDatabase } from '../server/db/database'
 import type {
   ConversationWorkspaceKey,
   ConversationSearchInput,
-  ConversationSearchHit,
   ConversationRenameInput,
 } from '../shared/conversation-index'
 import { presentToolItem } from '../shared/conversation/presentation'
@@ -360,6 +363,14 @@ type RuntimeSession = ConversationSessionSummary & {
   // take that message out of what the agent remembers: it is owed again then.
   // Absent when the standing instructions hold it.
   knowledgeTold?: string
+  // Standing instructions that are not the knowledge base's (a project's
+  // agent's), kept for an agent whose session loses them in a compaction.
+  standing?: string
+  // The agent is owed what is kept for it outside the chat (`chatMemoryFor`),
+  // read as its next message goes out: at the session's start, and once a
+  // compaction or a handoff has taken what it knew. `standing` with it, where
+  // the session does not keep its instructions through that.
+  memoryOwed?: { standing?: string }
   workspaceRoot: string
   fileScope: string
   activeTurnId: string | null
@@ -402,6 +413,10 @@ type RuntimeSession = ConversationSessionSummary & {
   approvalRequests: Map<string, PermissionModeRequest & { turnId?: string }>
   // Never among the pending requests, which a turn waits on.
   openQuestions: Map<string, OpenQuestion>
+  // What each request still open asks, in a line, by its id.
+  asked: Map<string, string>
+  // The agent's own task list, as it last wrote it.
+  tasks?: ConversationTaskCount
   // The mode and the effort that the last turn ran in.
   lastTurnRan?: Pick<OpenQuestion, 'mode' | 'reasoningEffort'>
   automaticApprovals: Map<string, string>
@@ -595,6 +610,11 @@ export type ConversationRuntimeOptions = {
   // reads the setting and nothing else. Left out, a chat keeps the one it
   // started with.
   knowledgeBaseKeyFor?: (chat: { workspaceId: string; agentId: string; workspaceRoot: string }) => string | null
+  // What a chat's agent is to be told again when its session starts and after
+  // its conversation was shortened, or null for a chat that keeps nothing: a
+  // project's notes and threads (server/projects/project-agent.ts). It goes
+  // ahead of the next message, and the transcript does not hold it.
+  chatMemoryFor?: (chat: { workspaceId: string; agentId: string }) => Promise<string | null>
   // The sections that installed extensions add to the standing instructions
   // of a chat in a folder (`contributes.agentContext`). They go out on the
   // knowledge base's channel, after its line. This machine's projection unless
@@ -625,6 +645,10 @@ type ChatKnowledge = {
   mcpServer?: ConversationMcpServer
   /** The knowledge base's own line, without what extensions add after it. */
   line?: string
+  /** The standing instructions that are the chat's own (`ChatKnowledgeBase.standing`). */
+  standing?: string
+  /** BuildDog compacts the chat itself (`ChatKnowledgeBase.compacted`). */
+  compactedByStudio?: true
   match?: KnowledgeStepMatch
   notice?: string
 }
@@ -1234,8 +1258,10 @@ export class ConversationRuntime {
   private async chatKnowledge(session: RuntimeSession, adapter: ConversationProviderAdapter): Promise<ChatKnowledge> {
     const knowledge = await this.projectKnowledge(session, adapter)
     const sections = await this.agentContextFor(session.workspaceRoot).catch(() => [] as readonly string[])
-    if (sections.length === 0) return knowledge
-    const instruction = [knowledge.input?.instruction ?? '', ...sections].filter(Boolean).join('\n\n')
+    if (sections.length === 0 && !knowledge.standing) return knowledge
+    const instruction = [knowledge.standing ?? '', knowledge.input?.instruction ?? '', ...sections]
+      .filter(Boolean)
+      .join('\n\n')
     return { ...knowledge, input: { ...knowledge.input, instruction } }
   }
 
@@ -1252,9 +1278,14 @@ export class ConversationRuntime {
         workspaceRoot: session.workspaceRoot,
       })
       .catch(() => null)
-    if (!knowledge?.instruction) return knowledge?.notice ? { notice: knowledge.notice } : {}
+    const standing = {
+      ...(knowledge?.standing ? { standing: knowledge.standing } : {}),
+      ...(knowledge?.compacted ? { compactedByStudio: true as const } : {}),
+    }
+    if (!knowledge?.instruction) return { ...standing, ...(knowledge?.notice ? { notice: knowledge.notice } : {}) }
     if (knowledge.mcpServer && !adapter.acceptsMcpServers)
       return {
+        ...standing,
         notice: copy.server.knowledgeBases.serverNotTaken(
           knowledge.mcpServer.name || knowledge.mcpServer.id,
           adapter.displayName ?? session.providerId,
@@ -1267,6 +1298,7 @@ export class ConversationRuntime {
         : undefined
     const server = knowledge.mcpServer
     return {
+      ...standing,
       ...(knowledge.folder || server ? { line: knowledge.instruction } : {}),
       input: { instruction: knowledge.instruction, ...(knowledge.folder ? { folder: knowledge.folder } : {}) },
       ...(mcpServer ? { mcpServer } : {}),
@@ -1307,6 +1339,11 @@ export class ConversationRuntime {
     else delete session.knowledge
     session.knowledgeTold = knowledge.line
     session.knowledgeOwed = knowledge.line ?? (told ? KNOWLEDGE_BASE_REMOVED_INSTRUCTION : undefined)
+    // A project that was renamed or given another repository: the running
+    // child still has the old instructions, so the new ones go with a message.
+    if (knowledge.standing && knowledge.standing !== session.standing)
+      session.memoryOwed = { standing: knowledge.standing }
+    session.standing = knowledge.standing
     await this.sayKnowledgeNotice(session, knowledge.notice)
   }
 
@@ -1422,6 +1459,7 @@ export class ConversationRuntime {
       automaticApprovals: new Map(),
       answeredApprovals: new Set(),
       openQuestions: new Map(),
+      asked: new Map(),
       unpublishedApprovals: new Set(),
       cliRuntimes: input.cliRuntimes,
       permissionPreset: input.permissionPreset,
@@ -1470,6 +1508,8 @@ export class ConversationRuntime {
     // set since is taken up at the next message (`followKnowledgeBase`).
     if (knowledge.match) session.knowledge = knowledge.match
     else delete session.knowledge
+    session.standing = knowledge.standing
+    if (this.options.chatMemoryFor) session.memoryOwed = {}
     this.sessions.set(sessionId, session)
 
     // Stateful providers resume their own durable session; the latest cursor
@@ -1496,6 +1536,7 @@ export class ConversationRuntime {
         validation.adapter.startSession({
           ...session,
           ...(knowledge.input ? { knowledgeBase: knowledge.input } : {}),
+          ...(knowledge.compactedByStudio ? { compactedByStudio: true } : {}),
           ...(knowledge.mcpServer ? { mcpServers: [...(session.mcpServers ?? []), knowledge.mcpServer] } : {}),
           resumeSessionId: resume?.sessionId,
           ...(resume?.at ? { resumeSessionAt: resume.at } : {}),
@@ -1918,6 +1959,10 @@ export class ConversationRuntime {
     const turnSkills = opensWithCommand ? [] : [...(session.pendingSkills ?? []), ...(input.skills ?? [])]
     let skills: ResolvedConversationSkills
     let mentions: Awaited<ReturnType<typeof resolveConversationMentions>>
+    // Only a message that opens a turn carries it: a command is read whole by
+    // the CLI, and a running turn has it already.
+    const memoryOwed = opensWithCommand || isSessionBusy(session) ? undefined : session.memoryOwed
+    let memory: string | undefined
     try {
       skills = await this.resolveSkills({
         workspaceRoot: session.workspaceRoot,
@@ -1932,6 +1977,10 @@ export class ConversationRuntime {
         atMentions: session.capabilities?.atMentions === true,
         tools: session.capabilities?.tools === true,
       })
+      if (memoryOwed)
+        memory = [memoryOwed.standing, await this.options.chatMemoryFor?.(session).catch(() => null)]
+          .filter(Boolean)
+          .join('\n\n')
     } catch (error) {
       return {
         ok: false,
@@ -1997,6 +2046,7 @@ export class ConversationRuntime {
       session.stateful && !opensWithCommand ? skills.invocation : undefined,
       session.stateful && !opensWithCommand ? skills.context : undefined,
       knowledgeLine,
+      memory,
       opensWithCommand ? undefined : session.revertedNote,
       agentMessage,
       typed ? referencesForAgent(message) : undefined,
@@ -2144,6 +2194,7 @@ export class ConversationRuntime {
         // for the bubbles, not the bytes.
         // Taken off before the turn, so a compaction within it owes the line again.
         if (knowledgeLine) session.knowledgeOwed = undefined
+        if (memoryOwed) session.memoryOwed = undefined
         const emitted = await this.emitAll(
           session,
           this.turnWithoutFlagOnFailure(
@@ -2169,6 +2220,7 @@ export class ConversationRuntime {
         // Owed until a turn that carried it ends well: one that failed may
         // never have reached the agent.
         if (knowledgeLine && (!emitted.completed || emitted.failed)) session.knowledgeOwed ??= knowledgeLine
+        if (memoryOwed && (!emitted.completed || emitted.failed)) session.memoryOwed ??= memoryOwed
         // The agent reached its service over the way out there is now, however
         // it began the turn.
         if (session.stateful && emitted.completed && !emitted.failed) void this.noteNetworkRoute(session)
@@ -2222,6 +2274,7 @@ export class ConversationRuntime {
         return held?.refused ?? { ok: true, session: this.toSummary(currentSession ?? session) }
       } catch (error) {
         if (knowledgeLine) session.knowledgeOwed ??= knowledgeLine
+        if (memoryOwed) session.memoryOwed ??= memoryOwed
         return this.failTurn(session, error)
       }
     })()
@@ -4043,6 +4096,12 @@ export class ConversationRuntime {
     }
     this.sequences.set(path, stamped.seq!)
     if (stamped.type === 'context_compacted' && session.knowledgeTold) session.knowledgeOwed = session.knowledgeTold
+    if ((stamped.type === 'context_compacted' || stamped.type === 'context_handed_off') && this.options.chatMemoryFor)
+      session.memoryOwed = {
+        ...(session.standing && !this.getAdapterForProviderId(session.providerId)?.resumeTakesInstructions
+          ? { standing: session.standing }
+          : {}),
+      }
     // A call the agent is still writing is only shown: what a call does is
     // read, and what it may change is saved, once it is whole.
     const calls = stamped.type === 'tool_started' && stamped.payload?.drafting !== true
@@ -4221,6 +4280,13 @@ export class ConversationRuntime {
     // not-copy: The note is sent to the agent as a system message before its next turn, so it is a prompt.
     if (event.type === 'session_updated' && typeof event.payload?.revertedAfterSeq === 'number')
       session.revertedNote = `Files were ${event.payload.undo ? 'restored from the undo checkpoint' : `reverted to before conversation turn ${event.payload.revertedAfterSeq}`}. Inspect the current files before continuing; later transcript messages describe the previous file state.`
+    // Its own task list, as a project's list of threads says how far one is.
+    const tasks = taskCountOf(event)
+    if (tasks) session.tasks = tasks.total > 0 ? tasks : undefined
+    if (event.type === 'approval_requested' && typeof event.payload?.requestId === 'string')
+      session.asked.set(event.payload.requestId, requestWords(event.payload))
+    else if (event.type === 'approval_resolved') session.asked.delete(String(event.payload?.requestId))
+    else if (event.type === 'turn_failed' || typeof event.payload?.rewoundFromSeq === 'number') session.asked.clear()
     // The files its tool calls touch, a background agent's included: the Files
     // tree marks where the work is, whoever in the conversation is doing it.
     const fileActivity = applyFileActivityEvent(session.fileActivity ?? [], event, session.workspaceRoot)
@@ -4947,10 +5013,7 @@ export class ConversationRuntime {
     }
   }
 
-  async searchThreads(
-    input: ConversationSearchInput,
-    options: { signal?: AbortSignal; onBatch?: (hits: ConversationSearchHit[]) => void } = {},
-  ) {
+  async searchThreads(input: ConversationSearchInput, options: ConversationSearchOptions = {}) {
     try {
       return { ok: true as const, hits: await this.threadIndex.search(input, options) }
     } catch (error) {
@@ -6458,15 +6521,32 @@ export class ConversationRuntime {
 
   /** Say in a chat's transcript where the chat stands between two machines. */
   async markTransfer(key: ConversationKey, transfer: ConversationTransferPayload): Promise<void> {
+    await this.markAtRest(key, 'chat_transferred', transfer, 'transferred')
+  }
+
+  /** Keep in a chat what the person answered to a sub-agent of it (`subagent-answers.ts`). */
+  async markSubagentAnswer(key: ConversationKey, answered: ConversationSubagentAnsweredPayload): Promise<void> {
+    const live = this.sessionsOn(transcriptPath(key)).find((session) => session.status !== 'stopped')
+    if (live) await this.emit(live, this.eventForSession(live, 'subagent_answered', answered))
+    else await this.markAtRest(key, 'subagent_answered', answered, 'at-rest')
+  }
+
+  /** Write a mark into a chat that may have no session, as whoever spoke there last. */
+  private async markAtRest(
+    key: ConversationKey,
+    type: ConversationEvent['type'],
+    payload: ConversationTransferPayload | ConversationSubagentAnsweredPayload,
+    unknownSession: string,
+  ): Promise<void> {
     await this.initializeSequence(key)
     const path = transcriptPath(key)
     const last = (await this.transcripts.tail(key.workspaceRoot, path, { events: 1 })).at(-1)
     await this.commitMark(key, {
-      sessionId: last?.sessionId ?? 'transferred',
+      sessionId: last?.sessionId ?? unknownSession,
       providerId: last?.providerId ?? '',
       modelId: last?.modelId ?? '',
-      type: 'chat_transferred',
-      payload: transfer,
+      type,
+      payload,
     })
   }
 
@@ -6767,6 +6847,7 @@ export class ConversationRuntime {
   }
 
   private toSummary(session: RuntimeSession): ConversationSessionSummary {
+    const asked = [...session.asked.values()].at(-1)
     const { sessionId, workspaceId, agentId, providerId, modelId, status, createdAt, updatedAt, permissionPreset } =
       session
     return {
@@ -6795,6 +6876,8 @@ export class ConversationRuntime {
       ...(isWaitingPhase(session.phase) && session.waitingSince !== undefined
         ? { waitingSince: session.waitingSince }
         : {}),
+      ...(isWaitingPhase(session.phase) && asked ? { waitingFor: this.masked(asked) } : {}),
+      ...(session.tasks ? { tasks: this.masked(session.tasks) } : {}),
       ...(session.resting && status !== 'stopped' ? { resting: true as const } : {}),
       // Only while a turn is open: every way a turn closes clears `activeTurnId`.
       ...(session.activeTurnId !== null && session.turnStartedAt !== undefined
@@ -6809,6 +6892,31 @@ export class ConversationRuntime {
       ...(permissionPreset && session.permissionMode ? { permissionMode: session.permissionMode } : {}),
       ...(session.allowedTools?.length ? { allowsUnaskedTools: true as const } : {}),
     }
+  }
+}
+
+/** The longest line a summary carries of a request or a task. */
+const SUMMARY_LINE_MAX_CHARS = 200
+
+const summaryLine = (words: string): string => words.replace(/\s+/gu, ' ').trim().slice(0, SUMMARY_LINE_MAX_CHARS)
+
+/** What a request asks, in a line: a question's own words, or what an approval is for. */
+function requestWords(payload: Record<string, unknown>): string {
+  const questions = Array.isArray(payload.questions) ? (payload.questions as { question?: unknown }[]) : []
+  const asked = questions.find((each) => typeof each?.question === 'string')?.question
+  return summaryLine(String(asked ?? payload.summary ?? payload.action ?? ''))
+}
+
+/** The agent's own task list, where the event writes it. An empty list is one of no steps. */
+function taskCountOf(event: ConversationEvent): ConversationTaskCount | null {
+  if (event.type !== 'tool_started' || event.payload?.parentToolUseId || event.payload?.drafting === true) return null
+  if (event.payload?.kind !== 'todo' && event.payload?.name !== 'TodoWrite') return null
+  const steps = readTodoSteps(event.payload.input)
+  const current = steps.find((step) => step.status === 'in_progress') ?? steps.find((step) => step.status === 'pending')
+  return {
+    done: steps.filter((step) => step.status === 'completed').length,
+    total: steps.length,
+    ...(current ? { current: summaryLine(current.label) } : {}),
   }
 }
 

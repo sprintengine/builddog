@@ -1,6 +1,10 @@
-import { toolResult, type ToolCall, type ToolDefinition } from '../../../packages/client-runtime/src/public'
+import { toolResult, type ToolCall } from '../../../packages/client-runtime/src/public'
 
-type Handler = ToolDefinition['handler']
+/** It reads only which chat calls, so that a server's own tools can be one too. */
+type Handler = (
+  input: Record<string, unknown>,
+  call: Pick<ToolCall, 'conversation'>,
+) => Promise<ReturnType<typeof toolResult.text>>
 
 /** The agent whose chat a call came from, or null for any other chat. */
 export type ResidentOf = (chat: NonNullable<ToolCall['conversation']>) => Promise<string | null>

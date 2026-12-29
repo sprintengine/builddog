@@ -439,7 +439,8 @@ agent's card beside the chat lists what the agent in view has saved. A link that
 the agent writes (`builddog://artifact/…`, which `artifact.save` answers with)
 has the artifact's glyph and its current name, and opens it. The link names the
 chat, the agent, and the agents over a sub-agent (`?under=`), so it can be
-followed from another chat.
+followed from another chat. Resting the pointer on it says its version, when it
+was saved and whose chat it is ("Links to a chat, a sub-agent or an artifact").
 
 An open artifact always has the chat that owns it beside it (owner ruling
 2026-12-29), wherever it was opened from, so nobody has to look for who made
@@ -1749,14 +1750,20 @@ each is reached only from the desktop that holds it.
   words (`src/shared/chat-reference.ts`), so any client shows and keeps it. The
   runtime tells the agent, after a message that the person typed, to read a
   linked chat with `conversation.read`, and to start a sub-agent on a named
-  model with `subagent.start`. A chat of this computer is offered every chat
-  that this computer reaches, and a chat on another machine only the chats of
-  that machine, since its agent asks its own Studio. The phone offers the chats
-  of the chat's own desktop. Pull requests are those that the project's listed
-  chats opened, the chat's own first. A sub-agent's chat is offered no models.
+  model with `subagent.start`. Every chat, on any machine and on the phone, is
+  offered the chats of every connected machine (2026-12-29), those that its
+  agent is sure to reach first. The agent asks its own Studio, which may not
+  reach the machine that a link names, and then it is told so in plain words
+  ("What an agent may read of another chat"). Pull requests are those that the
+  project's listed chats opened, the chat's own first. A sub-agent's chat is
+  offered no models.
+  **A reference to a chat is a chip in the draft** (2026-12-29,
+  `composerChips.ts`), as a quote is: the harness's logo and the title, taken
+  out whole by Backspace, with the preview and the press of a sent link. The
+  draft itself keeps the Markdown link. The phone's box shows the name alone.
   **A chat's link reads as the chat** (2026-12-24, `agentChat/ChatLinkText.tsx`
-  and the phone's `ChatLinkText.tsx`). It wears the chat mark, in a message and
-  in a reply, and a press opens the chat. A link with words keeps them. A bare
+  and the phone's `ChatLinkText.tsx`). It wears its harness's logo, in a message
+  and in a reply, and a press opens the chat. A link with words keeps them. A bare
   one, as Copy link to chat writes it, says the chat's title from the lists that
   the window follows, or "Chat" where none has it. The agent is told how to read
   a bare link as it is a named one (`sentReferences`). On the desktop, pasting
@@ -2022,10 +2029,73 @@ paths name the pairing and the machine,
 `paired://<pairing>.<environment id>/home/dev/app`, and the grant is the one
 that this device holds on the desktop.
 
+## Links to a chat, a sub-agent or an artifact
+
+An agent links to another chat, a sub-agent's chat or an artifact by writing its
+address in a reply. It is given the address and never has to build one: starting
+a sub-agent, and each tool that starts or lists chats, answers with a `link`, and
+the standing instructions say in one line to use it
+(`src/main/providers/visuals-guidance.ts`). The grammar is
+`packages/studio-protocol/src/chat-link.ts`. A sub-agent's link also names the
+agents above it (`?agent=…&under=…`, the chat's own agent first), because a
+sub-agent is in no list of chats and is found from the chat it works for.
+
+**The mark before the words** is the harness's logo for a chat or a sub-agent,
+and the glyph of its kind for an artifact. Until the harness is known, a chat
+wears the chat mark.
+
+**Resting on a link shows how it is doing**, and so does reaching it with the
+keyboard (`agentChat/LinkPreview.tsx`): the title, then one line. For a chat
+that is its state in words, how many tasks are done when its agent keeps a list,
+and when it last did something. For an artifact it is the version, when that was
+saved and whose chat it is. Nothing else goes in it (owner's approved picture,
+2026-12-29). It never takes the pointer, so it cannot get between a person and
+the link.
+
+The line comes from the server that runs the chat, by `conversation.glance`,
+which reads the record, the newest session and the end of the log
+(`src/server/core/chat-glance.ts`). A window asks again every few seconds while
+the preview is open and stops when it closes. A chat at rest is not started by
+being looked at, and neither is a container. A machine that does not answer, and
+a chat that is gone, each say so in the preview.
+
+**A press opens it.** A chat opens as any chat does, on whichever machine it
+runs, and an artifact in its dialog. A sub-agent opens where sub-agents open,
+through one function (`openLinkedSubagent` in `subagentViewStack.ts`), from its
+own chat or from another.
+
+**On the phone** the marks are the same and a tap opens the link. Holding one
+shows the same title and line with Open beside them, as holding a web link shows
+where it goes.
+
+### What an agent may read of another chat
+
+Decided on 2026-12-29, when references reached every machine's chats:
+
+- **The person's reference is the permission.** An agent is told to read a chat
+  only where a message that the person typed links to it (`referencesForAgent`).
+  A link in another agent's words, a file or a web page carries no such line.
+- **Reading is the tool that was already there.** `conversation.read` takes the
+  link, of a chat or of a sub-agent, and only reads. No new tool was added, and
+  a reference gives an agent no reach that it did not have: one that BuildDog
+  drives could already list and read the chats of the person's machines.
+- **A reference does not lift a rule.** An agent in a chat that a paired device
+  started is not carried on to the desktop's other machines
+  (`tailnet_local_only`), and a link that the person typed there does not change
+  that, or one paired device would reach through a desktop to all the others. The
+  same rule holds for sending to, waiting for and interrupting a chat by its link.
+- **What cannot be read says why.** The agent gets a plain sentence that it can
+  pass on: the machine is not one that this computer is paired with, it did not
+  answer, or the chat is gone. The preview and the press still work for the
+  person, because their window makes its own connections.
+
 ## Subagents as full chats
 
-Clicking a subagent opens it as a full chat in the main pane, in the chat's
-place, with the way back up in a band over it. What a tab is showing is a
+Clicking a subagent opens it as a full chat at the right of the chat that
+started it, which stays where it is. In a tab narrower than 860 pixels there is
+no room for two, so it covers its chat, with the way back up in a band over it,
+until it is closed. A workflow's board takes the whole tab at any width. A
+project's chat has more on top: `docs/design/project-agents.md`. What a tab is showing is a
 session-only stack keyed by the workspace and the chat the tab holds
 (`subagentViewStack.ts`), never a layout tab, which would be a sidebar line. The
 chat beneath stays mounted and hidden, since a queued message lives in its view.
@@ -2057,7 +2127,8 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   `subagent.status` answers that round's result. One still working or waiting
   on the person is refused `subagent_busy`, and one on a CLI whose chats cannot
   resume their session `resume_unsupported`. It counts toward its parent's four
-  running sub-agents only while its round runs.
+  running sub-agents only while its round runs. A project's chat may run
+  eight, and what is more waits for its turn instead of being refused.
 - One whose CLI is not signed in keeps the kind of its failure
   (`subagentEnd.failure`, `failure` on the `conversation-subagents` row), and
   one whose CLI could not even start keeps its record and the task that never
@@ -2076,6 +2147,10 @@ chat beneath stays mounted and hidden, since a queued message lives in its view.
   does not start the sub-agent again. A CLI with no such sign-in keeps the
   terminal or the command in words, and its parent is told to ask the person and
   then resume the sub-agent.
+- What it asks the person stands at the end of its parent's conversation, with
+  its name, and is answered there. An approval is above the parent's composer.
+  Once answered, either stays as a row of that conversation (`subagent_answered`,
+  `src/main/subagent-answers.ts`). One that closed by itself leaves nothing.
 - An agent a chat's CLI spawned is a lane, read through its owner's session as a
   conversation (`laneTranscript`). What it asks the person is answered in the
   normal dock. One whose launch is on a page not read yet, but whose statuses,

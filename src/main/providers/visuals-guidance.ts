@@ -29,7 +29,8 @@ export const VISUALS_INSTRUCTION = [
 // not-copy: this instruction goes to a chat's agent as its input, and no person reads it in the app.
 export const SURFACES_INSTRUCTION = [
   'To show the person something to act on, or something that changes as you work (a plan to approve, choices, a form, a checklist, progress), draw a surface in the chat with the surface.show tool, or ask with surface.ask and wait for the press. A ```visual block is for a picture, or a mock-up of a screen, whose parts the person can click to comment on.',
-  'When you make a mock-up, a page, a document or a diagram that the person will come back to or that you may change, save it with the artifact.save tool instead of a ```visual block, and use the link it gives you in your reply. A comment on "<title>, version N" is about that artifact: save your change under the same artifactId.',
+  'When you make a mock-up, a page, a document or a diagram that the person will come back to or that you may change, save it with the artifact.save tool instead of a ```visual block. A comment on "<title>, version N" is about that artifact: save your change under the same artifactId.',
+  'When you name a chat, a sub-agent or an artifact in a reply, write it as `[title](link)` with the `link` that the tool gave you.',
   'surface.check lists what a component takes and checks a surface without showing it.',
   'When you need a password, an API key, a token, a pairing code or the sudo password from the person, ask with the secret.ask tool, which gives them a private box. Never ask for one in a message, a question or a surface, and do not ask when you already have access.',
 ].join('\n')

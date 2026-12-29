@@ -10,6 +10,9 @@ export const ARTIFACTS_CHAT = { workspaceId: "ws-artifacts", agentId: "agent-art
 /** The fixture desktop's environment id, which a link to one of its artifacts names. */
 export const VERIFY_ENVIRONMENT = "env-dev-macbook-air";
 
+/** A sub-agent of that chat, which only a link leads to here. */
+export const ARTIFACTS_SUBAGENT = { agentId: "agent-tax", title: "Check the tax" };
+
 const at = (minutesAgo: number) => Date.now() - minutesAgo * 60_000;
 
 export const FAKE_ARTIFACTS: StudioArtifact[] = [
@@ -74,11 +77,17 @@ const CONTENT: Record<string, string> = {
   "order-flow@1": DIAGRAM,
 };
 
-const ownsThem = (key: { agentId: string }) => key.agentId === ARTIFACTS_CHAT.agentId;
+/** What the project Storefront's own agent and one of its threads made (`fakeConversations.ts`), out of the same ones. */
+const MADE_BY: Record<string, readonly string[]> = {
+  [ARTIFACTS_CHAT.agentId]: FAKE_ARTIFACTS.map(({ id }) => id),
+  "agent-mockup": ["launch-plan"],
+  "thread-checkout": ["checkout"],
+};
+const ownsThem = (key: { agentId: string }) => key.agentId in MADE_BY;
 
 export const fakeArtifactsApi = (picture: string): ArtifactsApi => ({
   follow(key, onArtifacts) {
-    onArtifacts(ownsThem(key) ? FAKE_ARTIFACTS : []);
+    onArtifacts(FAKE_ARTIFACTS.filter(({ id }) => MADE_BY[key.agentId]?.includes(id)));
     return () => undefined;
   },
   async read(key, artifactId, version) {
@@ -86,7 +95,9 @@ export const fakeArtifactsApi = (picture: string): ArtifactsApi => ({
     const text = ownsThem(key) ? CONTENT[`${artifactId}@${version}`] : undefined;
     return text === undefined ? { ok: false, gone: true, message: "" } : { ok: true, text };
   },
-  async subagents() {
-    return [];
+  async subagents(key) {
+    if (!ownsThem(key)) return [];
+    const { workspaceId } = ARTIFACTS_CHAT;
+    return [{ workspaceId, ...ARTIFACTS_SUBAGENT, task: "Check the tax", status: "working", startedAt: at(4), providerId: "codex-agent", modelId: "gpt-5", readOnly: false }];
   },
 });

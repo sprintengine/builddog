@@ -432,6 +432,7 @@ export function RemoteProjectPicker({
   sources = null,
   onPick,
   noProjectOffered,
+  startsOpen = false,
 }: {
   target: RemoteTargetState
   /**
@@ -452,8 +453,10 @@ export function RemoteProjectPicker({
   noProjectOffered: boolean
   /** The machine's Import from Git and New folder; null offers neither. */
   sources?: MachineProjectSources | null
+  /** Its menu is open when it is first drawn, for one that a press has just asked for. */
+  startsOpen?: boolean
 }) {
-  const [open, setOpen] = React.useState(false)
+  const [open, setOpen] = React.useState(startsOpen)
   const closeRef = React.useRef<PopoverTriggerArgs['closePopover'] | null>(null)
   const typing = isRemoteTypedFolder(target.picked)
   const folder = typedFolder.trim()

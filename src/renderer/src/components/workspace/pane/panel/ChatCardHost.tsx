@@ -1,9 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react'
 
+import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { normalizeAgentRuntime } from '../../../../store/slices/agentsSlice'
 import { usePaneChat } from '../../../panels/agentChat/paneChat'
-import { useSubagentViews } from '../../../panels/agentChat/subagentViewStack'
+import { useCoveringSubagentViews, useSubagentBeside } from '../../../panels/agentChat/subagentViewStack'
+import { useChatProject } from '../../../projects/projectsModel'
 import { OVERLAY_SURFACE_CLASS } from '../../../ui/tokens'
 import { copy } from '../../../../../../shared/copy'
 import { CHAT_CARD_WIDTH, ChatPanel } from './ChatPanel'
@@ -15,8 +17,8 @@ import { placeChat, useChatCard } from './chatCardStore'
 // much room it takes (`--chat-card-room`), and the chat's column shifts left
 // only as far as it has to (`--chat-card-reserve`, in assets/index.css). A
 // chat where that would leave the text too narrow has no room for the card,
-// and neither has one with no column to shift: a terminal, or a workflow's
-// board, which fills its tab.
+// and neither has one with no column to shift: a terminal, a workflow's
+// board, which fills its tab, or a chat with a subagent open at its right.
 
 /** The gap between the card and the chat's edge, and between the card and the text. */
 const CARD_GAP = 12
@@ -45,13 +47,27 @@ export function ChatCardHost({
   const ref = useRef<HTMLDivElement | null>(null)
   const cardRef = useRef<HTMLElement | null>(null)
   const agent = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === workspaceId)?.agents[agentId])
-  const elsewhere = usePaneChat(workspaceId).environment !== null
+  const chat = usePaneChat(workspaceId)
+  const elsewhere = chat.environment !== null
   // An agent that no record here keeps is another machine's chat, as its pane reads it (AgentPanel).
   const conversation = agent ? normalizeAgentRuntime(agent).runtimeKind === 'conversation' : elsewhere
-  const onBoard = useSubagentViews(workspaceId, agentId).at(-1)?.kind === 'workflow'
-  const hasColumn = conversation && !onBoard
+  const onBoard = useCoveringSubagentViews(workspaceId, agentId).at(-1)?.kind === 'workflow'
+  // A subagent at the chat's right stands where the card would.
+  const beside = useSubagentBeside(workspaceId, agentId)
+  const hasColumn = conversation && !onBoard && !beside
   const card = useChatCard(workspaceId)
   const floats = card.agentId === agentId && card.fits && card.shown
+
+  // A project's card is where its threads are, so a project's chat opens with
+  // it. Once: from then on the card is as the person last left it.
+  const isProject = useChatProject({ environment: chat.environment, chatId: chat.chatId }) !== null
+  const cardFits = card.agentId === agentId && card.fits
+  useLayoutEffect(() => {
+    if (!isProject || !cardFits) return
+    const state = useWorkspaceStore.getState()
+    const view = chatViewOfWorkspace(state, workspaceId)
+    if (view && !view.paneState) state.setPaneOpen(workspaceId, true)
+  }, [isProject, cardFits, workspaceId])
 
   // Before the first paint, so a chat that opens with its card never shows its text shifting.
   useLayoutEffect(() => {

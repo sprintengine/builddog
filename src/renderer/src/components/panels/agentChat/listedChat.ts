@@ -50,6 +50,7 @@ import type { CliPickerModel } from '../../../../../shared/cli-model-families'
 import { listEnvironmentChats } from '../../../studio/environmentChatRecords'
 import { recordChatUserMessage } from '../../../studio/pendingChatChanges'
 import { useStudioChatHeld } from './chatServerHeld'
+import { useFarSubagentCheckout } from './farSubagentCheckout'
 import { publishRemoteChat } from './remoteChatRegistry'
 import type { ChatBinding, ChatAgentFields } from './chatBinding'
 import type { ChatReadiness } from './chatStates'
@@ -570,18 +571,24 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
   // the machine again whenever it says its chats changed, so a pull request
   // the agent opens mid-conversation reaches the strip without a reopen.
   const facts = useRemoteConversationFactsOf(connectionId, meshConversationSessionId(remoteWorkspaceId, remoteAgentId))
+  // No list names a sub-agent, so its own checkout is asked how it stands.
+  const ownCheckout = useFarSubagentCheckout(
+    target,
+    transport.services.followPush,
+    subagent && capabilities.hostChanges ? heldKey : null,
+  )
   const listed = useMemo(() => {
     const pullRequests = facts?.pullRequests ?? NO_PULL_REQUESTS
     return {
-      branch: facts?.branch ?? null,
-      worktree: facts?.worktree ?? false,
-      files: remoteFileCountsOf(facts?.changes ?? null, pullRequests)?.files ?? null,
+      branch: facts?.branch ?? ownCheckout?.branch ?? null,
+      worktree: facts?.worktree ?? ownCheckout?.worktree ?? false,
+      files: remoteFileCountsOf(facts?.changes ?? null, pullRequests)?.files ?? ownCheckout?.files ?? null,
       pullRequests,
       localServers: facts?.localServers ?? NO_LOCAL_SERVERS,
       folder,
       backgroundAgents: facts?.backgroundAgents ?? 0,
     }
-  }, [facts, folder])
+  }, [facts, folder, ownCheckout])
   // An agent goes by the title that its machine lists it by (`chatAgentTitle`),
   // else its chat's title, else the title that the machine lists.
   // A sub-agent goes by the title its parent gave it.
@@ -660,7 +667,9 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
                 : {}),
               ...(access !== null && access !== 'operate'
                 ? { blocked: appCopy.panels.agentChat.listedChat.pairingReadOnlySubagent(machineName) }
-                : {}),
+                : subagent.row.status === 'queued'
+                  ? { blocked: appCopy.panels.agentChat.subagentChatHost.waitsForItsTurn }
+                  : {}),
             },
           }
         : {}),

@@ -8,7 +8,8 @@
 // label. A row the list has not drawn is searched the same as one it has.
 //
 // What is searched, per row the chat has loaded:
-//   - what the person wrote (their messages, not Studio's notices);
+//   - what the person wrote (their messages, not Studio's notices), and the
+//     task that a project's thread was given;
 //   - each reply's final prose, the text after the turn's last step;
 //   - each plan the agent proposed, as its card shows it.
 // What is not, in this first cut:
@@ -24,6 +25,7 @@ import type { ConversationTimelineRow } from './conversationTimeline'
 import { planBody, planTitle } from './planCard'
 import { quotesToLabels } from '../../../../../shared/chat-quotes'
 import { copy } from '../../../../../shared/copy'
+import { readProjectThreadTask } from '../../../../../shared/project-thread'
 
 /** Past this the count stops and reads "1000+": a find is for locating, not for census. */
 export const CHAT_FIND_MATCH_CAP = 1000
@@ -245,7 +247,13 @@ export function chatFindSegments(row: ConversationTimelineRow): ChatFindSegment[
     if (text) segments.push({ key, text })
   }
   if (row.kind === 'user') {
-    if (row.entry.origin?.kind !== 'studio' && row.entry.text.trim())
+    // A thread's first message is sent by BuildDog, and drawn as the words it carries (projectThreadTaskRow.tsx).
+    const threadTask = readProjectThreadTask(row.entry.text)
+    if (threadTask)
+      [...threadTask.asked, threadTask.task].forEach((words, part) =>
+        add(chatFindSegmentKey.threadTask(row.entry.id, part), quotesToLabels(words)),
+      )
+    else if (row.entry.origin?.kind !== 'studio' && row.entry.text.trim())
       // A quote is counted as the bubble draws it, its chip's label, so every
       // match counted is one the page can paint; never by its address.
       add(chatFindSegmentKey.user(row.entry.id), quotesToLabels(row.entry.text))

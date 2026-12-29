@@ -3302,7 +3302,7 @@ test('a sub-agent’s chat offers nothing that takes it out of Studio or past it
     events: gateEvents,
   })
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
-  const { pushSubagentView, resetSubagentViews } = await import('./subagentViewStack')
+  const { openSubagentView, resetSubagentViews } = await import('./subagentViewStack')
   try {
     expect(chat.host.textContent, 'the chat itself offers a fork').toContain('Fork from here')
     await chat.act(async () => {
@@ -3320,7 +3320,7 @@ test('a sub-agent’s chat offers nothing that takes it out of Studio or past it
           },
         })),
       }))
-      pushSubagentView('workspace', 'agent', { kind: 'chat', agentId: 'sub' })
+      openSubagentView('workspace', 'agent', { kind: 'chat', agentId: 'sub' })
     })
     await chat.act(async () => {
       chat.emit({ type: 'snapshot', page: { events: gateEvents, hasMore: false, beforeCursor: null } })
@@ -3761,8 +3761,13 @@ test('the panel’s diff counts open the Diff tab, and a clean checkout draws no
     const openPaneTab = vi.fn(() => null)
     await chat.act(async () => useWorkspaceStore.setState({ openPaneTab } as never))
     await chat.act(async () => pill!.closest<HTMLButtonElement>('[data-panel-row="action"]')!.click())
-    // The Diff tab, written without opening the pane: it shows in its own window.
-    expect(openPaneTab).toHaveBeenCalledWith('workspace', { kind: 'diff', activate: false })
+    // The Diff tab, written without opening the pane: it shows in its own window. It
+    // shows the chat's folder again, where a sub-agent's changes were open in it.
+    expect(openPaneTab).toHaveBeenCalledWith('workspace', {
+      kind: 'diff',
+      activate: false,
+      diff: { focusPath: null, focusKind: null },
+    })
   } finally {
     await chat.unmount()
   }

@@ -271,6 +271,7 @@ export type TranscriptEntry =
   | CompactionEntry
   | HandoffEntry
   | SideQuestionEntry
+  | SubagentAnswerEntry
   | CommandOutputEntry
 
 // What a command the CLI ran by itself printed (`/context`, `/usage`), in the
@@ -340,6 +341,23 @@ export type SideQuestionEntry = {
   answer: string
   // The answer was longer than the transcript keeps; this is its beginning.
   truncated?: true
+  createdAt: number
+}
+
+// What a sub-agent of the chat asked, with what the person answered. It stands
+// where the person answered it.
+export type SubagentAnswerEntry = {
+  kind: 'subagentAnswer'
+  id: string
+  /** The sub-agent that asked, by its id in the chat, its name then and what it runs on. */
+  subagentId: string
+  name: string
+  providerId: string
+  approved: boolean
+  questions?: ConversationQuestion[]
+  answers?: Record<string, string>
+  /** What an approval was for. */
+  summary?: string
   createdAt: number
 }
 
@@ -876,7 +894,10 @@ export function projectConversation(
   // A handoff is between turns too, and goes in the same place.
   const compactionsInTurn = new Map<string, CompactionEntry[]>()
   // So is a side question, after the turn it was asked during or after.
-  const compactionsAfterTurn = new Map<string, Array<CompactionEntry | HandoffEntry | SideQuestionEntry>>()
+  const compactionsAfterTurn = new Map<
+    string,
+    Array<CompactionEntry | HandoffEntry | SideQuestionEntry | SubagentAnswerEntry>
+  >()
   // Command output by the turn that printed it; one with no turn follows the
   // last turn, as a compaction between turns does.
   const commandOutputsInTurn = new Map<string, CommandOutputEntry[]>()
@@ -1525,6 +1546,27 @@ export function projectConversation(
         }
         const after = turnOrder.at(-1) ?? ''
         append(compactionsAfterTurn, after, entry)
+        break
+      }
+      case 'subagent_answered': {
+        const subagentId = readString(event.payload, 'subagentId')
+        const name = readString(event.payload, 'name')
+        const questions = readQuestions(event.payload)
+        const summary = readString(event.payload, 'summary')
+        if (!subagentId || !name || (!questions && !summary)) break
+        const answers = readAnswers(event.payload)
+        append(compactionsAfterTurn, turnOrder.at(-1) ?? '', {
+          kind: 'subagentAnswer',
+          id: event.id,
+          subagentId,
+          name,
+          providerId: readString(event.payload, 'providerId') ?? '',
+          approved: readBoolean(event.payload, 'approved') === true,
+          ...(questions ? { questions } : {}),
+          ...(answers ? { answers } : {}),
+          ...(summary ? { summary } : {}),
+          createdAt: event.createdAt,
+        })
         break
       }
       case 'command_output': {

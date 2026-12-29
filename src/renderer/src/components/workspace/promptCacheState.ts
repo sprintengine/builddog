@@ -5,7 +5,12 @@
 
 import { formatRelativeMs } from '../../utils/relativeTime'
 import { formatTokenCount } from '../../utils/tokenFormat'
-import { autoCompactCoversReading, type PromptCacheReading, type PromptCacheTtl } from '../../../../shared/prompt-cache'
+import {
+  autoCompactCoversReading,
+  type CompactsByItself,
+  type PromptCacheReading,
+  type PromptCacheTtl,
+} from '../../../../shared/prompt-cache'
 import { copy } from '../../../../shared/copy'
 
 export type PromptCacheState =
@@ -88,10 +93,10 @@ export type PromptCacheMarkTone = 'auto' | 'warn' | 'cold'
 export function promptCacheMarkTone(
   state: Exclude<PromptCacheState, { kind: 'warm' }>,
   reading: PromptCacheReading | null | undefined,
-  autoCompact: boolean,
+  autoCompact: CompactsByItself,
 ): PromptCacheMarkTone {
   if (state.kind === 'cold') return 'cold'
-  return autoCompact && autoCompactCoversReading(reading) ? 'auto' : 'warn'
+  return autoCompactCoversReading(reading, autoCompact) ? 'auto' : 'warn'
 }
 
 // "8m", or "under a minute" where the short form has nothing to say.

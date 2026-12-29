@@ -47,6 +47,7 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { chatViewOfWorkspace } from '../../store/windowChatViews'
 import { ChatListGroupingMenu } from './sidebar/ChatListGroupingMenu'
 import type { HighlightColor, LayoutTemplate, Workspace, WorkspaceId } from '../../../../shared/workspace'
+import type { CompactsByItself } from '../../../../shared/prompt-cache'
 import type { MeshConversationChange } from '../../../../shared/tailnet-mesh'
 import { environmentRouteOf } from '../../../../shared/environments'
 import type { ExecutionHostId } from '../../../../shared/execution-host'
@@ -1180,10 +1181,12 @@ function WorkspaceSidebar({
   // word too.
   const publishPairedAutoCompact = usePairedAutoCompactStore((s) => s.publish)
   useEffect(() => {
-    const byWorkspace = new Map<WorkspaceId, boolean>()
+    const byWorkspace = new Map<WorkspaceId, CompactsByItself>()
     for (const conversation of [...environmentRows, ...settledRows]) {
       if (conversation.route === WINDOW_STUDIO_ROUTE || conversation.layerId === null) continue
-      if (conversation.autoCompact) byWorkspace.set(conversation.layerId as WorkspaceId, conversation.autoCompact.on)
+      const { autoCompact, projectId } = conversation
+      if (projectId) byWorkspace.set(conversation.layerId as WorkspaceId, 'project')
+      else if (autoCompact) byWorkspace.set(conversation.layerId as WorkspaceId, autoCompact.on)
     }
     publishPairedAutoCompact(byWorkspace)
   }, [environmentRows, settledRows, publishPairedAutoCompact])

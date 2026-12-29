@@ -88,7 +88,7 @@ export type LinkFindingParser = {
 export function linkOnlyWholeAddresses<Parser extends LinkFindingParser>(parser: Parser): Parser {
   parser.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
   parser.linkify.add("builddog:", {
-    validate: /^\/\/(?:chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+)?|artifact(?:\/[\w-]+){4}(?:\?under=[\w,-]+)?)/i,
+    validate: /^\/\/(?:chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+(?:&under=[\w,-]+)?)?|artifact(?:\/[\w-]+){4}(?:\?under=[\w,-]+)?)/i,
   });
   return parser;
 }

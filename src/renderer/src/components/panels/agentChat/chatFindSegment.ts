@@ -9,6 +9,8 @@ export const CHAT_FIND_SEGMENT_ATTRIBUTE = 'data-chat-find-segment'
 /** Segment keys, unique within a conversation: each names the entry its text came from. */
 export const chatFindSegmentKey = {
   user: (entryId: string) => `user:${entryId}`,
+  /** In a project's thread: the person's messages in turn, and then the task. */
+  threadTask: (entryId: string, part: number) => `thread-task:${entryId}:${part}`,
   reply: (turnId: string) => `reply:${turnId}`,
   plan: (requestId: string) => `plan:${requestId}`,
 }

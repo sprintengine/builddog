@@ -50,6 +50,8 @@ function session(overrides: Partial<ConversationSessionSummary> = {}): Conversat
 function harness(
   options: {
     agents?: Record<string, string[]>
+    /** Those of them that are not sub-agents, where a chat has sent some off. */
+    own?: Record<string, string[]>
     summary?: () => ConversationSessionSummary | undefined
     preset?: ConversationPermissionPreset
     callerPreset?: CliPermissionPreset | null
@@ -81,6 +83,7 @@ function harness(
           route: ref.environmentId === 'env-ssh' ? 'ssh:build-box' : null,
           workspaceId: ref.chatId,
           agents,
+          ...(options.own?.[ref.chatId] ? { ownAgents: options.own[ref.chatId] } : {}),
           title: ref.chatId === 'ws-caller' ? 'Release plan' : 'Parser fix',
           keyOf: (agentId) => ({ workspaceRoot: `/Users/dev/${ref.chatId}`, workspaceId: ref.chatId, agentId }),
         },
@@ -219,6 +222,16 @@ test('an agent cannot send to, wait on or stop its own chat', async () => {
     assert.equal(errorCode(result), 'own_chat', name)
   }
   assert.equal(h.sent.length, 0)
+})
+
+test('a chat that has sent sub-agents off is still named by itself, and a sub-agent by its own link', async () => {
+  const h = harness({ agents: { 'ws-target': ['agent-1', 'agent-child'] }, own: { 'ws-target': ['agent-1'] } })
+  const read = await h.call('conversation.read', { workspaceId: 'ws-target' })
+  assert.equal((read.structuredContent as { agentId?: string }).agentId, 'agent-1')
+  const child = await h.call('conversation.read', {
+    chat: 'builddog://chat/env-here/ws-target?agent=agent-child&under=agent-1',
+  })
+  assert.equal((child.structuredContent as { agentId?: string }).agentId, 'agent-child')
 })
 
 test('a chat is named by its workspace, and by its agent where the workspace holds several', async () => {

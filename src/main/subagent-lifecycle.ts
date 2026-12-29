@@ -54,8 +54,9 @@ export type SubagentLifecycleDeps = {
   agentsOf(workspaceId: string): Readonly<Record<string, AgentState>> | null
   /** Every workspace on record, for what a restart has to tidy. */
   workspaceIds(): string[]
+  /** Write how it ended. One that waited for its turn waits no more. */
   writeEnd(chat: ChatRef, end: SubagentEnd): void
-  /** Start a round: its end is cleared and the round written, in one change of the record. */
+  /** Start a round: its end and its wait for a turn are cleared and the round written, in one change of the record. */
   writeRound(chat: ChatRef, round: SubagentRound): void
   removeAgent(chat: ChatRef): void
   session(chat: ChatRef): ConversationSessionSummary | undefined
@@ -64,6 +65,12 @@ export type SubagentLifecycleDeps = {
    * say. Its turn's end is not its own then: the answer starts the next turn.
    */
   awaitsPerson?(chat: ChatRef): boolean
+  /**
+   * Whether a chat's sub-agents work on when its own turn is stopped or its
+   * session closes: a project's threads, which outlast each turn of its agent
+   * and have a Stop of their own. They still go when the chat is deleted.
+   */
+  outlastsParent?(parent: ChatRef): boolean
   interrupt(sessionId: string): Promise<unknown>
   /** End the session's process and keep its transcript, as Settle does. */
   rest(sessionId: string): Promise<unknown>
@@ -202,7 +209,14 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
 
   // A sub-agent told to stop is not started again by a sign-in that comes later.
   async function cancel(chat: ChatRef): Promise<void> {
-    const ended = agentOf(chat)?.subagentEnd
+    const agent = agentOf(chat)
+    const ended = agent?.subagentEnd
+    // Its next task waited for a turn: that task is dropped, and what it did before stands.
+    if (ended && agent.subagentQueued) {
+      deps.writeEnd(chat, ended)
+      for (const listener of stoppedListeners) listener(chat)
+      return
+    }
     if (ended?.failure?.kind === 'auth_expired') {
       const { failure: _signIn, unsentTask: _task, ...rest } = ended
       deps.writeEnd(chat, rest)
@@ -232,6 +246,7 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
   }
 
   function stopChildren(parent: ChatRef, children = childrenOf(parent)): void {
+    if (deps.outlastsParent?.(parent)) return
     // not-copy: this only goes to the log, which no window shows.
     for (const child of children) quietly(stop(child), `Sub-agent ${child.agentId} was not stopped`)
   }
@@ -302,7 +317,8 @@ export function createSubagentLifecycle(deps: SubagentLifecycleDeps): SubagentLi
   function reconcile(appStartedAt = Number.POSITIVE_INFINITY): void {
     for (const workspaceId of deps.workspaceIds()) {
       for (const [agentId, agent] of Object.entries(deps.agentsOf(workspaceId) ?? {})) {
-        if (!agent?.subagentOf || agent.subagentEnd) continue
+        // One that waits for its turn lost nothing: it has not started.
+        if (!agent?.subagentOf || agent.subagentEnd || agent.subagentQueued) continue
         const chat = { workspaceId, agentId }
         if ((agent.subagentRound?.startedAt ?? agent.subagentOf.startedAt) >= appStartedAt) continue
         if (deps.awaitsPerson?.(chat)) continue

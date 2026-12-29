@@ -64,6 +64,7 @@ import {
   type DesktopTarget,
 } from "./desktopStudio";
 import { newCommandId } from "./commandId";
+import type { StudioChatGlance } from "../../../packages/studio-protocol/src/followed";
 import { createArtifactsApi, type ArtifactsApi } from "./artifacts";
 import { createSecretAsksApi, type SecretAsksApi } from "./secretAsks";
 import { copy } from "../../../src/shared/copy";
@@ -210,6 +211,9 @@ export type ConversationPicture = { ok: true; uri: string } | { ok: false; probl
 /** How much of an upload the desktop has, from 0 to 1. */
 export type UploadProgress = (done: number) => void;
 
+/** How a linked chat is doing, or why that is not known: it is not there any more (`gone`), or its machine did not say. */
+export type ChatGlanceRead = { ok: true; glance: StudioChatGlance } | { ok: false; gone: boolean };
+
 export interface ConversationApi {
   list(): Promise<ConversationThread[]>;
   /**
@@ -288,6 +292,12 @@ export interface ConversationApi {
   secretAsks: SecretAsksApi;
   /** What the chat's agent made and named with `artifact.save`, each with its versions. */
   artifacts: ArtifactsApi;
+  /**
+   * How a chat or a sub-agent that a link names is doing (`conversation.glance`):
+   * its title, its agent and one line's worth of its state. With no agent it is
+   * the chat's own first one.
+   */
+  glance(chat: { workspaceId: string; agentId?: string }): Promise<ChatGlanceRead>;
   /**
    * The chat's agent's own sign-in, run with no terminal on the machine that
    * runs the chat (`providers.signInStart` and the calls after it). That
@@ -493,6 +503,14 @@ export function createDesktopConversationsApi(
       if (!base) throw new Error(copy.phone.conversations.conversationImage.thisImageCouldNotBe);
       return keepPicture(`${base}${PICTURE_FOLDER}${pictureName(name)}`, picture);
     }),
+    glance: async ({ workspaceId, agentId }) => {
+      try {
+        const asked = { workspaceId, ...(agentId ? { agentId } : {}) };
+        return { ok: true, glance: await (await studio()).request("conversation.glance", asked) };
+      } catch (error) {
+        return { ok: false, gone: studioFailure(error).code === "not_found" };
+      }
+    },
     signIn: chatSignInCalls(target, studio),
   };
 }

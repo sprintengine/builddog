@@ -61,8 +61,46 @@ nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/se
 `mobile/src/features/projects/phoneProjects.regression.test.js`,
 `mobile/src/features/conversations/chatsContext.regression.test.js`.
 
+**A project's agent and its threads** (the agent of a project's one chat, and the sub-agents that do its work). On the
+server: what each is told, and the memory that goes back to the agent, in `src/server/projects/project-agent.ts`; its
+notes in `src/server/projects/project-notes.ts`; `project.note`, `project.status` and `project.search` in
+`src/server/projects/project-tools.ts`; its routines in `src/server/projects/project-routines.ts`, on the dog bots'
+`src/server/residents/routine-book.ts`, and how one reaches the chat in `src/server/core/studio-project-routines.ts`; a
+thread's first message, written and read, in `src/shared/project-thread.ts`;
+the limit of eight and the queue in `src/main/automation/subagent-tools.ts`, `src/main/subagent-start.ts` and
+`src/main/subagent-lifecycle.ts`; the heading that tells an agent's message from the person's in
+`src/shared/agent-message-heading.ts`; what the person answered a thread, kept in the project's chat as `subagent_answered`,
+in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for the window and the phone, are in
+`src/shared/conversation/projectThreads.ts`. In the window: the details card is
+`src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx` with
+`src/renderer/src/components/workspace/pane/panel/ProjectRoutines.tsx`, a routine that came due
+`src/renderer/src/components/panels/agentChat/projectRoutineRow.tsx`, the counts above the composer
+`src/renderer/src/components/panels/agentChat/projectCounts.tsx`, a thread's task as the project gave it
+`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.tsx`, its state, tasks, changes and branch
+`src/renderer/src/components/panels/agentChat/subagentWork.tsx` (on a paired machine, read by
+`src/renderer/src/components/panels/agentChat/farSubagentCheckout.ts`), its question
+`src/renderer/src/components/panels/agentChat/subagentRequests.tsx` and the answer that stays
+`src/renderer/src/components/panels/agentChat/subagentAnswerRow.tsx`. On the phone, in
+`mobile/src/features/conversations/`: `ProjectSheet.tsx`, `ThreadQuestions.tsx`, `ProjectTaskRow.tsx` and
+`useProjectNow.ts`, and the routines in `mobile/src/features/projects/ProjectRoutines.tsx`. Doc: `docs/design/project-agents.md`. Tests: `src/server/studio-server.project-agent.test.ts` (end
+to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/projects/project-agent.test.ts`,
+`src/server/projects/project-notes.test.ts`,
+`src/main/subagent-answers.test.ts`,
+`src/main/subagent-start.test.ts`,
+`src/shared/agent-message-heading.test.ts`,
+`src/shared/conversation/projectThreads.test.ts`,
+`packages/conversation-timeline/test/subagentAnswer.test.ts`,
+`src/renderer/src/components/workspace/pane/panel/ProjectDetails.test.tsx`,
+`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`,
+`src/renderer/src/components/panels/agentChat/farSubagentCheckout.test.tsx`,
+`src/server/projects/project-routines.test.ts`,
+`src/server/core/studio-project-routines.test.ts`,
+`src/renderer/src/components/panels/agentChat/projectRoutineRow.test.tsx`,
+`mobile/src/features/projects/phoneProjects.regression.test.js`.
+
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
-the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
+the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a message's own words are drawn by
+`src/renderer/src/components/panels/agentChat/userMessageBody.tsx`, a long message of the person's
 folds by `src/shared/user-message-fold.ts`, on the phone in `mobile/src/features/conversations/SentWordsFold.tsx`), the height the list guesses for a row
 that is not drawn yet by the classes in `src/renderer/src/components/panels/agentChat/transcriptRowSize.ts`
 (`transcriptRowSize.test.ts`), the projection and
@@ -115,9 +153,8 @@ Wire: `conversation.picture`, `files.stat`, `files.readText`, `files.readImage`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx` (what `@` and `#` find beside files: `composerReferences.ts` there,
-`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`; a link to a chat is drawn by
-`src/renderer/src/components/panels/agentChat/ChatLinkText.tsx` and
-`mobile/src/features/conversations/ChatLinkText.tsx`); the slash commands in `src/main/conversation-commands/`.
+`src/shared/chat-reference.ts`, and the phone's `mobile/src/features/conversations/referenceLogic.ts`; a quote and a
+reference to a chat are chips in the draft, `composerChips.ts`); the slash commands in `src/main/conversation-commands/`.
 The slash list offers every command that the agent reports, with none held back by name. Where the agent
 lists its own model, effort or clear command, and always in a Claude chat, the message is sent to the agent as typed, the model and
 effort controls follow what it set (`followAgentModelCommand` in `src/main/conversation-runtime.ts`,
@@ -588,7 +625,8 @@ folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.t
 **Auto compact and self-compaction**: `src/main/conversation-auto-compact.ts` wired in
 `src/server/core/studio-auto-compact.ts`; a compaction that is due keeps a WSL or SSH server up
 (`src/server/core/background-work.ts`); an agent's own `conversation.compact` in
-`src/main/automation/conversation-self-compact.ts`. The default for chats left unset is Settings ▸ Chats
+`src/main/automation/conversation-self-compact.ts`. A project's chat always compacts by itself, by rules of its own
+(`docs/design/project-agents.md`). The default for chats left unset is Settings ▸ Chats
 (`src/renderer/src/components/settings/AutoCompactChatsSetting.tsx`); a chat's own switch is in its menu
 (`src/renderer/src/components/workspace/sidebar/contextMenus.tsx`). Whether a chat compacts by itself, which turns
 its prompt cache mark blue (`src/renderer/src/components/workspace/PromptCacheMark.tsx`) and its cache notice calm,
@@ -635,7 +673,9 @@ Tests: `src/server/agent-secrets/agent-secrets.test.ts`, `src/main/conversation-
 
 **Sub-agents** (a chat's agents as chats of their own): `src/main/subagent-lifecycle.ts`,
 `src/main/automation/subagent-tools.ts`; in the view `src/renderer/src/components/panels/agentChat/SubagentChatHost.tsx`
-and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. With `worktree: true` it works in a worktree of
+and `subagentStatus.tsx`; the list's rows in `chatSubagents.tsx`. One opens beside its chat, or over it where the tab is
+narrow, always through `openSubagentView` in
+`src/renderer/src/components/panels/agentChat/subagentViewStack.ts` (tests: `subagentBeside.test.tsx` there). With `worktree: true` it works in a worktree of
 its own, cut by `src/main/conversation-launch-service.ts` and brought back by
 `src/main/worktree-pool/chat-folder-guard.ts`. A finished one is given another
 task in its same CLI session with `subagent.resume`, and its row counts the rounds. One that a usage limit stopped is
@@ -1363,7 +1403,8 @@ contents are `src/renderer/src/components/workspace/pane/panel/ChatPanel.tsx`. W
 wide, `src/renderer/src/components/workspace/pane/panel/ChatCardHost.tsx` floats it over the chat's top right corner,
 and the text column shifts left only as far as it has to (`--chat-card-reserve` and `.chat-column-gutter` in
 `src/renderer/src/assets/index.css`). It stays open until the person closes it, and `paneState.open` keeps that with the
-chat's view for as long as the window has it. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
+chat's view for as long as the window has it. A project's chat opens with it the first time, and shows the project's
+details there. Where the chat is narrower, or has no text column (a terminal, or a workflow's board), the same card opens
 from the button as a popover (`src/renderer/src/components/workspace/BandPanelToggle.tsx`), which a press elsewhere or
 Escape closes and nothing remembers. `src/renderer/src/components/workspace/pane/panel/chatCardStore.ts` decides which
 chat the card is about and which of the two it is. The card used to be a tab of the layout: a layout that was saved then
@@ -1502,7 +1543,8 @@ works out where in `residentHomeOf` (`src/renderer/src/studio/residents.ts`), an
 (`mobile/src/features/residents/residentLines.ts`), whose `NewResidentScreen.tsx` makes the same check first.
 What the desktop's server does is in `src/server/residents/`:
 `residents-service.ts` (the commands, the switch, and running a routine), `residents-store.ts` (`residents.json`),
-`residents-follow.ts` (how each one is doing, read from the container's server), `routine-schedule.ts` (which schedules
+`residents-follow.ts` (how each one is doing, read from the container's server), `routine-book.ts` (running routines on
+time, for a project's too), `routine-schedule.ts` (which schedules
 are taken, and the timer), `routine-tools.ts` (the agents' `routine.*` tools) and `key-tools.ts` (the keys for web
 APIs that they are given: `key.*`, sealed on the desktop, which makes the requests) and `chat-tools.ts` (the tools by
 which they work with the person's other chats on every machine, their limits, and the person's yes to a chat with full
@@ -1600,7 +1642,7 @@ transcribing, retrying and sending while recording, `dictationText.ts` puts the 
 and `dictationWorklet.ts` turn the microphone into a 16 kHz WAV, `dictationRecorder.ts` opens the microphone,
 `dictationPress.ts` tells a press of the shortcut from a hold, and `dictationReach.ts` decides which BuildDog
 transcribes, for New chat the one where the chat will be created); the shortcut reaches the composer that
-`src/renderer/src/components/panels/agentChat/mountedChatViews.ts` picks; the speech calls on a chat's services in `src/renderer/src/components/panels/agentChat/studioChat.ts`
+`src/renderer/src/components/panels/agentChat/mountedChatViews.ts` picks (`mountedChatViews.test.ts`); the speech calls on a chat's services in `src/renderer/src/components/panels/agentChat/studioChat.ts`
 (`ChatServices.speech`); the flag `ChatCapabilities.dictation` in
 `packages/client-runtime/src/capabilities/chatCapabilities.ts`; the command `chat.dictate` (default ⌘⇧D, Ctrl+Shift+D
 elsewhere); Settings › Dictation in `src/renderer/src/components/settings/DictationSettingsTab.tsx`. The app's page
@@ -1874,6 +1916,23 @@ Doc: `docs/conversations.md` ("Commenting on a mock-up, a diagram or a picture")
 `src/renderer/src/components/panels/agentChat/visualComments.test.tsx`, `src/shared/visual-pick.test.ts`,
 `src/shared/sealed-visual-host.test.ts`, `src/renderer/src/components/ui/SealedVisualFrame.test.tsx`,
 `mobile/src/components/document/rich/visualFrame.regression.test.js`.
+
+**Links to a chat, a sub-agent or an artifact** (the mark before the words, the preview while the pointer rests on one,
+and what a press opens): the grammar, in `packages/studio-protocol/src/chat-link.ts`; the links that the tools answer
+with, in `src/main/automation/subagent-tools.ts`, `src/main/automation/conversation-tools.ts`,
+`src/main/automation/conversation-chat-tools.ts`, `src/server/core/machine-tools.ts` and
+`src/server/workspaces/workspace-tools.ts`; what the agent is told, in `src/main/providers/visuals-guidance.ts`; what a
+preview says of a chat, in `src/server/core/chat-glance.ts`; the window, in
+`src/renderer/src/components/panels/agentChat/ChatLinkText.tsx`,
+`src/renderer/src/components/panels/agentChat/LinkPreview.tsx` and
+`src/renderer/src/components/panels/agentChat/chatGlances.ts`, with where a sub-agent opens in `openLinkedSubagent`
+(`src/renderer/src/components/panels/agentChat/subagentViewStack.ts`); the phone, in
+`mobile/src/features/conversations/ChatLinkText.tsx`, `mobile/src/features/conversations/linkedChats.ts`,
+`mobile/src/features/conversations/chatGlance.ts` and `mobile/src/features/conversations/ChatLinkScreen.tsx`. Wire:
+`conversation.glance`. Doc: `docs/conversations.md` ("Links to a chat, a sub-agent or an artifact"). Tests:
+`packages/studio-protocol/test/chat-link.test.ts`, `src/server/core/chat-glance.test.ts`,
+`src/renderer/src/components/panels/agentChat/LinkPreview.test.tsx`,
+`mobile/src/features/conversations/chatGlance.regression.test.js`.
 
 **Artifacts** (what an agent made and named: a card where it was saved, a link, a list in the agent's card, and a dialog
 with its versions, Before and Comment, and the chat that owns it beside it): the tools and what is kept, in

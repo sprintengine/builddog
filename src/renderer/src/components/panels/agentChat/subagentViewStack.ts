@@ -3,9 +3,13 @@ import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { showChatCard } from '../../workspace/pane/panel/chatCardStore'
 import { useConversationLinkContext } from './conversationLinks'
 
-// What a chat's tab is showing in place of the chat: a stack of the subagents
-// the person went into, the newest on top, keyed by the workspace and the chat
-// the tab holds. Back pops one level. It is never a layout tab, which would make
+// The subagents a chat's tab shows with the chat: a stack of the ones the
+// person went into, the newest on top, keyed by the workspace and the chat the
+// tab holds. Where the tab has the room, the top one stands at the chat's
+// right and the chat stays where it is; where it does not, it covers the chat
+// until it is closed (`placeSubagentViews`, which `SubagentChatHost` says). It
+// is one stack either way, so a window that is made narrower loses nothing.
+// Back pops one level. It is never a layout tab, which would make
 // a subagent a line in the sidebar and survive a restart; nothing here is saved,
 // and after a restart the tab opens on its chat.
 //
@@ -51,6 +55,20 @@ function write(workspaceId: string, rootAgentId: string, views: readonly Subagen
   for (const listener of listeners) listener()
 }
 
+/** Whether each stack stands at its chat's right. One with no word of it covers its chat. */
+let beside: ReadonlySet<string> = new Set()
+
+/** The host's word on where a tab's stack is drawn: at the chat's right, or over it. */
+export function placeSubagentViews(workspaceId: string, rootAgentId: string, atRight: boolean): void {
+  const key = stackKey(workspaceId, rootAgentId)
+  if (beside.has(key) === atRight) return
+  const next = new Set(beside)
+  if (atRight) next.add(key)
+  else next.delete(key)
+  beside = next
+  for (const listener of listeners) listener()
+}
+
 function sameView(a: SubagentView, b: SubagentView): boolean {
   if (a.kind === 'chat') return b.kind === 'chat' && a.agentId === b.agentId
   if (a.kind === 'workflow') return b.kind === 'workflow' && a.ownerAgentId === b.ownerAgentId && a.taskId === b.taskId
@@ -66,26 +84,79 @@ export function useSubagentViews(workspaceId: string, rootAgentId: string): read
   return useSyncExternalStore(subscribe, read, read)
 }
 
-/** Go into a subagent, or back to it where it is already on the stack. */
-export function pushSubagentView(workspaceId: string, rootAgentId: string, view: SubagentView): void {
-  const views = readSubagentViews(workspaceId, rootAgentId)
-  const at = views.findIndex((existing) => sameView(existing, view))
-  write(workspaceId, rootAgentId, at >= 0 ? views.slice(0, at + 1) : [...views, view])
+/**
+ * The views that hide the chat: the stack where it covers the chat, and none
+ * where it stands at its right. What asks which chat a person sees in the
+ * middle of the tab (its name, its card, the chat a quote goes to) asks this.
+ */
+export function readCoveringSubagentViews(workspaceId: string, rootAgentId: string): readonly SubagentView[] {
+  return beside.has(stackKey(workspaceId, rootAgentId)) ? NO_VIEWS : readSubagentViews(workspaceId, rootAgentId)
+}
+
+export function useCoveringSubagentViews(workspaceId: string, rootAgentId: string): readonly SubagentView[] {
+  const read = () => readCoveringSubagentViews(workspaceId, rootAgentId)
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** Whether a subagent stands at the chat's right now. */
+export function useSubagentBeside(workspaceId: string, rootAgentId: string): boolean {
+  const read = () =>
+    beside.has(stackKey(workspaceId, rootAgentId)) && readSubagentViews(workspaceId, rootAgentId).length > 0
+  return useSyncExternalStore(subscribe, read, read)
+}
+
+/** Whether this is a subagent's chat that stands at the right of the chat it works for. */
+export function standsBeside(workspaceId: string, agentId: string): boolean {
+  const prefix = `${workspaceId}\0`
+  return [...beside].some(
+    (key) =>
+      key.startsWith(prefix) && stacks.get(key)?.some((view) => view.kind === 'chat' && view.agentId === agentId),
+  )
+}
+
+/** Take away what hides the chat. A subagent at its right hides nothing and stays. */
+export function uncoverChat(workspaceId: string, rootAgentId: string): void {
+  if (readCoveringSubagentViews(workspaceId, rootAgentId).length > 0) write(workspaceId, rootAgentId, [])
 }
 
 /**
- * Draw a subagent straight over its chat, whatever was drawn over the chat
- * before. One that is on top already stays as it is.
+ * Opens a subagent, from anywhere: a row in the chat, the agent's card, a
+ * question, a link, a search. It is the only way one is opened, so where it is
+ * drawn is decided in one place.
+ *
+ * `depth` is how many views stand under the place it was opened from: none for
+ * the chat itself, whose next subagent takes the place of the one at its
+ * right. Left out, it is opened from the top of the stack. One that is there
+ * already comes back to the top.
  */
-export function showSubagentView(workspaceId: string, rootAgentId: string, view: SubagentView): void {
-  const top = readSubagentViews(workspaceId, rootAgentId).at(-1)
+export function openSubagentView(workspaceId: string, rootAgentId: string, view: SubagentView, depth?: number): void {
+  const views = readSubagentViews(workspaceId, rootAgentId)
+  const top = views.at(-1)
   if (top && sameView(top, view)) return
-  write(workspaceId, rootAgentId, [view])
+  const under = depth === undefined ? views : views.slice(0, depth)
+  const at = under.findIndex((existing) => sameView(existing, view))
+  write(workspaceId, rootAgentId, at >= 0 ? under.slice(0, at + 1) : [...under, view])
 }
 
 /** The whole stack as it is given: where a person was, or who made what they open. */
 export function putSubagentViews(workspaceId: string, rootAgentId: string, views: readonly SubagentView[]): void {
   write(workspaceId, rootAgentId, views)
+}
+
+/**
+ * Opens the sub-agent that a link names, in the chat it works for. Every link
+ * to a sub-agent comes through here (a message's, and one that the system
+ * hands the app), so where a sub-agent opens is decided here for all of them.
+ * `under` is the agents above it, the chat's own first, as its link names them.
+ */
+export function openLinkedSubagent(workspaceId: string, under: readonly string[], agentId: string): void {
+  const [rootAgentId, ...between] = under
+  if (rootAgentId === undefined) return
+  putSubagentViews(
+    workspaceId,
+    rootAgentId,
+    [...between, agentId].map((each) => ({ kind: 'chat', agentId: each })),
+  )
 }
 
 /** One level back: the view under the top, which is the chat itself at the bottom. */
@@ -154,23 +225,33 @@ export function subagentViewOwner(view: SubagentView): string {
 }
 
 /**
- * The chat a person is looking at where `rootAgentId` is the tab's: the
- * sub-agent on top of its stack, or the chat itself. A lane is not a chat of its
- * own, so with one on top it is the chat holding it.
+ * The chat a person is looking at in the middle of a tab whose chat is
+ * `rootAgentId`: the sub-agent that covers it, or the chat itself. A lane is not
+ * a chat of its own, so with one on top it is the chat holding it.
  */
 export function viewedChatOf(workspaceId: string, rootAgentId: string): string {
-  const top = readSubagentViews(workspaceId, rootAgentId).at(-1)
+  const top = readCoveringSubagentViews(workspaceId, rootAgentId).at(-1)
   return top ? subagentViewOwner(top) : rootAgentId
 }
 
 /** For tests: forget every stack. */
 export function resetSubagentViews(): void {
   stacks = new Map()
+  beside = new Set()
   for (const listener of listeners) listener()
 }
 
 const SubagentStackContext = createContext<SubagentStackScope | null>(null)
 export const SubagentStackProvider = SubagentStackContext.Provider
+
+/** How many of the stack's views stand under what is drawn here, counting it: none in the chat itself. */
+const SubagentDepthContext = createContext<number | undefined>(undefined)
+export const SubagentDepthProvider = SubagentDepthContext.Provider
+
+/** The depth to open a subagent from here (`openSubagentView`). */
+export function useSubagentDepth(): number | undefined {
+  return useContext(SubagentDepthContext)
+}
 
 /** The stack this view is drawn inside, where it is in a chat's tab. */
 export function useSubagentStackScope(): SubagentStackScope | null {
@@ -186,9 +267,8 @@ export function openSubagentList(workspaceId: string): void {
 }
 
 /**
- * Opens a subagent as a full chat in the main pane, from a row in a chat, in a
- * lane, or (with `scope`) from beside the tab. A lane is read from the chat the
- * row is in.
+ * Opens a subagent as a full chat, from a row in a chat, in a lane, or (with
+ * `scope`) from beside the tab. A lane is read from the chat the row is in.
  */
 export function useOpenSubagent(scope?: SubagentStackScope): ((target: SubagentTarget) => void) | null {
   const provided = useSubagentStackScope()
@@ -197,10 +277,11 @@ export function useOpenSubagent(scope?: SubagentStackScope): ((target: SubagentT
   const workspaceId = stack?.workspaceId
   const rootAgentId = stack?.rootAgentId
   const linkAgentId = link?.agentId
+  const depth = useSubagentDepth()
   return useMemo(() => {
     if (!workspaceId || !rootAgentId) return null
     return (target: SubagentTarget) => {
-      pushSubagentView(
+      openSubagentView(
         workspaceId,
         rootAgentId,
         target.kind === 'chat'
@@ -211,7 +292,8 @@ export function useOpenSubagent(scope?: SubagentStackScope): ((target: SubagentT
               laneId: target.laneId,
               ...(target.label ? { label: target.label } : {}),
             },
+        depth,
       )
     }
-  }, [workspaceId, rootAgentId, linkAgentId])
+  }, [workspaceId, rootAgentId, linkAgentId, depth])
 }

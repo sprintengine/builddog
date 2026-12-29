@@ -13,6 +13,11 @@
 //   builddog://chat/<environmentId>/<chatId>          open that chat, in
 //                                                         the Studio that holds it
 //   builddog://chat/<environmentId>/<chatId>?agent=<id>  …on that agent's tab
+//   …?agent=<id>&under=<id>[,<id>]                       …on that sub-agent,
+//                                                         `under` naming the
+//                                                         agents that it runs
+//                                                         under, as an
+//                                                         artifact's link does
 //
 // A link a build before environments wrote, `builddog://chat/<chatId>`, is
 // still read, with no environment: the client looks for the chat among every
@@ -46,6 +51,12 @@ export type ChatLink = {
   chatId: string
   /** One of its agents, whose tab comes forward; null for the chat as it was left. */
   agentId: string | null
+  /**
+   * For a sub-agent, the agents that it runs under, the chat's own first:
+   * a sub-agent is on no list of chats and has no tab, so a client opens it
+   * from the agent that it works for. Absent for a chat's own agent.
+   */
+  under?: string[]
 }
 
 export type StudioLink = { kind: 'auth' } | ChatLink
@@ -105,7 +116,9 @@ export function parseStudioLink(raw: unknown): StudioLink | null {
   // not in the id alphabet, is dropped and the chat still opens.
   const agents = queryValues(query, 'agent')
   const agent = agents.length === 1 ? agents[0] : null
-  return { kind: 'chat', environmentId, chatId, agentId: agent && LINK_ID.test(agent) ? agent : null }
+  if (!agent || !LINK_ID.test(agent)) return { kind: 'chat', environmentId, chatId, agentId: null }
+  const under = agentsUnder(query)
+  return { kind: 'chat', environmentId, chatId, agentId: agent, ...(under.length ? { under } : {}) }
 }
 
 /** The chat link a value is, or null for any other link or none. */
@@ -122,11 +135,15 @@ export function parseChatLink(raw: unknown): ChatLink | null {
 export function chatLinkFor(
   address: { environmentId: string; chatId: string },
   agentId?: string | null,
+  /** For a sub-agent, the agents that it runs under (`ChatLink.under`). */
+  under: readonly string[] = [],
 ): string | null {
   if (!LINK_ID.test(address.environmentId) || !LINK_ID.test(address.chatId)) return null
   if (agentId != null && !LINK_ID.test(agentId)) return null
+  if (!under.every(isLinkId)) return null
   const base = `${STUDIO_LINK_SCHEME}://chat/${address.environmentId}/${address.chatId}`
-  return agentId ? `${base}?agent=${agentId}` : base
+  if (!agentId) return base
+  return `${base}?agent=${agentId}${under.length ? `&under=${under.join(',')}` : ''}`
 }
 
 /** An artifact that a chat's agent saved, as a link in a chat names it. */
@@ -156,8 +173,7 @@ export function parseArtifactLink(raw: unknown): ArtifactLink | null {
   if (scheme.toLowerCase() !== STUDIO_LINK_SCHEME || authority.toLowerCase() !== 'artifact') return null
   const [, environmentId, chatId, agentId, artifactId] = ARTIFACT_PATH.exec(path) ?? []
   if (!isLinkId(environmentId) || !isLinkId(chatId) || !isLinkId(agentId) || !isLinkId(artifactId)) return null
-  const under = queryValues(query, 'under')[0]?.split(',') ?? []
-  return { environmentId, chatId, agentId, artifactId, under: under.every(isLinkId) ? under : [] }
+  return { environmentId, chatId, agentId, artifactId, under: agentsUnder(query) }
 }
 
 /** The link that opens an artifact, or null when an id is one that a link cannot carry. */
@@ -166,6 +182,12 @@ export function artifactLinkFor(artifact: ArtifactLink): string | null {
   if (![...ids, ...artifact.under].every(isLinkId)) return null
   const under = artifact.under.length ? `?under=${artifact.under.join(',')}` : ''
   return `${STUDIO_LINK_SCHEME}://artifact/${ids.join('/')}${under}`
+}
+
+/** The agents that a link's own runs under; none where a name is one that a link cannot carry. */
+function agentsUnder(query: string): string[] {
+  const under = queryValues(query, 'under')[0]?.split(',') ?? []
+  return under.every(isLinkId) ? under : []
 }
 
 /**

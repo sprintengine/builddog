@@ -236,10 +236,12 @@ export function phonePillAttention(
  */
 export function phonePillRow(
   facts: Pick<PhonePillFacts, "order">,
-  input: { knowledge: string | null | undefined; mcp?: boolean },
+  input: { knowledge: string | null | undefined; mcp?: boolean; counts?: number },
 ): { draws: boolean; hiddenCount: number | null } {
+  // A project's counts say what goes on as the status pills do.
+  const saying = facts.order.length + (input.counts ?? 0);
   return {
-    draws: facts.order.length > 0 || Boolean(input.knowledge) || Boolean(input.mcp),
-    hiddenCount: facts.order.length > 0 ? facts.order.length : null,
+    draws: saying > 0 || Boolean(input.knowledge) || Boolean(input.mcp),
+    hiddenCount: saying > 0 ? saying : null,
   };
 }

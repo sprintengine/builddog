@@ -1503,6 +1503,11 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         ? noChat(workspaceId)
         : voice.failed('unavailable', done.message, 'conversation.visit')
     },
+    'conversation.glance': async (chat) => {
+      if (!followed.glance) return unserved('conversation.glance')
+      const glance = await followed.glance(chat)
+      return glance ? { ok: true, result: glance } : noChat(chat.workspaceId)
+    },
     'conversation.changesDiff': async ({ key: wire, selection }, asking) => {
       const read = followed.changesDiff
       if (!read) return unserved('conversation.changesDiff')

@@ -13,7 +13,10 @@ import { environmentCommandId, withEnvironmentStudio, type EnvironmentTarget } f
 // projects there are rides with each environment's chats
 // (`environmentChats.ts`), and is said again after every change.
 
-type ProjectMutation = Extract<StudioMethod, 'projects.create' | 'projects.update' | 'projects.delete'>
+type ProjectMutation = Extract<
+  StudioMethod,
+  'projects.create' | 'projects.update' | 'projects.delete' | 'projects.routine.pause' | 'projects.routine.delete'
+>
 
 /** One change, under a command id of its own. Rejects in the words of the machine that refused it. */
 function change<M extends ProjectMutation>(
@@ -37,4 +40,8 @@ export const projectsApi = {
   ): Promise<StudioProject> => (await change(target, 'projects.update', { id, ...choices })).project,
   /** Deletes the project, its chat and that chat's agents. Its repositories stay. */
   remove: (target: EnvironmentTarget, id: string) => change(target, 'projects.delete', { id }),
+  pauseRoutine: (target: EnvironmentTarget, id: string, routineId: string, paused: boolean) =>
+    change(target, 'projects.routine.pause', { id, routineId, paused }),
+  removeRoutine: (target: EnvironmentTarget, id: string, routineId: string) =>
+    change(target, 'projects.routine.delete', { id, routineId }),
 }

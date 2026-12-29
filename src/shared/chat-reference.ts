@@ -16,9 +16,13 @@ export const CHAT_REFERENCE_MIME = 'application/x-builddog-chat-reference'
 
 const MAX_TITLE = 80
 
-/** The Markdown reference to a chat, by its address, or null when an id cannot be linked. */
-export function chatReferenceMarkdown(title: string, address: ChatAddress): string | null {
-  const link = chatLinkFor(address)
+/** The Markdown reference to a chat, or to a sub-agent in it, by its address; null when an id cannot be linked. */
+export function chatReferenceMarkdown(
+  title: string,
+  address: ChatAddress,
+  subagent?: { agentId: string; under: readonly string[] },
+): string | null {
+  const link = subagent ? chatLinkFor(address, subagent.agentId, subagent.under) : chatLinkFor(address)
   if (!link) return null
   const words = title.replace(/\s+/gu, ' ').trim() || copy.shared.chatReference.untitledChat
   const cut = words.length > MAX_TITLE ? `${words.slice(0, MAX_TITLE - 1)}…` : words
@@ -51,9 +55,11 @@ export function setChatReferenceDragData(
 /** One row the composer offers, and the Markdown that picking it types. */
 export type ReferenceRow = {
   key: string
-  /** `cli` is the agent whose mark a model wears; `state` a pull request's. */
+  /** `cli` is the agent whose mark a model wears, or a chat whose agent is known; `state` a pull request's. */
   mark:
-    { kind: 'chat' } | { kind: 'model'; cli: string } | { kind: 'pull-request'; state: 'open' | 'merged' | 'closed' }
+    | { kind: 'chat'; cli?: string }
+    | { kind: 'model'; cli: string }
+    | { kind: 'pull-request'; state: 'open' | 'merged' | 'closed' }
   label: string
   /** What tells two of one name apart: a chat's project or machine. */
   detail?: string
@@ -165,7 +171,7 @@ export function messageReferences(text: string): MessageReference[] {
 }
 
 // A chat's link as "Copy link to chat" writes it, standing in a message by itself.
-const BARE_CHAT_LINK = /builddog:\/\/chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+)?/giu
+const BARE_CHAT_LINK = /builddog:\/\/chat\/[\w-]+(?:\/[\w-]+)?(?:\?agent=[\w-]+(?:&under=[\w-]+(?:,[\w-]+)*)?)?/giu
 
 /**
  * The references a sent message carries, in its order: `messageReferences`,

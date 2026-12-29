@@ -16,6 +16,7 @@ import { markdownClipboardHtml } from '../../../utils/markdownClipboardHtml'
 import { ConversationMarkdown, useConversationLinkContext } from './conversationLinks'
 import { useConversationDisclosure } from './conversationViewState'
 import { formatMessageDateTime, formatMessageTime } from './liveElapsed'
+import { useProjectAround } from '../../projects/projectsModel'
 import { SubagentIcon } from './subagentIcon'
 import { SubagentSignInsAt } from './SubagentSignIn'
 import { ChevronRightGlyph, ToolKindGlyph } from './toolRows/ToolKindGlyph'
@@ -57,7 +58,7 @@ function AgentNoticeRow({ id, notice, at }: { id: string; notice: ConversationAg
   )
   const cli = (notice.cli ?? cliForConversationProvider(recordedProvider)) as AgentCli | null
   const buttonRef = useRef<HTMLButtonElement>(null)
-  const title = agentNoticeTitle(notice)
+  const title = agentNoticeTitle(notice, useProjectAround() !== null)
   const reply = notice.reply?.trim() ?? ''
   const failed = notice.kind === 'failed'
   const label = (
@@ -122,7 +123,7 @@ function AgentNoticeRow({ id, notice, at }: { id: string; notice: ConversationAg
 
 // When Studio brought the news, as a step says when it finished: the time,
 // with the full date and time as its tooltip and its spoken reading.
-function NoticeClock({ at }: { at: number }) {
+export function NoticeClock({ at }: { at: number }) {
   useClockFormat()
   if (!at) return null
   const full = copy.panels.agentChat.agentNoticeRow.arrived(formatMessageDateTime(at))
