@@ -1,7 +1,6 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 
-import type { VisualCitation } from "../../components/document/visualComments";
 import { loadComposerDrafts } from "../../storage/composerDrafts";
 import { nextPlaceStep, type ChatPlace } from "./chatPlaceLogic";
 import { takeChatRequest, type ChatRequest } from "./chatRequests";
@@ -10,10 +9,10 @@ import type { usePhoneConversation } from "./usePhoneConversation";
 import { copy } from "../../../../src/shared/copy";
 
 /**
- * Carries out what a press in an extension's panel or door, or on an artifact,
- * asked of this chat (`chatRequests.ts`), once the chat is the screen in front:
- * it goes to a place, reading earlier pages first as Load earlier messages
- * does, or puts a quote or a comment in the message box. A place that the chat does not hold moves nothing,
+ * Carries out what a press in an extension's panel or door asked of this chat
+ * (`chatRequests.ts`), once the chat is the screen in front: it goes to a
+ * place, reading earlier pages first as Load earlier messages does, or puts a
+ * quote in the message box. A place that the chat does not hold moves nothing,
  * and the chat says so.
  */
 export function useChatRequest({
@@ -23,7 +22,6 @@ export function useChatRequest({
   takesQuotes,
   onPlace,
   onQuote,
-  onComment,
 }: {
   target: LiveConversationKey;
   chat: Pick<ReturnType<typeof usePhoneConversation>, "rows" | "lanes" | "page" | "state" | "loadEarlier" | "setNotice">;
@@ -33,15 +31,14 @@ export function useChatRequest({
   takesQuotes: boolean;
   onPlace: (place: ChatPlace) => void;
   onQuote: (text: string) => void;
-  onComment: (citation: VisualCitation) => void;
 }) {
   const focused = useIsFocused();
   const [item, setItem] = useState<string | null>(null);
-  const [quote, setQuote] = useState<Extract<ChatRequest, { kind: "quote" | "comment" }> | null>(null);
+  const [quote, setQuote] = useState<Extract<ChatRequest, { kind: "quote" }> | null>(null);
   const [loading, setLoading] = useState(false);
   const from = useRef<number | null | undefined>(undefined);
-  const latest = useRef({ onPlace, onQuote, onComment });
-  latest.current = { onPlace, onQuote, onComment };
+  const latest = useRef({ onPlace, onQuote });
+  latest.current = { onPlace, onQuote };
   const { deviceId, workspaceId, agentId } = target;
   useEffect(() => {
     if (!focused) return;
@@ -78,8 +75,7 @@ export function useChatRequest({
       setQuote(null);
       // A phone that may only read the chat has no message box, and the chat says that itself.
       if (!takesQuotes) return;
-      if (quote.kind === "quote") latest.current.onQuote(quote.text);
-      else latest.current.onComment(quote.citation);
+      latest.current.onQuote(quote.text);
     });
     return () => {
       current = false;

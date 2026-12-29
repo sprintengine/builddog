@@ -73,9 +73,9 @@ test("a request waits for its own chat, is handed over once, and is forgotten af
   assert.equal(takeChatRequest({ ...chat, agentId: "other" }, 1), null);
   assert.deepEqual(takeChatRequest(chat, 1), { kind: "item", item: "b" });
   assert.equal(takeChatRequest(chat, 2), null);
-  const comment = { kind: "comment", citation: { turnId: "t", quote: "Pay now" } };
-  askOfChat(chat, comment, 0);
-  assert.equal(takeChatRequest(chat, 1), comment);
+  const quote = { kind: "quote", text: "Pay now" };
+  askOfChat(chat, quote, 0);
+  assert.equal(takeChatRequest(chat, 1), quote);
   askOfChat(chat, { kind: "quote", text: "Words" }, 0);
   assert.equal(takeChatRequest(chat, CHAT_REQUEST_MAX_AGE_MS + 1), null);
 });

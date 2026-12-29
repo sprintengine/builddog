@@ -129,7 +129,8 @@ export function createArtifactTools(deps: ArtifactToolsDeps): McpToolRegistratio
         'they will want to review or find again. Save again under the same `artifactId` to make the next version; ' +
         'the person can switch between versions, and see before and after. Formats: `page` is HTML with inline CSS ' +
         'and SVG, and an inline <script> if it needs one, drawn sealed (it loads nothing from anywhere, so inline ' +
-        'everything; the same rules as a ```visual block); `document` is Markdown; `diagram` is Mermaid source; ' +
+        'everything; the same rules as a ```visual block). The person may open a page on a phone, so it must read well ' +
+        'at 360 px wide: put columns under each other there. `document` is Markdown; `diagram` is Mermaid source; ' +
         '`picture` is a PNG, JPEG, WebP or GIF file, given by `path`. For a change to a long one, give `edits` ' +
         'instead of the whole content. The answer has a `link`: write it in a reply as a Markdown link, ' +
         '`[Checkout](link)`, wherever you name the artifact. Do not repeat its content in your reply.',

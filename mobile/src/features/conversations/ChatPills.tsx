@@ -26,6 +26,8 @@ import { copy } from "../../../../src/shared/copy";
 import type { ProjectCount } from "../../../../src/shared/conversation/projectThreads";
 import type { ChatStatusPillId } from "../../../../packages/conversation-timeline/src/public";
 import { cliForChatProvider } from "./launchLogic";
+import { PullRequestOutput } from "./OutputCard";
+import type { ProjectTab } from "./ProjectSheet";
 import { ToolKindGlyph } from "./toolGlyphs";
 import {
   backgroundTaskWord,
@@ -169,7 +171,7 @@ function wash(hex: string, ground: string, amount: number): string {
 type ChatPillsProps = {
   facts: PhonePillFacts;
   /** What a project has going on, in counts at the row's head; each opens the project's sheet. */
-  project?: { counts: readonly ProjectCount[]; onOpen: () => void } | null;
+  project?: { counts: readonly ProjectCount[]; onOpen: (tab: ProjectTab) => void } | null;
   shown: boolean;
   onShownChange: (shown: boolean) => void;
   /** Opens a sub-agent, where the phone can. */
@@ -345,7 +347,7 @@ export function ChatPills({
             key={count.id}
             accessibilityLabel={copy.projects.threads.counts.opensDetails(count.label)}
             accessibilityRole="button"
-            onPress={project?.onOpen}
+            onPress={() => project?.onOpen(count.id === "artifacts" ? "artifacts" : "threads")}
             style={({ pressed }) => [styles.pill, pillGround(colors, tone, pressed)]}
           >
             {count.id === "review" ? (
@@ -509,23 +511,20 @@ export function ChatPills({
           </View>
         ) : null}
         {open === "pr"
-          ? facts.pullRequests.map((pr) => (
-              <Pressable
-                key={pr.url}
-                accessibilityRole="link"
-                onPress={() => {
-                  setOpen(null);
-                  onOpenPullRequest(pr);
-                }}
-                style={({ pressed }) => [styles.sheetRow, pressed ? styles.pressed : null]}
-              >
-                <PullRequestStateGlyph state={pr.state} size={iconSize.md} color={colors.pillPr} />
-                <Text numberOfLines={2} style={styles.sheetRowText}>
-                  {pr.title || `#${pr.number}`}
-                </Text>
-                <Text style={styles.sheetRowMeta}>{`#${pr.number}`}</Text>
-              </Pressable>
-            ))
+          ? (
+            <View style={styles.cards}>
+              {facts.pullRequests.map((pr) => (
+                <PullRequestOutput
+                  key={pr.url}
+                  onPress={() => {
+                    setOpen(null);
+                    onOpenPullRequest(pr);
+                  }}
+                  pullRequest={pr}
+                />
+              ))}
+            </View>
+          )
           : null}
         {open === "running" && facts.running ? (
           <View style={styles.sheetBody}>
@@ -640,6 +639,7 @@ function createStyles(theme: Theme) {
     logoOverlap: { marginLeft: -space.xs },
     pressed: { opacity: 0.7 },
     sheetBody: { gap: space.xs },
+    cards: { gap: space.md },
     sheetRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
     sheetRowText: { ...typography.body, color: colors.textPrimary, flex: 1 },
     sheetRowMeta: { ...typography.meta, color: colors.textSubtle, flexShrink: 1, maxWidth: "45%" },

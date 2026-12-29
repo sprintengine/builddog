@@ -42,11 +42,12 @@
 // Full screen, the person can comment on a place in it. The host page then
 // lays a cover of its own over the frame, so a tap picks and presses nothing,
 // asks the frame's reporter what is there, and tells the app the place with it.
+// The comments' pins stand over the frame in the host page too.
 //
 // The host page speaks to the app only through
-// `window.ReactNativeWebView.postMessage`, of four things: the visual's
-// height, a link the person tapped, a place they tapped to comment on, and
-// that there was nothing to draw. The
+// `window.ReactNativeWebView.postMessage`, of five things: the visual's
+// height, a link the person tapped, a place they tapped to comment on, a
+// comment's pin that they tapped, and that there was nothing to draw. The
 // visual's own script could send the same, so every message is read as
 // untrusted (`readVisualMessage`): its shape is checked, a height is capped,
 // and a link opens only once the person has said yes to it.
@@ -209,7 +210,7 @@ const HOST_SCRIPT = `(function () {
     tell({ type: 'empty' });
     return;
   }
-  var frame = document.createElement('iframe'), cover = document.createElement('div'), listening = false, theme = null, asked = null, asks = 0;
+  var frame = document.createElement('iframe'), cover = document.createElement('div'), pins = document.createElement('div'), listening = false, theme = null, asked = null, asks = 0;
   function answer(id, element) {
     if (!asked || asked.id !== id) return;
     clearTimeout(asked.timer);
@@ -228,6 +229,28 @@ const HOST_SCRIPT = `(function () {
     frame.contentWindow.postMessage({ channel: data.channel, type: 'pick-at', id: id, x: asked.at.x, y: asked.at.y }, '*');
   });
   window.__visualCommenting = function (on) { cover.hidden = !on; };
+  function reveal() {
+    var now = pins.querySelector('[data-now]');
+    if (now) now.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  window.addEventListener('resize', reveal);
+  window.__visualPins = function (next, look) {
+    pins.textContent = '';
+    Array.prototype.forEach.call(next, function (pin) {
+      var mark = document.createElement('button');
+      mark.textContent = String(pin.n);
+      mark.setAttribute('aria-label', pin.label);
+      mark.style.left = pin.x + '%';
+      mark.style.bottom = (100 - pin.y) + '%';
+      mark.style.background = pin.now ? look.now : look.waits;
+      mark.style.color = pin.now ? look.onNow : look.onWaits;
+      mark.style.borderColor = look.edge;
+      if (pin.now) mark.setAttribute('data-now', '');
+      else mark.addEventListener('click', function () { tell({ type: 'pin', n: pin.n }); });
+      pins.appendChild(mark);
+    });
+    reveal();
+  };
   function postTheme() {
     if (theme && listening && frame.contentWindow) frame.contentWindow.postMessage({ channel: data.channel, type: 'theme', variables: theme.variables, colorScheme: theme.colorScheme }, '*');
   }
@@ -255,6 +278,8 @@ const HOST_SCRIPT = `(function () {
   frame.srcdoc = data.prefix + head + data.middle + body.innerHTML + data.suffix;
   document.body.appendChild(frame);
   document.body.appendChild(cover);
+  pins.className = 'pins';
+  document.body.appendChild(pins);
 })();`;
 
 /** The page a visual's WebView loads, or why its source is shown instead. */
@@ -301,7 +326,7 @@ export function buildVisualPage(
     `<meta http-equiv="Content-Security-Policy" content="${SEALED_VISUAL_POLICY}">` +
     `<meta name="viewport" content="${options.zoomable ? VIEWPORT_FULL_SCREEN : VIEWPORT_IN_REPLY}">` +
     // The frame's scheme must match its host's, or the engine paints it opaque.
-    `<style>html, body { margin: 0; padding: 0; background: transparent; } iframe { display: block; width: 100%; height: 0; border: 0; } body { position: relative; } body > div { position: absolute; top: 0; right: 0; bottom: 0; left: 0; } body > div[hidden] { display: none; }</style>` +
+    `<style>html, body { margin: 0; padding: 0; background: transparent; } iframe { display: block; width: 100%; height: 0; border: 0; } body { position: relative; } body > div { position: absolute; top: 0; right: 0; bottom: 0; left: 0; } body > div[hidden] { display: none; } body > .pins { pointer-events: none; } .pins button { position: absolute; pointer-events: auto; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 4px; margin: 0; border: 2px solid; border-radius: 14px 14px 14px 2px; font: 600 13px system-ui, sans-serif; scroll-margin: 48px; }</style>` +
     `</head><body><script>${HOST_SCRIPT.replace("__VISUAL_DATA__", () => scriptData(data))}</script></body></html>`;
   return { html, scripted };
 }
@@ -316,11 +341,27 @@ export function visualCommentingScript(on: boolean): string {
   return `window.__visualCommenting && window.__visualCommenting(${on ? "true" : "false"});true;`;
 }
 
+/** A comment's pin on a visual, with its name for a screen reader. */
+export type VisualPin = { n: number; x: number; y: number; now: boolean; label: string };
+
+/** The statement that draws the comments' pins over a running visual, for `injectJavaScript`. */
+export function visualPinsScript(pins: readonly VisualPin[], colors: ThemeColors): string {
+  const look = {
+    now: colors.accentFill,
+    onNow: colors.textOnAccent,
+    waits: colors.quoteBadge,
+    onWaits: colors.quoteOnBadge,
+    edge: colors.bgApp,
+  };
+  return `window.__visualPins && window.__visualPins(${scriptData(pins)}, ${scriptData(look)});true;`;
+}
+
 /** What a visual's page may tell the app. */
 export type VisualMessage =
   | { type: "height"; height: number }
   | { type: "open-link"; href: string }
   | { type: "comment-at"; spot: QuoteSpot; pick: VisualPick | null }
+  | { type: "pin"; n: number }
   | { type: "empty" };
 
 /** Past this a message is not one the host page sent. */
@@ -328,7 +369,7 @@ const MAX_MESSAGE_LENGTH = 16_384;
 /** Past this length a link is not one anybody tapped. */
 const MAX_LINK_LENGTH = 2048;
 
-/** The message, when `data` is one of the four a visual's page may send; null for anything else. */
+/** The message, when `data` is one of the five a visual's page may send; null for anything else. */
 export function readVisualMessage(data: unknown): VisualMessage | null {
   if (typeof data !== "string" || data.length > MAX_MESSAGE_LENGTH) return null;
   let parsed: unknown;
@@ -357,6 +398,7 @@ export function readVisualMessage(data: unknown): VisualMessage | null {
       pick: readVisualPick(message.element),
     };
   }
+  if (message.type === "pin") return Number.isSafeInteger(message.n) ? { type: "pin", n: message.n as number } : null;
   if (message.type === "empty") return { type: "empty" };
   return null;
 }

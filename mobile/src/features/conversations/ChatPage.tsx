@@ -20,6 +20,7 @@ import { urlHost, type ChatActivity, type ChatActivityKind } from "./chatActivit
 import { ConversationPicture, type ChatImages, type SentImages } from "./ConversationImage";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import type { OpenArtifact } from "./ArtifactCard";
+import { ArtifactOutput } from "./OutputCard";
 import type { StudioArtifact } from "../../../../packages/studio-protocol/src/public";
 import { copy } from "../../../../src/shared/copy";
 
@@ -346,20 +347,14 @@ export function ChatPage({
               ) : null}
             </>
           ) : view === "artifacts" ? (
-            <View style={styles.listed}>
-            <Group>
-              {artifacts.map((artifact, index) => (
-                <GroupRow
+            <View style={[styles.listed, styles.cards]}>
+              {artifacts.map((artifact) => (
+                <ArtifactOutput
+                  artifact={artifact}
                   key={artifact.id}
-                  first={index === 0}
-                  inset
-                  glyph={<ArtifactGlyph format={artifact.format} size={iconSize.md} />}
-                  label={artifact.title}
-                  meta={copy.panels.agentChat.artifacts.version(artifact.versions[0]?.version ?? 1)}
                   onPress={leaveFor(() => onOpenArtifact?.({ artifactId: artifact.id, title: artifact.title, format: artifact.format }))}
                 />
               ))}
-            </Group>
             </View>
           ) : view === "usage" ? (
             <>
@@ -514,6 +509,7 @@ const createStyles = (theme: Theme) => {
     factValue: { ...typography.meta, color: colors.textDefault },
     section: { ...typography.heading, color: colors.textMuted, marginTop: space.lg, marginBottom: space.sm },
     listed: { marginTop: space.lg },
+    cards: { gap: space.md },
     picture: { marginBottom: space.lg },
     caption: { ...typography.meta, color: colors.textMuted, marginTop: space["2xs"] },
   });

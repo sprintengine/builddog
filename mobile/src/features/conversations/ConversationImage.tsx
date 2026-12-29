@@ -11,11 +11,14 @@ import {
 import type { PhoneChatOffers } from "../../api/chatOffers";
 import { IconButton } from "../../components/IconButton";
 import { SkeletonBlock } from "../../components/Skeleton";
-import { CloseIcon, CommentIcon, iconSize } from "../../components/glyphs";
+import { CloseIcon, iconSize } from "../../components/glyphs";
+import { KeyboardRoom, useFootInset } from "../../components/KeyboardRoom";
+import { CommentPins, useCommenting, type CommentPin } from "../../components/document/Commenting";
 import { useReducedMotion } from "../../components/motion";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { raisedCard, space, typography, type Theme } from "../../theme/tokens";
 import { fitPicture, type ToolPicture } from "./conversationImageLogic";
+import { visualKey } from "../../../../src/shared/chat-quotes";
 import { visualCitation, visualSpot } from "../../../../src/shared/visual-pick";
 import { useVisualComments } from "../../components/document/visualComments";
 import { drawnSize, type Size } from "./pictureZoom";
@@ -257,56 +260,62 @@ export function PictureViewer({
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const footInset = useFootInset();
   const { chat, turnId } = useVisualComments();
-  const [commenting, setCommenting] = useState(false);
+  const commenting = useCommenting({
+    chat,
+    contentKey: visualKey(source.uri),
+    cite: (at) => visualCitation({ content: source.uri, name: label, kind: "picture", turnId }, at),
+  });
   const close = () => {
-    setCommenting(false);
+    commenting.stop();
     onClose();
   };
   const words = appCopy.phone.conversations.conversationImage;
   return (
-    <Modal animationType={reducedMotion ? "none" : "fade"} onDismiss={chat?.onDismiss} onRequestClose={close} transparent visible={visible}>
+    <Modal
+      animationType={reducedMotion ? "none" : "fade"}
+      onRequestClose={() => {
+        if (!commenting.back()) close();
+      }}
+      transparent
+      visible={visible}
+    >
+      <KeyboardRoom ownWindow style={styles.viewerRoom}>
       <View
         accessibilityViewIsModal
         style={[
           styles.viewer,
           {
             paddingTop: insets.top,
-            paddingBottom: insets.bottom + space.lg,
+            paddingBottom: footInset + (commenting.foot ? 0 : space.lg),
             paddingLeft: insets.left,
             paddingRight: insets.right,
           },
         ]}
       >
         <View style={styles.viewerBar}>
-          {commenting ? <Text style={styles.viewerHint}>{words.tapToComment}</Text> : null}
-          {chat ? (
-            <IconButton
-              icon={<CommentIcon size={iconSize.md} tone={commenting ? "accentPrimary" : "textPrimary"} />}
-              label={words.comment}
-              onPress={() => setCommenting(!commenting)}
-              selected={commenting}
-            />
-          ) : null}
+          {commenting.button}
           <IconButton icon={<CloseIcon size={iconSize.md} tone="textPrimary" />} label={words.closePicture} onPress={close} />
         </View>
         <PictureStage
-          commenting={commenting}
+          commenting={commenting.on}
           label={label}
-          onSpot={(spot) => {
-            close();
-            chat?.comment(visualCitation({ content: source.uri, name: label, kind: "picture", turnId }, { spot, pick: null }));
-          }}
+          onPin={commenting.openPin}
+          onSpot={(spot) => commenting.place({ spot, pick: null })}
+          pins={commenting.pins}
           source={source}
         />
-        {caption ? (
+        {caption && !commenting.foot ? (
           <ScrollView style={styles.viewerCaption}>
             <Text selectable style={styles.viewerCaptionText}>
               {caption}
             </Text>
           </ScrollView>
         ) : null}
+        {commenting.foot}
       </View>
+      </KeyboardRoom>
     </Modal>
   );
 }
@@ -321,14 +330,19 @@ export function PictureStage({
   label,
   commenting,
   onSpot,
+  pins,
+  onPin,
 }: {
   source: PictureSource;
   label: string;
   commenting: boolean;
   onSpot: (spot: { x: number; y: number }) => void;
+  /** The comments that are on it: drawn while the picture stands whole, which it does while commenting or while one is written. */
+  pins: readonly CommentPin[];
+  onPin: (n: number) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  if (commenting) return <PictureToComment label={label} onSpot={onSpot} source={source} />;
+  if (commenting) return <PictureToComment label={label} onPin={onPin} onSpot={onSpot} pins={pins} source={source} />;
   if (Platform.OS !== "ios") return <ZoomablePicture label={label} source={source} />;
   return (
     <ScrollView
@@ -356,15 +370,22 @@ function PictureToComment({
   source,
   label,
   onSpot,
+  pins,
+  onPin,
 }: {
   source: PictureSource;
   label: string;
   onSpot: (spot: { x: number; y: number }) => void;
+  pins: readonly CommentPin[];
+  onPin: (n: number) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const frame = useRef<View>(null);
   const [natural, setNatural] = useState<Size | null>(null);
+  const [room, setRoom] = useState<Size | null>(null);
+  const drawn = natural && room ? drawnSize(natural, room) : null;
   return (
+    <View onLayout={({ nativeEvent: { layout } }) => setRoom({ width: layout.width, height: layout.height })} style={styles.viewerPicture}>
     <Pressable
       ref={frame}
       accessibilityLabel={label}
@@ -393,6 +414,15 @@ function PictureToComment({
         style={styles.viewerImage}
       />
     </Pressable>
+      {drawn && room ? (
+        <View
+          pointerEvents="box-none"
+          style={{ position: "absolute", left: (room.width - drawn.width) / 2, top: (room.height - drawn.height) / 2, ...drawn }}
+        >
+          <CommentPins onOpen={onPin} pins={pins} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -411,7 +441,7 @@ const createStyles = (theme: Theme) => {
     caption: { ...typography.meta, color: colors.textSubtle },
     problem: { ...typography.meta, color: colors.textSubtle, paddingVertical: space.xs },
     viewer: { flex: 1, backgroundColor: colors.bgApp },
-    viewerHint: { ...typography.meta, color: colors.textMuted, flex: 1, paddingLeft: space.md },
+    viewerRoom: { flex: 1, backgroundColor: colors.bgApp },
     viewerBar: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", paddingHorizontal: space.sm },
     viewerPicture: { flex: 1 },
     viewerImage: { flex: 1, width: "100%" },
