@@ -1,3 +1,4 @@
+import { conversationWorkingRoot } from '../../../../../../shared/agent-state'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
 import { selectModuleEnabled } from '../../../../modules'
 import { GitBranchGlyph } from '../../../AppIcons'
@@ -58,10 +59,22 @@ export function ChatWorkRows({
   const pairedChanges = usePairedChanges(workspaceId, agentId)
   const changesOpen = reach.files || (pairedChanges !== null && gitEnabled)
 
+  // A sub-agent may work in a worktree of its own, or in another repository of
+  // its project. What the pane opens is of the chat's folder, so the folder is
+  // named wherever it is another one.
+  const folder = workspace?.folderPath ?? null
+  const root = conversationWorkingRoot(agentId ? workspace?.agents?.[agentId] : null, folder)
+  const ownRoot = root !== folder ? root : null
+
   const openChanges = () => {
     activity?.markSeen()
     if (gitEnabled && agentId && openPairedChanges(workspaceId, agentId)) return
-    if (gitEnabled) openDiffTab(workspaceId)
+    // Said for the chat's own folder too: there is one Diff tab, and it may be on a sub-agent's.
+    if (gitEnabled)
+      openDiffTab(
+        workspaceId,
+        workspace ? { diff: { ...(ownRoot ? { repoRoot: ownRoot } : {}), focusPath: null, focusKind: null } } : {},
+      )
     else openPaneTab(workspaceId, { kind: 'files' })
   }
 
@@ -97,7 +110,8 @@ export function ChatWorkRows({
           label={copy.workspace.pane.panel.chatPanel.branch}
           meta={<FrontTruncatedText text={branchName} className="min-w-0 font-mono" />}
           onClick={
-            !reach.files || !gitEnabled
+            // The Git tab is of the chat's folder, and would show another branch than this one.
+            !reach.files || !gitEnabled || ownRoot
               ? (facts?.branch?.onOpen ?? null)
               : () => openPaneTab(workspaceId, { kind: 'git' })
           }
