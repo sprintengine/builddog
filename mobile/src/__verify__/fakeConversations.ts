@@ -652,6 +652,15 @@ function planTurn(): ConversationEvent[] {
   ];
 }
 
+/** A picture that was sent with a message, as the desktop's record names it. */
+const sentPicture = (name: string, index: number) => ({
+  id: `sent-${name}`,
+  mediaType: "image/png",
+  name,
+  byteLength: 812,
+  ref: `${"0".repeat(32)}/${"0".repeat(8)}-0000-4000-8000-${String(index).padStart(12, "0")}.png`,
+});
+
 // The green row's chat, opened: a turn read on the desktop before its visit,
 // then one that finished after it, which the "New" divider stands above and
 // the chat opens onto.
@@ -683,7 +692,12 @@ function docsTurns(): ConversationEvent[] {
       31 * minutes,
     ),
     said("turn-rules", "turn_completed", { durationMs: 3 * minutes }, 30 * minutes),
-    said("turn-earlier", "user_message", { text: "Say why a waiting chat never goes under Earlier." }, 20 * minutes),
+    said(
+      "turn-earlier",
+      "user_message",
+      { text: "Say why a waiting chat never goes under Earlier.", attachments: ["list.png", "earlier.png", "waiting.png"].map(sentPicture) },
+      20 * minutes,
+    ),
     said("turn-earlier", "turn_started", {}, 20 * minutes),
     ...step(
       "turn-earlier",

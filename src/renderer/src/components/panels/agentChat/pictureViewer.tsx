@@ -6,6 +6,8 @@ import { OpenInWindowGlyph } from '../../ui/OpenInWindowGlyph'
 import { showToast } from '../../../store/toastStore'
 import { DrawingViewer } from './diagramViewer'
 import type { DiagramSize } from './diagramViewerModel'
+import { usePictureFrame } from './pictureSize'
+import type { ThumbnailBox } from '../../../../../shared/thumbnail-size'
 import { ChevronRightGlyph } from './toolRows/ToolKindGlyph'
 import { errorMessage } from '../../../../../shared/errors'
 import { copy as appCopy } from '../../../../../shared/copy'
@@ -44,7 +46,7 @@ function picturesAround(image: HTMLImageElement): { pictures: ShownPicture[]; at
 }
 
 /** The picture that a `data:` URL holds, or null for one that is on the web. */
-function pictureBytes(src: string): ClipboardImage | null {
+export function pictureBytes(src: string): ClipboardImage | null {
   const found = /^data:([^;,]+);base64,(.*)$/su.exec(src)
   return found && { mediaType: found[1], dataBase64: found[2].replace(/\s/gu, '') }
 }
@@ -71,12 +73,15 @@ export function PictureMenu({
   name,
   image,
   elsewhere,
+  reveal,
   onClose,
 }: {
   at: { x: number; y: number }
   name: string
   image: ClipboardImage
   elsewhere?: PictureElsewhere
+  /** Shows the picture's file in its folder. */
+  reveal?: PictureElsewhere
   onClose: () => void
 }) {
   return (
@@ -107,6 +112,16 @@ export function PictureMenu({
           {elsewhere.label}
         </MenuItem>
       ) : null}
+      {reveal ? (
+        <MenuItem
+          onClick={() => {
+            onClose()
+            reveal.open()
+          }}
+        >
+          {reveal.label}
+        </MenuItem>
+      ) : null}
     </ContextMenu>
   )
 }
@@ -135,6 +150,8 @@ export function ViewablePicture({
   alt = name,
   label,
   elsewhere,
+  box,
+  id,
   className,
   imageClassName,
   onError,
@@ -146,6 +163,10 @@ export function ViewablePicture({
   /** What the button says that it opens. */
   label: string
   elsewhere?: PictureElsewhere
+  /** Sizes the picture to its own proportions inside this. Without it, the classes do. */
+  box?: ThumbnailBox
+  /** Names the picture, so that its size is known the next time it is drawn. */
+  id?: string
   className?: string
   imageClassName: string
   onError?: () => void
@@ -153,11 +174,13 @@ export function ViewablePicture({
 }) {
   const [viewing, setViewing] = useState<{ pictures: ShownPicture[]; at: number } | null>(null)
   const close = useCallback(() => setViewing(null), [])
+  const frame = usePictureFrame(src, box, id)
   return (
     <>
       <MediaButton
         aria-label={label}
         className={className}
+        style={frame.style}
         onContextMenu={onContextMenu}
         onClick={(event) => {
           const image = event.currentTarget.querySelector('img')
@@ -173,6 +196,7 @@ export function ViewablePicture({
           alt={alt}
           loading="lazy"
           referrerPolicy="no-referrer"
+          onLoad={frame.onLoad}
           onError={onError}
           className={imageClassName}
         />

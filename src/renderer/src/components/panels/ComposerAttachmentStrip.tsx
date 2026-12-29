@@ -10,6 +10,7 @@ import type { ConversationImageAttachment } from '../../../../shared/conversatio
 import { PictureMenu, systemViewer, ViewablePicture } from './agentChat/pictureViewer'
 import { ComposerFileChip } from './agentChat/ComposerFileChip'
 import { ComposerRemoveBadge } from './agentChat/ComposerRemoveBadge'
+import { STAGED_PICTURE, type ThumbnailBox } from '../../../../shared/thumbnail-size'
 import { copy } from '../../../../shared/copy'
 
 // A `data:` URL for rendering an attachment thumbnail. The base64 is already in
@@ -41,15 +42,18 @@ function attachmentImageLabel(attachment: ConversationImageAttachment): string {
 
 // One thumbnail, everywhere an attachment is shown: staged on the composer and
 // sent in a bubble. It is a button because it does something — the two surfaces
-// only disagree about how big the square is. A right-click copies the picture,
+// only disagree about how big it is: a `box` keeps the picture's own
+// proportions, and a `className` alone crops it to a size. A right-click copies the picture,
 // so it can be pasted into another chat. Memoized: the composer re-renders
 // on every keystroke, and a staged picture has not changed.
 export const AttachmentThumbnail = memo(function AttachmentThumbnail({
   attachment,
+  box,
   className,
 }: {
   attachment: ConversationImageAttachment
-  className: string
+  box?: ThumbnailBox
+  className?: string
 }) {
   const label = attachmentImageLabel(attachment)
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null)
@@ -60,6 +64,8 @@ export const AttachmentThumbnail = memo(function AttachmentThumbnail({
         name={label}
         label={copy.panels.composerAttachmentStrip.open(label)}
         elsewhere={systemViewer(attachmentPreviewUrl(attachment), attachment.name)}
+        box={box}
+        id={attachment.id}
         className={className}
         imageClassName="h-full w-full object-cover"
         onContextMenu={(event) => {
@@ -102,10 +108,10 @@ export function ComposerAttachmentStrip({
 }) {
   if (attachments.length === 0 && files.length === 0 && reading === 0 && adding === 0) return null
   return (
-    <ul className={`flex flex-wrap items-center gap-2 ${className}`}>
+    <ul className={`flex flex-wrap items-end gap-2 ${className}`}>
       {attachments.map((attachment) => (
         <li key={attachment.id} className="relative">
-          <AttachmentThumbnail attachment={attachment} className="h-12 w-12" />
+          <AttachmentThumbnail attachment={attachment} box={STAGED_PICTURE} />
           <ComposerRemoveBadge
             label={copy.panels.composerAttachmentStrip.remove(
               attachment.name ?? copy.panels.composerAttachmentStrip.attachedImage,

@@ -512,8 +512,8 @@ test('a chat whose provider reads no images is given the launcher’s image path
   })
   try {
     await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
-    expect(readImageDataUrl).not.toHaveBeenCalled()
     expect(sendTurn).toHaveBeenCalledOnce()
+    // Read to be drawn in the message, and not sent: the agent gets the path.
     expect(sendTurn.mock.calls[0][0]).toMatchObject({ message: `It looks wrong '${LAUNCH_SHOT}'` })
     expect(sendTurn.mock.calls[0][0]).not.toHaveProperty('attachments')
   } finally {
@@ -2569,8 +2569,8 @@ test('any file dropped from the OS is attached as its card, and goes to the agen
       chat.host.querySelectorAll('button[aria-label^="Remove "]'),
       'the composer lets the cards go with the message',
     ).toHaveLength(0)
-    // The sent bubble draws the message's files as the same cards, and its words as they were typed.
-    expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual(['Open Q3 budget.xlsx', 'Open shot.png'])
+    // The sent message shows its picture above the card, its file as the same card, and its words as they were typed.
+    expect(cards().map((card) => card.getAttribute('aria-label'))).toEqual(['Open shot.png', 'Open Q3 budget.xlsx'])
     expect(chat.host.textContent).not.toContain('/Users/dev/Desktop')
   } finally {
     await chat.unmount()

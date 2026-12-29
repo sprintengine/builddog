@@ -46,7 +46,7 @@ const FILE_NAME = 'attached-files.json'
 /** Paths remembered across restarts, the most recently attached kept. */
 export const MAX_ATTACHED_FILES = 500
 /** The edge of the square the system draws a thumbnail into, in device pixels. */
-export const THUMBNAIL_SIZE = 128
+export const THUMBNAIL_SIZE = 256
 /** How long a thumbnail may take before the card settles for its glyph. */
 export const THUMBNAIL_TIMEOUT_MS = 4_000
 /** Past this, a file is not handed to the thumbnailer at all. */

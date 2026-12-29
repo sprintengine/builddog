@@ -4,6 +4,8 @@ import type {
   ConversationImageAttachment,
   ConversationStoredImageAttachment,
 } from '../../../../../shared/conversation-runtime'
+import type { ThumbnailBox } from '../../../../../shared/thumbnail-size'
+import { pictureRoom } from './pictureSize'
 import { AttachmentThumbnail } from '../ComposerAttachmentStrip'
 import { Skeleton, Tooltip } from '../../ui'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
@@ -109,10 +111,12 @@ export async function firstMessageImage(
 
 export function StoredAttachmentThumbnail({
   attachment,
-  className,
+  box,
+  className = '',
 }: {
   attachment: ConversationStoredImageAttachment
-  className: string
+  box?: ThumbnailBox
+  className?: string
 }) {
   const transport = useConversationTransport()
   const [state, setState] = useState<ConversationImageAttachment | 'loading' | 'missing'>(() => {
@@ -143,10 +147,16 @@ export function StoredAttachmentThumbnail({
     // The attachment's fields, not its object: a refold rebuilds it unchanged.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [transport, attachment.ref, attachment.id, attachment.byteLength, attachment.name])
-  if (state === 'loading') return <Skeleton className={`${className} rounded-sm bg-[color:var(--bg-hover)]`} />
-  if (state !== 'missing') return <AttachmentThumbnail attachment={state} className={className} />
+  if (state === 'loading')
+    return (
+      <Skeleton
+        className={`${className} rounded-sm bg-[color:var(--bg-hover)]`}
+        style={box ? pictureRoom(attachment.id, box) : undefined}
+      />
+    )
+  if (state !== 'missing') return <AttachmentThumbnail attachment={state} box={box} className={className} />
   // Deleted from the store, or kept on another machine: the bubble still says
-  // an image was sent, in the square the thumbnail would have filled.
+  // an image was sent, in the smallest square a thumbnail fills.
   const label = attachment.name ?? appCopy.panels.agentChat.storedAttachments.attachedImage
   return (
     <Tooltip
@@ -159,6 +169,7 @@ export function StoredAttachmentThumbnail({
       <span
         role="img"
         aria-label={appCopy.panels.agentChat.storedAttachments.notAvailable(label)}
+        style={box ? { width: box.minSide, height: box.minSide } : undefined}
         className={`inline-flex items-center justify-center rounded-sm border border-[color:var(--border-subtle)] text-[color:var(--text-subtle)] ${className}`}
       >
         <FileTypeGlyph kind="image" />

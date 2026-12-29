@@ -115,6 +115,14 @@ hold one in `composerQueue.ts`; the phone's are `mobile/src/features/conversatio
 uploaded again from `mobile/src/features/conversations/uploadSources.ts`), and its side question is
 `mobile/src/features/conversations/sideQuestion.ts`. Tests: `src/server/core/conversation-host.queue.test.ts`,
 `src/main/scheduled-messages/scheduled-messages.test.ts`, `mobile/src/features/conversations/queuedSends.regression.test.js`.
+**How big a picture in a message is drawn** (whole, in its own proportions, above the message's card; smaller while the
+message is being written): `src/shared/thumbnail-size.ts` for the desktop and the phone, the frame in
+`src/renderer/src/components/panels/agentChat/pictureSize.ts` (it reads the size from the picture's header, so that a row
+does not grow as its picture arrives), drawn by `UserTimelineRow` in `timelineRows.tsx`, which also reads a picture sent by
+its path from the chat's own machine, and on the phone by `mobile/src/features/conversations/SentPhotoSquares.tsx` and
+`ComposerAttachments.tsx`. Tests: `src/shared/thumbnail-size.test.ts`,
+`src/renderer/src/components/panels/agentChat/pictureSize.test.ts`,
+`src/renderer/src/components/panels/agentChat/timelineRows.test.tsx`.
 **Copying a sent picture** (a right-click on a picture in a message copies it; Copy message carries the message's
 first picture with its words; a paste of pictures with words attaches the pictures and types the words):
 `src/renderer/src/utils/clipboardImage.ts` and `copyToClipboardWithToast.ts`, written by main's
