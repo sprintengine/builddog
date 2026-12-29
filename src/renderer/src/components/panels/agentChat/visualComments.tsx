@@ -14,6 +14,7 @@ import { quoteLabel, visualKey } from '../../../../../shared/chat-quotes'
 import { visualCitation, visualSpot, type CommentedVisual, type VisualPick } from '../../../../../shared/visual-pick'
 import { copy } from '../../../../../shared/copy'
 import { Badge, IconButton, MediaButton, SendButton, Tooltip } from '../../ui'
+import { isImeKey } from '../../../utils/imeKey'
 import { CommentGlyph } from '../../ui/CommentGlyph'
 import { SendGlyph } from '../../ui/ComposerGlyphs'
 import { QuoteLinkButton } from '../../ui/LinkButton'
@@ -81,12 +82,13 @@ export function useVisualComments(
   }, [sends, onClose])
 
   // Escape puts the pointer back to normal before it closes the viewer. On the
-  // document, so it is heard before the dialog's own on the window; an open
-  // comment editor has already taken its Escape by then.
+  // document, so it is heard before the dialog's own on the window.
   useEffect(() => {
     if (!commenting) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.key !== 'Escape' || event.defaultPrevented || isImeKey(event)) return
+      // An open comment editor closes first, wherever in it the keyboard is.
+      if (document.querySelector('[data-quote-editor]')) return
       event.preventDefault()
       setCommenting(false)
     }
@@ -133,7 +135,7 @@ export function useVisualComments(
         comments={here}
         pick={pick}
         onComment={(at, anchor) => chat.comment(visualCitation(visual, at), anchor)}
-        onEdit={(comment, from) => chat.edit(comment.token, from)}
+        onEdit={(comment, from, fresh) => chat.edit(comment.token, from, ...(fresh ? [{ fresh }] : []))}
       />
     ),
   }
@@ -155,7 +157,7 @@ function CommentLayer({
     at: { spot: { x: number; y: number }; pick: VisualPick | null } | null,
     anchor: { left: number; right: number; top: number; bottom: number },
   ) => void
-  onEdit: (comment: VisualComment, from: HTMLElement) => void
+  onEdit: (comment: VisualComment, from: HTMLElement, fresh?: boolean) => void
 }) {
   const words = copy.panels.agentChat.visualComments
   const layerRef = useRef<HTMLDivElement | null>(null)
@@ -165,6 +167,13 @@ function CommentLayer({
   const frame = useRef(0)
   const picking = useRef(false)
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  const commentingRef = useRef(commenting)
+  useEffect(() => {
+    commentingRef.current = commenting
+    return () => {
+      commentingRef.current = false
+    }
+  }, [commenting])
 
   const shareOf = useCallback((event: { clientX: number; clientY: number }) => {
     const box = layerRef.current?.getBoundingClientRect()
@@ -202,7 +211,7 @@ function CommentLayer({
         null,
       )
       const pin = newest && layerRef.current?.querySelector<HTMLElement>(`[data-visual-pin="${newest.n}"]`)
-      if (newest && pin) onEdit(newest, pin)
+      if (newest && pin) onEdit(newest, pin, !newest.comment)
       return
     }
     const box = event.currentTarget.getBoundingClientRect()
@@ -223,7 +232,10 @@ function CommentLayer({
     }
     picking.current = true
     void pick(share, screen)
-      .then((found) => onComment({ spot, pick: found?.pick ?? null }, anchor))
+      .then((found) => {
+        // Closed, or no longer commenting, while a busy visual took its time.
+        if (commentingRef.current) onComment({ spot, pick: found?.pick ?? null }, anchor)
+      })
       .finally(() => {
         picking.current = false
       })

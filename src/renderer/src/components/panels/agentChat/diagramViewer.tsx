@@ -26,7 +26,7 @@ import {
 } from './diagramViewerModel'
 import { turnOfElement, useVisualComments, type PickOnVisual } from './visualComments'
 import { visualKey } from '../../../../../shared/chat-quotes'
-import { describeVisualElement } from '../../../lib/visual/visualPicker'
+import { describeVisualElement, meantElement } from '../../../lib/visual/visualPicker'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // A diagram drawn in a reply is held to the chat's column, and a large one —
@@ -102,7 +102,7 @@ export function DiagramViewer({
     if (!drawing || !element || element.parentElement === drawing) return null
     const box = drawing.getBoundingClientRect()
     return {
-      pick: describeVisualElement(element, { x: box.left, y: box.top }, drawing),
+      pick: describeVisualElement(meantElement(element, drawing), { x: box.left, y: box.top }, drawing),
       size: { width: box.width, height: box.height },
     }
   }

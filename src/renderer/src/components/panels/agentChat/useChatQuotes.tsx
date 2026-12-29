@@ -129,6 +129,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
   const latest = useRef(input)
   latest.current = input
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [visualStore] = useState(createVisualCommentStore)
   const controlRef = useRef<QuoteHighlightControl | null>(null)
 
   // Every quote of the conversation, the draft's first: a quote a recalled or
@@ -247,7 +248,7 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
     if (draft.includes(placed.token)) setEditing({ ...placed, initial: '' })
   }, [draft])
 
-  const edit = useCallback((token: string, from: HTMLElement | DOMRect | null, away = false) => {
+  const edit = useCallback((token: string, from: HTMLElement | DOMRect | null, away = false, fresh = false) => {
     const quote = collectQuotes(latest.current.draft).find((each) => each.token === token)
     if (!quote) return
     // Under the cited words when the reply is drawn and in view, else under
@@ -261,8 +262,8 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
       n: quote.n,
       initial: quote.comment,
       anchor: { left: rect.left, bottom: rect.bottom },
-      fresh: false,
-      spaces: { before: false, after: true },
+      fresh,
+      spaces: { before: fresh && latest.current.draft[quote.from - 1] === ' ', after: true },
       away,
     })
   }, [])
@@ -311,9 +312,21 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
 
   // Every send that starts from a comment, so an open viewer can close on it.
   const sendRef = useRef<() => boolean>(() => false)
+  const goesLaterRef = useRef(false)
+  useEffect(() => {
+    if (!goesLaterRef.current || collectQuotes(draft).some((quote) => quote.visual)) return
+    goesLaterRef.current = false
+    visualStore.noteSent()
+  }, [draft, visualStore])
+  // Changed by hand meanwhile, so what leaves the draft next may not be a send.
+  useEffect(() => {
+    if (editing) goesLaterRef.current = false
+  }, [editing])
   sendRef.current = () => {
     const sent = latest.current.submit()
     if (sent) visualStore.noteSent()
+    // A file is still being added, or dictation is ending: it goes by itself, and its comments with it.
+    goesLaterRef.current = !sent
     return sent
   }
 
@@ -354,14 +367,13 @@ export function useChatQuotes(input: ChatQuotesInput): ChatQuotes {
 
   // ── Comments on visuals ──────────────────────────────────────────────────
 
-  const [visualStore] = useState(createVisualCommentStore)
   useEffect(() => visualStore.setDraft(draft), [visualStore, draft])
   const visualComments = useMemo<VisualComments>(
     () => ({
       subscribe: visualStore.subscribe,
       read: visualStore.read,
       comment: (citation, anchor) => cite(citation, anchor, { away: true }),
-      edit: (token, from) => edit(token, from, true),
+      edit: (token, from, options) => edit(token, from, true, options?.fresh),
       send: () => sendRef.current(),
     }),
     [visualStore, cite, edit],

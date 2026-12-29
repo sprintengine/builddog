@@ -3924,8 +3924,9 @@ function ConversationChatBodyAt({
   // message would come back as words (docs/compatibility.md).
   const citeIntoComposer = transport.capabilities.quotes ? chatQuotes.cite : undefined
   // A comment on a mock-up, diagram or picture, made in the viewer it opens in,
-  // travels as a quote does, so a chat offers the two together.
-  const visualComments = transport.capabilities.quotes ? chatQuotes.visualComments : null
+  // travels as a quote does, so a chat offers the two together: not where the
+  // composer is closed, since what is written there could not be sent.
+  const visualComments = transport.capabilities.quotes && !composerInputDisabled ? chatQuotes.visualComments : null
   // A passage of a web page in the browser pane (composerHandoff.ts): a chip
   // with its comment editor where the chat's machine reads a page quote's
   // token, and elsewhere the same words as a blockquote that names the page,
