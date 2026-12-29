@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { delimiter, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, test as anywhere, vi } from 'vitest'
 
 import { connect, type StudioClient } from '../../packages/client-runtime/src/public'
@@ -13,6 +13,7 @@ import { pairingUrl } from '../main/automation/tailnet/tailnet-service'
 import { writeTailnetSettings } from '../main/automation/tailnet/tailnet-settings'
 import { readProjectThreadTask } from '../shared/project-thread'
 import { TAILNET_SCOPES } from '../shared/tailnet'
+import { standInPrograms } from '../../tests/stand-in-programs'
 import type { EnvironmentEntry } from '../shared/environments'
 import type { StudioServer } from './studio-server'
 
@@ -66,20 +67,25 @@ vi.mock('./core/studio-gateway', async (original) => {
 const THERE = '127.0.0.1'
 
 const ROOT = resolve(__dirname, '..', '..')
-const AGENTS = join(ROOT, 'tests', 'docker', 'bin')
 type Name = 'mac-mini' | 'build-box'
 type Machine = { name: Name; server: StudioServer; owner: StudioClient; port: number; stop(): Promise<void> }
 type Key = { workspaceId: string; agentId: string }
 
 let scratch = ''
-const saved = { HOME: process.env.HOME, PATH: process.env.PATH, STAND_IN_RESUMES: '' }
+const saved = {
+  HOME: process.env.HOME,
+  PATH: process.env.PATH,
+  SHELL: process.env.SHELL ?? '',
+  STAND_IN_RESUMES: '',
+}
 const running = new Set<Machine>()
 const ports = new Map<Name, number>()
 
 beforeAll(() => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), 'elsewhere-')))
   process.env.HOME = join(scratch, 'home')
-  process.env.PATH = [AGENTS, process.env.PATH].join(delimiter)
+  // Both servers run in this process, so these are the programs of both.
+  Object.assign(process.env, standInPrograms(scratch))
   process.env.STAND_IN_RESUMES = '1'
   mkdirSync(process.env.HOME)
 })
