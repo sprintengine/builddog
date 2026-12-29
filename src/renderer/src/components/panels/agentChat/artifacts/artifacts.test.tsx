@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Model } from 'flexlayout-react'
 import { act, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -12,6 +13,8 @@ vi.mock('../../agentPanelChunks', () => ({
 let chatBeside: (() => React.ReactNode) | null = null
 
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { focusOrAddFileTab, registerModel, unregisterModel } from '../../../../utils/modelRegistry'
+import { requestChatLinkOpen } from '../../../workspace/otherMachines/environmentChatOpenRequest'
 import { requestPaneReveal } from '../../../workspace/pane/paneReveal'
 import { ConversationLinkProvider } from '../conversationLinks'
 import type { TranscriptToolEntry } from '../conversationProjection'
@@ -370,6 +373,37 @@ test('an open artifact closes when a tab comes forward in its chat, and stays wh
   expect(open).not.toBeNull()
   act(() => requestPaneReveal('view-1', 'tab'))
   expect(open).toBeNull()
+})
+
+test('an open artifact closes when a file or a link to its own chat opens behind it', async () => {
+  let open: unknown
+  const Seen = () => ((open = useOpenedArtifact()), null)
+  const tab = { type: 'tab', id: 'chat', component: 'agent' }
+  registerModel(
+    'view-1',
+    Model.fromJson({ layout: { type: 'row', children: [{ type: 'tabset', id: 'chats', children: [tab] }] } }),
+  )
+  await show(
+    <>
+      <Seen />
+      <ArtifactHost />
+    </>,
+  )
+  const again = () =>
+    act(async () => openArtifact({ owner, agentId: 'agent-1', artifactId: 'plan', version: null, turnId: null }))
+  await again()
+  // One that an agent opens behind what the person reads leaves the artifact up.
+  act(() => void focusOrAddFileTab('view-1', '/repo/a.ts', 'a.ts', { select: false }))
+  expect(open).not.toBeNull()
+  act(() => void focusOrAddFileTab('view-1', '/repo/a.ts', 'a.ts'))
+  expect(open).toBeNull()
+  await again()
+  act(() => void focusOrAddFileTab('view-1', '/repo/b.ts', 'b.ts'))
+  expect(open).toBeNull()
+  await again()
+  act(() => requestChatLinkOpen({ kind: 'chat', environmentId: null, chatId: 'chat-1', agentId: null }))
+  expect(open).toBeNull()
+  unregisterModel('view-1')
 })
 
 test('an open artifact closes when the window goes to another page', async () => {
