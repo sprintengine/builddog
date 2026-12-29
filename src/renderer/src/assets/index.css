@@ -3650,6 +3650,12 @@ body[data-selection-pane-focused]
   justify-content: center;
 }
 
+/* With a subagent at the chat's right, the name stands over the chat alone. The
+   room kept is the subagent's (`BESIDE_CLASS` in SubagentChatHost.tsx). */
+.flexlayout__layout .flexlayout__tabset_tabbar_inner:has([data-tab-pill]):has([data-name-over-chat]) {
+  padding-inline-end: clamp(380px, 44%, 640px);
+}
+
 .flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-pill]) {
   position: relative;
   height: var(--control-xs);

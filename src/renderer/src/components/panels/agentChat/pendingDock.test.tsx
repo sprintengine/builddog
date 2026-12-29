@@ -549,6 +549,36 @@ test('a request that arrives with nothing focused takes focus so its shortcuts w
   )
 })
 
+test('a request that arrives while another one is being answered leaves the keyboard with that one', async () => {
+  const onApprove = vi.fn()
+  const dock = (name: string) => (
+    <ConversationPendingDock pendingApprovals={[request(name)]} onApprove={onApprove} busy={false} />
+  )
+  let arrive = () => undefined as void
+  function Chat() {
+    const [both, setBoth] = React.useState(false)
+    arrive = () => setBoth(true)
+    // As two sub-agents ask for permission, one after the other.
+    return (
+      <>
+        {dock('first')}
+        {both ? dock('second') : null}
+      </>
+    )
+  }
+  await mountDock(
+    () => undefined,
+    <Chat />,
+    async (document, act) => {
+      const first = document.activeElement
+      expect(first?.getAttribute('role')).toBe('group')
+      await act(() => arrive())
+      expect(document.querySelectorAll('[data-request-dock]')).toHaveLength(2)
+      expect(document.activeElement).toBe(first)
+    },
+  )
+})
+
 test('a permission card offers to allow and move the chat to a looser mode, beside remembering the grant', async () => {
   const onApprove = vi.fn()
   const onApproveAndSwitch = vi.fn()

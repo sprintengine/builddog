@@ -366,6 +366,7 @@ import {
 } from './agentChat/chatSubagents'
 import { SubagentRequests } from './agentChat/subagentRequests'
 import { useFollowProjectThreads } from './agentChat/projectThreads'
+import { lastPersonAt } from '../../../../shared/conversation/projectThreads'
 import { ProjectCounts, useProjectCounts } from './agentChat/projectCounts'
 import {
   SubagentBlockedBar,
@@ -5772,6 +5773,10 @@ function ConversationChatBodyAt({
   const isSubagentChat = binding.subagent !== undefined
   // The chat of a project itself, whose threads and artifacts stand beside it.
   const ofProject = projectAround !== null && !isSubagentChat
+  const personAt = useMemo(
+    () => (ofProject ? lastPersonAt(shapeEntries, hasMore) : null),
+    [ofProject, shapeEntries, hasMore],
+  )
   useFollowProjectThreads({
     on: ofProject,
     workspaceId,
@@ -5779,7 +5784,7 @@ function ConversationChatBodyAt({
     chatId,
     workspaceRoot: workspaceRoot ?? '',
     transport,
-    personAt: shape.lastPersonAt,
+    personAt,
   })
   const projectCounts = useProjectCounts(workspaceId, agentId)
   const pillInput = useMemo(
@@ -7270,7 +7275,6 @@ function transcriptShape(entries: readonly TranscriptEntry[]) {
   const promptHistory: string[] = []
   const checkpointSeqs = new Set<number>()
   let lastFailedTurnId: string | undefined
-  let lastPersonAt: number | null = null
   let latestCompletedTurnId: string | undefined
   let hasUserMessage = false
   let hasConversation = false
@@ -7281,7 +7285,6 @@ function transcriptShape(entries: readonly TranscriptEntry[]) {
       hasConversation = true
       // Up recalls what the person typed, not what Studio sent the chat.
       if (entry.text && entry.origin?.kind !== 'studio') promptHistory.push(entry.text)
-      if (entry.origin?.kind !== 'studio') lastPersonAt = entry.createdAt ?? lastPersonAt
     }
     if (entry.kind !== 'assistant') continue
     hasConversation = true
@@ -7297,7 +7300,6 @@ function transcriptShape(entries: readonly TranscriptEntry[]) {
     latestCompletedTurnId,
     hasUserMessage,
     hasConversation,
-    lastPersonAt,
     latestTurnId: latestReplyTurnId(entries),
   }
 }

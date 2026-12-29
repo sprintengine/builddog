@@ -86,7 +86,11 @@ work this way, because two behaviours for one click would have to be learned. `o
 Under 860 pixels there is no room for two chats, so the thread covers its chat until it is closed. The phone always does
 that. A workflow's board still takes the whole tab, since it is a drawing and not a chat.
 
-Above a project's thread stand its state, its task list, its changes and its branch.
+A link from another chat opens the project's chat with the thread beside it (`openLinkedSubagent`).
+
+Above a project's thread stand its state, its task list, its changes and its branch. Its changes open its own worktree's,
+and not the project's folder's. No machine lists a thread among its chats, so the window asks a paired machine for the
+thread's branch and changed files itself (`farSubagentCheckout.ts`).
 
 ## 7. The details card and the counts
 
@@ -97,7 +101,8 @@ it costs nothing and is never out of date. The desktop and the phone share these
 
 A thread is ready to review while it has an open pull request, or an artifact that is newer than the last thing the
 person wrote in the project's chat. An artifact has no state of its own that could say "seen", and a person who goes on
-talking has moved on.
+talking has moved on. In a long chat the person's last message can be further back than what is read of the chat. What
+was made before the first message that is read then counts as seen.
 
 The card is open the first time that a project's chat is shown, and after that it stays as the person leaves it. Where
 it does not fit, a row of small counts above the composer opens it.
@@ -118,5 +123,4 @@ On the desktop an approval stays above the composer, where every approval is, an
 - A question that was asked before the server restarted, and answered after it, leaves no row.
 - In the modes that ask before an agent is started, a project's agent asks for each thread too. Whether a project
   should start its threads unasked is not decided.
-- A link to a thread from another chat opens the project's chat, and not the thread.
 - The width of the thread beside its chat cannot be dragged.

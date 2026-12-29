@@ -13,6 +13,7 @@ import {
   stepMatch,
 } from './chatFind'
 import type { ConversationTimelineRow } from './conversationTimeline'
+import { writeProjectThreadTask } from '../../../../../shared/project-thread'
 
 type Row<K extends ConversationTimelineRow['kind']> = Extract<ConversationTimelineRow, { kind: K }>
 
@@ -215,4 +216,20 @@ test('a text folded whole is what folding it one character at a time gives, for 
   // Lowercased whole, a word's last sigma would be another letter than the page's.
   for (const text of ['  ΟΔΟΣ \n\t İstanbul\u00a0', '𐐀Σ É', '\u3000', ''])
     expect(foldForFind(text)).toBe(oneByOne(text))
+})
+
+test('a thread’s first message is found by the words that it is drawn as, each part on its own', () => {
+  const text = writeProjectThreadTask({
+    project: 'Storefront',
+    asked: ['Gift cards are taxed **twice**.', 'Also look at refunds.'],
+    repository: '/Users/dev/storefront',
+    buildsOn: [],
+    task: 'Stop taxing gift cards.',
+  })
+  const row = user('u1', text, 'studio')
+  const found = findInChat([row], query('gift cards'))
+  expect(found.matches.map((match) => match.segment)).toEqual(['thread-task:u1:0', 'thread-task:u1:2'])
+  expect(found.segments.get('thread-task:u1:0')).toBe('gift cards are taxed twice.')
+  // What only the agent reads is on no page.
+  expect(findInChat([row], query('person-said')).matches).toEqual([])
 })

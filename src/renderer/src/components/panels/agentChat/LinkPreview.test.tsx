@@ -10,6 +10,9 @@ let sources: EnvironmentChatSourceView[] = []
 type Answer = { ok: true; value: StudioChatGlance } | { ok: false; code: string; message: string }
 let answer: Answer = { ok: false, code: 'unavailable', message: '' }
 const asked = vi.fn()
+/** Whether each answer comes on its own, as a machine's do. */
+let oneAtATime = false
+const followed = new Set<() => void>()
 vi.mock('../../../studio/environmentStudio', async (original) => ({
   ...(await original<object>()),
   chatSourcesAvailable: () => true,
@@ -21,12 +24,16 @@ vi.mock('../../../studio/environmentStudio', async (original) => ({
     work: (client: object) => void,
   ) => {
     work({ request: (method: string, params: object) => asked(target.route, method, params) })
+    if (oneAtATime) await new Promise((resolve) => setTimeout(resolve, asked.mock.calls.length * 5))
     return answer
   },
 }))
 vi.mock('../../../studio/environmentChats', async (original) => ({
   ...(await original<object>()),
-  onFollowedEnvironmentChats: () => () => undefined,
+  onFollowedEnvironmentChats: (listener: () => void) => {
+    followed.add(listener)
+    return () => void followed.delete(listener)
+  },
 }))
 vi.mock('../../workspace/otherMachines/environmentChatsNow', async (original) => ({
   ...(await original<object>()),
@@ -68,6 +75,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   sources = [source()]
   asked.mockClear()
+  oneAtATime = false
   resetChatGlances()
   resetSubagentViews()
   host = document.body.appendChild(document.createElement('div'))
@@ -158,4 +166,28 @@ test('a sub-agent of the chat that the link is in opens in that chat, and any ot
     agentId: 'agent-2',
     under: ['agent-1'],
   })
+})
+
+test('a message with more sub-agents than are kept asks about each once', async () => {
+  answer = { ok: true, value: glance({ providerId: 'opencode-agent' }) }
+  oneAtATime = true
+  const links = Array.from({ length: 260 }, (_, n) => `[a${n}](${CHAT}?agent=sub-${n}&under=agent-1)`)
+  await draw(links.join(' '))
+  // A frame at a time, so that the page draws between the answers.
+  for (let n = 0; n < 200; n += 1) await rest(16)
+  expect(asked).toHaveBeenCalledTimes(260)
+})
+
+test('a link that was looked at while its machine was away gets its logo when the machine is back', async () => {
+  sources = [source(false)]
+  answer = { ok: true, value: glance({ agentId: 'agent-2', providerId: 'opencode-agent' }) }
+  await draw(`[Check the tax](${CHILD})`)
+  await hover()
+  await act(async () => void host.querySelector('button')!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
+  expect(asked).not.toHaveBeenCalled()
+  sources = [source()]
+  await act(async () => followed.forEach((listener) => listener()))
+  await rest(0)
+  expect(asked).toHaveBeenCalledTimes(1)
+  expect(host.querySelector('button svg')?.getAttribute('viewBox')).toBe('112 80 288 352')
 })

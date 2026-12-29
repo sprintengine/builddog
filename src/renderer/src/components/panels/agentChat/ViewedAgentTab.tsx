@@ -4,7 +4,7 @@ import type { AgentCli } from '../../../../../shared/workspace'
 import CliIcon from '../../CliIcon'
 import { useChatPanelFacts } from './chatPanelStore'
 import { useSubagentFamily } from './subagentFamilyStore'
-import { useCoveringSubagentViews } from './subagentViewStack'
+import { useCoveringSubagentViews, useSubagentBeside } from './subagentViewStack'
 import { copy } from '../../../../../shared/copy'
 
 // A chat's tab says who is on screen: a subagent that covers the chat, as the
@@ -35,7 +35,14 @@ export function ViewedAgentTabName({
   children: ReactNode
 }) {
   const viewed = useViewedAgent(workspaceId, rootAgentId)
-  return <>{viewed ? viewed.name : children}</>
+  // With a subagent at the chat's right the name stands over the chat, not over the two of them (assets/index.css).
+  const beside = useSubagentBeside(workspaceId, rootAgentId)
+  return (
+    <>
+      {beside ? <span hidden data-name-over-chat="" /> : null}
+      {viewed ? viewed.name : children}
+    </>
+  )
 }
 
 export function ViewedAgentTabLogo({

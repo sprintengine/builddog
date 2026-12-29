@@ -46,7 +46,9 @@ const WORD_TAIL_MIN = 4
 /**
  * The text, front-truncated to the room its box has. The box takes the space
  * its row leaves (`flex-1 min-w-0`), so put it last in a row, or where growing
- * into the rest of the row is harmless. It never wraps. A screen reader hears
+ * into the rest of the row is harmless. In a parent as wide as its content it
+ * asks for the room of the whole text, cut or not: by the width of the cut one,
+ * a cut would leave it less room and cut it again, to its last few letters. It never wraps. A screen reader hears
  * the whole text: the visible cut is `aria-hidden` beside an `sr-only` copy of
  * the full one.
  *
@@ -72,7 +74,8 @@ export function FrontTruncatedText({
     if (!box) return
     const measure = (): void => {
       const inner = textRef.current
-      const room = box.clientWidth
+      // Not rounded down: a text that fits exactly would lose a letter to the fraction.
+      const room = Math.max(box.clientWidth, box.getBoundingClientRect().width)
       if (!inner || room <= 0) return
       const drawn = inner.textContent ?? ''
       const width = inner.getBoundingClientRect().width
@@ -80,7 +83,7 @@ export function FrontTruncatedText({
       // The drawn text's width per character: exact for the monospace this
       // is mostly used with, and close enough for a proportional face.
       const charWidth = width / drawn.length
-      const chars = Math.floor(room / charWidth)
+      const chars = Math.floor(room / charWidth + 0.05)
       const next =
         frontTruncate(text, chars, minChars) ?? `…${text.slice(Math.max(0, text.length - Math.max(1, minChars - 1)))}`
       setShown((current) => (current === next ? current : next))
@@ -94,7 +97,11 @@ export function FrontTruncatedText({
 
   const cut = shown !== text
   return (
-    <span ref={boxRef} className={`block min-w-0 flex-1 overflow-hidden whitespace-nowrap ${className}`}>
+    <span
+      ref={boxRef}
+      data-whole={text}
+      className={`block min-w-0 flex-1 overflow-hidden whitespace-nowrap before:invisible before:block before:h-0 before:content-[attr(data-whole)] ${className}`}
+    >
       <span ref={textRef} aria-hidden={cut || undefined}>
         {cut ? shown : text}
       </span>

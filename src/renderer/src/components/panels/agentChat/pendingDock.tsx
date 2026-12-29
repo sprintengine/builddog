@@ -121,12 +121,16 @@ export function approvalOutsideWorkspace(entry: ApprovalEntry, workspaceRoot?: s
 // would catch the Enter meant to send the message — approving a command nobody
 // read. So focus moves only when nothing is being typed: nothing is focused, or
 // focus is already inside the dock (the previous card just resolved). Anything
-// being typed into keeps it, and the card announces itself instead; Shift+Tab
+// being typed into keeps it, as does another request that is being answered
+// (its Enter would answer this one), and the card announces itself instead; Shift+Tab
 // from the composer reaches its buttons, and its shortcuts work once it has
 // focus.
-function isTypingOutside(dock: Element | null): boolean {
+function isBusyOutside(dock: Element | null): boolean {
   const active = typeof document === 'undefined' ? null : document.activeElement
   if (!active || active === active.ownerDocument.body || dock?.contains(active)) return false
+  // Another request is being answered: a chat shows what each of its sub-agents asks in a card of its own.
+  const answering = active.closest('[data-request-dock]')
+  if (answering && !answering.contains(dock)) return true
   // By tag, not `instanceof`: the element may come from another window's realm.
   if (active.tagName === 'TEXTAREA') return true
   if (active.tagName === 'INPUT') return !NON_TEXT_INPUTS.has((active as HTMLInputElement).type)
@@ -153,7 +157,7 @@ function useArrivalFocus(
   const [announcement, setAnnouncement] = useState('')
   useEffect(() => {
     if (!active) return
-    if (isTypingOutside(containerRef.current) || inSight?.() === false) setAnnouncement(message)
+    if (isBusyOutside(containerRef.current) || inSight?.() === false) setAnnouncement(message)
     else {
       setAnnouncement('')
       target()?.focus({ preventScroll: true })
@@ -440,6 +444,7 @@ export const ConversationPendingDock = React.memo(function ConversationPendingDo
   if (!entries.length) return null
   return (
     <div
+      data-request-dock=""
       onKeyDownCapture={(event) => {
         if (!event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
         // In a typed answer, Option and an arrow move the caret by a word.

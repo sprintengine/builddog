@@ -109,10 +109,19 @@ export type ProjectNow = {
 
 const madeAt = (artifact: StudioArtifact): number => artifact.versions[0]?.at ?? 0
 
-/** When the person last wrote, by the messages of a chat that they sent themselves. */
-export function lastPersonAt(entries: readonly TranscriptEntry[]): number | null {
+/**
+ * When the person last wrote, by the messages of a chat that they sent
+ * themselves. Where none of the messages read is theirs and there are `earlier`
+ * ones, it was before the first of these, so that is the time given: threads
+ * report back for days without a word from the person, and what they had seen
+ * long ago must not ask to be looked at again.
+ */
+export function lastPersonAt(entries: readonly TranscriptEntry[], earlier = false): number | null {
   const last = entries.findLast((entry) => entry.kind === 'user' && entry.origin?.kind !== 'studio')
-  return last?.kind === 'user' ? (last.createdAt ?? null) : null
+  if (last?.kind === 'user') return last.createdAt ?? null
+  if (!earlier) return null
+  const first = entries.find((entry) => 'createdAt' in entry && entry.createdAt !== undefined)
+  return first && 'createdAt' in first ? (first.createdAt ?? null) : null
 }
 
 /** What a project has going on, from its threads and what each of its chats has saved. */
