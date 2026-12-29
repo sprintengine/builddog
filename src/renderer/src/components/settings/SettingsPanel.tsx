@@ -496,7 +496,12 @@ export default function SettingsPanel({
       setActiveSettingsTab(resolved)
       // A search moves the page as its words are typed, and the next letter
       // belongs in the field: focus stays there.
-      if (!searchingRef.current) window.requestAnimationFrame(() => tabRefs.current[resolved]?.focus())
+      if (!searchingRef.current)
+        window.requestAnimationFrame(() => {
+          // Someone quick is in the field before the page has drawn, and stays there.
+          if (searchFieldRef.current?.contains(document.activeElement)) return
+          tabRefs.current[resolved]?.focus()
+        })
       // An old page that folded into this one (the Log, Settled chats, Ticket
       // trackers) is shown where it now sits, once the page has drawn. A toast
       // that opens one log entry is the exception: that row scrolls itself
