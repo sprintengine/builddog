@@ -845,6 +845,7 @@ export const en = {
     deleteElsewhere:
       "Its threads on your other machines are deleted there too. If one of those machines can't be reached now, its threads stay there as ordinary chats.",
     deleteConfirm: 'Delete',
+    deleting: 'Deleting…',
     couldNotDelete: (name: string) => `Couldn't delete ${name}`,
     couldNotRename: (name: string) => `Couldn't rename ${name}`,
     // The page where one is made or changed.
@@ -8668,6 +8669,8 @@ export const en = {
       findInChat: 'Find in chat',
       conversation: (label: unknown) => `${label} conversation`,
       noMessagesYet: 'No messages yet',
+      messagesOutOfReach: (machine: string) =>
+        `Can't reach ${machine} right now. The messages show here once it's back.`,
       onItsWayToSends: (machineName: unknown) => `On its way to ${machineName}. Sends after this turn`,
       takeItBackIntoThe: "Move back to the message box (attachments won't be kept)",
       couldnTSendIt: (machineName: unknown) => `${machineName} couldn't send it`,
@@ -11031,7 +11034,6 @@ export const en = {
       noFoldersInside: 'There are no folders inside this one. You can still use it.',
       creating: 'Creating…',
       saving: 'Saving…',
-      deleting: 'Deleting…',
       deleted: (name: string) => `Deleted ${name}`,
       gone: 'This project was deleted.',
     },

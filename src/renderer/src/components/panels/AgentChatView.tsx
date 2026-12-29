@@ -1563,7 +1563,8 @@ function ConversationChatBodyAt({
   const requestedTurnRowRef = useRef<RequestedTurnRowCache>(null)
   // The machine the chat runs on is away: a message sent now waits for it.
   // Said only once the drop has lasted: most are over before anyone could read it.
-  const environmentAway = useLasting(useEnvironmentAway(environment.route, environment.label))
+  const environmentAwayNow = useEnvironmentAway(environment.route, environment.label)
+  const environmentAway = useLasting(environmentAwayNow)
   const waitingOn = environmentAway ? (environment.label ?? appCopy.panels.agentChatView.theMachine) : null
   const rowsWithStatus = useMemo(() => {
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
@@ -6390,7 +6391,12 @@ function ConversationChatBodyAt({
                     className={`flex h-full items-center justify-center ${CARD_CLEAR_CLASS} ${FLOAT_CLEAR_BOTTOM_CLASS}`}
                   >
                     <p className="max-w-[280px] text-center text-meta leading-5 text-[color:var(--text-muted)]">
-                      {appCopy.panels.agentChatView.noMessagesYet}
+                      {/* Opened while its machine is away: nothing of it was ever read, which is not an empty chat. */}
+                      {environmentAwayNow && !hydrated
+                        ? appCopy.panels.agentChatView.messagesOutOfReach(
+                            environment.label ?? appCopy.panels.agentChatView.theMachine,
+                          )
+                        : appCopy.panels.agentChatView.noMessagesYet}
                     </p>
                   </div>
                 )

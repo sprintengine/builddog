@@ -347,6 +347,19 @@ test('a machine that goes away while its thread asks leaves the question’s wor
   }
 })
 
+test('a thread that is first opened while its machine is away says so, and not that it is empty', async () => {
+  await open(true, [row()])
+  await act(async () => studio.setState('box', 'reconnecting'))
+  await openThread()
+  await settle()
+  const empty = () => [...place.querySelectorAll('[data-chat-empty]')].map((each) => each.textContent).at(-1) ?? null
+  expect(empty()).toBe("Can't reach build-box right now. The messages show here once it's back.")
+  await act(async () => studio.setState('box', 'open'))
+  await say(question().slice(0, 2))
+  expect(empty()).toBeNull()
+  expect(place.textContent).toContain('Fix the tax rounding')
+})
+
 test('a thread of another machine’s project that runs on this computer is this window’s own chat', async () => {
   const LOCAL = { route: 'local', name: 'This computer' }
   followEnvironmentChats([MINI, LOCAL])
