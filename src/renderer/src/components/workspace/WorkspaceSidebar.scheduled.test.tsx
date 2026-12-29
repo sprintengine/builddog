@@ -162,7 +162,7 @@ test('WorkspaceSidebar.scheduled', async () => {
       await settle()
     }
 
-    const tree = (): HTMLElement => container.querySelector<HTMLElement>('nav[role="tree"]')!
+    const tree = (): HTMLElement => container.querySelector<HTMLElement>('[role="tree"][aria-multiselectable]')!
     const folderNames = (): string[] =>
       [...container.querySelectorAll<HTMLElement>('button[aria-controls^="ws-folder-body-"]')].map(
         (button) => button.textContent?.trim() ?? '',

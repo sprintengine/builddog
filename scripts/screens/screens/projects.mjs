@@ -4,7 +4,7 @@
 
 const NAME = 'Shop front'
 
-const section = (ui) => ui.page.getByRole('group', { name: 'Projects', exact: true })
+const section = (ui) => ui.page.getByRole('region', { name: 'Projects', exact: true })
 const row = (ui) => section(ui).getByRole('treeitem', { name: new RegExp(`^${NAME}`) })
 
 async function openMaker(ui) {

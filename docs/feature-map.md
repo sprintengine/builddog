@@ -35,7 +35,7 @@ In the window: every machine's projects joined (`src/renderer/src/studio/project
 (`src/renderer/src/components/projects/ProjectsSection.tsx`), the page that makes or changes one
 (`src/renderer/src/components/projects/ProjectMaker.tsx`, `src/renderer/src/components/projects/ProjectRepository.tsx`),
 and an empty project (`src/renderer/src/components/projects/ProjectStart.tsx`,
-`src/renderer/src/components/projects/projectStart.ts`), both on the global surface
+`src/renderer/src/components/projects/projectFirstMessage.ts`), both on the global surface
 `src/renderer/src/components/projects/ProjectsPage.tsx`. Which project that page is on is
 `src/renderer/src/components/projects/projectsPlace.ts`; Back and Forward keep each one as a place of its own
 (`src/renderer/src/components/workspace/windowNavigationHistory.ts`) and pass over one that was deleted. The page saves
@@ -53,7 +53,7 @@ repository where its worktrees are meant. The code still calls that one a projec
 nothing to do with these. Tests: `src/server/projects/projects.test.ts`, `src/server/studio-server.projects.test.ts`,
 `src/server/rpc/studio-projects.test.ts`, `packages/studio-protocol/test/projects.test.ts`,
 `src/renderer/src/components/projects/projectsModel.test.ts`,
-`src/renderer/src/components/projects/projectStart.test.ts`,
+`src/renderer/src/components/projects/projectFirstMessage.test.ts`,
 `src/renderer/src/components/projects/ProjectsSection.test.tsx`,
 `src/renderer/src/components/projects/ProjectMaker.test.tsx`,
 `src/renderer/src/components/projects/ProjectsPage.test.tsx`,

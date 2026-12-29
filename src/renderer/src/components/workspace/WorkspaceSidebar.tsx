@@ -3845,8 +3845,6 @@ function WorkspaceSidebar({
         <nav
           ref={treeRef}
           className={`flex-1 overflow-y-auto pb-2 ${homeHidden ? 'hidden' : ''}`}
-          role="tree"
-          aria-multiselectable="true"
           onKeyDown={handleTreeKeyDown}
           onFocus={(event) => {
             const row = (event.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]')
@@ -3871,7 +3869,11 @@ function WorkspaceSidebar({
             />
           ) : null}
           {onOpenProject && sidebarShows === 'both' ? <SidebarHeading>{appCopy.projects.chats}</SidebarHeading> : null}
-          {sidebarShows === 'projects' ? null : renderChats()}
+          {sidebarShows === 'projects' ? null : (
+            <div role="tree" aria-multiselectable="true" aria-label={appCopy.projects.chats}>
+              {renderChats()}
+            </div>
+          )}
         </nav>
       </div>
       {/* The account + Settings cluster that used to pin to this column's foot

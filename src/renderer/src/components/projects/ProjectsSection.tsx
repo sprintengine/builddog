@@ -116,7 +116,7 @@ export function ProjectsSection({
   }
 
   return (
-    <section role="group" aria-label={words.projects} data-projects-section>
+    <section aria-label={words.projects} data-projects-section>
       <SidebarHeading
         action={
           <Tooltip content={words.newProject} placement="right">
@@ -128,25 +128,30 @@ export function ProjectsSection({
       >
         {words.projects}
       </SidebarHeading>
-      {projects.map((project) => (
-        <ProjectRow
-          key={project.key}
-          project={project}
-          selected={project.key === current}
-          now={now}
-          typed={renaming?.key === project.key ? renaming.value : null}
-          onOpen={onOpen}
-          onMenu={(x, y) => setMenu({ x, y, project })}
-          onRename={() => startRename(project)}
-          onType={(value) => setRenaming({ key: project.key, value })}
-          onTyped={(name) => {
-            if (!typing.current) return
-            typing.current = false
-            setRenaming(null)
-            if (name !== null) void rename(project, name.trim())
-          }}
-        />
-      ))}
+      {/* A tree of its own, because a tree may hold only rows and the button above is none. The arrow keys go from one tree to the other. */}
+      {projects.length > 0 ? (
+        <div role="tree" aria-label={words.projects}>
+          {projects.map((project) => (
+            <ProjectRow
+              key={project.key}
+              project={project}
+              selected={project.key === current}
+              now={now}
+              typed={renaming?.key === project.key ? renaming.value : null}
+              onOpen={onOpen}
+              onMenu={(x, y) => setMenu({ x, y, project })}
+              onRename={() => startRename(project)}
+              onType={(value) => setRenaming({ key: project.key, value })}
+              onTyped={(name) => {
+                if (!typing.current) return
+                typing.current = false
+                setRenaming(null)
+                if (name !== null) void rename(project, name.trim())
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       {menu ? (
         <ContextMenu
           x={menu.x}
