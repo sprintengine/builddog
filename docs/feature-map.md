@@ -72,7 +72,8 @@ in `src/main/subagent-answers.ts`. The groups and the one line of a thread, for 
 `src/renderer/src/components/workspace/pane/panel/ProjectDetails.tsx`, the counts above the composer
 `src/renderer/src/components/panels/agentChat/projectCounts.tsx`, a thread's task as the project gave it
 `src/renderer/src/components/panels/agentChat/projectThreadTaskRow.tsx`, its state, tasks, changes and branch
-`src/renderer/src/components/panels/agentChat/subagentWork.tsx`, its question
+`src/renderer/src/components/panels/agentChat/subagentWork.tsx` (on a paired machine, read by
+`src/renderer/src/components/panels/agentChat/farSubagentCheckout.ts`), its question
 `src/renderer/src/components/panels/agentChat/subagentRequests.tsx` and the answer that stays
 `src/renderer/src/components/panels/agentChat/subagentAnswerRow.tsx`. On the phone, in
 `mobile/src/features/conversations/`: `ProjectSheet.tsx`, `ThreadQuestions.tsx`, `ProjectTaskRow.tsx` and
@@ -81,10 +82,12 @@ to end, with the stand-in agent in `tests/docker/bin/opencode`), `src/server/pro
 `src/server/projects/project-notes.test.ts`, `src/main/subagent-answers.test.ts`,
 `src/shared/conversation/projectThreads.test.ts`, `packages/conversation-timeline/test/subagentAnswer.test.ts`,
 `src/renderer/src/components/workspace/pane/panel/ProjectDetails.test.tsx`,
-`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`.
+`src/renderer/src/components/panels/agentChat/projectThreadTaskRow.test.tsx`,
+`src/renderer/src/components/panels/agentChat/farSubagentCheckout.test.tsx`.
 
 **Chat view** (the transcript of one chat): `src/renderer/src/components/panels/AgentChatView.tsx`,
-the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a long message of the person's
+the rows in `src/renderer/src/components/panels/agentChat/timelineRows.tsx` (a message's own words are drawn by
+`src/renderer/src/components/panels/agentChat/userMessageBody.tsx`, a long message of the person's
 folds by `src/shared/user-message-fold.ts`, on the phone in `mobile/src/features/conversations/SentWordsFold.tsx`), the height the list guesses for a row
 that is not drawn yet by the classes in `src/renderer/src/components/panels/agentChat/transcriptRowSize.ts`
 (`transcriptRowSize.test.ts`), the projection and
@@ -1625,7 +1628,7 @@ transcribing, retrying and sending while recording, `dictationText.ts` puts the 
 and `dictationWorklet.ts` turn the microphone into a 16 kHz WAV, `dictationRecorder.ts` opens the microphone,
 `dictationPress.ts` tells a press of the shortcut from a hold, and `dictationReach.ts` decides which BuildDog
 transcribes, for New chat the one where the chat will be created); the shortcut reaches the composer that
-`src/renderer/src/components/panels/agentChat/mountedChatViews.ts` picks; the speech calls on a chat's services in `src/renderer/src/components/panels/agentChat/studioChat.ts`
+`src/renderer/src/components/panels/agentChat/mountedChatViews.ts` picks (`mountedChatViews.test.ts`); the speech calls on a chat's services in `src/renderer/src/components/panels/agentChat/studioChat.ts`
 (`ChatServices.speech`); the flag `ChatCapabilities.dictation` in
 `packages/client-runtime/src/capabilities/chatCapabilities.ts`; the command `chat.dictate` (default ⌘⇧D, Ctrl+Shift+D
 elsewhere); Settings › Dictation in `src/renderer/src/components/settings/DictationSettingsTab.tsx`. The app's page
