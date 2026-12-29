@@ -105,6 +105,15 @@ export function useSubagentBeside(workspaceId: string, rootAgentId: string): boo
   return useSyncExternalStore(subscribe, read, read)
 }
 
+/** Whether this is a subagent's chat that stands at the right of the chat it works for. */
+export function standsBeside(workspaceId: string, agentId: string): boolean {
+  const prefix = `${workspaceId}\0`
+  return [...beside].some(
+    (key) =>
+      key.startsWith(prefix) && stacks.get(key)?.some((view) => view.kind === 'chat' && view.agentId === agentId),
+  )
+}
+
 /** Take away what hides the chat. A subagent at its right hides nothing and stays. */
 export function uncoverChat(workspaceId: string, rootAgentId: string): void {
   if (readCoveringSubagentViews(workspaceId, rootAgentId).length > 0) write(workspaceId, rootAgentId, [])
