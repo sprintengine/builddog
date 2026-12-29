@@ -3,7 +3,14 @@ import { expect, test } from 'vitest'
 import type { StudioProject } from '../../../../../packages/studio-protocol/src/public'
 import type { EnvironmentChatSourceView } from '../workspace/otherMachines/remoteSessionsModel'
 import { windowProjectOf } from './projects.double'
-import { openSpecOfProject, projectChatIds, projectStateWords, projectWantsYou, windowProjects } from './projectsModel'
+import {
+  openSpecOfProject,
+  projectChatIds,
+  projectThreadToOpen,
+  projectStateWords,
+  projectWantsYou,
+  windowProjects,
+} from './projectsModel'
 
 const project = (patch: Partial<StudioProject> = {}): StudioProject => ({
   id: 'p1',
@@ -92,7 +99,39 @@ test('a chat is a project’s while the server says so, or before the server has
     { id: 'chat-4', projectId: 'p1' },
     { id: 'chat-5', projectId: 'gone' },
   ]
-  expect([...projectChatIds(records, projects)]).toEqual(['chat-1', 'chat-2'])
+  expect([...projectChatIds(records, projects, 'env-here')]).toEqual(['chat-1', 'chat-2'])
+})
+
+const tax = { environmentId: 'env-box', chatId: 'chat-tax', agentId: 'agent-tax' }
+const shop = windowProjectOf({
+  id: 'p1',
+  route: 'tailnet:c1',
+  environmentId: 'env-mini',
+  chatId: 'chat-shop',
+  agentId: 'agent-lead',
+  threadsElsewhere: [tax, { environmentId: 'env-here', chatId: 'chat-here', agentId: 'agent-here' }],
+})
+
+test('a thread that another machine’s project runs on this computer is in no list of its chats', () => {
+  const records = [{ id: 'chat-here' }, { id: 'chat-tax' }]
+  // Another machine's thread by the same id as a chat here is not that chat.
+  expect([...projectChatIds(records, [shop], 'env-here')]).toEqual(['chat-here'])
+  expect([...projectChatIds(records, [shop], null)]).toEqual([])
+})
+
+test('a thread on another machine opens beside its project’s chat, whatever names it', () => {
+  const spec = expect.objectContaining({ route: 'tailnet:c1', chatId: 'chat-shop' })
+  expect(projectThreadToOpen([shop], tax)).toEqual({ spec, under: ['agent-lead'], agentId: 'agent-tax' })
+  // A link to a sub-agent of the thread opens it in the thread.
+  expect(projectThreadToOpen([shop], { ...tax, agentId: 'agent-deep', under: ['agent-tax'] })).toEqual({
+    spec,
+    under: ['agent-lead', 'agent-tax'],
+    agentId: 'agent-deep',
+  })
+  expect(projectThreadToOpen([shop], { ...tax, environmentId: 'env-here' })).toBeNull()
+  expect(projectThreadToOpen([shop], { ...tax, environmentId: null })).toBeNull()
+  // Its project is gone: the chat is an ordinary one.
+  expect(projectThreadToOpen([], tax)).toBeNull()
 })
 
 test('a project opens its chat at the address of the machine that keeps it', () => {

@@ -1006,6 +1006,31 @@ export function knowEnvironments(
   }
 }
 
+/** What was followed last, for the routes that a view stops keeping awake. */
+let lastFollowed: {
+  targets: readonly FollowedEnvironment[]
+  make: (target: EnvironmentTarget) => EnvironmentChatSource
+} | null = null
+/** The routes that something drawn beside another chat reads through, and how many of them there are. */
+const keptAwake = new Map<string, number>()
+
+/**
+ * Keep a route followed live, though it rests otherwise: a paired desktop's
+ * chat container is followed only while the window shows its chat, and a
+ * project's thread in one shows beside the project's chat. The returned call
+ * lets it rest again.
+ */
+export function keepEnvironmentAwake(route: string): () => void {
+  keptAwake.set(route, (keptAwake.get(route) ?? 0) + 1)
+  if (environmentResting(route) && lastFollowed) followEnvironmentChats(lastFollowed.targets, lastFollowed.make)
+  return () => {
+    const left = keptAwake.get(route)! - 1
+    if (left > 0) return void keptAwake.set(route, left)
+    keptAwake.delete(route)
+    if (lastFollowed) followEnvironmentChats(lastFollowed.targets, lastFollowed.make)
+  }
+}
+
 /**
  * Follow exactly these environments' chats from this window: a route not
  * followed yet gets its source, and a route no longer named lets its source
@@ -1016,7 +1041,10 @@ export function followEnvironmentChats(
   targets: readonly FollowedEnvironment[],
   make: (target: EnvironmentTarget) => EnvironmentChatSource = (target) => createEnvironmentChatSource(target),
 ): void {
-  const wanted = new Map(targets.map((target) => [target.route, target]))
+  lastFollowed = { targets, make }
+  const wanted = new Map(
+    targets.map((target) => [target.route, keptAwake.has(target.route) ? { ...target, resting: false } : target]),
+  )
   let changed = false
   for (const [route, entry] of followed) {
     const want = wanted.get(route)

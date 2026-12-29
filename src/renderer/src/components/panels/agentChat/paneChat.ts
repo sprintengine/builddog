@@ -5,7 +5,7 @@ import {
   type EnvironmentRoute,
 } from '../../../../../../packages/studio-protocol/src/environment'
 import type { EnvironmentTarget } from '../../../studio/environmentStudio'
-import { pairedRoute, pairedTarget } from '../../../studio/environmentStudio'
+import { pairedRoute, pairedTarget, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { selectChatViewOfWorkspace } from '../../../store/windowChatViews'
 import { currentEnvironments } from '../../../hooks/useEnvironments'
@@ -175,14 +175,16 @@ export function usePaneReach(workspaceId: string, agentId: string | null = null)
   const route = listed ? (listed.route ?? pairedRoute(listed.key.connectionId)) : null
   const machineName = listed?.machineName ?? ''
   const listedChatId = listed?.key.workspaceId ?? ''
-  const asked = route ?? chat.environment?.route ?? null
+  // This computer's own chat, drawn in the tab of another machine's project.
+  const own = route === WINDOW_STUDIO_ROUTE
+  const asked = own ? null : (route ?? chat.environment?.route ?? null)
   const readRuns = (): boolean => asked === null || serverRunsTerminals(asked)
   const runsTerminals = useSyncExternalStore(watchServerTerminals, readRuns, readRuns)
   return useMemo(
-    () => paneReachOf(route ? { environment: { route, name: machineName }, chatId: listedChatId } : chat),
+    () => paneReachOf(route ? { environment: own ? null : { route, name: machineName }, chatId: listedChatId } : chat),
     // runsTerminals: `paneReachOf` reads it, so the answer changes with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chat, route, machineName, listedChatId, runsTerminals],
+    [chat, route, own, machineName, listedChatId, runsTerminals],
   )
 }
 

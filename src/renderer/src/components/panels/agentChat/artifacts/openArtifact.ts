@@ -2,9 +2,12 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore } 
 
 import type { ArtifactLink } from '../../../../../../../packages/studio-protocol/src/chat-link'
 import type { ConversationImageAttachment, ConversationKey } from '../../../../../../shared/conversation-runtime'
+import { projectOfThreadElsewhere } from '../../../../../../shared/conversation/projectThreads'
 import { copy } from '../../../../../../shared/copy'
 import { showToast } from '../../../../store/toastStore'
-import { environmentChatSourceViews } from '../../../workspace/otherMachines/environmentChatsNow'
+import { knownProjects } from '../../../projects/projectsModel'
+import { currentEnvironments } from '../../../../hooks/useEnvironments'
+import { environmentChatSourceViews, environmentIdOfRoute } from '../../../workspace/otherMachines/environmentChatsNow'
 import { chatSourcesAvailable, WINDOW_STUDIO_ROUTE } from '../../../../studio/environmentStudio'
 import type { QueuedTurn } from '../composerQueue'
 import type { ResidentChat } from '../../../residents/residentChat'
@@ -170,7 +173,10 @@ export function chatOfLink(link: Pick<ArtifactLink, 'environmentId' | 'chatId'>)
   if (link.environmentId === localConversationTransport.environment.id)
     return paneChatOfView({ route: null, chatId: link.chatId })
   if (!chatSourcesAvailable()) return null
-  const source = environmentChatSourceViews().find((each) => each.environmentId === link.environmentId)
+  const sources = environmentChatSourceViews()
+  // A machine that has not answered this window yet is known by the environment list's word for it.
+  const idOf = environmentIdOfRoute(currentEnvironments(), sources)
+  const source = sources.find((each) => idOf(each.route) === link.environmentId)
   if (!source) return null
   return paneChatOfView({ route: source.route === WINDOW_STUDIO_ROUTE ? null : source.route, chatId: link.chatId })
 }
@@ -179,8 +185,21 @@ export function chatOfLink(link: Pick<ArtifactLink, 'environmentId' | 'chatId'>)
 export const sameChat = (a: PaneChat, b: PaneChat): boolean =>
   a.chatId === b.chatId && (a.environment?.route ?? null) === (b.environment?.route ?? null)
 
-/** Opens the artifact that a link names, with its chat. `from` is the chat that the link is in. */
-export function openArtifactLink(link: ArtifactLink, from: ArtifactOwner | null): void {
+/** The same link by way of the project, for one into a thread that runs on another machine than its project. */
+function throughProject(link: ArtifactLink): ArtifactLink {
+  const found = projectOfThreadElsewhere(knownProjects(), link)
+  if (!found?.project.environmentId) return link
+  const { environmentId, chatId, agentId } = found.project
+  return { ...link, environmentId, chatId, under: [agentId, ...link.under] }
+}
+
+/**
+ * Opens the artifact that a link names, with its chat. `from` is the chat that
+ * the link is in. What a project's thread made opens with the project's chat,
+ * wherever the thread runs.
+ */
+export function openArtifactLink(named: ArtifactLink, from: ArtifactOwner | null): void {
+  const link = throughProject(named)
   const chat = chatOfLink(link)
   if (!chat) {
     showToast({ tone: 'error', title: copy.panels.agentChat.artifacts.machineAway })

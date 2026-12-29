@@ -174,6 +174,8 @@ import {
 } from './agentChat/conversationTransport'
 import { useEnvironmentConversationTransport } from './agentChat/environmentChat'
 import { useListedChat, type ListedChatInput } from './agentChat/listedChat'
+import type { ConversationSubagentPlace } from '../../../../../packages/conversation-protocol/src/public'
+import type { MeshSubagent } from '../../../../shared/tailnet-mesh'
 import { chatHostIdOf, type PaneChat } from './agentChat/paneChat'
 import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { remoteProjectName } from '../workspace/sidebar/folderGroups'
@@ -365,8 +367,9 @@ import {
   type StudioSubagent,
 } from './agentChat/chatSubagents'
 import { SubagentRequests } from './agentChat/subagentRequests'
-import { useFollowProjectThreads } from './agentChat/projectThreads'
-import { lastPersonAt } from '../../../../shared/conversation/projectThreads'
+import { useFollowProjectThreads, useProjectThreads, useThreadsElsewhere } from './agentChat/projectThreads'
+import { useChatOfPlace, useKeepPlaceAwake } from './agentChat/threadPlaces'
+import { lastPersonAt, projectThreadState } from '../../../../shared/conversation/projectThreads'
 import { ProjectCounts, useProjectCounts } from './agentChat/projectCounts'
 import {
   SubagentBlockedBar,
@@ -626,6 +629,8 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
   // Another machine's chat opened by its address before this desktop's copy
   // of it is listed (a New chat there, a moment ago): waiting, not an error.
   const kept = useWorkspaceStore((state) => state.workspaces.some((workspace) => workspace.id === workspaceId))
+  // A project's threads on other machines have no record here (threadPlaces.ts).
+  const elsewhere = useThreadsElsewhere(workspaceId, agentId)
   if (waitsForItsList({ bound: binding !== null, machineName, kept }))
     return (
       <ChatShell>
@@ -648,8 +653,15 @@ function RecordChat({ workspaceId, agentId, machineName }: Props & { machineName
       workspaceId={workspaceId}
       rootAgentId={agentId}
       rootName={agentDisplayTitle(binding.agent, binding.workspace ? binding.workspace.name : binding.agent.name)}
-      chatName={(id) => readAgentName(workspaceId, id)}
-      renderChat={(chat) => <LocalSubagentChat workspaceId={workspaceId} {...chat} />}
+      chatName={(id) => readAgentName(workspaceId, id) ?? elsewhere.find((row) => row.agentId === id)?.title}
+      renderChat={(layer) => {
+        const row = elsewhere.find((candidate) => candidate.agentId === layer.agentId)
+        return row ? (
+          <ListedSubagentChat workspaceId={workspaceId} row={row} parentChat={null} {...layer} />
+        ) : (
+          <LocalSubagentChat workspaceId={workspaceId} {...layer} />
+        )
+      }}
     >
       <ConversationChatBody
         key={`${workspaceId}:${agentId}`}
@@ -690,47 +702,130 @@ function ListedChatView(input: ListedChatInput): React.JSX.Element {
         rootAgentId={agentId}
         rootName={listed.displayTitle}
         chatName={(id) => subagents.find((row) => row.agentId === id)?.title}
-        renderChat={({ agentId: childId, parentAgentId, parentName, crumbs, onCrumb, onBack }) => {
-          const row = subagents.find((candidate) => candidate.agentId === childId)
-          if (!row)
-            return (
+        renderChat={(layer) => {
+          const row = subagents.find((candidate) => candidate.agentId === layer.agentId)
+          return row ? (
+            <ListedSubagentChat workspaceId={workspaceId} row={row} parentChat={chat} {...layer} />
+          ) : (
+            <NestedSubagentChat workspaceId={workspaceId} {...layer}>
               <SubagentGone
                 words={appCopy.panels.agentChatView.noLongerListsThisSubagent(machineName)}
-                onBack={onBack}
+                onBack={layer.onBack}
               />
-            )
-          const [shown] = studioSubagentsOf([row])
-          return (
-            <>
-              <SubagentViewHeader
-                crumbs={crumbs}
-                name={row.title}
-                facts={subagentFacts(cliForConversationProvider(row.providerId), row.modelId)}
-                status={shown ? <SubagentStatusWords subagent={shown} /> : undefined}
-                onCrumb={onCrumb}
-              />
-              <SubagentEndNotice
-                error={row.error ?? null}
-                failure={row.failure}
-                name={row.title}
-                parentName={parentName}
-                onOpenParent={onBack}
-              />
-              <div className="min-h-0 flex-1">
-                <ListedChatView
-                  workspaceId={workspaceId}
-                  agentId={childId}
-                  chat={{ ...chat, listed: { ...chat.listed, title: row.title } }}
-                  subagent={{ row, parentAgentId, parentName, onGoToParent: onBack }}
-                />
-              </div>
-            </>
+            </NestedSubagentChat>
           )
         }}
       >
         {view}
       </SubagentChatHost>
     </ProjectAroundProvider>
+  )
+}
+
+/**
+ * A sub-agent that this window keeps no record of, as a chat of its own in its
+ * parent's place, under the row that its parent's machine lists it by. It is on
+ * that machine, except a project's thread that runs elsewhere, whose row says
+ * where. Both are read by their address over the window's own way there.
+ */
+function ListedSubagentChat({
+  workspaceId,
+  row,
+  parentChat,
+  agentId,
+  parentAgentId,
+  parentName,
+  crumbs,
+  onCrumb,
+  onBack,
+}: {
+  workspaceId: string
+  row: MeshSubagent
+  /** The parent's chat; null for one on this window's own Studio, whose sub-agents there have records here. */
+  parentChat: ListedChatInput['chat'] | null
+} & SubagentChatLayer) {
+  const { elsewhere } = row
+  const placed = useChatOfPlace(elsewhere)
+  useKeepPlaceAwake(placed)
+  const at = elsewhere ? placed : parentChat
+  const [shown] = studioSubagentsOf([row])
+  const runsOn = subagentFacts(cliForConversationProvider(row.providerId), row.modelId)
+  return (
+    <>
+      <SubagentViewHeader
+        crumbs={crumbs}
+        name={row.title}
+        facts={[runsOn, elsewhere?.machine].filter(Boolean).join(' · ')}
+        status={shown ? <SubagentStatusWords subagent={shown} /> : undefined}
+        onCrumb={onCrumb}
+      />
+      <SubagentEndNotice
+        error={row.error ?? null}
+        failure={row.failure}
+        name={row.title}
+        parentName={parentName}
+        onOpenParent={onBack}
+      />
+      <div className="min-h-0 flex-1">
+        {at ? (
+          <ListedChatView
+            workspaceId={workspaceId}
+            agentId={agentId}
+            chat={{ ...at, listed: { ...at.listed, title: row.title } }}
+            subagent={{ row, parentAgentId, parentName, onGoToParent: onBack }}
+          />
+        ) : elsewhere ? (
+          <ThreadOutOfReach row={row} place={elsewhere} />
+        ) : null}
+      </div>
+    </>
+  )
+}
+
+/** A project's thread whose chat this window cannot show: not made yet, or on a machine that it does not reach. */
+function ThreadOutOfReach({ row, place }: { row: MeshSubagent; place: ConversationSubagentPlace }) {
+  const words = appCopy.projects.thread
+  return (
+    <div
+      role="status"
+      data-thread-out-of-reach=""
+      className="flex h-full flex-col items-center justify-center gap-1 p-6 text-center text-meta text-[color:var(--text-muted)]"
+    >
+      <NoChatBeside />
+      {place.chatId ? (
+        <>
+          <p className="max-w-[44ch] font-medium text-[color:var(--text-default)]">
+            {words.onAMachineOutOfReach(place.machine)}
+          </p>
+          <p className="max-w-[44ch]">{words.openItThere(place.machine)}</p>
+          <p className="max-w-[44ch]">{words.lastHeard(projectThreadState(row))}</p>
+        </>
+      ) : (
+        <p>{projectThreadState(row)}</p>
+      )}
+    </div>
+  )
+}
+
+/** A sub-agent of a sub-agent, which the chat drawn under it lists. `children` stands where none does. */
+function NestedSubagentChat({
+  children,
+  ...layer
+}: { workspaceId: string; children: React.ReactNode } & SubagentChatLayer) {
+  const under = useRemoteChat(layer.workspaceId, layer.parentAgentId)
+  const parent = under?.agentId === layer.parentAgentId ? under : null
+  const row = parent?.subagents.find((candidate) => candidate.agentId === layer.agentId)
+  if (!parent?.route || !row) return children
+  return (
+    <ListedSubagentChat
+      row={row}
+      parentChat={{
+        environment: { route: parent.route, name: parent.machineName },
+        chatId: parent.key.workspaceId,
+        listed: {},
+      }}
+      {...layer}
+    />
   )
 }
 
@@ -747,6 +842,7 @@ function LocalSubagentChat({
   parentAgentId,
   parentName,
   crumbs,
+  active,
   onCrumb,
   onBack,
 }: { workspaceId: string } & SubagentChatLayer) {
@@ -761,7 +857,17 @@ function LocalSubagentChat({
       local ? { ...local, subagent: { parentAgentId, parentName, onGoToParent: onBack, signedOut, blocked } } : null,
     [local, parentAgentId, parentName, onBack, signedOut, blocked],
   )
-  if (!binding) return <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
+  const project = useProjectAround()
+  const heard = useProjectThreads(workspaceId, parentAgentId)?.heard === true
+  if (!binding) {
+    // A project's thread on another machine has no record here, and is not gone before the project's threads are read.
+    if (project && !heard && project.agentId === parentAgentId) return null
+    return (
+      <NestedSubagentChat {...{ workspaceId, agentId, parentAgentId, parentName, crumbs, active, onCrumb, onBack }}>
+        <SubagentGone words={appCopy.panels.agentChatView.subagentGone} onBack={onBack} />
+      </NestedSubagentChat>
+    )
+  }
   const cli = cliForConversationProvider(binding.agent.conversation.providerId)
   return (
     <>

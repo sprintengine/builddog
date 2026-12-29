@@ -10,6 +10,7 @@ import {
   environmentResting,
   environmentTargetsToFollow,
   followEnvironmentChats,
+  keepEnvironmentAwake,
   followedEnvironmentChats,
   followedEnvironmentTargets,
   movesSessionList,
@@ -398,6 +399,18 @@ test("a paired desktop's chat container rests unless its chat is the one shown, 
   const client = await held.client()
   assert.equal(client.welcome?.environment?.id, CHAT)
   assert.equal(made.length, 1)
+  // It is a thread drawn beside another chat: it stays awake for as long as that lasts, whoever else asks.
+  const letGo = [keepEnvironmentAwake(route), keepEnvironmentAwake(route)]
+  followEnvironmentChats([{ ...container, resting: true }], make)
+  assert.equal(environmentResting(route), false)
+  letGo[0]!()
+  assert.equal(environmentResting(route), false)
+  letGo[1]!()
+  assert.equal(environmentResting(route), true)
+  // One that rests is woken by it.
+  const again = keepEnvironmentAwake(route)
+  assert.equal(environmentResting(route), false)
+  again()
   followEnvironmentChats([], make)
 })
 

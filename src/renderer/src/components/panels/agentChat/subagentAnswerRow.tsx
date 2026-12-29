@@ -20,10 +20,13 @@ export function SubagentAsker({
   subagentId,
   name,
   cli,
+  machine,
 }: {
   subagentId: string
   name: string
   cli: AgentCli | undefined
+  /** Where it runs, for a project's thread on another machine than the project. */
+  machine?: string
 }): JSX.Element {
   const open = useOpenSubagent()
   return (
@@ -45,6 +48,7 @@ export function SubagentAsker({
       ) : (
         <span className="min-w-0 truncate">{name}</span>
       )}
+      {machine ? <span className="min-w-0 truncate">{words.onMachine(machine)}</span> : null}
     </p>
   )
 }

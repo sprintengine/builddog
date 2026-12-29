@@ -23,6 +23,7 @@ import type {
 import { classifyPullRequestUrl } from '../../../../../shared/git/pr-url'
 import { pullRequestRepository, type BranchPullRequest } from '../../../../../shared/git/pull-request'
 import type { Workspace, WorkspaceHighlight } from '../../../../../shared/workspace'
+import { threadAddress, threadsElsewhereOf } from '../../../../../shared/conversation/projectThreads'
 import { workspaceLastUserMessageAt } from '../../../utils/workspaceRecency'
 import { finishedUnseen } from '../../../../../shared/workspace-lifecycle'
 import type { Tone } from '../../ui'
@@ -298,6 +299,13 @@ export type RemoteConversation = {
    * address, and a list of chats leaves it out (`outsideProjects`).
    */
   projectId: string | null
+  /**
+   * It is a thread of a project that another machine keeps, as that project's
+   * server says it (`StudioProject.threadsElsewhere`). An ordinary chat where
+   * it runs, it is listed with its project, and a list of chats leaves it out
+   * (`outsideProjects`).
+   */
+  threadElsewhere: boolean
   /** The chat's star and highlight colour over there; null for neither. */
   highlight: WorkspaceHighlight | null
   /** When the chat wakes, while it is snoozed over there. */
@@ -592,6 +600,8 @@ function chatOf(
     layers: ReadonlyMap<string, string>
     machine: MachineRef
     projectOf: ReadonlyMap<string, string>
+    /** The chats that are threads of a project on another machine, by address (`threadsElsewhereOf`). */
+    threads: ReadonlySet<string>
   },
 ): RemoteConversation {
   const lead = agents[0] ?? null
@@ -654,6 +664,7 @@ function chatOf(
       ? (row.scheduledAgentId ?? null)
       : (agents.find((agent) => agent.scheduledAgentId)?.scheduledAgentId ?? null),
     projectId: rest.projectOf.get(chatId) ?? workspace?.projectId ?? null,
+    threadElsewhere: source.environmentId !== null && rest.threads.has(threadAddress(source.environmentId, chatId)),
     highlight: highlight ? { starred: highlight.starred === true, color: highlight.color ?? null } : null,
     snoozedUntil: row ? (row.snoozedUntil ?? null) : (lead?.snoozedUntil ?? null),
     autoSettle: row ? row.autoSettle === true : lead?.autoSettle === true,
@@ -793,6 +804,8 @@ export function environmentChatRows(input: {
     const best = environment ? environmentRouteOf(environment) : null
     if (!drawnBy.has(id) || source.route === best) drawnBy.set(id, source.route)
   }
+  // A project's threads go where the project is listed: one whose machine is not drawn now takes none out of here.
+  const threads = threadsElsewhereOf(reachable.flatMap((source) => source.entry.projects ?? []))
   const lists: RemoteConversation[][] = []
   for (const { source, environment } of resolved) {
     if (source.environmentId && drawnBy.get(source.environmentId) !== source.route) continue
@@ -837,15 +850,16 @@ export function environmentChatRows(input: {
     const projectOf = new Map(
       (entry.projects ?? []).flatMap((project) => (project.chatId ? [[project.chatId, project.id]] : [])),
     )
-    const rest = { writes, lastKnown, layers, machine, projectOf }
+    const rest = { writes, lastKnown, layers, machine, projectOf, threads }
     const chats: RemoteConversation[] = []
     if (settled) {
       for (const workspace of browse?.workspaces ?? [])
         if (
           typeof workspace.settledAt === 'number' &&
           !unlisted.has(workspace.id) &&
-          // A project's chat is found on its project's row, at rest as at work.
+          // A project's chat is found on its project's row, at rest as at work, and so is its thread.
           !projectOf.has(workspace.id) &&
+          !(source.environmentId && threads.has(threadAddress(source.environmentId, workspace.id))) &&
           !workspace.projectId &&
           !hiddenMode?.(workspace.mode) &&
           !elsewhere?.has(workspace.id)
@@ -911,9 +925,12 @@ export function environmentChatRows(input: {
   return mergeByRecency(lists)
 }
 
-/** The ordinary chats of these rows: a project's one chat is on its project's row, and in no list of chats. */
+/**
+ * The ordinary chats of these rows: a project's one chat is on its project's
+ * row, its threads are in its chat, and none of them is in a list of chats.
+ */
 export function outsideProjects(rows: readonly RemoteConversation[]): RemoteConversation[] {
-  return rows.filter((row) => row.projectId === null)
+  return rows.filter((row) => row.projectId === null && !row.threadElsewhere)
 }
 
 /** One row of a list that holds both this desktop's chats and a paired machine's. */

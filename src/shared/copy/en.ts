@@ -779,6 +779,8 @@ export const en = {
       // A question of one, where it can't be answered.
       answerItThere: (machine: string) =>
         `This device can't reach ${machine}. You can answer on ${machine}, or on a device that's connected to it.`,
+      signInThere: (thread: string, machine: string) =>
+        `${thread} needs you to sign in on ${machine}, which this device isn't connected to. Sign in there to let it go on.`,
     },
     // The threads as the project's card, and its page on the phone, list them.
     threads: {
@@ -8145,6 +8147,7 @@ export const en = {
       subagentRequests: {
         isAsking: ' is asking',
         questionFrom: 'Question from',
+        onMachine: (machine: string) => `on ${machine}`,
         permissionFor: 'Permission needed for',
         planFrom: 'Plan from',
         openThread: (name: string) => `Open ${name}`,

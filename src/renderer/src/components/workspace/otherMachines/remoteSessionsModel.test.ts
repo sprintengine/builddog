@@ -538,6 +538,32 @@ test('a listed pull request from the chat’s current branch is stamped as a loc
   assert.equal('onSessionBranch' in elsewhere!, false)
 })
 
+test('a project’s thread on another machine is with its project, and in no list of chats there', () => {
+  const projects = [
+    { id: 'p1', chatId: 'rw1', threadsElsewhere: [{ environmentId: BOX_ID, chatId: 'sw1', agentId: 'agent-tax' }] },
+  ] as unknown as RemoteBrowseEntry['projects']
+  const mini = source('tailnet:c1', 'mac-mini', { projects, conversations: [chat('rw1'), chat('sw1')] })
+  const box = source('ssh:build-box', 'build-box', { conversations: [chat('sw1'), chat('sw2')] })
+  const shown = (sources: EnvironmentChatSourceView[], extra = {}) =>
+    outsideProjects(rows(sources, extra))
+      .map((row) => `${row.machineName} ${row.workspaceId}`)
+      .sort()
+  // By its address: mac-mini's own chat of the same id is another chat.
+  assert.deepEqual(shown([mini, box]), ['build-box sw2', 'mac-mini sw1'])
+  // It keeps a row for what opens it and counts it.
+  assert.equal(
+    rows([mini, box]).find((row) => row.route === 'ssh:build-box' && row.workspaceId === 'sw1')!.threadElsewhere,
+    true,
+  )
+  // With the project out of sight it would be nowhere, so it is an ordinary chat.
+  const offTailnet = { onTailnet: false, reachedOverTailnet: (route: string) => route.startsWith('tailnet:') }
+  assert.deepEqual(shown([mini, box], offTailnet), ['build-box sw1', 'build-box sw2'])
+  // One that was settled there is with its project too.
+  const rested = source('ssh:build-box', 'build-box', { browse: browse([held('sw1', 'Fix tax', { settledAt: 5 })]) })
+  assert.deepEqual(rows([mini, rested], { settled: true }), [])
+  assert.equal(rows([rested], { settled: true }).length, 1)
+})
+
 test('a project’s chat keeps its row for whoever opens it, and is in no list of chats', () => {
   const projects = [{ id: 'p1', chatId: 'rw1' }] as unknown as RemoteBrowseEntry['projects']
   const listed = rows([source('tailnet:c1', 'mac-mini', { projects, conversations: [chat('rw1'), chat('rw2')] })])

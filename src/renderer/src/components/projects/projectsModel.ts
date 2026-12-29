@@ -5,6 +5,8 @@ import type { StudioProject } from '../../../../../packages/studio-protocol/src/
 import { formatEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { copy } from '../../../../shared/copy'
 import type { EnvironmentEntry } from '../../../../shared/environments'
+import { projectOfThreadElsewhere } from '../../../../shared/conversation/projectThreads'
+import { environmentIdsOf } from '../../../../shared/environment-keys'
 import type { MachineRef } from '../../../../shared/machine-identity'
 import { projectWorkWords } from '../../../../shared/project-state'
 import type { Workspace } from '../../../../shared/workspace'
@@ -120,23 +122,64 @@ export function openSpecOfProject(project: WindowProject): RemoteSessionOpenSpec
   }
 }
 
+/** A chat as a row, a link or a notice names it, and a sub-agent in it where a link does. */
+export type NamedChat = {
+  environmentId: string | null
+  chatId: string
+  agentId?: string | null
+  under?: readonly string[]
+}
+
+/**
+ * How a chat that is a project's thread on another machine opens: the
+ * project's chat, and the thread beside it (`openLinkedSubagent`), as a thread
+ * on the project's own machine does. Null for any other chat, and for one whose
+ * machine has not said its id.
+ */
+export function projectThreadToOpen(
+  projects: readonly WindowProject[],
+  chat: NamedChat,
+): { spec: RemoteSessionOpenSpec; under: string[]; agentId: string } | null {
+  const found = chat.environmentId === null ? null : projectOfThreadElsewhere(projects, chat)
+  const spec = found ? openSpecOfProject(found.project) : null
+  if (!found || !spec) return null
+  const under = [found.project.agentId]
+  // A link can name a sub-agent of the thread, which opens in it.
+  return chat.agentId && chat.under?.[0] === found.agentId
+    ? { spec, under: [...under, ...chat.under], agentId: chat.agentId }
+    : { spec, under, agentId: found.agentId }
+}
+
 /**
  * Which of this window's records are projects' chats, so that a list of chats
  * leaves them out. What the server says of its projects decides. A record made
  * a moment ago names its project before the list does, and is taken at its
  * word while that project has no chat yet. A chat that outlived its project is
- * an ordinary chat again.
+ * an ordinary chat again. A thread that another machine's project runs on this
+ * computer is one of them too, by this computer's id.
  */
 export function projectChatIds(
   workspaces: readonly Pick<Workspace, 'id' | 'projectId'>[],
-  projects: readonly Pick<WindowProject, 'id' | 'route' | 'chatId'>[],
+  projects: readonly Pick<WindowProject, 'id' | 'route' | 'chatId' | 'threadsElsewhere'>[],
+  ownEnvironmentId: string | null,
 ): ReadonlySet<string> {
   const here = projects.filter((project) => project.route === WINDOW_STUDIO_ROUTE)
   const ids = new Set(here.flatMap((project) => project.chatId ?? []))
   const waiting = new Set(here.filter((project) => !project.chatId).map((project) => project.id))
   for (const workspace of workspaces) if (workspace.projectId && waiting.has(workspace.projectId)) ids.add(workspace.id)
+  for (const project of projects)
+    for (const thread of project.threadsElsewhere ?? [])
+      if (thread.chatId && thread.environmentId === ownEnvironmentId) ids.add(thread.chatId)
   return ids
 }
+
+/** This computer's environment id, once the window's list of machines says it. */
+export function useOwnEnvironmentId(): string | null {
+  return environmentIdsOf(useEnvironments())?.local ?? null
+}
+
+/** The projects as this window last read them, outside React: for a link that names one of their threads. */
+export const knownProjects = (): readonly WindowProject[] => useKnown.getState().projects
 
 const useKnown = create<{ projects: readonly WindowProject[] }>()(() => ({ projects: [] }))
 
