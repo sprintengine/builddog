@@ -13,6 +13,9 @@
 //   !permission       asks for permission first, then says what was chosen
 //   !question         asks a question with three answers, then says what was picked
 //   !rich             a reply with a heading, a list, a table, code and a diagram
+//   !artifact         saves a page under a name with BuildDog's own artifact.save,
+//                     and changes it in a second version ("!artifact document",
+//                     "diagram": one of those, in one version)
 //   !plugin           offers the plugin that the chat screens add
 //                     (scripts/screens/screens/chat.mjs), as plugin.offer does
 //   !working          the start of a reply and a step that never ends: the turn
@@ -119,6 +122,79 @@ const VISUAL_REPLY = `Here is the checkout, and the plans as a switch.
 </script>
 \`\`\`
 `
+
+// What `!artifact` saves: the page is changed by an edit in its second version.
+const ARTIFACTS = {
+  page: {
+    artifactId: 'checkout',
+    title: 'Checkout',
+    content: `<h2>Checkout</h2>
+<div style="border: 1px solid var(--border); border-radius: 8px; padding: 16px; max-width: 520px">
+  <p id="delivery">Delivery: $5.00</p>
+  <p><strong>Total $49.00</strong></p>
+  <button id="pay" class="primary" style="padding: 8px 16px">Pay now</button>
+</div>`,
+  },
+  document: {
+    artifactId: 'launch-plan',
+    title: 'Launch plan',
+    content: '# Launch plan\n\nThree steps, one week each.\n\n1. Build the page.\n2. Try it with ten people.\n3. Ship it.\n',
+  },
+  diagram: {
+    artifactId: 'pipeline',
+    title: 'How a page is built',
+    content: 'flowchart LR\n  Source --> Lexer --> Parser --> Tree\n',
+  },
+}
+
+const servers = new Map()
+/** Calls a tool on BuildDog's own MCP server, as the real CLI does, with its step in the chat. */
+async function studioTool(sessionId, name, input) {
+  const server = servers.get(sessionId)?.find((each) => each.url && each.name === 'builddog')
+  if (!server) throw new Error('the session was given no BuildDog server')
+  const toolCallId = `tool-${Date.now()}-${++turns}`
+  update(sessionId, {
+    sessionUpdate: 'tool_call',
+    toolCallId,
+    title: `builddog_${name.replace('.', '_')}`,
+    kind: 'other',
+    status: 'in_progress',
+    rawInput: input,
+  })
+  const headers = Object.fromEntries((server.headers ?? []).map((each) => [each.name, each.value]))
+  const rpc = async (body) => {
+    const answer = await fetch(server.url, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', ...body }),
+    })
+    const session = answer.headers.get('mcp-session-id')
+    if (session) headers['mcp-session-id'] = session
+    const text = await answer.text()
+    const line = text.startsWith('{') ? text : text.split('\n').findLast((each) => each.startsWith('data:'))?.slice(5)
+    return line ? JSON.parse(line) : null
+  }
+  await rpc({
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stand-in', version: '1' } },
+  })
+  await rpc({ method: 'notifications/initialized' })
+  const listed = (await rpc({ id: 2, method: 'tools/list' })).result.tools.map((tool) => tool.name)
+  const called = await rpc({
+    id: 3,
+    method: 'tools/call',
+    params: { name: listed.find((each) => each.replace(/[._]/gu, '.') === name) ?? name, arguments: input },
+  })
+  const text = called.result?.content?.[0]?.text ?? JSON.stringify(called.error)
+  update(sessionId, {
+    sessionUpdate: 'tool_call_update',
+    toolCallId,
+    status: called.result && !called.result.isError ? 'completed' : 'failed',
+    content: [{ type: 'content', content: { type: 'text', text } }],
+  })
+  return JSON.parse(text)
+}
 
 async function prompt({ sessionId, prompt: blocks }) {
   cancelled.delete(sessionId)
@@ -250,6 +326,20 @@ async function prompt({ sessionId, prompt: blocks }) {
     update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: RICH_REPLY } })
   } else if (command === '!visual') {
     update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: VISUAL_REPLY } })
+  } else if (command === '!artifact') {
+    const format = text.split(/\s+/u)[1] in ARTIFACTS ? text.split(/\s+/u)[1] : 'page'
+    const { title, ...made } = ARTIFACTS[format]
+    let saved = await studioTool(sessionId, 'artifact.save', { ...made, title, format })
+    if (format === 'page')
+      saved = await studioTool(sessionId, 'artifact.save', {
+        artifactId: made.artifactId,
+        edits: [{ find: 'Delivery: $5.00', replace: 'Delivery: Free' }],
+        note: 'Free delivery',
+      })
+    update(sessionId, {
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: `It is ready to look at: [${title}](${saved.link})` },
+    })
   } else if (command === '!plugin') {
     // The name that OpenCode gives a tool of BuildDog's own server.
     const toolCallId = `tool-${Date.now()}`
@@ -362,16 +452,20 @@ const handlers = {
   }),
   authenticate: () => ({}),
   // Two modes, as the real agent has: Studio puts a turn in one (Plan, or the default).
-  'session/new': () => ({
-    sessionId: `stand-in-${process.pid}-${++sessions}`,
-    modes: {
-      currentModeId: 'build',
-      availableModes: [
-        { id: 'build', name: 'Build' },
-        { id: 'plan', name: 'Plan' },
-      ],
-    },
-  }),
+  'session/new': ({ mcpServers }) => {
+    const sessionId = `stand-in-${process.pid}-${++sessions}`
+    servers.set(sessionId, mcpServers ?? [])
+    return {
+      sessionId,
+      modes: {
+        currentModeId: 'build',
+        availableModes: [
+          { id: 'build', name: 'Build' },
+          { id: 'plan', name: 'Plan' },
+        ],
+      },
+    }
+  },
   'session/prompt': prompt,
   'session/set_mode': () => ({}),
   'session/set_config_option': () => ({ configOptions: [] }),
