@@ -380,7 +380,7 @@ import { type KeybindingPlatform } from '../../commands/keybindings'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
 import { basename } from '../../utils/paths'
-import { SNOOZE_COMMAND_PREFIX } from '../../utils/workspaceSnooze'
+import { isChatRowCommand } from '../../utils/chatRowCommands'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import {
   closeTerminal,
@@ -3969,13 +3969,7 @@ export default function WorkspaceManager() {
         else if (!settingsOverlayOpen) setSidebarCollapsed(!sidebarCollapsed)
         return true
       }
-      if (
-        commandId === 'chat.settle' ||
-        commandId === 'chat.star' ||
-        commandId === 'chat.regenerateTitle' ||
-        commandId === 'chat.markUnread' ||
-        commandId.startsWith(SNOOZE_COMMAND_PREFIX)
-      ) {
+      if (isChatRowCommand(commandId)) {
         // The chat on screen, which the sidebar settles, snoozes or renames the
         // way its row would: it owns the hand-off to the next chat and the remote ask.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
