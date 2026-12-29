@@ -371,6 +371,7 @@ export function SubagentChatHost({
   children: ReactNode
 }): JSX.Element {
   const views = useSubagentViews(workspaceId, rootAgentId)
+  const project = useProjectAround()
   const scope = useMemo(() => ({ workspaceId, rootAgentId }), [workspaceId, rootAgentId])
   const nameOf = (view: SubagentView) => (view.kind === 'chat' ? chatName?.(view.agentId) : undefined)
   const onCrumb = useCallback(
@@ -393,7 +394,8 @@ export function SubagentChatHost({
   const close = useCallback(() => popSubagentViewsTo(workspaceId, rootAgentId, 0), [workspaceId, rootAgentId])
   const drawView = (view: SubagentView, depth: number, top: boolean): ReactNode => {
     const under = views[depth - 1]
-    const crumbs = subagentCrumbs(rootName, views, depth, nameOf)
+    // A project's chat goes by the project's name, as everywhere else.
+    const crumbs = subagentCrumbs(project?.name ?? rootName, views, depth, nameOf)
     const parentName = crumbs.at(-1)!.name
     if (view.kind === 'workflow')
       return top ? (

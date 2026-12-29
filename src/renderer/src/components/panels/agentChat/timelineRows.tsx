@@ -248,9 +248,9 @@ export function UserTimelineRow({
   entry: Extract<TranscriptEntry, { kind: 'user' }>
   chrome?: TimelineChrome
 }) {
-  if (entry.origin?.kind === 'studio') return <StudioNoticeRow entry={entry} />
   const threadTask = projectThreadTaskOf(entry)
   if (threadTask) return <ProjectThreadTaskRow task={threadTask} />
+  if (entry.origin?.kind === 'studio') return <StudioNoticeRow entry={entry} />
   const attachments = entry.attachments ?? []
   const stored = attachments.length ? [] : (entry.storedAttachments ?? [])
   const { dragPaths } = useShellReach()

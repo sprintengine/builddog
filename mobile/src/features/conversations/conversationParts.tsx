@@ -75,6 +75,8 @@ import { basename } from "../../../../src/shared/paths";
 export type RequestDetail = ReturnType<typeof usePhoneConversation>["request"];
 /** What a step needs to open onto its detail: the desktop, when it is there to ask. */
 export type StepDetailSource = {
+  /** A project's own chat, whose subagents are its threads. */
+  ofProject?: boolean;
   /** The files and pictures that the chat's replies name. */
   files?: ReplyFiles | null;
   request: RequestDetail;
@@ -604,7 +606,10 @@ export function AgentNoticeRow({
   onNotice,
   files,
   message,
+  ofProject = false,
 }: {
+  /** In a project's own chat, whose subagents are its threads. */
+  ofProject?: boolean;
   notice: ConversationAgentNotice;
   at: number;
   onNotice: (message: string) => void;
@@ -616,7 +621,7 @@ export function AgentNoticeRow({
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const onLinkBlocked = useLinkBlocked(onNotice);
-  const title = agentNoticeTitle(notice);
+  const title = agentNoticeTitle(notice, ofProject);
   const reply = notice.reply?.trim() ?? "";
   const time = messageTimeLabel(at || undefined, Date.now());
   const glyph = notice.cli ? (

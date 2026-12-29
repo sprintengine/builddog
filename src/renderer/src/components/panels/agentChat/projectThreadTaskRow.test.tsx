@@ -4,7 +4,9 @@ import { expect, test } from 'vitest'
 import { writeProjectThreadTask } from '../../../../../shared/project-thread'
 import { UserTimelineRow } from './timelineRows'
 
-const entry = (text: string) => ({ kind: 'user' as const, id: 'u1', text, createdAt: 1 })
+// As the server hands a sub-agent its task: a message that BuildDog sent.
+const origin = { kind: 'studio' as const, reason: 'subagent-task' as const }
+const entry = (text: string) => ({ kind: 'user' as const, id: 'u1', text, createdAt: 1, origin })
 
 test('a thread’s first message is the person’s own words, and the task under its project’s name', () => {
   const html = renderToStaticMarkup(

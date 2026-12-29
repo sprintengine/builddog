@@ -15,6 +15,8 @@ import { useChatSource, type ChatSource } from './chatSource'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { childAgentLanes, collectAgentLanes, directAgentLanes } from './conversationTimeline'
 import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
+import { useChatProject } from '../../projects/projectsModel'
+import { usePaneChat } from './paneChat'
 import { subagentRunsOn } from './subagentResult'
 import { laneAgentState, laneName, laneOutcomeWords, LaneStatus } from './subagentStatus'
 import {
@@ -284,10 +286,11 @@ function FamilyReader({
     [viewed.remote, named, hereChats],
   )
   const rootBinding = root?.binding ?? viewed.binding
-  const rootName = agentDisplayTitle(
-    rootBinding.agent,
-    rootBinding.workspace ? rootBinding.workspace.name : rootBinding.agent.name,
-  )
+  const chat = usePaneChat(workspaceId)
+  const project = useChatProject({ environment: chat.environment, chatId: chat.chatId })
+  const rootName =
+    project?.name ??
+    agentDisplayTitle(rootBinding.agent, rootBinding.workspace ? rootBinding.workspace.name : rootBinding.agent.name)
   const rootProvider = rootBinding.agent.conversation.providerId
   const viewedProvider = viewed.binding.agent.conversation.providerId
   const rootSubagents = root?.remote?.subagents

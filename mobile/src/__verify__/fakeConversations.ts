@@ -551,7 +551,7 @@ function projectThreadTurns(thread: ConversationSubagent): ConversationEvent[] {
     task: `${thread.title}. Say what you found and what you changed.`,
   });
   return [
-    event("user_message", { ...turn, text }, 4 * minutes, owner),
+    event("user_message", { ...turn, text, origin: { kind: "studio", reason: "subagent-task" } }, 4 * minutes, owner),
     event("turn_started", turn, 4 * minutes, owner),
     event("content_delta", { ...turn, text: "Looking at what is there first." }, 3 * minutes, owner),
     ...(thread.status === "needs_input"

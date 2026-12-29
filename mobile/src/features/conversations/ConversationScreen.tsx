@@ -1251,6 +1251,9 @@ export function ConversationScreen({
     // `send` reads the box as it is now; it is not a trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canAct, sending, uploading, text, uploads]);
+  const inProject = projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
+  // The chat of a project itself: its threads and what they made are its own to list.
+  const inProjectChat = inProject !== null && !parent;
   // Held while nothing in it changes, so a row reading it is drawn again only
   // when its own content moves (see ConversationItem).
   const live = chat.state === "live";
@@ -1282,6 +1285,7 @@ export function ConversationScreen({
   );
   const source = useMemo<StepDetailSource>(
     () => ({
+      ofProject: inProjectChat,
       request: chat.request,
       live,
       onNotice: chat.setNotice,
@@ -1298,6 +1302,7 @@ export function ConversationScreen({
       ...(onOpenWorkflow ? { onOpenWorkflow } : {}),
     }),
     [
+      inProjectChat,
       chat.request,
       live,
       chat.setNotice,
@@ -1356,9 +1361,6 @@ export function ConversationScreen({
   // the transcript, or its skeleton, is on screen meanwhile. Only a link that
   // is down or refused is said, in the warning's ink.
   const status = CONNECTION_WORDS[chat.state];
-  const inProject = projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId });
-  // The chat of a project itself: its threads and what they made are its own to list.
-  const inProjectChat = inProject !== null && !parent;
   // One of a project's threads, opened from the project's chat.
   const isThread = parent !== undefined && projectOfChat(projects, { deviceId, workspaceId: thread.workspaceId, agentId: parent.agentId }) !== null;
   const [projectOpen, setProjectOpen] = useState(false);

@@ -167,8 +167,6 @@ export const ConversationItem = memo(function ConversationItem({
       // the bubble above the words, as on the desktop; a bubble of pictures
       // alone has no line of words under them.
       const images = row.images ?? [];
-      const task = readProjectThreadTask(row.text);
-      if (task) return <ProjectTaskRow task={task} source={source} onLinkBlocked={onLinkBlocked} message={row.id} />;
       const bubble = (words: string) => (
         <UserBubble
           copyText={row.text}
@@ -216,12 +214,14 @@ export const ConversationItem = memo(function ConversationItem({
   // as the desktop draws it, never the person's bubble and nothing to act on.
   // News about agents the chat launched: a step per agent, its reply behind
   // the disclosure, as the desktop draws it.
+  const task = row.kind === "studio" ? readProjectThreadTask(row.text) : null;
+  if (task) return <ProjectTaskRow task={task} source={source} onLinkBlocked={onLinkBlocked} message={row.id} />;
   if (row.kind === "studio" && row.notices?.length)
     return (
       <View accessibilityLabel={appCopy.phone.conversations.conversationScreen.said(STUDIO_NAME)}>
         {row.notices.map((notice, index) => (
           <Fragment key={`${notice.agentId ?? notice.name}:${index}`}>
-            <AgentNoticeRow notice={notice} at={row.at} onNotice={onNotice} files={source.files} message={`${row.id}:${index}`} />
+            <AgentNoticeRow notice={notice} ofProject={source.ofProject} at={row.at} onNotice={onNotice} files={source.files} message={`${row.id}:${index}`} />
             {signInsAt([noticePlace(row.id, index)])}
           </Fragment>
         ))}
