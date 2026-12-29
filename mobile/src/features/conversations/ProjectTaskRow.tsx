@@ -7,8 +7,13 @@ import { useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, radius, raisedControl, space, typography, type Theme } from "../../theme/tokens";
 import type { StepDetailSource } from "./conversationParts";
 import { folderName } from "./folderPickLogic";
+import { QuotedWords } from "./QuoteViews";
+import { SentWordsFold } from "./SentWordsFold";
 
 const words = copy.projects.thread;
+
+/** A line of the person's words, as their bubble sets it. */
+const SAID_LINE_HEIGHT = 22;
 
 /**
  * The first message of a project's thread, as the two things it holds: what
@@ -37,9 +42,9 @@ export function ProjectTaskRow({
         <View style={styles.asked}>
           {task.asked.map((said, index) => (
             <View key={index} style={styles.said}>
-              <Text selectable style={styles.saidText}>
-                {said}
-              </Text>
+              <SentWordsFold words={said} lineHeight={SAID_LINE_HEIGHT}>
+                <QuotedWords text={said} style={styles.saidText} />
+              </SentWordsFold>
             </View>
           ))}
           <Text style={styles.meta}>{words.youSaidThisIn(task.project)}</Text>
@@ -72,7 +77,7 @@ const createStyles = (theme: Theme) => {
       ...raisedControl(theme),
       borderRadius: radius.shell,
     },
-    saidText: { ...typography.body, lineHeight: 22, color: colors.textPrimary },
+    saidText: { ...typography.body, lineHeight: SAID_LINE_HEIGHT, color: colors.textPrimary },
     task: { gap: space.sm, padding: space.lg, borderRadius: radius.overlay, backgroundColor: colors.controlFill },
     project: { ...typography.meta, fontWeight: fontWeight.medium, color: colors.textPrimary },
     meta: { ...typography.meta, color: colors.textMuted },

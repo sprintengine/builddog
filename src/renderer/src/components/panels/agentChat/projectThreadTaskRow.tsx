@@ -4,13 +4,16 @@ import { copy } from '../../../../../shared/copy'
 import { readProjectThreadTask, type ProjectThreadTask } from '../../../../../shared/project-thread'
 import { useProjectAround } from '../../projects/projectsModel'
 import { ProjectTile } from '../../projects/ProjectTile'
+import { chatFindSegmentKey } from './chatFindSegment'
 import { ConversationMarkdown } from './conversationLinks'
 import type { TranscriptEntry } from './conversationProjection'
+import { UserMessageBody } from './userMessageBody'
 
 // The first message of a project's thread, drawn as the two things it holds:
 // what the person said in the project's chat, as theirs, and the task the
 // project's agent wrote from it, under the project's name. The agent reads it as
-// one message (`writeProjectThreadTask`).
+// one message (`writeProjectThreadTask`). Each part folds, is found by Find in
+// chat, and draws a chat or a quote that it names, as any message does.
 
 const words = copy.projects.thread
 
@@ -20,9 +23,17 @@ export function projectThreadTaskOf(entry: Extract<TranscriptEntry, { kind: 'use
 
 const lastPart = (folder: string): string => folder.split(/[/\\]/u).filter(Boolean).at(-1) ?? folder
 
-export function ProjectThreadTaskRow({ task }: { task: ProjectThreadTask }): JSX.Element {
+export function ProjectThreadTaskRow({ id, task }: { id: string; task: ProjectThreadTask }): JSX.Element {
   const project = useProjectAround()
   const name = project?.name ?? task.project
+  const body = (text: string, part: number) => (
+    <UserMessageBody
+      id={`${id}:${part}`}
+      findSegment={chatFindSegmentKey.threadTask(id, part)}
+      text={text}
+      byAgent={part === task.asked.length}
+    />
+  )
   return (
     <div className="flex flex-col gap-4 pb-6" data-project-thread-task="">
       {task.asked.length > 0 ? (
@@ -30,9 +41,9 @@ export function ProjectThreadTaskRow({ task }: { task: ProjectThreadTask }): JSX
           {task.asked.map((said, index) => (
             <div
               key={index}
-              className="max-w-[76%] whitespace-pre-wrap break-words rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--agent-inset)] px-3 py-1.5 text-heading text-[color:var(--text-strong)]"
+              className="max-w-[76%] rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--agent-inset)] px-3 py-1.5"
             >
-              {said}
+              {body(said, index)}
             </div>
           ))}
           <p className="text-micro text-[color:var(--text-subtle)]">{words.youSaidThisIn(name)}</p>
@@ -43,9 +54,7 @@ export function ProjectThreadTaskRow({ task }: { task: ProjectThreadTask }): JSX
           {project ? <ProjectTile glyph={project.glyph} hue={project.hue} size={20} /> : null}
           <span className="min-w-0 truncate">{name}</span>
         </p>
-        <div className="min-w-0 text-body text-[color:var(--text-default)]">
-          <ConversationMarkdown text={task.task} />
-        </div>
+        {body(task.task, task.asked.length)}
         {task.repository ? (
           <p className="truncate text-micro text-[color:var(--text-subtle)]" title={task.repository}>
             {words.worksIn(lastPart(task.repository))}
