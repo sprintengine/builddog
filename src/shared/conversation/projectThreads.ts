@@ -75,14 +75,17 @@ export function projectThreadLine(thread: ConversationSubagent, shown: ProjectTh
   return projectThreadGroup(thread, shown) === 'review' ? words.lookAtIt : words.done
 }
 
-/** The threads by group, those that moved last first within one. */
+/** The threads by group, those that moved last first within one. Those that wait their turn come after, in turn. */
 export function groupProjectThreads(
   threads: readonly ConversationSubagent[],
   shownOf: (thread: ConversationSubagent) => ProjectThreadShown = () => ({}),
 ): Record<ProjectThreadGroup, ConversationSubagent[]> {
   const groups: Record<ProjectThreadGroup, ConversationSubagent[]> = { waiting: [], working: [], review: [], done: [] }
   const movedAt = (thread: ConversationSubagent) => thread.endedAt ?? thread.roundStartedAt ?? thread.startedAt
-  for (const thread of [...threads].sort((a, b) => movedAt(b) - movedAt(a)))
+  const queued = (thread: ConversationSubagent) => (thread.status === 'queued' ? 1 : 0)
+  for (const thread of [...threads].sort(
+    (a, b) => queued(a) - queued(b) || (queued(a) ? movedAt(a) - movedAt(b) : movedAt(b) - movedAt(a)),
+  ))
     groups[projectThreadGroup(thread, shownOf(thread))].push(thread)
   return groups
 }

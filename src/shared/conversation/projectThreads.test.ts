@@ -68,10 +68,12 @@ test('within a group the one that moved last is first', () => {
   const groups = groupProjectThreads([
     thread({ agentId: 'old', status: 'completed', endedAt: 5 }),
     thread({ agentId: 'new', status: 'completed', endedAt: 9 }),
+    thread({ agentId: 'next', status: 'queued', startedAt: 7 }),
+    thread({ agentId: 'after', status: 'queued', startedAt: 8 }),
     thread({ agentId: 'busy' }),
   ])
   expect(groups.done.map((each) => each.agentId)).toEqual(['new', 'old'])
-  expect(groups.working.map((each) => each.agentId)).toEqual(['busy'])
+  expect(groups.working.map((each) => each.agentId)).toEqual(['busy', 'next', 'after'])
 })
 
 test('a project says what its chats made, newest first, and counts what goes on', () => {

@@ -1,5 +1,5 @@
-// Projects: the page that makes one, a project before its first message, and
-// the menu of its row in the sidebar.
+// Projects: the page that makes one, a project before its first message, the
+// menu of its row in the sidebar, and its chat with the threads that do its work.
 // What a screen is made of is said in ../screens.mjs.
 
 const NAME = 'Shop front'
@@ -19,6 +19,23 @@ async function makeProject(ui) {
   await ui.page.getByRole('button', { name: 'Create', exact: true }).click()
   await ui.waitFor(ui.page.getByText('What should we build?'))
 }
+
+/**
+ * A project whose agent (the stand-in) handed out three pieces of work: one
+ * asks the person, one goes on for as long as the screen is up, and one saved a page.
+ */
+async function handOutWork(ui) {
+  await makeProject(ui)
+  await ui.typeInComposer(
+    '!thread Pick a provider :: !question payment ;; Fix tax on gift cards :: !work 90 ;; Redesign the checkout :: !artifact page',
+  )
+  await ui.press('Enter')
+  await ui.waitFor(question(ui))
+  // The card says it, or the counts above the composer where the card has no room.
+  await ui.waitFor(ui.page.locator('[data-project-group=review], [data-project-count=review]').first())
+}
+
+const question = (ui) => ui.page.locator('[data-transcript-foot] [data-subagent-request]')
 
 /** The other screens show a sidebar with no project in it. */
 async function deleteProject(ui) {
@@ -63,6 +80,27 @@ export default [
       await makeProject(ui)
       await row(ui).click({ button: 'right' })
       await ui.waitFor(ui.page.getByRole('menuitem', { name: 'Rename' }))
+    },
+    after: deleteProject,
+  },
+  {
+    // Its threads by what the person has to do about them, and what one of them asks.
+    name: 'project-chat',
+    group: 'Projects',
+    run: handOutWork,
+    after: deleteProject,
+  },
+  {
+    // The answer stays in the project's conversation, and the thread that asked is beside it.
+    name: 'project-thread',
+    group: 'Projects',
+    run: async (ui) => {
+      await handOutWork(ui)
+      await question(ui).getByText('Stripe').click()
+      await question(ui).getByRole('button', { name: 'Answer' }).click()
+      await ui.waitFor(ui.page.locator('[data-conversation-row-kind=subagentAnswer]'))
+      await ui.page.getByRole('log').getByRole('button', { name: 'Fix tax on gift cards' }).first().click()
+      await ui.waitFor(ui.page.getByRole('combobox', { name: 'Message Fix tax on gift cards' }))
     },
     after: deleteProject,
   },

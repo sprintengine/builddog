@@ -21,7 +21,8 @@ export function ChatLinkText({ link, children }: { link: ChatLink; children?: Re
   const subagent = useLinkedSubagent(link)
   return (
     <Tooltip
-      content={chat ? words.chatOn(chat.title, chat.machineName) : ''}
+      // A subagent has a name of its own, and its chat's would only say where the person already is.
+      content={chat ? words.chatOn(subagent?.name ?? chat.title, chat.machineName) : ''}
       shouldOpen={() => chat !== null}
       multiline
       wrapperClassName="inline"
